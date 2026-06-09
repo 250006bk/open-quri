@@ -1,4 +1,4 @@
-"""共有フィクスチャ: フェイク埋め込みとテスト用教材索引"""
+"""共有フィクスチャ: フェイク埋め込みとテスト用教材索引、API テスト用フィクスチャ"""
 
 import json
 import sqlite3
@@ -7,9 +7,17 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 
 import pytest
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+from quri_agent_core.app.chat_engine_event import SourceDocument as EngineSourceDocument
+from quri_agent_core.app.chat_engine_event import TextDelta
+from quri_agent_core.domain.chat.entities.message import Message
+from quri_agent_core.domain.chat.value_objects.resolved_scope import ResolvedScope
 
+from src.config import AgentSettings
 from src.infra.index_builder import build_index
 from src.infra.index_db import connect_index
+from src.main import create_app
 
 FAKE_EMBEDDING_DIMENSIONS = 32
 
@@ -102,6 +110,31 @@ class FakeEmbedder:
         return [x / norm for x in vec]
 
 
+class FakeChatEngine:
+    """テスト用フェイクチャットエンジン。
+
+    決定論的にテキストを返す。citations はオプションで注入できる。
+    """
+
+    def __init__(
+        self,
+        response_text: str = "テスト応答です。",
+        citations: list[EngineSourceDocument] | None = None,
+    ):
+        self._response_text = response_text
+        self._citations = citations or []
+
+    async def stream_response(
+        self,
+        message: str,  # noqa: ARG002
+        history: tuple[Message, ...],  # noqa: ARG002
+        resolved_scope: ResolvedScope | None = None,  # noqa: ARG002
+    ) -> AsyncIterator:
+        yield TextDelta(content=self._response_text)
+        for citation in self._citations:
+            yield citation
+
+
 def write_fixture_materials(materials_dir: Path) -> None:
     """テスト用教材ディレクトリ（manifest.json + .txt）を書き出す"""
     materials_dir.mkdir(parents=True, exist_ok=True)
@@ -139,3 +172,69 @@ async def index_conn(index_path: Path) -> AsyncIterator[sqlite3.Connection]:
     conn = connect_index(index_path)
     yield conn
     conn.close()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# API テスト用フィクスチャ
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+@pytest.fixture
+def chat_db_path(tmp_path: Path) -> Path:
+    """チャット DB 用一時パス"""
+    return tmp_path / "chat.sqlite"
+
+
+@pytest.fixture
+def agent_settings(index_path: Path, chat_db_path: Path, tmp_path: Path) -> AgentSettings:
+    """テスト用設定（fake API キー + model 名、テスト用 index.sqlite）"""
+    return AgentSettings(
+        openai_api_key="sk-fake-test-key",
+        answer_agent_model_name="gpt-4o-mini",
+        index_db_path=str(index_path),
+        chat_db_path=str(chat_db_path),
+        materials_dir=str(tmp_path / "materials"),
+        public_base_url="http://testserver",
+        cors_origins="http://localhost:5173",
+    )
+
+
+@pytest.fixture
+def fake_engine() -> FakeChatEngine:
+    """デフォルトのフェイクチャットエンジン"""
+    return FakeChatEngine()
+
+
+@pytest.fixture
+def agent_app(
+    agent_settings: AgentSettings,
+    fake_engine: FakeChatEngine,
+    index_conn: sqlite3.Connection,
+) -> FastAPI:
+    """テスト用 FastAPI アプリ（フェイクエンジン + テスト索引 DB）"""
+    return create_app(agent_settings, chat_engine=fake_engine, index_conn=index_conn)
+
+
+@pytest.fixture
+async def client(agent_app: FastAPI) -> AsyncIterator[AsyncClient]:
+    """テスト用 HTTP クライアント"""
+    async with AsyncClient(
+        transport=ASGITransport(app=agent_app), base_url="http://testserver"
+    ) as c:
+        yield c
+
+
+def parse_sse_events(body: str) -> list[dict]:
+    """SSE レスポンスボディをイベントのリストにパースする"""
+    import json as _json
+
+    events = []
+    for chunk in body.split("\n\n"):
+        chunk = chunk.strip()
+        if not chunk.startswith("data: "):
+            continue
+        payload = chunk[len("data: ") :]
+        if payload == "[DONE]":
+            continue
+        events.append(_json.loads(payload))
+    return events

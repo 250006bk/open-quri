@@ -1,0 +1,34 @@
+"""依存性注入ヘルパー
+
+app.state に格納したコンポーネントを FastAPI Depends() で注入するための
+アノテーション付きエイリアスを定義する。
+"""
+
+from typing import Annotated
+
+from fastapi import Depends, Request
+from quri_agent_core.domain.auth.user_id import UserId
+
+from src.app.catalog import CatalogService
+from src.app.chat import ChatUseCase
+from src.infra.repositories.thread_repository import SqliteThreadRepository
+
+# 単一ユーザーモード: 全リクエストで固定の UserId を使用
+SINGLE_USER = UserId(value="local-user")
+
+
+def _thread_repo(request: Request) -> SqliteThreadRepository:
+    return request.app.state.thread_repo  # type: ignore[no-any-return]
+
+
+def _catalog_service(request: Request) -> CatalogService:
+    return request.app.state.catalog_service  # type: ignore[no-any-return]
+
+
+def _chat_use_case(request: Request) -> ChatUseCase:
+    return request.app.state.chat_use_case  # type: ignore[no-any-return]
+
+
+ThreadRepoDep = Annotated[SqliteThreadRepository, Depends(_thread_repo)]
+CatalogServiceDep = Annotated[CatalogService, Depends(_catalog_service)]
+ChatUseCaseDep = Annotated[ChatUseCase, Depends(_chat_use_case)]

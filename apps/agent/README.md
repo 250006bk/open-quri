@@ -2,7 +2,7 @@
 
 単体で動く Quri の RAG agent です。教材の事前索引（`index.sqlite`）に対する
 ローカル検索（キーワード + ベクトル）と、learning-app に接続できる API サーバ
-（後続 PR で追加予定）で構成します。
+（FastAPI、受講者向け契約サブセット準拠）で構成します。
 
 - 検索エンジン本体: [`packages/agent-core`](../../packages/agent-core)（`quri-agent-core`）
 - 検索の実装: sqlite による `Retriever` 実装（このアプリの `src/infra/retrieval/`）
@@ -18,6 +18,25 @@
 cd apps/agent
 uv sync --all-extras
 ```
+
+## サーバの起動
+
+教材索引（後述）を用意したうえで、環境変数を設定して起動します。
+
+```bash
+# .env または環境変数で設定
+OPENAI_API_KEY=sk-...                  # 必須（チャット応答とクエリ埋め込み）
+ANSWER_AGENT_MODEL_NAME=gpt-5.4        # 必須（OpenAI のモデル名）
+INDEX_DB_PATH=data/index.sqlite        # 既定値
+CHAT_DB_PATH=data/chat.sqlite          # 既定値（gitignore 済み・使い捨て）
+MATERIALS_DIR=data/materials           # 既定値（教材ファイルの静的配信元）
+
+uv run uvicorn "src.main:create_app" --factory --reload --port 8001
+```
+
+- 必須設定や索引が欠けている場合は、設定方法を案内するエラーで起動に失敗します
+- 会話履歴は `chat.sqlite` に保存されます。壊れた場合は削除すれば空の状態で再生成されます
+- learning-app からは `VITE_API_BASE_URL=http://localhost:8001` で接続します（接続モードは後続 PR で追加）
 
 ## 教材索引（index.sqlite）の作り方
 
