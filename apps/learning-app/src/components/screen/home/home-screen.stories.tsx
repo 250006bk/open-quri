@@ -1,0 +1,116 @@
+import { useState } from 'react'
+import type { Meta, StoryObj } from '@storybook/react-vite'
+import { HomeScreen } from './home-screen'
+import type { CourseSchedule } from './home-screen'
+import { AppLayout } from '@/components/layout/AppLayout'
+import { mockSidebarProps } from '../_shared/mock-sidebar-data'
+
+const meta = {
+  title: 'Screen/HomeScreen',
+  component: HomeScreen,
+  tags: ['autodocs'],
+  parameters: { layout: 'fullscreen' },
+  decorators: [
+    (Story) => {
+      const [sidebarOpen, setSidebarOpen] = useState(true)
+      return (
+        <AppLayout
+          sidebarOpen={sidebarOpen}
+          onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
+          {...mockSidebarProps}
+        >
+          <Story />
+        </AppLayout>
+      )
+    },
+  ],
+} satisfies Meta<typeof HomeScreen>
+
+export default meta
+type Story = StoryObj<typeof meta>
+
+/** モックデータの日付（2026-04-15 〜 2026-04-22）の間に固定 */
+const MOCK_TODAY = new Date('2026-04-18T12:00:00+09:00')
+
+const mockPromptSuggestions = [
+  '今日のおすすめ学習は？',
+  'Transformerの概要を教えて',
+  '前回の続きから',
+]
+
+const mockCourseSchedules: CourseSchedule[] = [
+  {
+    courseSlug: 'llm-2026s',
+    courseTitle: 'LLM講座 2026 Spring',
+    totalLectures: 5,
+    pastLecture: {
+      slug: 'lecture-02',
+      title: '第2回 Transformer アーキテクチャ',
+      scheduledAt: '2026-04-15T10:00:00+09:00',
+    },
+    nextLecture: {
+      slug: 'lecture-03',
+      title: '第3回 ファインチューニングと RLHF',
+      scheduledAt: '2026-04-22T10:00:00+09:00',
+    },
+  },
+  {
+    courseSlug: 'dl-2026s',
+    courseTitle: '深層学習 応用講座 2026 Spring',
+    totalLectures: 2,
+    pastLecture: {
+      slug: 'lecture-01',
+      title: '第1回 CNN の復習',
+      scheduledAt: '2026-04-15T13:00:00+09:00',
+    },
+    nextLecture: {
+      slug: 'lecture-02',
+      title: '第2回 GAN と生成モデル',
+      scheduledAt: '2026-04-22T13:00:00+09:00',
+    },
+  },
+  {
+    courseSlug: 'ml-intro',
+    courseTitle: '機械学習入門 2026',
+    totalLectures: 1,
+  },
+]
+
+/** 講義スケジュールあり（複数コース） */
+export const Default: Story = {
+  args: {
+    greeting: '何について学びますか？',
+    promptSuggestions: mockPromptSuggestions,
+    courseSchedules: mockCourseSchedules,
+    today: MOCK_TODAY,
+  },
+}
+
+/** 次回講義のみ（まだ講義が開始されていないコース） */
+export const NextOnly: Story = {
+  args: {
+    greeting: '何について学びますか？',
+    promptSuggestions: mockPromptSuggestions,
+    today: MOCK_TODAY,
+    courseSchedules: [
+      {
+        courseSlug: 'llm-2026s',
+        courseTitle: 'LLM講座 2026 Spring',
+        totalLectures: 5,
+        nextLecture: {
+          slug: 'lecture-01',
+          title: '第1回 大規模言語モデルの基礎',
+          scheduledAt: '2026-04-08T10:00:00+09:00',
+        },
+      },
+    ],
+  },
+}
+
+/** コースなし（新規ユーザー等） */
+export const NoCourses: Story = {
+  args: {
+    greeting: '何について学びますか？',
+    courseSchedules: [],
+  },
+}

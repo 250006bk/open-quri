@@ -1,0 +1,817 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import ChatPage from './ChatPage'
+import { TestApiProvider } from '@/test/api-test-utils'
+import { useChatStore } from '@/features/chat'
+
+const mockTrackEvent = vi.fn()
+vi.mock('@/lib/analytics', () => ({
+  trackEvent: (...args: unknown[]) => mockTrackEvent(...args),
+}))
+
+const mockApiGet = vi.fn()
+
+vi.mock('@/lib/api', () => ({
+  api: {
+    GET: (...args: unknown[]) => mockApiGet(...args),
+  },
+}))
+
+// MaterialPreview をモック（pdfjs の DOMMatrix 依存を回避）
+vi.mock('@/features/course', () => ({
+  MaterialPreview: () => <div data-testid="material-preview" />,
+}))
+
+// ChatScreen をモック — props を検証可能に
+let lastChatScreenProps: Record<string, unknown> = {}
+vi.mock('@/components/screen/chat/chat-screen', () => ({
+  ChatScreen: (props: Record<string, unknown>) => {
+    lastChatScreenProps = props
+    const messages = props.messages as Array<{ id: string; role: string; content: string }>
+    return (
+      <div data-testid="chat-screen">
+        {(messages ?? []).map((m) => (
+          <div key={m.id} data-testid={`msg-${m.role}`}>
+            {m.content}
+          </div>
+        ))}
+        {props.scopeLabel && <div data-testid="scope-label">{String(props.scopeLabel)}</div>}
+      </div>
+    )
+  },
+}))
+
+function mockResponse(data: unknown, status = 200) {
+  return {
+    data,
+    error: undefined,
+    response: new Response(null, { status, headers: { 'Content-Length': '1' } }),
+  }
+}
+
+function renderChatPage(threadId: string) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <TestApiProvider>
+        <MemoryRouter initialEntries={[`/chat/${threadId}`]}>
+          <Routes>
+            <Route path="/chat/:threadId" element={<ChatPage />} />
+          </Routes>
+        </MemoryRouter>
+      </TestApiProvider>
+    </QueryClientProvider>
+  )
+}
+
+describe('ChatPage', () => {
+  beforeEach(() => {
+    useChatStore.setState({
+      threads: new Map(),
+    })
+    lastChatScreenProps = {}
+    vi.clearAllMocks()
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/users/me/courses') {
+        return Promise.resolve(
+          mockResponse([
+            {
+              slug: 'llm-2026s',
+              title: 'LLM講座',
+              lectures: [{ slug: 'lec-01', title: '第1回' }],
+            },
+          ])
+        )
+      }
+      if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+      return Promise.resolve(mockResponse(null))
+    })
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('既存スレッドをhydrateしてメッセージを表示する', async () => {
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/threads/{thread_id}') {
+        return Promise.resolve(
+          mockResponse({
+            id: 'thread-1',
+            title: 'テスト',
+            messages: [
+              {
+                id: 'msg-1',
+                role: 'user',
+                content: 'テスト質問',
+                citations: [],
+                references: [],
+                sent_at: '2026-01-01T00:00:00Z',
+              },
+              {
+                id: 'msg-2',
+                role: 'assistant',
+                content: '回答です',
+                citations: [],
+                references: [],
+                sent_at: '2026-01-01T00:00:01Z',
+              },
+            ],
+          })
+        )
+      }
+      if (url === '/v1/users/me/courses') {
+        return Promise.resolve(
+          mockResponse([
+            {
+              slug: 'llm-2026s',
+              title: 'LLM講座',
+              lectures: [{ slug: 'lec-01', title: '第1回' }],
+            },
+          ])
+        )
+      }
+      if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+      return Promise.resolve(mockResponse(null))
+    })
+
+    renderChatPage('thread-1')
+
+    await waitFor(() => {
+      expect(screen.getByText('テスト質問')).toBeInTheDocument()
+    })
+    expect(screen.getByText('回答です')).toBeInTheDocument()
+  })
+
+  it('ストアに既にあるスレッドはfetchせずに表示する', async () => {
+    useChatStore
+      .getState()
+      .setMessages('thread-cached', [
+        { id: 'msg-1', role: 'user', content: 'キャッシュ済み', timestamp: 1000 },
+      ])
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+
+    renderChatPage('thread-cached')
+
+    await waitFor(() => {
+      expect(screen.getByText('キャッシュ済み')).toBeInTheDocument()
+    })
+
+    const threadDetailCalls = fetchSpy.mock.calls.filter((call) => {
+      const url = (call[0] as Request).url
+      return url.includes('/v1/threads/thread-cached')
+    })
+    expect(threadDetailCalls).toHaveLength(0)
+  })
+
+  it('スコープラベルが表示される', async () => {
+    useChatStore
+      .getState()
+      .setMessages('thread-scoped', [
+        { id: 'msg-1', role: 'user', content: 'スコープ付き', timestamp: 1000 },
+      ])
+    useChatStore.getState().setScope('thread-scoped', {
+      type: 'course',
+      courseSlug: 'llm-2026s',
+      label: 'LLM講座',
+    })
+
+    renderChatPage('thread-scoped')
+
+    await waitFor(() => {
+      expect(screen.getByTestId('scope-label')).toHaveTextContent('LLM講座')
+    })
+  })
+
+  it('referencesがattachedContextsとしてChatScreenに渡される', async () => {
+    useChatStore
+      .getState()
+      .setMessages('thread-refs', [
+        { id: 'msg-1', role: 'user', content: 'hello', timestamp: 1000 },
+      ])
+    useChatStore.getState().addReference('thread-refs', {
+      type: 'material',
+      materialId: 'mat-1',
+      label: 'スライド',
+    })
+
+    renderChatPage('thread-refs')
+
+    await waitFor(() => {
+      expect(screen.getByText('hello')).toBeInTheDocument()
+    })
+
+    const attached = lastChatScreenProps.attachedContexts as Array<{ id: string; title: string }>
+    expect(attached).toHaveLength(1)
+    expect(attached[0]).toEqual({ id: 'mat-1', title: 'スライド' })
+  })
+
+  it('スコープなしの場合「すべてのコース」が表示される', async () => {
+    useChatStore
+      .getState()
+      .setMessages('thread-noscope', [
+        { id: 'msg-1', role: 'user', content: 'no scope', timestamp: 1000 },
+      ])
+
+    renderChatPage('thread-noscope')
+
+    await waitFor(() => {
+      expect(screen.getByTestId('scope-label')).toHaveTextContent('すべてのコース')
+    })
+  })
+
+  it('スコープ更新中は送信がブロックされる', async () => {
+    // PATCH を遅延させる Promise を用意
+    let resolvePatch!: () => void
+    const patchPromise = new Promise<void>((resolve) => {
+      resolvePatch = resolve
+    })
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : (input as Request).url
+      if (url.includes('/v1/threads/thread-block') && !url.includes('?')) {
+        await patchPromise
+        return new Response(null, { status: 204 })
+      }
+      return new Response(JSON.stringify(null), { status: 200 })
+    })
+
+    useChatStore
+      .getState()
+      .setMessages('thread-block', [
+        { id: 'msg-1', role: 'user', content: 'test', timestamp: 1000 },
+      ])
+
+    renderChatPage('thread-block')
+
+    await waitFor(() => {
+      expect(screen.getByText('test')).toBeInTheDocument()
+    })
+
+    // スコープ変更を開始（PATCHは未完了）
+    const onCourseClick = lastChatScreenProps.onCourseClick as (slug: string) => void
+    await act(async () => {
+      onCourseClick('llm-2026s')
+    })
+    // isScopePending が true になるまで待つ
+    await waitFor(() => {
+      // re-render 後の props を取得するため snapshot を待つ
+    })
+
+    // PATCH進行中 → onSubmit を呼んでもガードされることを確認
+    const onSubmit = lastChatScreenProps.onSubmit as (text: string) => void
+    act(() => {
+      onSubmit('送信テスト')
+    })
+
+    // PATCH中なので送信されず、fetch に POST /v1/chat が呼ばれていないことを確認
+    const chatPostCalls = fetchSpy.mock.calls.filter((call) => {
+      const url = typeof call[0] === 'string' ? call[0] : (call[0] as Request).url
+      return url.includes('/v1/chat')
+    })
+    expect(chatPostCalls).toHaveLength(0)
+
+    // PATCHを完了させる
+    resolvePatch()
+    await waitFor(() => {
+      expect(lastChatScreenProps.isLoading).toBe(false)
+    })
+
+    fetchSpy.mockRestore()
+  })
+
+  it('PATCH失敗時にスコープが元に戻る', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : (input as Request).url
+      if (url.includes('/v1/threads/') && !url.includes('/v1/threads?')) {
+        // PATCH: 失敗させる
+        return new Response('Internal Server Error', { status: 500 })
+      }
+      return new Response(JSON.stringify(null), { status: 200 })
+    })
+
+    useChatStore
+      .getState()
+      .setMessages('thread-rollback', [
+        { id: 'msg-1', role: 'user', content: 'test', timestamp: 1000 },
+      ])
+    useChatStore.getState().setScope('thread-rollback', {
+      type: 'course',
+      courseSlug: 'original-course',
+      label: '元のコース',
+    })
+
+    renderChatPage('thread-rollback')
+
+    await waitFor(() => {
+      expect(screen.getByTestId('scope-label')).toHaveTextContent('元のコース')
+    })
+
+    // スコープ変更を試みる（PATCH は失敗する）
+    const onCourseClick = lastChatScreenProps.onCourseClick as (slug: string) => void
+    onCourseClick('llm-2026s')
+
+    // PATCH 失敗後、スコープが元に戻ることを確認
+    await waitFor(() => {
+      const scope = useChatStore.getState().threads.get('thread-rollback')?.scope
+      expect(scope?.courseSlug).toBe('original-course')
+    })
+
+    fetchSpy.mockRestore()
+  })
+
+  it('ensureStoreThread で citations がストアに引き継がれる', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : (input as Request).url
+      if (url.includes('/v1/threads/thread-cite') && !url.includes('?')) {
+        // PATCH: 成功
+        return new Response(null, { status: 204 })
+      }
+      return new Response(JSON.stringify(null), { status: 200 })
+    })
+
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/threads/{thread_id}') {
+        return Promise.resolve(
+          mockResponse({
+            id: 'thread-cite',
+            title: 'テスト',
+            messages: [
+              {
+                id: 'msg-1',
+                role: 'user',
+                content: '質問',
+                citations: [],
+                references: [],
+                sent_at: '2026-01-01T00:00:00Z',
+              },
+              {
+                id: 'msg-2',
+                role: 'assistant',
+                content: '回答',
+                citations: [
+                  {
+                    source_type: 'material',
+                    media_type: 'pdf',
+                    title: 'スライド1',
+                    excerpt: '抜粋テキスト',
+                    material_id: 'mat-1',
+                    page_number: 3,
+                  },
+                ],
+                references: [],
+                sent_at: '2026-01-01T00:00:01Z',
+              },
+            ],
+          })
+        )
+      }
+      if (url === '/v1/users/me/courses') {
+        return Promise.resolve(
+          mockResponse([
+            {
+              slug: 'llm-2026s',
+              title: 'LLM講座',
+              lectures: [{ slug: 'lec-01', title: '第1回' }],
+            },
+          ])
+        )
+      }
+      if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+      return Promise.resolve(mockResponse(null))
+    })
+
+    renderChatPage('thread-cite')
+
+    // サーバーデータが表示されるまで待つ
+    await waitFor(() => {
+      expect(screen.getByText('回答')).toBeInTheDocument()
+    })
+
+    // スコープ変更で ensureStoreThread() を発火
+    const onCourseClick = lastChatScreenProps.onCourseClick as (slug: string) => void
+    await act(async () => {
+      onCourseClick('llm-2026s')
+    })
+
+    // ストアに hydrate されたメッセージの citations を検証
+    const storeThread = useChatStore.getState().threads.get('thread-cite')
+    expect(storeThread).toBeDefined()
+    const assistantMsg = storeThread!.messages.find((m) => m.id === 'msg-2')
+    expect(assistantMsg?.citations).toHaveLength(1)
+    expect(assistantMsg!.citations![0]).toEqual({
+      sourceType: 'material',
+      mediaType: 'pdf',
+      title: 'スライド1',
+      excerpt: '抜粋テキスト',
+      materialId: 'mat-1',
+      pageNumber: 3,
+    })
+
+    fetchSpy.mockRestore()
+  })
+
+  it('引用元クリックでプレビューモーダルが表示・閉じられる', async () => {
+    useChatStore
+      .getState()
+      .setMessages('thread-preview', [
+        { id: 'msg-1', role: 'user', content: 'hello', timestamp: 1000 },
+      ])
+
+    renderChatPage('thread-preview')
+
+    await waitFor(() => {
+      expect(screen.getByText('hello')).toBeInTheDocument()
+    })
+
+    // onCitationClick を呼び出してモーダルを開く
+    const onCitationClick = lastChatScreenProps.onCitationClick as (source: {
+      title: string
+      excerpt: string
+      materialId: string
+      pageNumber?: number
+    }) => void
+    act(() => {
+      onCitationClick({
+        title: 'テスト教材',
+        excerpt: '引用テキスト',
+        materialId: 'mat-1',
+        pageNumber: 5,
+      })
+    })
+
+    // モーダルにタイトルと excerpt が表示される
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+    })
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText('テスト教材')).toBeInTheDocument()
+    expect(within(dialog).getByText('引用テキスト')).toBeInTheDocument()
+    expect(within(dialog).getByTestId('material-preview')).toBeInTheDocument()
+  })
+
+  it('初回フィードバック送信: SSE で配信された messageId を用いてフィードバックが成功する', async () => {
+    // このテストは「SSE ストリーミング直後に Good ボタンを押す」シナリオで、
+    // thread refetch に頼らずに BE の DB external_id と一致する messageId が
+    // assistant message.id として保持されていることを保証する（初回 404 再発防止）。
+    const sseMessageId = '11111111-2222-3333-4444-555555555555'
+    const serverThreadId = '99999999-aaaa-bbbb-cccc-dddddddddddd'
+
+    function encode(event: unknown) {
+      return `data: ${JSON.stringify(event)}\n\n`
+    }
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : (input as Request).url
+      const method = typeof input === 'string' ? 'GET' : (input as Request).method
+
+      if (url.includes('/v1/chat') && method === 'POST') {
+        const encoder = new TextEncoder()
+        const stream = new ReadableStream({
+          start(controller) {
+            controller.enqueue(encoder.encode(encode({ type: 'start', messageId: sseMessageId })))
+            controller.enqueue(
+              encoder.encode(
+                encode({
+                  type: 'data-thread',
+                  data: { threadId: serverThreadId, requestToken: 'req-initial' },
+                })
+              )
+            )
+            controller.enqueue(encoder.encode(encode({ type: 'start-step' })))
+            controller.enqueue(encoder.encode(encode({ type: 'text-start', id: 'tp-1' })))
+            controller.enqueue(
+              encoder.encode(encode({ type: 'text-delta', id: 'tp-1', delta: '回答本文' }))
+            )
+            controller.enqueue(encoder.encode(encode({ type: 'text-end', id: 'tp-1' })))
+            controller.enqueue(encoder.encode(encode({ type: 'finish-step' })))
+            controller.enqueue(encoder.encode(encode({ type: 'finish', reason: 'stop' })))
+            controller.enqueue(encoder.encode('data: [DONE]\n\n'))
+            controller.close()
+          },
+        })
+        return new Response(stream, {
+          status: 200,
+          headers: { 'Content-Type': 'text/event-stream' },
+        })
+      }
+
+      if (url.includes(`/v1/messages/${sseMessageId}/feedback`) && method === 'PUT') {
+        return new Response(null, { status: 204 })
+      }
+
+      // 誤って `/v1/threads/{thread_id}` 詳細を fetch したらテスト失敗させる
+      // （パス末尾に threadId がある、または末尾にクエリ付きでぶら下がっている形だけを検知）
+      const threadDetailPattern = new RegExp(`/v1/threads/${serverThreadId}(?:[/?].*)?$`)
+      if (threadDetailPattern.test(url)) {
+        throw new Error(`thread detail refetch は行わずに feedback できるべき: ${url}`)
+      }
+
+      return new Response(JSON.stringify(null), { status: 200 })
+    })
+
+    // serverThreadId でレンダーし、onSubmit → sendMessage → SSE 受信を経て
+    // assistant message.id が start.messageId に確定する流れを再現する
+    // （thread 詳細 refetch に頼らず feedback API を叩く）。
+    useChatStore.setState({ threads: new Map() })
+    useChatStore
+      .getState()
+      .setMessages(serverThreadId, [
+        { id: 'user-msg-1', role: 'user', content: '質問文', timestamp: Date.now() },
+      ])
+
+    renderChatPage(serverThreadId)
+
+    await waitFor(() => {
+      expect(screen.getByText('質問文')).toBeInTheDocument()
+    })
+
+    // ChatPage 経由で sendMessage を走らせ、SSE を流す
+    const onSubmit = lastChatScreenProps.onSubmit as (text: string) => void
+    await act(async () => {
+      onSubmit('続けて質問')
+    })
+
+    // ストリーム完了 → assistant message.id == sseMessageId であること
+    await waitFor(() => {
+      const entry = useChatStore.getState().threads.get(serverThreadId)
+      const assistant = entry?.messages.find((m) => m.role === 'assistant')
+      expect(assistant?.id).toBe(sseMessageId)
+    })
+
+    // Good ボタン相当（onFeedback コールバック）を呼ぶ
+    const onFeedback = lastChatScreenProps.onFeedback as (
+      messageId: string,
+      next: 'good' | 'bad' | null
+    ) => Promise<void>
+    await act(async () => {
+      await onFeedback(sseMessageId, 'good')
+    })
+
+    // PUT /v1/messages/{sseMessageId}/feedback が呼ばれたこと
+    const putCalls = fetchSpy.mock.calls.filter((call) => {
+      const url = typeof call[0] === 'string' ? call[0] : (call[0] as Request).url
+      const method = typeof call[0] === 'string' ? 'GET' : (call[0] as Request).method
+      return url.includes(`/v1/messages/${sseMessageId}/feedback`) && method === 'PUT'
+    })
+    expect(putCalls.length).toBeGreaterThanOrEqual(1)
+
+    // ストアの feedback が 'good' に更新されている
+    const storeEntry = useChatStore.getState().threads.get(serverThreadId)!
+    const assistantMsg = storeEntry.messages.find((m) => m.role === 'assistant')
+    expect(assistantMsg?.feedback).toBe('good')
+
+    fetchSpy.mockRestore()
+  })
+
+  it('onFeedback: PUT 成功時にストアが更新される', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : (input as Request).url
+      if (url.includes('/v1/messages/msg-2/feedback')) {
+        return new Response(null, { status: 204 })
+      }
+      return new Response(JSON.stringify(null), { status: 200 })
+    })
+
+    useChatStore.getState().setMessages('thread-fb', [
+      { id: 'msg-1', role: 'user', content: '質問', timestamp: 1000 },
+      { id: 'msg-2', role: 'assistant', content: '回答', timestamp: 2000, feedback: null },
+    ])
+
+    renderChatPage('thread-fb')
+
+    await waitFor(() => {
+      expect(screen.getByText('回答')).toBeInTheDocument()
+    })
+
+    const onFeedback = lastChatScreenProps.onFeedback as (
+      messageId: string,
+      next: 'good' | 'bad' | null
+    ) => Promise<void>
+
+    await act(async () => {
+      await onFeedback('msg-2', 'good')
+    })
+
+    expect(useChatStore.getState().threads.get('thread-fb')!.messages[1].feedback).toBe('good')
+
+    const putCalls = fetchSpy.mock.calls.filter((call) => {
+      const url = typeof call[0] === 'string' ? call[0] : (call[0] as Request).url
+      return url.includes('/v1/messages/msg-2/feedback')
+    })
+    expect(putCalls.length).toBeGreaterThanOrEqual(1)
+
+    fetchSpy.mockRestore()
+  })
+
+  it('onFeedback: 失敗時にストアの feedback がロールバックされる', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : (input as Request).url
+      if (url.includes('/v1/messages/msg-2/feedback')) {
+        return new Response('Internal Server Error', { status: 500 })
+      }
+      return new Response(JSON.stringify(null), { status: 200 })
+    })
+
+    useChatStore.getState().setMessages('thread-fb-rb', [
+      { id: 'msg-1', role: 'user', content: '質問', timestamp: 1000 },
+      { id: 'msg-2', role: 'assistant', content: '回答', timestamp: 2000, feedback: null },
+    ])
+
+    renderChatPage('thread-fb-rb')
+
+    await waitFor(() => {
+      expect(screen.getByText('回答')).toBeInTheDocument()
+    })
+
+    const onFeedback = lastChatScreenProps.onFeedback as (
+      messageId: string,
+      next: 'good' | 'bad' | null
+    ) => Promise<void>
+
+    await act(async () => {
+      await onFeedback('msg-2', 'good')
+    })
+
+    // ロールバック後、feedback は null に戻る
+    expect(useChatStore.getState().threads.get('thread-fb-rb')!.messages[1].feedback).toBeNull()
+
+    fetchSpy.mockRestore()
+  })
+
+  it('onFeedback: DELETE(null) で未指定状態に戻せる', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : (input as Request).url
+      const method = typeof input === 'string' ? 'GET' : (input as Request).method
+      if (url.includes('/v1/messages/msg-2/feedback') && method === 'DELETE') {
+        return new Response(null, { status: 204 })
+      }
+      return new Response(JSON.stringify(null), { status: 200 })
+    })
+
+    useChatStore.getState().setMessages('thread-fb-del', [
+      { id: 'msg-1', role: 'user', content: '質問', timestamp: 1000 },
+      { id: 'msg-2', role: 'assistant', content: '回答', timestamp: 2000, feedback: 'good' },
+    ])
+
+    renderChatPage('thread-fb-del')
+
+    await waitFor(() => {
+      expect(screen.getByText('回答')).toBeInTheDocument()
+    })
+
+    const onFeedback = lastChatScreenProps.onFeedback as (
+      messageId: string,
+      next: 'good' | 'bad' | null
+    ) => Promise<void>
+
+    await act(async () => {
+      await onFeedback('msg-2', null)
+    })
+
+    expect(useChatStore.getState().threads.get('thread-fb-del')!.messages[1].feedback).toBeNull()
+    fetchSpy.mockRestore()
+  })
+
+  it('onFeedback: SSE エラーと feedback エラーが同時に立つと両方がバナーに連結表示される', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : (input as Request).url
+      if (url.includes('/v1/messages/msg-2/feedback')) {
+        return new Response('Internal Server Error', { status: 500 })
+      }
+      return new Response(JSON.stringify(null), { status: 200 })
+    })
+
+    useChatStore.getState().setMessages('thread-combined-error', [
+      { id: 'msg-1', role: 'user', content: '質問', timestamp: 1000 },
+      { id: 'msg-2', role: 'assistant', content: '回答', timestamp: 2000, feedback: null },
+    ])
+    useChatStore.getState().setThreadError('thread-combined-error', 'SSE エラー')
+
+    renderChatPage('thread-combined-error')
+
+    await waitFor(() => {
+      expect(screen.getByText('回答')).toBeInTheDocument()
+    })
+
+    const onFeedback = lastChatScreenProps.onFeedback as (
+      messageId: string,
+      next: 'good' | 'bad' | null
+    ) => Promise<void>
+
+    await act(async () => {
+      await onFeedback('msg-2', 'good')
+    })
+
+    await waitFor(() => {
+      const error = lastChatScreenProps.error as string | null
+      expect(error).toContain('SSE エラー')
+      expect(error).toContain('フィードバックの保存に失敗しました')
+    })
+
+    fetchSpy.mockRestore()
+  })
+
+  describe('アナリティクス', () => {
+    it('既存スレッドへの送信で chat_message_send イベント(existing)を送信する', async () => {
+      useChatStore
+        .getState()
+        .setMessages('thread-analytics', [
+          { id: 'msg-1', role: 'user', content: 'テスト', timestamp: 1000 },
+        ])
+      useChatStore.getState().setScope('thread-analytics', {
+        type: 'course',
+        courseSlug: 'llm-2026s',
+        label: 'LLM講座',
+      })
+
+      renderChatPage('thread-analytics')
+
+      await waitFor(() => {
+        expect(screen.getByText('テスト')).toBeInTheDocument()
+      })
+
+      const onSubmit = lastChatScreenProps.onSubmit as (text: string) => void
+      act(() => {
+        onSubmit('こんにちは')
+      })
+
+      expect(mockTrackEvent).toHaveBeenCalledWith('chat_message_send', {
+        screen_name: 'chat_thread',
+        thread_kind: 'existing',
+        thread_id: 'thread-analytics',
+        scope_type: 'course',
+        course_slug: 'llm-2026s',
+        attached_material_count: 0,
+        message_length: 5,
+      })
+
+      // course スコープのため lecture_slug は送信しない
+      const call = mockTrackEvent.mock.calls.find(
+        ([name]: [string]) => name === 'chat_message_send'
+      )!
+      const params = call[1] as Record<string, unknown>
+      expect(Object.keys(params)).not.toContain('lecture_slug')
+    })
+
+    it('スコープなしの既存スレッド送信で scope_type が none になる', async () => {
+      useChatStore
+        .getState()
+        .setMessages('thread-noscope-analytics', [
+          { id: 'msg-1', role: 'user', content: 'test', timestamp: 1000 },
+        ])
+
+      renderChatPage('thread-noscope-analytics')
+
+      await waitFor(() => {
+        expect(screen.getByText('test')).toBeInTheDocument()
+      })
+
+      const onSubmit = lastChatScreenProps.onSubmit as (text: string) => void
+      act(() => {
+        onSubmit('メッセージ')
+      })
+
+      const call = mockTrackEvent.mock.calls.find(
+        ([name]: [string]) => name === 'chat_message_send'
+      )
+      expect(call).toBeDefined()
+      expect(call[1]).toMatchObject({
+        thread_kind: 'existing',
+        scope_type: 'none',
+      })
+    })
+  })
+
+  it('coursesデータがスコープPopover用にChatScreenに渡される', async () => {
+    useChatStore
+      .getState()
+      .setMessages('thread-courses', [
+        { id: 'msg-1', role: 'user', content: 'test', timestamp: 1000 },
+      ])
+
+    renderChatPage('thread-courses')
+
+    await waitFor(() => {
+      expect(screen.getByText('test')).toBeInTheDocument()
+    })
+
+    // useQuery は非同期なので courses が渡されるまで待つ
+    await waitFor(() => {
+      const courses = lastChatScreenProps.courses as Array<{
+        slug: string
+        title: string
+        lectures: unknown[]
+      }>
+      expect(courses).toHaveLength(1)
+      expect(courses[0].slug).toBe('llm-2026s')
+      expect(courses[0].lectures).toHaveLength(1)
+    })
+  })
+})

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "finish-step",
+  "$comment": "Vercel AI SDK Data Stream Protocol: Finish Step Part",
+  "title": "ChatStreamFinishStep",
+  "description": "ステップ完了。1つのLLM API呼び出し単位の完了を示す。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type"],
+  "properties": {
+    "type": { "const": "finish-step" }
+  }
+}

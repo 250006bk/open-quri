@@ -1,0 +1,97 @@
+Scope:
+  oneOf:
+    - type: object
+      required:
+        - type
+        - course_slug
+      properties:
+        type:
+          type: string
+          enum:
+            - course
+        course_slug:
+          type: string
+          description: コースのスラッグ
+          example: intro-to-ml
+    - type: object
+      required:
+        - type
+        - course_slug
+        - lecture_slug
+      properties:
+        type:
+          type: string
+          enum:
+            - lecture
+        course_slug:
+          type: string
+          description: コースのスラッグ
+          example: intro-to-ml
+        lecture_slug:
+          type: string
+          description: 講義のスラッグ
+          example: neural-networks-basics
+  discriminator:
+    propertyName: type
+ContextReference:
+  oneOf:
+    - type: object
+      required:
+        - type
+        - material_id
+      properties:
+        type:
+          type: string
+          enum:
+            - material
+        material_id:
+          type: string
+          format: uuid
+          description: 教材ID
+          example: 550e8400-e29b-41d4-a716-446655440010
+    - type: object
+      required:
+        - type
+        - probing_result_id
+      properties:
+        type:
+          type: string
+          enum:
+            - probing_result
+        probing_result_id:
+          type: string
+          format: uuid
+          description: 理解度チェック結果ID
+          example: 550e8400-e29b-41d4-a716-446655440020
+  discriminator:
+    propertyName: type
+Location:
+  type: object
+  required:
+    - segments
+  properties:
+    segments:
+      type: array
+      items:
+        $ref: '#/LocationSegment'
+      description: ユーザーの現在地を表すセグメント配列
+LocationSegment:
+  type: object
+  required:
+    - type
+  properties:
+    type:
+      type: string
+      enum:
+        - chat
+        - course
+        - lecture
+        - material
+        - probing_result
+      description: セグメントの種類
+    slug:
+      type: string
+      description: スラッグ（course, lecture で使用）
+    id:
+      type: string
+      description: ID（material, probing_result で使用）

@@ -1,0 +1,3 @@
+/* UIパッケージのコンポーネントをTailwindスキャン対象に含める */
+/* アプリ側で @import "@quri/ui/tailwind-sources" するだけでOK */
+@source "./src/**/*.{ts,tsx}";

@@ -1,0 +1,209 @@
+/**
+ * Google Analytics 4 (gtag.js) 読み込み・イベント送信ユーティリティ。
+ *
+ * 本番ビルド (`import.meta.env.PROD === true`) かつ
+ * `VITE_GA_MEASUREMENT_ID` が設定されている場合のみ gtag.js を読み込む。
+ * 開発・テスト環境では何も行わない。
+ *
+ * SPA のページ遷移は GA4 property の Enhanced Measurement (Page views) が
+ * `history.pushState` を購読して自動で `page_view` を送信するため、
+ * このモジュールから手動で `page_view` を送ることはしない。
+ *
+ * カスタムイベントの送信は必ず `trackEvent()` 経由で行い、
+ * 各画面から `window.gtag` を直接呼び出さないこと。
+ */
+
+declare global {
+  interface Window {
+    dataLayer?: unknown[]
+    gtag?: Gtag
+  }
+}
+
+type Gtag = (...args: unknown[]) => void
+
+export const GA_SCRIPT_ID = 'ga-script-loader'
+
+export interface AnalyticsConfig {
+  measurementId: string | undefined
+  enabled: boolean
+}
+
+export function loadAnalyticsConfig(): AnalyticsConfig {
+  return {
+    measurementId: import.meta.env.VITE_GA_MEASUREMENT_ID,
+    enabled: import.meta.env.PROD,
+  }
+}
+
+export function initAnalytics(config: AnalyticsConfig = loadAnalyticsConfig()): void {
+  if (!config.enabled || !config.measurementId) return
+  if (document.getElementById(GA_SCRIPT_ID)) return
+
+  const script = document.createElement('script')
+  script.id = GA_SCRIPT_ID
+  script.async = true
+  script.src = `https://www.googletagmanager.com/gtag/js?id=${config.measurementId}`
+  document.head.appendChild(script)
+
+  window.dataLayer = window.dataLayer ?? []
+  // gtag.js は dataLayer の entry が `Arguments` のときだけ gtag command として処理し、
+  // 通常の Array を push すると無視して /g/collect を送信しない。
+  // Google 公式スニペット (`function gtag(){dataLayer.push(arguments);}`) と同じ形を守ること。
+  const gtag: Gtag = function () {
+    // eslint-disable-next-line prefer-rest-params
+    window.dataLayer?.push(arguments)
+  }
+  window.gtag = gtag
+
+  gtag('js', new Date())
+  gtag('config', config.measurementId)
+}
+
+// ---------------------------------------------------------------------------
+// カスタムイベント型定義
+// ---------------------------------------------------------------------------
+
+/** 論理画面名（URL 構造に依存しない） */
+type ScreenName =
+  | 'login'
+  | 'home'
+  | 'course_detail'
+  | 'lecture_detail'
+  | 'material_detail'
+  | 'chat_thread'
+  | 'quiz_start'
+  | 'quiz_answering'
+  | 'quiz_result'
+
+/** 教材種別（OpenAPI 契約のドメイン語彙に従う） */
+type DocumentType = 'file' | 'link'
+
+/** チャット送信のスコープ種別 */
+type ScopeType = 'none' | 'course' | 'lecture' | 'material'
+
+/** chat_message_send で許容される screen_name (spec 上 5 値固定) */
+type ChatScreenName = Extract<
+  ScreenName,
+  'home' | 'chat_thread' | 'course_detail' | 'lecture_detail' | 'material_detail'
+>
+
+/** イベントパラメータ定義 */
+interface MaterialViewParams {
+  screen_name: ScreenName
+  material_id: string
+  material_title: string
+  course_slug: string
+  lecture_slug?: string
+  document_type: DocumentType
+}
+
+interface MaterialPreviewParams {
+  screen_name: ScreenName
+  material_id: string
+  material_title: string
+  course_slug: string
+  lecture_slug?: string
+  document_type: DocumentType
+}
+
+interface MaterialLinkOpenParams {
+  screen_name: ScreenName
+  material_id: string
+  material_title: string
+  course_slug: string
+  lecture_slug?: string
+  document_type: 'link'
+}
+
+interface ChatMessageSendParamsNew {
+  screen_name: ChatScreenName
+  thread_kind: 'new'
+  thread_correlation_id: string
+  scope_type: ScopeType
+  course_slug?: string
+  lecture_slug?: string
+  attached_material_count: number
+  message_length: number
+}
+
+interface ChatMessageSendParamsExisting {
+  screen_name: ChatScreenName
+  thread_kind: 'existing'
+  thread_id: string
+  scope_type: ScopeType
+  course_slug?: string
+  lecture_slug?: string
+  attached_material_count: number
+  message_length: number
+}
+
+type ChatMessageSendParams = ChatMessageSendParamsNew | ChatMessageSendParamsExisting
+
+interface QuizStartParams {
+  screen_name: 'quiz_start'
+  quiz_session_correlation_id: string
+  course_slug: string
+  lecture_slug: string
+}
+
+interface QuizAnswerParams {
+  screen_name: 'quiz_answering'
+  quiz_session_correlation_id: string
+  course_slug: string
+  lecture_slug: string
+  question_id: string
+  question_index: number
+  question_elapsed_ms: number
+  answer_status: 'answered' | 'skipped'
+  selected_choice?: 'yes' | 'no'
+}
+
+interface QuizSubmitParams {
+  screen_name: 'quiz_answering'
+  quiz_session_correlation_id: string
+  course_slug: string
+  lecture_slug: string
+  question_count: number
+  answered_count: number
+}
+
+/** 送信可能なイベント名とパラメータの対応 */
+type EventMap = {
+  material_view: MaterialViewParams
+  material_preview: MaterialPreviewParams
+  material_link_open: MaterialLinkOpenParams
+  chat_message_send: ChatMessageSendParams
+  quiz_start: QuizStartParams
+  quiz_answer: QuizAnswerParams
+  quiz_submit: QuizSubmitParams
+}
+
+type EventName = keyof EventMap
+
+/**
+ * GA4 カスタムイベント送信ラッパー。
+ *
+ * - 本番環境かつ Measurement ID 設定済みかつ `window.gtag` 初期化済みの場合のみ送信する
+ * - 非本番環境・ID 未設定・未初期化時は no-op（エラーも発生しない）
+ * - 全イベントに共通パラメータ (`app_name`, `event_version`, `page_location`, `page_path`)
+ *   を自動付与する
+ * - `window.gtag` は `apps/learning-app/src/lib/analytics.ts` 内でのみ呼び出す
+ *
+ * センシティブ情報（チャット本文・教材本文・外部 URL・問題文・氏名等）は
+ * 絶対にパラメータに含めないこと。
+ */
+export function trackEvent<K extends EventName>(eventName: K, params: EventMap[K]): void {
+  if (!import.meta.env.PROD) return
+  if (!import.meta.env.VITE_GA_MEASUREMENT_ID) return
+  if (typeof window.gtag !== 'function') return
+
+  const commonParams = {
+    app_name: 'learning-app',
+    event_version: 1,
+    page_location: window.location.href,
+    page_path: window.location.pathname + window.location.search,
+  }
+
+  window.gtag('event', eventName, { ...commonParams, ...params })
+}

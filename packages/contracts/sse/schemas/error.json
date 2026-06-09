@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "error",
+  "title": "ChatStreamError",
+  "description": "ストリーミング中にサーバー側でエラーが発生したことを通知する。このイベントの後に finish(reason=error) と [DONE] が続く。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "errorCode", "errorText"],
+  "properties": {
+    "type": { "const": "error" },
+    "errorCode": {
+      "title": "StreamErrorCode",
+      "type": "string",
+      "enum": ["generation_failed", "internal_error"],
+      "description": "フロントエンドがユーザー向けメッセージを決定するための機械可読エラーコード"
+    },
+    "errorText": {
+      "type": "string",
+      "description": "デバッグ・ログ用の詳細テキスト（Vercel AI SDK Data Stream Protocol 準拠フィールド）"
+    }
+  }
+}

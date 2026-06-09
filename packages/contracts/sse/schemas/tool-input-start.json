@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "tool-input-start",
+  "$comment": "Vercel AI SDK Data Stream Protocol: Tool Input Start Part",
+  "title": "ChatStreamToolInputStart",
+  "description": "ツール呼び出し開始。エージェントがツール（例: search_materials）の呼び出しを開始したことを示す。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "toolCallId", "toolName"],
+  "properties": {
+    "type": { "const": "tool-input-start" },
+    "toolCallId": {
+      "type": "string",
+      "description": "ツール呼び出しの一意識別子"
+    },
+    "toolName": {
+      "type": "string",
+      "description": "呼び出されるツール名（例: search_materials）"
+    }
+  }
+}

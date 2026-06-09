@@ -1,0 +1,68 @@
+/// <reference types="vite/client" />
+import { useEffect } from 'react'
+import type { Preview, ReactRenderer } from '@storybook/react-vite'
+import { withThemeByClassName } from '@storybook/addon-themes'
+
+import '../src/index.css'
+import { applyLocale, isLocale } from '../src/lib/i18n'
+
+const preview: Preview = {
+  globalTypes: {
+    locale: {
+      name: 'Locale',
+      description: 'Display locale',
+      defaultValue: 'ja',
+      toolbar: {
+        icon: 'globe',
+        items: [
+          { value: 'ja', title: '日本語' },
+          { value: 'en', title: 'English' },
+        ],
+        dynamicTitle: true,
+      },
+    },
+  },
+  decorators: [
+    withThemeByClassName<ReactRenderer>({
+      themes: {
+        light: '',
+        dark: 'dark',
+      },
+      defaultTheme: 'light',
+    }),
+    (Story, context) => {
+      const raw = context.globals.locale ?? 'ja'
+      const locale = isLocale(raw) ? raw : 'ja'
+      // `key={locale}` でサブツリーを強制再 render し、
+      // `m.foo_bar()` を直接呼んでいる component が新しい locale で評価される。
+      useEffect(() => {
+        applyLocale(locale)
+      }, [locale])
+      return (
+        <div key={locale}>
+          <Story />
+        </div>
+      )
+    },
+  ],
+  parameters: {
+    controls: {
+      matchers: {
+        color: /(background|color)$/i,
+        date: /Date$/i,
+      },
+    },
+    layout: 'centered',
+    // モバイル幅・ブレークポイント崩れの確認用 viewport プリセット（Storybook 10 ビルトイン）。
+    // iOS 固有挙動（dvh / safe-area / 仮想キーボード）は実機 / iOS Simulator で確認する。
+    // 個別 story で globals.viewport.value にキーを指定して既定 viewport を切り替える。
+    viewport: {
+      options: {
+        iphoneSE: { name: 'iPhone SE (375×667)', styles: { width: '375px', height: '667px' } },
+        iphonePro: { name: 'iPhone Pro (390×844)', styles: { width: '390px', height: '844px' } },
+        tablet: { name: 'タブレット (768×1024)', styles: { width: '768px', height: '1024px' } },
+      },
+    },
+  },
+}
+export default preview

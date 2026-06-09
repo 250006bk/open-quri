@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "source-document",
+  "$comment": "Vercel AI SDK Data Stream Protocol: Source Document Part + 独自拡張。sourceId を削除し sourceType による discriminated union パターンを採用。",
+  "title": "ChatStreamSourceDocument",
+  "description": "RAG 検索で参照されたドキュメントの引用元。引用1件ごとに個別イベントとして送信される。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "sourceType", "mediaType", "title", "excerpt", "materialId"],
+  "properties": {
+    "type": { "const": "source-document" },
+    "sourceType": {
+      "title": "SourceType",
+      "type": "string",
+      "enum": ["material"],
+      "description": "引用元のドキュメント種別。種別に応じて materialId 等の識別フィールドが付与される。"
+    },
+    "mediaType": {
+      "type": "string",
+      "description": "ドキュメントの MIME タイプ（例: application/pdf）"
+    },
+    "title": {
+      "type": "string",
+      "description": "引用元のドキュメント名（表示用）"
+    },
+    "excerpt": {
+      "type": "string",
+      "description": "引用された文章の抜粋"
+    },
+    "materialId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "引用元の教材ID（sourceType: material 時に付与。教材ページへのリンク生成用）"
+    },
+    "pageNumber": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "引用元のページ番号"
+    }
+  }
+}

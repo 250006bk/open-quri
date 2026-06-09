@@ -1,0 +1,177 @@
+MaterialDetail:
+  type: object
+  required:
+    - id
+    - title
+    - document_type
+    - indexing_status
+    - revised_at
+    - visible
+    - downloadable
+    - display_order
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: 教材ID
+      example: 550e8400-e29b-41d4-a716-446655440000
+    title:
+      type: string
+      description: 教材タイトル
+      example: 第1回講義スライド
+    document_type:
+      $ref: '#/DocumentType'
+    indexing_status:
+      $ref: '#/IndexingStatus'
+    revised_at:
+      type: string
+      format: date-time
+      description: 教材の改訂日時
+      example: '2026-04-01T10:00:00+09:00'
+    visible:
+      type: boolean
+      description: 受講生への公開状態。true=公開、false=非表示（デフォルト）
+      example: false
+    downloadable:
+      type: boolean
+      description: ダウンロード許可。true=ダウンロード可、false=ダウンロード不可（デフォルト）
+      example: false
+    display_order:
+      type: integer
+      minimum: 0
+      description: グループ（コースまたは講義）内での表示順（昇順）
+      example: 0
+    source_uri:
+      type: string
+      nullable: true
+      description: ソースURI（LinkDocument=外部URL、FileDocument=ストレージURI）
+      example: https://www.notion.so/page-id
+    course_slug:
+      type: string
+      nullable: true
+      description: 紐づくコースのslug（フラットURL設計のため親情報を含める）
+      example: machine-learning-101
+    lecture_slug:
+      type: string
+      nullable: true
+      description: 紐づく講義のslug（フラットURL設計のため親情報を含める）
+      example: lecture-01
+    content_url:
+      type: string
+      format: uri
+      nullable: true
+      description: |
+        教材コンテンツの閲覧用URL。
+        - FileDocument: S3 Pre-signed Download URL
+        - LinkDocument: source_uriと同値
+        - 閲覧不可（status≠ready）の場合: null
+      example: https://example-bucket.s3.amazonaws.com/materials/550e8400/doc.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256
+    content_url_expires_in:
+      type: integer
+      nullable: true
+      description: content_urlの有効期限（秒）。LinkDocument・nullの場合はnull。
+      example: 3600
+MaterialListItem:
+  type: object
+  required:
+    - id
+    - title
+    - document_type
+    - indexing_status
+    - revised_at
+    - visible
+    - downloadable
+    - display_order
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: 教材ID
+      example: 550e8400-e29b-41d4-a716-446655440000
+    title:
+      type: string
+      description: 教材タイトル
+      example: 第1回講義スライド
+    document_type:
+      $ref: '#/DocumentType'
+    indexing_status:
+      $ref: '#/IndexingStatus'
+    revised_at:
+      type: string
+      format: date-time
+      description: 教材の改訂日時
+      example: '2026-04-01T10:00:00+09:00'
+    visible:
+      type: boolean
+      description: 受講生への公開状態。true=公開、false=非表示（デフォルト）
+      example: false
+    downloadable:
+      type: boolean
+      description: ダウンロード許可。true=ダウンロード可、false=ダウンロード不可（デフォルト）
+      example: false
+    display_order:
+      type: integer
+      minimum: 0
+      description: グループ（コースまたは講義）内での表示順（昇順）
+      example: 0
+    course_title:
+      type: string
+      nullable: true
+      description: 紐づくコースのタイトル（ContextPicker表示用）
+      example: LLM講座 2026 Spring
+    external_url:
+      type: string
+      format: uri
+      nullable: true
+      description: |
+        LinkDocument の外部 URL。
+        - document_type が link かつ source_uri が http:// または https:// で始まる場合のみ値が入る
+        - document_type が file の場合は null
+        - source_uri が HTTP(S) 以外のスキーマを持つ LinkDocument は null
+      example: https://www.notion.so/page-id
+    file_type:
+      $ref: '#/FileType'
+    lecture_title:
+      type: string
+      nullable: true
+      description: 紐づく講義のタイトル（ContextPicker表示用）
+      example: 第1回 大規模言語モデルの基礎
+  description: 教材一覧用の軽量スキーマ。
+DocumentType:
+  type: string
+  enum:
+    - link
+    - file
+  description: |
+    ドキュメント種別:
+    - link: 外部URL（Notion、arXiv等）
+    - file: アップロードファイル（PDF、Notebook等）
+  example: link
+FileType:
+  type: string
+  nullable: true
+  enum:
+    - pdf
+    - ipynb
+    - txt
+  description: |
+    ファイル種別（FileDocumentのみ）:
+    - pdf: PDFファイル
+    - ipynb: Jupyter Notebook
+    - txt: テキストファイル
+    source_uriから拡張子を抽出して判定。LinkDocumentまたは判定不可の場合はnull。
+  example: pdf
+IndexingStatus:
+  type: string
+  enum:
+    - pending
+    - processing
+    - indexed
+    - failed
+  description: |
+    インデックス化ステータス:
+    - pending: アップロード完了、インデックス化待ち
+    - processing: Step Functions パイプライン実行中
+    - indexed: インデックス化完了
+    - failed: インデックス化失敗
+  example: pending

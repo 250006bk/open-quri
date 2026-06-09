@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+dist-ssr/
+build/
+*.tsbuildinfo
+storybook-static/
+
+# Test / coverage
+coverage/
+.vitest/
+
+# Environment variables (never commit real values)
+.env
+.env.local
+.env.*.local
+
+# Local references to a sibling open-quri / quri checkout (dev only)
+*.local.json
+pnpm-workspace.local.yaml
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Playwright CLI verification artifacts
+.playwright-cli/

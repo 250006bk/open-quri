@@ -1,0 +1,47 @@
+CourseDetail:
+  type: object
+  required:
+    - slug
+    - title
+  properties:
+    slug:
+      type: string
+      description: コースのslug
+      example: machine-learning-101
+    title:
+      type: string
+      description: コースタイトル
+      example: 機械学習入門
+    start_date:
+      type: string
+      format: date
+      nullable: true
+      description: コース開始日
+      example: '2026-04-01'
+CourseWithLectures:
+  type: object
+  required:
+    - slug
+    - title
+    - lectures
+  properties:
+    slug:
+      type: string
+      description: コースのslug
+      example: machine-learning-101
+    title:
+      type: string
+      description: コースタイトル
+      example: 機械学習入門
+    start_date:
+      type: string
+      format: date
+      nullable: true
+      description: コース開始日
+      example: '2026-04-01'
+    lectures:
+      type: array
+      items:
+        $ref: lectures.yaml#/LectureListItem
+      description: コースに属する講義一覧
+  description: コースと講義一覧をネストで返すスキーマ。サイドバーやスコープ選択ツリー用。

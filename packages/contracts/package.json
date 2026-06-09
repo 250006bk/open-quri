@@ -1,0 +1,21 @@
+{
+  "name": "@quri/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./types": "./ts-client/types.d.ts",
+    "./sse": "./ts-client/sse.d.ts"
+  },
+  "scripts": {
+    "generate": "pnpm generate:openapi && pnpm generate:sse",
+    "generate:openapi": "openapi-typescript openapi/root.yaml -o ts-client/types.d.ts",
+    "generate:sse": "npx json-schema-to-typescript --cwd sse sse/chat-stream-event.json > ts-client/sse.d.ts",
+    "lint:spec": "npx @stoplight/spectral-cli lint openapi/root.yaml"
+  },
+  "devDependencies": {
+    "json-schema-to-typescript": "^15.0.0",
+    "openapi-typescript": "^7.6.1"
+  },
+  "packageManager": "pnpm@10.30.0+sha512.2b5753de015d480eeb88f5b5b61e0051f05b4301808a82ec8b840c9d2adf7748eb352c83f5c1593ca703ff1017295bc3fdd3119abb9686efc96b9fcb18200937"
+}

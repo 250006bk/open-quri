@@ -1,0 +1,30 @@
+DisplayLocale:
+  type: string
+  enum:
+    - ja
+    - en
+  description: 受講生の UI 表示言語
+UserSettings:
+  type: object
+  required:
+    - display_locale
+  properties:
+    display_locale:
+      $ref: '#/DisplayLocale'
+UpdateUserSettingsRequest:
+  type: object
+  required:
+    - display_locale
+  properties:
+    display_locale:
+      $ref: '#/DisplayLocale'
+AcceptLanguageHeader:
+  name: Accept-Language
+  in: header
+  required: false
+  description: |
+    ブラウザの言語設定。受講生の `user_settings` 行が未作成の場合に初期値推定に使う。
+    対応値は `ja*` / `en*`。q-value を尊重し、両方含まない値は無視する。
+  schema:
+    type: string
+    example: ja,en-US;q=0.9

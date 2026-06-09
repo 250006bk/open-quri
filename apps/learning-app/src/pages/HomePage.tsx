@@ -1,0 +1,82 @@
+import { useMemo } from 'react'
+import { useViewTransitionNavigate as useNavigate } from '@/lib/useViewTransitionNavigate'
+import { HomeScreen } from '@/components/screen/home/home-screen'
+import type { CourseSchedule } from '@/components/screen/home/home-screen'
+import { useApi } from '@/lib/api-context'
+import { useChatStream } from '@/features/chat'
+import { t } from '@/i18n/messages'
+import { trackEvent } from '@/lib/analytics'
+
+export default function HomePage() {
+  const promptSuggestions = [
+    t('home_suggest_summarize'),
+    t('home_suggest_explain_terms'),
+    t('home_suggest_check_understanding'),
+  ]
+  const navigate = useNavigate()
+  const $api = useApi()
+  const { sendMessage } = useChatStream()
+
+  // AppShell が既にフェッチ済みなので TanStack Query のキャッシュから取得（追加リクエストなし）
+  const { data: coursesData } = $api.useSuspenseQuery('get', '/v1/users/me/courses')
+
+  // 各コースの直近の過去講義1件 + 未来講義1件を抽出
+  const courseSchedules: CourseSchedule[] = useMemo(() => {
+    const now = new Date()
+    return (coursesData ?? []).map((course) => {
+      const scheduled = course.lectures
+        .filter((l) => l.scheduled_at != null)
+        .map((l) => ({ ...l, scheduledAt: new Date(l.scheduled_at!) }))
+        .sort((a, b) => a.scheduledAt.getTime() - b.scheduledAt.getTime())
+
+      // 一番近い過去の講義（now以前で最も新しいもの）
+      const pastLectures = scheduled.filter((l) => l.scheduledAt.getTime() <= now.getTime())
+      const past = pastLectures.length > 0 ? pastLectures[pastLectures.length - 1] : undefined
+
+      // 一番近い未来の講義（nowより後で最も古いもの）
+      const next = scheduled.find((l) => l.scheduledAt.getTime() > now.getTime())
+
+      return {
+        courseSlug: course.slug,
+        courseTitle: course.title,
+        totalLectures: course.lectures.length,
+        pastLecture: past
+          ? { slug: past.slug, title: past.title, scheduledAt: past.scheduled_at! }
+          : undefined,
+        nextLecture: next
+          ? { slug: next.slug, title: next.title, scheduledAt: next.scheduled_at! }
+          : undefined,
+      }
+    })
+  }, [coursesData])
+
+  const handleSubmit = (text: string) => {
+    const requestToken = sendMessage(text)
+    // chat_message_send: ホームからの送信は常に新規スレッド・スコープなし
+    trackEvent('chat_message_send', {
+      screen_name: 'home',
+      thread_kind: 'new',
+      thread_correlation_id: requestToken,
+      scope_type: 'none',
+      attached_material_count: 0,
+      message_length: text.length,
+    })
+    navigate(`/chat/${requestToken}`)
+  }
+
+  const handleLectureClick = (courseSlug: string, lectureSlug: string) => {
+    navigate(`/courses/${courseSlug}/lectures/${lectureSlug}`)
+  }
+
+  return (
+    <HomeScreen
+      greeting={t('home_greeting')}
+      promptSuggestions={promptSuggestions}
+      courseSchedules={courseSchedules}
+      onSubmit={handleSubmit}
+      onPromptSuggestionClick={handleSubmit}
+      onLectureClick={handleLectureClick}
+      onCourseClick={(courseSlug) => navigate(`/courses/${courseSlug}`)}
+    />
+  )
+}

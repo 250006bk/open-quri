@@ -1,0 +1,517 @@
+import { type ReactNode, useState } from 'react'
+import { cn } from '@/lib/utils'
+import { t } from '@/i18n/messages'
+import {
+  BookOpen,
+  PanelLeftClose,
+  PanelLeft,
+  Plus,
+  MessageCircle,
+  Rocket,
+  ChevronRight,
+  ChevronDown,
+  CircleUser,
+  Settings,
+  Sun,
+  Moon,
+  LogOut,
+} from 'lucide-react'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { OverlayPanel } from '@/components/ui/overlay-panel'
+import { useIsDesktop } from '@/lib/useMediaQuery'
+
+// --- 型定義 ---
+
+export type SidebarLecture = {
+  slug: string
+  title: string
+}
+
+export type SidebarCourse = {
+  slug: string
+  title: string
+  lectures?: SidebarLecture[]
+}
+
+export type SidebarChat = {
+  id: string
+  title: string
+}
+
+export type SidebarUser = {
+  email: string
+}
+
+interface AppLayoutProps {
+  /** サイドバーの開閉状態 */
+  sidebarOpen: boolean
+  /** サイドバー開閉トグル */
+  onToggleSidebar: () => void
+  /** メインコンテンツ領域 */
+  children: ReactNode
+
+  // --- サイドバーデータ ---
+  /** 受講中のコース */
+  courses?: SidebarCourse[]
+  /** 現在選択中のコーススラッグ */
+  activeCourseSlug?: string
+  /** 現在選択中の講義スラッグ */
+  activeLectureSlug?: string
+  /** 最近のチャット */
+  recentChats?: SidebarChat[]
+  /** 現在選択中のチャットID */
+  activeChatId?: string
+  /** ロードマップ・更新履歴ページを表示中か */
+  activeChangelog?: boolean
+  /** 未読のアップデート通知があるか */
+  hasUnreadChangelogNotification?: boolean
+  /** ユーザー情報 */
+  user?: SidebarUser
+  /** 現在のテーマ */
+  theme?: 'light' | 'dark'
+
+  // --- サイドバーコールバック ---
+  renderHomeLink?: (props: {
+    children: ReactNode
+    className: string
+    'aria-label': string
+  }) => ReactNode
+  onNewChat?: () => void
+  onChangelogClick?: () => void
+  onCourseClick?: (slug: string) => void
+  onLectureClick?: (courseSlug: string, lectureSlug: string) => void
+  onChatClick?: (id: string) => void
+  onSettings?: () => void
+  onToggleTheme?: () => void
+  onLogout?: () => void
+}
+
+// --- サイドバー内部コンポーネント ---
+
+function SidebarSection({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="mt-6">
+      <div className="px-3 text-xs font-medium text-muted-foreground">{label}</div>
+      <div className="mt-1 flex flex-col gap-0.5">{children}</div>
+    </div>
+  )
+}
+
+function CourseTree({
+  course,
+  activeCourseSlug,
+  activeLectureSlug,
+  onCourseClick,
+  onLectureClick,
+}: {
+  course: SidebarCourse
+  activeCourseSlug?: string
+  activeLectureSlug?: string
+  onCourseClick?: (slug: string) => void
+  onLectureClick?: (courseSlug: string, lectureSlug: string) => void
+}) {
+  const isActiveCourse = course.slug === activeCourseSlug
+  const hasLectures = course.lectures && course.lectures.length > 0
+  const [expanded, setExpanded] = useState(isActiveCourse)
+
+  const handleCourseClick = () => {
+    setExpanded(true)
+    onCourseClick?.(course.slug)
+  }
+
+  return (
+    <div>
+      <div className="flex items-center">
+        {/* 展開トグル */}
+        {hasLectures ? (
+          <button
+            onClick={() => setExpanded(!expanded)}
+            className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground"
+            aria-label={expanded ? t('nav_collapse') : t('nav_expand')}
+          >
+            <ChevronRight className={cn('size-3 transition-transform', expanded && 'rotate-90')} />
+          </button>
+        ) : (
+          <span className="w-5" />
+        )}
+        <button
+          onClick={handleCourseClick}
+          className={cn(
+            'flex min-w-0 flex-1 items-center rounded-lg px-2 py-1.5 text-left text-sm transition-colors',
+            isActiveCourse && !activeLectureSlug
+              ? 'bg-muted font-medium text-foreground'
+              : 'text-secondary-foreground hover:bg-muted'
+          )}
+        >
+          <span className="truncate">{course.title}</span>
+        </button>
+      </div>
+
+      {/* 講義一覧 */}
+      {expanded && hasLectures && (
+        <div className="ml-[9px] flex flex-col gap-0.5 border-l border-border pl-[15px]">
+          {course.lectures!.map((lecture) => (
+            <button
+              key={lecture.slug}
+              onClick={() => onLectureClick?.(course.slug, lecture.slug)}
+              className={cn(
+                'flex items-center rounded-lg px-2 py-1.5 text-left text-sm transition-colors',
+                lecture.slug === activeLectureSlug && isActiveCourse
+                  ? 'bg-muted font-medium text-foreground'
+                  : 'text-secondary-foreground hover:bg-muted'
+              )}
+            >
+              <span className="truncate">{lecture.title}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function SidebarNav({
+  courses = [],
+  activeCourseSlug,
+  activeLectureSlug,
+  recentChats = [],
+  activeChatId,
+  onNewChat,
+  onCourseClick,
+  onLectureClick,
+  onChatClick,
+}: Pick<
+  AppLayoutProps,
+  | 'courses'
+  | 'activeCourseSlug'
+  | 'activeLectureSlug'
+  | 'recentChats'
+  | 'activeChatId'
+  | 'onNewChat'
+  | 'onCourseClick'
+  | 'onLectureClick'
+  | 'onChatClick'
+>) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      {/* 新しいチャット */}
+      <button
+        onClick={onNewChat}
+        className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-left text-sm text-secondary-foreground transition-colors hover:bg-muted"
+      >
+        <Plus className="size-4" />
+        {t('nav_new_chat')}
+      </button>
+
+      {/* 受講中のコース */}
+      {courses.length > 0 && (
+        <SidebarSection label={t('nav_enrolled_courses')}>
+          {courses.map((course) => (
+            <CourseTree
+              key={course.slug}
+              course={course}
+              activeCourseSlug={activeCourseSlug}
+              activeLectureSlug={activeLectureSlug}
+              onCourseClick={onCourseClick}
+              onLectureClick={onLectureClick}
+            />
+          ))}
+        </SidebarSection>
+      )}
+
+      {/* 最近のチャット */}
+      {recentChats.length > 0 && (
+        <SidebarSection label={t('nav_recent_chats')}>
+          {recentChats.map((chat) => (
+            <button
+              key={chat.id}
+              onClick={() => onChatClick?.(chat.id)}
+              className={cn(
+                'flex items-center gap-1.5 rounded-lg px-3 py-2 text-left text-sm transition-colors',
+                chat.id === activeChatId
+                  ? 'bg-muted font-medium text-foreground'
+                  : 'text-secondary-foreground hover:bg-muted'
+              )}
+            >
+              <MessageCircle className="size-3.5 shrink-0" />
+              <span className="truncate">{chat.title}</span>
+            </button>
+          ))}
+        </SidebarSection>
+      )}
+    </div>
+  )
+}
+
+function SidebarUserFooter({
+  user,
+  theme,
+  activeChangelog,
+  hasUnreadChangelogNotification,
+  onSettings,
+  onToggleTheme,
+  onChangelogClick,
+  onLogout,
+}: Pick<
+  AppLayoutProps,
+  | 'user'
+  | 'theme'
+  | 'activeChangelog'
+  | 'hasUnreadChangelogNotification'
+  | 'onSettings'
+  | 'onToggleTheme'
+  | 'onChangelogClick'
+  | 'onLogout'
+>) {
+  if (!user) return null
+
+  return (
+    <div className="shrink-0 border-t border-border px-1 py-2">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button className="flex w-full items-center gap-1.5 rounded-lg px-3 py-2 text-left transition-colors hover:bg-muted">
+            <CircleUser className="size-4 shrink-0 text-muted-foreground" />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm text-secondary-foreground">{user.email}</div>
+            </div>
+            {hasUnreadChangelogNotification && (
+              <span
+                aria-label={t('nav_updates_unread')}
+                className="size-2 shrink-0 rounded-full bg-unread"
+              />
+            )}
+            <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent side="top" align="start" className="w-56">
+          <DropdownMenuItem className="text-xs" onClick={onSettings}>
+            <Settings className="size-3.5" />
+            {t('common_settings')}
+          </DropdownMenuItem>
+          <DropdownMenuItem className="text-xs" onClick={onToggleTheme}>
+            {theme === 'dark' ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
+            {theme === 'dark' ? t('common_theme_light') : t('common_theme_dark')}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            aria-current={activeChangelog ? 'page' : undefined}
+            className="text-xs"
+            onClick={onChangelogClick}
+          >
+            <Rocket className="size-3.5" />
+            <span className="min-w-0 flex-1">{t('nav_changelog')}</span>
+            {hasUnreadChangelogNotification && (
+              <span
+                aria-label={t('nav_updates_unread')}
+                className="size-2 shrink-0 rounded-full bg-unread"
+              />
+            )}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem className="text-xs" onClick={onLogout}>
+            <LogOut className="size-3.5" />
+            {t('common_logout')}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  )
+}
+
+// --- サイドバーパネル（デスクトップ / モバイル共用） ---
+
+function SidebarPanel({
+  onToggleSidebar,
+  navProps,
+  footerProps,
+}: {
+  onToggleSidebar: () => void
+  navProps: Pick<
+    AppLayoutProps,
+    | 'courses'
+    | 'activeCourseSlug'
+    | 'activeLectureSlug'
+    | 'recentChats'
+    | 'activeChatId'
+    | 'renderHomeLink'
+    | 'onNewChat'
+    | 'onCourseClick'
+    | 'onLectureClick'
+    | 'onChatClick'
+  >
+  footerProps: Pick<
+    AppLayoutProps,
+    | 'user'
+    | 'theme'
+    | 'activeChangelog'
+    | 'hasUnreadChangelogNotification'
+    | 'onSettings'
+    | 'onToggleTheme'
+    | 'onChangelogClick'
+    | 'onLogout'
+  >
+}) {
+  return (
+    <>
+      {/* ブランドヘッダー + 折りたたみボタン */}
+      <header className="flex h-14 shrink-0 items-center justify-between px-4">
+        {navProps.renderHomeLink?.({
+          children: (
+            <>
+              <BookOpen className="size-4 text-foreground" />
+              <span className="text-sm font-semibold text-foreground">
+                {t('common_brand_name')}
+              </span>
+            </>
+          ),
+          className: 'flex items-center gap-1.5 rounded-md transition-colors hover:opacity-70',
+          'aria-label': t('nav_home_link_aria'),
+        }) ?? (
+          <div className="flex items-center gap-1.5">
+            <BookOpen className="size-4 text-foreground" />
+            <span className="text-sm font-semibold text-foreground">{t('common_brand_name')}</span>
+          </div>
+        )}
+        <button
+          onClick={onToggleSidebar}
+          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground tap-target"
+          aria-label={t('nav_sidebar_close')}
+        >
+          <PanelLeftClose className="size-4" />
+        </button>
+      </header>
+
+      {/* ナビゲーション（スクロール） */}
+      <nav className="flex-1 overflow-y-auto px-1 py-1">
+        <SidebarNav {...navProps} />
+      </nav>
+
+      {/* ユーザーメニュー（固定） */}
+      <SidebarUserFooter {...footerProps} />
+    </>
+  )
+}
+
+// --- メインコンポーネント ---
+
+/**
+ * チャット中心レイアウト。
+ * 左に折りたたみ可能なサイドバー、右に広いコンテンツ領域。
+ */
+export function AppLayout({
+  sidebarOpen,
+  onToggleSidebar,
+  children,
+  courses,
+  activeCourseSlug,
+  activeLectureSlug,
+  recentChats,
+  activeChatId,
+  activeChangelog,
+  hasUnreadChangelogNotification,
+  user,
+  theme,
+  renderHomeLink,
+  onNewChat,
+  onChangelogClick,
+  onCourseClick,
+  onLectureClick,
+  onChatClick,
+  onSettings,
+  onToggleTheme,
+  onLogout,
+}: AppLayoutProps) {
+  const navProps = {
+    courses,
+    activeCourseSlug,
+    activeLectureSlug,
+    recentChats,
+    activeChatId,
+    renderHomeLink,
+    onNewChat,
+    onCourseClick,
+    onLectureClick,
+    onChatClick,
+  }
+  const footerProps = {
+    user,
+    theme,
+    activeChangelog,
+    hasUnreadChangelogNotification,
+    onSettings,
+    onToggleTheme,
+    onChangelogClick,
+    onLogout,
+  }
+
+  // <lg ではサイドバーを Radix overlay（モーダル）として描画する。lg+ では下のインライン aside を使う。
+  const isDesktop = useIsDesktop()
+
+  return (
+    <div className="flex h-dvh">
+      {/* デスクトップサイドバー */}
+      <aside
+        className={cn(
+          'hidden flex-col border-r border-border bg-background transition-[width] duration-200 lg:flex',
+          sidebarOpen ? 'w-72' : 'w-0 overflow-hidden border-r-0'
+        )}
+      >
+        <SidebarPanel
+          onToggleSidebar={onToggleSidebar}
+          navProps={navProps}
+          footerProps={footerProps}
+        />
+      </aside>
+
+      {/* メイン領域 */}
+      <div className="relative flex flex-1 flex-col overflow-hidden">
+        {/* サイドバー開閉ボタン（サイドバー閉じ時: デスクトップ、常時: モバイル） */}
+        {/* min-h-14 + pt-safe: ノッチ分を上に確保しつつ、ボタンが切れないよう高さを伸長可にする */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex min-h-14 items-center px-4 pt-safe">
+          {!sidebarOpen && (
+            <button
+              onClick={onToggleSidebar}
+              className="pointer-events-auto hidden rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground lg:block"
+              aria-label={t('nav_sidebar_open')}
+            >
+              <PanelLeft className="size-4" />
+            </button>
+          )}
+          <button
+            onClick={onToggleSidebar}
+            className="pointer-events-auto rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground tap-target lg:hidden"
+            aria-label={t('nav_menu')}
+          >
+            <PanelLeft className="size-4" />
+          </button>
+        </div>
+
+        {/* コンテンツ */}
+        <main className="flex-1 overflow-y-auto">{children}</main>
+      </div>
+
+      {/* モバイルオーバーレイサイドバー（<lg のみ。Radix で scroll lock / focus trap / aria-modal を満たす） */}
+      {!isDesktop && (
+        <OverlayPanel
+          open={sidebarOpen}
+          onOpenChange={(open) => {
+            if (!open) onToggleSidebar()
+          }}
+          side="left"
+          ariaLabel={t('nav_menu')}
+        >
+          <SidebarPanel
+            onToggleSidebar={onToggleSidebar}
+            navProps={navProps}
+            footerProps={footerProps}
+          />
+        </OverlayPanel>
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,464 @@
+import { useEffect, useMemo, useState, Suspense } from 'react'
+import { ErrorBoundary } from 'react-error-boundary'
+import { useParams, Navigate } from 'react-router-dom'
+import type { components } from '@quri/contracts/types'
+import type { ChatMessageItem } from '@/components/screen/chat/chat-screen'
+import { ChatScreen } from '@/components/screen/chat/chat-screen'
+import type { CitationSourceItem } from '@/components/ui/citation-sources'
+import { ContentPreviewDialog } from '@/components/screen/_shared/content-preview-dialog'
+import type { ChatMessage as StoreChatMessage } from '@/features/chat'
+import { useChatStream, useChatStore, mapServerTraceSteps } from '@/features/chat'
+import { MaterialPreview } from '@/features/course'
+import { toContextItem } from '@/features/context'
+import type { ScopeRef } from '@/features/context'
+import { useApi, useClient } from '@/lib/api-context'
+import { t } from '@/i18n/messages'
+import { trackEvent } from '@/lib/analytics'
+
+type ServerScope =
+  | { type: 'course'; course_slug: string }
+  | { type: 'lecture'; course_slug: string; lecture_slug: string }
+
+/** サーバーの Scope（snake_case）→ クライアントの ScopeRef（camelCase）に変換 */
+function mapServerScope(scope: ServerScope): ScopeRef {
+  if (scope.type === 'course') {
+    return { type: 'course', courseSlug: scope.course_slug, label: scope.course_slug }
+  }
+  return {
+    type: 'lecture',
+    courseSlug: scope.course_slug,
+    lectureSlug: scope.lecture_slug,
+    label: scope.lecture_slug,
+  }
+}
+
+type ServerChatMessage = components['schemas']['ChatMessage']
+type ServerCitation = components['schemas']['Citation']
+
+/** 表示層は sourceType / mediaType を使わないため、CitationSourceItem の必要フィールドのみに落とす。 */
+function storeCitationToItem(
+  c: NonNullable<StoreChatMessage['citations']>[number]
+): CitationSourceItem {
+  return { title: c.title, excerpt: c.excerpt, materialId: c.materialId, pageNumber: c.pageNumber }
+}
+
+function serverCitationToItem(c: ServerCitation): CitationSourceItem {
+  return {
+    title: c.title,
+    excerpt: c.excerpt,
+    materialId: c.material_id,
+    pageNumber: c.page_number,
+  }
+}
+
+/** サーバー Citation → ストア Citation。hydrate 経路で使用。 */
+function serverCitationToStore(
+  c: ServerCitation
+): NonNullable<StoreChatMessage['citations']>[number] {
+  return {
+    sourceType: c.source_type,
+    mediaType: c.media_type,
+    title: c.title,
+    excerpt: c.excerpt,
+    materialId: c.material_id,
+    pageNumber: c.page_number,
+  }
+}
+
+/** ストアのメッセージ型 → 画面表示用 ChatMessageItem。feedback は store 側が optional のため null 正規化する。 */
+function toChatMessageItemFromStore(m: StoreChatMessage): ChatMessageItem {
+  return {
+    id: m.id,
+    role: m.role,
+    content: m.content,
+    feedback: m.feedback ?? null,
+    ...(m.citations &&
+      m.citations.length > 0 && { citations: m.citations.map(storeCitationToItem) }),
+    ...(m.traceSteps?.length && { traceSteps: m.traceSteps }),
+  }
+}
+
+/** サーバー型 → 画面表示用 ChatMessageItem。サーバー側は feedback が required のため正規化不要。 */
+function toChatMessageItemFromServer(m: ServerChatMessage): ChatMessageItem {
+  return {
+    id: m.id,
+    role: m.role,
+    content: m.content,
+    feedback: m.feedback,
+    ...(m.citations.length > 0 && { citations: m.citations.map(serverCitationToItem) }),
+    ...(m.trace_steps?.length && { traceSteps: mapServerTraceSteps(m.trace_steps) }),
+  }
+}
+
+export default function ChatPage() {
+  const { threadId } = useParams<{ threadId: string }>()
+  const [inputValue, setInputValue] = useState('')
+  const [isScopePending, setIsScopePending] = useState(false)
+  const [previewSource, setPreviewSource] = useState<CitationSourceItem | null>(null)
+  const [pendingFeedbackMessageIds, setPendingFeedbackMessageIds] = useState<Set<string>>(
+    () => new Set()
+  )
+  // SSE エラー（thread.error）と分離して管理し、意味を混ぜない
+  const [feedbackError, setFeedbackError] = useState<string | null>(null)
+  const $api = useApi()
+  const client = useClient()
+
+  // --- データ取得 ---
+
+  // ストアからスレッド状態を取得（ストリーミング中やhydrate済みのスレッド）
+  const thread = useChatStore((s) => (threadId ? s.threads.get(threadId) : undefined))
+
+  // サーバーからスレッド詳細を取得（ストアに未登録の場合のみ有効化）
+  const { data: serverThread } = $api.useQuery(
+    'get',
+    '/v1/threads/{thread_id}',
+    { params: { path: { thread_id: threadId! } } },
+    { enabled: !!threadId && !thread }
+  )
+
+  // requestToken → realThreadId のリダイレクトマップ
+  const redirectTo = useChatStore((s) => (threadId ? s.pendingRedirects.get(threadId) : undefined))
+
+  // ストリーミング状態（threadId で追跡）
+  const { sendMessage, isLoading, error } = useChatStream(threadId)
+
+  // --- 表示データの派生（ストア優先、なければサーバーデータから） ---
+
+  // スコープ: ストア → サーバー → null
+  const effectiveScope = useMemo(
+    () => thread?.scope ?? (serverThread?.scope ? mapServerScope(serverThread.scope) : null),
+    [thread?.scope, serverThread?.scope]
+  )
+
+  const activeScopeCourseSlug =
+    effectiveScope?.type === 'course' || effectiveScope?.type === 'lecture'
+      ? effectiveScope.courseSlug
+      : undefined
+  const activeScopeLectureSlug =
+    effectiveScope?.type === 'lecture' ? effectiveScope.lectureSlug : undefined
+
+  const messages = useMemo<ChatMessageItem[]>(() => {
+    if (thread?.messages?.length) {
+      return thread.messages.map(toChatMessageItemFromStore)
+    }
+    if (serverThread?.messages?.length) {
+      return serverThread.messages.map(toChatMessageItemFromServer)
+    }
+    return []
+  }, [thread?.messages, serverThread?.messages])
+
+  // スコープポップオーバー用コース一覧
+  const { data: coursesData } = $api.useQuery('get', '/v1/users/me/courses')
+
+  const scopeLabel = useMemo(() => {
+    if (!effectiveScope) return t('chat_scope_all_courses_label')
+    const isFallbackLabel =
+      effectiveScope.label === effectiveScope.courseSlug ||
+      (effectiveScope.type === 'lecture' && effectiveScope.label === effectiveScope.lectureSlug)
+    if (!isFallbackLabel) return effectiveScope.label
+    const course = coursesData?.find((c) => c.slug === effectiveScope.courseSlug)
+    if (effectiveScope.type === 'course') return course?.title ?? effectiveScope.courseSlug
+    const lecture = course?.lectures.find((l) => l.slug === effectiveScope.lectureSlug)
+    return lecture?.title ?? effectiveScope.lectureSlug
+  }, [effectiveScope, coursesData])
+
+  const scopeCourses = useMemo(() => {
+    return (coursesData ?? []).map((c) => ({
+      slug: c.slug,
+      title: c.title,
+      lectures: c.lectures.map((l) => ({ slug: l.slug, title: l.title })),
+    }))
+  }, [coursesData])
+
+  const attachedContexts = useMemo(
+    () => (thread?.references ?? []).map(toContextItem),
+    [thread?.references]
+  )
+
+  // スコープに応じた教材をコンテキスト候補として取得
+  const { data: scopeMaterials } = $api.useQuery(
+    'get',
+    '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials',
+    {
+      params: {
+        path: {
+          course_slug: activeScopeCourseSlug!,
+          lecture_slug: activeScopeLectureSlug!,
+        },
+        query: { visible: true },
+      },
+    },
+    { enabled: !!activeScopeCourseSlug && !!activeScopeLectureSlug }
+  )
+  const { data: courseScopeMaterials } = $api.useQuery(
+    'get',
+    '/v1/courses/{course_slug}/materials',
+    { params: { path: { course_slug: activeScopeCourseSlug! }, query: { visible: true } } },
+    { enabled: !!activeScopeCourseSlug && !activeScopeLectureSlug }
+  )
+
+  const availableContexts = useMemo(() => {
+    const rawMaterials = scopeMaterials ?? courseScopeMaterials ?? []
+    return rawMaterials.map((m) => {
+      const parts = [m.course_title, m.lecture_title].filter(Boolean)
+      return {
+        id: m.id,
+        title: m.title,
+        description: parts.length > 0 ? parts.join('/') : undefined,
+      }
+    })
+  }, [scopeMaterials, courseScopeMaterials])
+
+  // スレッド切替時は feedback 関連のローカル state をリセット
+  // （ChatPage はルート間で再利用されるため、別スレッドに残留させない）
+  useEffect(() => {
+    setFeedbackError(null)
+    setPendingFeedbackMessageIds(new Set())
+  }, [threadId])
+
+  // --- Hook 集約ここまで ---
+
+  // confirmThread 後のリダイレクト（宣言的ナビゲーション）
+  if (redirectTo) {
+    return <Navigate to={`/chat/${redirectTo}`} replace />
+  }
+
+  // --- ストアへの遅延hydrate（変更操作の直前に実行） ---
+
+  /** サーバーデータからストアにスレッドを投入する（未投入時のみ） */
+  const ensureStoreThread = () => {
+    if (!threadId || useChatStore.getState().threads.has(threadId)) return
+    if (!serverThread) return
+    const mappedMessages = serverThread.messages.map((m) => ({
+      id: m.id,
+      role: m.role,
+      content: m.content,
+      timestamp: new Date(m.sent_at).getTime(),
+      feedback: m.feedback,
+      ...(m.citations.length > 0 && { citations: m.citations.map(serverCitationToStore) }),
+      ...(m.trace_steps?.length && {
+        traceSteps: mapServerTraceSteps(m.trace_steps),
+      }),
+    }))
+    const scope = serverThread.scope ? mapServerScope(serverThread.scope) : null
+    useChatStore.getState().hydrateThread(threadId, mappedMessages, scope)
+  }
+
+  // --- イベントハンドラ ---
+
+  const handleAttachContext = (item: { id: string; title: string }) => {
+    if (threadId) {
+      ensureStoreThread()
+      useChatStore.getState().addReference(threadId, {
+        type: 'material',
+        materialId: item.id,
+        label: item.title,
+      })
+    }
+  }
+
+  const handleDetachContext = (id: string) => {
+    if (threadId) {
+      ensureStoreThread()
+      useChatStore.getState().removeReference(threadId, id)
+    }
+  }
+
+  const handleSubmit = (text: string) => {
+    if (isScopePending) return
+    ensureStoreThread()
+    const references = thread?.references ?? []
+    sendMessage(text, { threadId, references })
+    // chat_message_send: 既存スレッドへの送信（threadId が確定している）。
+    // course_slug / lecture_slug はスコープから取得できる場合のみ送る。
+    const scopeType = effectiveScope?.type ?? 'none'
+    trackEvent('chat_message_send', {
+      screen_name: 'chat_thread',
+      thread_kind: 'existing',
+      thread_id: threadId!,
+      scope_type: scopeType,
+      ...(activeScopeCourseSlug ? { course_slug: activeScopeCourseSlug } : {}),
+      ...(activeScopeLectureSlug ? { lecture_slug: activeScopeLectureSlug } : {}),
+      attached_material_count: references.length,
+      message_length: text.length,
+    })
+    setInputValue('')
+  }
+
+  /** スコープをローカルストアとサーバーの両方に反映する（PATCH完了まで送信をブロック） */
+  const persistScope = async (scope: ScopeRef | null) => {
+    if (!threadId) return
+    ensureStoreThread()
+    const previousScope = useChatStore.getState().threads.get(threadId)?.scope ?? null
+    useChatStore.getState().setScope(threadId, scope)
+    // サーバーにもスコープ変更を永続化（完了まで isScopePending で送信をブロック）
+    const serverScope = scope
+      ? scope.type === 'course'
+        ? { type: 'course' as const, course_slug: scope.courseSlug }
+        : {
+            type: 'lecture' as const,
+            course_slug: scope.courseSlug,
+            lecture_slug: scope.lectureSlug,
+          }
+      : null
+    setIsScopePending(true)
+    try {
+      const { error: patchError } = await client.PATCH('/v1/threads/{thread_id}', {
+        params: { path: { thread_id: threadId } },
+        body: { scope: serverScope ?? undefined },
+      })
+      if (patchError) {
+        console.error('スコープの保存に失敗しました', patchError)
+        useChatStore.getState().setScope(threadId, previousScope)
+      }
+    } catch (err) {
+      console.error('スコープの保存に失敗しました', err)
+      useChatStore.getState().setScope(threadId, previousScope)
+    } finally {
+      setIsScopePending(false)
+    }
+  }
+
+  const handleScopeAllCourses = async () => {
+    await persistScope(null)
+  }
+
+  const handleScopeCourse = async (slug: string) => {
+    const course = coursesData?.find((c) => c.slug === slug)
+    await persistScope({
+      type: 'course',
+      courseSlug: slug,
+      label: course?.title ?? slug,
+    })
+  }
+
+  /**
+   * メッセージのフィードバックを更新する（楽観的更新＋エラー時ロールバック）。
+   * pendingFeedbackMessageIds で同一メッセージ連打を抑止しているため、
+   * ロールバック時に後発処理と競合しない。
+   */
+  const handleFeedback = async (messageId: string, next: 'good' | 'bad' | null) => {
+    if (!threadId) return
+    if (pendingFeedbackMessageIds.has(messageId)) return
+
+    ensureStoreThread()
+    const entry = useChatStore.getState().threads.get(threadId)
+    const previous = entry?.messages.find((m) => m.id === messageId)?.feedback ?? null
+
+    useChatStore.getState().setMessageFeedback(threadId, messageId, next)
+    setFeedbackError(null)
+    setPendingFeedbackMessageIds((current) => {
+      const updated = new Set(current)
+      updated.add(messageId)
+      return updated
+    })
+
+    try {
+      if (next === null) {
+        const { error: deleteError } = await client.DELETE('/v1/messages/{message_id}/feedback', {
+          params: { path: { message_id: messageId } },
+        })
+        if (deleteError) throw new Error('DELETE feedback failed')
+      } else {
+        const { error: putError } = await client.PUT('/v1/messages/{message_id}/feedback', {
+          params: { path: { message_id: messageId } },
+          body: { type: next },
+        })
+        if (putError) throw new Error('PUT feedback failed')
+      }
+    } catch (err) {
+      console.error('フィードバックの保存に失敗しました', err)
+      useChatStore.getState().setMessageFeedback(threadId, messageId, previous)
+      setFeedbackError(t('chat_feedback_save_error'))
+    } finally {
+      setPendingFeedbackMessageIds((current) => {
+        const updated = new Set(current)
+        updated.delete(messageId)
+        return updated
+      })
+    }
+  }
+
+  const handleScopeLecture = async (courseSlug: string, lectureSlug: string) => {
+    const course = coursesData?.find((c) => c.slug === courseSlug)
+    const lecture = course?.lectures.find((l) => l.slug === lectureSlug)
+    await persistScope({
+      type: 'lecture',
+      courseSlug,
+      lectureSlug,
+      label: lecture?.title ?? lectureSlug,
+    })
+  }
+
+  return (
+    <>
+      <ChatScreen
+        messages={messages}
+        onCitationClick={setPreviewSource}
+        isLoading={isLoading}
+        error={[error, feedbackError].filter(Boolean).join(' / ') || null}
+        inputValue={inputValue}
+        onInputChange={setInputValue}
+        onSubmit={handleSubmit}
+        scopeLabel={scopeLabel}
+        courses={scopeCourses}
+        activeCourseSlug={activeScopeCourseSlug}
+        activeLectureSlug={activeScopeLectureSlug}
+        onAllCoursesClick={handleScopeAllCourses}
+        onCourseClick={handleScopeCourse}
+        onLectureClick={handleScopeLecture}
+        attachedContexts={attachedContexts}
+        availableContexts={availableContexts}
+        onAttachContext={handleAttachContext}
+        onDetachContext={handleDetachContext}
+        onFeedback={handleFeedback}
+        pendingFeedbackMessageIds={pendingFeedbackMessageIds}
+        streamingStatus={
+          thread?.streamingPhase != null || (thread?.toolSteps?.length ?? 0) > 0
+            ? { phase: thread!.streamingPhase, toolSteps: thread!.toolSteps }
+            : null
+        }
+      />
+
+      <ContentPreviewDialog
+        open={previewSource !== null}
+        onOpenChange={(open) => {
+          if (!open) setPreviewSource(null)
+        }}
+        title={previewSource?.title ?? ''}
+        preview={
+          previewSource && (
+            <ErrorBoundary
+              resetKeys={[previewSource.materialId]}
+              fallback={
+                <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
+                  {t('material_preview_load_error')}
+                </div>
+              }
+            >
+              <Suspense
+                fallback={
+                  <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
+                    {t('common_loading')}
+                  </div>
+                }
+              >
+                <MaterialPreview
+                  materialId={previewSource.materialId}
+                  initialPage={previewSource.pageNumber}
+                />
+              </Suspense>
+            </ErrorBoundary>
+          )
+        }
+        actions={
+          previewSource?.excerpt && (
+            <blockquote className="max-h-32 w-full overflow-y-auto border-l-2 border-muted-foreground/30 pl-3 text-sm text-foreground">
+              {previewSource.excerpt}
+            </blockquote>
+          )
+        }
+      />
+    </>
+  )
+}

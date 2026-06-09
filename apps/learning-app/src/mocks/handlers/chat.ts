@@ -1,0 +1,283 @@
+import { http, HttpResponse, delay } from 'msw'
+import type { ChatStreamEvent } from '@quri/contracts/sse'
+import { getMockResponse } from '../data/sample-responses'
+
+interface ChatRequestBody {
+  message: string
+  thread_id: string | null
+  request_token: string
+  scope?: { type: string; course_slug?: string; lecture_slug?: string; label?: string } | null
+  references?: Array<{
+    type: string
+    material_id?: string
+    probing_result_id?: string
+    label?: string
+  }>
+}
+
+// --- インメモリ state ---
+
+interface StoredMessage {
+  id: string
+  role: 'user' | 'assistant'
+  content: string
+  citations: Array<{
+    source_type: string
+    media_type: string
+    title: string
+    excerpt: string
+    material_id: string
+    page_number?: number
+  }>
+  sent_at: string
+  feedback: 'good' | 'bad' | null
+}
+
+interface StoredThread {
+  id: string
+  title: string
+  messages: StoredMessage[]
+  created_at: string
+  last_message_at: string
+  scope: { type: string; course_slug?: string; lecture_slug?: string; label?: string } | null
+}
+
+const threads: Map<string, StoredThread> = new Map()
+
+/** テスト用: インメモリ state をリセット */
+export function resetChatState() {
+  threads.clear()
+}
+
+function generateThreadTitle(content: string): string {
+  const maxLen = 30
+  if (content.length <= maxLen) return content
+  return content.slice(0, maxLen) + '...'
+}
+
+/**
+ * Vercel AI SDK Data Stream Protocol 準拠のモック SSE レスポンス
+ * @see https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol
+ * SSOT: packages/contracts/sse/
+ */
+export const chatHandlers = [
+  // スレッド一覧取得
+  http.get('/v1/threads', () => {
+    const threadList = Array.from(threads.values())
+      .sort((a, b) => new Date(b.last_message_at).getTime() - new Date(a.last_message_at).getTime())
+      .map((t) => ({
+        id: t.id,
+        title: t.title,
+        message_count: t.messages.length,
+        last_message_at: t.last_message_at,
+        created_at: t.created_at,
+        scope: t.scope,
+      }))
+
+    return HttpResponse.json({ threads: threadList })
+  }),
+
+  // スレッド詳細取得
+  http.get('/v1/threads/:thread_id', ({ params }) => {
+    const thread = threads.get(params.thread_id as string)
+    if (!thread) {
+      return HttpResponse.json({ detail: 'Thread not found' }, { status: 404 })
+    }
+    return HttpResponse.json({
+      id: thread.id,
+      title: thread.title,
+      messages: thread.messages,
+      scope: thread.scope,
+    })
+  }),
+
+  // スレッドスコープ更新
+  http.patch('/v1/threads/:thread_id', async ({ params, request }) => {
+    const thread = threads.get(params.thread_id as string)
+    if (!thread) {
+      return HttpResponse.json({ detail: 'Thread not found' }, { status: 404 })
+    }
+    const body = (await request.json()) as {
+      scope?: { type: string; course_slug?: string; lecture_slug?: string; label?: string } | null
+    }
+    if (body.scope !== undefined) {
+      thread.scope = body.scope
+    }
+    return new HttpResponse(null, { status: 204 })
+  }),
+
+  // チャットストリーミング
+  http.post('/v1/chat', async ({ request }) => {
+    const body = (await request.json()) as ChatRequestBody
+    const threadId = body.thread_id ?? crypto.randomUUID()
+    const messageId = crypto.randomUUID()
+    const textPartId = crypto.randomUUID()
+    const now = new Date().toISOString()
+
+    // インメモリ state にスレッド・メッセージを保存
+    let thread = threads.get(threadId)
+    if (!thread) {
+      thread = {
+        id: threadId,
+        title: generateThreadTitle(body.message),
+        messages: [],
+        created_at: now,
+        last_message_at: now,
+        scope: body.scope ?? null,
+      }
+      threads.set(threadId, thread)
+    }
+
+    // ユーザーメッセージ保存
+    thread.messages.push({
+      id: crypto.randomUUID(),
+      role: 'user',
+      content: body.message,
+      citations: [],
+      sent_at: now,
+      feedback: null,
+    })
+    thread.last_message_at = now
+
+    // メッセージ内容に基づいてモック回答を取得
+    const mockResponse = getMockResponse(body.message)
+
+    // アシスタントメッセージ保存（SSE の messageId と同じ ID を使うことで feedback API と整合）
+    thread.messages.push({
+      id: messageId,
+      role: 'assistant',
+      content: mockResponse.response,
+      citations: (mockResponse.citations ?? []).map((c) => ({
+        source_type: c.sourceType,
+        media_type: c.mediaType,
+        title: c.title,
+        excerpt: c.excerpt,
+        material_id: c.materialId,
+        ...(c.pageNumber != null && { page_number: c.pageNumber }),
+      })),
+      sent_at: new Date().toISOString(),
+      feedback: null,
+    })
+    thread.last_message_at = new Date().toISOString()
+
+    // SSEストリーミングレスポンスを構築
+    const encoder = new TextEncoder()
+    const stream = new ReadableStream({
+      async start(controller) {
+        const send = (event: ChatStreamEvent) => {
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`))
+        }
+
+        // メッセージ開始
+        send({ type: 'start', messageId })
+
+        // カスタムデータ: threadId + requestToken通知
+        send({
+          type: 'data-thread',
+          data: { threadId: threadId, requestToken: body.request_token },
+        })
+
+        // ステップ開始
+        send({ type: 'start-step' })
+
+        // テキスト部品開始
+        send({ type: 'text-start', id: textPartId })
+
+        // ストリーミングレイテンシをシミュレーション
+        await delay(100)
+
+        // テキスト差分（適度なチャンクサイズで）
+        const text = mockResponse.response
+        const chunkSize = 15
+        for (let i = 0; i < text.length; i += chunkSize) {
+          const chunk = text.slice(i, i + chunkSize)
+          send({ type: 'text-delta', id: textPartId, delta: chunk })
+          await delay(50)
+        }
+
+        // テキスト部品終了
+        send({ type: 'text-end', id: textPartId })
+
+        // 引用元ドキュメント
+        if (mockResponse.citations) {
+          for (const c of mockResponse.citations) {
+            send({
+              type: 'source-document',
+              sourceType: c.sourceType,
+              mediaType: c.mediaType,
+              title: c.title,
+              excerpt: c.excerpt,
+              materialId: c.materialId,
+              ...(c.pageNumber != null && { pageNumber: c.pageNumber }),
+            })
+          }
+        }
+
+        // ステップ完了
+        send({ type: 'finish-step' })
+
+        // メッセージ完了
+        send({ type: 'finish', reason: 'stop' })
+
+        // SSE終了シグナル
+        controller.enqueue(encoder.encode('data: [DONE]\n\n'))
+
+        controller.close()
+      },
+    })
+
+    return new Response(stream, {
+      headers: {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+      },
+    })
+  }),
+
+  // メッセージフィードバック設定
+  http.put('/v1/messages/:message_id/feedback', async ({ params, request }) => {
+    const messageId = params.message_id as string
+    const located = findMessage(messageId)
+    if (!located) {
+      return HttpResponse.json({ detail: 'Message not found' }, { status: 404 })
+    }
+    if (located.message.role !== 'assistant') {
+      return HttpResponse.json(
+        { detail: 'Feedback can only be set on assistant messages' },
+        { status: 400 }
+      )
+    }
+    const body = (await request.json()) as { type?: 'good' | 'bad' }
+    if (body.type !== 'good' && body.type !== 'bad') {
+      return HttpResponse.json({ detail: 'Invalid feedback type' }, { status: 400 })
+    }
+    located.message.feedback = body.type
+    return new HttpResponse(null, { status: 204 })
+  }),
+
+  // メッセージフィードバック解除
+  http.delete('/v1/messages/:message_id/feedback', ({ params }) => {
+    const messageId = params.message_id as string
+    const located = findMessage(messageId)
+    if (!located) {
+      return HttpResponse.json({ detail: 'Message not found' }, { status: 404 })
+    }
+    if (located.message.role !== 'assistant') {
+      return HttpResponse.json(
+        { detail: 'Feedback can only be cleared on assistant messages' },
+        { status: 400 }
+      )
+    }
+    located.message.feedback = null
+    return new HttpResponse(null, { status: 204 })
+  }),
+]
+
+function findMessage(messageId: string): { message: StoredMessage } | null {
+  for (const thread of threads.values()) {
+    const message = thread.messages.find((m) => m.id === messageId)
+    if (message) return { message }
+  }
+  return null
+}

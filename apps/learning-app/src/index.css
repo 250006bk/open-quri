@@ -1,0 +1,377 @@
+@import 'tailwindcss';
+@import '@quri/ui/tailwind-sources';
+@import '@quri/material-viewer/tailwind-sources';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: 'Hiragino Sans', 'Noto Sans JP', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'SF Mono', 'Cascadia Code', 'Fira Code', 'Noto Sans Mono', monospace;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-unread: var(--unread);
+  --color-unread-foreground: var(--unread-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+}
+
+:root {
+  --radius: 1rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0 0 0 / 92%);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0 0 0 / 92%);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0 0 0 / 92%);
+  --glass: oklch(0.98 0 0 / 70%);
+  --glass-clear: oklch(0.98 0 0 / 40%);
+  --primary: oklch(0 0 0 / 92%);
+  --primary-foreground: oklch(1 0 0 / 92%);
+  --secondary: oklch(0 0 0 / 5%);
+  --secondary-foreground: oklch(0 0 0 / 60%);
+  --muted: oklch(0 0 0 / 3%);
+  --muted-foreground: oklch(0 0 0 / 38%);
+  --accent: oklch(0.55 0.15 250);
+  --accent-foreground: oklch(0.985 0 0);
+  --unread: oklch(0.68 0.14 235);
+  --unread-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(0 0 0 / 8%);
+  --input: oklch(0 0 0 / 8%);
+  --ring: oklch(0 0 0 / 30%);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(1 0 0 / 92%);
+  --card: oklch(1 0 0 / 5%);
+  --card-foreground: oklch(1 0 0 / 92%);
+  --popover: oklch(1 0 0 / 5%);
+  --popover-foreground: oklch(1 0 0 / 92%);
+  --glass: oklch(0.205 0 0 / 65%);
+  --glass-clear: oklch(0.205 0 0 / 35%);
+  --primary: oklch(1 0 0 / 92%);
+  --primary-foreground: oklch(0 0 0 / 92%);
+  --secondary: oklch(1 0 0 / 10%);
+  --secondary-foreground: oklch(1 0 0 / 70%);
+  --muted: oklch(1 0 0 / 7%);
+  --muted-foreground: oklch(1 0 0 / 45%);
+  --accent: oklch(0.65 0.15 250);
+  --accent-foreground: oklch(0.985 0 0);
+  --unread: oklch(0.74 0.13 235);
+  --unread-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(1 0 0 / 44%);
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+}
+
+/*
+  Safe-area ユーティリティ（ノッチ / ホームインジケータ回避）。
+  viewport-fit=cover（index.html）と必ずセットで使う。非モバイルでは env(*) が 0 になり影響しない。
+  上下端の固定 UI から参照する。既存パディングを残したい箇所は max(基準値, env(*)) を inline で使う。
+*/
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@utility pl-safe {
+  padding-left: env(safe-area-inset-left);
+}
+
+@utility pr-safe {
+  padding-right: env(safe-area-inset-right);
+}
+
+/*
+  タップターゲット: <lg(1024px) で最小ヒット領域 44px を確保する（設計方針 6 の横断基準）。
+  デスクトップ（lg+）では何もせず、密なナビ等の見た目を変えない。
+  - tap-target:   アイコンのみのボタンを 44×44 の正方形にする
+  - tap-target-y: アイコン+テキストのボタンを高さ 44 だけ確保する（幅はテキスト依存）
+*/
+@utility tap-target {
+  @media (width < 64rem) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+  }
+}
+
+@utility tap-target-y {
+  @media (width < 64rem) {
+    min-block-size: 2.75rem;
+  }
+}
+
+@utility glass {
+  background-color: var(--glass);
+  -webkit-backdrop-filter: saturate(180%) blur(12px);
+  backdrop-filter: saturate(180%) blur(12px);
+}
+
+@utility glass-clear {
+  background-color: var(--glass-clear);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* グローバルアンビエント背景（ドット + グラデーション Orb） */
+body {
+  background-image: radial-gradient(var(--dot-color, oklch(0 0 0 / 0.12)) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+:is(.dark) body {
+  --dot-color: oklch(1 0 0 / 0.15);
+}
+
+body::before,
+body::after,
+#root::before {
+  content: '';
+  position: fixed;
+  pointer-events: none;
+  border-radius: 9999px;
+  z-index: -1;
+}
+
+body::before {
+  top: -15%;
+  right: -10%;
+  width: 50%;
+  height: 60%;
+  background: oklch(0.55 0.15 250 / 0.08);
+  filter: blur(100px);
+}
+
+body::after {
+  bottom: -15%;
+  left: -10%;
+  width: 45%;
+  height: 50%;
+  background: oklch(0.75 0.12 55 / 0.06);
+  filter: blur(90px);
+}
+
+#root::before {
+  content: '';
+  position: fixed;
+  pointer-events: none;
+  border-radius: 9999px;
+  z-index: -1;
+  top: 50%;
+  left: 25%;
+  width: 30%;
+  height: 35%;
+  transform: translateY(-50%);
+  background: oklch(0.55 0.15 250 / 0.05);
+  filter: blur(80px);
+}
+
+:is(.dark) body::before {
+  background: oklch(0.65 0.15 250 / 0.12);
+}
+
+:is(.dark) body::after {
+  background: oklch(0.75 0.12 55 / 0.06);
+}
+
+:is(.dark) #root::before {
+  background: oklch(0.65 0.15 250 / 0.08);
+}
+
+/* スクロールバー: ダークモードで目立たないようにする */
+* {
+  scrollbar-color: var(--muted-foreground) transparent;
+  scrollbar-width: thin;
+}
+
+/* View Transitions: ページ遷移クロスフェード */
+::view-transition-old(root) {
+  animation-duration: 0.2s;
+}
+
+::view-transition-new(root) {
+  animation-duration: 0.2s;
+}
+
+/* チャットメッセージ内のマークダウン要素 */
+.chat-markdown {
+  font-size: 1rem;
+  line-height: 1.625;
+  overflow-wrap: break-word;
+}
+
+.chat-markdown a {
+  word-break: break-all;
+}
+
+.chat-markdown h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin-top: 1.5em;
+  margin-bottom: 0.5em;
+}
+
+.chat-markdown h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-top: 1.25em;
+  margin-bottom: 0.5em;
+}
+
+.chat-markdown p {
+  margin-top: 0.75em;
+  margin-bottom: 0.75em;
+}
+
+.chat-markdown p:first-child {
+  margin-top: 0;
+}
+
+.chat-markdown ul,
+.chat-markdown ol {
+  margin-top: 0.5em;
+  margin-bottom: 0.5em;
+  padding-left: 1.5em;
+}
+
+.chat-markdown ul {
+  list-style-type: disc;
+}
+
+.chat-markdown ol {
+  list-style-type: decimal;
+}
+
+.chat-markdown li {
+  margin-top: 0.25em;
+  margin-bottom: 0.25em;
+}
+
+.chat-markdown strong {
+  font-weight: 600;
+}
+
+.chat-markdown code {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  background-color: var(--secondary);
+  padding: 0.125em 0.375em;
+  border-radius: 0.25rem;
+}
+
+.chat-markdown pre {
+  margin-top: 0.75em;
+  margin-bottom: 0.75em;
+  padding: 0.75rem 1rem;
+  background-color: var(--secondary);
+  border-radius: 0.5rem;
+  overflow-x: auto;
+}
+
+.chat-markdown pre code {
+  background: none;
+  padding: 0;
+  font-size: 0.8125rem;
+}
+
+.chat-markdown table {
+  width: 100%;
+  margin-top: 0.75em;
+  margin-bottom: 0.75em;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.chat-markdown th {
+  font-weight: 600;
+  text-align: left;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 2px solid var(--border);
+}
+
+.chat-markdown td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.chat-markdown blockquote {
+  margin-top: 0.75em;
+  margin-bottom: 0.75em;
+  padding-left: 1rem;
+  border-left: 3px solid var(--border);
+  color: var(--secondary-foreground);
+}
+
+.chat-markdown hr {
+  margin-top: 1.5em;
+  margin-bottom: 1.5em;
+  border-color: var(--border);
+}
+
+/* KaTeX 数式レンダリング */
+.chat-markdown .katex {
+  font-size: 1.1em;
+}
+
+.chat-markdown .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  margin-top: 0.75em;
+  margin-bottom: 0.75em;
+}

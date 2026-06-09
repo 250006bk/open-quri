@@ -1,0 +1,195 @@
+QuizAnswerInput:
+  type: object
+  required:
+    - question_id
+    - elapsed_ms
+  properties:
+    question_id:
+      type: string
+      format: uuid
+      description: 問題ID（external_id）
+    answer:
+      type: string
+      enum:
+        - 'yes'
+        - 'no'
+      nullable: true
+      description: 回答（省略またはnullでスキップ）
+    elapsed_ms:
+      type: integer
+      minimum: 0
+      description: 回答にかかった時間（ミリ秒）
+SubmitQuizRequest:
+  type: object
+  required:
+    - answers
+  properties:
+    answers:
+      type: array
+      items:
+        $ref: '#/QuizAnswerInput'
+      description: 回答一覧（10問）
+QuizAnswerResult:
+  type: object
+  required:
+    - question_id
+    - question_text
+    - question_type
+    - is_skipped
+    - is_correct
+    - correct_answer
+    - elapsed_ms
+    - topics
+    - explanation
+  properties:
+    question_id:
+      type: string
+      format: uuid
+      description: 問題ID（external_id）
+    question_text:
+      type: string
+      description: 問題文
+    question_type:
+      type: string
+      enum:
+        - yes_no
+      description: 問題タイプ
+    is_skipped:
+      type: boolean
+      description: スキップしたかどうか
+    is_correct:
+      type: boolean
+      description: 正解かどうか
+    answer:
+      type: string
+      enum:
+        - 'yes'
+        - 'no'
+      nullable: true
+      description: ユーザーの回答（スキップ時はnull）
+    correct_answer:
+      type: string
+      enum:
+        - 'yes'
+        - 'no'
+      description: 正解
+    elapsed_ms:
+      type: integer
+      description: 回答にかかった時間（ミリ秒）
+    topics:
+      type: array
+      items:
+        $ref: questions.yaml#/QuestionTopicRef
+      description: この問題に紐付くトピック
+    explanation:
+      type:
+        - string
+        - 'null'
+      description: 講師が設定した解説文（任意項目。未設定の場合は null）
+TopicScore:
+  type: object
+  required:
+    - topic_slug
+    - names
+    - correct_count
+    - total_count
+  properties:
+    topic_slug:
+      type: string
+      description: トピックのslug
+    names:
+      type: array
+      items:
+        $ref: topics.yaml#/TopicName
+      description: トピック名称一覧（多言語）
+    correct_count:
+      type: integer
+      description: 正答数
+    total_count:
+      type: integer
+      description: 出題数
+QuizSessionResponse:
+  type: object
+  required:
+    - session_id
+    - score
+    - total_questions
+    - total_elapsed_ms
+    - answers
+    - topic_scores
+  properties:
+    session_id:
+      type: string
+      format: uuid
+      description: セッションID（external_id）
+    score:
+      type: integer
+      description: 正答数
+    total_questions:
+      type: integer
+      description: 出題数
+    total_elapsed_ms:
+      type: integer
+      description: 合計回答時間（ミリ秒）
+    answers:
+      type: array
+      items:
+        $ref: '#/QuizAnswerResult'
+      description: 各問題の回答結果
+    topic_scores:
+      type: array
+      items:
+        $ref: '#/TopicScore'
+      description: トピック別スコア
+QuizSessionListItem:
+  type: object
+  required:
+    - session_id
+    - score
+    - total_questions
+    - created_at
+  properties:
+    session_id:
+      type: string
+      format: uuid
+      description: セッションID（external_id）
+    score:
+      type: integer
+      description: 正答数
+    total_questions:
+      type: integer
+      description: 出題数
+    created_at:
+      type: string
+      format: date-time
+      description: 受験日時
+QuizSummaryResponse:
+  type: object
+  required:
+    - attempt_count
+    - topic_scores
+  properties:
+    best_score:
+      type: integer
+      nullable: true
+      description: 最高正答数（未受験時null）
+    best_total_questions:
+      type: integer
+      nullable: true
+      description: 最高点セッションの出題数（未受験時null）
+    latest_score:
+      type: integer
+      nullable: true
+      description: 最新正答数（未受験時null）
+    latest_total_questions:
+      type: integer
+      nullable: true
+      description: 最新セッションの出題数（未受験時null）
+    attempt_count:
+      type: integer
+      description: 受験回数
+    topic_scores:
+      type: array
+      items:
+        $ref: '#/TopicScore'
+      description: 最高点セッションのトピック別正答集計（未受験時は空配列）

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "finish",
+  "$comment": "Vercel AI SDK Data Stream Protocol: Finish Message Part — Intentional drift: reason フィールドを追加（Vercel Protocol は {type: finish} のみ）。abort イベント（{type: abort, reason: ...}）と命名を統一。",
+  "title": "ChatStreamFinish",
+  "description": "メッセージ完了。ストリームの最後に1回送信される（[DONE] の直前）。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "reason"],
+  "properties": {
+    "type": { "const": "finish" },
+    "reason": {
+      "title": "FinishReason",
+      "type": "string",
+      "enum": ["stop", "error"],
+      "description": "終了理由。Vercel Protocol にはないカスタム拡張フィールド。abort イベントと命名統一。"
+    }
+  }
+}

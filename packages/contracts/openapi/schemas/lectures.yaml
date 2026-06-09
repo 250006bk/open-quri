@@ -1,0 +1,51 @@
+LectureListItem:
+  type: object
+  required:
+    - slug
+    - title
+  properties:
+    slug:
+      type: string
+      description: 講義のslug
+      example: lecture-01
+    title:
+      type: string
+      description: 講義タイトル
+      example: 第1回 機械学習の基礎
+    scheduled_at:
+      type: string
+      format: date-time
+      nullable: true
+      description: 講義開催日時
+      example: '2026-04-08T10:00:00+09:00'
+LectureDetail:
+  type: object
+  required:
+    - slug
+    - title
+    - topics
+    - is_quiz_available
+  properties:
+    slug:
+      type: string
+      description: 講義のslug
+      example: lecture-01
+    title:
+      type: string
+      description: 講義タイトル
+      example: 第1回 機械学習の基礎
+    scheduled_at:
+      type: string
+      format: date-time
+      nullable: true
+      description: 講義開催日時
+      example: '2026-04-08T10:00:00+09:00'
+    topics:
+      type: array
+      items:
+        $ref: topics.yaml#/TopicListItem
+      description: 紐付けられたトピック一覧
+    is_quiz_available:
+      type: boolean
+      description: 理解度チェックが利用可能か（published問題が10問以上）
+      example: true

@@ -1,0 +1,79 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import ChangelogPage from './ChangelogPage'
+import { useLocaleStore } from '@/stores/localeStore'
+
+describe('ChangelogPage', () => {
+  beforeEach(() => {
+    useLocaleStore.getState().setLocale('ja')
+  })
+
+  it('日本語でロードマップと更新履歴を表示する', () => {
+    render(<ChangelogPage />)
+
+    expect(screen.getByRole('heading', { name: 'Quriのいま' })).toBeInTheDocument()
+    expect(screen.queryByText('Quri のいま')).not.toBeInTheDocument()
+    expect(screen.getAllByText('英語対応').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText('質問レコメンド')).toBeInTheDocument()
+    expect(screen.getByText('学習メモ')).toBeInTheDocument()
+    expect(screen.getByText('講師にも質問')).toBeInTheDocument()
+    expect(screen.getByText('理解度測定')).toBeInTheDocument()
+    expect(screen.getAllByText('進行中')).toHaveLength(2)
+    expect(screen.queryByText('教材や問題を選んだ言語で読めるようにする')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'リリース済み' })).not.toBeInTheDocument()
+    expect(
+      screen.getByText('スマートフォンのブラウザでも教材とチャットを使いやすくしました')
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('回答を読んでいる途中で画面が勝手に動かないようにしました')
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Notionのカラムレイアウト教材をAIチャットが正しく参照できるようにしました')
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('チャットが参照できる教材の範囲をより正確にしました')
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('Quri ベータ版をリリースしました')).toBeInTheDocument()
+    expect(screen.queryByText('教材の一部が欠けにくくなりました')).not.toBeInTheDocument()
+    expect(screen.queryByText(/PR #/)).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(/keyword_search|RAG|API|learning-app|i18n|GA4|Vite|favicon/)
+    ).not.toBeInTheDocument()
+  })
+
+  it('英語でロードマップと更新履歴を表示する', () => {
+    useLocaleStore.getState().setLocale('en')
+
+    render(<ChangelogPage />)
+
+    expect(screen.getByRole('heading', { name: 'Quri Now' })).toBeInTheDocument()
+    expect(screen.queryByText('Quri now')).not.toBeInTheDocument()
+    expect(screen.getAllByText('English support').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText('Question recommendations')).toBeInTheDocument()
+    expect(screen.getByText('Learning notes')).toBeInTheDocument()
+    expect(screen.getByText('Ask teachers')).toBeInTheDocument()
+    expect(screen.getByText('Understanding measurement')).toBeInTheDocument()
+    expect(screen.getAllByText('In progress')).toHaveLength(2)
+    expect(screen.queryByRole('heading', { name: 'Released' })).not.toBeInTheDocument()
+    expect(
+      screen.getByText('Materials and chat are now easier to use in mobile browsers')
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('The screen no longer jumps while you are reading an answer')
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('AI chat can now read Notion column-layout course materials correctly')
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText(
+        'Chat now uses course materials more accurately within the right access range'
+      )
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('Released the Quri beta')).toBeInTheDocument()
+    expect(screen.queryByText('Materials are less likely to miss content')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Issue #/)).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(/keyword_search|RAG|API|learning-app|i18n|GA4|Vite|favicon/)
+    ).not.toBeInTheDocument()
+  })
+})

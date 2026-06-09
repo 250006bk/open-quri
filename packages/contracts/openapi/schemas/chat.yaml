@@ -1,0 +1,263 @@
+Citation:
+  type: object
+  required:
+    - source_type
+    - media_type
+    - title
+    - excerpt
+    - material_id
+  properties:
+    source_type:
+      type: string
+      enum:
+        - material
+      description: 引用元のドキュメント種別
+      example: material
+    media_type:
+      type: string
+      description: 'ドキュメントの MIME タイプ（例: application/pdf）'
+      example: application/pdf
+    title:
+      type: string
+      description: 引用元のドキュメント名（表示用）
+      example: ニューラルネットワークの基礎 / スライド資料
+    excerpt:
+      type: string
+      description: 引用された文章の抜粋
+      example: ニューラルネットワークは、生物の神経系を模した計算モデルです。
+    material_id:
+      type: string
+      format: uuid
+      description: 引用元の教材ID（教材ページへのリンク生成用）
+      example: 550e8400-e29b-41d4-a716-446655440002
+    page_number:
+      type: integer
+      minimum: 1
+      description: 引用元のページ番号
+      example: 5
+MessageRole:
+  type: string
+  enum:
+    - user
+    - assistant
+  description: メッセージの送信者ロール
+MessageFeedbackType:
+  type: string
+  enum:
+    - good
+    - bad
+  description: アシスタントメッセージに対するフィードバック種別
+MessageFeedbackRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - type
+  properties:
+    type:
+      $ref: '#/MessageFeedbackType'
+ChatMessage:
+  type: object
+  required:
+    - id
+    - role
+    - content
+    - sent_at
+    - feedback
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: メッセージID
+      example: 550e8400-e29b-41d4-a716-446655440001
+    role:
+      $ref: '#/MessageRole'
+    content:
+      type: string
+      description: メッセージ本文
+      example: ニューラルネットワークとは何ですか?
+    citations:
+      type: array
+      items:
+        $ref: '#/Citation'
+      description: アシスタントメッセージに添付された引用元リスト（userメッセージでは空）
+      default: []
+    references:
+      type: array
+      items:
+        $ref: context.yaml#/ContextReference
+      description: このメッセージに添付されたコンテキスト参照（userメッセージのみ）
+      default: []
+    trace_steps:
+      type: array
+      items:
+        $ref: '#/TraceStep'
+      description: アシスタントメッセージに対応するツール呼び出しステップ（スレッド復元時に表示用）
+      default: []
+    sent_at:
+      type: string
+      format: date-time
+      description: メッセージ送信日時
+      example: '2026-03-01T09:50:00Z'
+    feedback:
+      description: 当該ユーザーが付けたフィードバック。未フィードバックは null（assistant メッセージのみ有意、user メッセージでは常に null）
+      oneOf:
+        - $ref: '#/MessageFeedbackType'
+        - type: 'null'
+TraceStep:
+  oneOf:
+    - $ref: '#/ThoughtTraceStep'
+    - $ref: '#/ToolCallTraceStep'
+  discriminator:
+    propertyName: type
+    mapping:
+      thought: '#/ThoughtTraceStep'
+      tool_call: '#/ToolCallTraceStep'
+ThoughtTraceStep:
+  type: object
+  required:
+    - type
+    - content
+  properties:
+    type:
+      type: string
+      enum:
+        - thought
+    content:
+      type: string
+      description: 推論テキスト（LLM の内部思考）
+ToolCallTraceStep:
+  type: object
+  required:
+    - type
+    - tool_call_id
+    - tool_name
+    - input
+    - output
+  properties:
+    type:
+      type: string
+      enum:
+        - tool_call
+    tool_call_id:
+      type: string
+      description: ツール呼び出しの一意識別子
+    tool_name:
+      type: string
+      description: 'ツール名（例: search_materials）'
+    input:
+      type: object
+      description: ツールに渡された入力パラメータ
+    output:
+      type: object
+      description: ツールの実行結果
+ThreadListItem:
+  type: object
+  required:
+    - id
+    - title
+    - message_count
+    - last_message_at
+    - created_at
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: スレッドID
+      example: 550e8400-e29b-41d4-a716-446655440000
+    title:
+      type: string
+      description: スレッドのタイトル（最初のユーザーメッセージから生成）
+      example: ニューラルネットワークとは何ですか?
+    message_count:
+      type: integer
+      minimum: 0
+      description: スレッド内のメッセージ数
+      example: 4
+    last_message_at:
+      type: string
+      format: date-time
+      description: 最終メッセージの送信日時
+      example: '2026-03-01T10:00:00Z'
+    created_at:
+      type: string
+      format: date-time
+      description: スレッド作成日時
+      example: '2026-03-01T09:50:00Z'
+    scope:
+      $ref: context.yaml#/Scope
+      nullable: true
+      description: スレッドのスコープ（一覧表示でフィルタ・表示に利用）
+ThreadDetail:
+  type: object
+  required:
+    - id
+    - title
+    - messages
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: スレッドID
+      example: 550e8400-e29b-41d4-a716-446655440000
+    title:
+      type: string
+      description: スレッドのタイトル
+      example: ニューラルネットワークとは何ですか?
+    messages:
+      type: array
+      items:
+        $ref: '#/ChatMessage'
+      description: スレッド内のメッセージ一覧（時系列順）
+    scope:
+      $ref: context.yaml#/Scope
+      nullable: true
+      description: スレッドの現在のスコープ
+ChatRequest:
+  type: object
+  required:
+    - message
+    - request_token
+  properties:
+    message:
+      type: string
+      minLength: 1
+      description: ユーザーメッセージ本文
+      example: ニューラルネットワークとは何ですか?
+    thread_id:
+      type: string
+      format: uuid
+      nullable: true
+      description: 既存スレッドID（新規スレッドの場合はnull）
+      example: 550e8400-e29b-41d4-a716-446655440000
+    request_token:
+      type: string
+      format: uuid
+      description: クライアント発行の相関トークン（data-threadイベントでthreadIdと対で返却される）
+      example: 660e8400-e29b-41d4-a716-446655440099
+    scope:
+      $ref: context.yaml#/Scope
+      nullable: true
+      description: |
+        スレッドのスコープ。新規スレッド作成時（thread_id が null）のみ指定可能。
+        既存スレッド（thread_id 指定時）に scope を含めた場合は 400 Bad Request。
+        スコープ変更は PATCH /v1/threads/{id} を使用。
+    references:
+      type: array
+      items:
+        $ref: context.yaml#/ContextReference
+      description: このメッセージに添付するコンテキスト参照
+      default: []
+    location:
+      $ref: context.yaml#/Location
+      nullable: true
+      description: ユーザーの現在地（AI のコンテキスト補助用）
+ThreadListResponse:
+  type: object
+  required:
+    - threads
+  properties:
+    threads:
+      type: array
+      items:
+        $ref: '#/ThreadListItem'
+      description: スレッド一覧

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "tool-input-available",
+  "$comment": "Vercel AI SDK Data Stream Protocol: Tool Input Available Part",
+  "title": "ChatStreamToolInputAvailable",
+  "description": "ツール入力確定。ツールの入力パラメータが確定し、実行可能な状態になったことを示す。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "toolCallId", "toolName", "input"],
+  "properties": {
+    "type": { "const": "tool-input-available" },
+    "toolCallId": {
+      "type": "string",
+      "description": "ツール呼び出しの一意識別子（tool-input-start の toolCallId と一致）"
+    },
+    "toolName": {
+      "type": "string",
+      "description": "呼び出されるツール名"
+    },
+    "input": {
+      "type": "object",
+      "description": "ツールに渡される入力パラメータ"
+    }
+  }
+}

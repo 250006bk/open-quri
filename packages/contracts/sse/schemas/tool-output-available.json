@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "tool-output-available",
+  "$comment": "Vercel AI SDK Data Stream Protocol: Tool Output Available Part",
+  "title": "ChatStreamToolOutputAvailable",
+  "description": "ツール実行完了。ツールの実行結果が利用可能になったことを示す。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "toolCallId", "output"],
+  "properties": {
+    "type": { "const": "tool-output-available" },
+    "toolCallId": {
+      "type": "string",
+      "description": "ツール呼び出しの一意識別子（tool-input-start の toolCallId と一致）"
+    },
+    "output": {
+      "type": "object",
+      "description": "ツールの実行結果"
+    }
+  }
+}

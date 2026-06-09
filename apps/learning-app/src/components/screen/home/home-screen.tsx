@@ -1,0 +1,174 @@
+import {
+  PromptInput,
+  PromptInputTextarea,
+  PromptInputActions,
+  PromptInputSubmit,
+} from '@/components/ui/prompt-input'
+import { ChatSuggestions, ChatSuggestion } from '@/components/ui/chat-suggestion'
+import { CornerDownLeft } from 'lucide-react'
+import { t } from '@/i18n/messages'
+import type { LectureScheduleItem } from '../_shared/lecture-schedule-list'
+import { ScheduleTimeline, type TimelineEntry } from '../_shared/schedule-timeline'
+
+// --- 型定義 ---
+
+export type { LectureScheduleItem }
+
+export type CourseSchedule = {
+  courseSlug: string
+  courseTitle: string
+  /** 全講義数 */
+  totalLectures: number
+  pastLecture?: LectureScheduleItem
+  nextLecture?: LectureScheduleItem
+}
+
+export type HomeScreenProps = {
+  /** 挨拶メッセージ */
+  greeting: string
+  /** プロンプト入力のプレースホルダ */
+  placeholder?: string
+  /** 入力欄の上に表示するプロンプトサジェスト */
+  promptSuggestions?: string[]
+  /** コースごとの講義スケジュール */
+  courseSchedules?: CourseSchedule[]
+  /** 今日の日付（テスト/Storybook 用） */
+  today?: Date
+  /** プロンプト送信時のコールバック */
+  onSubmit?: (value: string) => void
+  /** プロンプトサジェストクリック時のコールバック */
+  onPromptSuggestionClick?: (text: string) => void
+  /** 講義クリック時のコールバック */
+  onLectureClick?: (courseSlug: string, lectureSlug: string) => void
+  /** コースクリック時のコールバック */
+  onCourseClick?: (courseSlug: string) => void
+}
+
+/**
+ * ホーム画面 — 新規チャットのウェルカム画面。
+ * Presentational component: props で受け取った状態を描画するだけ。
+ */
+export function HomeScreen({
+  greeting,
+  placeholder = t('home_prompt_placeholder'),
+  promptSuggestions = [],
+  courseSchedules = [],
+  today,
+  onSubmit,
+  onPromptSuggestionClick,
+  onLectureClick,
+  onCourseClick,
+}: HomeScreenProps) {
+  // コース横断でタイムラインエントリを構築
+  const timelineEntries: TimelineEntry[] = []
+  for (const course of courseSchedules) {
+    if (course.pastLecture?.scheduledAt) {
+      timelineEntries.push({
+        slug: course.pastLecture.slug,
+        courseSlug: course.courseSlug,
+        title: course.pastLecture.title,
+        courseTitle: course.courseTitle,
+        scheduledAt: course.pastLecture.scheduledAt,
+      })
+    }
+    if (course.nextLecture?.scheduledAt) {
+      timelineEntries.push({
+        slug: course.nextLecture.slug,
+        courseSlug: course.courseSlug,
+        title: course.nextLecture.title,
+        courseTitle: course.courseTitle,
+        scheduledAt: course.nextLecture.scheduledAt,
+      })
+    }
+  }
+
+  return (
+    <div className="relative flex h-full flex-col overflow-y-auto px-6">
+      {/* 上部スペーサー: 入力欄を中央付近に配置（縮まない） */}
+      <div className="shrink-0 basis-[12vh] lg:basis-[30vh]" />
+
+      {/* コンテンツ */}
+      <div className="relative z-10 mx-auto w-full max-w-2xl space-y-8">
+        {/* 挨拶 */}
+        <div className="space-y-3 text-center">
+          <h1 className="text-2xl font-medium tracking-tight text-foreground">{greeting}</h1>
+        </div>
+
+        {/* プロンプトサジェスト + 入力 */}
+        <div className="space-y-4">
+          {promptSuggestions.length > 0 && (
+            <ChatSuggestions className="justify-center">
+              {promptSuggestions.map((text) => (
+                <ChatSuggestion key={text} onClick={() => onPromptSuggestionClick?.(text)}>
+                  {text}
+                </ChatSuggestion>
+              ))}
+            </ChatSuggestions>
+          )}
+          <PromptInput
+            onSubmit={(e) => {
+              e.preventDefault()
+              const form = e.currentTarget
+              const textarea = form.querySelector('textarea')
+              if (textarea?.value && onSubmit) {
+                onSubmit(textarea.value)
+              }
+            }}
+          >
+            <PromptInputTextarea placeholder={placeholder} />
+            <PromptInputActions className="justify-end">
+              <PromptInputSubmit>
+                <CornerDownLeft className="size-4" />
+                <span className="sr-only">{t('common_send')}</span>
+              </PromptInputSubmit>
+            </PromptInputActions>
+          </PromptInput>
+        </div>
+
+        {courseSchedules.length > 0 && (
+          <>
+            {/* 受講中のコース */}
+            <div>
+              <p className="mb-2 text-xs font-medium text-muted-foreground">
+                {t('home_courses_heading')}
+              </p>
+              <div className="divide-y divide-border rounded-xl border border-border bg-card/80 backdrop-blur-sm">
+                {courseSchedules.map((course) => (
+                  <button
+                    key={course.courseSlug}
+                    onClick={() => onCourseClick?.(course.courseSlug)}
+                    className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left transition-colors hover:bg-muted/80 first:rounded-t-xl last:rounded-b-xl"
+                  >
+                    <span className="text-sm font-medium text-foreground">
+                      {course.courseTitle}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {t('home_courses_lecture_total', { count: course.totalLectures })}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 直近のスケジュール */}
+            {timelineEntries.length > 0 && (
+              <div>
+                <p className="mb-2 text-xs font-medium text-muted-foreground">
+                  {t('home_schedule_heading')}
+                </p>
+                <ScheduleTimeline
+                  entries={timelineEntries}
+                  today={today}
+                  onLectureClick={onLectureClick}
+                />
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* 下部スペーサー */}
+      <div className="shrink-0 basis-8" />
+    </div>
+  )
+}

@@ -1,0 +1,153 @@
+import type { Locale } from '@/stores/localeStore'
+
+type LocalizedText = Record<Locale, string>
+
+export type RoadmapItem = {
+  label: LocalizedText
+  status?: 'inProgress'
+}
+
+export type ChangelogEntry = {
+  date: string
+  type: 'feature' | 'improvement' | 'fix'
+  title: LocalizedText
+  description: LocalizedText
+  categories: LocalizedText[]
+}
+
+export const roadmapItems: RoadmapItem[] = [
+  {
+    label: { ja: '英語対応', en: 'English support' },
+    status: 'inProgress',
+  },
+  {
+    label: { ja: '質問レコメンド', en: 'Question recommendations' },
+    status: 'inProgress',
+  },
+  {
+    label: { ja: '学習メモ', en: 'Learning notes' },
+  },
+  {
+    label: { ja: '講師にも質問', en: 'Ask teachers' },
+  },
+  {
+    label: { ja: '理解度測定', en: 'Understanding measurement' },
+  },
+]
+
+export const changelogEntries: ChangelogEntry[] = [
+  {
+    date: '2026-06-01',
+    type: 'improvement',
+    title: {
+      ja: 'スマートフォンのブラウザでも教材とチャットを使いやすくしました',
+      en: 'Materials and chat are now easier to use in mobile browsers',
+    },
+    description: {
+      ja: 'スマートフォンで教材の表示が崩れたり操作しにくかった点を改善しました。PDF教材の閲覧時、画面の左半分・右半分をタップしてページを切り替えることができます。',
+      en: 'We improved display and usability problems that made materials hard to read and operate on smartphones. In PDF materials, you can now turn pages by tapping the left or right half of the screen.',
+    },
+    categories: [
+      { ja: '教材', en: 'Materials' },
+      { ja: 'AIチャット', en: 'AI chat' },
+    ],
+  },
+  {
+    date: '2026-05-26',
+    type: 'improvement',
+    title: {
+      ja: '回答を読んでいる途中で画面が勝手に動かないようにしました',
+      en: 'The screen no longer jumps while you are reading an answer',
+    },
+    description: {
+      ja: 'AIチャットの回答が続いている間に画面が勝手に下へ動き、読んでいた場所を見失うことがありました。途中を読んでいるときは位置を保ち、必要なときだけ最新の回答へ戻れるようにしました。',
+      en: 'While AI chat was still responding, the screen could jump downward and make you lose your place. Now your position is kept while you read, and you can return to the latest answer only when you choose to.',
+    },
+    categories: [{ ja: 'AIチャット', en: 'AI chat' }],
+  },
+  {
+    date: '2026-05-26',
+    type: 'feature',
+    title: {
+      ja: '回答したあとに解説を読めるようにしました',
+      en: 'You can now read explanations after answering questions',
+    },
+    description: {
+      ja: '理解度チェックで答えたあと、正解・不正解だけでなく、なぜそうなるのかも確認できるようになります。解説文が用意されている問題でのみ表示されます。',
+      en: 'After an understanding check, you can now see not only whether your answer was correct, but also why. Explanations appear only for questions where explanation text is available.',
+    },
+    categories: [{ ja: '理解度チェック', en: 'Understanding check' }],
+  },
+  {
+    date: '2026-05-22',
+    type: 'fix',
+    title: {
+      ja: 'チャット回答の数式を読みやすく表示するようにしました',
+      en: 'Math in chat answers is now easier to read',
+    },
+    description: {
+      ja: 'AIチャットの回答に含まれる数式が文字列のまま見えたり、形が崩れたりすることを減らし、読みやすくしました。',
+      en: 'Formulas in AI chat answers are less likely to appear as raw text or broken notation, making them easier to read.',
+    },
+    categories: [{ ja: 'AIチャット', en: 'AI chat' }],
+  },
+  {
+    date: '2026-05-21',
+    type: 'fix',
+    title: {
+      ja: 'ログイン直後のユーザー情報の準備に失敗したとき、再試行できるようにしました',
+      en: 'You can now retry when user setup fails just after signing in',
+    },
+    description: {
+      ja: 'ログイン直後にQuriを使うためのユーザー情報の準備に失敗しても、通常の画面が表示されてしまうことがありました。設定やチャットで続けて問題が起きないよう、再試行できる画面を表示します。',
+      en: 'When the user setup needed to use Quri failed just after signing in, the normal screen could still appear. The app now shows a retry screen so settings and chat do not run into follow-up problems.',
+    },
+    categories: [{ ja: 'ログイン', en: 'Sign-in' }],
+  },
+  {
+    date: '2026-05-16',
+    type: 'feature',
+    title: {
+      ja: '画面の表示言語を日本語と英語から選べるようにしました',
+      en: 'You can now choose Japanese or English for the app interface',
+    },
+    description: {
+      ja: '設定画面で選んだ表示言語が保存され、次に開いたときも同じ言語で使えます。コース名・講義名や理解度チェック問題の英語表示は近日対応予定です。',
+      en: 'Your language choice is saved in settings, so the app opens in the same language next time. English display for course names, lecture names, and knowledge-check questions is coming soon.',
+    },
+    categories: [{ ja: '英語対応', en: 'English support' }],
+  },
+  {
+    date: '2026-05-12',
+    type: 'fix',
+    title: {
+      ja: 'Notionのカラムレイアウト教材をAIチャットが正しく参照できるようにしました',
+      en: 'AI chat can now read Notion column-layout course materials correctly',
+    },
+    description: {
+      ja: 'Notionで左右に分かれて書かれた教材の一部を読み取れない不具合を修正し、修了要件や宿題などの説明が回答に活かされやすいようにしました。',
+      en: 'We fixed an issue where some Notion material sections arranged side by side were not read correctly, so explanations such as completion requirements and homework can be used in answers more easily.',
+    },
+    categories: [
+      { ja: 'AIチャット', en: 'AI chat' },
+      { ja: '教材', en: 'Materials' },
+    ],
+  },
+  {
+    date: '2026-05-11',
+    type: 'feature',
+    title: {
+      ja: 'Quri ベータ版をリリースしました',
+      en: 'Released the Quri beta',
+    },
+    description: {
+      ja: '授業の教材を確認し、理解度チェックに取り組み、わからないところをチャットで質問できる学習体験を公開しました。',
+      en: 'We opened the beta learning experience where learners can review materials, answer understanding checks, and ask questions in chat.',
+    },
+    categories: [
+      { ja: '教材', en: 'Materials' },
+      { ja: '理解度チェック', en: 'Understanding check' },
+      { ja: 'AIチャット', en: 'AI chat' },
+    ],
+  },
+]

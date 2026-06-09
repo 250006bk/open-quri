@@ -1,0 +1,69 @@
+import { useLocaleStore, type Locale } from '@/stores/localeStore'
+
+export type { Locale } from '@/stores/localeStore'
+// 型ガードは純粋なため localeStore に置く。本 module はその re-export で
+// 既存 import 互換を維持する。
+export { isLocale } from '@/stores/localeStore'
+
+/**
+ * トピック名を viewer_locale 優先で解決する。
+ *
+ * 解決順序:
+ * 1. viewer の表示 locale に一致する名称
+ * 2. names 配列内の他 locale の名称（viewer locale 以外で最初に見つかったもの）
+ * 3. どちらも存在しない場合は null（呼び出し側は非表示にする）
+ *
+ * slug へのフォールバックは行わない。両 locale とも名称が存在しない場合は
+ * ops コンソールに警告を出力する。
+ */
+export function resolveTopicName(
+  names: readonly { locale: string; name: string }[],
+  viewerLocale: Locale
+): string | null {
+  const viewerMatch = names.find((n) => n.locale === viewerLocale)
+  if (viewerMatch) return viewerMatch.name
+
+  const otherMatch = names.find((n) => n.locale !== viewerLocale)
+  if (otherMatch) return otherMatch.name
+
+  console.warn('[resolveTopicName] トピック名が全 locale で欠落しています')
+  return null
+}
+
+/**
+ * 現在の表示ロケールを Zustand store と `<html lang>` に反映する。
+ *
+ * locale 切替後の再 render は AppShell の `<div key={locale}>` による subtree
+ * remount で全画面に伝播する。AppShell 外 (Quiz / Material 等) で再 render を
+ * 起こしたい場合は、各 component で `useLocaleStore` を直接 subscribe する。
+ */
+export function applyLocale(locale: Locale): void {
+  useLocaleStore.getState().setLocale(locale)
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = locale
+  }
+}
+
+const LOCALE_TAG: Record<Locale, string> = {
+  ja: 'ja-JP',
+  en: 'en-US',
+}
+
+/**
+ * `Intl.DateTimeFormat` の薄いラッパ。
+ *
+ * - `style='long'`: `2026年4月30日` / `April 30, 2026`
+ * - `style='short'`: `2026/04/30` / `4/30/2026`
+ *
+ * 不正な input (NaN / null / undefined / 解釈不能な文字列) は空文字列を返す。
+ */
+export function formatDate(
+  date: Date | string | null | undefined,
+  locale: Locale,
+  style: 'short' | 'long' = 'long'
+): string {
+  if (date == null) return ''
+  const d = typeof date === 'string' ? new Date(date) : date
+  if (Number.isNaN(d.getTime())) return ''
+  return new Intl.DateTimeFormat(LOCALE_TAG[locale], { dateStyle: style }).format(d)
+}

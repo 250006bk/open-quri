@@ -1,0 +1,90 @@
+import { render, screen, act } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { MaterialChatPanel } from './material-screen'
+
+let ioCallback: IntersectionObserverCallback | null = null
+const mockObserve = vi.fn()
+const mockDisconnect = vi.fn()
+
+const mockMessages = [
+  { id: '1', role: 'user' as const, content: '質問' },
+  { id: '2', role: 'assistant' as const, content: '回答' },
+]
+
+function getButtonVisible() {
+  const btn = screen.queryByRole('button', { name: '一番下までスクロール' })
+  if (!btn) return null
+  return btn.getAttribute('data-visible')
+}
+
+function fireIO(isIntersecting: boolean) {
+  act(() => {
+    ioCallback!([{ isIntersecting } as IntersectionObserverEntry], {} as IntersectionObserver)
+  })
+}
+
+describe('MaterialChatPanel scroll-to-bottom', () => {
+  beforeEach(() => {
+    ioCallback = null
+    mockObserve.mockClear()
+    mockDisconnect.mockClear()
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        observe = mockObserve
+        disconnect = mockDisconnect
+        unobserve = vi.fn()
+        takeRecords = vi.fn()
+        root = null
+        rootMargin = ''
+        thresholds = [] as number[]
+        constructor(cb: IntersectionObserverCallback) {
+          ioCallback = cb
+        }
+      }
+    )
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('メッセージがなければボタンはDOMに存在しない', () => {
+    render(<MaterialChatPanel messages={[]} inputValue="" onInputChange={() => {}} />)
+    expect(getButtonVisible()).toBeNull()
+  })
+
+  it('番兵が交差していない（下端から離れている）ときはボタンが表示される', () => {
+    render(<MaterialChatPanel messages={mockMessages} inputValue="" onInputChange={() => {}} />)
+
+    fireIO(false)
+
+    expect(getButtonVisible()).toBe('true')
+  })
+
+  it('番兵が交差している（最下部にいるとき）はボタンが非表示', () => {
+    render(<MaterialChatPanel messages={mockMessages} inputValue="" onInputChange={() => {}} />)
+
+    fireIO(false)
+    expect(getButtonVisible()).toBe('true')
+
+    fireIO(true)
+    expect(getButtonVisible()).toBe('false')
+  })
+
+  it('ボタンクリックで最下部へスクロールする', () => {
+    render(<MaterialChatPanel messages={mockMessages} inputValue="" onInputChange={() => {}} />)
+
+    const container = document.querySelector('[data-slot="chat-panel-messages"]')
+    expect(container).not.toBeNull()
+    const mockScrollTo = vi.fn()
+    container!.scrollTo = mockScrollTo
+
+    fireIO(false)
+    expect(getButtonVisible()).toBe('true')
+
+    screen.getByRole('button', { name: '一番下までスクロール' }).click()
+
+    expect(mockScrollTo).toHaveBeenCalled()
+  })
+})

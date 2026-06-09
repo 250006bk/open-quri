@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "reasoning-end",
+  "$comment": "Vercel AI SDK Data Stream Protocol: Reasoning End Part",
+  "title": "ChatStreamReasoningEnd",
+  "description": "推論ブロック終了。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "id"],
+  "properties": {
+    "type": { "const": "reasoning-end" },
+    "id": {
+      "type": "string",
+      "description": "推論ブロックID（reasoning-start の id と一致）"
+    }
+  }
+}

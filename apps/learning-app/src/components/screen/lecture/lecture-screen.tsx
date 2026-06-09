@@ -1,0 +1,368 @@
+import { BadgeCheck, CornerDownLeft, ExternalLink, FileText, MessageCircle } from 'lucide-react'
+import { TopicScoreList } from '@/features/quiz'
+import {
+  PromptInput,
+  PromptInputTextarea,
+  PromptInputActions,
+  PromptInputSubmit,
+  PromptInputContextPicker,
+  PromptInputContextChips,
+} from '@/components/ui/prompt-input'
+import type { PromptInputContextItem } from '@/components/ui/prompt-input'
+import { ChatSuggestions, ChatSuggestion } from '@/components/ui/chat-suggestion'
+import { t } from '@/i18n/messages'
+import { useLocaleStore } from '@/stores/localeStore'
+import { formatScheduleParts } from '@/lib/date'
+import { ContentCard } from '../_shared/content-card'
+import { ContentPreviewDialog } from '../_shared/content-preview-dialog'
+import type { ChatHistoryItem, ContentPreview } from '../_shared/types'
+import { Button } from '@quri/ui/button'
+
+// --- 型定義 ---
+
+export type { ChatHistoryItem, ContentPreview }
+
+export type MaterialItem = {
+  id: string
+  title: string
+  documentType: 'file' | 'link'
+  /** 補助テキスト（例: 'PDF · 42ページ', '外部リンク'） */
+  description?: string
+  /**
+   * LinkDocument の外部 URL。HTTP(S) リンクのときに設定される。
+   * 非 HTTP(S) の LinkDocument の場合は null（クリック不可として表示）。
+   * FileDocument の場合も null。
+   */
+  externalUrl: string | null
+}
+
+export type QuizSessionItem = {
+  sessionId: string
+  score: number
+  totalQuestions: number
+  createdAt: string
+}
+
+export type QuizSummary = {
+  bestScore: number
+  bestTotal: number
+  attemptCount: number
+  topics: Array<{ slug: string; name: string; correct: number; total: number }>
+}
+
+export type LectureScreenProps = {
+  /** 講義タイトル */
+  title: string
+  /** 教材一覧 */
+  materials: MaterialItem[]
+  /** 理解度テスト受験サマリ (null = 取得失敗/読み込み中) */
+  quizSummary?: QuizSummary | null
+  /** 受験履歴 */
+  quizSessions?: QuizSessionItem[]
+  /** 理解度チェックが利用可能か（APIの is_quiz_available フラグ） */
+  isQuizAvailable?: boolean
+  /** プロンプト入力のプレースホルダ */
+  placeholder?: string
+  /** 入力欄の上に表示するプロンプトサジェスト */
+  promptSuggestions?: string[]
+  /** このスコープのチャット履歴 */
+  chats?: ChatHistoryItem[]
+  /** プレビューダイアログに表示する内容（設定時にダイアログが開く） */
+  previewContent?: ContentPreview | null
+  /** 教材クリック時のコールバック（プレビューを開く） */
+  onMaterialClick?: (material: MaterialItem) => void
+  /** 外部リンク教材クリック時のコールバック（external_url が設定されている link 教材のみ） */
+  onLinkMaterialClick?: (material: MaterialItem) => void
+  /** 理解度チェックカードクリック時のコールバック */
+  onQuizClick?: () => void
+  /** 受験結果クリック時のコールバック */
+  onSessionClick?: (sessionId: string) => void
+  /** 追加済みコンテキスト */
+  attachedContexts?: PromptInputContextItem[]
+  /** 追加可能なコンテキスト */
+  availableContexts?: PromptInputContextItem[]
+  /** コンテキスト追加 */
+  onAttachContext?: (item: PromptInputContextItem) => void
+  /** コンテキスト削除 */
+  onDetachContext?: (id: string) => void
+  /** プロンプト送信時のコールバック */
+  onSubmit?: (value: string) => void
+  /** プロンプトサジェストクリック時のコールバック */
+  onPromptSuggestionClick?: (text: string) => void
+  /** チャット履歴クリック時のコールバック */
+  onChatClick?: (chat: ChatHistoryItem) => void
+  /** プレビューダイアログを閉じる */
+  onClosePreview?: () => void
+  /** プレビューからチャットに追加 */
+  onAddToContext?: () => void
+  /** プレビューから全画面で開く / 別タブで開く */
+  onOpen?: () => void
+}
+
+// --- メインコンポーネント ---
+
+/**
+ * 講義画面 — 講義スコープの会話空間。
+ * Presentational component: props で受け取った状態を描画するだけ。
+ */
+export function LectureScreen({
+  title,
+  materials,
+  quizSummary,
+  quizSessions = [],
+  isQuizAvailable,
+  placeholder = t('lecture_prompt_placeholder'),
+  promptSuggestions = [],
+  attachedContexts = [],
+  availableContexts = [],
+  chats = [],
+  previewContent,
+  onAttachContext,
+  onDetachContext,
+  onMaterialClick,
+  onLinkMaterialClick,
+  onQuizClick,
+  onSessionClick,
+  onSubmit,
+  onPromptSuggestionClick,
+  onChatClick,
+  onClosePreview,
+  onAddToContext,
+  onOpen,
+}: LectureScreenProps) {
+  const locale = useLocaleStore((s) => s.locale)
+  const bestPct =
+    quizSummary != null && quizSummary.bestTotal > 0
+      ? Math.round((quizSummary.bestScore / quizSummary.bestTotal) * 100)
+      : null
+  const showQuizUnavailableCard =
+    (quizSummary == null || quizSummary.attemptCount === 0) && isQuizAvailable === false
+  const showContentCardGrid = materials.length > 0 || showQuizUnavailableCard
+  return (
+    <div className="relative flex h-full flex-col items-center overflow-y-auto px-6">
+      {/* 上部スペーサー */}
+      <div className="shrink-0 basis-[8vh] lg:basis-[20vh]" />
+
+      {/* コンテンツ */}
+      <div className="relative z-10 mx-auto w-full max-w-2xl space-y-8">
+        {/* タイトル */}
+        <div className="space-y-1 text-center">
+          <p className="text-xs font-medium text-muted-foreground">{t('lecture_label')}</p>
+          <h1 className="text-2xl font-medium tracking-tight text-foreground">{title}</h1>
+        </div>
+
+        {/* プロンプトサジェスト + 入力 */}
+        <div className="space-y-4">
+          {promptSuggestions.length > 0 && (
+            <ChatSuggestions className="justify-center">
+              {promptSuggestions.map((text) => (
+                <ChatSuggestion key={text} onClick={() => onPromptSuggestionClick?.(text)}>
+                  {text}
+                </ChatSuggestion>
+              ))}
+            </ChatSuggestions>
+          )}
+          <PromptInput
+            onSubmit={(e) => {
+              e.preventDefault()
+              const form = e.currentTarget
+              const textarea = form.querySelector('textarea')
+              if (textarea?.value && onSubmit) {
+                onSubmit(textarea.value)
+              }
+            }}
+          >
+            <PromptInputContextChips items={attachedContexts} onRemove={onDetachContext} />
+            <PromptInputTextarea placeholder={placeholder} />
+            <PromptInputActions className="justify-between">
+              <PromptInputContextPicker
+                attached={attachedContexts}
+                available={availableContexts}
+                onAttach={onAttachContext}
+                onDetach={onDetachContext}
+              />
+              <PromptInputSubmit>
+                <CornerDownLeft className="size-4" />
+                <span className="sr-only">{t('common_send')}</span>
+              </PromptInputSubmit>
+            </PromptInputActions>
+          </PromptInput>
+        </div>
+
+        {/* コンテンツカード（教材 + 理解度チェック） */}
+        {showContentCardGrid && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {materials.map((material) =>
+              material.documentType === 'link' && material.externalUrl != null ? (
+                // HTTP(S) リンク: 別タブで直接開く
+                <a
+                  key={material.id}
+                  href={material.externalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block"
+                  aria-label={material.title}
+                  onClick={() => onLinkMaterialClick?.(material)}
+                >
+                  <ContentCard
+                    icon={<ExternalLink className="size-4" />}
+                    label={material.title}
+                    description={material.description}
+                  />
+                </a>
+              ) : material.documentType === 'link' ? (
+                // 非 HTTP(S) リンク: クリック不可カード
+                <div key={material.id} className="cursor-not-allowed">
+                  <ContentCard
+                    icon={<ExternalLink className="size-4" />}
+                    label={material.title}
+                    description={t('common_unavailable')}
+                  />
+                </div>
+              ) : (
+                // ファイル教材: プレビューダイアログを開く
+                <ContentCard
+                  key={material.id}
+                  icon={<FileText className="size-4" />}
+                  label={material.title}
+                  description={material.description}
+                  onClick={onMaterialClick ? () => onMaterialClick(material) : undefined}
+                />
+              )
+            )}
+            {showQuizUnavailableCard && (
+              <ContentCard
+                icon={<BadgeCheck className="size-4" />}
+                label={t('lecture_quiz_unavailable_label')}
+                description={t('lecture_quiz_unavailable_description')}
+              />
+            )}
+          </div>
+        )}
+
+        {/* 理解度チェック（未受験 + 利用可能の場合） */}
+        {(quizSummary == null || quizSummary.attemptCount === 0) && isQuizAvailable !== false && (
+          <div className="rounded-xl border border-border bg-card/80 backdrop-blur-sm p-4 space-y-3">
+            <p className="text-base font-semibold">{t('lecture_quiz_unattempted_title')}</p>
+            <div className="space-y-1">
+              <p className="text-sm text-secondary-foreground">
+                {t('lecture_quiz_unattempted_description_1')}
+              </p>
+              <p className="text-sm text-secondary-foreground">
+                {t('lecture_quiz_unattempted_description_2')}
+              </p>
+            </div>
+            <Button size="sm" onClick={onQuizClick}>
+              {t('lecture_quiz_take_button')}
+            </Button>
+          </div>
+        )}
+
+        {/* 理解度チェック詳細（受験済みの場合のみ表示） */}
+        {quizSummary != null && quizSummary.attemptCount > 0 && (
+          <>
+            <div className="rounded-xl border border-border bg-card/80 backdrop-blur-sm p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold">{t('lecture_quiz_section_title')}</h3>
+                <span className="text-xs text-muted-foreground">
+                  {t('lecture_quiz_attempt_count', { count: quizSummary.attemptCount })}
+                </span>
+              </div>
+              <div className="text-center space-y-1">
+                <div className="text-3xl font-bold tabular-nums">{bestPct ?? 0}%</div>
+                <p className="text-xs text-muted-foreground">
+                  {t('lecture_quiz_best_label', {
+                    score: quizSummary.bestScore,
+                    total: quizSummary.bestTotal,
+                  })}
+                </p>
+              </div>
+              <TopicScoreList topics={quizSummary.topics} />
+              <div className="flex justify-end">
+                <Button size="sm" onClick={onQuizClick}>
+                  {t('lecture_quiz_retake_button')}
+                </Button>
+              </div>
+            </div>
+
+            {/* 受験履歴 */}
+            {quizSessions.length > 0 && (
+              <div>
+                <p className="mb-2 text-xs font-medium text-muted-foreground">
+                  {t('lecture_quiz_sessions_heading')}
+                </p>
+                <div className="divide-y divide-border rounded-xl border border-border bg-card/80 backdrop-blur-sm">
+                  {quizSessions.map((session) => {
+                    const pct =
+                      session.totalQuestions > 0
+                        ? Math.round((session.score / session.totalQuestions) * 100)
+                        : 0
+                    const schedule = formatScheduleParts(session.createdAt, locale)
+                    const dateStr = `${schedule.date} ${schedule.time}`
+                    return (
+                      <button
+                        key={session.sessionId}
+                        className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left transition-colors hover:bg-muted/80 first:rounded-t-xl last:rounded-b-xl"
+                        onClick={() => onSessionClick?.(session.sessionId)}
+                      >
+                        <span className="text-sm font-medium text-foreground tabular-nums">
+                          {t('lecture_quiz_session_score', {
+                            score: session.score,
+                            total: session.totalQuestions,
+                          })}
+                          <span className="ml-1 text-xs font-normal text-muted-foreground">
+                            ({pct}%)
+                          </span>
+                        </span>
+                        <span className="text-xs text-muted-foreground">{dateStr}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* チャット履歴（必要時のみアクセス） */}
+        {chats.length > 0 && (
+          <div>
+            <p className="mb-1 text-xs font-medium text-muted-foreground">
+              {t('lecture_recent_chats_heading')}
+            </p>
+            <div className="divide-y divide-border">
+              {chats.map((chat) => (
+                <button
+                  key={chat.id}
+                  onClick={() => onChatClick?.(chat)}
+                  className="flex w-full items-center gap-2.5 px-2 py-2.5 text-left text-sm text-foreground/80 transition-colors hover:text-foreground"
+                >
+                  <MessageCircle className="size-3.5 shrink-0 text-muted-foreground" />
+                  <span className="truncate">{chat.title}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 下部スペーサー */}
+      <div className="shrink-0 basis-8" />
+
+      {/* コンテンツプレビューダイアログ */}
+      <ContentPreviewDialog
+        open={previewContent != null}
+        onOpenChange={(open) => {
+          if (!open) onClosePreview?.()
+        }}
+        title={previewContent?.title ?? ''}
+        description={previewContent?.description}
+        preview={previewContent?.preview}
+        openAction={previewContent?.openAction}
+        actions={previewContent?.actions}
+        onAddToContext={onAddToContext}
+        onOpen={onOpen}
+      />
+    </div>
+  )
+}

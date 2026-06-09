@@ -1,0 +1,17 @@
+# Spectral OpenAPI Linting Rules
+# https://docs.stoplight.io/docs/spectral/
+
+extends:
+  - spectral:oas
+
+rules:
+  # OpenAPI 3.x specific rules
+  oas3-api-servers: warn
+  oas3-valid-media-example: error
+  oas3-valid-schema-example: error
+
+  # General rules
+  operation-operationId: error
+  operation-description: warn
+  operation-tags: error
+  info-description: warn

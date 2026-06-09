@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "text-end",
+  "$comment": "Vercel AI SDK Data Stream Protocol: Text End Part",
+  "title": "ChatStreamTextEnd",
+  "description": "テキストブロック終了。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "id"],
+  "properties": {
+    "type": { "const": "text-end" },
+    "id": {
+      "type": "string",
+      "description": "テキスト部品ID（text-start の id と一致）"
+    }
+  }
+}

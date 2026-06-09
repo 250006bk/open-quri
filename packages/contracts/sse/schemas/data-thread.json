@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "data-thread",
+  "$comment": "Vercel AI SDK Data Stream Protocol: Custom Data Part (data-* pattern)",
+  "title": "ChatStreamDataThread",
+  "description": "スレッド確定通知。requestToken とサーバー割り当ての threadId を対にして返す。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "data"],
+  "properties": {
+    "type": { "const": "data-thread" },
+    "data": {
+      "title": "DataThreadPayload",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["threadId", "requestToken"],
+      "properties": {
+        "threadId": {
+          "type": "string",
+          "description": "サーバー割り当てのスレッドID（UUID）"
+        },
+        "requestToken": {
+          "type": "string",
+          "description": "クライアント発行の相関トークン（リクエスト時に送信した値がそのまま返る）"
+        }
+      }
+    }
+  }
+}

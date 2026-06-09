@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "text-delta",
+  "$comment": "Vercel AI SDK Data Stream Protocol: Text Delta Part",
+  "title": "ChatStreamTextDelta",
+  "description": "テキスト差分。ストリーミング中に複数回送信される。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "id", "delta"],
+  "properties": {
+    "type": { "const": "text-delta" },
+    "id": {
+      "type": "string",
+      "description": "テキスト部品ID（text-start の id と一致）"
+    },
+    "delta": {
+      "type": "string",
+      "description": "テキストの差分チャンク"
+    }
+  }
+}

@@ -1,0 +1,39 @@
+QuestionTopicRef:
+  type: object
+  required:
+    - slug
+    - names
+  properties:
+    slug:
+      type: string
+      description: トピックのslug
+    names:
+      type: array
+      items:
+        $ref: topics.yaml#/TopicName
+      description: トピック名称一覧（多言語）
+QuizQuestionItem:
+  type: object
+  required:
+    - id
+    - question_text
+    - question_type
+    - topics
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: 問題ID（external_id）
+    question_text:
+      type: string
+      description: 問題文
+    question_type:
+      type: string
+      enum:
+        - yes_no
+      description: 問題タイプ
+    topics:
+      type: array
+      items:
+        $ref: '#/QuestionTopicRef'
+      description: 紐付いているトピック（slug + 名称）

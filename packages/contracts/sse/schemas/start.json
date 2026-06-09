@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "start",
+  "$comment": "Vercel AI SDK Data Stream Protocol: Message Start Part",
+  "title": "ChatStreamStart",
+  "description": "メッセージ開始。ストリームの最初に1回送信される。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "messageId"],
+  "properties": {
+    "type": { "const": "start" },
+    "messageId": {
+      "type": "string",
+      "description": "メッセージID（クライアント側でメッセージを識別するための一意キー）"
+    }
+  }
+}

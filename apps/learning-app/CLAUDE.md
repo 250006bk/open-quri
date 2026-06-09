@@ -1,0 +1,69 @@
+# learning-app
+
+Student-facing adaptive learning UI built with React, TanStack Query, and Zustand.
+
+Directory-specific rules:
+- `src/components/CLAUDE.md`
+- `src/features/CLAUDE.md`
+
+## Architecture
+
+The app uses Bulletproof React as a base, but narrows shared UI more aggressively:
+
+- `app/`: providers, routes, composition root
+- `pages/`: route-level containers
+- `features/`: primary unit of domain ownership
+- `components/`: app-wide presentational components only
+- `lib/`: shared utilities and API setup
+- `mocks/`: MSW handlers and mock data
+
+`pages` may compose `@/components/screen/*`, `@/components/layout/*`, and feature barrels.
+Prefer route-level layout application; see `src/components/CLAUDE.md` for exceptions.
+
+Do not import feature internals from outside a feature. Use `@/features/<feature>` as the public API.
+
+## Data and state
+
+- Server state: TanStack Query via `$api`
+- Client state: Zustand only
+- Do not use `useEffect` for data fetching
+- Prefer `useSuspenseQuery` + `<Suspense>` for loading boundaries
+- Do not duplicate server data in stores
+
+`useApi()` belongs in pages and feature-owned logic, not shared presentational components.
+
+API provider roles:
+- `AuthApiProvider`: authenticated API client
+- `MswApiProvider`: mock/dev API client
+- `TestApiProvider`: test `ApiContext` wrapper
+
+Current app-wide stores:
+- `layoutStore`: sidebar UI state
+- `themeStore`: theme state
+
+Feature-local stores:
+- `materialStore`
+- `chatStore`
+
+## UI
+
+- Component library: `@quri/ui` (shadcn/ui)
+- Styling: Tailwind CSS
+- Icons: `lucide-react`
+
+## Testing
+
+- Framework: Vitest + React Testing Library
+- Mock API calls with MSW
+- Use `TestApiProvider` for tests that need `ApiContext`
+- When mocking a re-exported feature component, mock the underlying file path rather than the barrel
+
+## Commands
+
+```bash
+pnpm dev
+pnpm test
+pnpm test src/path/to/file.test.tsx
+pnpm test -- --run
+pnpm lint:fix && pnpm format
+```

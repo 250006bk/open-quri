@@ -1,0 +1,3 @@
+/* material-viewer パッケージのコンポーネントを Tailwind スキャン対象に含める */
+/* アプリ側で @import "@quri/material-viewer/tailwind-sources" するだけで OK */
+@source "./src/**/*.{ts,tsx}";

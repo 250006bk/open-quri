@@ -1,0 +1,1067 @@
+openapi: 3.1.0
+info:
+  title: Quri API
+  description: |
+    Quri 受講者向け API。コース・講義・教材の閲覧、学習チャット（SSE ストリーミング）、クイズの受験を提供する公開契約のサブセット。
+
+    ## 認証
+    保護されたエンドポイントは Bearer トークンによる認証を要求する（`security: [bearerAuth]`）。
+    認証基盤が一時的に利用できない場合は 5xx を返すことがあるため、クライアントはリトライ等の汎用的なエラーハンドリングを実装すること。
+  version: 0.1.0
+  contact:
+    name: Quri Team
+servers:
+  - url: http://localhost:8000
+    description: Local development server
+tags:
+  - name: users
+    description: ユーザー管理API
+  - name: courses
+    description: コース管理API
+  - name: lectures
+    description: 講義管理API
+  - name: materials
+    description: 教材管理API
+  - name: quiz
+    description: 理解度チェックAPI
+  - name: chat
+    description: チャットAPI
+  - name: health
+    description: ヘルスチェック
+paths:
+  /health:
+    get:
+      operationId: healthCheck
+      summary: ヘルスチェック
+      description: |
+        サービスの稼働状態を確認する公開エンドポイント。
+        ロードバランサーやモニタリングシステムからの死活監視に使用する。
+      tags:
+        - health
+      security: []
+      responses:
+        '200':
+          description: サービス稼働中
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: healthy
+                  service:
+                    type: string
+                    example: quri-api
+                required:
+                  - status
+                  - service
+  /v1/users/me:
+    put:
+      operationId: ensureCurrentUser
+      summary: 現在の認証ユーザーの存在を保証する
+      description: |
+        JWTトークンから認証ユーザーを特定し、認証ユーザーが永続化されていることを保証する。
+        初回アクセス時に自動登録を行い、既存ユーザーの場合は冪等にno-opとなる。
+
+        初回登録時、`Accept-Language` ヘッダから受講生の表示言語を推定して
+        初期値として永続化する (対応値を含まない・不正・未送信の場合は `ja` 既定)。
+        2 回目以降の呼び出しでは `Accept-Language` で表示言語を上書きしない (冪等)。
+      tags:
+        - users
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: schemas/users.yaml#/AcceptLanguageHeader
+      responses:
+        '204':
+          description: ユーザー存在保証完了（新規登録または既存ユーザー）
+        '401':
+          description: 認証エラー（トークンが無効または期限切れ）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 認証サービス一時利用不可
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/users/me/settings:
+    get:
+      operationId: getMyUserSettings
+      summary: 自分のユーザー設定を取得する
+      description: |
+        認証ユーザー本人のユーザー設定を返す。現状は `display_locale` (表示言語) のみを含む。
+        ユーザー設定は `PUT /v1/users/me` 時に必ず作成されるため、本エンドポイント到達時点で
+        必ず存在する前提。
+      tags:
+        - users
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: ユーザー設定
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserSettings'
+        '401':
+          description: 認証エラー（トークンが無効または期限切れ）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 認証サービス一時利用不可
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    patch:
+      operationId: updateMyUserSettings
+      summary: 自分のユーザー設定を更新する
+      description: |
+        認証ユーザー本人のユーザー設定を更新する。
+        `display_locale` に未対応の値（例: `"fr"`）を指定した場合は 422 を返す。
+      tags:
+        - users
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserSettingsRequest'
+      responses:
+        '204':
+          description: ユーザー設定を更新した。body なし。
+        '401':
+          description: 認証エラー（トークンが無効または期限切れ）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: バリデーションエラー
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 認証サービス一時利用不可
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/users/me/courses:
+    get:
+      operationId: listMyCourses
+      summary: 受講中のコース一覧を講義付きで取得する
+      description: |
+        Omnicampus の所属情報に基づき、受講中のコース一覧を講義付きで返す。
+        サイドバーやスコープ選択ツリーの構築に使用する。
+      tags:
+        - users
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 受講中コース一覧（講義付き）
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CourseWithLectures'
+        '401':
+          description: 認証エラー
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: いずれのコースにも所属していない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Omnicampus API 一時利用不可
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/courses/{course_slug}:
+    get:
+      operationId: getCourse
+      summary: コースの詳細を取得する
+      description: |
+        指定されたslugのコース詳細を返す。
+      tags:
+        - courses
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: course_slug
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          description: コースのslug
+      responses:
+        '200':
+          description: コース詳細
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseDetail'
+        '401':
+          description: 認証エラー（トークンが無効または期限切れ）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: いずれのコースにも所属していない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 指定されたコースが存在しない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/courses/{course_slug}/lectures:
+    get:
+      operationId: listLectures
+      summary: コースに紐づく講義一覧を取得する
+      description: |
+        指定されたコースに紐づく講義一覧を返す。
+      tags:
+        - lectures
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: course_slug
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          description: コースのslug
+      responses:
+        '200':
+          description: 講義一覧
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LectureListItem'
+        '401':
+          description: 認証エラー（トークンが無効または期限切れ）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: いずれのコースにも所属していない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 指定されたコースが存在しない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/courses/{course_slug}/lectures/{lecture_slug}:
+    get:
+      operationId: getLecture
+      summary: 講義の詳細を取得する
+      description: |
+        指定されたコースとslugの講義詳細を返す。
+      tags:
+        - lectures
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: course_slug
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          description: コースのslug
+        - name: lecture_slug
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          description: 講義のslug
+      responses:
+        '200':
+          description: 講義詳細
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LectureDetail'
+        '401':
+          description: 認証エラー（トークンが無効または期限切れ）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: いずれのコースにも所属していない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 指定されたコースまたは講義が存在しない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/courses/{course_slug}/materials:
+    get:
+      operationId: listCourseMaterials
+      summary: コースに紐づく教材一覧を取得する
+      description: |
+        指定されたコースに紐づく教材一覧を返す。
+      tags:
+        - materials
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: course_slug
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          description: コースのslug
+        - name: visible
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: |
+            公開状態でフィルタリング:
+            - true: 公開教材のみ（learning-app向け）
+            - false: 非公開教材のみ
+            - 省略: 全件返却（lecture-console向け）
+            Note: 学生ユーザーの場合、サーバーは visible=true を強制する（クエリパラメータは無視される）
+      responses:
+        '200':
+          description: 教材一覧
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MaterialListItem'
+        '401':
+          description: 認証エラー（トークンが無効または期限切れ）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: いずれのコースにも所属していない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 指定されたコースが存在しない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/courses/{course_slug}/lectures/{lecture_slug}/materials:
+    get:
+      operationId: listLectureMaterials
+      summary: 講義に紐づく教材一覧を取得する
+      description: |
+        指定された講義に紐づく教材一覧を返す。
+      tags:
+        - materials
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: course_slug
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          description: コースのslug
+        - name: lecture_slug
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          description: 講義のslug
+        - name: visible
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: |
+            公開状態でフィルタリング:
+            - true: 公開教材のみ（learning-app向け）
+            - false: 非公開教材のみ
+            - 省略: 全件返却（lecture-console向け）
+            Note: 学生ユーザーの場合、サーバーは visible=true を強制する（クエリパラメータは無視される）
+      responses:
+        '200':
+          description: 教材一覧
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MaterialListItem'
+        '401':
+          description: 認証エラー（トークンが無効または期限切れ）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: いずれのコースにも所属していない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 指定されたコースまたは講義が存在しない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/materials/{material_id}:
+    get:
+      operationId: getMaterial
+      summary: 教材の詳細を取得する
+      description: |
+        指定されたIDの教材詳細を返す。
+      tags:
+        - materials
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: material_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: 教材のID
+      responses:
+        '200':
+          description: 教材詳細
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialDetail'
+        '401':
+          description: 認証エラー（トークンが無効または期限切れ）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: いずれのコースにも所属していない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 指定された教材が存在しない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/chat:
+    post:
+      operationId: streamChat
+      summary: チャットメッセージをストリーミング送信する
+      description: |
+        ユーザーメッセージを送信し、LLMの応答をServer-Sent Events (SSE)でストリーミング受信する。
+
+        各イベントは `data: <json>\n\n` 形式（SSE event: フィールドは使用しない）。
+        JSON ペイロード内の `type` フィールドでイベント種類を区別する。
+        イベントの JSON Schema 定義: packages/contracts/sse/
+
+        SSEイベントタイプ（送信順）:
+        1. `start`: メッセージ開始（messageId）
+        2. `data-thread`: スレッド確定（threadId, requestToken）
+        3. `start-step`: ステップ開始
+        4. `text-start`: テキストブロック開始（id）
+        5. `text-delta`: テキスト差分（id, delta）— 複数回送信
+        6. `text-end`: テキストブロック終了（id）
+        7. `source-document`: 引用元ドキュメント（sourceType, title, excerpt等）— 0回以上送信
+        8. `finish-step`: ステップ完了
+        9. `finish`: メッセージ完了（reason）
+        10. `[DONE]`: ストリーム終了シグナル（JSONではない）
+
+        scope 指定時のみ course[member]、thread_id 指定時のみ thread[owner] を適用。
+        #437 でパス分割によりフィルタを宣言的に分離予定。
+      tags:
+        - chat
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+      responses:
+        '200':
+          description: SSEストリーム（text/event-stream）
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: |
+                  各イベントは `data: <json>\n\n` 形式。終端は `data: [DONE]\n\n`。
+                  イベントペイロードの JSON Schema: packages/contracts/sse/chat-stream-event.json
+        '400':
+          description: |
+            リクエストエラー:
+            - 既存スレッド（thread_id指定）にscopeを同時指定した場合
+            - scopeに指定された講義が存在しない、または不正な形式の場合
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 認証エラー（トークンが無効または期限切れ）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: いずれのコースにも所属していない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: |
+            リソースが存在しない、またはアクセス権がない:
+            - 指定された thread_id が存在しない、または所有者でない
+            - 新規スレッドで所属していない、または不正な形式の course_slug を scope に指定した (course[member] フィルタによる隠蔽)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: バリデーションエラー（空メッセージ等）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/threads:
+    get:
+      operationId: listThreads
+      summary: チャットスレッド一覧を取得する
+      description: |
+        ユーザーが作成したチャットスレッドの一覧を返す。
+      tags:
+        - chat
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: スレッド一覧
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreadListResponse'
+  /v1/threads/{thread_id}:
+    get:
+      operationId: getThread
+      summary: チャットスレッド詳細を取得する
+      description: |
+        指定されたスレッドIDのスレッド詳細（メッセージ履歴を含む）を返す。
+      tags:
+        - chat
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: スレッドID
+      responses:
+        '200':
+          description: スレッド詳細
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreadDetail'
+        '404':
+          description: 指定されたスレッドが存在しない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    patch:
+      operationId: updateThread
+      summary: スレッドのスコープを変更する
+      description: |
+        スレッドのスコープを変更する。scope を null にするとスコープなし（全コース対象）に戻る。
+      tags:
+        - chat
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: スレッドID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                scope:
+                  $ref: '#/components/schemas/Scope'
+                  nullable: true
+      responses:
+        '204':
+          description: スコープが正常に変更された
+        '404':
+          description: スレッドが存在しない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/messages/{message_id}/feedback:
+    put:
+      operationId: setMessageFeedback
+      summary: アシスタントメッセージにフィードバックを付与する
+      description: |
+        指定されたアシスタントメッセージに Good / Bad のフィードバックを付与する。
+        同じ endpoint への再度のリクエストで種別を上書きでき、冪等に動作する。
+        自分のスレッドに属さないメッセージ、もしくは存在しないメッセージ ID に対しては 404 を返す。
+        user / system / tool ロールのメッセージに対するフィードバック付与は 400 を返す。
+      tags:
+        - chat
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: message_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: メッセージID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageFeedbackRequest'
+      responses:
+        '204':
+          description: フィードバックが正常に保存された
+        '400':
+          description: 'フィードバック対象外のメッセージ（例: user ロール）'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: メッセージが存在しない、もしくは自分のスレッドに属さない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      operationId: clearMessageFeedback
+      summary: アシスタントメッセージのフィードバックを解除する
+      description: |
+        指定されたメッセージに付いた自分のフィードバックを解除する。
+        フィードバックが付いていない場合も 204 を返す（冪等）。
+        user / system / tool ロールのメッセージに対する操作は 400 を返す。
+      tags:
+        - chat
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: message_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: メッセージID
+      responses:
+        '204':
+          description: フィードバックが解除された（未登録だった場合も含む）
+        '400':
+          description: 'フィードバック対象外のメッセージ（例: user ロール）'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: メッセージが存在しない、もしくは自分のスレッドに属さない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/sessions:
+    post:
+      operationId: submitQuizSession
+      summary: 理解度チェックの回答を送信し採点する
+      description: |
+        受講生が理解度チェックの回答を送信する。
+        自動採点を行い、セッション・回答・トピック別スコアを返却する。
+      tags:
+        - quiz
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: course_slug
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          description: コースのslug
+        - name: lecture_slug
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          description: 講義のslug
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitQuizRequest'
+      responses:
+        '201':
+          description: セッション作成・採点成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizSessionResponse'
+        '401':
+          description: 認証エラー（トークンが無効または期限切れ）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: いずれのコースにも所属していない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: コースまたは講義が存在しない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: バリデーションエラー（回答数不一致、重複、別講義の問題、未公開問題、elapsed_ms負値、無効回答値）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/my-sessions:
+    get:
+      operationId: listMyQuizSessions
+      summary: 受験履歴一覧を取得する（受講生向け）
+      description: |
+        指定された講義における自分の受験履歴（セッション一覧）を返却する。
+        新しい順にソートされる。未受験の場合は空配列を返す。
+      tags:
+        - quiz
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: course_slug
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          description: コースのslug
+        - name: lecture_slug
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          description: 講義のslug
+      responses:
+        '200':
+          description: セッション一覧（新しい順）
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/QuizSessionListItem'
+        '401':
+          description: 認証エラー（トークンが無効または期限切れ）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: いずれのコースにも所属していない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: コースまたは講義が存在しない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 不正なslug形式
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/questions:
+    get:
+      operationId: fetchQuizQuestions
+      summary: 理解度チェック用問題を取得する
+      description: |
+        講義の問題プール（published）から10問選出する。
+        初回受験はランダム選出。2回目以降は解答履歴に基づく適応的出題
+        （Leitner-lite: 未出題保証 + 間隔反復 + 弱点優先）。
+        正解は含まれない。publishedが10問未満の場合は422を返却する。
+      tags:
+        - quiz
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: course_slug
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          description: コースのslug
+        - name: lecture_slug
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          description: 講義のslug
+      responses:
+        '200':
+          description: 選出された10問（正解なし）
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/QuizQuestionItem'
+        '401':
+          description: 認証エラー（トークンが無効または期限切れ）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: いずれのコースにも所属していない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: コースまたは講義が存在しない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: publishedな問題が10問未満
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/quiz/my-sessions/{session_id}:
+    get:
+      operationId: getMyQuizSessionResult
+      summary: 受験結果を取得する（受講生向け）
+      description: |
+        指定されたセッションの受験結果（スコア・問題ごとの正誤・トピック別正答集計）を返却する。
+        自分のセッションのみ取得可能。
+      tags:
+        - quiz
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: セッションID（external_id）
+      responses:
+        '200':
+          description: セッション結果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizSessionResponse'
+        '401':
+          description: 認証エラー（トークンが無効または期限切れ）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 他の受講生のセッション
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: セッションが存在しない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/summary:
+    get:
+      operationId: getQuizSummary
+      summary: 受験サマリを取得する
+      description: |
+        指定された講義における自分の受験サマリ（最高点・最新スコア・受験回数・トピック別正答集計）を返却する。
+        未受験の場合は attempt_count=0、スコアフィールドはnull、topic_scoresは空配列を返す。
+      tags:
+        - quiz
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: course_slug
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          description: コースのslug
+        - name: lecture_slug
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          description: 講義のslug
+      responses:
+        '200':
+          description: 受験サマリ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizSummaryResponse'
+        '401':
+          description: 認証エラー（トークンが無効または期限切れ）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: いずれのコースにも所属していない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: コースまたは講義が存在しない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 不正なslug形式
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  schemas:
+    CourseDetail:
+      $ref: schemas/courses.yaml#/CourseDetail
+    CourseWithLectures:
+      $ref: schemas/courses.yaml#/CourseWithLectures
+    LectureListItem:
+      $ref: schemas/lectures.yaml#/LectureListItem
+    LectureDetail:
+      $ref: schemas/lectures.yaml#/LectureDetail
+    MaterialDetail:
+      $ref: schemas/materials.yaml#/MaterialDetail
+    MaterialListItem:
+      $ref: schemas/materials.yaml#/MaterialListItem
+    QuizQuestionItem:
+      $ref: schemas/questions.yaml#/QuizQuestionItem
+    SubmitQuizRequest:
+      $ref: schemas/quiz.yaml#/SubmitQuizRequest
+    QuizSessionResponse:
+      $ref: schemas/quiz.yaml#/QuizSessionResponse
+    QuizSessionListItem:
+      $ref: schemas/quiz.yaml#/QuizSessionListItem
+    QuizSummaryResponse:
+      $ref: schemas/quiz.yaml#/QuizSummaryResponse
+    ErrorResponse:
+      $ref: schemas/common.yaml#/ErrorResponse
+    ChatRequest:
+      $ref: schemas/chat.yaml#/ChatRequest
+    ThreadListResponse:
+      $ref: schemas/chat.yaml#/ThreadListResponse
+    ThreadDetail:
+      $ref: schemas/chat.yaml#/ThreadDetail
+    MessageFeedbackRequest:
+      $ref: schemas/chat.yaml#/MessageFeedbackRequest
+    Scope:
+      $ref: schemas/context.yaml#/Scope
+    UserSettings:
+      $ref: schemas/users.yaml#/UserSettings
+    UpdateUserSettingsRequest:
+      $ref: schemas/users.yaml#/UpdateUserSettingsRequest
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Auth0発行のJWTトークン

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "chat-stream-event",
+  "$comment": "Vercel AI SDK Data Stream Protocol (https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol) に準拠した SSE イベントの union 定義。各イベントは data: {JSON}\\n\\n 形式で送信される。ストリーム終端は data: [DONE]\\n\\n（JSON ではない）。意図的な差分: (1) finish に finishReason フィールドを追加, (2) x-vercel-ai-ui-message-stream ヘッダー未設定（自前パーサー使用のため）。",
+  "title": "ChatStreamEvent",
+  "description": "POST /v1/chat の SSE ストリームで送信されるイベントの union。discriminator は type フィールド。",
+  "oneOf": [
+    { "$ref": "schemas/start.json" },
+    { "$ref": "schemas/data-thread.json" },
+    { "$ref": "schemas/start-step.json" },
+    { "$ref": "schemas/reasoning-start.json" },
+    { "$ref": "schemas/reasoning-end.json" },
+    { "$ref": "schemas/tool-input-start.json" },
+    { "$ref": "schemas/tool-input-available.json" },
+    { "$ref": "schemas/tool-output-available.json" },
+    { "$ref": "schemas/text-start.json" },
+    { "$ref": "schemas/text-delta.json" },
+    { "$ref": "schemas/text-end.json" },
+    { "$ref": "schemas/source-document.json" },
+    { "$ref": "schemas/finish-step.json" },
+    { "$ref": "schemas/error.json" },
+    { "$ref": "schemas/finish.json" }
+  ]
+}

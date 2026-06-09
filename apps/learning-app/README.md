@@ -1,0 +1,187 @@
+# learning-app
+
+学習者向け React UI。
+
+## Google Analytics
+
+production / staging 環境で Google Analytics 4 (gtag.js) を読み込む。本セクションは **コードを書く時の参照** をまとめる。GA4 property / Admin 操作 / staging 検証手順 / カスタムディメンション登録などの**運用情報は [`docs/runbooks/learning-app-ga4-operations.md`](../../docs/runbooks/learning-app-ga4-operations.md)** にある。設計判断は [ADR](../../docs/stories/20260511T1914_adr_learning-app-analytics-events.md) を参照。
+
+### 環境変数
+
+| 環境変数 | 用途 | 設定先 |
+|----------|------|--------|
+| `VITE_GA_MEASUREMENT_ID` | GA4 Measurement ID（`G-XXXXXXX`） | CI/CD では SSM Parameter Store `/quri/<env>/deploy-config` からデプロイスクリプトが注入する（GA Measurement ID は HTML に露出する公開値のため Secret 化不要） |
+
+### 挙動
+
+- `import.meta.env.PROD === true` かつ `VITE_GA_MEASUREMENT_ID` が設定されている場合のみ `https://www.googletagmanager.com/gtag/js?id=...` を読み込む
+- 開発モード (`pnpm dev`) / テスト (`vitest`) では読み込まない
+- Measurement ID 未設定の場合は読み込まずに無視する（console error は出さない）
+- `page_view` は GA4 property の Enhanced Measurement が自動送信する。アプリ側からは送らない (二重計測防止)。Admin で OFF にしないこと(詳細は runbook)
+
+実装: `src/lib/analytics.ts`。
+
+ローカルで GA 読み込みを試したい場合は `apps/learning-app/.env.local` に `VITE_GA_MEASUREMENT_ID` を設定して `pnpm build && pnpm preview` を実行する（`pnpm dev` では `PROD` が false のため読み込まれない）。
+
+### `trackEvent()` の使い方
+
+カスタムイベントは必ず `src/lib/analytics.ts` の `trackEvent()` を経由して送信する。`window.gtag` を各画面から直接呼び出してはならない。
+
+```ts
+import { trackEvent } from '@/lib/analytics'
+
+trackEvent('material_view', {
+  screen_name: 'material_detail',
+  material_id: material.id,
+  material_title: material.title,
+  course_slug: courseSlug,
+  document_type: 'file',
+})
+```
+
+`trackEvent()` は以下の条件がひとつでも満たされない場合に no-op となる。
+
+- `import.meta.env.PROD === true`
+- `VITE_GA_MEASUREMENT_ID` が設定されている
+- `window.gtag` が初期化済み
+
+#### 送信するイベント一覧
+
+| イベント名 | 用途 |
+|---|---|
+| `material_view` | 教材詳細画面 (`MaterialPage`) で教材を内部ビューアで閲覧した時 |
+| `material_preview` | コース/講義詳細でプレビューモーダルから教材を閲覧した時 |
+| `material_link_open` | 外部リンク教材をクリックして開こうとした時 |
+| `chat_message_send` | AI チャットでメッセージを送信した時 |
+| `quiz_start` | 理解度チェックを開始した時 |
+| `quiz_answer` | 理解度チェックで問に回答またはスキップした時 |
+| `quiz_submit` | 理解度チェックの回答をサーバーへ提出し成功した時 |
+
+#### 自動付与される共通パラメータ
+
+すべてのイベントに以下が付与される。呼び出し元で指定する必要はない。
+
+| パラメータ | 値 |
+|---|---|
+| `app_name` | `"learning-app"` |
+| `event_version` | `1` |
+| `page_location` | `window.location.href` |
+| `page_path` | `window.location.pathname + window.location.search` |
+
+#### 相関 ID（`*_correlation_id`）の扱い
+
+DB に発番される実 ID（`thread_id`, `session_id` 等）と区別するため、フロントエンドが発行する ID には `_correlation_id` サフィックスを使う（ADR 決定 9 参照）。
+
+- `thread_correlation_id`: 新規スレッドの `chat_message_send` でのみ送信。値は `useChatStream.sendMessage()` が返す `requestToken`。既存スレッドでは `thread_id`（実 ID）のみを送り、両者は **排他的に送る**。
+- `quiz_session_correlation_id`: `quiz_start` / `quiz_answer` / `quiz_submit` の全てで送信。受験開始時にフロントエンドで `crypto.randomUUID()` により発行し、リセット・再受験時に再生成する。
+
+GA4 / BigQuery 側でのスレッド軸集計は `COALESCE(thread_id, thread_correlation_id)` を使う。
+
+#### センシティブ情報の非送信ポリシー
+
+以下は絶対に GA4 へ送信しない。
+
+- 外部リンク URL
+- チャット本文・教材本文・理解度チェックの問題文・回答内容本文・正誤詳細
+- 氏名・メールアドレス・学籍番号
+- Auth0 `sub` などのユーザー識別子
+
+## Storybook
+
+UIコンポーネントのカタログ。デザインシステム（`docs/design-system/`）準拠のスタイルを視覚的に確認できる。
+
+```bash
+pnpm storybook   # http://localhost:6006
+```
+
+Storybook 10.3+ では MCP サーバーも同時に立ち上がる。エンドポイントは `http://localhost:6006/mcp`。
+
+チーム共有設定:
+
+- Claude Code: ルート [`.mcp.json`](../../.mcp.json)
+- Codex: ルート [`.codex/config.toml`](../../.codex/config.toml)
+- MCP 名: `learning-app-storybook`
+
+利用の基本:
+
+- Storybook を起動した状態で MCP を使う
+- UI 実装前に `list-all-documentation` / `get-documentation` で既存コンポーネントを確認する
+- story の更新前に `get-storybook-story-instructions` を参照する
+- Storybook Test を有効化した後は、利用可能な Storybook test workflow で検証する
+
+ストーリーの配置:
+
+| 対象 | パス |
+|------|------|
+| `@quri/ui` 準拠コンポーネント | `src/stories/ui/*.stories.tsx` |
+| 共有コンポーネント | `src/components/*.stories.tsx` |
+| Feature コンポーネント | `src/features/*/components/*.stories.tsx` |
+
+## Vite
+
+React + TypeScript + Vite で構成。
+
+## React Compiler
+
+The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+
+## Expanding the ESLint configuration
+
+If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+
+```js
+export default defineConfig([
+  globalIgnores(['dist']),
+  {
+    files: ['**/*.{ts,tsx}'],
+    extends: [
+      // Other configs...
+
+      // Remove tseslint.configs.recommended and replace with this
+      tseslint.configs.recommendedTypeChecked,
+      // Alternatively, use this for stricter rules
+      tseslint.configs.strictTypeChecked,
+      // Optionally, add this for stylistic rules
+      tseslint.configs.stylisticTypeChecked,
+
+      // Other configs...
+    ],
+    languageOptions: {
+      parserOptions: {
+        project: ['./tsconfig.node.json', './tsconfig.app.json'],
+        tsconfigRootDir: import.meta.dirname,
+      },
+      // other options...
+    },
+  },
+])
+```
+
+You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+
+```js
+// eslint.config.js
+import reactX from 'eslint-plugin-react-x'
+import reactDom from 'eslint-plugin-react-dom'
+
+export default defineConfig([
+  globalIgnores(['dist']),
+  {
+    files: ['**/*.{ts,tsx}'],
+    extends: [
+      // Other configs...
+      // Enable lint rules for React
+      reactX.configs['recommended-typescript'],
+      // Enable lint rules for React DOM
+      reactDom.configs.recommended,
+    ],
+    languageOptions: {
+      parserOptions: {
+        project: ['./tsconfig.node.json', './tsconfig.app.json'],
+        tsconfigRootDir: import.meta.dirname,
+      },
+      // other options...
+    },
+  },
+])
+```

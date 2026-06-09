@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "reasoning-start",
+  "$comment": "Vercel AI SDK Data Stream Protocol: Reasoning Start Part",
+  "title": "ChatStreamReasoningStart",
+  "description": "推論ブロック開始。LLM の内部思考（ツール選択判断、検索結果の統合方針等）の開始を示す。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "id"],
+  "properties": {
+    "type": { "const": "reasoning-start" },
+    "id": {
+      "type": "string",
+      "description": "推論ブロックID"
+    }
+  }
+}

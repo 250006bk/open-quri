@@ -1,0 +1,35 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+storybook-static
+*.local
+
+# AI Elements (will be added per-story as needed)
+src/components/ai-elements/
+
+# paraglide-js (撤去済 / 旧 compile 成果物が再生成された場合の防御線)
+src/paraglide/
+project.inlang/
+
+# Sample PDFs for development
+public/sample-pdfs/
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

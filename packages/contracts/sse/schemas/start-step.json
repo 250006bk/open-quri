@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "start-step",
+  "$comment": "Vercel AI SDK Data Stream Protocol: Start Step Part",
+  "title": "ChatStreamStartStep",
+  "description": "ステップ開始。1つのLLM API呼び出し単位の開始を示す。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type"],
+  "properties": {
+    "type": { "const": "start-step" }
+  }
+}

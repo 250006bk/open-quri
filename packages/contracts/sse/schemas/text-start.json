@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "text-start",
+  "$comment": "Vercel AI SDK Data Stream Protocol: Text Start Part",
+  "title": "ChatStreamTextStart",
+  "description": "テキストブロック開始。id でテキスト部品を識別する。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "id"],
+  "properties": {
+    "type": { "const": "text-start" },
+    "id": {
+      "type": "string",
+      "description": "テキスト部品ID"
+    }
+  }
+}
