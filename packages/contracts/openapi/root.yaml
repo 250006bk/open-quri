@@ -56,6 +56,8 @@ paths:
                 required:
                   - status
                   - service
+      x-authz-gate: none
+      x-authz-filter: none
   /v1/users/me:
     put:
       operationId: ensureCurrentUser
@@ -88,6 +90,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: none
+      x-authz-filter: none
   /v1/users/me/settings:
     get:
       operationId: getMyUserSettings
@@ -119,6 +123,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: none
+      x-authz-filter: none
     patch:
       operationId: updateMyUserSettings
       summary: 自分のユーザー設定を更新する
@@ -156,6 +162,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: none
+      x-authz-filter: none
   /v1/users/me/courses:
     get:
       operationId: listMyCourses
@@ -194,6 +202,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: exists(course[member])
+      x-authz-filter: course[member]
   /v1/courses/{course_slug}:
     get:
       operationId: getCourse
@@ -237,6 +247,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: exists(course[member])
+      x-authz-filter: course[member]
   /v1/courses/{course_slug}/lectures:
     get:
       operationId: listLectures
@@ -282,6 +294,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: exists(course[member])
+      x-authz-filter: course[member]
   /v1/courses/{course_slug}/lectures/{lecture_slug}:
     get:
       operationId: getLecture
@@ -332,6 +346,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: exists(course[member])
+      x-authz-filter: course[member]
   /v1/courses/{course_slug}/materials:
     get:
       operationId: listCourseMaterials
@@ -388,6 +404,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: exists(course[member])
+      x-authz-filter: course[member]
   /v1/courses/{course_slug}/lectures/{lecture_slug}/materials:
     get:
       operationId: listLectureMaterials
@@ -451,6 +469,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: exists(course[member])
+      x-authz-filter: course[member]
   /v1/materials/{material_id}:
     get:
       operationId: getMaterial
@@ -494,6 +514,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: exists(course[member])
+      x-authz-filter: course[member]
   /v1/chat:
     post:
       operationId: streamChat
@@ -575,6 +597,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: exists(course[member])
+      x-authz-filter: none
   /v1/threads:
     get:
       operationId: listThreads
@@ -592,6 +616,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ThreadListResponse'
+      x-authz-gate: exists(course[member])
+      x-authz-filter: thread[owner]
   /v1/threads/{thread_id}:
     get:
       operationId: getThread
@@ -623,6 +649,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: exists(course[member])
+      x-authz-filter: thread[owner]
     patch:
       operationId: updateThread
       summary: スレッドのスコープを変更する
@@ -659,6 +687,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: exists(course[member])
+      x-authz-filter: thread[owner]
   /v1/messages/{message_id}/feedback:
     put:
       operationId: setMessageFeedback
@@ -701,6 +731,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: exists(course[member])
+      x-authz-filter: thread[owner]
     delete:
       operationId: clearMessageFeedback
       summary: アシスタントメッセージのフィードバックを解除する
@@ -735,6 +767,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: exists(course[member])
+      x-authz-filter: thread[owner]
   /v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/sessions:
     post:
       operationId: submitQuizSession
@@ -798,6 +832,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: exists(course[member])
+      x-authz-filter: course[member]
   /v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/my-sessions:
     get:
       operationId: listMyQuizSessions
@@ -857,6 +893,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: exists(course[member])
+      x-authz-filter: course[member] & quiz-session[owner]
   /v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/questions:
     get:
       operationId: fetchQuizQuestions
@@ -918,6 +956,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: exists(course[member])
+      x-authz-filter: course[member]
   /v1/quiz/my-sessions/{session_id}:
     get:
       operationId: getMyQuizSessionResult
@@ -962,6 +1002,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: exists(course[member])
+      x-authz-filter: quiz-session[owner]
   /v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/summary:
     get:
       operationId: getQuizSummary
@@ -1019,6 +1061,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: exists(course[member])
+      x-authz-filter: course[member] & quiz-session[owner]
 components:
   schemas:
     CourseDetail:

@@ -15,3 +15,20 @@ rules:
   operation-description: warn
   operation-tags: error
   info-description: warn
+
+  # 認可ポリシー: 全 operation に x-authz-gate / x-authz-filter を必須化
+  # 認可の enforcement は非公開バックエンド側の実装で行う。ここでは契約上の宣言として保持する。
+  operation-x-authz-gate:
+    description: "全 operation に x-authz-gate（機能利用ゲート）が定義されていること"
+    severity: error
+    given: "$.paths[*][get,post,put,patch,delete]"
+    then:
+      field: x-authz-gate
+      function: defined
+  operation-x-authz-filter:
+    description: "全 operation に x-authz-filter（リソースアクセスフィルタ）が定義されていること"
+    severity: error
+    given: "$.paths[*][get,post,put,patch,delete]"
+    then:
+      field: x-authz-filter
+      function: defined
