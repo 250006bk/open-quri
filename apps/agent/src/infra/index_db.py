@@ -1,0 +1,141 @@
+"""index.sqlite - 事前索引データベース
+
+教材メタデータ（courses / lectures / materials）、検索対象ブロック、
+埋め込みチャンクを格納する読み取り専用の事前索引。
+
+スキーマは migration を持たない（壊れたら削除して再生成する使い捨て設計）。
+スキーマを変更したら SCHEMA_VERSION を上げ、索引を作り直すこと。
+"""
+
+import sqlite3
+from pathlib import Path
+
+SCHEMA_VERSION = "1"
+EMBEDDING_MODEL = "text-embedding-3-large"
+EMBEDDING_DIMENSIONS = 3072
+
+_SCHEMA_DDL = """
+CREATE TABLE IF NOT EXISTS index_meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS courses (
+    slug     TEXT PRIMARY KEY,
+    title    TEXT NOT NULL,
+    position INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS lectures (
+    course_slug TEXT NOT NULL REFERENCES courses(slug),
+    slug        TEXT NOT NULL,
+    title       TEXT NOT NULL,
+    position    INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (course_slug, slug)
+);
+
+CREATE TABLE IF NOT EXISTS materials (
+    id           TEXT PRIMARY KEY,
+    course_slug  TEXT NOT NULL,
+    lecture_slug TEXT NOT NULL,
+    title        TEXT NOT NULL,
+    file_name    TEXT NOT NULL,
+    visible      INTEGER NOT NULL DEFAULT 1,
+    position     INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY (course_slug, lecture_slug) REFERENCES lectures(course_slug, slug)
+);
+
+CREATE TABLE IF NOT EXISTS blocks (
+    id           TEXT PRIMARY KEY,
+    material_id  TEXT NOT NULL REFERENCES materials(id),
+    block_number INTEGER NOT NULL,
+    content      TEXT NOT NULL,
+    page_number  INTEGER
+);
+CREATE INDEX IF NOT EXISTS blocks_material_id_idx ON blocks(material_id);
+
+CREATE TABLE IF NOT EXISTS chunks (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    block_id   TEXT NOT NULL REFERENCES blocks(id),
+    chunk_idx  INTEGER NOT NULL,
+    chunk_text TEXT NOT NULL,
+    embedding  BLOB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS chunks_block_id_idx ON chunks(block_id);
+"""
+
+
+class IndexNotFoundError(Exception):
+    """index.sqlite が存在しない"""
+
+    def __init__(self, path: Path):
+        self.path = path
+        super().__init__(
+            f"教材索引が見つかりません: {path}\n"
+            "apps/agent/scripts/build_index.py で索引を生成するか、"
+            "生成済みの index.sqlite を配置してください。"
+            "手順は apps/agent/README.md を参照してください。"
+        )
+
+
+class IndexSchemaMismatchError(Exception):
+    """index.sqlite のスキーマバージョンが一致しない"""
+
+    def __init__(self, path: Path, found: str | None):
+        self.path = path
+        super().__init__(
+            f"教材索引のスキーマバージョンが一致しません: {path} "
+            f"(found={found!r}, expected={SCHEMA_VERSION!r})\n"
+            "索引を build_index.py で作り直してください。"
+        )
+
+
+def create_index_schema(
+    conn: sqlite3.Connection,
+    *,
+    embedding_model: str = EMBEDDING_MODEL,
+    embedding_dimensions: int = EMBEDDING_DIMENSIONS,
+) -> None:
+    """索引スキーマを作成し、メタ情報を記録する（ビルド時に使用）"""
+    conn.executescript(_SCHEMA_DDL)
+    meta = {
+        "schema_version": SCHEMA_VERSION,
+        "embedding_model": embedding_model,
+        "embedding_dimensions": str(embedding_dimensions),
+    }
+    for key, value in meta.items():
+        conn.execute(
+            "INSERT INTO index_meta (key, value) VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, value),
+        )
+
+
+def connect_index(path: Path) -> sqlite3.Connection:
+    """index.sqlite に読み取り専用で接続する。
+
+    Raises:
+        IndexNotFoundError: ファイルが存在しない
+        IndexSchemaMismatchError: スキーマバージョンが一致しない
+    """
+    if not path.exists():
+        raise IndexNotFoundError(path)
+    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+
+    try:
+        row = conn.execute("SELECT value FROM index_meta WHERE key = 'schema_version'").fetchone()
+    except sqlite3.DatabaseError:
+        conn.close()
+        raise IndexSchemaMismatchError(path, None) from None
+    found = row["value"] if row else None
+    if found != SCHEMA_VERSION:
+        conn.close()
+        raise IndexSchemaMismatchError(path, found)
+    return conn
+
+
+def get_index_meta(conn: sqlite3.Connection, key: str) -> str | None:
+    """index_meta から値を取得する"""
+    row = conn.execute("SELECT value FROM index_meta WHERE key = ?", (key,)).fetchone()
+    return row["value"] if row else None
