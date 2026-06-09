@@ -8,9 +8,12 @@
     "./sse": "./ts-client/sse.d.ts"
   },
   "scripts": {
-    "generate": "pnpm generate:openapi && pnpm generate:sse",
+    "generate": "pnpm generate:openapi && pnpm generate:openapi:py && pnpm generate:sse",
     "generate:openapi": "openapi-typescript openapi/root.yaml -o ts-client/types.d.ts",
-    "generate:sse": "npx json-schema-to-typescript --cwd sse sse/chat-stream-event.json > ts-client/sse.d.ts",
+    "generate:openapi:py": "uv run --extra dev datamodel-codegen",
+    "generate:sse": "pnpm generate:sse:py && pnpm generate:sse:ts",
+    "generate:sse:py": "uv run --extra dev datamodel-codegen --input sse/chat-stream-event.json --input-file-type jsonschema --output py_models/generated/sse.py --output-model-type pydantic_v2.BaseModel --use-annotated --use-double-quotes --use-title-as-name --target-python-version 3.13 --disable-timestamp",
+    "generate:sse:ts": "npx json-schema-to-typescript --cwd sse sse/chat-stream-event.json > ts-client/sse.d.ts",
     "lint:spec": "npx @stoplight/spectral-cli lint openapi/root.yaml"
   },
   "devDependencies": {
