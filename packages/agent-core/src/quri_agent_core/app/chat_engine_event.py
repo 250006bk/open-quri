@@ -1,0 +1,93 @@
+"""チャットエンジンイベント型定義
+
+ストリーミング中に ChatEngine が yield するイベント。
+SSE プレゼンテーション層へのマッピング元となる。
+
+NOTE: reasoning / tool イベントはストリーミング UX 用のイベント粒度であり、
+永続化（TraceStep）の粒度とは独立。永続化時に集約するかどうかは実装ストーリーで決定する。
+"""
+
+from dataclasses import dataclass
+from typing import Any
+
+# SourceDocument は domain VO (永続化対象 Message.citations のため) で、
+# このモジュールでは ChatEngineEvent union の member 型として import するのみ。
+# 利用側は `from quri_agent_core.domain.chat.value_objects.source_document import SourceDocument`
+# に統一する (re-export しない)。
+from quri_agent_core.domain.chat.value_objects.source_document import SourceDocument
+
+__all__ = [
+    "ChatEngineEvent",
+    "ReasoningCompleted",
+    "ReasoningStarted",
+    "TextDelta",
+    "ToolCallStarted",
+    "ToolInputAvailable",
+    "ToolOutputAvailable",
+]
+
+# --- テキスト ---
+
+
+@dataclass(frozen=True)
+class TextDelta:
+    """LLMが生成したテキストの差分イベント"""
+
+    content: str
+
+
+# --- 推論（Reasoning） ---
+
+
+@dataclass(frozen=True)
+class ReasoningStarted:
+    """推論ブロック開始イベント（UI: 「考え中...」表示開始）"""
+
+    id: str
+
+
+@dataclass(frozen=True)
+class ReasoningCompleted:
+    """推論ブロック完了イベント（UI: 「考え中...」表示終了）"""
+
+    id: str
+    content: str = ""  # 集約済み推論テキスト（永続化用）
+
+
+# --- ツール呼び出し ---
+
+
+@dataclass(frozen=True)
+class ToolCallStarted:
+    """ツール呼び出し開始イベント（UI: 「教材を検索中...」等の表示開始）"""
+
+    tool_call_id: str
+    tool_name: str
+
+
+@dataclass(frozen=True)
+class ToolInputAvailable:
+    """ツール入力確定イベント（折りたたみ展開時の入力パラメータ表示用）"""
+
+    tool_call_id: str
+    tool_name: str
+    input: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class ToolOutputAvailable:
+    """ツール実行完了イベント（UI: ステータス完了表示 + 折りたたみ展開時の結果表示用）"""
+
+    tool_call_id: str
+    output: dict[str, Any]
+
+
+type ChatEngineEvent = (
+    TextDelta
+    | SourceDocument
+    | ReasoningStarted
+    | ReasoningCompleted
+    | ToolCallStarted
+    | ToolInputAvailable
+    | ToolOutputAvailable
+)

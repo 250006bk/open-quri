@@ -1,0 +1,484 @@
+"""PydanticAIChatEngine のテスト"""
+
+from collections.abc import AsyncIterator, Sequence
+from datetime import UTC, datetime
+from unittest.mock import MagicMock
+from uuid import UUID, uuid4
+
+import pytest
+from pydantic_ai.messages import ModelMessage, ModelRequest, ModelResponse, TextPart, UserPromptPart
+from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.models.test import TestModel
+
+from quri_agent_core.app.chat_engine_event import (
+    TextDelta,
+    ToolCallStarted,
+    ToolInputAvailable,
+    ToolOutputAvailable,
+)
+from quri_agent_core.domain.chat.entities.message import Message
+from quri_agent_core.domain.chat.retrieval import RetrievedBlock
+from quri_agent_core.domain.chat.value_objects.message_id import MessageId
+from quri_agent_core.domain.chat.value_objects.message_role import MessageRole
+from quri_agent_core.domain.chat.value_objects.resolved_scope import ResolvedScope
+from quri_agent_core.domain.chat.value_objects.source_document import SourceDocument
+from quri_agent_core.infra.chat.agent_factory import DEFAULT_USAGE_LIMITS
+from quri_agent_core.infra.chat.agent_run_state import (
+    AgentRunState,
+    RetrievalTool,
+    RetrievalToolFactory,
+)
+from quri_agent_core.infra.chat.pydantic_ai_engine import _BASE_SYSTEM_PROMPT, PydanticAIChatEngine
+
+
+def _make_block(**kwargs: object) -> RetrievedBlock:
+    defaults: dict = {
+        "material_id": UUID("11111111-1111-1111-1111-111111111111"),
+        "block_id": UUID("22222222-2222-2222-2222-222222222222"),
+        "content": "ニューラルネットワークの基礎知識",
+        "title": "第1章",
+        "retrieval_source": "vector",
+        "score": 0.9,
+        "course_slug": "ml-course",
+        "lecture_slug": "nn-lecture",
+        "visible": True,
+        "source_uri": "s3://bucket/materials/lecture-01.pdf",
+    }
+    return RetrievedBlock(**(defaults | kwargs))
+
+
+def _make_tool_factories(
+    blocks: list[RetrievedBlock],
+    call_tools: list[str],
+) -> list[RetrievalToolFactory]:
+    """指定されたツール名の tool_factory リストを返す"""
+    from pydantic_ai import RunContext
+
+    async def _keyword_search(ctx: RunContext[AgentRunState], query: str) -> str:
+        if blocks:
+            ctx.deps.collected_blocks.extend(blocks)
+            return "\n\n".join(f"[block_id:{b.block_id}]\n[{b.title}]\n{b.content}" for b in blocks)
+        return "（関連する教材が見つかりませんでした）"
+
+    _keyword_search.__name__ = "keyword_search"
+
+    async def _vector_search(ctx: RunContext[AgentRunState], query: str) -> str:
+        if blocks:
+            ctx.deps.collected_blocks.extend(blocks)
+            return "\n\n".join(f"[block_id:{b.block_id}]\n[{b.title}]\n{b.content}" for b in blocks)
+        return "（関連する教材が見つかりませんでした）"
+
+    _vector_search.__name__ = "vector_search"
+
+    tool_map: dict[str, RetrievalTool] = {
+        "keyword_search": _keyword_search,
+        "vector_search": _vector_search,
+    }
+
+    def make_factory(tool: RetrievalTool) -> RetrievalToolFactory:
+        def factory(scope: ResolvedScope | None) -> RetrievalTool:
+            return tool
+
+        return factory  # type: ignore[return-value]
+
+    return [make_factory(tool_map[name]) for name in call_tools if name in tool_map]
+
+
+def _make_engine(
+    tool_factories: Sequence[RetrievalToolFactory] = (),
+    call_tools: list[str] | None = None,
+    result_text: str = "テストの回答です",
+) -> PydanticAIChatEngine:
+    """TestModel を注入した PydanticAIChatEngine を生成する。
+
+    call_tools に tool 名のリストを指定すると、それらのツールを順に呼ぶ。
+    """
+    engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+    engine._model = TestModel(
+        call_tools=call_tools or [],
+        custom_output_text=result_text,
+    )  # type: ignore[assignment]
+    engine._tool_factories = tool_factories
+    engine._usage_limits = DEFAULT_USAGE_LIMITS
+    return engine
+
+
+def _make_message(role: MessageRole, content: str) -> Message:
+    return Message(
+        id=MessageId(value=uuid4()),
+        role=role,
+        content=content,
+        sent_at=datetime.now(UTC),
+    )
+
+
+class TestBuildSystemPrompt:
+    """_build_system_prompt のユニットテスト"""
+
+    def test_no_scope_returns_base_prompt(self) -> None:
+        result = PydanticAIChatEngine._build_system_prompt(None)
+        assert result == _BASE_SYSTEM_PROMPT
+
+    def test_course_scope_appends_course_context(self) -> None:
+        ctx = ResolvedScope(course_slug="intro-to-ml", course_name="機械学習入門")
+        result = PydanticAIChatEngine._build_system_prompt(ctx)
+        assert result.startswith(_BASE_SYSTEM_PROMPT)
+        assert "コース『機械学習入門』" in result
+        assert "講義『" not in result
+
+    def test_lecture_scope_appends_course_and_lecture_context(self) -> None:
+        ctx = ResolvedScope(
+            course_slug="intro-to-ml",
+            course_name="機械学習入門",
+            lecture_slug="linear-regression",
+            lecture_name="線形回帰",
+        )
+        result = PydanticAIChatEngine._build_system_prompt(ctx)
+        assert result.startswith(_BASE_SYSTEM_PROMPT)
+        assert "コース『機械学習入門』" in result
+        assert "講義『線形回帰』" in result
+
+
+class TestConvertHistory:
+    """_convert_history のユニットテスト"""
+
+    def test_user_message_becomes_model_request(self) -> None:
+        engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+        result = engine._convert_history((_make_message(MessageRole.USER, "こんにちは"),))
+        assert len(result) == 1
+        assert isinstance(result[0], ModelRequest)
+        assert isinstance(result[0].parts[0], UserPromptPart)
+        assert result[0].parts[0].content == "こんにちは"
+
+    def test_assistant_message_becomes_model_response(self) -> None:
+        engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+        result = engine._convert_history((_make_message(MessageRole.ASSISTANT, "AIの回答"),))
+        assert len(result) == 1
+        assert isinstance(result[0], ModelResponse)
+        assert isinstance(result[0].parts[0], TextPart)
+        assert result[0].parts[0].content == "AIの回答"
+
+    def test_mixed_history_order_preserved(self) -> None:
+        engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+        history = (
+            _make_message(MessageRole.USER, "Q1"),
+            _make_message(MessageRole.ASSISTANT, "A1"),
+            _make_message(MessageRole.USER, "Q2"),
+        )
+        result = engine._convert_history(history)
+        assert len(result) == 3
+        assert isinstance(result[0], ModelRequest)
+        assert isinstance(result[1], ModelResponse)
+        assert isinstance(result[2], ModelRequest)
+
+    def test_system_and_tool_messages_are_skipped(self) -> None:
+        engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+        history = (
+            _make_message(MessageRole.SYSTEM, "system"),
+            _make_message(MessageRole.TOOL, "tool_result"),
+        )
+        result = engine._convert_history(history)
+        assert result == []
+
+
+@pytest.mark.asyncio
+class TestStreamResponseWithToolFactories:
+    """stream_response の統合テスト（TestModel 使用）"""
+
+    async def test_ac1_keyword_search_tool_is_called(self) -> None:
+        """keyword_search ツールが呼ばれることを確認"""
+        block_id = uuid4()
+        blocks = [_make_block(block_id=block_id)]
+        tool_factories = _make_tool_factories(blocks, ["keyword_search"])
+        engine = _make_engine(
+            tool_factories=tool_factories,
+            call_tools=["keyword_search"],
+        )
+
+        source_docs = [
+            e
+            async for e in engine.stream_response("NNとは？", (), resolved_scope=None)
+            if isinstance(e, SourceDocument)
+        ]
+
+        assert len(source_docs) >= 1
+
+    async def test_ac1_vector_search_tool_is_called(self) -> None:
+        """vector_search ツールが呼ばれることを確認"""
+        block_id = uuid4()
+        blocks = [_make_block(block_id=block_id)]
+        tool_factories = _make_tool_factories(blocks, ["vector_search"])
+        engine = _make_engine(
+            tool_factories=tool_factories,
+            call_tools=["vector_search"],
+        )
+
+        source_docs = [
+            e
+            async for e in engine.stream_response("NNとは？", (), resolved_scope=None)
+            if isinstance(e, SourceDocument)
+        ]
+
+        assert len(source_docs) >= 1
+
+    async def test_ac2_scope_passed_to_tool_factories(self) -> None:
+        """scope が tool factory に渡される"""
+        from pydantic_ai import RunContext
+
+        blocks = [_make_block()]
+        scope = ResolvedScope(course_slug="ml-course", course_name="機械学習入門")
+
+        async def _kw(ctx: RunContext[AgentRunState], query: str) -> str:
+            ctx.deps.collected_blocks.extend(blocks)
+            return "result"
+
+        _kw.__name__ = "keyword_search"
+
+        factory_mock = MagicMock(return_value=_kw)
+        engine = _make_engine(
+            tool_factories=[factory_mock],  # type: ignore[list-item]
+            call_tools=["keyword_search"],
+        )
+
+        async for _ in engine.stream_response("質問", (), resolved_scope=scope):
+            pass
+
+        factory_mock.assert_called_once_with(scope)
+
+    async def test_ac4_empty_results_no_exception(self) -> None:
+        """検索結果なし時のフォールバック — エラーにならず TextDelta が返る"""
+        tool_factories = _make_tool_factories([], ["keyword_search"])
+        engine = _make_engine(
+            tool_factories=tool_factories,
+            call_tools=["keyword_search"],
+            result_text="教材に情報が見つかりませんでした",
+        )
+
+        deltas: list[str] = []
+        async for event in engine.stream_response("質問", (), resolved_scope=None):
+            if isinstance(event, TextDelta):
+                deltas.append(event.content)
+
+        assert len(deltas) > 0
+
+    async def test_source_documents_yielded_after_text_deltas(self) -> None:
+        """SourceDocument が TextDelta の後に yield される"""
+        block_id = UUID("22222222-2222-2222-2222-222222222222")
+        blocks = [_make_block(block_id=block_id)]
+        tool_factories = _make_tool_factories(blocks, ["keyword_search"])
+        engine = _make_engine(
+            tool_factories=tool_factories,
+            call_tools=["keyword_search"],
+            result_text="回答テキスト",
+        )
+
+        events: list[object] = []
+        async for event in engine.stream_response("質問", (), resolved_scope=None):
+            events.append(event)
+
+        source_docs = [e for e in events if isinstance(e, SourceDocument)]
+        assert len(source_docs) == 1
+        assert source_docs[0].source_type == "material"
+        assert source_docs[0].media_type == "application/pdf"
+        assert source_docs[0].title == "第1章"
+        assert source_docs[0].material_id == UUID("11111111-1111-1111-1111-111111111111")
+
+        last_delta_idx = max(
+            (i for i, e in enumerate(events) if isinstance(e, TextDelta)), default=-1
+        )
+        first_src_idx = min(
+            (i for i, e in enumerate(events) if isinstance(e, SourceDocument)), default=999
+        )
+        assert last_delta_idx < first_src_idx
+
+    async def test_duplicate_blocks_deduplicated_in_source_documents(self) -> None:
+        """同一 block_id は SourceDocument で重複排除される"""
+        block_id = UUID("22222222-2222-2222-2222-222222222222")
+        blocks = [_make_block(block_id=block_id), _make_block(block_id=block_id)]
+        tool_factories = _make_tool_factories(blocks, ["keyword_search"])
+        engine = _make_engine(
+            tool_factories=tool_factories,
+            call_tools=["keyword_search"],
+        )
+
+        source_docs = [
+            e
+            async for e in engine.stream_response("質問", (), resolved_scope=None)
+            if isinstance(e, SourceDocument)
+        ]
+
+        assert len(source_docs) == 1
+
+    async def test_no_source_documents_without_tool_factories(self) -> None:
+        """tool_factories が空の場合は SourceDocument が yield されない"""
+        engine = _make_engine(tool_factories=(), call_tools=[])
+
+        source_docs = [
+            e
+            async for e in engine.stream_response("質問", (), resolved_scope=None)
+            if isinstance(e, SourceDocument)
+        ]
+
+        assert source_docs == []
+
+    async def test_invisible_material_excluded_from_source_documents(self) -> None:
+        """visible=False の教材は SourceDocument として yield されない"""
+        block_id = uuid4()
+        blocks = [_make_block(block_id=block_id, visible=False)]
+        tool_factories = _make_tool_factories(blocks, ["keyword_search"])
+        engine = _make_engine(
+            tool_factories=tool_factories,
+            call_tools=["keyword_search"],
+        )
+
+        source_docs = [
+            e
+            async for e in engine.stream_response("質問", (), resolved_scope=None)
+            if isinstance(e, SourceDocument)
+        ]
+
+        assert len(source_docs) == 0
+
+    async def test_all_invisible_results_yield_no_source_documents(self) -> None:
+        """全 RetrievedBlock が visible=False の場合、SourceDocument が1件も yield されない"""
+        block_ids = [
+            UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
+            UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
+        ]
+        blocks = [_make_block(block_id=bid, visible=False) for bid in block_ids]
+        tool_factories = _make_tool_factories(blocks, ["keyword_search"])
+        engine = _make_engine(
+            tool_factories=tool_factories,
+            call_tools=["keyword_search"],
+        )
+
+        source_docs = [
+            e
+            async for e in engine.stream_response("質問", (), resolved_scope=None)
+            if isinstance(e, SourceDocument)
+        ]
+
+        assert len(source_docs) == 0
+
+    async def test_mixed_visibility_filters_correctly(self) -> None:
+        """visible=True の結果のみ SourceDocument として yield される"""
+        visible_id = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+        invisible_id = UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
+        blocks = [
+            _make_block(block_id=visible_id, title="公開教材", visible=True),
+            _make_block(block_id=invisible_id, title="非公開教材", visible=False),
+        ]
+        tool_factories = _make_tool_factories(blocks, ["keyword_search"])
+        engine = _make_engine(
+            tool_factories=tool_factories,
+            call_tools=["keyword_search"],
+        )
+
+        source_docs = [
+            e
+            async for e in engine.stream_response("質問", (), resolved_scope=None)
+            if isinstance(e, SourceDocument)
+        ]
+
+        assert len(source_docs) == 1
+        assert source_docs[0].title == "公開教材"
+
+    async def test_tool_events_emitted_when_tool_called(self) -> None:
+        """ツール呼び出し時に ToolCallStarted, ToolInputAvailable, ToolOutputAvailable が yield される"""
+        block_id = uuid4()
+        blocks = [_make_block(block_id=block_id)]
+        tool_factories = _make_tool_factories(blocks, ["keyword_search"])
+        engine = _make_engine(
+            tool_factories=tool_factories,
+            call_tools=["keyword_search"],
+        )
+
+        events: list[object] = []
+        async for event in engine.stream_response("NNとは？", (), resolved_scope=None):
+            events.append(event)
+
+        # ToolCallStarted が少なくとも1つ
+        tool_starts = [e for e in events if isinstance(e, ToolCallStarted)]
+        assert len(tool_starts) >= 1
+        assert tool_starts[0].tool_name == "keyword_search"
+
+        # ToolInputAvailable が少なくとも1つ
+        tool_inputs = [e for e in events if isinstance(e, ToolInputAvailable)]
+        assert len(tool_inputs) >= 1
+        assert tool_inputs[0].tool_name == "keyword_search"
+        assert "query" in tool_inputs[0].input
+
+        # ToolOutputAvailable が少なくとも1つ
+        tool_outputs = [e for e in events if isinstance(e, ToolOutputAvailable)]
+        assert len(tool_outputs) >= 1
+
+    async def test_no_tool_events_without_tool_factories(self) -> None:
+        """tool_factories が空の場合は ToolCallStarted 等が yield されない"""
+        engine = _make_engine(tool_factories=(), call_tools=[])
+
+        events: list[object] = []
+        async for event in engine.stream_response("質問", (), resolved_scope=None):
+            events.append(event)
+
+        tool_events = [
+            e
+            for e in events
+            if isinstance(e, (ToolCallStarted, ToolInputAvailable, ToolOutputAvailable))
+        ]
+        assert tool_events == []
+
+    async def test_tool_events_before_text_deltas(self) -> None:
+        """ツールイベントは TextDelta より前に emit される"""
+        block_id = uuid4()
+        blocks = [_make_block(block_id=block_id)]
+        tool_factories = _make_tool_factories(blocks, ["keyword_search"])
+        engine = _make_engine(
+            tool_factories=tool_factories,
+            call_tools=["keyword_search"],
+        )
+
+        events: list[object] = []
+        async for event in engine.stream_response("質問", (), resolved_scope=None):
+            events.append(event)
+
+        first_text_idx = next(
+            (i for i, e in enumerate(events) if isinstance(e, TextDelta)), len(events)
+        )
+        last_tool_output_idx = max(
+            (i for i, e in enumerate(events) if isinstance(e, ToolOutputAvailable)),
+            default=-1,
+        )
+        assert last_tool_output_idx < first_text_idx
+
+    async def test_text_streaming_via_text_part_delta(self) -> None:
+        """TextPartDelta 経路でトークン単位の TextDelta が複数 emit される。
+
+        TestModel は TextPartDelta を発行しないため FunctionModel の stream_function で代替する。
+        末尾フォールバック（emitted_text_length < len(final_text)）ではなく
+        TextPartDelta ハンドラ経由で emit されることを保護する。
+        """
+        chunks = ["こんに", "ちは、", "世界！"]
+
+        async def streaming_text(  # pragma: no cover
+            messages: list[ModelMessage], info: AgentInfo
+        ) -> AsyncIterator[str]:
+            for chunk in chunks:
+                yield chunk
+
+        engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+        engine._model = FunctionModel(stream_function=streaming_text)  # type: ignore[assignment]
+        engine._tool_factories = ()
+        engine._usage_limits = DEFAULT_USAGE_LIMITS
+
+        events: list[object] = []
+        async for event in engine.stream_response("質問", (), resolved_scope=None):
+            events.append(event)
+
+        deltas = [e for e in events if isinstance(e, TextDelta)]
+
+        # TextPartDelta 経路により複数の TextDelta が emit される
+        assert len(deltas) >= 2
+
+        # 結合すると元のテキストに一致する
+        full_text = "".join(d.content for d in deltas)
+        assert full_text == "".join(chunks)
