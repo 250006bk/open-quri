@@ -223,5 +223,6 @@
   "auth_ensure_user_failed_title": "Failed to register user",
   "auth_ensure_user_failed_description": "Please check your connection and try again.",
   "auth_env_missing": "Required environment variables are missing: {names}",
-  "auth_msw_user_name": "MSW mode"
+  "auth_msw_user_name": "MSW mode",
+  "auth_local_user_name": "Local mode"
 }
