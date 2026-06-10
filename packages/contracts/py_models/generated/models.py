@@ -373,7 +373,7 @@ class TopicListItem(BaseModel):
     slug: Annotated[
         str, Field(description="トピックのslug", examples=["machine-learning"])
     ]
-    names: Annotated[list[TopicName] | None, Field(min_length=1)] = None
+    names: Annotated[list[TopicName], Field(min_length=1)]
 
 
 class MaterialDetail(BaseModel):
