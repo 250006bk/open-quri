@@ -8,8 +8,8 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
 
-from quri_agent_core.app.chat_engine import ChatEngine
-from quri_agent_core.app.chat_engine_event import (
+from quri_chat_core.app.chat_engine import ChatEngine
+from quri_chat_core.app.chat_engine_event import (
     ReasoningCompleted,
     ReasoningStarted,
     TextDelta,
@@ -17,24 +17,24 @@ from quri_agent_core.app.chat_engine_event import (
     ToolInputAvailable,
     ToolOutputAvailable,
 )
-from quri_agent_core.domain.auth.user_id import UserId
-from quri_agent_core.domain.chat.entities.message import Message
-from quri_agent_core.domain.chat.entities.thread import Thread
-from quri_agent_core.domain.chat.errors import ThreadNotFoundError
-from quri_agent_core.domain.chat.thread_repository import ThreadRepository
-from quri_agent_core.domain.chat.trace.trace import Trace
-from quri_agent_core.domain.chat.trace.trace_id import TraceId
-from quri_agent_core.domain.chat.trace.trace_step import ThoughtStep, ToolCallStep
-from quri_agent_core.domain.chat.trace.trace_step import TraceStep as DomainTraceStep
-from quri_agent_core.domain.chat.trace.trace_step_id import TraceStepId
-from quri_agent_core.domain.chat.value_objects.context_reference import ContextReference
-from quri_agent_core.domain.chat.value_objects.message_id import MessageId
-from quri_agent_core.domain.chat.value_objects.message_role import MessageRole
-from quri_agent_core.domain.chat.value_objects.resolved_scope import ResolvedScope
-from quri_agent_core.domain.chat.value_objects.scope import Scope
-from quri_agent_core.domain.chat.value_objects.sequence_id import SequenceId
-from quri_agent_core.domain.chat.value_objects.source_document import SourceDocument
-from quri_agent_core.domain.chat.value_objects.thread_id import ThreadId
+from quri_chat_core.domain.entities.message import Message
+from quri_chat_core.domain.entities.thread import Thread
+from quri_chat_core.domain.errors import ThreadNotFoundError
+from quri_chat_core.domain.thread_repository import ThreadRepository
+from quri_chat_core.domain.trace.trace import Trace
+from quri_chat_core.domain.trace.trace_id import TraceId
+from quri_chat_core.domain.trace.trace_step import ThoughtStep, ToolCallStep
+from quri_chat_core.domain.trace.trace_step import TraceStep as DomainTraceStep
+from quri_chat_core.domain.trace.trace_step_id import TraceStepId
+from quri_chat_core.domain.value_objects.context_reference import ContextReference
+from quri_chat_core.domain.value_objects.message_id import MessageId
+from quri_chat_core.domain.value_objects.message_role import MessageRole
+from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
+from quri_chat_core.domain.value_objects.scope import Scope
+from quri_chat_core.domain.value_objects.sequence_id import SequenceId
+from quri_chat_core.domain.value_objects.source_document import SourceDocument
+from quri_chat_core.domain.value_objects.thread_id import ThreadId
+from quri_chat_core.domain.value_objects.user_id import UserId
 
 from src.app.catalog import ScopeResolver
 

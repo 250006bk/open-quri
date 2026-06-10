@@ -5,8 +5,8 @@ from dataclasses import dataclass, field
 
 from pydantic_ai import RunContext
 
-from quri_agent_core.domain.chat.retrieval import RetrievedBlock
-from quri_agent_core.domain.chat.value_objects.resolved_scope import ResolvedScope
+from quri_chat_core.domain.retrieval import RetrievedBlock
+from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
 
 
 @dataclass

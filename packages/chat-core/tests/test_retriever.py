@@ -6,14 +6,14 @@ from uuid import UUID
 import pytest
 from pydantic_ai.models.test import TestModel
 
-from quri_agent_core.app.chat_engine_event import ToolCallStarted
-from quri_agent_core.domain.chat.retrieval import RetrievedBlock
-from quri_agent_core.domain.chat.value_objects.resolved_scope import ResolvedScope
-from quri_agent_core.domain.chat.value_objects.source_document import SourceDocument
-from quri_agent_core.infra.chat.agent_factory import DEFAULT_USAGE_LIMITS
-from quri_agent_core.infra.chat.agent_run_state import AgentRunState
-from quri_agent_core.infra.chat.pydantic_ai_engine import PydanticAIChatEngine
-from quri_agent_core.retriever import build_retrieval_tool_factory
+from quri_chat_core.app.chat_engine_event import ToolCallStarted
+from quri_chat_core.domain.retrieval import RetrievedBlock
+from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
+from quri_chat_core.domain.value_objects.source_document import SourceDocument
+from quri_chat_core.infra.agent_factory import DEFAULT_USAGE_LIMITS
+from quri_chat_core.infra.agent_run_state import AgentRunState
+from quri_chat_core.infra.pydantic_ai_engine import PydanticAIChatEngine
+from quri_chat_core.retriever import build_retrieval_tool_factory
 
 
 def _make_block(**kwargs: object) -> RetrievedBlock:

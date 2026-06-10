@@ -19,7 +19,7 @@ from array import array
 from typing import Any
 from uuid import UUID
 
-from quri_agent_core.domain.chat.retrieval import RetrievedBlock
+from quri_chat_core.domain.retrieval import RetrievedBlock
 
 from src.infra.embeddings import Embedder
 

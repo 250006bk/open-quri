@@ -9,10 +9,10 @@ from pathlib import Path
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from quri_agent_core.app.chat_engine_event import SourceDocument as EngineSourceDocument
-from quri_agent_core.app.chat_engine_event import TextDelta
-from quri_agent_core.domain.chat.entities.message import Message
-from quri_agent_core.domain.chat.value_objects.resolved_scope import ResolvedScope
+from quri_chat_core.app.chat_engine_event import SourceDocument as EngineSourceDocument
+from quri_chat_core.app.chat_engine_event import TextDelta
+from quri_chat_core.domain.entities.message import Message
+from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
 
 from src.config import AgentSettings
 from src.infra.index_builder import build_index

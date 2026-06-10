@@ -11,8 +11,8 @@ from py_models import (
     MaterialDetail,
     MaterialListItem,
 )
-from quri_agent_core.domain.chat.value_objects.resolved_scope import ResolvedScope
-from quri_agent_core.domain.chat.value_objects.scope import Scope
+from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
+from quri_chat_core.domain.value_objects.scope import Scope
 
 
 class ScopeResolver(Protocol):

@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Standalone Quri RAG agent - local sqlite search + FastAPI server"
 requires-python = ">=3.13"
 dependencies = [
-    "quri-agent-core",
+    "quri-chat-core",
     "quri-contracts",
     "fastapi==0.136.1",
     "uvicorn[standard]==0.48.0",
@@ -22,7 +22,7 @@ dev = [
 ]
 
 [tool.uv.sources]
-quri-agent-core = { path = "../../packages/agent-core", editable = true }
+quri-chat-core = { path = "../../packages/chat-core", editable = true }
 quri-contracts = { path = "../../packages/contracts", editable = true }
 
 [tool.uv]

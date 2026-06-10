@@ -5,11 +5,11 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, status
 from py_models import MessageFeedbackRequest
 from py_models import MessageFeedbackType as ContractFeedbackType
-from quri_agent_core.domain.chat.errors import InvalidFeedbackTargetError, MessageNotFoundError
-from quri_agent_core.domain.chat.value_objects.message_feedback_type import (
+from quri_chat_core.domain.errors import InvalidFeedbackTargetError, MessageNotFoundError
+from quri_chat_core.domain.value_objects.message_feedback_type import (
     MessageFeedbackType as DomainFeedbackType,
 )
-from quri_agent_core.domain.chat.value_objects.message_id import MessageId
+from quri_chat_core.domain.value_objects.message_id import MessageId
 
 from src.presentation.rest.dependencies import SINGLE_USER, ThreadRepoDep
 

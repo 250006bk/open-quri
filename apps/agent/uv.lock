@@ -2201,7 +2201,7 @@ dependencies = [
     { name = "fastapi" },
     { name = "openai" },
     { name = "pydantic-settings" },
-    { name = "quri-agent-core" },
+    { name = "quri-chat-core" },
     { name = "quri-contracts" },
     { name = "tiktoken" },
     { name = "uvicorn", extra = ["standard"] },
@@ -2223,7 +2223,7 @@ requires-dist = [
     { name = "pydantic-settings", specifier = "==2.14.1" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.0.2" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=1.4.0" },
-    { name = "quri-agent-core", editable = "../../packages/agent-core" },
+    { name = "quri-chat-core", editable = "../../packages/chat-core" },
     { name = "quri-contracts", editable = "../../packages/contracts" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.15" },
     { name = "tiktoken", specifier = ">=0.5.0" },
@@ -2232,9 +2232,9 @@ requires-dist = [
 provides-extras = ["dev"]
 
 [[package]]
-name = "quri-agent-core"
+name = "quri-chat-core"
 version = "0.1.0"
-source = { editable = "../../packages/agent-core" }
+source = { editable = "../../packages/chat-core" }
 dependencies = [
     { name = "openai" },
     { name = "pydantic" },

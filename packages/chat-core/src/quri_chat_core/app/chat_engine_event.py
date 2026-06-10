@@ -12,9 +12,9 @@ from typing import Any
 
 # SourceDocument は domain VO (永続化対象 Message.citations のため) で、
 # このモジュールでは ChatEngineEvent union の member 型として import するのみ。
-# 利用側は `from quri_agent_core.domain.chat.value_objects.source_document import SourceDocument`
+# 利用側は `from quri_chat_core.domain.value_objects.source_document import SourceDocument`
 # に統一する (re-export しない)。
-from quri_agent_core.domain.chat.value_objects.source_document import SourceDocument
+from quri_chat_core.domain.value_objects.source_document import SourceDocument
 
 __all__ = [
     "ChatEngineEvent",

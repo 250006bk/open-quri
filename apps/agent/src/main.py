@@ -6,11 +6,11 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from quri_agent_core.app.chat_engine import ChatEngine
-from quri_agent_core.domain.chat.model_policy import ModelPolicy
-from quri_agent_core.infra.chat.agent_factory import DEFAULT_USAGE_LIMITS, create_openai_model
-from quri_agent_core.infra.config import OpenAICredentials, build_async_openai_client
-from quri_agent_core.retriever import build_retrieval_tool_factory
+from quri_chat_core.app.chat_engine import ChatEngine
+from quri_chat_core.domain.model_policy import ModelPolicy
+from quri_chat_core.infra.agent_factory import DEFAULT_USAGE_LIMITS, create_openai_model
+from quri_chat_core.infra.config import OpenAICredentials, build_async_openai_client
+from quri_chat_core.retriever import build_retrieval_tool_factory
 
 from src.app.chat import ChatUseCase
 from src.config import AgentSettings
@@ -111,7 +111,7 @@ def create_app(
                 "Search course materials by semantic similarity.\n\nArgs:\n    query: Search query\n"
             ),
         )
-        from quri_agent_core.infra.chat.pydantic_ai_engine import PydanticAIChatEngine
+        from quri_chat_core.infra.pydantic_ai_engine import PydanticAIChatEngine
 
         chat_engine = PydanticAIChatEngine(
             model=model,

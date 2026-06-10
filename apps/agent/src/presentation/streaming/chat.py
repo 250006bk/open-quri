@@ -36,18 +36,18 @@ from py_models import (
 )
 from pydantic import BaseModel
 from pydantic_ai.exceptions import ModelHTTPError
-from quri_agent_core.domain.chat.errors import ScopeResolutionError
-from quri_agent_core.domain.chat.value_objects.context_reference import (
+from quri_chat_core.domain.errors import ScopeResolutionError
+from quri_chat_core.domain.value_objects.context_reference import (
     ContextReference as DomainContextReference,
 )
-from quri_agent_core.domain.chat.value_objects.context_reference import (
+from quri_chat_core.domain.value_objects.context_reference import (
     MaterialReference,
     ProbingResultReference,
 )
-from quri_agent_core.domain.chat.value_objects.message_id import MessageId
-from quri_agent_core.domain.chat.value_objects.scope import CourseScope, LectureScope
-from quri_agent_core.domain.chat.value_objects.scope import Scope as DomainScope
-from quri_agent_core.domain.chat.value_objects.thread_id import ThreadId
+from quri_chat_core.domain.value_objects.message_id import MessageId
+from quri_chat_core.domain.value_objects.scope import CourseScope, LectureScope
+from quri_chat_core.domain.value_objects.scope import Scope as DomainScope
+from quri_chat_core.domain.value_objects.thread_id import ThreadId
 from starlette.responses import StreamingResponse
 
 from src.app.chat import (

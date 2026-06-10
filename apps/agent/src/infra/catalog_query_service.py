@@ -14,9 +14,9 @@ from py_models import (
     MaterialListItem,
 )
 from py_models.generated.models import DocumentType, FileType, IndexingStatus
-from quri_agent_core.domain.chat.errors import ScopeResolutionError
-from quri_agent_core.domain.chat.value_objects.resolved_scope import ResolvedScope
-from quri_agent_core.domain.chat.value_objects.scope import CourseScope, LectureScope, Scope
+from quri_chat_core.domain.errors import ScopeResolutionError
+from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
+from quri_chat_core.domain.value_objects.scope import CourseScope, LectureScope, Scope
 
 # 教材の改訂日時プレースホルダー（index.sqlite は改訂日を持たない）
 _FIXED_REVISED_AT = datetime(2024, 1, 1, tzinfo=UTC)
