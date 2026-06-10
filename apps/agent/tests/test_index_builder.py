@@ -6,14 +6,14 @@ from pathlib import Path
 
 import pytest
 
-from src.infra.index_builder import (
+from src.infrastructure.index_builder import (
     ManifestError,
     build_index,
     load_manifest,
     material_uuid,
     split_text_into_blocks,
 )
-from src.infra.index_db import get_index_meta
+from src.infrastructure.index_db import get_index_meta
 from tests.conftest import FAKE_EMBEDDING_DIMENSIONS, FakeEmbedder, write_fixture_materials
 
 

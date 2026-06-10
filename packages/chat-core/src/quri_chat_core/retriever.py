@@ -16,7 +16,7 @@ from pydantic_ai import RunContext
 
 from quri_chat_core.domain.retrieval import RetrievedBlock
 from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
-from quri_chat_core.infra.agent_run_state import (
+from quri_chat_core.infrastructure.agent_run_state import (
     AgentRunState,
     RetrievalTool,
     RetrievalToolFactory,

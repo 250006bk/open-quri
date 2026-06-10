@@ -1,7 +1,7 @@
 """ChatEngine Protocol - LLMストリーミング応答のアプリケーション層抽象インターフェース
 
 pipeline orchestration を担うエンジン系 Protocol はアプリケーション層に置く。
-UseCase と異質な抽象のため app/ 直下にフラットに配置する。
+UseCase と異質な抽象のため application/ 直下にフラットに配置する。
 """
 
 from collections.abc import AsyncIterator

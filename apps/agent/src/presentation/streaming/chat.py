@@ -50,7 +50,7 @@ from quri_chat_core.domain.value_objects.scope import Scope as DomainScope
 from quri_chat_core.domain.value_objects.thread_id import ThreadId
 from starlette.responses import StreamingResponse
 
-from src.app.chat import (
+from src.application.chat import (
     ChatInput,
     ReasoningEndEvent,
     ReasoningStartEvent,

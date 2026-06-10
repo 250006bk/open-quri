@@ -6,20 +6,23 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from quri_chat_core.app.chat_engine import ChatEngine
+from quri_chat_core.application.chat_engine import ChatEngine
 from quri_chat_core.domain.model_policy import ModelPolicy
-from quri_chat_core.infra.agent_factory import DEFAULT_USAGE_LIMITS, create_openai_model
-from quri_chat_core.infra.config import OpenAICredentials, build_async_openai_client
+from quri_chat_core.infrastructure.agent_factory import DEFAULT_USAGE_LIMITS, create_openai_model
+from quri_chat_core.infrastructure.config import OpenAICredentials, build_async_openai_client
 from quri_chat_core.retriever import build_retrieval_tool_factory
 
-from src.app.chat import ChatUseCase
+from src.application.chat import ChatUseCase
 from src.config import AgentSettings
-from src.infra.catalog_query_service import CatalogQueryService
-from src.infra.chat_db import init_chat_db
-from src.infra.embeddings import OpenAIEmbedder
-from src.infra.index_db import connect_index
-from src.infra.repositories.thread_repository import SqliteThreadRepository
-from src.infra.retrieval.sqlite_retriever import SqliteKeywordRetriever, SqliteVectorRetriever
+from src.infrastructure.catalog_query_service import CatalogQueryService
+from src.infrastructure.chat_db import init_chat_db
+from src.infrastructure.embeddings import OpenAIEmbedder
+from src.infrastructure.index_db import connect_index
+from src.infrastructure.repositories.thread_repository import SqliteThreadRepository
+from src.infrastructure.retrieval.sqlite_retriever import (
+    SqliteKeywordRetriever,
+    SqliteVectorRetriever,
+)
 from src.presentation.rest.courses import router as courses_router
 from src.presentation.rest.health import router as health_router
 from src.presentation.rest.messages import router as messages_router
@@ -111,7 +114,7 @@ def create_app(
                 "Search course materials by semantic similarity.\n\nArgs:\n    query: Search query\n"
             ),
         )
-        from quri_chat_core.infra.pydantic_ai_engine import PydanticAIChatEngine
+        from quri_chat_core.infrastructure.pydantic_ai_engine import PydanticAIChatEngine
 
         chat_engine = PydanticAIChatEngine(
             model=model,

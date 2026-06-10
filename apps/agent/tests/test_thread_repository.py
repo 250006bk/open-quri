@@ -19,8 +19,8 @@ from quri_chat_core.domain.value_objects.scope import CourseScope, LectureScope
 from quri_chat_core.domain.value_objects.thread_id import ThreadId
 from quri_chat_core.domain.value_objects.user_id import UserId
 
-from src.infra.chat_db import init_chat_db
-from src.infra.repositories.thread_repository import SqliteThreadRepository
+from src.infrastructure.chat_db import init_chat_db
+from src.infrastructure.repositories.thread_repository import SqliteThreadRepository
 
 USER = UserId(value="local-user")
 

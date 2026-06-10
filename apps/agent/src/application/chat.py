@@ -8,8 +8,8 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
 
-from quri_chat_core.app.chat_engine import ChatEngine
-from quri_chat_core.app.chat_engine_event import (
+from quri_chat_core.application.chat_engine import ChatEngine
+from quri_chat_core.application.chat_engine_event import (
     ReasoningCompleted,
     ReasoningStarted,
     TextDelta,
@@ -36,7 +36,7 @@ from quri_chat_core.domain.value_objects.source_document import SourceDocument
 from quri_chat_core.domain.value_objects.thread_id import ThreadId
 from quri_chat_core.domain.value_objects.user_id import UserId
 
-from src.app.catalog import ScopeResolver
+from src.application.catalog import ScopeResolver
 
 logger = logging.getLogger(__name__)
 

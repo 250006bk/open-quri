@@ -5,7 +5,7 @@ import sqlite3
 import pytest
 
 from src.config import AgentSettings
-from src.infra.index_db import IndexNotFoundError
+from src.infrastructure.index_db import IndexNotFoundError
 from src.main import create_app, validate_settings
 
 
