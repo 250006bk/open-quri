@@ -821,7 +821,7 @@ export interface components {
              * @example machine-learning
              */
             slug: string;
-            names?: components["schemas"]["TopicName"][];
+            names: components["schemas"]["TopicName"][];
         };
         /**
          * @description ドキュメント種別:
