@@ -1,9 +1,9 @@
 """チャットドメインの例外定義"""
 
-from quri_agent_core.domain.auth.user_id import UserId
-from quri_agent_core.domain.chat.value_objects.message_id import MessageId
-from quri_agent_core.domain.chat.value_objects.sequence_id import SequenceId
-from quri_agent_core.domain.chat.value_objects.thread_id import ThreadId
+from quri_chat_core.domain.value_objects.message_id import MessageId
+from quri_chat_core.domain.value_objects.sequence_id import SequenceId
+from quri_chat_core.domain.value_objects.thread_id import ThreadId
+from quri_chat_core.domain.value_objects.user_id import UserId
 
 
 class ThreadNotFoundError(Exception):

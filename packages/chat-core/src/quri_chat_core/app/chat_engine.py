@@ -7,8 +7,8 @@ UseCase と異質な抽象のため app/ 直下にフラットに配置する。
 from collections.abc import AsyncIterator
 from typing import Protocol
 
-from quri_agent_core.domain.chat.entities.message import Message
-from quri_agent_core.domain.chat.value_objects.resolved_scope import ResolvedScope
+from quri_chat_core.domain.entities.message import Message
+from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
 
 from .chat_engine_event import ChatEngineEvent
 

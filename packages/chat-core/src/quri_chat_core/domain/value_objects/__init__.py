@@ -9,9 +9,11 @@ from .sequence_id import SequenceId
 from .sequence_type import SequenceType
 from .share_visibility import ShareVisibility
 from .thread_id import ThreadId
+from .user_id import UserId
 
 __all__ = [
     "ThreadId",
+    "UserId",
     "SequenceId",
     "MessageId",
     "Participant",
