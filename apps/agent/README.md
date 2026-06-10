@@ -5,7 +5,7 @@
 （後続 PR で追加予定）で構成します。
 
 - 検索エンジン本体: [`packages/chat-core`](../../packages/chat-core)（`quri-chat-core`）
-- 検索の実装: sqlite による `Retriever` 実装（このアプリの `src/infra/retrieval/`）
+- 検索の実装: sqlite による `Retriever` 実装（このアプリの `src/infrastructure/retrieval/`）
 
 ## 必要なもの
 
@@ -86,7 +86,7 @@ uv run ruff check --fix . && uv run ruff format .
 ## 構成
 
 ```
-src/infra/
+src/infrastructure/
   index_db.py                  # index.sqlite のスキーマ・接続
   index_builder.py             # manifest + テキスト教材 → 索引生成
   chunking.py                  # チャンク分割（本家 pipeline のコピー、150/20 トークン）

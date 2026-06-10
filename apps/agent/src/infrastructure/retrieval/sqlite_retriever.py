@@ -21,7 +21,7 @@ from uuid import UUID
 
 from quri_chat_core.domain.retrieval import RetrievedBlock
 
-from src.infra.embeddings import Embedder
+from src.infrastructure.embeddings import Embedder
 
 logger = logging.getLogger(__name__)
 

@@ -20,10 +20,10 @@ from pathlib import Path
 
 import tiktoken
 
-from src.infra.chunking import chunk_text
-from src.infra.embeddings import Embedder
-from src.infra.index_db import create_index_schema
-from src.infra.retrieval.sqlite_retriever import _embedding_to_blob
+from src.infrastructure.chunking import chunk_text
+from src.infrastructure.embeddings import Embedder
+from src.infrastructure.index_db import create_index_schema
+from src.infrastructure.retrieval.sqlite_retriever import _embedding_to_blob
 
 _UUID_NAMESPACE = uuid.uuid5(uuid.NAMESPACE_URL, "open-quri/index")
 _TEXT_SUFFIXES = {".txt", ".md"}

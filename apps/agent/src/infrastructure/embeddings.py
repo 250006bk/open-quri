@@ -8,7 +8,7 @@ from typing import Protocol
 
 from openai import AsyncOpenAI
 
-from src.infra.index_db import EMBEDDING_MODEL
+from src.infrastructure.index_db import EMBEDDING_MODEL
 
 
 class Embedder(Protocol):

@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from src.infra.index_builder import build_index
-from src.infra.index_db import connect_index
+from src.infrastructure.index_builder import build_index
+from src.infrastructure.index_db import connect_index
 
 FAKE_EMBEDDING_DIMENSIONS = 32
 

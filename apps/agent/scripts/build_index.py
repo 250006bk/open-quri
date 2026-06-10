@@ -19,9 +19,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from openai import AsyncOpenAI  # noqa: E402
 
-from src.infra.embeddings import OpenAIEmbedder  # noqa: E402
-from src.infra.index_builder import ManifestError, build_index  # noqa: E402
-from src.infra.index_db import EMBEDDING_DIMENSIONS, EMBEDDING_MODEL  # noqa: E402
+from src.infrastructure.embeddings import OpenAIEmbedder  # noqa: E402
+from src.infrastructure.index_builder import ManifestError, build_index  # noqa: E402
+from src.infrastructure.index_db import EMBEDDING_DIMENSIONS, EMBEDDING_MODEL  # noqa: E402
 
 
 def main() -> int:
