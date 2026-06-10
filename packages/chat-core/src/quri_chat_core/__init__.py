@@ -15,19 +15,19 @@
   `ThreadRepository` Protocol（永続化アダプタは利用側が実装する）
 """
 
-from quri_chat_core.app.chat_engine import ChatEngine
-from quri_chat_core.app.chat_engine_event import ChatEngineEvent
+from quri_chat_core.application.chat_engine import ChatEngine
+from quri_chat_core.application.chat_engine_event import ChatEngineEvent
 from quri_chat_core.domain.model_policy import ModelPolicy
 from quri_chat_core.domain.retrieval import RetrievedBlock
 from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
 from quri_chat_core.domain.value_objects.source_document import SourceDocument
-from quri_chat_core.infra.agent_factory import DEFAULT_USAGE_LIMITS, create_openai_model
-from quri_chat_core.infra.config import (
+from quri_chat_core.infrastructure.agent_factory import DEFAULT_USAGE_LIMITS, create_openai_model
+from quri_chat_core.infrastructure.config import (
     OpenAICredentials,
     build_async_openai_client,
     build_openai_provider,
 )
-from quri_chat_core.infra.pydantic_ai_engine import PydanticAIChatEngine
+from quri_chat_core.infrastructure.pydantic_ai_engine import PydanticAIChatEngine
 from quri_chat_core.retriever import Retriever, build_retrieval_tool_factory
 
 __all__ = [

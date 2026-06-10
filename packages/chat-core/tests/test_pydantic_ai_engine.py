@@ -10,7 +10,7 @@ from pydantic_ai.messages import ModelMessage, ModelRequest, ModelResponse, Text
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.models.test import TestModel
 
-from quri_chat_core.app.chat_engine_event import (
+from quri_chat_core.application.chat_engine_event import (
     TextDelta,
     ToolCallStarted,
     ToolInputAvailable,
@@ -22,13 +22,16 @@ from quri_chat_core.domain.value_objects.message_id import MessageId
 from quri_chat_core.domain.value_objects.message_role import MessageRole
 from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
 from quri_chat_core.domain.value_objects.source_document import SourceDocument
-from quri_chat_core.infra.agent_factory import DEFAULT_USAGE_LIMITS
-from quri_chat_core.infra.agent_run_state import (
+from quri_chat_core.infrastructure.agent_factory import DEFAULT_USAGE_LIMITS
+from quri_chat_core.infrastructure.agent_run_state import (
     AgentRunState,
     RetrievalTool,
     RetrievalToolFactory,
 )
-from quri_chat_core.infra.pydantic_ai_engine import _BASE_SYSTEM_PROMPT, PydanticAIChatEngine
+from quri_chat_core.infrastructure.pydantic_ai_engine import (
+    _BASE_SYSTEM_PROMPT,
+    PydanticAIChatEngine,
+)
 
 
 def _make_block(**kwargs: object) -> RetrievedBlock:
