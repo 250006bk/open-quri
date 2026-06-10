@@ -18,7 +18,7 @@ packages/
   ui/               # @quri/ui            共有 UI コンポーネント
   material-viewer/  # @quri/material-viewer 教材ビューア（PDF / ipynb）
   contracts/        # @quri/contracts     受講者向け API 契約
-  agent-core/       # quri-agent-core     RAG チャットエンジン（Python）
+  chat-core/        # quri-chat-core      chat ドメイン + RAG チャットエンジン（Python）
 ```
 
 ## 必要なもの
@@ -57,6 +57,6 @@ pnpm format         # Prettier
 ## ロードマップ
 
 - **Phase 1（完了）**: learning-app をモックで単体起動。
-- **Phase 2（現在）**: 単体で動く RAG agent（`apps/agent` + `quri-agent-core`）を追加。教材の同梱は権利確認のうえ別途。
+- **Phase 2（現在）**: 単体で動く RAG agent（`apps/agent` + `quri-chat-core`）を追加。教材の同梱は権利確認のうえ別途。
 - **Phase 3**: 持ち込み教材の索引化 CLI（`indexer`）。
 - **Phase 4**: パッケージ配布と本家への取り込み導線の安定化。
