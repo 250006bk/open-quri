@@ -6,7 +6,7 @@ from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.usage import UsageLimits
 
 from quri_chat_core.domain.model_policy import ModelPolicy
-from quri_chat_core.infra.config import OpenAICredentials, build_openai_provider
+from quri_chat_core.infrastructure.config import OpenAICredentials, build_openai_provider
 
 logger = logging.getLogger(__name__)
 
