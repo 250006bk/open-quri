@@ -9,9 +9,9 @@ from typing import Annotated
 from fastapi import Depends, Request
 from quri_chat_core.domain.value_objects.user_id import UserId
 
-from src.app.catalog import CatalogService
-from src.app.chat import ChatUseCase
-from src.infra.repositories.thread_repository import SqliteThreadRepository
+from src.application.catalog import CatalogService
+from src.application.chat import ChatUseCase
+from src.infrastructure.repositories.thread_repository import SqliteThreadRepository
 
 # 単一ユーザーモード: 全リクエストで固定の UserId を使用
 SINGLE_USER = UserId(value="local-user")

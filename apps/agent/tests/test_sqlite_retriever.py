@@ -5,9 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from src.infra.index_builder import block_uuid, material_uuid
-from src.infra.index_db import IndexNotFoundError, IndexSchemaMismatchError, connect_index
-from src.infra.retrieval.sqlite_retriever import SqliteKeywordRetriever, SqliteVectorRetriever
+from src.infrastructure.index_builder import block_uuid, material_uuid
+from src.infrastructure.index_db import IndexNotFoundError, IndexSchemaMismatchError, connect_index
+from src.infrastructure.retrieval.sqlite_retriever import (
+    SqliteKeywordRetriever,
+    SqliteVectorRetriever,
+)
 from tests.conftest import NN_TEXT, FakeEmbedder
 
 
