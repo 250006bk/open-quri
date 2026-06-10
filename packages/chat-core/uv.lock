@@ -2138,6 +2138,7 @@ dependencies = [
     { name = "openai" },
     { name = "pydantic" },
     { name = "pydantic-ai" },
+    { name = "quri-primitives" },
 ]
 
 [package.optional-dependencies]
@@ -2154,6 +2155,19 @@ requires-dist = [
     { name = "pydantic-ai", specifier = ">=1.0.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.0.2" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=1.4.0" },
+    { name = "quri-primitives", editable = "../primitives" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.15" },
+]
+provides-extras = ["dev"]
+
+[[package]]
+name = "quri-primitives"
+version = "0.1.0"
+source = { editable = "../primitives" }
+
+[package.metadata]
+requires-dist = [
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.0.2" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.15" },
 ]
 provides-extras = ["dev"]
