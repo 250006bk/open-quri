@@ -4,7 +4,7 @@
 ローカル検索（キーワード + ベクトル）と、learning-app に接続できる API サーバ
 （後続 PR で追加予定）で構成します。
 
-- 検索エンジン本体: [`packages/agent-core`](../../packages/agent-core)（`quri-agent-core`）
+- 検索エンジン本体: [`packages/chat-core`](../../packages/chat-core)（`quri-chat-core`）
 - 検索の実装: sqlite による `Retriever` 実装（このアプリの `src/infra/retrieval/`）
 
 ## 必要なもの

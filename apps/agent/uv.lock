@@ -2154,7 +2154,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "openai" },
-    { name = "quri-agent-core" },
+    { name = "quri-chat-core" },
     { name = "tiktoken" },
 ]
 
@@ -2170,16 +2170,16 @@ requires-dist = [
     { name = "openai", specifier = ">=2.0.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.0.2" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=1.4.0" },
-    { name = "quri-agent-core", editable = "../../packages/agent-core" },
+    { name = "quri-chat-core", editable = "../../packages/chat-core" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.15" },
     { name = "tiktoken", specifier = ">=0.5.0" },
 ]
 provides-extras = ["dev"]
 
 [[package]]
-name = "quri-agent-core"
+name = "quri-chat-core"
 version = "0.1.0"
-source = { editable = "../../packages/agent-core" }
+source = { editable = "../../packages/chat-core" }
 dependencies = [
     { name = "openai" },
     { name = "pydantic" },
