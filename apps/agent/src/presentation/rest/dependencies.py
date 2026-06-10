@@ -7,7 +7,7 @@ app.state に格納したコンポーネントを FastAPI Depends() で注入す
 from typing import Annotated
 
 from fastapi import Depends, Request
-from quri_agent_core.domain.auth.user_id import UserId
+from quri_chat_core.domain.value_objects.user_id import UserId
 
 from src.app.catalog import CatalogService
 from src.app.chat import ChatUseCase

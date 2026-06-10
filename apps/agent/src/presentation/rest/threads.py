@@ -23,20 +23,20 @@ from py_models import (
 )
 from py_models.generated.models import SourceType
 from pydantic import BaseModel
-from quri_agent_core.domain.chat.errors import ThreadNotFoundError
-from quri_agent_core.domain.chat.trace.trace_step import ThoughtStep as DomainThoughtStep
-from quri_agent_core.domain.chat.trace.trace_step import ToolCallStep as DomainToolCallStep
-from quri_agent_core.domain.chat.value_objects.context_reference import (
+from quri_chat_core.domain.errors import ThreadNotFoundError
+from quri_chat_core.domain.trace.trace_step import ThoughtStep as DomainThoughtStep
+from quri_chat_core.domain.trace.trace_step import ToolCallStep as DomainToolCallStep
+from quri_chat_core.domain.value_objects.context_reference import (
     ContextReference as DomainContextReference,
 )
-from quri_agent_core.domain.chat.value_objects.context_reference import MaterialReference
-from quri_agent_core.domain.chat.value_objects.message_feedback_type import (
+from quri_chat_core.domain.value_objects.context_reference import MaterialReference
+from quri_chat_core.domain.value_objects.message_feedback_type import (
     MessageFeedbackType as DomainMessageFeedbackType,
 )
-from quri_agent_core.domain.chat.value_objects.message_role import MessageRole as DomainMessageRole
-from quri_agent_core.domain.chat.value_objects.scope import CourseScope, LectureScope
-from quri_agent_core.domain.chat.value_objects.scope import Scope as DomainScope
-from quri_agent_core.domain.chat.value_objects.thread_id import ThreadId
+from quri_chat_core.domain.value_objects.message_role import MessageRole as DomainMessageRole
+from quri_chat_core.domain.value_objects.scope import CourseScope, LectureScope
+from quri_chat_core.domain.value_objects.scope import Scope as DomainScope
+from quri_chat_core.domain.value_objects.thread_id import ThreadId
 
 from src.presentation.rest.dependencies import SINGLE_USER, ThreadRepoDep
 

@@ -1,4 +1,4 @@
-"""quri-agent-core - Quri の RAG チャットエンジン公開コア
+"""quri-chat-core - Quri の chat サブドメイン公開コア
 
 本家 quri の chat engine（LLM オーケストレーション、ストリーミング、
 ツール呼び出し、出典収集）のコピーと、検索を差し替えるための公開境界
@@ -15,20 +15,20 @@
   `ThreadRepository` Protocol（永続化アダプタは利用側が実装する）
 """
 
-from quri_agent_core.app.chat_engine import ChatEngine
-from quri_agent_core.app.chat_engine_event import ChatEngineEvent
-from quri_agent_core.domain.chat.model_policy import ModelPolicy
-from quri_agent_core.domain.chat.retrieval import RetrievedBlock
-from quri_agent_core.domain.chat.value_objects.resolved_scope import ResolvedScope
-from quri_agent_core.domain.chat.value_objects.source_document import SourceDocument
-from quri_agent_core.infra.chat.agent_factory import DEFAULT_USAGE_LIMITS, create_openai_model
-from quri_agent_core.infra.chat.pydantic_ai_engine import PydanticAIChatEngine
-from quri_agent_core.infra.config import (
+from quri_chat_core.app.chat_engine import ChatEngine
+from quri_chat_core.app.chat_engine_event import ChatEngineEvent
+from quri_chat_core.domain.model_policy import ModelPolicy
+from quri_chat_core.domain.retrieval import RetrievedBlock
+from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
+from quri_chat_core.domain.value_objects.source_document import SourceDocument
+from quri_chat_core.infra.agent_factory import DEFAULT_USAGE_LIMITS, create_openai_model
+from quri_chat_core.infra.config import (
     OpenAICredentials,
     build_async_openai_client,
     build_openai_provider,
 )
-from quri_agent_core.retriever import Retriever, build_retrieval_tool_factory
+from quri_chat_core.infra.pydantic_ai_engine import PydanticAIChatEngine
+from quri_chat_core.retriever import Retriever, build_retrieval_tool_factory
 
 __all__ = [
     "DEFAULT_USAGE_LIMITS",

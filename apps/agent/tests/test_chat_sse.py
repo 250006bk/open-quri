@@ -201,7 +201,7 @@ class _FailingChatEngine:
         self._error = error
 
     async def stream_response(self, message, history, resolved_scope=None):
-        from quri_agent_core.app.chat_engine_event import TextDelta
+        from quri_chat_core.app.chat_engine_event import TextDelta
 
         yield TextDelta(content="途中まで")
         raise self._error

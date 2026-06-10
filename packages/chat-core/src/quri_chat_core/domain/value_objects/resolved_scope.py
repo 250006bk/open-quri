@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from quri_agent_core.domain.chat.value_objects.scope import CourseScope, LectureScope, Scope
+from quri_chat_core.domain.value_objects.scope import CourseScope, LectureScope, Scope
 
 
 @dataclass(frozen=True)
