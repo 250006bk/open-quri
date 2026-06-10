@@ -10,25 +10,25 @@ from pydantic_ai.messages import ModelMessage, ModelRequest, ModelResponse, Text
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.models.test import TestModel
 
-from quri_agent_core.app.chat_engine_event import (
+from quri_chat_core.app.chat_engine_event import (
     TextDelta,
     ToolCallStarted,
     ToolInputAvailable,
     ToolOutputAvailable,
 )
-from quri_agent_core.domain.chat.entities.message import Message
-from quri_agent_core.domain.chat.retrieval import RetrievedBlock
-from quri_agent_core.domain.chat.value_objects.message_id import MessageId
-from quri_agent_core.domain.chat.value_objects.message_role import MessageRole
-from quri_agent_core.domain.chat.value_objects.resolved_scope import ResolvedScope
-from quri_agent_core.domain.chat.value_objects.source_document import SourceDocument
-from quri_agent_core.infra.chat.agent_factory import DEFAULT_USAGE_LIMITS
-from quri_agent_core.infra.chat.agent_run_state import (
+from quri_chat_core.domain.entities.message import Message
+from quri_chat_core.domain.retrieval import RetrievedBlock
+from quri_chat_core.domain.value_objects.message_id import MessageId
+from quri_chat_core.domain.value_objects.message_role import MessageRole
+from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
+from quri_chat_core.domain.value_objects.source_document import SourceDocument
+from quri_chat_core.infra.agent_factory import DEFAULT_USAGE_LIMITS
+from quri_chat_core.infra.agent_run_state import (
     AgentRunState,
     RetrievalTool,
     RetrievalToolFactory,
 )
-from quri_agent_core.infra.chat.pydantic_ai_engine import _BASE_SYSTEM_PROMPT, PydanticAIChatEngine
+from quri_chat_core.infra.pydantic_ai_engine import _BASE_SYSTEM_PROMPT, PydanticAIChatEngine
 
 
 def _make_block(**kwargs: object) -> RetrievedBlock:
