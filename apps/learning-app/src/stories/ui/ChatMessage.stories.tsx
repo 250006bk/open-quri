@@ -1,7 +1,10 @@
+import { useState, type ReactNode } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { ChatMessage, ChatMessageLoading } from '@/components/ui/chat-message'
 import { ChatMarkdown } from '@/components/ui/chat-markdown'
 import { ChatMessageActions, ChatMessageAction } from '@/components/ui/chat-message-actions'
+import { InstructorQuestionPopover } from '@/features/chat'
+import { t } from '@/i18n/messages'
 import { ThumbsUp, ThumbsDown, Copy } from 'lucide-react'
 
 const meta = {
@@ -176,6 +179,120 @@ export const FeedbackPending: StoryObj = {
   ),
 }
 
+// --- Ask Instructor Action ---
+
+const askInstructorMessage =
+  '学習率の選択はモデルの収束性に大きく影響します。一般的には 0.001〜0.01 の範囲から始め、学習曲線を観察しながら調整します。'
+
+/** フィードバック・コピーと並べた、AI 回答下のアクション行の文脈で popover を描画する。 */
+function AskInstructorActions({ popover }: { popover: ReactNode }) {
+  return (
+    <ChatMessage role="assistant">
+      <p>{askInstructorMessage}</p>
+      <ChatMessageActions>
+        <ChatMessageAction label="Good">
+          <ThumbsUp className="size-3.5" />
+        </ChatMessageAction>
+        <ChatMessageAction label="Bad">
+          <ThumbsDown className="size-3.5" />
+        </ChatMessageAction>
+        <ChatMessageAction label="コピー">
+          <Copy className="size-3.5" />
+        </ChatMessageAction>
+        {popover}
+      </ChatMessageActions>
+    </ChatMessage>
+  )
+}
+
+/**
+ * 「講師にも質問する」（送信可）。アクション行のアイコンボタンを押すと近傍に Popover が開き、
+ * 質問の既定値（その回答に対応する自分の質問）を編集して送信 → 確認ビューまで試せる。
+ *
+ * @summary 講師にも質問するアクション（送信可・送信フローを試せる）
+ */
+export const AskInstructor: StoryObj = {
+  render: () => <AskInstructorStory />,
+}
+
+function AskInstructorStory() {
+  const [open, setOpen] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
+  return (
+    <AskInstructorActions
+      popover={
+        <InstructorQuestionPopover
+          open={open}
+          onOpenChange={(next) => {
+            setOpen(next)
+            if (!next) setSubmitted(false)
+          }}
+          canAskInstructor
+          scopeLabel="LLM講座 2026 Spring / 第3回"
+          initialQuestion="学習率の決め方について教えてください"
+          isSubmitting={submitting}
+          submitted={submitted}
+          onSubmit={() => {
+            // story 上は送信成功をシミュレートする。
+            setSubmitting(true)
+            window.setTimeout(() => {
+              setSubmitting(false)
+              setSubmitted(true)
+            }, 600)
+          }}
+        />
+      }
+    />
+  )
+}
+
+/**
+ * スレッドにスコープが無く送信できない状態。ボタンは無効表示になり、
+ * hover でスコープを選ぶと質問できる旨を tooltip で示す。
+ *
+ * @summary スコープ未設定で押せない（理由を tooltip 表示）
+ */
+export const AskInstructorNoScope: StoryObj = {
+  render: () => (
+    <AskInstructorActions
+      popover={
+        <InstructorQuestionPopover
+          open={false}
+          onOpenChange={() => {}}
+          canAskInstructor={false}
+          disabledReason={t('chat_ask_instructor_scope_required')}
+          initialQuestion=""
+          onSubmit={() => {}}
+        />
+      }
+    />
+  ),
+}
+
+/**
+ * オープンな（未回答の）質問が既にあり送信できない状態。ボタンは無効表示になり、
+ * hover で回答待ちである旨を tooltip で示す（1スレッド1オープンの不変条件）。
+ *
+ * @summary 回答待ち中で押せない（理由を tooltip 表示）
+ */
+export const AskInstructorPending: StoryObj = {
+  render: () => (
+    <AskInstructorActions
+      popover={
+        <InstructorQuestionPopover
+          open={false}
+          onOpenChange={() => {}}
+          canAskInstructor={false}
+          disabledReason={t('chat_ask_instructor_pending_reason')}
+          initialQuestion=""
+          onSubmit={() => {}}
+        />
+      }
+    />
+  ),
+}
+
 // --- Conversation ---
 
 export const Conversation: StoryObj = {
@@ -263,6 +380,53 @@ $$w_{ij}^{(l)} := w_{ij}^{(l)} - \\eta \\frac{\\partial L}{\\partial w_{ij}^{(l)
 活性化関数としてシグモイド関数 $\\sigma(x) = \\frac{1}{1 + e^{-x}}$ を使う場合：
 
 $$\\frac{\\partial L}{\\partial w_{ij}^{(l)}} = \\delta_j^{(l)} \\cdot a_i^{(l-1)}$$`}
+        </ChatMarkdown>
+      </ChatMessage>
+    </div>
+  ),
+}
+
+// --- Code Blocks ---
+
+/**
+ * アシスタント応答に含まれるコードブロック（Python, TypeScript 等）が
+ * シンタックスハイライトされ、各ブロックに個別のコピーボタンが表示される。
+ * インラインコード（`foo`）は従来の簡易表示のまま。
+ *
+ * @summary シンタックスハイライト付きコードブロックとコピーボタン
+ */
+export const CodeBlocks: StoryObj = {
+  render: () => (
+    <div className="space-y-4">
+      <ChatMessage role="user">Python のサンプルコードを見せて</ChatMessage>
+      <ChatMessage role="assistant">
+        <ChatMarkdown>
+          {`以下が Python の例です。
+
+\`\`\`python
+def fibonacci(n: int) -> list[int]:
+    """n 番目までのフィボナッチ数列を返す"""
+    if n <= 0:
+        return []
+    seq = [0, 1]
+    for i in range(2, n):
+        seq.append(seq[i - 1] + seq[i - 2])
+    return seq[:n]
+\`\`\`
+
+TypeScript の型定義の例：
+
+\`\`\`typescript
+interface User {
+  id: string
+  name: string
+  email: string
+}
+
+type UserList = User[]
+\`\`\`
+
+インラインコード \`console.log("hello")\` は従来どおりです。`}
         </ChatMarkdown>
       </ChatMessage>
     </div>

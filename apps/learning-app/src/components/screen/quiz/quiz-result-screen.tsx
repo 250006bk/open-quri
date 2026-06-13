@@ -1,6 +1,7 @@
 import { Button } from '@quri/ui/button'
 import { ResultSummary, AnswerReviewCard } from '@/features/quiz'
 import { t } from '@/i18n/messages'
+import { resolveTopicName } from '@/lib/i18n'
 import { useLocaleStore } from '@/stores/localeStore'
 
 // --- View model types (screen-owned, contract 非依存) ---
@@ -49,15 +50,21 @@ export default function QuizResultScreen({ result, onRetry, onBack }: QuizResult
           totalQuestions={result.total_questions}
           correctCount={result.score}
           totalElapsedMs={result.total_elapsed_ms}
-          topicScores={result.topic_scores.map((t) => ({
-            slug: t.topic_slug,
-            name:
-              t.names.find((n) => n.locale === locale)?.name ??
-              t.names.find((n) => n.locale === 'ja')?.name ??
-              t.topic_slug,
-            correct: t.correct_count,
-            total: t.total_count,
-          }))}
+          // resolveTopicName で viewer→他 locale の 2 段解決に統一し、両 locale
+          // 欠落 (null) のトピックはスコア行ごと skip する (AnswerReviewCard /
+          // LecturePage と同じ対称性)。slug 露出のフォールバックは行わない。
+          topicScores={result.topic_scores.flatMap((t) => {
+            const name = resolveTopicName(t.names, locale, t.topic_slug)
+            if (name === null) return []
+            return [
+              {
+                slug: t.topic_slug,
+                name,
+                correct: t.correct_count,
+                total: t.total_count,
+              },
+            ]
+          })}
         />
 
         <div className="flex gap-2">

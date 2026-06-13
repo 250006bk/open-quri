@@ -1,6 +1,13 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
+import type { QueryClient, QueryKey } from '@tanstack/react-query'
 
-import { applyLocale, formatDate, isLocale, resolveTopicName } from './i18n'
+import {
+  applyLocale,
+  formatDate,
+  invalidateLocalizedReads,
+  isLocale,
+  resolveTopicName,
+} from './i18n'
 import { useLocaleStore } from '@/stores/localeStore'
 
 describe('isLocale', () => {
@@ -102,8 +109,44 @@ describe('resolveTopicName', () => {
     expect(warnSpy).toHaveBeenCalledOnce()
   })
 
+  it('slug を渡すと、欠落警告にどのトピックかを含める', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(resolveTopicName([], 'ja', 'orphan-topic')).toBeNull()
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('orphan-topic'))
+  })
+
   it('空の names 配列かつ en viewer でも null を返す', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     expect(resolveTopicName([], 'en')).toBeNull()
+  })
+})
+
+describe('invalidateLocalizedReads', () => {
+  it('queryClient.invalidateQueries を一度だけ呼ぶ', () => {
+    const invalidateQueries = vi.fn()
+    invalidateLocalizedReads({ invalidateQueries } as unknown as QueryClient)
+    expect(invalidateQueries).toHaveBeenCalledOnce()
+  })
+
+  it('predicate は設定 query を除外し、それ以外の受講生 read を invalidate する', () => {
+    const invalidateQueries = vi.fn()
+    invalidateLocalizedReads({ invalidateQueries } as unknown as QueryClient)
+
+    const arg = invalidateQueries.mock.calls[0][0] as {
+      predicate: (query: { queryKey: QueryKey }) => boolean
+    }
+    const predicate = arg.predicate
+
+    // 設定 query は setQueryData 済みのため除外（false）
+    expect(predicate({ queryKey: ['get', '/v1/users/me/settings'] })).toBe(false)
+
+    // 受講生向け read は invalidate 対象（true）
+    expect(predicate({ queryKey: ['get', '/v1/users/me/courses'] })).toBe(true)
+    expect(
+      predicate({
+        queryKey: ['get', '/v1/courses/llm-2026s/lectures/lecture-01/quiz/questions'],
+      })
+    ).toBe(true)
+    expect(predicate({ queryKey: ['get', '/v1/courses/llm-2026s/materials'] })).toBe(true)
   })
 })

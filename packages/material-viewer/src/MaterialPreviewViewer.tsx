@@ -11,8 +11,8 @@ export type MaterialPreviewViewerProps = {
    * ルート要素に与える Tailwind class（高さ指定用、例: `h-[60vh]`、`flex-1`）。
    * preview viewer は親レイアウトに依存しない高さを持つため、consumer が必ず指定する。
    *
-   * PDF の contain 計算 (`previewWidth = min(w, h×aspect)`) は ResizeObserver で
-   * 親サイズを測るため、最終的に高さ 0 になる class を渡すとビューアが描画されない。
+   * PDF のページ幅は ResizeObserver で親サイズを測って算出するため、最終的に高さ 0 になる
+   * class を渡すとビューアが描画されない。
    */
   className: string
   /** キャッシュ無効化用の改訂日時（ファイル差し替え時にキャッシュを破棄する） */

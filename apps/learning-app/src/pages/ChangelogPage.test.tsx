@@ -21,6 +21,7 @@ describe('ChangelogPage', () => {
     expect(screen.getAllByText('進行中')).toHaveLength(2)
     expect(screen.queryByText('教材や問題を選んだ言語で読めるようにする')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'リリース済み' })).not.toBeInTheDocument()
+    expect(screen.getByText('教材閲覧ページを改善しました')).toBeInTheDocument()
     expect(
       screen.getByText('スマートフォンのブラウザでも教材とチャットを使いやすくしました')
     ).toBeInTheDocument()
@@ -51,10 +52,11 @@ describe('ChangelogPage', () => {
     expect(screen.getAllByText('English support').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('Question recommendations')).toBeInTheDocument()
     expect(screen.getByText('Learning notes')).toBeInTheDocument()
-    expect(screen.getByText('Ask teachers')).toBeInTheDocument()
+    expect(screen.getByText('Ask instructors')).toBeInTheDocument()
     expect(screen.getByText('Understanding measurement')).toBeInTheDocument()
     expect(screen.getAllByText('In progress')).toHaveLength(2)
     expect(screen.queryByRole('heading', { name: 'Released' })).not.toBeInTheDocument()
+    expect(screen.getByText('The material viewing page has been improved')).toBeInTheDocument()
     expect(
       screen.getByText('Materials and chat are now easier to use in mobile browsers')
     ).toBeInTheDocument()

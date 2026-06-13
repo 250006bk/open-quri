@@ -1,13 +1,5 @@
 import { useState, useRef, useEffect, type ReactNode } from 'react'
-import {
-  ArrowUp,
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  History,
-  MessageCircle,
-  Plus,
-} from 'lucide-react'
+import { ArrowUp, ChevronRight, Download, History, MessageCircle, Plus } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -47,22 +39,16 @@ export type ChatMessageItem = {
 }
 
 export type MaterialScreenProps = {
-  /** ImmersiveLayout のタイトル（例: 「第3回: ... / attention_mechanism.pdf」） */
-  title?: ReactNode
   /** メインコンテンツ領域（PDF ビューア等） */
   children: ReactNode
   /** 閉じるボタン押下時のコールバック */
   onClose: () => void
 
-  // --- ページ送り ---
+  // --- ページ表示（read-only。縦スクロール化に伴いページ送りは廃止） ---
   /** 現在のページ番号（1始まり） */
   currentPage?: number
   /** 総ページ数 */
   totalPages?: number
-  /** 前のページへ */
-  onPrevPage?: () => void
-  /** 次のページへ */
-  onNextPage?: () => void
   /** ダウンロードボタン押下時のコールバック */
   onDownload?: () => void
   /** ヘッダーの追加アクション */
@@ -286,13 +272,10 @@ export function MaterialChatPanel({
  * Presentational component: props で受け取った状態を描画するだけ。
  */
 export function MaterialScreen({
-  title,
   children,
   onClose,
   currentPage,
   totalPages,
-  onPrevPage,
-  onNextPage,
   onDownload,
   headerActions,
   chatPanelOpen = false,
@@ -332,25 +315,9 @@ export function MaterialScreen({
     headerActions ??
     (currentPage != null && totalPages != null ? (
       <>
-        <button
-          onClick={onPrevPage}
-          disabled={currentPage <= 1}
-          className="p-2 text-secondary-foreground transition-colors hover:text-foreground tap-target disabled:opacity-30"
-          aria-label={t('material_page_prev')}
-        >
-          <ChevronLeft className="size-4" />
-        </button>
-        <span className="text-xs text-secondary-foreground">
+        <span className="text-xs tabular-nums text-secondary-foreground">
           {currentPage} / {totalPages}
         </span>
-        <button
-          onClick={onNextPage}
-          disabled={currentPage >= totalPages}
-          className="p-2 text-secondary-foreground transition-colors hover:text-foreground tap-target disabled:opacity-30"
-          aria-label={t('material_page_next')}
-        >
-          <ChevronRight className="size-4" />
-        </button>
         {onDownload && (
           <button
             onClick={onDownload}
@@ -387,7 +354,6 @@ export function MaterialScreen({
 
   return (
     <ImmersiveLayout
-      title={title}
       onClose={onClose}
       headerActions={pageActions}
       sidePanel={chatPanel}

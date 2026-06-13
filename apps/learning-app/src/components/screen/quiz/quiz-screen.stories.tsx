@@ -53,7 +53,7 @@ function InteractiveAnswerScreen({
   const answeredIndices = new Set(Array.from({ length: answeredCount }, (_, i) => i))
 
   return (
-    <ImmersiveLayout title="理解度チェック" onClose={() => alert('中断確認')}>
+    <ImmersiveLayout onClose={() => alert('中断確認')}>
       <div className="h-full" onClick={(e) => e.stopPropagation()}>
         <div className="h-full overflow-y-auto p-4">
           <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col justify-center">
@@ -411,7 +411,7 @@ export const ErrorLectureNotFound: Story = {
 export const AbortConfirmation: Story = {
   render: () => {
     return (
-      <ImmersiveLayout title="理解度チェック" onClose={() => {}}>
+      <ImmersiveLayout onClose={() => {}}>
         <div className="h-full" onClick={(e) => e.stopPropagation()}>
           <InteractiveAnswerScreen
             questionNumber={3}

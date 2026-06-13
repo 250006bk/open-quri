@@ -1,3 +1,5 @@
+import type { QueryClient } from '@tanstack/react-query'
+
 import { useLocaleStore, type Locale } from '@/stores/localeStore'
 
 export type { Locale } from '@/stores/localeStore'
@@ -14,11 +16,13 @@ export { isLocale } from '@/stores/localeStore'
  * 3. どちらも存在しない場合は null（呼び出し側は非表示にする）
  *
  * slug へのフォールバックは行わない。両 locale とも名称が存在しない場合は
- * ops コンソールに警告を出力する。
+ * ops コンソールに警告を出力する。`slug` を渡すと、どのトピックが欠落して
+ * いるかを警告に含めて特定しやすくする（診断用途。解決ロジックには影響しない）。
  */
 export function resolveTopicName(
   names: readonly { locale: string; name: string }[],
-  viewerLocale: Locale
+  viewerLocale: Locale,
+  slug?: string
 ): string | null {
   const viewerMatch = names.find((n) => n.locale === viewerLocale)
   if (viewerMatch) return viewerMatch.name
@@ -26,7 +30,9 @@ export function resolveTopicName(
   const otherMatch = names.find((n) => n.locale !== viewerLocale)
   if (otherMatch) return otherMatch.name
 
-  console.warn('[resolveTopicName] トピック名が全 locale で欠落しています')
+  console.warn(
+    `[resolveTopicName] トピック名が全 locale で欠落しています${slug ? ` (slug: ${slug})` : ''}`
+  )
   return null
 }
 
@@ -42,6 +48,26 @@ export function applyLocale(locale: Locale): void {
   if (typeof document !== 'undefined') {
     document.documentElement.lang = locale
   }
+}
+
+/**
+ * 言語切替コミット後、受講生向け read のキャッシュを破棄して再取得させる。
+ *
+ * 言語切替は楽観的に `applyLocale` を呼ぶが、サーバーの locale 解決は
+ * `user_settings.display_locale` が PATCH で更新されて初めて新 locale になる。
+ * そのため本関数は `applyLocale` ではなく PATCH 成功 (mutation.onSuccess) から
+ * 呼び、コミット後に初めて新 locale を返すサーバーへ refetch をかける。
+ *
+ * broad 方式: 設定 query (`/v1/users/me/settings`) 以外の全 query を invalidate
+ * する。設定 query は SettingsForm が `setQueryData` 済みのため除外する。新しい
+ * localized エンドポイントが増えても取りこぼさず、threads / material 詳細
+ * (snapshot・単一 title) も refetch されるが返却値は locale 不変のため無害。
+ */
+export function invalidateLocalizedReads(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({
+    predicate: (query) =>
+      !(query.queryKey[0] === 'get' && query.queryKey[1] === '/v1/users/me/settings'),
+  })
 }
 
 const LOCALE_TAG: Record<Locale, string> = {

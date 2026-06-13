@@ -52,7 +52,6 @@ const LEGACY_KEYS = new Set<string>([
   'error_load_description',
   'error_load_retry',
   'close_button',
-  'quiz_title',
 ])
 
 const SCHEMA_KEY = '$schema'

@@ -90,7 +90,11 @@ export default function QuizAnswerScreen({
           questionText={currentQuestion.question_text}
           topicName={
             currentQuestion.topics[0] != null
-              ? (resolveTopicName(currentQuestion.topics[0].names, locale) ?? undefined)
+              ? (resolveTopicName(
+                  currentQuestion.topics[0].names,
+                  locale,
+                  currentQuestion.topics[0].slug
+                ) ?? undefined)
               : undefined
           }
           selectedAnswers={selectedAnswers}

@@ -5,6 +5,7 @@ import { withThemeByClassName } from '@storybook/addon-themes'
 
 import '../src/index.css'
 import { applyLocale, isLocale } from '../src/lib/i18n'
+import { setCurrentLocale } from '../src/mocks/handlers/users'
 
 const preview: Preview = {
   globalTypes: {
@@ -35,8 +36,12 @@ const preview: Preview = {
       const locale = isLocale(raw) ? raw : 'ja'
       // `key={locale}` でサブツリーを強制再 render し、
       // `m.foo_bar()` を直接呼んでいる component が新しい locale で評価される。
+      // toolbar は applyLocale (Zustand + <html lang>) しか駆動しないため、
+      // MSW content handler が読む currentLocale も setCurrentLocale で一致駆動し、
+      // MSW 経由の title / 問題本文も toolbar 切替に追従させる（source (A)）。
       useEffect(() => {
         applyLocale(locale)
+        setCurrentLocale(locale)
       }, [locale])
       return (
         <div key={locale}>

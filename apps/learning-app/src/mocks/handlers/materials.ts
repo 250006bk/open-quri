@@ -1,60 +1,84 @@
 import { http, HttpResponse, delay, passthrough } from 'msw'
 
+import { resolveLocalized, type Localized } from './users'
+
+// コース・講義タイトルは ja/en を両持ちし、`resolveLocalized` (users.ts) で currentLocale に
+// 応じて解決する。実 backend は read 経路で `user_settings.display_locale` を解決し、副言語
+// 未登録時は主言語へフォールバックして単一 `title` で返す。MSW でもこの意味論を再現する。
+// （レスポンス shape は単一 `title` のまま。教材タイトル `def.title` は対象外。）
+
 // Mock data for openapi-fetch (courses/lectures list endpoints)
-const mockCourseList = [
+// - llm-2026s: ja 主言語・英訳ありコース（lecture-05 のみ英訳なし＝講義単位フォールバック）
+// - dl-2026s: ja 主言語・英訳なしコース（en 設定でも ja 値＝コース単位フォールバック）
+// - ml-intro: en 主言語・日本語訳なしコース（ja 設定でも en 値＝逆方向フォールバック）
+const mockCourseList: Array<{ slug: string; titles: Localized; start_date: string | null }> = [
   {
     slug: 'llm-2026s',
-    title: 'LLM講座 2026 Spring',
+    titles: { ja: 'LLM講座 2026 Spring', en: 'LLM Course 2026 Spring' },
     start_date: '2026-04-01',
   },
   {
     slug: 'dl-2026s',
-    title: '深層学習 応用講座 2026 Spring',
+    titles: { ja: '深層学習 応用講座 2026 Spring' },
     start_date: '2026-04-15',
   },
   {
     slug: 'ml-intro',
-    title: '機械学習入門 2026',
+    titles: { en: 'Intro to Machine Learning 2026' },
     start_date: null,
   },
 ]
 
 const mockLectures: Record<
   string,
-  Array<{ slug: string; title: string; scheduled_at: string | null }>
+  Array<{ slug: string; titles: Localized; scheduled_at: string | null }>
 > = {
   'llm-2026s': [
     {
       slug: 'lecture-01',
-      title: '第1回 大規模言語モデルの基礎',
+      titles: {
+        ja: '第1回 大規模言語モデルの基礎',
+        en: 'Lecture 1: Fundamentals of Large Language Models',
+      },
       scheduled_at: '2026-04-08T10:00:00+09:00',
     },
     {
       slug: 'lecture-02',
-      title: '第2回 Transformer アーキテクチャ',
+      titles: { ja: '第2回 Transformer アーキテクチャ', en: 'Lecture 2: Transformer Architecture' },
       scheduled_at: '2026-04-15T10:00:00+09:00',
     },
     {
       slug: 'lecture-03',
-      title: '第3回 ファインチューニングと RLHF',
+      titles: { ja: '第3回 ファインチューニングと RLHF', en: 'Lecture 3: Fine-tuning and RLHF' },
       scheduled_at: '2026-04-22T10:00:00+09:00',
     },
     {
       slug: 'lecture-04',
-      title: '第4回 プロンプトエンジニアリング',
+      titles: { ja: '第4回 プロンプトエンジニアリング', en: 'Lecture 4: Prompt Engineering' },
       scheduled_at: '2026-05-06T10:00:00+09:00',
     },
-    { slug: 'lecture-05', title: '第5回 RAG と応用', scheduled_at: null },
+    // 英訳なし講義: en 設定でも ja タイトルのままフォールバック表示される。
+    { slug: 'lecture-05', titles: { ja: '第5回 RAG と応用' }, scheduled_at: null },
   ],
   'dl-2026s': [
-    { slug: 'lecture-01', title: '第1回 CNN の復習', scheduled_at: '2026-04-15T13:00:00+09:00' },
+    {
+      slug: 'lecture-01',
+      titles: { ja: '第1回 CNN の復習' },
+      scheduled_at: '2026-04-15T13:00:00+09:00',
+    },
     {
       slug: 'lecture-02',
-      title: '第2回 GAN と生成モデル',
+      titles: { ja: '第2回 GAN と生成モデル' },
       scheduled_at: '2026-04-22T13:00:00+09:00',
     },
   ],
-  'ml-intro': [{ slug: 'lecture-01', title: '第1回 機械学習とは', scheduled_at: null }],
+  'ml-intro': [
+    {
+      slug: 'lecture-01',
+      titles: { en: 'Lecture 1: What is Machine Learning?' },
+      scheduled_at: null,
+    },
+  ],
 }
 
 // 講義ごとの教材定義（タイトルとメタ情報をリアルに）
@@ -150,7 +174,8 @@ function getSampleFileUrl(title: string): string {
 }
 
 function getMaterialsForLecture(courseSlug: string, lectureSlug: string, lectureTitle: string) {
-  const courseTitle = mockCourseList.find((c) => c.slug === courseSlug)?.title ?? null
+  const course = mockCourseList.find((c) => c.slug === courseSlug)
+  const courseTitle = course ? resolveLocalized(course.titles) : null
   const defs = lectureMaterials[lectureSlug] ?? defaultMaterials
   return defs.map((def, index) => ({
     id: `${courseSlug}-${lectureSlug}-${def.suffix}`,
@@ -203,7 +228,8 @@ const courseMaterials: Record<
 }
 
 function getCourseMaterials(courseSlug: string) {
-  const courseTitle = mockCourseList.find((c) => c.slug === courseSlug)?.title ?? null
+  const course = mockCourseList.find((c) => c.slug === courseSlug)
+  const courseTitle = course ? resolveLocalized(course.titles) : null
   const defs = courseMaterials[courseSlug] ?? []
   return defs.map((def, index) => ({
     id: `${courseSlug}-${def.suffix}`,
@@ -230,7 +256,9 @@ function getAllMaterials() {
   for (const [courseSlug, lectures] of Object.entries(mockLectures)) {
     materials.push(...(getCourseMaterials(courseSlug) as unknown as typeof materials))
     for (const lecture of lectures) {
-      materials.push(...getMaterialsForLecture(courseSlug, lecture.slug, lecture.title))
+      materials.push(
+        ...getMaterialsForLecture(courseSlug, lecture.slug, resolveLocalized(lecture.titles))
+      )
     }
   }
   return materials
@@ -246,11 +274,11 @@ export const materialsHandlers = [
     await delay(200)
     const courses = mockCourseList.map((c) => ({
       slug: c.slug,
-      title: c.title,
+      title: resolveLocalized(c.titles),
       start_date: c.start_date,
       lectures: (mockLectures[c.slug] ?? []).map((l) => ({
         slug: l.slug,
-        title: l.title,
+        title: resolveLocalized(l.titles),
         scheduled_at: l.scheduled_at,
       })),
     }))
@@ -298,7 +326,11 @@ export const materialsHandlers = [
       }
       const url = new URL(request.url)
       const visibleParam = url.searchParams.get('visible')
-      let materials = getMaterialsForLecture(courseSlug, lectureSlug, lecture.title)
+      let materials = getMaterialsForLecture(
+        courseSlug,
+        lectureSlug,
+        resolveLocalized(lecture.titles)
+      )
       if (visibleParam === 'true') {
         materials = materials.filter((m) => m.visible === true)
       } else if (visibleParam === 'false') {
@@ -320,7 +352,7 @@ export const materialsHandlers = [
     }
     return HttpResponse.json({
       slug: lecture.slug,
-      title: lecture.title,
+      title: resolveLocalized(lecture.titles),
       scheduled_at: lecture.scheduled_at,
       topics: [],
       is_quiz_available: lecture.scheduled_at != null,
@@ -333,7 +365,13 @@ export const materialsHandlers = [
     await delay(200)
 
     const lectures = mockLectures[courseSlug] ?? []
-    return HttpResponse.json(lectures)
+    return HttpResponse.json(
+      lectures.map((l) => ({
+        slug: l.slug,
+        title: resolveLocalized(l.titles),
+        scheduled_at: l.scheduled_at,
+      }))
+    )
   }),
 
   // Course detail (OpenAPI-compliant CourseDetail)
@@ -343,7 +381,11 @@ export const materialsHandlers = [
 
     const course = mockCourseList.find((c) => c.slug === courseSlug)
     if (course) {
-      return HttpResponse.json(course)
+      return HttpResponse.json({
+        slug: course.slug,
+        title: resolveLocalized(course.titles),
+        start_date: course.start_date,
+      })
     }
 
     return HttpResponse.json({ detail: 'Course not found' }, { status: 404 })

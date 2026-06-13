@@ -11,6 +11,8 @@ import {
   ChevronRight,
   ChevronDown,
   CircleUser,
+  CircleCheck,
+  Clock,
   Settings,
   Sun,
   Moon,
@@ -44,6 +46,16 @@ export type SidebarChat = {
   title: string
 }
 
+export type SidebarInstructorQuestion = {
+  id: string
+  /** 講師に送った質問文（一覧ではプレビュー表示） */
+  question: string
+  /** open=回答待ち / answered=回答済み */
+  status: 'open' | 'answered'
+  /** 回答済みだがまだ詳細を見ていない（新着回答）。未読ドットを出す。 */
+  unread?: boolean
+}
+
 export type SidebarUser = {
   email: string
 }
@@ -67,6 +79,10 @@ interface AppLayoutProps {
   recentChats?: SidebarChat[]
   /** 現在選択中のチャットID */
   activeChatId?: string
+  /** 講師への質問の一覧。スレッド横断で表示する。 */
+  instructorQuestions?: SidebarInstructorQuestion[]
+  /** 現在詳細を開いている講師への質問のID */
+  activeInstructorQuestionId?: string
   /** ロードマップ・更新履歴ページを表示中か */
   activeChangelog?: boolean
   /** 未読のアップデート通知があるか */
@@ -87,6 +103,8 @@ interface AppLayoutProps {
   onCourseClick?: (slug: string) => void
   onLectureClick?: (courseSlug: string, lectureSlug: string) => void
   onChatClick?: (id: string) => void
+  /** 講師への質問の項目クリック（詳細パネルを開く） */
+  onInstructorQuestionClick?: (id: string) => void
   onSettings?: () => void
   onToggleTheme?: () => void
   onLogout?: () => void
@@ -176,16 +194,59 @@ function CourseTree({
   )
 }
 
+function InstructorQuestionListItem({
+  instructorQuestion,
+  active,
+  onClick,
+}: {
+  instructorQuestion: SidebarInstructorQuestion
+  active: boolean
+  onClick?: (id: string) => void
+}) {
+  const answered = instructorQuestion.status === 'answered'
+  const StatusIcon = answered ? CircleCheck : Clock
+  return (
+    <button
+      onClick={() => onClick?.(instructorQuestion.id)}
+      className={cn(
+        'flex items-center gap-1.5 rounded-lg px-3 py-2 text-left text-sm transition-colors',
+        active ? 'bg-muted font-medium text-foreground' : 'hover:bg-muted',
+        !active &&
+          (instructorQuestion.unread ? 'font-medium text-foreground' : 'text-secondary-foreground')
+      )}
+    >
+      <StatusIcon
+        className={cn('size-3.5 shrink-0', answered ? 'text-primary' : 'text-muted-foreground')}
+        aria-label={
+          answered
+            ? t('chat_instructor_question_panel_answered')
+            : t('chat_instructor_question_panel_waiting')
+        }
+      />
+      <span className="truncate">{instructorQuestion.question}</span>
+      {instructorQuestion.unread && (
+        <span
+          aria-label={t('nav_instructor_question_unread')}
+          className="ml-auto size-2 shrink-0 rounded-full bg-unread"
+        />
+      )}
+    </button>
+  )
+}
+
 function SidebarNav({
   courses = [],
   activeCourseSlug,
   activeLectureSlug,
   recentChats = [],
   activeChatId,
+  instructorQuestions = [],
+  activeInstructorQuestionId,
   onNewChat,
   onCourseClick,
   onLectureClick,
   onChatClick,
+  onInstructorQuestionClick,
 }: Pick<
   AppLayoutProps,
   | 'courses'
@@ -193,10 +254,13 @@ function SidebarNav({
   | 'activeLectureSlug'
   | 'recentChats'
   | 'activeChatId'
+  | 'instructorQuestions'
+  | 'activeInstructorQuestionId'
   | 'onNewChat'
   | 'onCourseClick'
   | 'onLectureClick'
   | 'onChatClick'
+  | 'onInstructorQuestionClick'
 >) {
   return (
     <div className="flex flex-col gap-0.5">
@@ -220,6 +284,20 @@ function SidebarNav({
               activeLectureSlug={activeLectureSlug}
               onCourseClick={onCourseClick}
               onLectureClick={onLectureClick}
+            />
+          ))}
+        </SidebarSection>
+      )}
+
+      {/* 講師への質問（スレッド横断の一覧） */}
+      {instructorQuestions.length > 0 && (
+        <SidebarSection label={t('nav_instructor_questions')}>
+          {instructorQuestions.map((instructorQuestion) => (
+            <InstructorQuestionListItem
+              key={instructorQuestion.id}
+              instructorQuestion={instructorQuestion}
+              active={instructorQuestion.id === activeInstructorQuestionId}
+              onClick={onInstructorQuestionClick}
             />
           ))}
         </SidebarSection>
@@ -338,11 +416,14 @@ function SidebarPanel({
     | 'activeLectureSlug'
     | 'recentChats'
     | 'activeChatId'
+    | 'instructorQuestions'
+    | 'activeInstructorQuestionId'
     | 'renderHomeLink'
     | 'onNewChat'
     | 'onCourseClick'
     | 'onLectureClick'
     | 'onChatClick'
+    | 'onInstructorQuestionClick'
   >
   footerProps: Pick<
     AppLayoutProps,
@@ -412,6 +493,8 @@ export function AppLayout({
   activeLectureSlug,
   recentChats,
   activeChatId,
+  instructorQuestions,
+  activeInstructorQuestionId,
   activeChangelog,
   hasUnreadChangelogNotification,
   user,
@@ -422,6 +505,7 @@ export function AppLayout({
   onCourseClick,
   onLectureClick,
   onChatClick,
+  onInstructorQuestionClick,
   onSettings,
   onToggleTheme,
   onLogout,
@@ -432,11 +516,14 @@ export function AppLayout({
     activeLectureSlug,
     recentChats,
     activeChatId,
+    instructorQuestions,
+    activeInstructorQuestionId,
     renderHomeLink,
     onNewChat,
     onCourseClick,
     onLectureClick,
     onChatClick,
+    onInstructorQuestionClick,
   }
   const footerProps = {
     user,
