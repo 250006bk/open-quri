@@ -16,6 +16,7 @@ TopicListItem:
   type: object
   required:
     - slug
+    - names
   properties:
     slug:
       type: string
