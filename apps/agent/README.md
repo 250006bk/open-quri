@@ -1,8 +1,7 @@
 # Quri Agent
 
 単体で動く Quri の RAG agent です。教材の事前索引（`index.sqlite`）に対する
-ローカル検索（キーワード + ベクトル）と、learning-app に接続できる API サーバ
-（後続 PR で追加予定）で構成します。
+ローカル検索（キーワード + ベクトル）を提供します。
 
 - 検索エンジン本体: [`packages/chat-core`](../../packages/chat-core)（`quri-chat-core`）
 - 検索の実装: sqlite による `Retriever` 実装（このアプリの `src/infrastructure/retrieval/`）
@@ -22,8 +21,8 @@ uv sync --all-extras
 ## 教材索引（index.sqlite）の作り方
 
 教材ディレクトリを用意し、`manifest.json` で構成を記述します。
-対応形式は当面テキスト教材（`.txt` / `.md`）のみです
-（PDF / ipynb の索引化は VLM OCR に依存するため Phase 3 で対応予定）。
+対応形式はテキスト教材（`.txt` / `.md`）のみです
+（PDF / ipynb の索引化は VLM OCR に依存するため未対応）。
 
 ```
 data/materials/
