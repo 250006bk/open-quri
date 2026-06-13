@@ -6,7 +6,7 @@
 （`RetrievalToolFactory`）に変換する。
 
 ツールがモデルへ返す文字列の形式・空結果/エラー時のメッセージは、
-本家 quri の検索ツール（keyword_search / vector_search）と同一に保つ。
+matsuolab/quri の検索ツール（keyword_search / vector_search）と同一に保つ。
 """
 
 import logging
@@ -37,7 +37,7 @@ class Retriever(Protocol):
 
     実装は sqlite / Postgres / 外部検索エンジン等、任意のバックエンドでよい。
     scope ヒット 0 件のとき scope なしで再検索してはならない
-    （認可境界を越えた漏洩を防ぐ。本家 quri #784 のポリシー）。
+    （認可境界を越えた漏洩を防ぐためのポリシー）。
     """
 
     async def search(

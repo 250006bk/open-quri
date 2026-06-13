@@ -57,7 +57,7 @@ data/materials/
 
 - `file` は教材ディレクトリからの相対パス
 - `visible: false` の教材は検索（LLM への文脈提供）には使われますが、
-  受講者への出典表示には出ません（本家 quri と同じ可視性セマンティクス）
+  受講者への出典表示には出ません（matsuolab/quri と同じ可視性セマンティクス）
 
 索引の生成（埋め込み生成に OpenAI 鍵が必要です。`text-embedding-3-large` を使用）:
 
@@ -89,13 +89,13 @@ uv run ruff check --fix . && uv run ruff format .
 src/infrastructure/
   index_db.py                  # index.sqlite のスキーマ・接続
   index_builder.py             # manifest + テキスト教材 → 索引生成
-  chunking.py                  # チャンク分割（本家 pipeline のコピー、150/20 トークン）
+  chunking.py                  # チャンク分割（matsuolab/quri の pipeline のコピー、150/20 トークン）
   embeddings.py                # Embedder Protocol と OpenAI 実装
   retrieval/sqlite_retriever.py  # keyword / vector の Retriever 実装
 scripts/build_index.py         # 索引ビルド CLI
 ```
 
-検索の挙動は本家 quri の検索ツールに合わせています:
+検索の挙動は matsuolab/quri の検索ツールに合わせています:
 
 - keyword: トークン OR マッチ + ヒット数降順（ILIKE 互換の LIKE 検索）
 - vector: コサイン類似度の総当たり、チャンク一致をブロック全文に展開（Small-to-Big）

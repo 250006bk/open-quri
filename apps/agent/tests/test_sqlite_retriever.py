@@ -94,7 +94,7 @@ class TestSqliteKeywordRetriever:
         self, index_conn: sqlite3.Connection
     ) -> None:
         # 検索層では visible フィルタを行わない（出典表示の境界はエンジン側）。
-        # 本家 infra/CLAUDE.md "Chat RAG: visible Semantics" 参照。
+        # matsuolab/quri の infra/CLAUDE.md "Chat RAG: visible Semantics" 参照。
         retriever = SqliteKeywordRetriever(index_conn)
 
         results = await retriever.search("シークレットキーワード")

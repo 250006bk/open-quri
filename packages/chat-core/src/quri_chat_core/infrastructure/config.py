@@ -1,8 +1,8 @@
 """OpenAI 接続設定
 
-本家 quri の `infra/config.py` から OpenAI credential 部分のみを簡略採用したもの。
+matsuolab/quri の `infra/config.py` から OpenAI credential 部分のみを簡略採用したもの。
 open-quri では direct OpenAI のみをサポートする（Azure OpenAI 分岐は持ち込まない。
-本家取り込み時に必要になれば Phase 4 で再検討する）。
+matsuolab/quri 取り込み時に必要になれば Phase 4 で再検討する）。
 """
 
 from dataclasses import dataclass

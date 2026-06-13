@@ -1,14 +1,14 @@
 """index.sqlite に対するローカル検索（Retriever 実装）
 
-本家 quri の検索ツールの挙動仕様を sqlite で再現する:
+matsuolab/quri の検索ツールの挙動仕様を sqlite で再現する:
 
 - keyword 検索: `PostgresKeywordSearchTool` の ILIKE 検索を LIKE で再現。
   トークン OR マッチ + ヒット数降順、score は 1.0 固定。
 - vector 検索: `S3VectorsMaterialSearchTool` を総当たりコサイン類似度で再現。
   チャンク一致をブロック全文に展開する（Small-to-Big）。
 - visible フィルタは検索層では行わない（出典表示の境界はエンジン側。
-  本家 infra/CLAUDE.md "Chat RAG: visible Semantics" 参照）。
-- scope ヒット 0 件でも scope なしで再検索しない（本家 #784 のポリシー）。
+  matsuolab/quri の infra/CLAUDE.md "Chat RAG: visible Semantics" 参照）。
+- scope ヒット 0 件でも scope なしで再検索しない（認可境界を越えた漏洩を防ぐポリシー）。
 """
 
 import asyncio
@@ -29,7 +29,7 @@ _MAX_WORDS = 8
 
 
 def _tokenize(query: str) -> list[str]:
-    """クエリ文字列をトークンに分解する（本家 keyword_search_tool と同一）。
+    """クエリ文字列をトークンに分解する（matsuolab/quri の keyword_search_tool と同一）。
 
     ダブルクォートで囲まれた部分はフレーズとして保持する。
     不正なクォートの場合は素朴な空白分割にフォールバックする。
@@ -112,7 +112,7 @@ def _row_to_block(
 
 
 class SqliteKeywordRetriever:
-    """LIKE による教材キーワード検索（本家 PostgresKeywordSearchTool 互換）"""
+    """LIKE による教材キーワード検索（matsuolab/quri の PostgresKeywordSearchTool 互換）"""
 
     def __init__(self, conn: sqlite3.Connection, *, top_k: int = 5):
         self._conn = conn
@@ -178,7 +178,7 @@ class SqliteKeywordRetriever:
 class SqliteVectorRetriever:
     """総当たりコサイン類似度による教材ベクトル検索
 
-    （本家 S3VectorsMaterialSearchTool 互換、Small-to-Big 込み）
+    （matsuolab/quri の S3VectorsMaterialSearchTool 互換、Small-to-Big 込み）
     """
 
     def __init__(self, conn: sqlite3.Connection, embedder: Embedder, *, top_k: int = 5):
@@ -218,8 +218,8 @@ class SqliteVectorRetriever:
             INNER JOIN materials m ON m.id = b.material_id
             WHERE 1 = 1
         """
-        # scope ヒット 0 件で scope-less に再検索すると認可境界を越えた漏洩を起こすため
-        # (本家 #784)、ここでは fallback せず空結果のままにする。
+        # scope ヒット 0 件で scope-less に再検索すると認可境界を越えた漏洩を起こすため、
+        # ここでは fallback せず空結果のままにする。
         if course_slug:
             sql += " AND m.course_slug = ?"
             params.append(course_slug)
