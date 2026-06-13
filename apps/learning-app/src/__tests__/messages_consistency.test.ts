@@ -35,6 +35,7 @@ const ALLOWED_PREFIXES = [
   'language_',
   'date_',
   'auth_',
+  'recommended_',
 ] as const
 
 /**

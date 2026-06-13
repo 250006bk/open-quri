@@ -143,6 +143,13 @@ class QuizSummaryResponse(BaseModel):
     ]
 
 
+class RecommendedTopic(BaseModel):
+    slug: Annotated[
+        str, Field(description="トピックのslug", examples=["linear-algebra"])
+    ]
+    names: Annotated[list[TopicName], Field(min_length=1)]
+
+
 class ErrorResponse(BaseModel):
     detail: Annotated[str, Field(description="エラーメッセージ")]
     error_code: Annotated[

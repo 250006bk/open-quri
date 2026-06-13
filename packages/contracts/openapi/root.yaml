@@ -204,6 +204,59 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       x-authz-gate: exists(course[member])
       x-authz-filter: course[member]
+  /v1/users/me/recommended-topics:
+    get:
+      operationId: getMyRecommendedTopics
+      summary: 推薦トピック一覧を取得する
+      description: |
+        学習者が次に取り組むべき学習の起点を提示するため、quiz 履歴で苦手だったトピックと、
+        それに関連するトピックを重要度順に推薦する。
+        quiz 履歴が無い・苦手だったトピックが無い場合は、所属コース内の全体的な重要度順にフォールバックする。
+        `course_slug` 指定時はそのコース、`lecture_slug` も指定時はその講義回に紐づくトピックへ
+        スコープを絞り込む。両方未指定なら呼び出し元の所属コース全体にスコープする。
+        `lecture_slug` は `course_slug` との併用が必須で、単独指定は 400。
+        コース未所属・所属コースにトピックがない・関連グラフが空・指定スコープが所属外の場合は
+        空配列を返す（403 にしない）。
+      tags:
+        - users
+      security:
+        - bearerAuth: []
+      x-authz-gate: none
+      x-authz-filter: course[member]
+      parameters:
+        - name: course_slug
+          in: query
+          required: false
+          schema:
+            type: string
+          description: 指定するとそのコースに紐づくトピックだけにスコープを絞り込む
+        - name: lecture_slug
+          in: query
+          required: false
+          schema:
+            type: string
+          description: 指定するとその講義回に紐づくトピックだけにスコープを絞り込む。`course_slug` との併用が必須
+      responses:
+        '200':
+          description: 推薦トピック一覧（ランク順）。未所属・フォールバック時も空配列で返す。
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RecommendedTopic'
+        '400':
+          description: '`lecture_slug` が `course_slug` 無しで指定された'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 認証エラー
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v1/courses/{course_slug}:
     get:
       operationId: getCourse
@@ -1086,6 +1139,8 @@ components:
       $ref: schemas/quiz.yaml#/QuizSessionListItem
     QuizSummaryResponse:
       $ref: schemas/quiz.yaml#/QuizSummaryResponse
+    RecommendedTopic:
+      $ref: schemas/topics.yaml#/RecommendedTopic
     ErrorResponse:
       $ref: schemas/common.yaml#/ErrorResponse
     ChatRequest:

@@ -4,18 +4,26 @@ import { HomeScreen } from '@/components/screen/home/home-screen'
 import type { CourseSchedule } from '@/components/screen/home/home-screen'
 import { useApi } from '@/lib/api-context'
 import { useChatStream } from '@/features/chat'
+import { useRecommendedQuestions } from '@/features/recommendations'
 import { t } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
 
 export default function HomePage() {
-  const promptSuggestions = [
-    t('home_suggest_summarize'),
-    t('home_suggest_explain_terms'),
-    t('home_suggest_check_understanding'),
-  ]
   const navigate = useNavigate()
   const $api = useApi()
   const { sendMessage } = useChatStream()
+  const { questions: recommendedQuestions } = useRecommendedQuestions()
+
+  // 苦手トピックの推薦質問があればプロンプトサジェストに使い、
+  // 無ければ（未ログイン直後・推薦が空など）汎用の例にフォールバックする
+  const promptSuggestions =
+    recommendedQuestions.length > 0
+      ? recommendedQuestions
+      : [
+          t('home_suggest_summarize'),
+          t('home_suggest_explain_terms'),
+          t('home_suggest_check_understanding'),
+        ]
 
   // AppShell が既にフェッチ済みなので TanStack Query のキャッシュから取得（追加リクエストなし）
   const { data: coursesData } = $api.useSuspenseQuery('get', '/v1/users/me/courses')

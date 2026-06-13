@@ -98,6 +98,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/users/me/recommended-topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 推薦トピック一覧を取得する
+         * @description 学習者が次に取り組むべき学習の起点を提示するため、quiz 履歴で苦手だったトピックと、
+         *     それに関連するトピックを重要度順に推薦する。
+         *     quiz 履歴が無い・苦手だったトピックが無い場合は、所属コース内の全体的な重要度順にフォールバックする。
+         *     `course_slug` 指定時はそのコース、`lecture_slug` も指定時はその講義回に紐づくトピックへ
+         *     スコープを絞り込む。両方未指定なら呼び出し元の所属コース全体にスコープする。
+         *     `lecture_slug` は `course_slug` との併用が必須で、単独指定は 400。
+         *     コース未所属・所属コースにトピックがない・関連グラフが空・指定スコープが所属外の場合は
+         *     空配列を返す（403 にしない）。
+         */
+        get: operations["getMyRecommendedTopics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/courses/{course_slug}": {
         parameters: {
             query?: never;
@@ -711,6 +738,14 @@ export interface components {
             /** @description 最高点セッションのトピック別正答集計（未受験時は空配列） */
             topic_scores: components["schemas"]["TopicScore"][];
         };
+        RecommendedTopic: {
+            /**
+             * @description トピックのslug
+             * @example linear-algebra
+             */
+            slug: string;
+            names: components["schemas"]["TopicName"][];
+        };
         ErrorResponse: {
             /** @description エラーメッセージ */
             detail: string;
@@ -1293,6 +1328,49 @@ export interface operations {
             };
             /** @description Omnicampus API 一時利用不可 */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getMyRecommendedTopics: {
+        parameters: {
+            query?: {
+                /** @description 指定するとそのコースに紐づくトピックだけにスコープを絞り込む */
+                course_slug?: string;
+                /** @description 指定するとその講義回に紐づくトピックだけにスコープを絞り込む。`course_slug` との併用が必須 */
+                lecture_slug?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 推薦トピック一覧（ランク順）。未所属・フォールバック時も空配列で返す。 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecommendedTopic"][];
+                };
+            };
+            /** @description `lecture_slug` が `course_slug` 無しで指定された */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 認証エラー */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -243,5 +243,7 @@
   "auth_ensure_user_failed_description": "通信状況をご確認のうえ、再試行してください。",
   "auth_env_missing": "必須環境変数が未設定です: {names}",
   "auth_msw_user_name": "MSW モード",
-  "auth_local_user_name": "ローカルモード"
+  "auth_local_user_name": "ローカルモード",
+
+  "recommended_topic_question_template": "{topic}とはなんですか？"
 }

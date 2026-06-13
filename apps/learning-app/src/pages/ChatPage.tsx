@@ -9,6 +9,7 @@ import { ContentPreviewDialog } from '@/components/screen/_shared/content-previe
 import type { ChatMessage as StoreChatMessage } from '@/features/chat'
 import { useChatStream, useChatStore, mapServerTraceSteps } from '@/features/chat'
 import { MaterialPreview } from '@/features/course'
+import { RecommendedQuestionsCard } from '@/features/recommendations'
 import { toContextItem } from '@/features/context'
 import type { ScopeRef } from '@/features/context'
 import { useApi, useClient } from '@/lib/api-context'
@@ -417,6 +418,13 @@ export default function ChatPage() {
           thread?.streamingPhase != null || (thread?.toolSteps?.length ?? 0) > 0
             ? { phase: thread!.streamingPhase, toolSteps: thread!.toolSteps }
             : null
+        }
+        inputPrefix={
+          <RecommendedQuestionsCard
+            onSelectQuestion={setInputValue}
+            courseSlug={activeScopeCourseSlug}
+            lectureSlug={activeScopeLectureSlug}
+          />
         }
       />
 

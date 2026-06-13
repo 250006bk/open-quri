@@ -27,3 +27,18 @@ TopicListItem:
       minItems: 1
       items:
         $ref: '#/TopicName'
+RecommendedTopic:
+  type: object
+  required:
+    - slug
+    - names
+  properties:
+    slug:
+      type: string
+      description: トピックのslug
+      example: linear-algebra
+    names:
+      type: array
+      minItems: 1
+      items:
+        $ref: '#/TopicName'
