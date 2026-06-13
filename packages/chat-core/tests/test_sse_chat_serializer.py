@@ -1,0 +1,208 @@
+"""serialize_chat_stream のユニットテスト
+
+ChatEvent ストリーム → SSE 契約イベント列の変換を検証する。
+正常系のイベント順序・citation 展開・エンジン例外時のエラー補完・
+ThreadConfirmed 欠落時の安全策をカバーする。
+"""
+
+import json
+from collections.abc import AsyncIterator
+from uuid import uuid4
+
+from quri_chat_core.application.chat_stream_event import (
+    ChatEvent,
+    StreamCompleted,
+    TextDeltaEvent,
+    ThreadConfirmed,
+)
+from quri_chat_core.domain.value_objects.message_id import MessageId
+from quri_chat_core.domain.value_objects.sequence_id import SequenceId
+from quri_chat_core.domain.value_objects.source_document import SourceDocument
+from quri_chat_core.domain.value_objects.thread_id import ThreadId
+from quri_chat_core.presentation.sse_chat_serializer import serialize_chat_stream
+
+_MESSAGE_ID = "11111111-1111-1111-1111-111111111111"
+_TEXT_PART_ID = "22222222-2222-2222-2222-222222222222"
+_REQUEST_TOKEN = "33333333-3333-3333-3333-333333333333"
+
+
+async def _aiter(events: list[ChatEvent]) -> AsyncIterator[ChatEvent]:
+    for event in events:
+        yield event
+
+
+async def _raising_aiter(events: list[ChatEvent], error: Exception) -> AsyncIterator[ChatEvent]:
+    for event in events:
+        yield event
+    raise error
+
+
+def _parse(chunks: list[str]) -> list[dict]:
+    """`data: {json}\\n\\n` 列をパースする（[DONE] は除外）"""
+    parsed: list[dict] = []
+    for chunk in chunks:
+        payload = chunk.removeprefix("data: ").strip()
+        if payload == "[DONE]":
+            continue
+        parsed.append(json.loads(payload))
+    return parsed
+
+
+async def _collect(events_iter: AsyncIterator[ChatEvent]) -> list[str]:
+    return [
+        chunk
+        async for chunk in serialize_chat_stream(
+            events_iter,
+            message_id=_MESSAGE_ID,
+            text_part_id=_TEXT_PART_ID,
+            request_token=_REQUEST_TOKEN,
+        )
+    ]
+
+
+def _completed(citations: tuple[SourceDocument, ...] = ()) -> StreamCompleted:
+    return StreamCompleted(
+        message_id=MessageId(value=uuid4()),
+        sequence_id=SequenceId(value=uuid4()),
+        citations=citations,
+    )
+
+
+class TestNormalSequence:
+    async def test_start_から_DONE_まで契約どおりの順序で返る(self) -> None:
+        thread_id = ThreadId(value=uuid4())
+        chunks = await _collect(
+            _aiter(
+                [
+                    ThreadConfirmed(thread_id=thread_id),
+                    TextDeltaEvent(content="こんにちは"),
+                    _completed(),
+                ]
+            )
+        )
+
+        events = _parse(chunks)
+        assert [e["type"] for e in events] == [
+            "start",
+            "data-thread",
+            "start-step",
+            "text-start",
+            "text-delta",
+            "text-end",
+            "finish-step",
+            "finish",
+        ]
+        assert chunks[-1] == "data: [DONE]\n\n"
+
+    async def test_start_に_messageId_が載る(self) -> None:
+        chunks = await _collect(
+            _aiter([ThreadConfirmed(thread_id=ThreadId(value=uuid4())), _completed()])
+        )
+        start = next(e for e in _parse(chunks) if e["type"] == "start")
+        assert start["messageId"] == _MESSAGE_ID
+
+    async def test_data_thread_に_threadId_と_requestToken_が載る(self) -> None:
+        thread_id = ThreadId(value=uuid4())
+        chunks = await _collect(_aiter([ThreadConfirmed(thread_id=thread_id), _completed()]))
+        dt = next(e for e in _parse(chunks) if e["type"] == "data-thread")
+        assert dt["data"]["threadId"] == str(thread_id.value)
+        assert dt["data"]["requestToken"] == _REQUEST_TOKEN
+
+    async def test_finish_の_reason_は_stop(self) -> None:
+        chunks = await _collect(
+            _aiter([ThreadConfirmed(thread_id=ThreadId(value=uuid4())), _completed()])
+        )
+        finish = next(e for e in _parse(chunks) if e["type"] == "finish")
+        assert finish["reason"] == "stop"
+
+    async def test_citation_が_source_document_イベントへ展開される(self) -> None:
+        material_id = uuid4()
+        citation = SourceDocument(
+            source_type="material",
+            media_type="text/markdown",
+            title="教材タイトル",
+            excerpt="抜粋",
+            material_id=material_id,
+            page_number=3,
+        )
+        chunks = await _collect(
+            _aiter(
+                [
+                    ThreadConfirmed(thread_id=ThreadId(value=uuid4())),
+                    TextDeltaEvent(content="回答"),
+                    _completed(citations=(citation,)),
+                ]
+            )
+        )
+        src = next(e for e in _parse(chunks) if e["type"] == "source-document")
+        assert src["title"] == "教材タイトル"
+        assert src["materialId"] == str(material_id)
+        assert src["pageNumber"] == 3
+
+    async def test_text_delta_が無くても_text_start_end_を補完する(self) -> None:
+        """citation のみ（delta 無し）でも text-start/text-end は出力される"""
+        chunks = await _collect(
+            _aiter([ThreadConfirmed(thread_id=ThreadId(value=uuid4())), _completed()])
+        )
+        types = [e["type"] for e in _parse(chunks)]
+        assert "text-start" in types
+        assert "text-end" in types
+
+
+class TestErrorSequence:
+    async def test_エンジン例外時はエラーイベント列で閉じる(self) -> None:
+        chunks = await _collect(
+            _raising_aiter(
+                [
+                    ThreadConfirmed(thread_id=ThreadId(value=uuid4())),
+                    TextDeltaEvent(content="途中まで"),
+                ],
+                RuntimeError("boom"),
+            )
+        )
+        events = _parse(chunks)
+        assert [e["type"] for e in events] == [
+            "start",
+            "data-thread",
+            "start-step",
+            "text-start",
+            "text-delta",
+            "text-end",
+            "finish-step",
+            "error",
+            "finish",
+        ]
+        error = next(e for e in events if e["type"] == "error")
+        assert error["errorCode"] == "internal_error"
+        finish = next(e for e in events if e["type"] == "finish")
+        assert finish["reason"] == "error"
+        assert chunks[-1] == "data: [DONE]\n\n"
+
+    async def test_start前の例外でも契約を補完して閉じる(self) -> None:
+        """ThreadConfirmed 到達前に例外が起きても start 以降を補完する"""
+        chunks = await _collect(_raising_aiter([], RuntimeError("early boom")))
+        types = [e["type"] for e in _parse(chunks)]
+        assert types == [
+            "start",
+            "start-step",
+            "text-start",
+            "text-end",
+            "finish-step",
+            "error",
+            "finish",
+        ]
+
+
+class TestSafetyFallback:
+    async def test_ThreadConfirmed_が来なくても契約を補完して閉じる(self) -> None:
+        chunks = await _collect(_aiter([]))
+        types = [e["type"] for e in _parse(chunks)]
+        assert types == [
+            "start",
+            "start-step",
+            "text-start",
+            "text-end",
+            "finish-step",
+            "finish",
+        ]
+        assert chunks[-1] == "data: [DONE]\n\n"

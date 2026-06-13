@@ -5,7 +5,6 @@ import logging
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
 from uuid import uuid4
 
 from quri_chat_core.application.chat_engine import ChatEngine
@@ -16,6 +15,17 @@ from quri_chat_core.application.chat_engine_event import (
     ToolCallStarted,
     ToolInputAvailable,
     ToolOutputAvailable,
+)
+from quri_chat_core.application.chat_stream_event import (
+    ChatEvent,
+    ReasoningEndEvent,
+    ReasoningStartEvent,
+    StreamCompleted,
+    TextDeltaEvent,
+    ThreadConfirmed,
+    ToolInputAvailableEvent,
+    ToolInputStartEvent,
+    ToolOutputAvailableEvent,
 )
 from quri_chat_core.domain.entities.message import Message
 from quri_chat_core.domain.entities.thread import Thread
@@ -31,7 +41,6 @@ from quri_chat_core.domain.value_objects.message_id import MessageId
 from quri_chat_core.domain.value_objects.message_role import MessageRole
 from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
 from quri_chat_core.domain.value_objects.scope import Scope
-from quri_chat_core.domain.value_objects.sequence_id import SequenceId
 from quri_chat_core.domain.value_objects.source_document import SourceDocument
 from quri_chat_core.domain.value_objects.thread_id import ThreadId
 from quri_chat_core.domain.value_objects.user_id import UserId
@@ -50,80 +59,6 @@ class ChatInput:
     message: str
     resolved_scope: ResolvedScope | None = None
     references: tuple[ContextReference, ...] = ()
-
-
-@dataclass(frozen=True)
-class ThreadConfirmed:
-    """スレッド確定イベント"""
-
-    thread_id: ThreadId
-
-
-@dataclass(frozen=True)
-class TextDeltaEvent:
-    """テキスト差分イベント"""
-
-    content: str
-
-
-@dataclass(frozen=True)
-class ReasoningStartEvent:
-    """推論開始イベント"""
-
-    id: str
-
-
-@dataclass(frozen=True)
-class ReasoningEndEvent:
-    """推論終了イベント"""
-
-    id: str
-
-
-@dataclass(frozen=True)
-class ToolInputStartEvent:
-    """ツール呼び出し開始イベント"""
-
-    tool_call_id: str
-    tool_name: str
-
-
-@dataclass(frozen=True)
-class ToolInputAvailableEvent:
-    """ツール入力確定イベント"""
-
-    tool_call_id: str
-    tool_name: str
-    input: dict[str, Any]
-
-
-@dataclass(frozen=True)
-class ToolOutputAvailableEvent:
-    """ツール実行完了イベント"""
-
-    tool_call_id: str
-    output: dict[str, Any]
-
-
-@dataclass(frozen=True)
-class StreamCompleted:
-    """ストリーム完了イベント"""
-
-    message_id: MessageId
-    sequence_id: SequenceId
-    citations: tuple[SourceDocument, ...]
-
-
-type ChatEvent = (
-    ThreadConfirmed
-    | TextDeltaEvent
-    | ReasoningStartEvent
-    | ReasoningEndEvent
-    | ToolInputStartEvent
-    | ToolInputAvailableEvent
-    | ToolOutputAvailableEvent
-    | StreamCompleted
-)
 
 
 class ChatUseCase:

@@ -7,10 +7,12 @@ dependencies = [
     "openai>=2.0.0",
     "pydantic>=2.12.5",
     "pydantic-ai>=1.0.0",
+    "quri-contracts",
     "quri-primitives",
 ]
 
 [tool.uv.sources]
+quri-contracts = { path = "../contracts", editable = true }
 quri-primitives = { path = "../primitives", editable = true }
 
 [project.optional-dependencies]

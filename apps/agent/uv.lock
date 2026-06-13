@@ -2239,6 +2239,7 @@ dependencies = [
     { name = "openai" },
     { name = "pydantic" },
     { name = "pydantic-ai" },
+    { name = "quri-contracts" },
     { name = "quri-primitives" },
 ]
 
@@ -2249,6 +2250,7 @@ requires-dist = [
     { name = "pydantic-ai", specifier = ">=1.0.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.0.2" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=1.4.0" },
+    { name = "quri-contracts", editable = "../../packages/contracts" },
     { name = "quri-primitives", editable = "../../packages/primitives" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.15" },
 ]
