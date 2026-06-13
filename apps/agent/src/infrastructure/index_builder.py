@@ -1,10 +1,10 @@
 """教材索引（index.sqlite）のビルド処理
 
 manifest.json で記述された教材ディレクトリから index.sqlite を生成する。
-当面の対象はテキスト教材（.txt / .md）のみ。PDF / ipynb の索引化は
-VLM OCR に依存するため Phase 3（indexer CLI）で扱う。
+対象はテキスト教材（.txt / .md）のみ。PDF / ipynb の索引化は
+VLM OCR に依存するため未対応。
 
-ブロック化は本家 pipeline の TextProcessor（句点分割 + トークングルーピング、
+ブロック化は matsuolab/quri の pipeline の TextProcessor（句点分割 + トークングルーピング、
 chunk_size=512 / o200k_base）、チャンク化は chunk_text（max_tokens=150 /
 overlap=20 / cl100k_base）の仕様に合わせている。
 
@@ -107,7 +107,7 @@ def load_manifest(materials_dir: Path) -> list[MaterialSpec]:
             raise ManifestError(
                 f"対応していない教材形式です: {spec.file_name} "
                 f"（対応形式: {', '.join(sorted(_TEXT_SUFFIXES))}。"
-                "PDF / ipynb の索引化は Phase 3 で対応予定）"
+                "PDF / ipynb の索引化は未対応）"
             )
     return specs
 
@@ -115,7 +115,7 @@ def load_manifest(materials_dir: Path) -> list[MaterialSpec]:
 def split_text_into_blocks(text: str) -> list[str]:
     """テキストを検索ブロックに分割する
 
-    本家 pipeline TextProcessor の仕様: 句点（。）で文を分割し、
+    matsuolab/quri の pipeline TextProcessor の仕様: 句点（。）で文を分割し、
     トークン数（o200k_base、512）でグルーピングする。
     """
     enc = tiktoken.get_encoding(_BLOCK_ENCODING)

@@ -129,7 +129,7 @@ type ChatEvent = (
 class ChatUseCase:
     """LLM チャットストリーミングユースケース（認可チェック・宿題検出なし）
 
-    本家 quri の ChatUseCase からの簡略移植。
+    matsuolab/quri の ChatUseCase からの簡略移植。
     削除したもの: user_sub 認可、homework_detector、course membership enforcement。
     TODO: マルチユーザー対応復帰時に認可チェーンを再実装する。
     """

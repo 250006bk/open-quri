@@ -1,6 +1,6 @@
 """quri-chat-core - Quri の chat サブドメイン公開コア
 
-本家 quri の chat engine（LLM オーケストレーション、ストリーミング、
+matsuolab/quri の chat engine（LLM オーケストレーション、ストリーミング、
 ツール呼び出し、出典収集）のコピーと、検索を差し替えるための公開境界
 （`Retriever`）を提供する。
 

@@ -1,6 +1,6 @@
 """チャットストリーミング API ルート（SSE）
 
-本家 quri の presentation/streaming/chat.py から認可チェック・course membership を除いた移植。
+matsuolab/quri の presentation/streaming/chat.py から認可チェック・course membership を除いた移植。
 """
 
 import logging

@@ -48,7 +48,7 @@ def validate_settings(settings: AgentSettings) -> None:
         raise RuntimeError(
             "ANSWER_AGENT_MODEL_NAME が設定されていません。\n"
             ".env ファイルに以下を設定してください:\n"
-            "  ANSWER_AGENT_MODEL_NAME=<model-name>  # 例: gpt-5.4（本家 quri の MVP 推奨値）"
+            "  ANSWER_AGENT_MODEL_NAME=<model-name>  # 例: gpt-5.4（matsuolab/quri の MVP 推奨値）"
         )
 
 
@@ -95,7 +95,7 @@ def create_app(
         model = create_openai_model(policy, creds)
         openai_client = build_async_openai_client(creds)
         embedder = OpenAIEmbedder(client=openai_client)
-        # ツール名・説明は本家の検索ツール（keyword_search_tool / material_search_tool）と同一にする
+        # ツール名・説明は matsuolab/quri の検索ツール（keyword_search_tool / material_search_tool）と同一にする
         keyword_factory = build_retrieval_tool_factory(
             SqliteKeywordRetriever(_index_conn),
             tool_name="keyword_search",

@@ -1,6 +1,6 @@
 """クエリ・索引用の埋め込み生成
 
-本家 quri の `infra/s3_vectors/helpers.py` の embed_text と同じモデル・呼び出しを
+matsuolab/quri の `infra/s3_vectors/helpers.py` の embed_text と同じモデル・呼び出しを
 ローカル用に切り出したもの。クエリ埋め込みは利用者自身の OpenAI 鍵で生成する。
 """
 

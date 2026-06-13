@@ -160,7 +160,7 @@ def _json_to_references(s: str | None) -> tuple[ContextReference, ...]:
 
 
 # ──────────────────────────────────────────────────────
-# Trace JSON helpers (本家 infra/repositories/thread_repository.py と同形式)
+# Trace JSON helpers (matsuolab/quri の infra/repositories/thread_repository.py と同形式)
 # ──────────────────────────────────────────────────────
 
 

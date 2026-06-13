@@ -248,7 +248,6 @@ export interface paths {
          *     10. `[DONE]`: ストリーム終了シグナル（JSONではない）
          *
          *     scope 指定時のみ course[member]、thread_id 指定時のみ thread[owner] を適用。
-         *     #437 でパス分割によりフィルタを宣言的に分離予定。
          */
         post: operations["streamChat"];
         delete?: never;

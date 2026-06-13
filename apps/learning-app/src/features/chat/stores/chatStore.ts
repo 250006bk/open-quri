@@ -14,8 +14,8 @@ export interface Citation {
 /**
  * ツール呼び出しの状態。
  * `'error'` ステータスは現実装では到達しない（search_materials は内部で全例外を
- * 捕捉してフォールバック文字列を返すため `'completed'` に遷移する）。
- * AC との完全準拠は #593 で扱う想定で、その時点で `'error'` を再導入する。
+ * 捕捉してフォールバック文字列を返すため `'completed'` に遷移する）。そのため
+ * 到達しうる 2 状態のみを型として定義する。
  */
 export type ToolStepStatus = 'running' | 'completed'
 

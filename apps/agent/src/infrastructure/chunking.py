@@ -1,8 +1,7 @@
 """固定長トークン分割ユーティリティ
 
-本家 quri の apps/pipeline/src/utils/chunk_text.py のコピー
-（チャンク分割仕様 max_tokens=150 / overlap=20 を本家の索引と揃えるため）。
-元は chatbot-rag の chunk_config.py から移植。
+matsuolab/quri の apps/pipeline/src/utils/chunk_text.py のコピー
+（チャンク分割仕様 max_tokens=150 / overlap=20 を matsuolab/quri の索引と揃えるため）。
 文境界優先のスライディングチャンクで、embedding モデルに適した
 サイズ（max_tokens=150）に分割する。
 """
