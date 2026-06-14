@@ -27,7 +27,7 @@ from quri_chat_core.domain.value_objects.message_id import MessageId
 from quri_chat_core.domain.value_objects.scope import CourseScope, LectureScope
 from quri_chat_core.domain.value_objects.scope import Scope as DomainScope
 from quri_chat_core.domain.value_objects.thread_id import ThreadId
-from quri_chat_core.presentation.sse_chat_serializer import serialize_chat_stream
+from quri_chat_presentation_adapters.sse_chat_serializer import serialize_chat_stream
 from starlette.responses import StreamingResponse
 
 from src.application.chat import ChatInput

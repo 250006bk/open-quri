@@ -2202,6 +2202,7 @@ dependencies = [
     { name = "openai" },
     { name = "pydantic-settings" },
     { name = "quri-chat-core" },
+    { name = "quri-chat-presentation-adapters" },
     { name = "quri-contracts" },
     { name = "tiktoken" },
     { name = "uvicorn", extra = ["standard"] },
@@ -2224,6 +2225,7 @@ requires-dist = [
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.0.2" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=1.4.0" },
     { name = "quri-chat-core", editable = "../../packages/chat-core" },
+    { name = "quri-chat-presentation-adapters", editable = "../../packages/chat-presentation-adapters" },
     { name = "quri-contracts", editable = "../../packages/contracts" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.15" },
     { name = "tiktoken", specifier = ">=0.5.0" },
@@ -2239,7 +2241,6 @@ dependencies = [
     { name = "openai" },
     { name = "pydantic" },
     { name = "pydantic-ai" },
-    { name = "quri-contracts" },
     { name = "quri-primitives" },
 ]
 
@@ -2250,8 +2251,30 @@ requires-dist = [
     { name = "pydantic-ai", specifier = ">=1.0.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.0.2" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=1.4.0" },
-    { name = "quri-contracts", editable = "../../packages/contracts" },
     { name = "quri-primitives", editable = "../../packages/primitives" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.15" },
+]
+provides-extras = ["dev"]
+
+[[package]]
+name = "quri-chat-presentation-adapters"
+version = "0.1.0"
+source = { editable = "../../packages/chat-presentation-adapters" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "pydantic-ai" },
+    { name = "quri-chat-core" },
+    { name = "quri-contracts" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "pydantic", specifier = ">=2.12.5" },
+    { name = "pydantic-ai", specifier = ">=1.0.0" },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.0.2" },
+    { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=1.4.0" },
+    { name = "quri-chat-core", editable = "../../packages/chat-core" },
+    { name = "quri-contracts", editable = "../../packages/contracts" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.15" },
 ]
 provides-extras = ["dev"]

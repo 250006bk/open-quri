@@ -3,8 +3,8 @@
 ChatUseCase が yield する ChatEvent ストリームを、受講者向け契約（py_models）の
 ChatStream* イベントへマッピングし、`data: {json}\\n\\n` 形式の SSE 文字列として整形する。
 
-infra 非依存の純粋なアダプタ。auth・storage・ルート配線は各アプリの
-プレゼンテーション層に残し、エンジンイベント→SSE 契約の変換のみをここに集約する
+outbound presentation adapter。auth・storage・ルート配線は各アプリの
+プレゼンテーション層に残し、ドメイン／イベント → SSE 公開契約の変換のみをここに集約する
 （learning-app に接続する複数サーバ間でのドリフトを防ぐため）。
 
 イベント順序（契約）:
@@ -38,7 +38,6 @@ from py_models import (
 )
 from pydantic import BaseModel
 from pydantic_ai.exceptions import ModelHTTPError
-
 from quri_chat_core.application.chat_stream_event import (
     ChatEvent,
     ReasoningEndEvent,

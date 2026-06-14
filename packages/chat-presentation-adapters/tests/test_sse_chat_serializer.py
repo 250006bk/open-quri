@@ -19,7 +19,8 @@ from quri_chat_core.domain.value_objects.message_id import MessageId
 from quri_chat_core.domain.value_objects.sequence_id import SequenceId
 from quri_chat_core.domain.value_objects.source_document import SourceDocument
 from quri_chat_core.domain.value_objects.thread_id import ThreadId
-from quri_chat_core.presentation.sse_chat_serializer import serialize_chat_stream
+
+from quri_chat_presentation_adapters.sse_chat_serializer import serialize_chat_stream
 
 _MESSAGE_ID = "11111111-1111-1111-1111-111111111111"
 _TEXT_PART_ID = "22222222-2222-2222-2222-222222222222"

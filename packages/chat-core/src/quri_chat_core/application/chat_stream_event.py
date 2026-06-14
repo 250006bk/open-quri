@@ -4,8 +4,8 @@ ChatUseCase が yield する、プレゼンテーション（SSE）へのマッ�
 ChatEngineEvent（エンジン層の生イベント）を use-case が解釈し、スレッド確定
 （ThreadConfirmed）や完了（StreamCompleted）を加えた UI 向けの粒度に再構成したもの。
 
-契約（py_models）には依存しない。SSE 契約へのマッピングは
-quri_chat_core.presentation.sse_chat_serializer が担う。
+契約（py_models）には依存しない。SSE 契約へのマッピングは別パッケージの
+quri_chat_presentation_adapters.sse_chat_serializer が担う（core を契約非依存に保つため）。
 """
 
 from dataclasses import dataclass
