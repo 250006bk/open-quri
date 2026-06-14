@@ -1,53 +1,30 @@
 """ChatUseCase - LLM チャットストリーミングユースケース"""
 
-import dataclasses
-import logging
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import uuid4
 
 from quri_chat_core.application.chat_engine import ChatEngine
-from quri_chat_core.application.chat_engine_event import (
-    ReasoningCompleted,
-    ReasoningStarted,
-    TextDelta,
-    ToolCallStarted,
-    ToolInputAvailable,
-    ToolOutputAvailable,
-)
 from quri_chat_core.application.chat_stream_event import (
     ChatEvent,
-    ReasoningEndEvent,
-    ReasoningStartEvent,
     StreamCompleted,
-    TextDeltaEvent,
     ThreadConfirmed,
-    ToolInputAvailableEvent,
-    ToolInputStartEvent,
-    ToolOutputAvailableEvent,
 )
+from quri_chat_core.application.chat_stream_reducer import ChatStreamReducer
 from quri_chat_core.domain.entities.message import Message
 from quri_chat_core.domain.entities.thread import Thread
 from quri_chat_core.domain.errors import ThreadNotFoundError
 from quri_chat_core.domain.thread_repository import ThreadRepository
-from quri_chat_core.domain.trace.trace import Trace
-from quri_chat_core.domain.trace.trace_id import TraceId
-from quri_chat_core.domain.trace.trace_step import ThoughtStep, ToolCallStep
-from quri_chat_core.domain.trace.trace_step import TraceStep as DomainTraceStep
-from quri_chat_core.domain.trace.trace_step_id import TraceStepId
 from quri_chat_core.domain.value_objects.context_reference import ContextReference
 from quri_chat_core.domain.value_objects.message_id import MessageId
 from quri_chat_core.domain.value_objects.message_role import MessageRole
 from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
 from quri_chat_core.domain.value_objects.scope import Scope
-from quri_chat_core.domain.value_objects.source_document import SourceDocument
 from quri_chat_core.domain.value_objects.thread_id import ThreadId
 from quri_chat_core.domain.value_objects.user_id import UserId
 
 from src.application.catalog import ScopeResolver
-
-logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -124,72 +101,16 @@ class ChatUseCase:
         # 2. ThreadConfirmed イベントを先行配信
         yield ThreadConfirmed(thread_id=thread.id)
 
-        # 3. LLM ストリーミング応答をリアルタイム配信
-        full_response = ""
-        collected_citations: list[SourceDocument] = []
-        trace_steps: list[DomainTraceStep] = []
-        tool_step_index: dict[str, int] = {}
-
-        async for event in self._engine.stream_response(
-            input_data.message, history, resolved_scope=input_data.resolved_scope
+        # 3. LLM ストリーミング応答を ChatEvent へ再構成しつつ集約（chat-core の共有 reducer）
+        reducer = ChatStreamReducer()
+        async for event in reducer.reduce(
+            self._engine.stream_response(
+                input_data.message, history, resolved_scope=input_data.resolved_scope
+            )
         ):
-            match event:
-                case TextDelta(content=delta):
-                    full_response += delta
-                    yield TextDeltaEvent(content=delta)
-                case SourceDocument() as src_doc:
-                    collected_citations.append(src_doc)
-                case ReasoningStarted(id=reasoning_id):
-                    yield ReasoningStartEvent(id=reasoning_id)
-                case ReasoningCompleted(id=reasoning_id, content=content):
-                    if content:
-                        trace_steps.append(
-                            ThoughtStep(id=TraceStepId(value=uuid4()), content=content)
-                        )
-                    yield ReasoningEndEvent(id=reasoning_id)
-                case ToolCallStarted(tool_call_id=tc_id, tool_name=name):
-                    tool_step_index[tc_id] = len(trace_steps)
-                    trace_steps.append(
-                        ToolCallStep(
-                            id=TraceStepId(value=uuid4()),
-                            tool_call_id=tc_id,
-                            tool_name=name,
-                            input={},
-                            output={},
-                        )
-                    )
-                    yield ToolInputStartEvent(tool_call_id=tc_id, tool_name=name)
-                case ToolInputAvailable(tool_call_id=tc_id, tool_name=name, input=inp):
-                    idx = tool_step_index.get(tc_id)
-                    if idx is not None:
-                        existing = trace_steps[idx]
-                        if isinstance(existing, ToolCallStep):
-                            trace_steps[idx] = dataclasses.replace(existing, input=inp)
-                    yield ToolInputAvailableEvent(tool_call_id=tc_id, tool_name=name, input=inp)
-                case ToolOutputAvailable(tool_call_id=tc_id, output=out):
-                    idx = tool_step_index.get(tc_id)
-                    if idx is not None:
-                        existing = trace_steps[idx]
-                        if isinstance(existing, ToolCallStep):
-                            trace_steps[idx] = dataclasses.replace(existing, output=out)
-                    else:
-                        logger.warning(
-                            "ToolOutputAvailable received without prior ToolCallStarted: "
-                            "tool_call_id=%s",
-                            tc_id,
-                        )
-                        trace_steps.append(
-                            ToolCallStep(
-                                id=TraceStepId(value=uuid4()),
-                                tool_call_id=tc_id,
-                                tool_name="unknown",
-                                input={},
-                                output=out,
-                            )
-                        )
-                    yield ToolOutputAvailableEvent(tool_call_id=tc_id, output=out)
+            yield event
 
-        # 4. ストリーミング完了後に DB 永続化
+        # 4. ストリーミング完了後に DB 永続化（app 固有のトランザクション）
         now = datetime.now(UTC)
         # SQLite は gen_random_uuid 非対応のため全メッセージ事前採番
         user_message = Message(
@@ -202,22 +123,21 @@ class ChatUseCase:
         assistant_message = Message(
             id=assistant_message_id,
             role=MessageRole.ASSISTANT,
-            content=full_response,
+            content=reducer.full_response,
             sent_at=now,
-            citations=tuple(collected_citations),
+            citations=reducer.citations,
         )
-        trace = Trace(id=TraceId(value=uuid4()), steps=tuple(trace_steps)) if trace_steps else None
         sequence = await self._repository.add_sequence_with_messages(
             thread_external_id=thread.id,
             messages=(user_message, assistant_message),
-            trace=trace,
+            trace=reducer.build_trace(),
         )
 
         # 5. 完了イベント
         yield StreamCompleted(
             message_id=sequence.messages[1].id,
             sequence_id=sequence.id,
-            citations=tuple(collected_citations),
+            citations=reducer.citations,
         )
 
     def _generate_title(self, message: str, max_length: int = 50) -> str:

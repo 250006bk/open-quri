@@ -1,0 +1,135 @@
+"""ChatStreamReducer のユニットテスト
+
+ChatEngineEvent → ChatEvent の再構成と、永続化アーティファクト
+（full_response / citations / Trace）の集約を検証する。
+"""
+
+from collections.abc import AsyncIterator
+from uuid import uuid4
+
+from quri_chat_core.application.chat_engine_event import (
+    ChatEngineEvent,
+    ReasoningCompleted,
+    ReasoningStarted,
+    TextDelta,
+    ToolCallStarted,
+    ToolInputAvailable,
+    ToolOutputAvailable,
+)
+from quri_chat_core.application.chat_stream_event import (
+    ReasoningEndEvent,
+    ReasoningStartEvent,
+    TextDeltaEvent,
+    ToolInputAvailableEvent,
+    ToolInputStartEvent,
+    ToolOutputAvailableEvent,
+)
+from quri_chat_core.application.chat_stream_reducer import ChatStreamReducer
+from quri_chat_core.domain.trace.trace_step import ThoughtStep, ToolCallStep
+from quri_chat_core.domain.value_objects.source_document import SourceDocument
+
+
+async def _aiter(events: list[ChatEngineEvent]) -> AsyncIterator[ChatEngineEvent]:
+    for event in events:
+        yield event
+
+
+async def _run(events: list[ChatEngineEvent]) -> tuple[ChatStreamReducer, list]:
+    reducer = ChatStreamReducer()
+    emitted = [event async for event in reducer.reduce(_aiter(events))]
+    return reducer, emitted
+
+
+class TestEventReconstruction:
+    async def test_text_delta_が_TextDeltaEvent_へ変換され応答に集約される(self) -> None:
+        reducer, emitted = await _run(
+            [TextDelta(content="こん"), TextDelta(content="にちは")]
+        )
+        assert emitted == [TextDeltaEvent(content="こん"), TextDeltaEvent(content="にちは")]
+        assert reducer.full_response == "こんにちは"
+
+    async def test_citation_は_yield_されず集約のみされる(self) -> None:
+        material_id = uuid4()
+        citation = SourceDocument(
+            source_type="material",
+            media_type="text/markdown",
+            title="教材",
+            excerpt="抜粋",
+            material_id=material_id,
+        )
+        reducer, emitted = await _run([TextDelta(content="a"), citation])
+        # citation は ChatEvent として出力されない
+        assert emitted == [TextDeltaEvent(content="a")]
+        assert reducer.citations == (citation,)
+
+    async def test_reasoning_は_start_end_を_yield_し_content_を_ThoughtStep_に集約(self) -> None:
+        reducer, emitted = await _run(
+            [
+                ReasoningStarted(id="r1"),
+                ReasoningCompleted(id="r1", content="考えた内容"),
+            ]
+        )
+        assert emitted == [ReasoningStartEvent(id="r1"), ReasoningEndEvent(id="r1")]
+        trace = reducer.build_trace()
+        assert trace is not None
+        assert len(trace.steps) == 1
+        step = trace.steps[0]
+        assert isinstance(step, ThoughtStep)
+        assert step.content == "考えた内容"
+
+    async def test_content_が空の_reasoning_は_ThoughtStep_を作らない(self) -> None:
+        reducer, emitted = await _run(
+            [ReasoningStarted(id="r1"), ReasoningCompleted(id="r1", content="")]
+        )
+        assert emitted == [ReasoningStartEvent(id="r1"), ReasoningEndEvent(id="r1")]
+        assert reducer.build_trace() is None
+
+    async def test_tool_呼び出しが_ToolCallStep_に集約され_input_output_が反映される(self) -> None:
+        reducer, emitted = await _run(
+            [
+                ToolCallStarted(tool_call_id="tc1", tool_name="keyword_search"),
+                ToolInputAvailable(
+                    tool_call_id="tc1", tool_name="keyword_search", input={"q": "rag"}
+                ),
+                ToolOutputAvailable(tool_call_id="tc1", output={"hits": 3}),
+            ]
+        )
+        assert emitted == [
+            ToolInputStartEvent(tool_call_id="tc1", tool_name="keyword_search"),
+            ToolInputAvailableEvent(
+                tool_call_id="tc1", tool_name="keyword_search", input={"q": "rag"}
+            ),
+            ToolOutputAvailableEvent(tool_call_id="tc1", output={"hits": 3}),
+        ]
+        trace = reducer.build_trace()
+        assert trace is not None
+        assert len(trace.steps) == 1
+        step = trace.steps[0]
+        assert isinstance(step, ToolCallStep)
+        assert step.tool_name == "keyword_search"
+        assert step.input == {"q": "rag"}
+        assert step.output == {"hits": 3}
+
+
+class TestToolOutputFallback:
+    async def test_先行_ToolCallStarted_なしの_output_は_unknown_step_を補完する(self) -> None:
+        reducer, emitted = await _run(
+            [ToolOutputAvailable(tool_call_id="orphan", output={"x": 1})]
+        )
+        assert emitted == [ToolOutputAvailableEvent(tool_call_id="orphan", output={"x": 1})]
+        trace = reducer.build_trace()
+        assert trace is not None
+        step = trace.steps[0]
+        assert isinstance(step, ToolCallStep)
+        assert step.tool_name == "unknown"
+        assert step.tool_call_id == "orphan"
+        assert step.output == {"x": 1}
+
+
+class TestEmptyStream:
+    async def test_空ストリームでは何も集約されない(self) -> None:
+        reducer, emitted = await _run([])
+        assert emitted == []
+        assert reducer.full_response == ""
+        assert reducer.citations == ()
+        assert reducer.build_trace() is None
