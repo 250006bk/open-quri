@@ -6,7 +6,15 @@
   "description": "RAG 検索で参照されたドキュメントの引用元。引用1件ごとに個別イベントとして送信される。",
   "type": "object",
   "additionalProperties": false,
-  "required": ["type", "sourceType", "mediaType", "title", "excerpt", "materialId"],
+  "required": [
+    "type",
+    "sourceType",
+    "mediaType",
+    "title",
+    "excerpt",
+    "materialId",
+    "documentType"
+  ],
   "properties": {
     "type": { "const": "source-document" },
     "sourceType": {
@@ -31,6 +39,16 @@
       "type": "string",
       "format": "uuid",
       "description": "引用元の教材ID（sourceType: material 時に付与。教材ページへのリンク生成用）"
+    },
+    "documentType": {
+      "type": "string",
+      "enum": ["file", "link"],
+      "description": "ドキュメント種別: file（アップロードファイル）/ link（外部 URL）"
+    },
+    "externalUrl": {
+      "type": "string",
+      "format": "uri",
+      "description": "LinkDocument の外部 URL。documentType=link かつ source_uri が HTTP(S) のときのみ非 null。"
     },
     "pageNumber": {
       "type": "integer",

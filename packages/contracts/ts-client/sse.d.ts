@@ -197,6 +197,14 @@ export interface ChatStreamSourceDocument {
    */
   materialId: string;
   /**
+   * ドキュメント種別: file（アップロードファイル）/ link（外部 URL）
+   */
+  documentType: "file" | "link";
+  /**
+   * LinkDocument の外部 URL。documentType=link かつ source_uri が HTTP(S) のときのみ非 null。
+   */
+  externalUrl?: string;
+  /**
    * 引用元のページ番号
    */
   pageNumber?: number;

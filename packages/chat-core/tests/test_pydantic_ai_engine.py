@@ -294,6 +294,36 @@ class TestStreamResponseWithToolFactories:
         )
         assert last_delta_idx < first_src_idx
 
+    async def test_document_type_inferred_from_source_uri(self) -> None:
+        """source_uri が HTTP(S) の block は document_type=link、それ以外は file になる（#683）"""
+        link_block = _make_block(
+            block_id=UUID("22222222-2222-2222-2222-222222222222"),
+            source_uri="https://www.notion.so/page-id",
+        )
+        file_block = _make_block(
+            block_id=UUID("33333333-3333-3333-3333-333333333333"),
+            source_uri="s3://bucket/materials/lecture-01.pdf",
+        )
+        tool_factories = _make_tool_factories([link_block, file_block], ["keyword_search"])
+        engine = _make_engine(
+            tool_factories=tool_factories,
+            call_tools=["keyword_search"],
+        )
+
+        source_docs = [
+            e
+            async for e in engine.stream_response("質問", (), resolved_scope=None)
+            if isinstance(e, SourceDocument)
+        ]
+
+        by_uri = {d.source_uri: d for d in source_docs}
+        link_doc = by_uri["https://www.notion.so/page-id"]
+        file_doc = by_uri["s3://bucket/materials/lecture-01.pdf"]
+        assert link_doc.document_type == "link"
+        assert link_doc.external_url() == "https://www.notion.so/page-id"
+        assert file_doc.document_type == "file"
+        assert file_doc.external_url() is None
+
     async def test_duplicate_blocks_deduplicated_in_source_documents(self) -> None:
         """同一 block_id は SourceDocument で重複排除される"""
         block_id = UUID("22222222-2222-2222-2222-222222222222")

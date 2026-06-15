@@ -27,6 +27,8 @@ interface StoredMessage {
     title: string
     excerpt: string
     material_id: string
+    document_type: 'file' | 'link'
+    external_url?: string | null
     page_number?: number
   }>
   sent_at: string
@@ -153,6 +155,8 @@ export const chatHandlers = [
         title: c.title,
         excerpt: c.excerpt,
         material_id: c.materialId,
+        document_type: c.documentType,
+        ...(c.externalUrl !== undefined && { external_url: c.externalUrl }),
         ...(c.pageNumber != null && { page_number: c.pageNumber }),
       })),
       sent_at: new Date().toISOString(),
@@ -208,7 +212,9 @@ export const chatHandlers = [
               title: c.title,
               excerpt: c.excerpt,
               materialId: c.materialId,
+              documentType: c.documentType,
               ...(c.pageNumber != null && { pageNumber: c.pageNumber }),
+              ...(c.externalUrl != null && { externalUrl: c.externalUrl }),
             })
           }
         }

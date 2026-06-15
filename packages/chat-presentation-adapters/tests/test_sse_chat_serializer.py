@@ -140,6 +140,74 @@ class TestNormalSequence:
         assert src["materialId"] == str(material_id)
         assert src["pageNumber"] == 3
 
+    async def test_file_citation_は_documentType_file_externalUrl_なし(self) -> None:
+        """FileDocument の citation は documentType=file・externalUrl=null になる（#683）"""
+        citation = SourceDocument(
+            source_type="material",
+            media_type="application/pdf",
+            title="ファイル教材",
+            excerpt="抜粋",
+            material_id=uuid4(),
+            document_type="file",
+            source_uri="s3://bucket/materials/lecture-01.pdf",
+        )
+        chunks = await _collect(
+            _aiter(
+                [
+                    ThreadConfirmed(thread_id=ThreadId(value=uuid4())),
+                    _completed(citations=(citation,)),
+                ]
+            )
+        )
+        src = next(e for e in _parse(chunks) if e["type"] == "source-document")
+        assert src["documentType"] == "file"
+        assert src.get("externalUrl") is None
+
+    async def test_link_citation_は_documentType_link_externalUrl_あり(self) -> None:
+        """HTTP(S) LinkDocument の citation は documentType=link・externalUrl 入りで送信される（#683）"""
+        citation = SourceDocument(
+            source_type="material",
+            media_type="text/html",
+            title="Notion ページ",
+            excerpt="抜粋",
+            material_id=uuid4(),
+            document_type="link",
+            source_uri="https://www.notion.so/page-id",
+        )
+        chunks = await _collect(
+            _aiter(
+                [
+                    ThreadConfirmed(thread_id=ThreadId(value=uuid4())),
+                    _completed(citations=(citation,)),
+                ]
+            )
+        )
+        src = next(e for e in _parse(chunks) if e["type"] == "source-document")
+        assert src["documentType"] == "link"
+        assert src["externalUrl"] == "https://www.notion.so/page-id"
+
+    async def test_非_HTTP_S_の_link_citation_は防御ガードで除外される(self) -> None:
+        """document_type=link を主張するが非 HTTP(S) の不整合 citation は送信しない（#683 防御ガード）"""
+        citation = SourceDocument(
+            source_type="material",
+            media_type="application/octet-stream",
+            title="不整合な link",
+            excerpt="抜粋",
+            material_id=uuid4(),
+            document_type="link",
+            source_uri="s3://bucket/not-a-link.pdf",
+        )
+        chunks = await _collect(
+            _aiter(
+                [
+                    ThreadConfirmed(thread_id=ThreadId(value=uuid4())),
+                    _completed(citations=(citation,)),
+                ]
+            )
+        )
+        types = [e["type"] for e in _parse(chunks)]
+        assert "source-document" not in types
+
     async def test_text_delta_が無くても_text_start_end_を補完する(self) -> None:
         """citation のみ（delta 無し）でも text-start/text-end は出力される"""
         chunks = await _collect(

@@ -21,8 +21,8 @@ from py_models import (
     ToolCallTraceStep,
     TraceStep,
 )
-from py_models.generated.models import SourceType
-from pydantic import BaseModel
+from py_models.generated.models import CitationDocumentType, SourceType
+from pydantic import AnyUrl, BaseModel
 from quri_chat_core.domain.errors import ThreadNotFoundError
 from quri_chat_core.domain.trace.trace_step import ThoughtStep as DomainThoughtStep
 from quri_chat_core.domain.trace.trace_step import ToolCallStep as DomainToolCallStep
@@ -155,6 +155,8 @@ async def get_thread(thread_id: UUID, repo: ThreadRepoDep) -> ThreadDetail:
                             title=c.title,
                             excerpt=c.excerpt,
                             material_id=c.material_id,
+                            document_type=CitationDocumentType(c.document_type),
+                            external_url=AnyUrl(url) if (url := c.external_url()) else None,
                             page_number=c.page_number,
                         )
                         for c in message.citations

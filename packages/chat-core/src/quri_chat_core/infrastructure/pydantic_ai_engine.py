@@ -42,7 +42,11 @@ from quri_chat_core.domain.entities.message import Message
 from quri_chat_core.domain.retrieval import RetrievedBlock
 from quri_chat_core.domain.value_objects.message_role import MessageRole
 from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
-from quri_chat_core.domain.value_objects.source_document import SourceDocument
+from quri_chat_core.domain.value_objects.source_document import (
+    DocumentTypeLiteral,
+    SourceDocument,
+    is_external_link_uri,
+)
 from quri_chat_core.infrastructure.agent_factory import DEFAULT_USAGE_LIMITS
 from quri_chat_core.infrastructure.agent_run_state import AgentRunState, RetrievalToolFactory
 
@@ -105,6 +109,15 @@ def _build_source_documents(
         if bid in seen:
             continue
         seen.add(bid)
+        # NOTE: RetrievedBlock はドキュメント種別を持たないため、source_uri が HTTP(S) スキーマか
+        # 否かで LinkDocument / FileDocument を推定する。FileDocument の source_uri は s3:// なので
+        # 実運用では衝突しない。
+        # 限界: HTTP(S) 以外のスキームを持つ LinkDocument はここで "file" と推定され、stream 中は
+        # FileDocument として表示される。AC4（非 HTTP(S) LinkDocument の除外）を materials に基づいて
+        # 権威的に適用するのは履歴取得 (GET /v1/threads/{id}) 側で、stream 経路はこの推定に依存する。
+        document_type: DocumentTypeLiteral = (
+            "link" if is_external_link_uri(block.source_uri) else "file"
+        )
         docs.append(
             SourceDocument(
                 source_type="material",
@@ -112,6 +125,8 @@ def _build_source_documents(
                 title=block.title,
                 excerpt=block.content,
                 material_id=block.material_id,
+                document_type=document_type,
+                source_uri=block.source_uri,
                 page_number=block.page_number,
             )
         )

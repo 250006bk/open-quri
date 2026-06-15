@@ -7,7 +7,7 @@ from enum import StrEnum
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel
+from pydantic import AnyUrl, BaseModel, ConfigDict, Field, RootModel
 
 
 class ChatStreamStart(BaseModel):
@@ -128,6 +128,11 @@ class SourceType(StrEnum):
     material = "material"
 
 
+class DocumentType(StrEnum):
+    file = "file"
+    link = "link"
+
+
 class ChatStreamSourceDocument(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -151,6 +156,16 @@ class ChatStreamSourceDocument(BaseModel):
             description="引用元の教材ID（sourceType: material 時に付与。教材ページへのリンク生成用）"
         ),
     ]
+    documentType: Annotated[
+        DocumentType,
+        Field(description="ドキュメント種別: file（アップロードファイル）/ link（外部 URL）"),
+    ]
+    externalUrl: Annotated[
+        AnyUrl | None,
+        Field(
+            description="LinkDocument の外部 URL。documentType=link かつ source_uri が HTTP(S) のときのみ非 null。"
+        ),
+    ] = None
     pageNumber: Annotated[int | None, Field(description="引用元のページ番号", ge=1)] = None
 
 

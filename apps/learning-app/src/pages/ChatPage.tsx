@@ -9,6 +9,7 @@ import { ContentPreviewDialog } from '@/components/screen/_shared/content-previe
 import type { ChatMessage as StoreChatMessage } from '@/features/chat'
 import { useChatStream, useChatStore, mapServerTraceSteps } from '@/features/chat'
 import { MaterialPreview } from '@/features/course'
+import { RecommendedQuestionsCard } from '@/features/recommendations'
 import { toContextItem } from '@/features/context'
 import type { ScopeRef } from '@/features/context'
 import { useApi, useClient } from '@/lib/api-context'
@@ -39,7 +40,14 @@ type ServerCitation = components['schemas']['Citation']
 function storeCitationToItem(
   c: NonNullable<StoreChatMessage['citations']>[number]
 ): CitationSourceItem {
-  return { title: c.title, excerpt: c.excerpt, materialId: c.materialId, pageNumber: c.pageNumber }
+  return {
+    title: c.title,
+    excerpt: c.excerpt,
+    materialId: c.materialId,
+    documentType: c.documentType,
+    externalUrl: c.externalUrl,
+    pageNumber: c.pageNumber,
+  }
 }
 
 function serverCitationToItem(c: ServerCitation): CitationSourceItem {
@@ -47,6 +55,8 @@ function serverCitationToItem(c: ServerCitation): CitationSourceItem {
     title: c.title,
     excerpt: c.excerpt,
     materialId: c.material_id,
+    documentType: c.document_type,
+    externalUrl: c.external_url,
     pageNumber: c.page_number,
   }
 }
@@ -61,6 +71,8 @@ function serverCitationToStore(
     title: c.title,
     excerpt: c.excerpt,
     materialId: c.material_id,
+    documentType: c.document_type,
+    externalUrl: c.external_url,
     pageNumber: c.page_number,
   }
 }
@@ -417,6 +429,13 @@ export default function ChatPage() {
           thread?.streamingPhase != null || (thread?.toolSteps?.length ?? 0) > 0
             ? { phase: thread!.streamingPhase, toolSteps: thread!.toolSteps }
             : null
+        }
+        inputPrefix={
+          <RecommendedQuestionsCard
+            onSelectQuestion={setInputValue}
+            courseSlug={activeScopeCourseSlug}
+            lectureSlug={activeScopeLectureSlug}
+          />
         }
       />
 

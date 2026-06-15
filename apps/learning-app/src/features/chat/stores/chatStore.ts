@@ -8,6 +8,16 @@ export interface Citation {
   title: string
   excerpt: string
   materialId: string
+  /**
+   * ドキュメント種別。SSE ストリーミング・チャット履歴 API のどちらでも設定される。
+   * 旧データ復元時の互換のため optional に残している。
+   */
+  documentType?: 'file' | 'link'
+  /**
+   * LinkDocument の外部 URL。`documentType === 'link'` かつ HTTP(S) URL のときのみ非 null。
+   * SSE ストリーミング・チャット履歴 API のどちらでも設定される。
+   */
+  externalUrl?: string | null
   pageNumber?: number
 }
 

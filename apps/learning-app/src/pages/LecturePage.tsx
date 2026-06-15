@@ -15,6 +15,7 @@ import { useApi } from '@/lib/api-context'
 import { useChatStream } from '@/features/chat'
 import type { ContextReference } from '@/features/context'
 import { MaterialPreview } from '@/features/course'
+import { useRecommendedQuestions } from '@/features/recommendations'
 import { fileTypeLabel } from '@/lib/file-type-label'
 import { t } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
@@ -29,6 +30,8 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
   const [previewContent, setPreviewContent] = useState<ContentPreview | null>(null)
   const [attachedContexts, setAttachedContexts] = useState<PromptInputContextItem[]>([])
   const [previewMaterial, setPreviewMaterial] = useState<MaterialItem | null>(null)
+
+  const { questions: recommendedQuestions } = useRecommendedQuestions({ courseSlug, lectureSlug })
 
   const { data: lecture } = $api.useSuspenseQuery(
     'get',
@@ -230,6 +233,7 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
   return (
     <LectureScreen
       title={lecture.title}
+      promptSuggestions={recommendedQuestions}
       materials={materials}
       quizSummary={quizSummary}
       quizSessions={quizSessions}

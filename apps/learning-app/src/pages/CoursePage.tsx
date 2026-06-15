@@ -14,6 +14,7 @@ import { useApi } from '@/lib/api-context'
 import { useChatStream } from '@/features/chat'
 import type { ContextReference } from '@/features/context'
 import { MaterialPreview } from '@/features/course'
+import { useRecommendedQuestions } from '@/features/recommendations'
 import { fileTypeLabel } from '@/lib/file-type-label'
 import { t } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
@@ -25,6 +26,8 @@ function CourseContent({ courseSlug }: { courseSlug: string }) {
   const { sendMessage } = useChatStream()
   const [previewContent, setPreviewContent] = useState<ContentPreview | null>(null)
   const [attachedContexts, setAttachedContexts] = useState<PromptInputContextItem[]>([])
+
+  const { questions: recommendedQuestions } = useRecommendedQuestions({ courseSlug })
 
   const { data: course } = $api.useSuspenseQuery('get', '/v1/courses/{course_slug}', {
     params: { path: { course_slug: courseSlug } },
@@ -179,6 +182,7 @@ function CourseContent({ courseSlug }: { courseSlug: string }) {
   return (
     <CourseScreen
       title={course?.title ?? ''}
+      promptSuggestions={recommendedQuestions}
       lectures={lectures}
       nextLectureSlug={nextLectureSlug}
       materials={materials}
