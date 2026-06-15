@@ -1,24 +1,23 @@
 [project]
 name = "quri-chat-presentation-adapters"
 version = "0.1.0"
-description = "Outbound presentation adapters for chat - maps domain/event types to the public wire contract (py_models). Routes/auth/DI stay in each app."
+description = "Outbound presentation adapters for chat - maps domain/event types to the SSE event format streamed to clients (the public event contract defined in contracts/sse/chat-stream-event.json). SSE event models are generated into this package (no quri-contracts runtime dependency). Routes/auth/DI stay in each app."
 requires-python = ">=3.13"
 dependencies = [
     "pydantic>=2.12.5",
     "pydantic-ai>=1.0.0",
     "quri-chat-core",
-    "quri-contracts",
 ]
 
 [tool.uv.sources]
 quri-chat-core = { path = "../chat-core", editable = true }
-quri-contracts = { path = "../contracts", editable = true }
 
 [project.optional-dependencies]
 dev = [
     "pytest>=9.0.2",
     "pytest-asyncio>=1.4.0",
     "ruff>=0.15.15",
+    "datamodel-code-generator>=0.26",
 ]
 
 [build-system]

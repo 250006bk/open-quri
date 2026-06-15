@@ -1,36 +1,22 @@
 # Quri API Contracts (learner-facing subset)
 # Generated from OpenAPI specifications
+#
+# SSE wire models are no longer re-exported here. They are generated into and
+# owned by quri-chat-presentation-adapters (sse_models). chat-stream-event.json
+# remains the cross-language SSE SoT (TS types are still generated from it).
 
 from .generated import (
     Answer,
     ChatMessage,
     ChatRequest,
-    ChatStreamDataThread,
-    ChatStreamError,
-    ChatStreamEvent,
-    ChatStreamFinish,
-    ChatStreamFinishStep,
-    ChatStreamReasoningEnd,
-    ChatStreamReasoningStart,
-    ChatStreamSourceDocument,
-    ChatStreamStart,
-    ChatStreamStartStep,
-    ChatStreamTextDelta,
-    ChatStreamTextEnd,
-    ChatStreamTextStart,
-    ChatStreamToolInputAvailable,
-    ChatStreamToolInputStart,
-    ChatStreamToolOutputAvailable,
     Citation,
     ContextReference,
     ContextReference1,
     ContextReference2,
     CourseDetail,
     CourseWithLectures,
-    DataThreadPayload,
     DisplayLocale,
     ErrorResponse,
-    FinishReason,
     LectureDetail,
     LectureListItem,
     Locale,
@@ -53,7 +39,6 @@ from .generated import (
     Scope1,
     Scope2,
     SourceType,
-    StreamErrorCode,
     SubmitQuizRequest,
     ThoughtTraceStep,
     ThreadDetail,
@@ -69,28 +54,6 @@ from .generated import (
 )
 
 __all__ = [
-    # SSE events (generated from packages/contracts/sse/)
-    "ChatStreamDataThread",
-    "ChatStreamError",
-    "ChatStreamEvent",
-    "ChatStreamFinish",
-    "ChatStreamFinishStep",
-    "ChatStreamReasoningEnd",
-    "ChatStreamReasoningStart",
-    "ChatStreamSourceDocument",
-    "ChatStreamStart",
-    "ChatStreamStartStep",
-    "ChatStreamTextDelta",
-    "ChatStreamTextEnd",
-    "ChatStreamTextStart",
-    "ChatStreamToolInputAvailable",
-    "ChatStreamToolInputStart",
-    "ChatStreamToolOutputAvailable",
-    "DataThreadPayload",
-    "FinishReason",
-    "SourceType",
-    "StreamErrorCode",
-    # OpenAPI generated models
     "Answer",
     "ChatMessage",
     "ChatRequest",
@@ -123,6 +86,7 @@ __all__ = [
     "Scope",
     "Scope1",
     "Scope2",
+    "SourceType",
     "SubmitQuizRequest",
     "ThoughtTraceStep",
     "ThreadDetail",
