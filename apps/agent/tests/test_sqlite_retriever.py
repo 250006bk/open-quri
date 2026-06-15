@@ -1,0 +1,198 @@
+"""SqliteKeywordRetriever / SqliteVectorRetriever のテスト"""
+
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from src.infrastructure.index_builder import block_uuid, material_uuid
+from src.infrastructure.index_db import IndexNotFoundError, IndexSchemaMismatchError, connect_index
+from src.infrastructure.retrieval.sqlite_retriever import (
+    SqliteKeywordRetriever,
+    SqliteVectorRetriever,
+)
+from tests.conftest import NN_TEXT, FakeEmbedder
+
+
+class TestSqliteKeywordRetriever:
+    async def test_キーワード一致ブロックを完全なフィールドで返す(
+        self, index_conn: sqlite3.Connection
+    ) -> None:
+        retriever = SqliteKeywordRetriever(index_conn)
+
+        results = await retriever.search("パーセプトロン")
+
+        assert len(results) >= 1
+        block = results[0]
+        expected_material_id = material_uuid("ml-basics", "nn", "nn.txt")
+        assert block.material_id == expected_material_id
+        assert block.block_id == block_uuid(expected_material_id, 1)
+        assert "パーセプトロン" in block.content
+        assert block.title == "NN 講義ノート"
+        assert block.retrieval_source == "keyword"
+        assert block.score == 1.0
+        assert block.visible is True
+        assert block.source_uri == "nn.txt"
+        assert block.course_slug == "ml-basics"
+        assert block.lecture_slug == "nn"
+        assert block.page_number is None
+
+    async def test_複数トークンは_OR_マッチしヒット数の多いブロックが先になる(
+        self, index_conn: sqlite3.Connection
+    ) -> None:
+        retriever = SqliteKeywordRetriever(index_conn)
+
+        results = await retriever.search("畳み込み 画像認識")
+
+        assert len(results) >= 1
+        top = results[0]
+        # 両方のトークンを含む CNN ブロックが先頭に来る
+        assert "畳み込み" in top.content
+        assert "画像認識" in top.content
+        assert top.lecture_slug == "cv"
+
+    async def test_ダブルクォートのフレーズは語順を保持して一致する(
+        self, index_conn: sqlite3.Connection
+    ) -> None:
+        retriever = SqliteKeywordRetriever(index_conn)
+
+        match = await retriever.search('"gradient descent"')
+        reversed_phrase = await retriever.search('"descent gradient"')
+
+        assert len(match) >= 1
+        assert "gradient descent" in match[0].content
+        assert reversed_phrase == []
+
+    async def test_コーススコープ外のブロックは返らずフォールバックもしない(
+        self, index_conn: sqlite3.Connection
+    ) -> None:
+        retriever = SqliteKeywordRetriever(index_conn)
+
+        results = await retriever.search("ニューラル", course_slug="stats")
+
+        assert results == []
+
+    async def test_講義スコープで教材が絞り込まれる(self, index_conn: sqlite3.Connection) -> None:
+        retriever = SqliteKeywordRetriever(index_conn)
+
+        results = await retriever.search("ニューラル", course_slug="ml-basics", lecture_slug="nn")
+
+        assert len(results) >= 1
+        assert all(b.lecture_slug == "nn" for b in results)
+
+    async def test_ヒットゼロ件では空リストを返す(self, index_conn: sqlite3.Connection) -> None:
+        retriever = SqliteKeywordRetriever(index_conn)
+
+        assert await retriever.search("存在しないトピック九十九") == []
+
+    async def test_空クエリでは空リストを返す(self, index_conn: sqlite3.Connection) -> None:
+        retriever = SqliteKeywordRetriever(index_conn)
+
+        assert await retriever.search("   ") == []
+
+    async def test_非公開教材も検索結果には含まれ_visible_フラグで区別される(
+        self, index_conn: sqlite3.Connection
+    ) -> None:
+        # 検索層では visible フィルタを行わない（出典表示の境界はエンジン側）。
+        # matsuolab/quri の infra/CLAUDE.md "Chat RAG: visible Semantics" 参照。
+        retriever = SqliteKeywordRetriever(index_conn)
+
+        results = await retriever.search("シークレットキーワード")
+
+        assert len(results) == 1
+        assert results[0].visible is False
+
+
+class TestSqliteVectorRetriever:
+    async def test_類似ブロックがスコア降順で返る(self, index_conn: sqlite3.Connection) -> None:
+        retriever = SqliteVectorRetriever(index_conn, FakeEmbedder(), top_k=3)
+
+        # フェイク埋め込みはトライグラム重なりベースのため、教材文と十分に
+        # 重なるクエリで「最も近いブロックが先頭に来る」ことを検証する
+        results = await retriever.search("ベイズの定理は事前確率と尤度から事後確率を計算する")
+
+        assert len(results) >= 1
+        top = results[0]
+        assert top.retrieval_source == "vector"
+        assert "ベイズの定理" in top.content
+        assert top.lecture_slug == "prob"
+        scores = [b.score for b in results]
+        assert scores == sorted(scores, reverse=True)
+
+    async def test_チャンク一致がブロック全文に展開される(
+        self, index_conn: sqlite3.Connection
+    ) -> None:
+        # NN_TEXT は 1 ブロック（512 トークン以内）だが、チャンク（150 トークン）には
+        # 複数に分割される。返る content はチャンクではなくブロック全文であること。
+        retriever = SqliteVectorRetriever(index_conn, FakeEmbedder(), top_k=5)
+
+        results = await retriever.search("パーセプトロンと誤差逆伝播法")
+
+        nn_material_id = material_uuid("ml-basics", "nn", "nn.txt")
+        nn_blocks = [b for b in results if b.material_id == nn_material_id]
+        assert len(nn_blocks) >= 1
+        assert nn_blocks[0].content == NN_TEXT
+
+        chunk_count = index_conn.execute(
+            "SELECT COUNT(*) FROM chunks WHERE block_id = ?",
+            (str(nn_blocks[0].block_id),),
+        ).fetchone()[0]
+        assert chunk_count >= 2, "前提: ブロックは複数チャンクに分割されていること"
+
+    async def test_スコープ外のチャンクは返らずフォールバックもしない(
+        self, index_conn: sqlite3.Connection
+    ) -> None:
+        retriever = SqliteVectorRetriever(index_conn, FakeEmbedder(), top_k=3)
+
+        results = await retriever.search(
+            "ニューラルネットワーク", course_slug="stats", lecture_slug="prob"
+        )
+
+        assert all(b.course_slug == "stats" for b in results)
+
+    async def test_top_k_で件数が制限される(self, index_conn: sqlite3.Connection) -> None:
+        retriever = SqliteVectorRetriever(index_conn, FakeEmbedder(), top_k=2)
+
+        results = await retriever.search("学習")
+
+        assert len(results) <= 2
+
+
+class TestConnectIndex:
+    def test_索引ファイルが存在しない場合は作り方を案内するエラーになる(
+        self, tmp_path: Path
+    ) -> None:
+        missing = tmp_path / "index.sqlite"
+
+        with pytest.raises(IndexNotFoundError) as exc_info:
+            connect_index(missing)
+
+        assert str(missing) in str(exc_info.value)
+        assert "build_index.py" in str(exc_info.value)
+
+    def test_スキーマバージョン不一致の場合は作り直しを案内するエラーになる(
+        self, tmp_path: Path
+    ) -> None:
+        path = tmp_path / "index.sqlite"
+        conn = sqlite3.connect(path)
+        conn.execute("CREATE TABLE index_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        conn.execute("INSERT INTO index_meta VALUES ('schema_version', '0')")
+        conn.commit()
+        conn.close()
+
+        with pytest.raises(IndexSchemaMismatchError) as exc_info:
+            connect_index(path)
+
+        assert "作り直して" in str(exc_info.value)
+
+    def test_index_meta_を持たない_sqlite_ファイルも不一致エラーになる(
+        self, tmp_path: Path
+    ) -> None:
+        path = tmp_path / "index.sqlite"
+        conn = sqlite3.connect(path)
+        conn.execute("CREATE TABLE other (id INTEGER)")
+        conn.commit()
+        conn.close()
+
+        with pytest.raises(IndexSchemaMismatchError):
+            connect_index(path)
