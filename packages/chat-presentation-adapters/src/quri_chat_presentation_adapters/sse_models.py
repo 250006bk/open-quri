@@ -17,9 +17,7 @@ class ChatStreamStart(BaseModel):
     type: Literal["start"]
     messageId: Annotated[
         str,
-        Field(
-            description="メッセージID（クライアント側でメッセージを識別するための一意キー）"
-        ),
+        Field(description="メッセージID（クライアント側でメッセージを識別するための一意キー）"),
     ]
 
 
@@ -64,9 +62,7 @@ class ChatStreamReasoningEnd(BaseModel):
         extra="forbid",
     )
     type: Literal["reasoning-end"]
-    id: Annotated[
-        str, Field(description="推論ブロックID（reasoning-start の id と一致）")
-    ]
+    id: Annotated[str, Field(description="推論ブロックID（reasoning-start の id と一致）")]
 
 
 class ChatStreamToolInputStart(BaseModel):
@@ -75,9 +71,7 @@ class ChatStreamToolInputStart(BaseModel):
     )
     type: Literal["tool-input-start"]
     toolCallId: Annotated[str, Field(description="ツール呼び出しの一意識別子")]
-    toolName: Annotated[
-        str, Field(description="呼び出されるツール名（例: search_materials）")
-    ]
+    toolName: Annotated[str, Field(description="呼び出されるツール名（例: search_materials）")]
 
 
 class ChatStreamToolInputAvailable(BaseModel):
@@ -87,14 +81,10 @@ class ChatStreamToolInputAvailable(BaseModel):
     type: Literal["tool-input-available"]
     toolCallId: Annotated[
         str,
-        Field(
-            description="ツール呼び出しの一意識別子（tool-input-start の toolCallId と一致）"
-        ),
+        Field(description="ツール呼び出しの一意識別子（tool-input-start の toolCallId と一致）"),
     ]
     toolName: Annotated[str, Field(description="呼び出されるツール名")]
-    input: Annotated[
-        dict[str, Any], Field(description="ツールに渡される入力パラメータ")
-    ]
+    input: Annotated[dict[str, Any], Field(description="ツールに渡される入力パラメータ")]
 
 
 class ChatStreamToolOutputAvailable(BaseModel):
@@ -104,9 +94,7 @@ class ChatStreamToolOutputAvailable(BaseModel):
     type: Literal["tool-output-available"]
     toolCallId: Annotated[
         str,
-        Field(
-            description="ツール呼び出しの一意識別子（tool-input-start の toolCallId と一致）"
-        ),
+        Field(description="ツール呼び出しの一意識別子（tool-input-start の toolCallId と一致）"),
     ]
     output: Annotated[dict[str, Any], Field(description="ツールの実行結果")]
 
@@ -163,9 +151,7 @@ class ChatStreamSourceDocument(BaseModel):
             description="引用元の教材ID（sourceType: material 時に付与。教材ページへのリンク生成用）"
         ),
     ]
-    pageNumber: Annotated[int | None, Field(description="引用元のページ番号", ge=1)] = (
-        None
-    )
+    pageNumber: Annotated[int | None, Field(description="引用元のページ番号", ge=1)] = None
 
 
 class ChatStreamFinishStep(BaseModel):
