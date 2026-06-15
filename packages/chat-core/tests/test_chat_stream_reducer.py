@@ -42,9 +42,7 @@ async def _run(events: list[ChatEngineEvent]) -> tuple[ChatStreamReducer, list]:
 
 class TestEventReconstruction:
     async def test_text_delta_が_TextDeltaEvent_へ変換され応答に集約される(self) -> None:
-        reducer, emitted = await _run(
-            [TextDelta(content="こん"), TextDelta(content="にちは")]
-        )
+        reducer, emitted = await _run([TextDelta(content="こん"), TextDelta(content="にちは")])
         assert emitted == [TextDeltaEvent(content="こん"), TextDeltaEvent(content="にちは")]
         assert reducer.full_response == "こんにちは"
 
@@ -113,9 +111,7 @@ class TestEventReconstruction:
 
 class TestToolOutputFallback:
     async def test_先行_ToolCallStarted_なしの_output_は_unknown_step_を補完する(self) -> None:
-        reducer, emitted = await _run(
-            [ToolOutputAvailable(tool_call_id="orphan", output={"x": 1})]
-        )
+        reducer, emitted = await _run([ToolOutputAvailable(tool_call_id="orphan", output={"x": 1})])
         assert emitted == [ToolOutputAvailableEvent(tool_call_id="orphan", output={"x": 1})]
         trace = reducer.build_trace()
         assert trace is not None
