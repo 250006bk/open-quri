@@ -4,7 +4,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import MaterialPage from './MaterialPage'
 import { TestApiProvider } from '@/test/api-test-utils'
-import { stubMatchMedia } from '@/test/matchMedia'
 
 const mockApiGet = vi.fn()
 const mockTrackEvent = vi.fn()
@@ -32,45 +31,29 @@ vi.mock('@/features/chat/hooks/useChatStream', () => ({
 
 vi.mock('@quri/material-viewer', async () => {
   const React = await import('react')
+  // 新 contract: full viewer は currentPage/tapNavigation を受け取らず、
+  // onLoadSuccess（総ページ数）と onPageChange（IO 観測ページ）を親へ通知するだけ。
+  // n/total 表示は親（MaterialPage）のヘッダが担う。
   const MaterialFullViewer = ({
     url,
-    currentPage,
+    onPageChange,
     onLoadSuccess,
-    tapNavigation,
   }: {
     url: string
-    currentPage?: number
+    onPageChange?: (page: number) => void
     onLoadSuccess?: (numPages: number) => void
-    tapNavigation?: boolean
   }) => {
-    const [localTotal, setLocalTotal] = React.useState<number | undefined>(undefined)
     const isNotebook = url.endsWith('.ipynb')
     if (isNotebook) {
       return React.createElement('div', { 'data-testid': 'notebook-viewer' })
     }
     return React.createElement(
       'div',
-      {
-        'data-testid': 'pdf-viewer',
-        'data-page': currentPage,
-        // 親（MaterialPage）が tapNavigation をどう解決して渡したかを検証可能にする
-        'data-tap-navigation': String(tapNavigation),
-      },
-      React.createElement(
-        'button',
-        {
-          onClick: () => {
-            setLocalTotal(10)
-            onLoadSuccess?.(10)
-          },
-        },
-        'load'
-      ),
-      React.createElement(
-        'span',
-        { 'data-testid': 'page-info' },
-        `${currentPage} / ${localTotal ?? ''}`
-      )
+      { 'data-testid': 'pdf-viewer' },
+      // onLoadSuccess(10) を発火し、親の totalPages を 10 に設定させる
+      React.createElement('button', { onClick: () => onLoadSuccess?.(10) }, 'load'),
+      // IO 観測のシミュレーション: onPageChange(3) を発火させる
+      React.createElement('button', { onClick: () => onPageChange?.(3) }, 'observe-page-3')
     )
   }
   return { MaterialFullViewer }
@@ -138,7 +121,7 @@ describe('MaterialPage', () => {
     })
   })
 
-  it('onLoadSuccess でページ数が設定された後にページナビゲーションが機能する', async () => {
+  it('onLoadSuccess でページ数が設定されるとヘッダに n/total が表示される', async () => {
     renderMaterialPage()
 
     await waitFor(() => {
@@ -148,8 +131,28 @@ describe('MaterialPage', () => {
     // トリガー: load ボタンで onLoadSuccess を呼び、totalPages を設定する
     fireEvent.click(screen.getByText('load'))
 
+    // ヘッダに read-only の現在ページ / 総ページ数が表示される（初期 currentPage=1）
     await waitFor(() => {
-      expect(screen.getByTestId('page-info')).toHaveTextContent('1 / 10')
+      expect(screen.getByText('1 / 10')).toBeInTheDocument()
+    })
+  })
+
+  it('IO 観測で onPageChange が発火するとヘッダの現在ページが更新される', async () => {
+    renderMaterialPage()
+
+    await waitFor(() => {
+      expect(screen.getByTestId('pdf-viewer')).toBeInTheDocument()
+    })
+
+    fireEvent.click(screen.getByText('load'))
+    await waitFor(() => {
+      expect(screen.getByText('1 / 10')).toBeInTheDocument()
+    })
+
+    // スクロールで3ページ目が最も見えている状況をシミュレート
+    fireEvent.click(screen.getByText('observe-page-3'))
+    await waitFor(() => {
+      expect(screen.getByText('3 / 10')).toBeInTheDocument()
     })
   })
 
@@ -184,8 +187,8 @@ describe('MaterialPage', () => {
     fireEvent.click(screen.getByText('load'))
 
     await waitFor(() => {
-      // ページナビが表示されていることを確認してからダウンロードボタンの不在を確認
-      expect(screen.getByLabelText('前のページ')).toBeInTheDocument()
+      // n/total 表示がされていることを確認してからダウンロードボタンの不在を確認
+      expect(screen.getByText('1 / 10')).toBeInTheDocument()
     })
 
     expect(screen.queryByRole('link', { name: 'ダウンロード' })).not.toBeInTheDocument()
@@ -215,7 +218,7 @@ describe('MaterialPage', () => {
       expect(screen.getByTestId('pdf-viewer')).toBeInTheDocument()
     })
 
-    // load 前: ページ送りなし、DLボタンあり
+    // load 前: ページ送りUIなし（縦スクロールのため）、DLボタンあり
     expect(screen.queryByLabelText('前のページ')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'ダウンロード' })).toBeInTheDocument()
   })
@@ -287,27 +290,67 @@ describe('MaterialPage', () => {
     expect(screen.queryByRole('link', { name: 'ダウンロード' })).not.toBeInTheDocument()
   })
 
-  describe('タップページ送りの有効化（tapNavigation）', () => {
-    it('モバイル（< 1024px）では viewer に tapNavigation=true を渡す', async () => {
-      stubMatchMedia(false)
+  describe('zoom コントロール', () => {
+    it('load 後に zoom コントロールが表示され、初期 100% では拡大・縮小両方とも有効', async () => {
       renderMaterialPage()
 
       await waitFor(() => {
         expect(screen.getByTestId('pdf-viewer')).toBeInTheDocument()
       })
+      fireEvent.click(screen.getByText('load'))
 
-      expect(screen.getByTestId('pdf-viewer')).toHaveAttribute('data-tap-navigation', 'true')
+      await waitFor(() => {
+        expect(screen.getByText('100%')).toBeInTheDocument()
+      })
+      // 初期 zoom=1.0: 拡大・縮小とも有効（範囲 0.25〜4.0）
+      expect(screen.getByLabelText('拡大表示')).not.toBeDisabled()
+      expect(screen.getByLabelText('全体表示')).not.toBeDisabled()
     })
 
-    it('デスクトップ（>= 1024px）では viewer に tapNavigation=false を渡す', async () => {
-      stubMatchMedia(true)
+    it('拡大ボタンで倍率が上がり、上限 400% で拡大ボタンが disabled になる', async () => {
       renderMaterialPage()
 
       await waitFor(() => {
         expect(screen.getByTestId('pdf-viewer')).toBeInTheDocument()
       })
+      fireEvent.click(screen.getByText('load'))
+      await waitFor(() => {
+        expect(screen.getByText('100%')).toBeInTheDocument()
+      })
 
-      expect(screen.getByTestId('pdf-viewer')).toHaveAttribute('data-tap-navigation', 'false')
+      const zoomIn = screen.getByLabelText('拡大表示')
+      // 1.0 → 4.0 まで 0.25 刻みで 12 クリック（disabled 後の余分なクリックは no-op）
+      for (let i = 0; i < 15; i++) {
+        fireEvent.click(zoomIn)
+      }
+
+      await waitFor(() => {
+        expect(screen.getByText('400%')).toBeInTheDocument()
+      })
+      expect(screen.getByLabelText('拡大表示')).toBeDisabled()
+    })
+
+    it('下限 25% まで縮小すると縮小ボタンが disabled になりそれ以上下がらない', async () => {
+      renderMaterialPage()
+
+      await waitFor(() => {
+        expect(screen.getByTestId('pdf-viewer')).toBeInTheDocument()
+      })
+      fireEvent.click(screen.getByText('load'))
+      await waitFor(() => {
+        expect(screen.getByText('100%')).toBeInTheDocument()
+      })
+
+      // 1.0 から 0.25 刻みで下限 0.25 まで（disabled 後の余分なクリックは no-op）
+      const zoomOut = screen.getByLabelText('全体表示')
+      for (let i = 0; i < 6; i++) {
+        fireEvent.click(zoomOut)
+      }
+
+      await waitFor(() => {
+        expect(screen.getByText('25%')).toBeInTheDocument()
+      })
+      expect(screen.getByLabelText('全体表示')).toBeDisabled()
     })
   })
 
@@ -336,11 +379,11 @@ describe('MaterialPage', () => {
         expect(screen.getByTestId('pdf-viewer')).toBeInTheDocument()
       })
 
-      // ページ送りボタンクリックで再レンダーを発生させる
+      // load ボタンクリックで再レンダーを発生させる
       fireEvent.click(screen.getByText('load'))
 
       await waitFor(() => {
-        expect(screen.getByTestId('page-info')).toHaveTextContent('1 / 10')
+        expect(screen.getByText('1 / 10')).toBeInTheDocument()
       })
 
       // material_view が1回だけ呼ばれていることを確認

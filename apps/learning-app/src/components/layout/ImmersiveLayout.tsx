@@ -1,13 +1,11 @@
-import { type ReactNode, useState, useCallback, useEffect } from 'react'
-import { cn } from '@/lib/utils'
+import { type ReactNode, useEffect } from 'react'
 import { t } from '@/i18n/messages'
 import { X, PanelRight } from 'lucide-react'
 import { OverlayPanel } from '@/components/ui/overlay-panel'
 import { useIsDesktop } from '@/lib/useMediaQuery'
+import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '@quri/ui/resizable'
 
 interface ImmersiveLayoutProps {
-  /** コンテンツ上に表示するタイトル */
-  title?: ReactNode
   /** 閉じるボタン押下時のコールバック */
   onClose: () => void
   /** アクション領域（ページ送り・ダウンロード等） */
@@ -25,11 +23,10 @@ interface ImmersiveLayoutProps {
 /**
  * 没入レイアウト。
  * ヘッダーバーなし。コンテンツが全面を占め、操作UIはフローティングで重ねる。
- * コンテンツクリックで操作UIの表示/非表示をトグル。
- * 閉じるボタンは常時表示。
+ * 閉じるボタンと操作アクション（zoom/download/パネル開閉等）は常時表示。
+ * lg+ ではメインと右パネルの境界をドラッグでリサイズできる。
  */
 export function ImmersiveLayout({
-  title,
   onClose,
   headerActions,
   children,
@@ -37,7 +34,6 @@ export function ImmersiveLayout({
   sidePanelOpen = false,
   onToggleSidePanel,
 }: ImmersiveLayoutProps) {
-  const [controlsVisible, setControlsVisible] = useState(true)
   // <lg では右パネルを Radix overlay（モーダル）として描画する。lg+ では下のインライン版を使う。
   const isDesktop = useIsDesktop()
 
@@ -52,71 +48,72 @@ export function ImmersiveLayout({
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [onClose])
 
-  const handleContentClick = useCallback(() => {
-    setControlsVisible((prev) => !prev)
-  }, [])
+  const mainContent = (
+    <div className="relative flex size-full overflow-hidden">
+      <main className="h-full w-full overflow-y-auto">{children}</main>
+
+      {/* フローティング操作UI（top は基準 0.75rem を保ちつつ、ノッチ分まで拡張）。z-10 で main より確実に前面に出す。
+          注意: 外枠に pointer-events-none を付けると実機でヘッダーボタンがタップ不能になる回帰が
+          2 度発生している（理屈上は子の pointer-events-auto で再有効化されるはずだが実機では効かない）。
+          外枠には pointer-events を設定しないこと。 */}
+      <div className="absolute inset-x-0 top-0 z-10 flex items-start justify-between p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        {/* 左: 閉じる（常時表示） */}
+        <div className="pointer-events-auto flex min-w-0 items-center gap-2">
+          <button
+            onClick={onClose}
+            className="inline-flex shrink-0 rounded-full border border-border glass p-2 text-secondary-foreground hover:text-foreground transition-colors tap-target"
+            aria-label={t('common_close')}
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+
+        {/* 右: アクション + パネルトグル（常時表示。縦スクロール型PDFでは操作中に消えると致命的なため） */}
+        <div className="pointer-events-auto flex items-center">
+          {(headerActions || (sidePanel && onToggleSidePanel && !sidePanelOpen)) && (
+            <span className="inline-flex items-center rounded-full border border-border glass px-1.5">
+              {headerActions}
+              {sidePanel && onToggleSidePanel && !sidePanelOpen && (
+                <button
+                  onClick={onToggleSidePanel}
+                  className="p-2 text-secondary-foreground hover:text-foreground transition-colors tap-target"
+                  aria-label={t('nav_panel_open')}
+                >
+                  <PanelRight className="size-4" />
+                </button>
+              )}
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  )
 
   return (
     <div className="flex h-dvh bg-background">
-      {/* メインコンテンツ */}
-      <div className="relative flex-1 overflow-hidden">
-        <main className="h-full overflow-y-auto" onClick={handleContentClick}>
-          {children}
-        </main>
-
-        {/* フローティング操作UI（top は基準 0.75rem を保ちつつ、ノッチ分まで拡張） */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-          {/* 左: 閉じる（常時表示） + タイトル（トグル） */}
-          <div className="pointer-events-auto flex min-w-0 items-center gap-2">
-            <button
-              onClick={onClose}
-              className="inline-flex shrink-0 rounded-full border border-border glass p-2 text-secondary-foreground hover:text-foreground transition-colors tap-target"
-              aria-label={t('common_close')}
-            >
-              <X className="size-4" />
-            </button>
-            {title && (
-              <div
-                className={cn(
-                  'min-w-0 truncate py-1.5 text-xs text-muted-foreground transition-opacity duration-300',
-                  controlsVisible ? 'opacity-100' : 'pointer-events-none opacity-0'
-                )}
-              >
-                {title}
-              </div>
-            )}
-          </div>
-
-          {/* 右: アクション + パネルトグル（トグル） */}
-          <div
-            className={cn(
-              'pointer-events-auto flex items-center transition-opacity duration-300',
-              controlsVisible ? 'opacity-100' : 'pointer-events-none opacity-0'
-            )}
-          >
-            {(headerActions || (sidePanel && onToggleSidePanel && !sidePanelOpen)) && (
-              <span className="inline-flex items-center rounded-full border border-border glass px-1">
-                {headerActions}
-                {sidePanel && onToggleSidePanel && !sidePanelOpen && (
-                  <button
-                    onClick={onToggleSidePanel}
-                    className="p-2 text-secondary-foreground hover:text-foreground transition-colors tap-target"
-                    aria-label={t('nav_panel_open')}
-                  >
-                    <PanelRight className="size-4" />
-                  </button>
-                )}
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* 右パネル: lg+ インライン */}
-      {sidePanel && sidePanelOpen && (
-        <div className="hidden w-96 shrink-0 flex-col border-l border-border bg-background lg:flex">
-          {sidePanel}
-        </div>
+      {/* メイン + 右パネル: lg+ リサイズ可能インライン。
+          パネル開閉に関わらず Group とメインパネルは常にマウントしたままにし、
+          右パネル（と Handle）だけを出し入れすることで、メイン側（react-pdf 等）の
+          unmount/remount を避ける。 */}
+      {isDesktop ? (
+        <ResizablePanelGroup orientation="horizontal">
+          {/* react-resizable-panels v4 は数値の size 指定を px として解釈するため、％文字列で指定する */}
+          <ResizablePanel id="main" minSize="50%">
+            {mainContent}
+          </ResizablePanel>
+          {sidePanel && sidePanelOpen && (
+            <>
+              <ResizableHandle withHandle />
+              <ResizablePanel id="side" defaultSize="28%" minSize="20%" maxSize="50%">
+                <div className="flex h-full flex-col border-l border-border bg-background">
+                  {sidePanel}
+                </div>
+              </ResizablePanel>
+            </>
+          )}
+        </ResizablePanelGroup>
+      ) : (
+        mainContent
       )}
 
       {/* 右パネル: <lg オーバーレイ（Radix で scroll lock / focus trap / aria-modal を満たす） */}

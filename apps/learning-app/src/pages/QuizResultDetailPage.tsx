@@ -59,7 +59,7 @@ export default function QuizResultDetailPage() {
   const lectureUrl = `/courses/${courseSlug}/lectures/${lectureSlug}`
 
   return (
-    <ImmersiveLayout title={t('quiz_result_detail_title')} onClose={() => navigate(lectureUrl)}>
+    <ImmersiveLayout onClose={() => navigate(lectureUrl)}>
       <QueryErrorResetBoundary>
         {({ reset }) => (
           <ErrorBoundary

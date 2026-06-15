@@ -17,7 +17,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Label } from '@/components/ui/label'
 import { useApi } from '@/lib/api-context'
 import { isApiError } from '@/lib/api'
-import { applyLocale, isLocale, type Locale } from '@/lib/i18n'
+import { applyLocale, invalidateLocalizedReads, isLocale, type Locale } from '@/lib/i18n'
 import { t } from '@/i18n/messages'
 
 type ErrorKind = 'unsupported' | 'server' | 'generic'
@@ -142,6 +142,10 @@ function SettingsForm({ onBusyChange }: { onBusyChange: (busy: boolean) => void 
       queryClient.setQueryData(['get', '/v1/users/me/settings'], {
         display_locale: variables.body.display_locale,
       })
+      // PATCH コミット後に初めてサーバーが新 locale を解決するため、このタイミングで
+      // 受講生向け read のキャッシュを破棄して再取得させる (楽観タイミングでは旧
+      // locale を焼き付けるので不可)。設定 query は上の setQueryData 済みで除外する。
+      invalidateLocalizedReads(queryClient)
       setErrorKind(null)
       setSavedAt(Date.now())
     },

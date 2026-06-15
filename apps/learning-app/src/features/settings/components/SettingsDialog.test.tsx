@@ -57,7 +57,7 @@ function renderDialog(onOpenChange: (open: boolean) => void = () => {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
-  return render(
+  const utils = render(
     <QueryClientProvider client={queryClient}>
       <TestApiProvider>
         <ErrorBoundary fallback={<div>ErrorBoundary</div>}>
@@ -68,6 +68,8 @@ function renderDialog(onOpenChange: (open: boolean) => void = () => {}) {
       </TestApiProvider>
     </QueryClientProvider>
   )
+  // invalidateQueries の spy 用に queryClient を露出する。
+  return { ...utils, queryClient }
 }
 
 describe('SettingsDialog', () => {
@@ -286,6 +288,41 @@ describe('SettingsDialog', () => {
 
     // AppShell 用 ErrorBoundary 相当 (renderDialog の外側) は trigger しない
     expect(screen.queryByText('ErrorBoundary')).toBeNull()
+  })
+
+  it('PATCH 成功 (204 コミット後) に invalidate が 1 度だけ配線される (commit-only)', async () => {
+    const user = userEvent.setup()
+    mockApiGet.mockResolvedValue(mockResponse({ display_locale: 'ja' }))
+    mockApiPatch.mockResolvedValue(mockResponse(null, 204))
+
+    const { queryClient } = renderDialog()
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
+
+    const enRadio = await screen.findByRole('radio', { name: jaMessages.language_en })
+    await user.click(enRadio)
+    await screen.findByText(jaMessages.save_success_toast)
+
+    // onSuccess (PATCH 204 コミット後) で 1 度だけ invalidate が配線される。
+    // どの query を弾くか (predicate の仕様) は i18n.test.ts のユニットテストに委譲する。
+    expect(invalidateSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('PATCH 失敗 (422) 時は content キャッシュを invalidate しない (commit-only)', async () => {
+    const user = userEvent.setup()
+    mockApiGet.mockResolvedValue(mockResponse({ display_locale: 'ja' }))
+    mockApiPatch.mockResolvedValue(mockErrorResponse({ detail: 'unsupported', status: 422 }, 422))
+
+    const { queryClient } = renderDialog()
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
+
+    const enRadio = await screen.findByRole('radio', { name: jaMessages.language_en })
+    await user.click(enRadio)
+
+    // 422 で rollback + inline error
+    await screen.findByText(jaMessages.error_unsupported_locale)
+
+    // サーバー locale が変わっていないため content キャッシュは破棄しない
+    expect(invalidateSpy).not.toHaveBeenCalled()
   })
 
   it('GET 失敗時の fallback で retry button を押すと、query cache の error を捨てて再取得する', async () => {

@@ -28,7 +28,7 @@ export const roadmapItems: RoadmapItem[] = [
     label: { ja: '学習メモ', en: 'Learning notes' },
   },
   {
-    label: { ja: '講師にも質問', en: 'Ask teachers' },
+    label: { ja: '講師にも質問', en: 'Ask instructors' },
   },
   {
     label: { ja: '理解度測定', en: 'Understanding measurement' },
@@ -36,6 +36,35 @@ export const roadmapItems: RoadmapItem[] = [
 ]
 
 export const changelogEntries: ChangelogEntry[] = [
+  {
+    date: '2026-06-11',
+    type: 'feature',
+    title: {
+      ja: 'チャットのプログラムコードが見やすくなり、コピーもしやすくなりました',
+      en: 'Code blocks in chat are now easier to read and copy',
+    },
+    description: {
+      ja: 'AIチャットの回答に含まれるプログラムコードが、言語ごとに色付けされて見やすくなりました。各コードブロックには言語名のラベルとコピーボタンが付き、ワンクリックでコード全体をコピーできます。ライトモード・ダークモードの両方で読みやすい表示になります。',
+      en: 'Program code in AI chat answers is now color-highlighted by language, making it easier to read. Each code block shows a language label and a copy button — one click copies the entire block. Both light and dark modes provide a comfortable reading experience.',
+    },
+    categories: [{ ja: 'AIチャット', en: 'AI chat' }],
+  },
+  {
+    date: '2026-06-11',
+    type: 'improvement',
+    title: {
+      ja: '教材閲覧ページを改善しました',
+      en: 'The material viewing page has been improved',
+    },
+    description: {
+      ja: 'PDF教材をページ送りではなく、上下スクロールで続けて読めるようにしました。表示の拡大・縮小もできます。また、チャットパネルの境界をドラッグして幅を調整できるようになりました。',
+      en: 'You can now read PDF materials continuously by scrolling up and down instead of turning pages, and zoom in or out as needed. When materials and chat are shown side by side, you can also drag the divider to adjust their widths.',
+    },
+    categories: [
+      { ja: '教材', en: 'Materials' },
+      { ja: 'AIチャット', en: 'AI chat' },
+    ],
+  },
   {
     date: '2026-06-01',
     type: 'improvement',

@@ -80,7 +80,6 @@ function MaterialViewerStory() {
   const [panelOpen, setPanelOpen] = useState(true)
   return (
     <ImmersiveLayout
-      title="第3回: ニューラルネットワーク入門 / attention_mechanism.pdf"
       onClose={() => {}}
       headerActions={
         <>
@@ -129,7 +128,6 @@ export const Mobile: Story = {
 
 export const ProbingSession: Story = {
   args: {
-    title: '第3回: ニューラルネットワーク入門 — 理解度チェック',
     onClose: () => {},
     children: null,
   },
@@ -159,7 +157,6 @@ export const ProbingSession: Story = {
 
 export const Minimal: Story = {
   args: {
-    title: 'コンテンツタイトル',
     onClose: () => {},
     children: (
       <div className="flex h-full items-center justify-center text-muted-foreground">

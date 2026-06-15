@@ -1,6 +1,15 @@
 import { http, HttpResponse, delay } from 'msw'
 
-// トピック定義
+import { resolveLocalized, type Localized } from './users'
+
+// 問題本文は `texts` に ja/en を両持ちし、`resolveLocalized` (users.ts) で currentLocale に
+// 応じて解決する。実 backend は read 経路で `question_text` を `display_locale` 解決し
+// （`ja → en` の 2 段フォールバック）単一フィールドで返すのと同じ意味論。
+
+// トピック定義。
+// transformer / llm / training / prompting は ja・en 両方を持つ。
+// evaluation は ja のみ、safety は en のみ。FE `resolveTopicName` の
+// 他 locale フォールバック（viewer→他 locale）を dev / Storybook で確認するため。
 const topics = {
   transformer: {
     slug: 'transformer-architecture',
@@ -30,93 +39,140 @@ const topics = {
       { locale: 'en', name: 'Prompting Techniques' },
     ],
   },
+  // ja 名のみ: en 表示時は ja 名にフォールバックする。
+  evaluation: {
+    slug: 'model-evaluation',
+    names: [{ locale: 'ja', name: 'モデル評価' }],
+  },
+  // en 名のみ: ja 表示時は en 名にフォールバックする。
+  safety: {
+    slug: 'ai-safety',
+    names: [{ locale: 'en', name: 'AI Safety' }],
+  },
 }
 
-// LLM/AI/ML テーマの yes_no 問題プール（12問以上）
-const mockQuizQuestions = [
+// LLM/AI/ML テーマの yes_no 問題プール（12問以上）。
+// 大半は ja・en 両方を持つが、一部は ja のみ / en のみにして 2 段フォールバックを再現する。
+const mockQuizQuestions: Array<{
+  id: string
+  texts: Localized
+  question_type: 'yes_no'
+  topics: Array<{ slug: string; names: Array<{ locale: string; name: string }> }>
+}> = [
   {
     id: crypto.randomUUID(),
-    question_text: 'Transformerアーキテクチャは、RNNと異なり並列計算が可能である。',
+    texts: {
+      ja: 'Transformerアーキテクチャは、RNNと異なり並列計算が可能である。',
+      en: 'Unlike RNNs, the Transformer architecture allows parallel computation.',
+    },
     question_type: 'yes_no',
     topics: [topics.transformer],
   },
   {
     id: crypto.randomUUID(),
-    question_text: 'GPTシリーズはEncoder-only Transformerを採用している。',
+    texts: {
+      ja: 'GPTシリーズはEncoder-only Transformerを採用している。',
+      en: 'The GPT series adopts an encoder-only Transformer.',
+    },
     question_type: 'yes_no',
     topics: [topics.llm],
   },
   {
     id: crypto.randomUUID(),
-    question_text:
-      'Self-Attentionでは、入力シーケンス内の各トークンが他のすべてのトークンと関連性を計算する。',
+    texts: {
+      ja: 'Self-Attentionでは、入力シーケンス内の各トークンが他のすべてのトークンと関連性を計算する。',
+      en: 'In self-attention, each token in the input sequence computes relevance with every other token.',
+    },
     question_type: 'yes_no',
     topics: [topics.transformer],
   },
   {
     id: crypto.randomUUID(),
-    question_text: 'BERTは左から右へ一方向にトークンを処理するモデルである。',
+    texts: {
+      ja: 'BERTは左から右へ一方向にトークンを処理するモデルである。',
+      en: 'BERT processes tokens unidirectionally from left to right.',
+    },
     question_type: 'yes_no',
     topics: [topics.llm],
   },
   {
     id: crypto.randomUUID(),
-    question_text: 'ファインチューニングでは、事前学習済みモデルの重みを初期値として使用する。',
+    // ja のみ: en 表示時は ja 本文にフォールバックする。
+    texts: {
+      ja: 'ファインチューニングでは、事前学習済みモデルの重みを初期値として使用する。',
+    },
     question_type: 'yes_no',
     topics: [topics.training],
   },
   {
     id: crypto.randomUUID(),
-    question_text:
-      'RLHF（人間のフィードバックによる強化学習）は、LLMの出力を人間の好みに合わせるために用いられる。',
+    texts: {
+      ja: 'RLHF（人間のフィードバックによる強化学習）は、LLMの出力を人間の好みに合わせるために用いられる。',
+      en: 'RLHF (reinforcement learning from human feedback) is used to align LLM outputs with human preferences.',
+    },
     question_type: 'yes_no',
     topics: [topics.training],
   },
   {
     id: crypto.randomUUID(),
-    question_text: 'RAG（検索拡張生成）は、外部知識ベースを参照せずに回答を生成する手法である。',
+    texts: {
+      ja: 'RAG（検索拡張生成）は、外部知識ベースを参照せずに回答を生成する手法である。',
+      en: 'RAG (retrieval-augmented generation) generates answers without referencing an external knowledge base.',
+    },
     question_type: 'yes_no',
     topics: [topics.prompting],
   },
   {
     id: crypto.randomUUID(),
-    question_text:
-      'BPE（バイトペアエンコーディング）はサブワード単位でテキストをトークン化する手法である。',
+    texts: {
+      ja: 'BPE（バイトペアエンコーディング）はサブワード単位でテキストをトークン化する手法である。',
+      en: 'BPE (byte pair encoding) tokenizes text at the subword level.',
+    },
     question_type: 'yes_no',
     topics: [topics.transformer],
   },
   {
     id: crypto.randomUUID(),
-    question_text:
-      'Chain-of-Thought（CoT）プロンプティングは、LLMが段階的に推論するよう促す技法である。',
+    texts: {
+      ja: 'Chain-of-Thought（CoT）プロンプティングは、LLMが段階的に推論するよう促す技法である。',
+      en: 'Chain-of-Thought (CoT) prompting encourages an LLM to reason step by step.',
+    },
     question_type: 'yes_no',
     topics: [topics.prompting],
   },
   {
     id: crypto.randomUUID(),
-    question_text:
-      'Positional Encodingは、Transformerモデルにトークンのシーケンシャルなポジション情報を与えるために使われる。',
+    // en のみ: ja 表示時は en 本文にフォールバックする。
+    texts: {
+      en: 'Positional encoding gives the Transformer model information about the sequential position of tokens.',
+    },
     question_type: 'yes_no',
     topics: [topics.transformer],
   },
   {
     id: crypto.randomUUID(),
-    question_text:
-      'LoRA（Low-Rank Adaptation）は、モデル全体ではなく少数のパラメータを追加・更新することでファインチューニングを効率化する手法である。',
+    texts: {
+      ja: 'LoRA（Low-Rank Adaptation）は、モデル全体ではなく少数のパラメータを追加・更新することでファインチューニングを効率化する手法である。',
+      en: 'LoRA (Low-Rank Adaptation) makes fine-tuning efficient by adding and updating a small number of parameters instead of the whole model.',
+    },
     question_type: 'yes_no',
     topics: [topics.training],
   },
   {
     id: crypto.randomUUID(),
-    question_text:
-      'ハルシネーション（Hallucination）とは、LLMが事実と異なる情報を自信を持って生成する現象を指す。',
+    texts: {
+      ja: 'ハルシネーション（Hallucination）とは、LLMが事実と異なる情報を自信を持って生成する現象を指す。',
+      en: 'Hallucination refers to an LLM confidently generating information that is factually incorrect.',
+    },
     question_type: 'yes_no',
     topics: [topics.llm],
   },
   {
     id: crypto.randomUUID(),
-    question_text:
-      'Few-shotプロンプティングでは、モデルに少数の例示を与えることでタスクを説明する。',
+    texts: {
+      ja: 'Few-shotプロンプティングでは、モデルに少数の例示を与えることでタスクを説明する。',
+      en: 'Few-shot prompting explains a task by giving the model a small number of examples.',
+    },
     question_type: 'yes_no',
     topics: [topics.prompting],
   },
@@ -134,6 +190,17 @@ interface QuizAnswerInput {
 interface SubmitQuizRequest {
   answers: QuizAnswerInput[]
 }
+
+// 結果系で使う topic プール。片側欠落 topic（evaluation / safety）も含め、
+// 受験結果でも FE `resolveTopicName` のフォールバックを体感できるようにする。
+const topicPool = [
+  topics.transformer,
+  topics.llm,
+  topics.training,
+  topics.prompting,
+  topics.evaluation,
+  topics.safety,
+]
 
 export const quizHandlers = [
   http.get('/v1/courses/:courseSlug/lectures/:lectureSlug/quiz/questions', async ({ params }) => {
@@ -166,7 +233,15 @@ export const quizHandlers = [
       mockCorrectAnswers[q.id] = i % 2 === 0 ? 'yes' : 'no'
     })
 
-    return HttpResponse.json(selected, {
+    // question_text は currentLocale 解決済みの単一フィールドで返す（shape 不変）。
+    const payload = selected.map((q) => ({
+      id: q.id,
+      question_text: resolveLocalized(q.texts),
+      question_type: q.question_type,
+      topics: q.topics,
+    }))
+
+    return HttpResponse.json(payload, {
       headers: { 'Cache-Control': 'no-store' },
     })
   }),
@@ -195,7 +270,6 @@ export const quizHandlers = [
       // 採点
       let score = 0
 
-      const topicPool = [topics.transformer, topics.llm, topics.training, topics.prompting]
       const answers = body.answers.map((r, index) => {
         const correctAnswer = mockCorrectAnswers[r.question_id] ?? 'yes'
         const isSkipped = r.answer == null
@@ -204,7 +278,9 @@ export const quizHandlers = [
 
         return {
           question_id: r.question_id,
-          question_text: mockQuizQuestions[index % mockQuizQuestions.length].question_text,
+          question_text: resolveLocalized(
+            mockQuizQuestions[index % mockQuizQuestions.length].texts
+          ),
           question_type: 'yes_no' as const,
           is_skipped: isSkipped,
           is_correct: isCorrect,
@@ -276,7 +352,6 @@ export const quizHandlers = [
       return HttpResponse.json({ detail: 'Forbidden' }, { status: 403 })
     }
 
-    const topicPool = [topics.transformer, topics.llm, topics.training, topics.prompting]
     // 正解マップ: 偶数 yes、奇数 no
     // ユーザー回答: index % 3 !== 2 の場合は正解と同じ、index % 3 === 2 の場合は逆
     const mockAnswers = Array.from({ length: 10 }, (_, index) => {
@@ -285,7 +360,7 @@ export const quizHandlers = [
       const userAnswer = isCorrect ? correctAnswer : correctAnswer === 'yes' ? 'no' : 'yes'
       return {
         question_id: crypto.randomUUID(),
-        question_text: mockQuizQuestions[index % mockQuizQuestions.length].question_text,
+        question_text: resolveLocalized(mockQuizQuestions[index % mockQuizQuestions.length].texts),
         question_type: 'yes_no' as const,
         is_skipped: false,
         is_correct: isCorrect,

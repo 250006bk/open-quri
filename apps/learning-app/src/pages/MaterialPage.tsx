@@ -1,8 +1,8 @@
-import { Suspense, useState, useMemo, useCallback, useEffect } from 'react'
+import { Suspense, useState, useMemo } from 'react'
 import { useParams } from 'react-router-dom'
 import { useViewTransitionNavigate as useNavigate } from '@/lib/useViewTransitionNavigate'
 import { ErrorBoundary } from 'react-error-boundary'
-import { ChevronLeft, ChevronRight, Download, ZoomIn, ZoomOut } from 'lucide-react'
+import { Download, ZoomIn, ZoomOut } from 'lucide-react'
 import { MaterialScreen } from '@/components/screen/material/material-screen'
 import ErrorCard from '@/components/ErrorCard'
 import ErrorFallback from '@/components/ErrorFallback'
@@ -12,8 +12,6 @@ import type { ContextReference } from '@/features/context'
 import { useLayoutStore } from '@/stores/layoutStore'
 import { useThemeStore } from '@/stores/themeStore'
 import { MaterialFullViewer } from '@/features/course'
-import type { FitMode } from '@/features/course'
-import { useIsDesktop } from '@/lib/useMediaQuery'
 import { t } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
 import { useFireOnce } from '@/lib/useFireOnce'
@@ -24,38 +22,11 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
   const [inputValue, setInputValue] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
   const [totalPages, setTotalPages] = useState<number | null>(null)
-  const [fitMode, setFitMode] = useState<FitMode>('width')
-  const [pageFits, setPageFits] = useState(true)
+  const [zoom, setZoom] = useState(1.0)
   const [threadId, setThreadId] = useState<string | null>(null)
   const { chatOpen, toggleChat } = useLayoutStore()
   const theme = useThemeStore((s) => s.theme)
-  // モバイル（< 1024px）ではタッチでページ送りできるようタップ領域を有効化する
-  const isDesktop = useIsDesktop()
   const { sendMessage, isLoading, error, selectThread } = useChatStream(threadId ?? undefined)
-
-  const goToPrevPage = useCallback(() => {
-    setCurrentPage((p) => Math.max(1, p - 1))
-  }, [])
-
-  const goToNextPage = useCallback(() => {
-    setCurrentPage((p) => (totalPages != null ? Math.min(totalPages, p + 1) : p))
-  }, [totalPages])
-
-  // キーボードでのページ送り
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
-      if (e.key === 'ArrowLeft') {
-        e.preventDefault()
-        goToPrevPage()
-      } else if (e.key === 'ArrowRight') {
-        e.preventDefault()
-        goToNextPage()
-      }
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [goToPrevPage, goToNextPage])
 
   // スレッド一覧（同じ講義スコープでフィルタ）
   const { data: threadsData } = $api.useQuery('get', '/v1/threads')
@@ -181,36 +152,37 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
 
   const contentUrl = material?.content_url ?? null
 
-  const paginationActions =
+  // ヘッダアクション: n/total 表示（read-only）+ zoom + download
+  const pageIndicator =
+    totalPages != null ? (
+      <span className="whitespace-nowrap text-xs tabular-nums text-secondary-foreground">
+        {currentPage} / {totalPages}
+      </span>
+    ) : null
+
+  // zoom コントロール: 0.25〜4.0（25%〜400%）、0.25 刻み
+  const zoomControls =
     totalPages != null ? (
       <>
-        <button
-          onClick={goToPrevPage}
-          disabled={currentPage <= 1}
-          className="p-2 text-secondary-foreground transition-colors hover:text-foreground tap-target disabled:opacity-30"
-          aria-label={t('material_page_prev')}
-        >
-          <ChevronLeft className="size-4" />
-        </button>
-        <span className="whitespace-nowrap text-xs tabular-nums text-secondary-foreground">
-          {currentPage} / {totalPages}
-        </span>
-        <button
-          onClick={goToNextPage}
-          disabled={currentPage >= totalPages}
-          className="p-2 text-secondary-foreground transition-colors hover:text-foreground tap-target disabled:opacity-30"
-          aria-label={t('material_page_next')}
-        >
-          <ChevronRight className="size-4" />
-        </button>
         <div className="mx-1 h-4 w-px bg-secondary-foreground/30" />
         <button
-          onClick={() => setFitMode((curMode) => (curMode === 'width' ? 'height' : 'width'))}
-          className="p-2 text-secondary-foreground transition-colors hover:text-foreground tap-target"
-          aria-label={pageFits ? t('material_zoom_in') : t('material_zoom_out')}
-          title={pageFits ? t('material_zoom_in') : t('material_zoom_out')}
+          onClick={() => setZoom((z) => Math.max(0.25, z - 0.25))}
+          disabled={zoom <= 0.25}
+          className="p-2 text-secondary-foreground transition-colors hover:text-foreground disabled:opacity-30 tap-target"
+          aria-label={t('material_zoom_out')}
         >
-          {pageFits ? <ZoomIn className="size-4" /> : <ZoomOut className="size-4" />}
+          <ZoomOut className="size-4" />
+        </button>
+        <span className="text-xs tabular-nums text-secondary-foreground">
+          {Math.round(zoom * 100)}%
+        </span>
+        <button
+          onClick={() => setZoom((z) => Math.min(4, z + 0.25))}
+          disabled={zoom >= 4}
+          className="p-2 text-secondary-foreground transition-colors hover:text-foreground disabled:opacity-30 tap-target"
+          aria-label={t('material_zoom_in')}
+        >
+          <ZoomIn className="size-4" />
         </button>
       </>
     ) : null
@@ -228,10 +200,11 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
     ) : null
 
   const headerActions =
-    paginationActions || downloadAction ? (
+    pageIndicator || zoomControls || downloadAction ? (
       <>
-        {paginationActions}
-        {paginationActions && downloadAction && (
+        {pageIndicator}
+        {zoomControls}
+        {zoomControls && downloadAction && (
           <div className="mx-1 h-4 w-px bg-secondary-foreground/30" />
         )}
         {downloadAction}
@@ -246,7 +219,6 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
 
   return (
     <MaterialScreen
-      title={material?.title}
       onClose={() => navigate(-1)}
       headerActions={headerActions}
       chatPanelOpen={chatOpen}
@@ -266,19 +238,22 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
       }}
     >
       {contentUrl ? (
-        <MaterialFullViewer
-          url={contentUrl}
-          revisedAt={material?.revised_at}
-          currentPage={currentPage}
-          onPageChange={setCurrentPage}
-          totalPages={totalPages ?? undefined}
-          onLoadSuccess={setTotalPages}
-          fitMode={fitMode}
-          onFitStatusChange={setPageFits}
-          onSuggestFitMode={setFitMode}
-          theme={theme}
-          tapNavigation={!isDesktop}
-        />
+        <ErrorBoundary
+          fallback={
+            <div className="flex h-full items-center justify-center">
+              <p className="text-sm text-muted-foreground">{t('material_unavailable_content')}</p>
+            </div>
+          }
+        >
+          <MaterialFullViewer
+            url={contentUrl}
+            revisedAt={material?.revised_at}
+            onPageChange={setCurrentPage}
+            onLoadSuccess={setTotalPages}
+            theme={theme}
+            zoom={zoom}
+          />
+        </ErrorBoundary>
       ) : (
         <div className="flex h-full items-center justify-center">
           <p className="text-sm text-muted-foreground">{t('material_unavailable_content')}</p>

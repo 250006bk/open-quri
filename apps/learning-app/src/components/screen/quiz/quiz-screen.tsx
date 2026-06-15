@@ -124,8 +124,8 @@ function QuizScreenContent({ view }: { view: QuizView }) {
  */
 export function QuizScreen({ onClose, view }: QuizScreenProps) {
   return (
-    <ImmersiveLayout title={t('quiz_title')} onClose={onClose}>
-      <div className="h-full" onClick={(e) => e.stopPropagation()}>
+    <ImmersiveLayout onClose={onClose}>
+      <div className="h-full">
         <QuizScreenContent view={view} />
       </div>
 

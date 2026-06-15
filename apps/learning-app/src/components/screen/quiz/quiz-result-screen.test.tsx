@@ -1,7 +1,9 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import QuizResultScreen from './quiz-result-screen'
+import { buildQuizResult } from './quiz-result-screen.fixtures'
 import type { components } from '@quri/contracts/types'
+import { useLocaleStore } from '@/stores/localeStore'
 
 type QuizSessionResponse = components['schemas']['QuizSessionResponse']
 
@@ -136,5 +138,99 @@ describe('QuizResultScreen', () => {
     render(<QuizResultScreen result={mockResult} onRetry={vi.fn()} onBack={vi.fn()} />)
 
     expect(screen.getByText('スキップ問題の解説')).toBeInTheDocument()
+  })
+})
+
+describe('QuizResultScreen トピック名の locale 解決', () => {
+  afterEach(() => {
+    // 他テストへ漏らさないよう store を既定値へ戻す
+    useLocaleStore.setState({ locale: 'ja' })
+    vi.restoreAllMocks()
+  })
+
+  it('locale=en のとき topic の en 名が表示される', () => {
+    useLocaleStore.setState({ locale: 'en' })
+    const result = buildQuizResult([
+      {
+        topic_slug: 'transformer-architecture',
+        names: [
+          { locale: 'ja', name: 'Transformerアーキテクチャ' },
+          { locale: 'en', name: 'Transformer Architecture' },
+        ],
+        correct_count: 3,
+        total_count: 4,
+      },
+    ])
+
+    render(<QuizResultScreen result={result} onRetry={vi.fn()} onBack={vi.fn()} />)
+
+    expect(screen.getByText('Transformer Architecture')).toBeInTheDocument()
+    expect(screen.queryByText('Transformerアーキテクチャ')).toBeNull()
+  })
+
+  it('locale=en で en 名が欠落している topic は ja 名にフォールバックする', () => {
+    useLocaleStore.setState({ locale: 'en' })
+    const result = buildQuizResult([
+      {
+        topic_slug: 'model-evaluation',
+        names: [{ locale: 'ja', name: 'モデル評価' }],
+        correct_count: 2,
+        total_count: 2,
+      },
+    ])
+
+    render(<QuizResultScreen result={result} onRetry={vi.fn()} onBack={vi.fn()} />)
+
+    // en 名が無いので ja 名にフォールバック。slug は露出しない。
+    expect(screen.getByText('モデル評価')).toBeInTheDocument()
+    expect(screen.queryByText('model-evaluation')).toBeNull()
+  })
+
+  it('locale=ja で ja 名が欠落し en 名のみの topic は en 名にフォールバックする（slug を露出しない）', () => {
+    // 回帰: 旧実装は ja 表示時に ja→slug でフォールバックし英名を出さなかった
+    useLocaleStore.setState({ locale: 'ja' })
+    const result = buildQuizResult([
+      {
+        topic_slug: 'ai-safety',
+        names: [{ locale: 'en', name: 'AI Safety' }],
+        correct_count: 1,
+        total_count: 2,
+      },
+    ])
+
+    render(<QuizResultScreen result={result} onRetry={vi.fn()} onBack={vi.fn()} />)
+
+    expect(screen.getByText('AI Safety')).toBeInTheDocument()
+    expect(screen.queryByText('ai-safety')).toBeNull()
+  })
+
+  it('両 locale 欠落の topic はスコア行を描画せず、兄弟 topic は表示される', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    useLocaleStore.setState({ locale: 'ja' })
+    const result = buildQuizResult([
+      {
+        topic_slug: 'transformer-architecture',
+        names: [{ locale: 'ja', name: 'Transformerアーキテクチャ' }],
+        correct_count: 3,
+        total_count: 4,
+      },
+      {
+        topic_slug: 'orphan-topic',
+        names: [],
+        correct_count: 0,
+        total_count: 1,
+      },
+    ])
+
+    render(<QuizResultScreen result={result} onRetry={vi.fn()} onBack={vi.fn()} />)
+
+    // 正常 topic は表示される
+    expect(screen.getByText('Transformerアーキテクチャ')).toBeInTheDocument()
+    // 両 locale 欠落 topic は slug も含めて非表示
+    expect(screen.queryByText('orphan-topic')).toBeNull()
+    // 欠落 topic のスコア（0/1）は描画されない
+    expect(screen.queryByText(/0\/1/)).toBeNull()
+    // resolveTopicName が null 時に ops 警告を出している
+    expect(warnSpy).toHaveBeenCalled()
   })
 })

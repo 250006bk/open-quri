@@ -1,12 +1,16 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll } from 'vitest'
 import { setupServer } from 'msw/node'
 import { quizHandlers } from './quiz'
+import { setCurrentLocale, resetUserSettingsState } from './users'
 
 const server = setupServer(...quizHandlers)
 
 describe('Quiz API Handler', () => {
   beforeAll(() => server.listen())
-  afterEach(() => server.resetHandlers())
+  afterEach(() => {
+    server.resetHandlers()
+    resetUserSettingsState()
+  })
   afterAll(() => server.close())
 
   it('有効な講義に対して10問を返す', async () => {
@@ -187,6 +191,64 @@ describe('Quiz API Handler', () => {
         0
       )
       expect(data.total_elapsed_ms).toBe(sumFromAnswers)
+    })
+  })
+
+  describe('locale 連動 (currentLocale)', () => {
+    type SessionResponse = {
+      answers: Array<{ question_text: string }>
+      topic_scores: Array<{ topic_slug: string; names: Array<{ locale: string; name: string }> }>
+    }
+
+    async function fetchSession(): Promise<SessionResponse> {
+      const res = await fetch('/v1/quiz/my-sessions/session-locale')
+      return (await res.json()) as SessionResponse
+    }
+
+    it('ja/en で両言語を持つ問題の question_text が切り替わる', async () => {
+      resetUserSettingsState()
+      const ja = await fetchSession()
+      setCurrentLocale('en')
+      const en = await fetchSession()
+
+      // index 0 の問題は ja・en 両方を持つため切り替わる
+      expect(en.answers[0].question_text).not.toBe(ja.answers[0].question_text)
+      expect(ja.answers[0].question_text).toContain('Transformer')
+      expect(en.answers[0].question_text).toContain('Unlike RNNs')
+    })
+
+    it('en 訳の無い問題は ja 本文にフォールバックする', async () => {
+      resetUserSettingsState()
+      const ja = await fetchSession()
+      setCurrentLocale('en')
+      const en = await fetchSession()
+
+      // index 4 (ファインチューニング) は ja のみ → en でも同一
+      expect(en.answers[4].question_text).toBe(ja.answers[4].question_text)
+      expect(en.answers[4].question_text).toContain('ファインチューニング')
+    })
+
+    it('ja 訳の無い問題は en 本文にフォールバックする', async () => {
+      resetUserSettingsState()
+      const ja = await fetchSession()
+      setCurrentLocale('en')
+      const en = await fetchSession()
+
+      // index 9 (Positional Encoding) は en のみ → ja でも同一
+      expect(ja.answers[9].question_text).toBe(en.answers[9].question_text)
+      expect(ja.answers[9].question_text).toContain('Positional encoding')
+    })
+
+    it('topic の names[] は locale 解決せず配列のまま返る (FE 側で解決)', async () => {
+      setCurrentLocale('en')
+      const data = await fetchSession()
+      const transformer = data.topic_scores.find((t) => t.topic_slug === 'transformer-architecture')
+      expect(transformer?.names).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ locale: 'ja' }),
+          expect.objectContaining({ locale: 'en' }),
+        ])
+      )
     })
   })
 })

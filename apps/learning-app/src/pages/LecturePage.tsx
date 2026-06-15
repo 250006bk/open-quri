@@ -73,7 +73,7 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
       bestTotal: summaryData.best_total_questions ?? 0,
       attemptCount: summaryData.attempt_count,
       topics: (summaryData.topic_scores ?? []).flatMap((ts) => {
-        const name = resolveTopicName(ts.names, locale)
+        const name = resolveTopicName(ts.names, locale, ts.topic_slug)
         if (name === null) return []
         return [{ slug: ts.topic_slug, name, correct: ts.correct_count, total: ts.total_count }]
       }),

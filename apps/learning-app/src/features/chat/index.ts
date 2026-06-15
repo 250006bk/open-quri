@@ -4,6 +4,10 @@ export { StreamingStatus } from './components/streaming-status'
 export type { StreamingStatusProps } from './components/streaming-status'
 export { ThoughtStepCollapsible } from './components/thought-step-collapsible'
 export { ToolStepCollapsible } from './components/tool-step-collapsible'
+export { InstructorQuestionPopover } from './components/InstructorQuestionPopover'
+export type { InstructorQuestionPopoverProps } from './components/InstructorQuestionPopover'
+export { InstructorQuestionDetailPanel } from './components/InstructorQuestionDetailPanel'
+export type { InstructorQuestionDetailItem } from './components/InstructorQuestionDetailPanel'
 export type {
   ChatMessage,
   ToolStep,

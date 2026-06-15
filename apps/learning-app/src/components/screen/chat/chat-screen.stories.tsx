@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { ChatScreen } from './chat-screen'
-import type { ChatMessageItem } from './chat-screen'
-import { AppLayout } from '@/components/layout/AppLayout'
+import type { ChatMessageItem, ChatInstructorQuestionConfig } from './chat-screen'
+import type { InstructorQuestionDetailItem } from '@/features/chat'
+import { AppLayout, type SidebarInstructorQuestion } from '@/components/layout/AppLayout'
 import { mockSidebarProps } from '../_shared/mock-sidebar-data'
 
 const meta = {
@@ -10,25 +11,72 @@ const meta = {
   component: ChatScreen,
   tags: ['autodocs'],
   parameters: { layout: 'fullscreen' },
-  decorators: [
-    (Story) => {
-      const [sidebarOpen, setSidebarOpen] = useState(true)
-      return (
-        <AppLayout
-          sidebarOpen={sidebarOpen}
-          onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
-          {...mockSidebarProps}
-          activeChatId="1"
-        >
-          <Story />
-        </AppLayout>
-      )
-    },
-  ],
 } satisfies Meta<typeof ChatScreen>
 
 export default meta
 type Story = StoryObj<typeof meta>
+
+/**
+ * 全 story 共通の AppLayout ラッパ。講師への質問の story ではサイドメニューの
+ * 「講師への質問」一覧も連動させるため、decorator ではなくハーネス側で組む。
+ */
+function ChatLayout({
+  children,
+  instructorQuestions,
+  activeInstructorQuestionId,
+  onInstructorQuestionClick,
+}: {
+  children: ReactNode
+  instructorQuestions?: SidebarInstructorQuestion[]
+  activeInstructorQuestionId?: string
+  onInstructorQuestionClick?: (id: string) => void
+}) {
+  const [sidebarOpen, setSidebarOpen] = useState(true)
+  return (
+    <AppLayout
+      sidebarOpen={sidebarOpen}
+      onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
+      {...mockSidebarProps}
+      activeChatId="1"
+      instructorQuestions={instructorQuestions}
+      activeInstructorQuestionId={activeInstructorQuestionId}
+      onInstructorQuestionClick={onInstructorQuestionClick}
+    >
+      {children}
+    </AppLayout>
+  )
+}
+
+/**
+ * 全 story 共通の「講師にも質問する」設定（送信可）。どの story でも AI 回答下の
+ * アイコンボタンから Popover を開き、送信 → 確認ビューまで試せる。
+ * ボタンが押せない状態（スコープ未設定 / 回答待ち）のバリエーションは
+ * screen ではなく UI/ChatMessage 側の story で表現する。
+ */
+function useAskInstructor(scopeLabel?: string): ChatInstructorQuestionConfig {
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
+  return {
+    canAskInstructor: true,
+    scopeLabel,
+    openForMessageId: openId,
+    isSubmitting: submitting,
+    submitted,
+    onOpenChange: (id, open) => {
+      setOpenId(open ? id : null)
+      if (!open) setSubmitted(false)
+    },
+    onSubmit: () => {
+      // ストーリー上は送信成功をシミュレートする（少し待ってから確認ビューへ）。
+      setSubmitting(true)
+      window.setTimeout(() => {
+        setSubmitting(false)
+        setSubmitted(true)
+      }, 600)
+    },
+  }
+}
 
 const mockMessages: ChatMessageItem[] = [
   {
@@ -97,16 +145,19 @@ Transformerでは、エンコーダ層でSelf-Attentionを使い、デコーダ�
 function WithMessagesStory() {
   const [input, setInput] = useState('')
   return (
-    <ChatScreen
-      messages={mockMessages}
-      scopeLabel="第2回: Transformer アーキテクチャ"
-      courses={mockSidebarProps.courses}
-      activeCourseSlug="llm-2026s"
-      activeLectureSlug="lecture-02"
-      inputValue={input}
-      onInputChange={setInput}
-      onSubmit={() => setInput('')}
-    />
+    <ChatLayout>
+      <ChatScreen
+        messages={mockMessages}
+        scopeLabel="第2回: Transformer アーキテクチャ"
+        courses={mockSidebarProps.courses}
+        activeCourseSlug="llm-2026s"
+        activeLectureSlug="lecture-02"
+        inputValue={input}
+        onInputChange={setInput}
+        onSubmit={() => setInput('')}
+        instructorQuestion={useAskInstructor('LLM講座 2026 Spring / 第2回')}
+      />
+    </ChatLayout>
   )
 }
 
@@ -118,15 +169,18 @@ export const WithMessages: Story = {
 function CourseScopeStory() {
   const [input, setInput] = useState('')
   return (
-    <ChatScreen
-      messages={mockMessages}
-      scopeLabel="LLM講座 2026 Spring"
-      courses={mockSidebarProps.courses}
-      activeCourseSlug="llm-2026s"
-      inputValue={input}
-      onInputChange={setInput}
-      onSubmit={() => setInput('')}
-    />
+    <ChatLayout>
+      <ChatScreen
+        messages={mockMessages}
+        scopeLabel="LLM講座 2026 Spring"
+        courses={mockSidebarProps.courses}
+        activeCourseSlug="llm-2026s"
+        inputValue={input}
+        onInputChange={setInput}
+        onSubmit={() => setInput('')}
+        instructorQuestion={useAskInstructor('LLM講座 2026 Spring')}
+      />
+    </ChatLayout>
   )
 }
 
@@ -138,13 +192,16 @@ export const CourseScope: Story = {
 function NoScopeStory() {
   const [input, setInput] = useState('')
   return (
-    <ChatScreen
-      messages={mockMessages}
-      courses={mockSidebarProps.courses}
-      inputValue={input}
-      onInputChange={setInput}
-      onSubmit={() => setInput('')}
-    />
+    <ChatLayout>
+      <ChatScreen
+        messages={mockMessages}
+        courses={mockSidebarProps.courses}
+        inputValue={input}
+        onInputChange={setInput}
+        onSubmit={() => setInput('')}
+        instructorQuestion={useAskInstructor()}
+      />
+    </ChatLayout>
   )
 }
 
@@ -156,13 +213,16 @@ export const NoScope: Story = {
 function EmptyStory() {
   const [input, setInput] = useState('')
   return (
-    <ChatScreen
-      messages={[]}
-      inputValue={input}
-      onInputChange={setInput}
-      onSubmit={() => setInput('')}
-      suggestions={['この講義の要点を教えて', '用語を解説して', '演習問題を出して']}
-    />
+    <ChatLayout>
+      <ChatScreen
+        messages={[]}
+        inputValue={input}
+        onInputChange={setInput}
+        onSubmit={() => setInput('')}
+        suggestions={['この講義の要点を教えて', '用語を解説して', '演習問題を出して']}
+        instructorQuestion={useAskInstructor()}
+      />
+    </ChatLayout>
   )
 }
 
@@ -174,13 +234,16 @@ export const Empty: Story = {
 function LoadingStory() {
   const [input, setInput] = useState('')
   return (
-    <ChatScreen
-      messages={mockMessages.slice(0, 1)}
-      isLoading
-      inputValue={input}
-      onInputChange={setInput}
-      onSubmit={() => setInput('')}
-    />
+    <ChatLayout>
+      <ChatScreen
+        messages={mockMessages.slice(0, 1)}
+        isLoading
+        inputValue={input}
+        onInputChange={setInput}
+        onSubmit={() => setInput('')}
+        instructorQuestion={useAskInstructor()}
+      />
+    </ChatLayout>
   )
 }
 
@@ -192,16 +255,153 @@ export const Loading: Story = {
 function WithErrorStory() {
   const [input, setInput] = useState('')
   return (
-    <ChatScreen
-      messages={mockMessages.slice(0, 2)}
-      error="メッセージの送信に失敗しました。もう一度お試しください。"
-      inputValue={input}
-      onInputChange={setInput}
-      onSubmit={() => setInput('')}
-    />
+    <ChatLayout>
+      <ChatScreen
+        messages={mockMessages.slice(0, 2)}
+        error="メッセージの送信に失敗しました。もう一度お試しください。"
+        inputValue={input}
+        onInputChange={setInput}
+        onSubmit={() => setInput('')}
+        instructorQuestion={useAskInstructor('LLM講座 2026 Spring')}
+      />
+    </ChatLayout>
   )
 }
 
 export const WithError: Story = {
   render: () => <WithErrorStory />,
+}
+
+// --- 講師への質問 ---
+
+const QUESTION_TEXT = 'Attention機構について教えてください'
+
+const sentStatusRow: ChatMessageItem = {
+  id: 'iq-sent',
+  role: 'instructor_question_status',
+  instructorQuestionStatus: 'sent',
+  instructorQuestionId: 'iq-1',
+  content: '',
+}
+
+const answeredStatusRow: ChatMessageItem = {
+  id: 'iq-answered',
+  role: 'instructor_question_status',
+  instructorQuestionStatus: 'answered',
+  instructorQuestionId: 'iq-1',
+  content: '',
+}
+
+/**
+ * 講師に質問を送ったあと、回答を待っている状態。タイムラインに「講師に質問を送りました」の
+ * ステータス行が出て、サイドメニューの「講師への質問」一覧にも回答待ちとして出る。
+ * ステータス行・一覧のどちらをクリックしても、右の詳細パネルに質問文と「回答待ち」が出る。
+ *
+ * @summary 回答待ちの質問がタイムラインとサイドメニューの両方に出る
+ */
+function InstructorQuestionWaitingStory() {
+  const [input, setInput] = useState('')
+  const [panelOpen, setPanelOpen] = useState(false)
+
+  const detail: InstructorQuestionDetailItem = {
+    id: 'iq-1',
+    status: 'open',
+    scopeLabel: 'LLM講座 2026 Spring / 第3回',
+    question: QUESTION_TEXT,
+  }
+  const sidebarQuestions: SidebarInstructorQuestion[] = [
+    { id: 'iq-1', question: QUESTION_TEXT, status: 'open' },
+  ]
+
+  return (
+    <ChatLayout
+      instructorQuestions={sidebarQuestions}
+      activeInstructorQuestionId={panelOpen ? 'iq-1' : undefined}
+      onInstructorQuestionClick={() => setPanelOpen(true)}
+    >
+      <ChatScreen
+        messages={[...mockMessages, sentStatusRow]}
+        scopeLabel="LLM講座 2026 Spring"
+        courses={mockSidebarProps.courses}
+        activeCourseSlug="llm-2026s"
+        inputValue={input}
+        onInputChange={setInput}
+        onSubmit={() => setInput('')}
+        instructorQuestion={useAskInstructor('LLM講座 2026 Spring / 第3回')}
+        instructorQuestionDetail={{
+          open: panelOpen,
+          onOpenChange: setPanelOpen,
+          detail,
+          onOpen: () => setPanelOpen(true),
+        }}
+      />
+    </ChatLayout>
+  )
+}
+
+export const InstructorQuestionWaiting: Story = {
+  render: () => <InstructorQuestionWaitingStory />,
+}
+
+/**
+ * 講師から回答が届いた状態。タイムラインに「講師から回答が届きました」のステータス行が出て、
+ * サイドメニューの「講師への質問」一覧には未読ドット付きで出る。ステータス行・一覧の
+ * どちらかから詳細パネルを開いて回答を確認すると、未読ドットが消える。
+ *
+ * @summary 新着回答の未読ドットと、開いて既読になる流れ
+ */
+function InstructorQuestionAnsweredStory() {
+  const [input, setInput] = useState('')
+  const [panelOpen, setPanelOpen] = useState(false)
+  const [unread, setUnread] = useState(true)
+
+  const openPanel = () => {
+    setPanelOpen(true)
+    // 回答を表示した時点で既読化する（実装では POST /v1/instructor-questions/{id}/read）。
+    setUnread(false)
+  }
+
+  const detail: InstructorQuestionDetailItem = {
+    id: 'iq-1',
+    status: 'answered',
+    scopeLabel: 'LLM講座 2026 Spring / 第3回',
+    question: QUESTION_TEXT,
+    answer: `良い質問ですね。AI の説明に補足します。
+
+QK^T を √d_k で割るのは、次元 d_k が大きいほど内積の分散が大きくなり、softmax が極端に尖って勾配が消えやすくなるためです。スケーリングで分散を 1 程度に保ち、学習を安定させています。
+
+講義スライド p.12 の数値例も併せて確認してみてください。`,
+  }
+  const sidebarQuestions: SidebarInstructorQuestion[] = [
+    { id: 'iq-1', question: QUESTION_TEXT, status: 'answered', unread },
+  ]
+
+  return (
+    <ChatLayout
+      instructorQuestions={sidebarQuestions}
+      activeInstructorQuestionId={panelOpen ? 'iq-1' : undefined}
+      onInstructorQuestionClick={openPanel}
+    >
+      <ChatScreen
+        messages={[...mockMessages, sentStatusRow, answeredStatusRow]}
+        scopeLabel="LLM講座 2026 Spring"
+        courses={mockSidebarProps.courses}
+        activeCourseSlug="llm-2026s"
+        inputValue={input}
+        onInputChange={setInput}
+        onSubmit={() => setInput('')}
+        instructorQuestion={useAskInstructor('LLM講座 2026 Spring / 第3回')}
+        instructorQuestionDetail={{
+          open: panelOpen,
+          onOpenChange: setPanelOpen,
+          detail,
+          onOpen: openPanel,
+        }}
+      />
+    </ChatLayout>
+  )
+}
+
+export const InstructorQuestionAnswered: Story = {
+  render: () => <InstructorQuestionAnsweredStory />,
 }

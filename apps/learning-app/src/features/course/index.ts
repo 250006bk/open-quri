@@ -7,5 +7,4 @@ export {
   MaterialPreviewViewer,
   MaterialFullViewer,
 } from '@quri/material-viewer'
-export type { FitMode } from '@quri/material-viewer'
 export { MaterialPreview } from './components/MaterialPreview'

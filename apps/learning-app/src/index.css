@@ -315,7 +315,7 @@ body::after {
   border-radius: 0.25rem;
 }
 
-.chat-markdown pre {
+.chat-markdown pre:not(.shiki):not(.code-block-plain) {
   margin-top: 0.75em;
   margin-bottom: 0.75em;
   padding: 0.75rem 1rem;
@@ -324,10 +324,30 @@ body::after {
   overflow-x: auto;
 }
 
-.chat-markdown pre code {
+.chat-markdown pre:not(.shiki) code {
   background: none;
   padding: 0;
   font-size: 0.8125rem;
+}
+
+/* コードエリア: ラッパー背景 var(--muted)、中身は transparent で行マーカー完全除去 */
+.chat-markdown .chat-shiki {
+  background-color: var(--muted);
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+}
+.chat-markdown .shiki,
+.chat-markdown .shiki * {
+  background-color: transparent !important;
+}
+
+/* デュアルテーマ: defaultColor="light" によりライト色はインラインで適用済み。
+   ダークモードのみ Shiki が出力する --shiki-dark 変数で上書きする。
+   背景は light/dark とも uniform に var(--muted) で統一（上記の .chat-shiki 参照） */
+.dark .chat-markdown .shiki,
+.dark .chat-markdown .shiki span {
+  color: var(--shiki-dark) !important;
 }
 
 .chat-markdown table {

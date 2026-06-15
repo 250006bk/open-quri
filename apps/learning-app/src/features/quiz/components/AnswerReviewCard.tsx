@@ -62,7 +62,7 @@ export default function AnswerReviewCard({
           </div>
           <div className="flex items-center gap-1">
             {topics.map((topic) => {
-              const name = resolveTopicName(topic.names, locale)
+              const name = resolveTopicName(topic.names, locale, topic.slug)
               if (name === null) return null
               return (
                 <Badge key={topic.slug} variant="secondary" className="text-xs">

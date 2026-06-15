@@ -1,33 +1,74 @@
 import React, { Suspense } from 'react'
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ErrorBoundary } from 'react-error-boundary'
 import { PdfViewer } from './PdfViewer'
 
+// --- IntersectionObserver / ResizeObserver stubs ---
+
+let ioCallback: IntersectionObserverCallback | null = null
+const mockObserve = vi.fn()
+const mockDisconnect = vi.fn()
+
+function resetIO() {
+  ioCallback = null
+  mockObserve.mockClear()
+  mockDisconnect.mockClear()
+  ;(globalThis as Record<string, unknown>).IntersectionObserver = class {
+    observe = mockObserve
+    disconnect = mockDisconnect
+    unobserve = vi.fn()
+    takeRecords = vi.fn()
+    root = null
+    rootMargin = ''
+    thresholds = [] as number[]
+    constructor(cb: IntersectionObserverCallback) {
+      ioCallback = cb
+    }
+  }
+}
+
 beforeAll(() => {
-  global.ResizeObserver = class ResizeObserver {
+  ;(globalThis as Record<string, unknown>).ResizeObserver = class {
     observe() {}
     unobserve() {}
     disconnect() {}
   }
+  // 常に IntersectionObserver を提供（特化テスト以外は no-op）。
+  resetIO()
 })
+
+// --- react-pdf mock ---
 
 type MockDocumentProps = {
   onLoadSuccess?: (result: { numPages: number }) => void
+  onLoadError?: (error: Error) => void
   children?: React.ReactNode
   [key: string]: unknown
 }
 
 type MockPageProps = {
   pageNumber?: number
+  onLoadSuccess?: (page: {
+    getViewport: (opts: { scale: number }) => { width: number; height: number }
+  }) => void
   [key: string]: unknown
 }
 
+// mock の挙動をテストごとに切り替えるための可変設定。
+// numPages: Document が onLoadSuccess で返すページ数。
+// loadError: 非 null なら onLoadSuccess の代わりに onLoadError(error) を呼ぶ。
+const mockPdfConfig = { numPages: 5, loadError: null as Error | null, pageLoadSuccessSpy: vi.fn() }
+
 vi.mock('react-pdf', () => ({
-  Document: ({ onLoadSuccess, children, ...props }: MockDocumentProps) => {
+  Document: ({ onLoadSuccess, onLoadError, children, ...props }: MockDocumentProps) => {
     React.useEffect(() => {
-      onLoadSuccess?.({ numPages: 5 })
+      if (mockPdfConfig.loadError) {
+        onLoadError?.(mockPdfConfig.loadError)
+      } else {
+        onLoadSuccess?.({ numPages: mockPdfConfig.numPages })
+      }
     }, []) // eslint-disable-line react-hooks/exhaustive-deps
     return (
       <div data-testid="pdf-document" {...(props as Record<string, unknown>)}>
@@ -35,11 +76,26 @@ vi.mock('react-pdf', () => ({
       </div>
     )
   },
-  Page: ({ pageNumber, ...props }: MockPageProps) => (
-    <div data-testid="pdf-page" data-page={pageNumber} {...(props as Record<string, unknown>)} />
-  ),
+  Page: ({ pageNumber, onLoadSuccess, ...props }: MockPageProps) => {
+    React.useEffect(() => {
+      if (onLoadSuccess) {
+        mockPdfConfig.pageLoadSuccessSpy()
+        onLoadSuccess({
+          getViewport: ({ scale }: { scale: number }) => ({
+            width: 800 * scale,
+            height: 1200 * scale,
+          }),
+        })
+      }
+    }, []) // eslint-disable-line react-hooks/exhaustive-deps
+    return (
+      <div data-testid="pdf-page" data-page={pageNumber} {...(props as Record<string, unknown>)} />
+    )
+  },
   pdfjs: { GlobalWorkerOptions: { workerSrc: '' } },
 }))
+
+// --- Wrapper ---
 
 function Wrapper({ children }: { children: React.ReactNode }) {
   const queryClient = new QueryClient({
@@ -58,23 +114,35 @@ const defaultProps = {
   url: 'https://example.com/test.pdf',
   mode: 'preview' as const,
   currentPage: 1,
-  totalPages: 5,
   onPageChange: vi.fn(),
 }
+
+// ================================================================
+// PdfViewer テスト
+// ================================================================
 
 describe('PdfViewer', () => {
   beforeEach(() => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(new ArrayBuffer(8), { status: 200 })
     )
+    // mock 設定をデフォルト（5ページ・エラーなし）に戻す
+    mockPdfConfig.numPages = 5
+    mockPdfConfig.loadError = null
+    mockPdfConfig.pageLoadSuccessSpy.mockClear()
+    // 毎テスト IntersectionObserver をリセット（beforeAll の assign が
+    // restoreAllMocks / React StrictMode 多重マウントで上書きされる場合に備える）
+    resetIO()
   })
 
   afterEach(() => {
     vi.restoreAllMocks()
   })
 
+  // --- プレビューモード（従来通り・単一ページサムネイル） ---
+
   it('プレビューモードでページコントロールとページインジケータを表示する', async () => {
-    render(<PdfViewer {...defaultProps} />, { wrapper: Wrapper })
+    render(<PdfViewer {...defaultProps} totalPages={5} />, { wrapper: Wrapper })
 
     await waitFor(() => {
       expect(screen.getByLabelText('前のページ')).toBeInTheDocument()
@@ -86,9 +154,10 @@ describe('PdfViewer', () => {
 
   it('プレビューモードで前/次ボタンを押すと onPageChange が呼ばれる', async () => {
     const onPageChange = vi.fn()
-    render(<PdfViewer {...defaultProps} currentPage={3} onPageChange={onPageChange} />, {
-      wrapper: Wrapper,
-    })
+    render(
+      <PdfViewer {...defaultProps} currentPage={3} totalPages={5} onPageChange={onPageChange} />,
+      { wrapper: Wrapper }
+    )
 
     await waitFor(() => {
       expect(screen.getByLabelText('前のページ')).toBeInTheDocument()
@@ -102,9 +171,7 @@ describe('PdfViewer', () => {
   })
 
   it('プレビューモードで1ページ目は前へボタンが無効になる', async () => {
-    render(<PdfViewer {...defaultProps} currentPage={1} />, {
-      wrapper: Wrapper,
-    })
+    render(<PdfViewer {...defaultProps} currentPage={1} totalPages={5} />, { wrapper: Wrapper })
 
     await waitFor(() => {
       expect(screen.getByLabelText('前のページ')).toBeInTheDocument()
@@ -114,9 +181,7 @@ describe('PdfViewer', () => {
   })
 
   it('プレビューモードで最終ページは次へボタンが無効になる', async () => {
-    render(<PdfViewer {...defaultProps} currentPage={5} totalPages={5} />, {
-      wrapper: Wrapper,
-    })
+    render(<PdfViewer {...defaultProps} currentPage={5} totalPages={5} />, { wrapper: Wrapper })
 
     await waitFor(() => {
       expect(screen.getByLabelText('次のページ')).toBeInTheDocument()
@@ -125,83 +190,87 @@ describe('PdfViewer', () => {
     expect(screen.getByLabelText('次のページ')).toBeDisabled()
   })
 
-  it('←キーで前のページに移動する', async () => {
-    const onPageChange = vi.fn()
-    render(<PdfViewer {...defaultProps} currentPage={3} onPageChange={onPageChange} />, {
-      wrapper: Wrapper,
-    })
+  // --- preview タップ送り（tapNavigation・従来通り） ---
 
-    await waitFor(() => {
-      expect(screen.getByLabelText('前のページ')).toBeInTheDocument()
-    })
-
-    fireEvent.keyDown(window, { key: 'ArrowLeft' })
-    expect(onPageChange).toHaveBeenCalledWith(2)
-  })
-
-  it('→キーで次のページに移動する', async () => {
-    const onPageChange = vi.fn()
-    render(<PdfViewer {...defaultProps} currentPage={3} onPageChange={onPageChange} />, {
-      wrapper: Wrapper,
-    })
-
-    await waitFor(() => {
-      expect(screen.getByLabelText('次のページ')).toBeInTheDocument()
-    })
-
-    fireEvent.keyDown(window, { key: 'ArrowRight' })
-    expect(onPageChange).toHaveBeenCalledWith(4)
-  })
-
-  it('1ページ目で←キーを押しても onPageChange が呼ばれない', async () => {
-    const onPageChange = vi.fn()
-    render(<PdfViewer {...defaultProps} currentPage={1} onPageChange={onPageChange} />, {
-      wrapper: Wrapper,
-    })
-
-    await waitFor(() => {
-      expect(screen.getByLabelText('前のページ')).toBeInTheDocument()
-    })
-
-    fireEvent.keyDown(window, { key: 'ArrowLeft' })
-    expect(onPageChange).not.toHaveBeenCalled()
-  })
-
-  it('最終ページで→キーを押しても onPageChange が呼ばれない', async () => {
+  it('プレビューモードで右側タップ領域を押すと次のページに移動する', async () => {
     const onPageChange = vi.fn()
     render(
-      <PdfViewer {...defaultProps} currentPage={5} totalPages={5} onPageChange={onPageChange} />,
+      <PdfViewer
+        {...defaultProps}
+        currentPage={3}
+        totalPages={5}
+        onPageChange={onPageChange}
+        tapNavigation
+      />,
       { wrapper: Wrapper }
     )
 
     await waitFor(() => {
-      expect(screen.getByLabelText('次のページ')).toBeInTheDocument()
+      expect(screen.getByLabelText('次のページへ移動')).toBeInTheDocument()
     })
 
-    fireEvent.keyDown(window, { key: 'ArrowRight' })
-    expect(onPageChange).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByLabelText('次のページへ移動'))
+    expect(onPageChange).toHaveBeenCalledWith(4)
   })
 
-  it('テキスト入力中は矢印キーでページ移動しない', async () => {
+  it('プレビューモードで左側タップ領域を押すと前のページに移動する', async () => {
     const onPageChange = vi.fn()
-    render(<PdfViewer {...defaultProps} currentPage={3} onPageChange={onPageChange} />, {
-      wrapper: Wrapper,
+    render(
+      <PdfViewer
+        {...defaultProps}
+        currentPage={3}
+        totalPages={5}
+        onPageChange={onPageChange}
+        tapNavigation
+      />,
+      { wrapper: Wrapper }
+    )
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('前のページへ移動')).toBeInTheDocument()
     })
+
+    fireEvent.click(screen.getByLabelText('前のページへ移動'))
+    expect(onPageChange).toHaveBeenCalledWith(2)
+  })
+
+  it('プレビューモードで tapNavigation を渡さない場合はタップ領域を表示しない', async () => {
+    render(<PdfViewer {...defaultProps} totalPages={5} />, { wrapper: Wrapper })
 
     await waitFor(() => {
       expect(screen.getByLabelText('前のページ')).toBeInTheDocument()
     })
 
-    const textarea = document.createElement('textarea')
-    document.body.appendChild(textarea)
-    fireEvent.keyDown(textarea, { key: 'ArrowLeft' })
-    fireEvent.keyDown(textarea, { key: 'ArrowRight' })
-    expect(onPageChange).not.toHaveBeenCalled()
-    document.body.removeChild(textarea)
+    expect(screen.queryByLabelText('前のページへ移動')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('次のページへ移動')).not.toBeInTheDocument()
   })
 
-  it('フルモードではページコントロールを表示しない', async () => {
-    render(<PdfViewer {...defaultProps} mode="full" />, { wrapper: Wrapper })
+  // --- onLoadSuccess ---
+
+  it('ドキュメントロード成功時に onLoadSuccess を numPages と共に呼ぶ', async () => {
+    const onLoadSuccess = vi.fn()
+    render(<PdfViewer {...defaultProps} onLoadSuccess={onLoadSuccess} />, { wrapper: Wrapper })
+
+    await waitFor(() => {
+      expect(onLoadSuccess).toHaveBeenCalledWith(5)
+    })
+  })
+
+  // ============================================================
+  // フルモード（縦スクロール型）
+  // ============================================================
+
+  it('フルモードでは全5ページが縦に並んでレンダリングされる', async () => {
+    render(<PdfViewer {...defaultProps} mode="full" totalPages={5} />, { wrapper: Wrapper })
+
+    // ページは onLoadSuccess → setNumPages の再レンダー後に描画されるため waitFor で待つ
+    await waitFor(() => {
+      expect(screen.getAllByTestId('pdf-page')).toHaveLength(5)
+    })
+  })
+
+  it('フルモードではページ送りボタンが表示されない', async () => {
+    render(<PdfViewer {...defaultProps} mode="full" totalPages={5} />, { wrapper: Wrapper })
 
     await waitFor(() => {
       expect(screen.getByTestId('pdf-document')).toBeInTheDocument()
@@ -211,199 +280,159 @@ describe('PdfViewer', () => {
     expect(screen.queryByLabelText('次のページ')).not.toBeInTheDocument()
   })
 
-  it('ドキュメントロード成功時に onLoadSuccess を numPages と共に呼ぶ', async () => {
-    const onLoadSuccess = vi.fn()
-    render(<PdfViewer {...defaultProps} onLoadSuccess={onLoadSuccess} />, {
+  it('フルモードでは矢印キーを押しても onPageChange が呼ばれない', async () => {
+    const onPageChange = vi.fn()
+    render(<PdfViewer {...defaultProps} mode="full" totalPages={5} onPageChange={onPageChange} />, {
       wrapper: Wrapper,
     })
 
     await waitFor(() => {
-      expect(onLoadSuccess).toHaveBeenCalledWith(5)
+      expect(screen.getByTestId('pdf-document')).toBeInTheDocument()
     })
+
+    fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    expect(onPageChange).not.toHaveBeenCalled()
   })
 
-  describe('タップによるページ送り（tapNavigation）', () => {
-    it('フルモードで右側タップ領域を押すと次のページに移動する', async () => {
-      const onPageChange = vi.fn()
-      render(
-        <PdfViewer
-          {...defaultProps}
-          mode="full"
-          currentPage={3}
-          onPageChange={onPageChange}
-          tapNavigation
-        />,
-        { wrapper: Wrapper }
-      )
+  it('フルモードではタップ送り領域が表示されない（縦スクロールのため不要・型でも非対応）', async () => {
+    // full モードの PdfViewerProps は tapNavigation を受け取らない（判別共用体で排除済み）。
+    // ここでは描画結果としてタップ送り領域が存在しないことを検証する。
+    render(<PdfViewer {...defaultProps} mode="full" totalPages={5} />, { wrapper: Wrapper })
 
-      await waitFor(() => {
-        expect(screen.getByLabelText('次のページへ移動')).toBeInTheDocument()
-      })
-
-      fireEvent.click(screen.getByLabelText('次のページへ移動'))
-      expect(onPageChange).toHaveBeenCalledWith(4)
+    await waitFor(() => {
+      expect(screen.getByTestId('pdf-document')).toBeInTheDocument()
     })
 
-    it('フルモードで左側タップ領域を押すと前のページに移動する', async () => {
-      const onPageChange = vi.fn()
-      render(
-        <PdfViewer
-          {...defaultProps}
-          mode="full"
-          currentPage={3}
-          onPageChange={onPageChange}
-          tapNavigation
-        />,
-        { wrapper: Wrapper }
-      )
-
-      await waitFor(() => {
-        expect(screen.getByLabelText('前のページへ移動')).toBeInTheDocument()
-      })
-
-      fireEvent.click(screen.getByLabelText('前のページへ移動'))
-      expect(onPageChange).toHaveBeenCalledWith(2)
-    })
-
-    it('1ページ目では左側タップ領域が無効化される', async () => {
-      const onPageChange = vi.fn()
-      render(
-        <PdfViewer
-          {...defaultProps}
-          mode="full"
-          currentPage={1}
-          onPageChange={onPageChange}
-          tapNavigation
-        />,
-        { wrapper: Wrapper }
-      )
-
-      await waitFor(() => {
-        expect(screen.getByLabelText('前のページへ移動')).toBeInTheDocument()
-      })
-
-      expect(screen.getByLabelText('前のページへ移動')).toBeDisabled()
-      fireEvent.click(screen.getByLabelText('前のページへ移動'))
-      expect(onPageChange).not.toHaveBeenCalled()
-    })
-
-    it('最終ページでは右側タップ領域が無効化される', async () => {
-      const onPageChange = vi.fn()
-      render(
-        <PdfViewer
-          {...defaultProps}
-          mode="full"
-          currentPage={5}
-          totalPages={5}
-          onPageChange={onPageChange}
-          tapNavigation
-        />,
-        { wrapper: Wrapper }
-      )
-
-      await waitFor(() => {
-        expect(screen.getByLabelText('次のページへ移動')).toBeInTheDocument()
-      })
-
-      expect(screen.getByLabelText('次のページへ移動')).toBeDisabled()
-      fireEvent.click(screen.getByLabelText('次のページへ移動'))
-      expect(onPageChange).not.toHaveBeenCalled()
-    })
-
-    it('tapNavigation を渡さない場合はタップ領域を表示しない', async () => {
-      render(<PdfViewer {...defaultProps} mode="full" />, { wrapper: Wrapper })
-
-      await waitFor(() => {
-        expect(screen.getByTestId('pdf-document')).toBeInTheDocument()
-      })
-
-      expect(screen.queryByLabelText('前のページへ移動')).not.toBeInTheDocument()
-      expect(screen.queryByLabelText('次のページへ移動')).not.toBeInTheDocument()
-    })
-
-    it('タップ送りのクリックは親要素へ伝播しない（操作UIトグルの誤発火を防ぐ）', async () => {
-      const onPageChange = vi.fn()
-      const onParentClick = vi.fn()
-      render(
-        <div onClick={onParentClick}>
-          <PdfViewer
-            {...defaultProps}
-            mode="full"
-            currentPage={3}
-            onPageChange={onPageChange}
-            tapNavigation
-          />
-        </div>,
-        { wrapper: Wrapper }
-      )
-
-      await waitFor(() => {
-        expect(screen.getByLabelText('次のページへ移動')).toBeInTheDocument()
-      })
-
-      fireEvent.click(screen.getByLabelText('次のページへ移動'))
-      expect(onPageChange).toHaveBeenCalledWith(4)
-      expect(onParentClick).not.toHaveBeenCalled()
-    })
+    expect(screen.queryByLabelText('前のページへ移動')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('次のページへ移動')).not.toBeInTheDocument()
   })
 
-  describe('プレビューモードのタップ送り（tapNavigation）', () => {
-    it('プレビューモードで右側タップ領域を押すと次のページに移動する', async () => {
-      const onPageChange = vi.fn()
-      render(
-        <PdfViewer {...defaultProps} currentPage={3} onPageChange={onPageChange} tapNavigation />,
-        { wrapper: Wrapper }
+  // --- IntersectionObserver によるページ観測 ---
+
+  it('フルモードで最も見えているページ番号を onPageChange に通知する', async () => {
+    const onPageChange = vi.fn()
+    render(<PdfViewer {...defaultProps} mode="full" totalPages={5} onPageChange={onPageChange} />, {
+      wrapper: Wrapper,
+    })
+
+    // ページ描画完了（再レンダー後）を待つ
+    await waitFor(() => {
+      expect(document.querySelectorAll('[data-page-number]').length).toBe(5)
+    })
+    const pageWrappers = document.querySelectorAll('[data-page-number]')
+
+    // ページ 3 が一番見えている（ratio 最大）という intersection をエミュレート
+    const entries = Array.from(pageWrappers).map((el, i) => ({
+      target: el,
+      isIntersecting: true,
+      intersectionRatio: i === 2 ? 0.9 : 0.1,
+      boundingClientRect: {} as DOMRectReadOnly,
+      intersectionRect: {} as DOMRectReadOnly,
+      rootBounds: null,
+      time: 0,
+    })) as IntersectionObserverEntry[]
+
+    act(() => {
+      ioCallback!(entries, {} as IntersectionObserver)
+    })
+
+    // IO コールバックは同期的に onPageChange を呼ぶ
+    expect(onPageChange).toHaveBeenCalledWith(3)
+  })
+
+  it('フルモードのアンマウント時に IntersectionObserver が disconnect される', async () => {
+    const { unmount } = render(<PdfViewer {...defaultProps} mode="full" totalPages={5} />, {
+      wrapper: Wrapper,
+    })
+
+    await waitFor(() => {
+      expect(document.querySelectorAll('[data-page-number]').length).toBe(5)
+    })
+
+    // ページラッパが observe されている
+    expect(mockObserve).toHaveBeenCalled()
+
+    unmount()
+    // クリーンアップで disconnect が呼ばれる
+    expect(mockDisconnect).toHaveBeenCalled()
+  })
+
+  // --- 境界条件 ---
+
+  it('フルモードで1ページのみの PDF では1ページだけレンダリングされる', async () => {
+    mockPdfConfig.numPages = 1
+    const onPageChange = vi.fn()
+    render(<PdfViewer {...defaultProps} mode="full" totalPages={1} onPageChange={onPageChange} />, {
+      wrapper: Wrapper,
+    })
+
+    await waitFor(() => {
+      expect(document.querySelectorAll('[data-page-number]').length).toBe(1)
+    })
+
+    // 唯一のページが見えていれば onPageChange(1) を通知する
+    const wrapper = document.querySelector('[data-page-number="1"]')!
+    act(() => {
+      ioCallback!(
+        [
+          {
+            target: wrapper,
+            isIntersecting: true,
+            intersectionRatio: 1,
+            boundingClientRect: {} as DOMRectReadOnly,
+            intersectionRect: {} as DOMRectReadOnly,
+            rootBounds: null,
+            time: 0,
+          } as IntersectionObserverEntry,
+        ],
+        {} as IntersectionObserver
       )
+    })
+    expect(onPageChange).toHaveBeenCalledWith(1)
+  })
 
-      await waitFor(() => {
-        expect(screen.getByLabelText('次のページへ移動')).toBeInTheDocument()
-      })
-
-      fireEvent.click(screen.getByLabelText('次のページへ移動'))
-      expect(onPageChange).toHaveBeenCalledWith(4)
+  it('フルモードで読み込み失敗時にエラー表示し onError を呼ぶ', async () => {
+    mockPdfConfig.loadError = new Error('PDF decode failed')
+    const onError = vi.fn()
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    render(<PdfViewer {...defaultProps} mode="full" totalPages={5} onError={onError} />, {
+      wrapper: Wrapper,
     })
 
-    it('プレビューモードで左側タップ領域を押すと前のページに移動する', async () => {
-      const onPageChange = vi.fn()
-      render(
-        <PdfViewer {...defaultProps} currentPage={3} onPageChange={onPageChange} tapNavigation />,
-        { wrapper: Wrapper }
-      )
-
-      await waitFor(() => {
-        expect(screen.getByLabelText('前のページへ移動')).toBeInTheDocument()
-      })
-
-      fireEvent.click(screen.getByLabelText('前のページへ移動'))
-      expect(onPageChange).toHaveBeenCalledWith(2)
+    await waitFor(() => {
+      expect(screen.getByText('読み込みに失敗しました')).toBeInTheDocument()
     })
 
-    it('プレビューモードの1ページ目では左側タップ領域が無効化される', async () => {
-      const onPageChange = vi.fn()
-      render(
-        <PdfViewer {...defaultProps} currentPage={1} onPageChange={onPageChange} tapNavigation />,
-        { wrapper: Wrapper }
-      )
+    expect(onError).toHaveBeenCalled()
+    // 捨てずに console.error で Error を残す
+    expect(consoleSpy).toHaveBeenCalledWith('PDF の読み込みに失敗しました', expect.any(Error))
+    // エラー時はページを描画しない
+    expect(document.querySelectorAll('[data-page-number]').length).toBe(0)
+  })
 
-      await waitFor(() => {
-        expect(screen.getByLabelText('前のページへ移動')).toBeInTheDocument()
-      })
+  it('プレビューモードで読み込み失敗時にエラー表示する', async () => {
+    mockPdfConfig.loadError = new Error('PDF decode failed')
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    render(<PdfViewer {...defaultProps} totalPages={5} />, { wrapper: Wrapper })
 
-      expect(screen.getByLabelText('前のページへ移動')).toBeDisabled()
-      fireEvent.click(screen.getByLabelText('前のページへ移動'))
-      expect(onPageChange).not.toHaveBeenCalled()
+    await waitFor(() => {
+      expect(screen.getByText('読み込みに失敗しました')).toBeInTheDocument()
     })
 
-    it('プレビューモードで tapNavigation を渡さない場合はタップ領域を表示しない', async () => {
-      render(<PdfViewer {...defaultProps} />, { wrapper: Wrapper })
+    expect(consoleSpy).toHaveBeenCalledWith('PDF の読み込みに失敗しました', expect.any(Error))
+  })
 
-      // 既存の前/次ボタンは表示されるが、タップ領域は表示されない
-      await waitFor(() => {
-        expect(screen.getByLabelText('前のページ')).toBeInTheDocument()
-      })
+  // --- preview モードの contain 表示（縦長PDFが見切れないようコンテナ内に収める） ---
 
-      expect(screen.queryByLabelText('前のページへ移動')).not.toBeInTheDocument()
-      expect(screen.queryByLabelText('次のページへ移動')).not.toBeInTheDocument()
+  it('preview モードでは Page に onLoadSuccess が渡されアスペクト比が取得可能になる', async () => {
+    render(<PdfViewer {...defaultProps} currentPage={1} totalPages={5} />, { wrapper: Wrapper })
+
+    await waitFor(() => {
+      expect(screen.getByTestId('pdf-page')).toBeInTheDocument()
     })
+
+    // Page の onLoadSuccess が呼ばれ、アスペクト比が取得されている
+    expect(mockPdfConfig.pageLoadSuccessSpy).toHaveBeenCalled()
   })
 })

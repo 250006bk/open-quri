@@ -1,0 +1,141 @@
+import { GraduationCap, X } from 'lucide-react'
+
+import { Button } from '@/components/ui/button'
+import { ChatMarkdown } from '@/components/ui/chat-markdown'
+import { OverlayPanel } from '@/components/ui/overlay-panel'
+import { useIsDesktop } from '@/lib/useMediaQuery'
+import { cn } from '@/lib/utils'
+import { t } from '@/i18n/messages'
+
+export type InstructorQuestionDetailItem = {
+  id: string
+  /** open=回答待ち / answered=回答済み。 */
+  status: 'open' | 'answered'
+  /** 送信先スコープの表示名。 */
+  scopeLabel?: string
+  /** 講師に送った質問文。 */
+  question: string
+  /** 講師からの回答（未回答なら undefined）。 */
+  answer?: string
+}
+
+export type InstructorQuestionDetailPanelProps = {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** 表示する講師への質問の詳細（null なら何も表示しない）。 */
+  detail: InstructorQuestionDetailItem | null
+}
+
+/** ヘッダ + 本文。インライン側パネル / overlay の両方で同じ中身を描画する。 */
+function PanelBody({
+  detail,
+  onOpenChange,
+}: Pick<InstructorQuestionDetailPanelProps, 'detail' | 'onOpenChange'>) {
+  const answered = detail?.status === 'answered'
+  return (
+    <>
+      <div className="flex items-center justify-between border-b border-border px-4 py-3">
+        <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+          <GraduationCap className="size-4 shrink-0" aria-hidden="true" />
+          {t('chat_instructor_question_header')}
+        </p>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t('close_button')}
+          onClick={() => onOpenChange(false)}
+        >
+          <X className="size-4" aria-hidden="true" />
+        </Button>
+      </div>
+
+      {detail && (
+        <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
+          <div className="flex flex-col gap-1.5">
+            <span
+              className={cn(
+                'inline-flex w-fit items-center rounded-full px-2 py-0.5 text-xs font-medium',
+                answered ? 'bg-primary/10 text-primary' : 'bg-secondary text-secondary-foreground'
+              )}
+            >
+              {answered
+                ? t('chat_instructor_question_panel_answered')
+                : t('chat_instructor_question_panel_waiting')}
+            </span>
+            {detail.scopeLabel && (
+              <p className="text-xs text-secondary-foreground">
+                {t('chat_instructor_question_scope_prefix')}
+                <span className="text-foreground">{detail.scopeLabel}</span>
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <p className="text-xs font-medium text-secondary-foreground">
+              {t('chat_instructor_question_header')}
+            </p>
+            <div className="rounded-xl bg-secondary px-4 py-3 text-sm break-words text-foreground">
+              {detail.question}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <p className="text-xs font-medium text-secondary-foreground">
+              {t('chat_instructor_question_answer_header')}
+            </p>
+            {detail.answer ? (
+              <div className="chat-markdown rounded-xl border border-border bg-secondary/40 px-4 py-3 text-sm">
+                <ChatMarkdown>{detail.answer}</ChatMarkdown>
+              </div>
+            ) : (
+              <p className="rounded-xl border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">
+                {t('chat_instructor_question_panel_waiting')}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
+/**
+ * 講師とのやりとり（質問・回答）の詳細を出す右サイドパネル。AI チャットのタイムラインには
+ * ステータス行だけを並べ、本体はこのパネルに分離することで両者を混ぜない。
+ *
+ * lg+ ではスレッドの右に並ぶ「インライン側パネル」（非モーダル）。スレッドを覆い隠さず、
+ * 文脈（AI 対話・ステータス行）を見ながら質問・回答を読める。<lg では画面に並べる余地が
+ * ないため overlay（`OverlayPanel`）として上に重ねる。
+ */
+export function InstructorQuestionDetailPanel({
+  open,
+  onOpenChange,
+  detail,
+}: InstructorQuestionDetailPanelProps) {
+  const isDesktop = useIsDesktop()
+
+  if (isDesktop) {
+    // 閉じているときは描画しない＝幅を占有せず、スレッドが全幅に戻る。
+    if (!open) return null
+    return (
+      <aside
+        aria-label={t('chat_instructor_question_header')}
+        className="flex h-full w-96 shrink-0 flex-col border-l border-border bg-background"
+      >
+        <PanelBody detail={detail} onOpenChange={onOpenChange} />
+      </aside>
+    )
+  }
+
+  return (
+    <OverlayPanel
+      open={open}
+      onOpenChange={onOpenChange}
+      side="right"
+      ariaLabel={t('chat_instructor_question_header')}
+      className="w-96"
+    >
+      <PanelBody detail={detail} onOpenChange={onOpenChange} />
+    </OverlayPanel>
+  )
+}
