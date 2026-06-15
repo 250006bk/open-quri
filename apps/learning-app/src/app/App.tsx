@@ -4,15 +4,15 @@ import { Auth0Provider } from '@auth0/auth0-react'
 import createQueryClient from 'openapi-react-query'
 import AuthGuard from '@/components/AuthGuard'
 import AuthApiProvider from '@/components/AuthApiProvider'
+import LocalApiProvider from '@/components/LocalApiProvider'
 import { api } from '@/lib/api'
+import { resolveApiMode } from '@/lib/apiMode'
 import { ApiProvider } from '@/lib/api-context'
 import { AuthUserProvider } from '@/lib/auth-context'
 import { t } from '@/i18n/messages'
 import { useLocaleStore } from '@/stores/localeStore'
 import AppProvider from './provider'
 import AppRoutes from './routes'
-
-const useRealApi = !!import.meta.env.VITE_API_BASE_URL
 
 const mswNoopLogout = () => {}
 
@@ -35,14 +35,29 @@ function MswApiProvider({ children }: { children: React.ReactNode }) {
 }
 
 function App() {
+  const mode = resolveApiMode()
+
   // MSW モード時（VITE_API_BASE_URL 未設定）は Auth0 をバイパスする
-  if (!useRealApi) {
+  if (mode === 'mock') {
     return (
       <AppProvider>
         <BrowserRouter>
           <MswApiProvider>
             <AppRoutes />
           </MswApiProvider>
+        </BrowserRouter>
+      </AppProvider>
+    )
+  }
+
+  // ローカル agent モード（VITE_API_BASE_URL 設定 + Auth0 変数なし）
+  if (mode === 'local') {
+    return (
+      <AppProvider>
+        <BrowserRouter>
+          <LocalApiProvider>
+            <AppRoutes />
+          </LocalApiProvider>
         </BrowserRouter>
       </AppProvider>
     )

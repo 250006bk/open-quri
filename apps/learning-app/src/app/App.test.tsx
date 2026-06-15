@@ -1,14 +1,16 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
 import { CHANGELOG_VERSION, useChangelogSeenStore } from '@/features/changelog'
 
 const mockApiGet = vi.fn()
+const mockApiPut = vi.fn()
 
 vi.mock('@/lib/api', () => ({
   api: {
     GET: (...args: unknown[]) => mockApiGet(...args),
+    PUT: (...args: unknown[]) => mockApiPut(...args),
   },
 }))
 
@@ -58,6 +60,8 @@ describe('App', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     window.history.pushState({}, '', '/')
+    // ローカルモードテストで LocalApiProvider が呼ぶ PUT のデフォルト応答
+    mockApiPut.mockResolvedValue({ data: undefined, error: undefined })
   })
 
   it('/ でホーム画面を表示する', async () => {
@@ -178,5 +182,27 @@ describe('App', () => {
       },
       { timeout: 10000 }
     )
+  })
+
+  describe('ローカル agent モード (VITE_API_BASE_URL 設定 + Auth0 変数なし)', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs()
+    })
+
+    it('throw せずにホーム画面をレンダリングする', async () => {
+      vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8001')
+
+      mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/users/me/courses') return Promise.resolve(mockResponse([]))
+        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        return Promise.resolve(mockResponse([]))
+      })
+
+      render(<App />)
+
+      await waitFor(() => {
+        expect(screen.getByTestId('home-page')).toBeInTheDocument()
+      })
+    })
   })
 })

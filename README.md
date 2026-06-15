@@ -5,32 +5,41 @@
 > [!NOTE]
 > 現在は **限定メンバー向けの非公開トライアル** 段階です。対外ライセンスは未確定で、参加規約・CLA の整備が完了するまでは招待されたメンバーのみが利用できます。詳細は matsuolab/quri の構想ディスカッション（matsuolab/quri#951）を参照してください。
 
-## いま動かせるもの（Phase 1）
+## いま動かせるもの
 
-受講者向け SPA **learning-app** を、**MSW のモックだけで単体起動**できます。バックエンド API・LLM の API キー・認証（Auth0）はいずれも不要です。
+1. **モックモード（Phase 1）**: 受講者向け SPA **learning-app** を MSW のモックだけで単体起動。バックエンド・LLM の API キー・認証（Auth0）はいずれも不要
+2. **RAG agent モード（Phase 2）**: 単体で動く RAG agent（`apps/agent`）に learning-app を接続し、教材のローカル検索つきチャットを体験。必要なのは各自の OpenAI API キーのみ
 
 ```
 apps/
-  learning-app/     # 受講者向け React SPA（MSW モックで単体起動）
+  learning-app/     # 受講者向け React SPA
+  agent/            # 単体で動く RAG agent（FastAPI + sqlite ローカル検索）
 packages/
   ui/               # @quri/ui            共有 UI コンポーネント
   material-viewer/  # @quri/material-viewer 教材ビューア（PDF / ipynb）
-  contracts/        # @quri/contracts     受講者向け API 契約（型のみ）
+  contracts/        # @quri/contracts     受講者向け API 契約
+  chat-core/        # quri-chat-core      chat ドメイン + RAG チャットエンジン（Python）
 ```
 
 ## 必要なもの
 
 - Node.js 24（`.nvmrc` 参照）
 - pnpm 10（`packageManager` でピン留め済み）
+- （agent モードのみ）[uv](https://docs.astral.sh/uv/) と OpenAI API キー
 
 ## 起動
 
 ```bash
 pnpm install
-pnpm dev            # http://localhost:5173 （MSW モックで起動）
+pnpm dev            # http://localhost:5173
 ```
 
-`VITE_API_BASE_URL` を設定しない限り、API 呼び出しはすべて MSW のモックハンドラに解決され、Auth0 もバイパスされます。
+`pnpm dev` は agent の前提（uv / OPENAI_API_KEY / ANSWER_AGENT_MODEL_NAME / 教材索引）が揃っていれば **agent + learning-app を同時起動**し、揃っていなければ案内を表示して **MSW モックモード**で起動します。モックモードを明示するには `pnpm dev:mock` を使います。
+
+agent モードのセットアップ（環境変数・教材索引の作り方・教材の差し替え）は [`apps/agent/README.md`](apps/agent/README.md) を参照してください。
+
+> [!NOTE]
+> 教材は同梱していません。`apps/agent/README.md` の手順で索引（`index.sqlite`）を生成してください。
 
 ## テスト / Lint
 
@@ -47,7 +56,7 @@ pnpm format         # Prettier
 
 ## ロードマップ
 
-- **Phase 1（現在）**: learning-app をモックで単体起動。
-- **Phase 2**: 単体で動く RAG agent（`apps/agent` + `quri-agent-core`）とサンプル教材を追加。
+- **Phase 1（完了）**: learning-app をモックで単体起動。
+- **Phase 2（現在）**: 単体で動く RAG agent（`apps/agent` + `quri-chat-core`）を追加。教材の同梱は権利確認のうえ別途。
 - **Phase 3**: 持ち込み教材の索引化 CLI（`indexer`）。
 - **Phase 4**: パッケージ配布と matsuolab/quri への取り込み導線の安定化。
