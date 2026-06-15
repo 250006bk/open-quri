@@ -90,6 +90,12 @@ def _json_to_scope(s: str | None) -> Scope | None:
 
 
 def _citations_to_json(citations: tuple[SourceDocument, ...]) -> str | None:
+    """SourceDocument タプルを JSON 文字列に変換する。
+
+    安定したフィールドのみ永続化する: source_type, media_type, title, excerpt,
+    material_id, page_number。document_type / source_uri は永続化せず、読み取り時は
+    SourceDocument のデフォルト（file / 空文字）に戻る（matsuolab/quri #683 と同方針）。
+    """
     if not citations:
         return None
     return json.dumps(
@@ -108,6 +114,11 @@ def _citations_to_json(citations: tuple[SourceDocument, ...]) -> str | None:
 
 
 def _json_to_citations(s: str | None, message_id: UUID) -> tuple[SourceDocument, ...]:
+    """JSON 文字列を SourceDocument タプルへ復元する。
+
+    document_type / source_uri は永続化されていないため SourceDocument のデフォルト値
+    （file / 空文字）に戻る。旧形式に document_type / source_uri が含まれていても無視する。
+    """
     if s is None:
         return ()
     try:

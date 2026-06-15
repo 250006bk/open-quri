@@ -4,6 +4,8 @@ export interface MockCitation {
   title: string
   excerpt: string
   materialId: string
+  documentType: 'file' | 'link'
+  externalUrl?: string | null
   pageNumber?: number
 }
 
@@ -29,7 +31,17 @@ export const mockResponses: Record<string, MockResponse> = {
         title: '第3回講義: ニューラルネットワーク',
         excerpt: 'ニューラルネットワークは誤差逆伝播法によって学習する',
         materialId: '550e8400-e29b-41d4-a716-446655440001',
+        documentType: 'file',
         pageNumber: 12,
+      },
+      {
+        sourceType: 'material',
+        mediaType: 'text/html',
+        title: 'Backpropagation - Notion ノート',
+        excerpt: '誤差逆伝播法の直感的な解説',
+        materialId: '550e8400-e29b-41d4-a716-446655440011',
+        documentType: 'link',
+        externalUrl: 'https://www.notion.so/backpropagation-notes',
       },
     ],
   },
@@ -48,6 +60,7 @@ export const mockResponses: Record<string, MockResponse> = {
         title: '第2回講義: 最適化',
         excerpt: '勾配が最適化を導く',
         materialId: '550e8400-e29b-41d4-a716-446655440002',
+        documentType: 'file',
         pageNumber: 7,
       },
     ],
@@ -67,6 +80,7 @@ export const mockResponses: Record<string, MockResponse> = {
         title: '第4回講義: 損失関数と正則化',
         excerpt: '損失関数は学習の方向性を決定する',
         materialId: '550e8400-e29b-41d4-a716-446655440003',
+        documentType: 'file',
         pageNumber: 3,
       },
       {
@@ -75,6 +89,7 @@ export const mockResponses: Record<string, MockResponse> = {
         title: '第4回講義: 損失関数と正則化',
         excerpt: 'クロスエントロピーは分類タスクの標準的な損失関数',
         materialId: '550e8400-e29b-41d4-a716-446655440003',
+        documentType: 'file',
         pageNumber: 15,
       },
     ],
@@ -100,7 +115,17 @@ export const mockResponses: Record<string, MockResponse> = {
         title: '第5回講義: Transformer',
         excerpt: 'Attention機構は入力系列の各位置間の関連度を動的に計算する',
         materialId: '550e8400-e29b-41d4-a716-446655440004',
+        documentType: 'file',
         pageNumber: 8,
+      },
+      {
+        sourceType: 'material',
+        mediaType: 'text/html',
+        title: 'Attention Is All You Need - arXiv',
+        excerpt: 'We propose a new simple network architecture, the Transformer',
+        materialId: '550e8400-e29b-41d4-a716-446655440014',
+        documentType: 'link',
+        externalUrl: 'https://arxiv.org/abs/1706.03762',
       },
     ],
   },
@@ -219,6 +244,7 @@ Transformerは再帰構造を持たないため、系列順序を明示的にエ
         title: '第1回講義: 深層学習の基礎',
         excerpt: '深層学習は多層のニューラルネットワークを用いてデータから特徴を自動学習する',
         materialId: '550e8400-e29b-41d4-a716-446655440010',
+        documentType: 'file',
         pageNumber: 1,
       },
       {
@@ -227,6 +253,7 @@ Transformerは再帰構造を持たないため、系列順序を明示的にエ
         title: '第5回講義: Transformerアーキテクチャ',
         excerpt: 'Self-Attentionは系列内の各位置間の関連度を動的に計算する',
         materialId: '550e8400-e29b-41d4-a716-446655440004',
+        documentType: 'file',
         pageNumber: 8,
       },
       {
@@ -235,6 +262,7 @@ Transformerは再帰構造を持たないため、系列順序を明示的にエ
         title: '第3回講義: 最適化手法',
         excerpt: 'Adam最適化手法はモーメンタムとRMSpropを組み合わせた適応的学習率手法',
         materialId: '550e8400-e29b-41d4-a716-446655440011',
+        documentType: 'file',
         pageNumber: 15,
       },
     ],
@@ -287,6 +315,7 @@ Dropoutは学習時に各ニューロンを確率 $p$ でランダムに無効�
         title: '第4回講義: 損失関数と正則化',
         excerpt: '正則化は過学習を防ぎ汎化性能を向上させる技術である',
         materialId: '550e8400-e29b-41d4-a716-446655440003',
+        documentType: 'file',
         pageNumber: 3,
       },
     ],

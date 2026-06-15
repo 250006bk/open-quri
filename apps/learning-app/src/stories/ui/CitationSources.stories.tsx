@@ -19,35 +19,102 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-const mockSources = [
+const fileOnlySources = [
   {
     title: 'ニューラルネットワークの基礎',
     excerpt: 'ニューラルネットワークは、生物の神経系を模した計算モデルです。',
     materialId: '550e8400-e29b-41d4-a716-446655440002',
+    documentType: 'file' as const,
     pageNumber: 5,
   },
   {
     title: '深層学習入門 / スライド資料',
     excerpt: '多層パーセプトロンにおける誤差逆伝播法の原理を解説します。',
     materialId: '660e8400-e29b-41d4-a716-446655440003',
+    documentType: 'file' as const,
     pageNumber: 12,
   },
   {
     title: '機械学習の数理',
     excerpt: '勾配降下法は、損失関数の最小化を目指す最適化手法であり…',
     materialId: '770e8400-e29b-41d4-a716-446655440004',
+    documentType: 'file' as const,
+  },
+]
+
+const mixedSources = [
+  {
+    title: '第5回講義: Transformer',
+    excerpt: 'Attention機構は入力系列の各位置間の関連度を動的に計算する',
+    materialId: '550e8400-e29b-41d4-a716-446655440004',
+    documentType: 'file' as const,
+    pageNumber: 8,
+  },
+  {
+    title: 'Attention Is All You Need - arXiv',
+    excerpt: 'We propose a new simple network architecture, the Transformer',
+    materialId: '550e8400-e29b-41d4-a716-446655440014',
+    documentType: 'link' as const,
+    externalUrl: 'https://arxiv.org/abs/1706.03762',
+  },
+  {
+    title: 'Transformer 解説 - Notion ノート',
+    excerpt: 'Self-Attention の直感的な解説と実装例',
+    materialId: '550e8400-e29b-41d4-a716-446655440024',
+    documentType: 'link' as const,
+    externalUrl: 'https://www.notion.so/transformer-notes',
   },
 ]
 
 /**
- * 引用元が複数件ある場合の表示。
- * トリガーをクリックすると引用元カードが展開される。
+ * FileDocument のみで構成された引用元リスト。
+ * カードをクリックすると ContentPreviewDialog が開く。アイコンは FileText。
  *
- * @summary 複数の引用元を折りたたみ表示
+ * @summary FileDocument（PDF・Notebook）の引用元カード
  */
-export const Default: Story = {
+export const FileDocumentSources: Story = {
   args: {
-    sources: mockSources,
+    sources: fileOnlySources,
+  },
+}
+
+/**
+ * FileDocument と LinkDocument が混在した引用元リスト。
+ * FileDocument カードは FileText アイコン + button 要素（クリックでプレビュー）。
+ * LinkDocument カードは ExternalLink アイコン + a 要素（クリックで別タブ表示）。
+ *
+ * @summary FileDocument と LinkDocument が混在する引用元リスト
+ */
+export const MixedDocumentTypes: Story = {
+  args: {
+    sources: mixedSources,
+  },
+}
+
+/**
+ * LinkDocument のみで構成された引用元リスト。
+ * すべてのカードが ExternalLink アイコンの anchor タグで描画される。
+ *
+ * @summary LinkDocument のみの引用元（すべて別タブで開く）
+ */
+export const LinkDocumentSources: Story = {
+  args: {
+    sources: [
+      {
+        title: 'Attention Is All You Need - arXiv',
+        excerpt: 'We propose a new simple network architecture, the Transformer',
+        materialId: '550e8400-e29b-41d4-a716-446655440014',
+        documentType: 'link' as const,
+        externalUrl: 'https://arxiv.org/abs/1706.03762',
+      },
+      {
+        title: 'Backpropagation - Notion ノート',
+        excerpt: '誤差逆伝播法の直感的な解説',
+        materialId: '550e8400-e29b-41d4-a716-446655440011',
+        documentType: 'link' as const,
+        externalUrl: 'https://www.notion.so/backpropagation-notes',
+      },
+    ],
   },
 }
 
@@ -58,7 +125,7 @@ export const Default: Story = {
  */
 export const SingleSource: Story = {
   args: {
-    sources: [mockSources[0]],
+    sources: [fileOnlySources[0]],
   },
 }
 
@@ -74,20 +141,21 @@ export const NoSources: Story = {
 }
 
 /**
- * アシスタントメッセージの中で引用元が表示される実際のコンテキスト。
+ * アシスタントメッセージの中で FileDocument + LinkDocument が混在する引用元が表示される実際のコンテキスト。
+ * FileDocument カードは FileText アイコン、LinkDocument カードは ExternalLink アイコン。
  *
- * @summary チャットメッセージ内での引用元表示
+ * @summary チャットメッセージ内での混在引用元表示
  */
-export const InChatMessage: StoryObj = {
+export const InChatMessageWithMixedTypes: StoryObj = {
   render: () => (
     <div className="space-y-4">
-      <ChatMessage role="user">逆伝播法について教えて</ChatMessage>
+      <ChatMessage role="user">Attention 機構について教えて</ChatMessage>
       <ChatMessage role="assistant">
         <p>
-          逆伝播法（Backpropagation）は、ニューラルネットワークの学習において最も重要なアルゴリズムの一つです。
-          出力層から入力層に向かって誤差を伝播させ、各重みの勾配を効率的に計算します。
+          Attention 機構は Transformer モデルの中核をなすメカニズムです。
+          入力系列の任意の位置間の関係を直接モデル化できます。
         </p>
-        <CitationSources sources={mockSources} />
+        <CitationSources sources={mixedSources} />
       </ChatMessage>
     </div>
   ),

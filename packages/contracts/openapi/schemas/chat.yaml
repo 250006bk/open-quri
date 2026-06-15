@@ -1,3 +1,12 @@
+CitationDocumentType:
+  type: string
+  enum:
+    - file
+    - link
+  description: |
+    ドキュメント種別:
+    - file: アップロードファイル（PDF、Notebook等）
+    - link: 外部URL（Notion、arXiv等）
 Citation:
   type: object
   required:
@@ -6,6 +15,7 @@ Citation:
     - title
     - excerpt
     - material_id
+    - document_type
   properties:
     source_type:
       type: string
@@ -30,6 +40,23 @@ Citation:
       format: uuid
       description: 引用元の教材ID（教材ページへのリンク生成用）
       example: 550e8400-e29b-41d4-a716-446655440002
+    document_type:
+      $ref: '#/CitationDocumentType'
+      description: |
+        ドキュメント種別:
+        - file: アップロードファイル（PDF、Notebook等）
+        - link: 外部URL（Notion、arXiv等）
+      example: file
+    external_url:
+      type: string
+      format: uri
+      nullable: true
+      description: |
+        LinkDocument の外部 URL。
+        - document_type が link かつ source_uri が http:// または https:// で始まる場合のみ値が入る
+        - document_type が file の場合は null
+        - source_uri が HTTP(S) 以外のスキーマを持つ LinkDocument は引用元リストに含まれないため常に null にはならない
+      example: https://www.notion.so/page-id
     page_number:
       type: integer
       minimum: 1

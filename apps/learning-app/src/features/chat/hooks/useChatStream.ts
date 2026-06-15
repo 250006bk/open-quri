@@ -169,6 +169,8 @@ export function useChatStream(trackingThreadId?: string) {
                     title: event.title,
                     excerpt: event.excerpt,
                     materialId: event.materialId,
+                    documentType: event.documentType,
+                    externalUrl: event.externalUrl ?? null,
                     pageNumber: event.pageNumber,
                   })
                 } else if (event.type === 'finish') {
@@ -298,6 +300,8 @@ export function useChatStream(trackingThreadId?: string) {
                   title: c.title,
                   excerpt: c.excerpt,
                   materialId: c.material_id,
+                  documentType: c.document_type,
+                  externalUrl: c.external_url,
                   pageNumber: c.page_number ?? undefined,
                 })),
               }),

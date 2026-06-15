@@ -275,43 +275,6 @@ class SourceType(StrEnum):
     material = "material"
 
 
-class Citation(BaseModel):
-    source_type: Annotated[
-        SourceType, Field(description="引用元のドキュメント種別", examples=["material"])
-    ]
-    media_type: Annotated[
-        str,
-        Field(
-            description="ドキュメントの MIME タイプ（例: application/pdf）",
-            examples=["application/pdf"],
-        ),
-    ]
-    title: Annotated[
-        str,
-        Field(
-            description="引用元のドキュメント名（表示用）",
-            examples=["ニューラルネットワークの基礎 / スライド資料"],
-        ),
-    ]
-    excerpt: Annotated[
-        str,
-        Field(
-            description="引用された文章の抜粋",
-            examples=["ニューラルネットワークは、生物の神経系を模した計算モデルです。"],
-        ),
-    ]
-    material_id: Annotated[
-        UUID,
-        Field(
-            description="引用元の教材ID（教材ページへのリンク生成用）",
-            examples=["550e8400-e29b-41d4-a716-446655440002"],
-        ),
-    ]
-    page_number: Annotated[
-        int | None, Field(description="引用元のページ番号", examples=[5], ge=1)
-    ] = None
-
-
 class MessageFeedbackType(StrEnum):
     good = "good"
     bad = "bad"
@@ -320,6 +283,11 @@ class MessageFeedbackType(StrEnum):
 class MessageRole(StrEnum):
     user = "user"
     assistant = "assistant"
+
+
+class CitationDocumentType(StrEnum):
+    file = "file"
+    link = "link"
 
 
 class Type5(StrEnum):
@@ -548,6 +516,57 @@ class Location(BaseModel):
 
 class ThreadListResponse(BaseModel):
     threads: Annotated[list[ThreadListItem], Field(description="スレッド一覧")]
+
+
+class Citation(BaseModel):
+    source_type: Annotated[
+        SourceType, Field(description="引用元のドキュメント種別", examples=["material"])
+    ]
+    media_type: Annotated[
+        str,
+        Field(
+            description="ドキュメントの MIME タイプ（例: application/pdf）",
+            examples=["application/pdf"],
+        ),
+    ]
+    title: Annotated[
+        str,
+        Field(
+            description="引用元のドキュメント名（表示用）",
+            examples=["ニューラルネットワークの基礎 / スライド資料"],
+        ),
+    ]
+    excerpt: Annotated[
+        str,
+        Field(
+            description="引用された文章の抜粋",
+            examples=["ニューラルネットワークは、生物の神経系を模した計算モデルです。"],
+        ),
+    ]
+    material_id: Annotated[
+        UUID,
+        Field(
+            description="引用元の教材ID（教材ページへのリンク生成用）",
+            examples=["550e8400-e29b-41d4-a716-446655440002"],
+        ),
+    ]
+    document_type: Annotated[
+        CitationDocumentType,
+        Field(
+            description="ドキュメント種別:\n- file: アップロードファイル（PDF、Notebook等）\n- link: 外部URL（Notion、arXiv等）\n",
+            examples=["file"],
+        ),
+    ]
+    external_url: Annotated[
+        AnyUrl | None,
+        Field(
+            description="LinkDocument の外部 URL。\n- document_type が link かつ source_uri が http:// または https:// で始まる場合のみ値が入る\n- document_type が file の場合は null\n- source_uri が HTTP(S) 以外のスキーマを持つ LinkDocument は引用元リストに含まれないため常に null にはならない\n",
+            examples=["https://www.notion.so/page-id"],
+        ),
+    ] = None
+    page_number: Annotated[
+        int | None, Field(description="引用元のページ番号", examples=[5], ge=1)
+    ] = None
 
 
 class TraceStep(RootModel[ThoughtTraceStep | ToolCallTraceStep]):

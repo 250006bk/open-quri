@@ -956,6 +956,13 @@ export interface components {
          * @enum {string}
          */
         MessageRole: "user" | "assistant";
+        /**
+         * @description ドキュメント種別:
+         *     - file: アップロードファイル（PDF、Notebook等）
+         *     - link: 外部URL（Notion、arXiv等）
+         * @enum {string}
+         */
+        CitationDocumentType: "file" | "link";
         Citation: {
             /**
              * @description 引用元のドキュメント種別
@@ -984,6 +991,22 @@ export interface components {
              * @example 550e8400-e29b-41d4-a716-446655440002
              */
             material_id: string;
+            /**
+             * @description ドキュメント種別:
+             *     - file: アップロードファイル（PDF、Notebook等）
+             *     - link: 外部URL（Notion、arXiv等）
+             * @example file
+             */
+            document_type: components["schemas"]["CitationDocumentType"];
+            /**
+             * Format: uri
+             * @description LinkDocument の外部 URL。
+             *     - document_type が link かつ source_uri が http:// または https:// で始まる場合のみ値が入る
+             *     - document_type が file の場合は null
+             *     - source_uri が HTTP(S) 以外のスキーマを持つ LinkDocument は引用元リストに含まれないため常に null にはならない
+             * @example https://www.notion.so/page-id
+             */
+            external_url?: string | null;
             /**
              * @description 引用元のページ番号
              * @example 5

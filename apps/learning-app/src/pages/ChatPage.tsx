@@ -40,7 +40,14 @@ type ServerCitation = components['schemas']['Citation']
 function storeCitationToItem(
   c: NonNullable<StoreChatMessage['citations']>[number]
 ): CitationSourceItem {
-  return { title: c.title, excerpt: c.excerpt, materialId: c.materialId, pageNumber: c.pageNumber }
+  return {
+    title: c.title,
+    excerpt: c.excerpt,
+    materialId: c.materialId,
+    documentType: c.documentType,
+    externalUrl: c.externalUrl,
+    pageNumber: c.pageNumber,
+  }
 }
 
 function serverCitationToItem(c: ServerCitation): CitationSourceItem {
@@ -48,6 +55,8 @@ function serverCitationToItem(c: ServerCitation): CitationSourceItem {
     title: c.title,
     excerpt: c.excerpt,
     materialId: c.material_id,
+    documentType: c.document_type,
+    externalUrl: c.external_url,
     pageNumber: c.page_number,
   }
 }
@@ -62,6 +71,8 @@ function serverCitationToStore(
     title: c.title,
     excerpt: c.excerpt,
     materialId: c.material_id,
+    documentType: c.document_type,
+    externalUrl: c.external_url,
     pageNumber: c.page_number,
   }
 }

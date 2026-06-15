@@ -15,7 +15,7 @@ outbound presentation adapter。auth・storage・ルート配線は各アプリ�
 import logging
 from collections.abc import AsyncIterator, Iterator
 
-from pydantic import BaseModel
+from pydantic import AnyUrl, BaseModel
 from pydantic_ai.exceptions import ModelHTTPError
 from quri_chat_core.application.chat_stream_event import (
     ChatEvent,
@@ -46,6 +46,7 @@ from quri_chat_presentation_adapters.sse_models import (
     ChatStreamToolInputStart,
     ChatStreamToolOutputAvailable,
     DataThreadPayload,
+    DocumentType,
     FinishReason,
     SourceType,
     StreamErrorCode,
@@ -158,6 +159,14 @@ async def serialize_chat_stream(
                         yield _sse_event(ChatStreamTextStart(type="text-start", id=text_part_id))
                     yield _sse_event(ChatStreamTextEnd(type="text-end", id=text_part_id))
                     for src_doc in citations:
+                        # 防御的ガード: document_type=link かつ非 HTTP(S) の不整合な SourceDocument は
+                        # 送信しない。現在のエンジンは非 HTTP(S) を "file" と推定するため通常は発火しないが、
+                        # link を主張する citation には必ず HTTP(S) の external_url が伴う不変条件を守る。
+                        # 非 HTTP(S) LinkDocument の AC4 除外を materials に基づき権威的に行うのは
+                        # 履歴取得 (GET /v1/threads/{id}) 側。
+                        if src_doc.document_type == "link" and not src_doc.is_external_link():
+                            continue
+                        external_url = src_doc.external_url()
                         yield _sse_event(
                             ChatStreamSourceDocument(
                                 type="source-document",
@@ -166,6 +175,8 @@ async def serialize_chat_stream(
                                 title=src_doc.title,
                                 excerpt=src_doc.excerpt,
                                 materialId=src_doc.material_id,
+                                documentType=DocumentType(src_doc.document_type),
+                                externalUrl=AnyUrl(external_url) if external_url else None,
                                 pageNumber=src_doc.page_number,
                             )
                         )
