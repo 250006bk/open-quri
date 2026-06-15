@@ -15,7 +15,21 @@ outbound presentation adapter。auth・storage・ルート配線は各アプリ�
 import logging
 from collections.abc import AsyncIterator, Iterator
 
-from py_models import (
+from pydantic import BaseModel
+from pydantic_ai.exceptions import ModelHTTPError
+from quri_chat_core.application.chat_stream_event import (
+    ChatEvent,
+    ReasoningEndEvent,
+    ReasoningStartEvent,
+    StreamCompleted,
+    TextDeltaEvent,
+    ThreadConfirmed,
+    ToolInputAvailableEvent,
+    ToolInputStartEvent,
+    ToolOutputAvailableEvent,
+)
+
+from quri_chat_presentation_adapters.sse_models import (
     ChatStreamDataThread,
     ChatStreamError,
     ChatStreamFinish,
@@ -35,19 +49,6 @@ from py_models import (
     FinishReason,
     SourceType,
     StreamErrorCode,
-)
-from pydantic import BaseModel
-from pydantic_ai.exceptions import ModelHTTPError
-from quri_chat_core.application.chat_stream_event import (
-    ChatEvent,
-    ReasoningEndEvent,
-    ReasoningStartEvent,
-    StreamCompleted,
-    TextDeltaEvent,
-    ThreadConfirmed,
-    ToolInputAvailableEvent,
-    ToolInputStartEvent,
-    ToolOutputAvailableEvent,
 )
 
 logger = logging.getLogger(__name__)
