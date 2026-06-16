@@ -807,6 +807,11 @@ export interface components {
             messages: components["schemas"]["ChatMessage"][];
             /** @description スレッドの現在のスコープ */
             scope?: components["schemas"]["Scope"];
+            /**
+             * @description スレッドに紐づく講師への質問一覧。AI対話本文には混ぜず、ステータス行と詳細パネルの表示に使う。
+             * @default []
+             */
+            instructor_questions: components["schemas"]["InstructorQuestionThreadItem"][];
         };
         MessageFeedbackRequest: {
             type: components["schemas"]["MessageFeedbackType"];
@@ -1079,6 +1084,50 @@ export interface components {
             sent_at: string;
             /** @description 当該ユーザーが付けたフィードバック。未フィードバックは null（assistant メッセージのみ有意、user メッセージでは常に null） */
             feedback: components["schemas"]["MessageFeedbackType"] | null;
+        };
+        /**
+         * @description 講師への質問ステータス:
+         *     - open: 講師の回答待ち
+         *     - closed: 講師が回答済み
+         * @enum {string}
+         */
+        InstructorQuestionStatus: "open" | "closed";
+        InstructorQuestionThreadItem: {
+            /**
+             * Format: uuid
+             * @description 講師への質問ID
+             * @example 550e8400-e29b-41d4-a716-446655440010
+             */
+            id: string;
+            status: components["schemas"]["InstructorQuestionStatus"];
+            /** @description 講師へ質問した時点のスレッドスコープ */
+            scope: components["schemas"]["Scope"];
+            /**
+             * @description 講師へ送った質問文
+             * @example このAI回答の前提を講師に確認したいです。
+             */
+            question_text: string;
+            /**
+             * @description 講師からの回答本文。未回答の場合は null。
+             * @example 講義資料 p.12 の定義に従うと、この式変形で問題ありません。
+             */
+            answer_text: string | null;
+            /**
+             * Format: date-time
+             * @description 講師への質問送信日時
+             * @example 2026-06-16T10:00:00Z
+             */
+            asked_at: string;
+            /**
+             * @description 講師が回答した日時。未回答の場合は null。
+             * @example 2026-06-17T09:30:00Z
+             */
+            answered_at: string | null;
+            /**
+             * @description 受講生が回答を確認した日時。未回答または未読の場合は null。
+             * @example 2026-06-17T10:00:00Z
+             */
+            answer_read_at: string | null;
         };
         QuizAnswerInput: {
             /**

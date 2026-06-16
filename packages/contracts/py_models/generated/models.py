@@ -271,8 +271,24 @@ class ThreadListItem(BaseModel):
     ] = None
 
 
+class AnswerText(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="講師からの回答本文。未回答の場合は null。",
+            examples=["講義資料 p.12 の定義に従うと、この式変形で問題ありません。"],
+            min_length=1,
+        ),
+    ]
+
+
 class SourceType(StrEnum):
     material = "material"
+
+
+class InstructorQuestionStatus(StrEnum):
+    open = "open"
+    closed = "closed"
 
 
 class MessageFeedbackType(StrEnum):
@@ -518,6 +534,51 @@ class ThreadListResponse(BaseModel):
     threads: Annotated[list[ThreadListItem], Field(description="スレッド一覧")]
 
 
+class InstructorQuestionThreadItem(BaseModel):
+    id: Annotated[
+        UUID,
+        Field(
+            description="講師への質問ID",
+            examples=["550e8400-e29b-41d4-a716-446655440010"],
+        ),
+    ]
+    status: InstructorQuestionStatus
+    scope: Annotated[Scope, Field(description="講師へ質問した時点のスレッドスコープ")]
+    question_text: Annotated[
+        str,
+        Field(
+            description="講師へ送った質問文",
+            examples=["このAI回答の前提を講師に確認したいです。"],
+            min_length=1,
+        ),
+    ]
+    answer_text: Annotated[
+        AnswerText | None,
+        Field(
+            description="講師からの回答本文。未回答の場合は null。",
+            examples=["講義資料 p.12 の定義に従うと、この式変形で問題ありません。"],
+        ),
+    ]
+    asked_at: Annotated[
+        AwareDatetime,
+        Field(description="講師への質問送信日時", examples=["2026-06-16T10:00:00Z"]),
+    ]
+    answered_at: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="講師が回答した日時。未回答の場合は null。",
+            examples=["2026-06-17T09:30:00Z"],
+        ),
+    ]
+    answer_read_at: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="受講生が回答を確認した日時。未回答または未読の場合は null。",
+            examples=["2026-06-17T10:00:00Z"],
+        ),
+    ]
+
+
 class Citation(BaseModel):
     source_type: Annotated[
         SourceType, Field(description="引用元のドキュメント種別", examples=["material"])
@@ -706,3 +767,10 @@ class ThreadDetail(BaseModel):
         list[ChatMessage], Field(description="スレッド内のメッセージ一覧（時系列順）")
     ]
     scope: Annotated[Scope | None, Field(description="スレッドの現在のスコープ")] = None
+    instructor_questions: Annotated[
+        list[InstructorQuestionThreadItem] | None,
+        Field(
+            default_factory=list,
+            description="スレッドに紐づく講師への質問一覧。AI対話本文には混ぜず、ステータス行と詳細パネルの表示に使う。",
+        ),
+    ]
