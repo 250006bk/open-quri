@@ -329,6 +329,17 @@ class ToolCallTraceStep(BaseModel):
     output: Annotated[dict[str, Any], Field(description="ツールの実行結果")]
 
 
+class CreateInstructorQuestionRequest(BaseModel):
+    question_text: Annotated[
+        str,
+        Field(
+            description="講師へ送る質問文。既定値はクライアント側でAIへの質問文からセットする。",
+            examples=["この回答の式変形が正しいか確認したいです。"],
+            min_length=1,
+        ),
+    ]
+
+
 class MessageFeedbackRequest(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -632,6 +643,10 @@ class Citation(BaseModel):
 
 class TraceStep(RootModel[ThoughtTraceStep | ToolCallTraceStep]):
     root: Annotated[ThoughtTraceStep | ToolCallTraceStep, Field(discriminator="type")]
+
+
+class CreateInstructorQuestionResponse(BaseModel):
+    instructor_question: InstructorQuestionThreadItem
 
 
 class UserSettings(BaseModel):

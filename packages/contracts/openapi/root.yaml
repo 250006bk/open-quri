@@ -741,6 +741,53 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       x-authz-gate: exists(course[member])
       x-authz-filter: thread[owner]
+  /v1/threads/{thread_id}/instructor-questions:
+    post:
+      operationId: createInstructorQuestion
+      summary: スレッドから講師への質問を送信する
+      description: |
+        自分のスコープ付きスレッドから講師への質問を送信する。
+        質問本文はチャットメッセージには追加せず、講師質問の専用リソースとして保存する。
+        同じスレッドに未回答の講師への質問がある間は再送信できない。
+      tags:
+        - chat
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: スレッドID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInstructorQuestionRequest'
+      responses:
+        '201':
+          description: 講師への質問を作成した
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateInstructorQuestionResponse'
+        '404':
+          description: 指定されたスレッドが存在しない、所有者でない、またはスレッドスコープのコースに所属していない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: スレッドにスコープがない、または未回答の講師への質問が既に存在する
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: exists(course[member])
+      x-authz-filter: thread[owner] & course[member]
   /v1/messages/{message_id}/feedback:
     put:
       operationId: setMessageFeedback
@@ -1149,6 +1196,10 @@ components:
       $ref: schemas/chat.yaml#/ThreadListResponse
     ThreadDetail:
       $ref: schemas/chat.yaml#/ThreadDetail
+    CreateInstructorQuestionRequest:
+      $ref: schemas/chat.yaml#/CreateInstructorQuestionRequest
+    CreateInstructorQuestionResponse:
+      $ref: schemas/chat.yaml#/CreateInstructorQuestionResponse
     MessageFeedbackRequest:
       $ref: schemas/chat.yaml#/MessageFeedbackRequest
     Scope:

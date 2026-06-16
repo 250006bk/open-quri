@@ -327,6 +327,28 @@ export interface paths {
         patch: operations["updateThread"];
         trace?: never;
     };
+    "/v1/threads/{thread_id}/instructor-questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * スレッドから講師への質問を送信する
+         * @description 自分のスコープ付きスレッドから講師への質問を送信する。
+         *     質問本文はチャットメッセージには追加せず、講師質問の専用リソースとして保存する。
+         *     同じスレッドに未回答の講師への質問がある間は再送信できない。
+         */
+        post: operations["createInstructorQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/messages/{message_id}/feedback": {
         parameters: {
             query?: never;
@@ -812,6 +834,16 @@ export interface components {
              * @default []
              */
             instructor_questions: components["schemas"]["InstructorQuestionThreadItem"][];
+        };
+        CreateInstructorQuestionRequest: {
+            /**
+             * @description 講師へ送る質問文。既定値はクライアント側でAIへの質問文からセットする。
+             * @example この回答の式変形が正しいか確認したいです。
+             */
+            question_text: string;
+        };
+        CreateInstructorQuestionResponse: {
+            instructor_question: components["schemas"]["InstructorQuestionThreadItem"];
         };
         MessageFeedbackRequest: {
             type: components["schemas"]["MessageFeedbackType"];
@@ -1930,6 +1962,51 @@ export interface operations {
             };
             /** @description スレッドが存在しない */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    createInstructorQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description スレッドID */
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInstructorQuestionRequest"];
+            };
+        };
+        responses: {
+            /** @description 講師への質問を作成した */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateInstructorQuestionResponse"];
+                };
+            };
+            /** @description 指定されたスレッドが存在しない、所有者でない、またはスレッドスコープのコースに所属していない */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description スレッドにスコープがない、または未回答の講師への質問が既に存在する */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

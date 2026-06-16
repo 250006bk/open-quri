@@ -276,6 +276,23 @@ InstructorQuestionThreadItem:
         - type: 'null'
       description: 受講生が回答を確認した日時。未回答または未読の場合は null。
       example: '2026-06-17T10:00:00Z'
+CreateInstructorQuestionRequest:
+  type: object
+  required:
+    - question_text
+  properties:
+    question_text:
+      type: string
+      minLength: 1
+      description: 講師へ送る質問文。既定値はクライアント側でAIへの質問文からセットする。
+      example: この回答の式変形が正しいか確認したいです。
+CreateInstructorQuestionResponse:
+  type: object
+  required:
+    - instructor_question
+  properties:
+    instructor_question:
+      $ref: '#/InstructorQuestionThreadItem'
 ThreadDetail:
   type: object
   required:
