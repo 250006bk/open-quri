@@ -41,6 +41,18 @@ agent モードのセットアップ（環境変数・教材索引の作り方�
 > [!NOTE]
 > 教材は同梱していません。`apps/agent/README.md` の手順で索引（`index.sqlite`）を生成してください。
 
+## 動作確認用のサンプル教材（モックモード）
+
+MSW モックモードで教材ビューア（PDF / Jupyter Notebook）を手元で確認するには、**任意の** PDF / ipynb を以下の名前で配置してください。モックハンドラがこれらを教材の中身として参照します。
+
+| 配置先 | 用途 |
+|--------|------|
+| `apps/learning-app/public/sample_portrait.pdf` | 縦向きの PDF 教材 |
+| `apps/learning-app/public/sample_landscape.pdf` | 横向きの PDF 教材（講義スライド等） |
+| `apps/learning-app/public/sample_notebook.ipynb` | 演習ノートブック |
+
+権利保護のためサンプル教材はリポジトリに同梱していません。これらのパスは `.gitignore` で除外済みなので、配置したファイルがコミットされることはありません。未配置の場合は教材ビューアがファイルを読み込めず 404 になりますが、それ以外の機能は問題なく動作します。
+
 ## テスト / Lint
 
 ```bash

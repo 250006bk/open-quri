@@ -159,6 +159,9 @@ const defaultMaterials = [
   },
 ]
 
+// 動作確認用のサンプル教材。権利保護のためリポジトリには同梱しない。
+// 手元で教材ビューアを確認する場合は、ルート README「動作確認用のサンプル教材」に従い
+// 任意の PDF / ipynb を public/ に同名で配置する（未配置なら 404 になる）。
 const SAMPLE_PDF_PORTRAIT = '/sample_portrait.pdf'
 const SAMPLE_PDF_LANDSCAPE = '/sample_landscape.pdf'
 const SAMPLE_NOTEBOOK = '/sample_notebook.ipynb'

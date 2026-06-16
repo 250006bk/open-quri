@@ -20,7 +20,11 @@ src/components/ai-elements/
 src/paraglide/
 project.inlang/
 
-# Sample PDFs for development
+# 動作確認用サンプル教材（各自で配置する。権利保護のためリポジトリには含めない）
+# 詳細はルート README「動作確認用のサンプル教材」を参照
+public/sample_portrait.pdf
+public/sample_landscape.pdf
+public/sample_notebook.ipynb
 public/sample-pdfs/
 
 # Editor directories and files
