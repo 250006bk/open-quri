@@ -296,7 +296,7 @@ function NotebookWithColabStory({ colabOpened }: { colabOpened: boolean }) {
             />
             <HeaderIconLink
               href={GOOGLE_DRIVE_URL}
-              label="Googleドライブを開く"
+              label="マイドライブを開く"
               icon={<FolderOpen className="size-4" />}
             />
           </>
@@ -342,7 +342,7 @@ export const NotebookWithColabAction: Story = {
 
 /**
  * このブラウザで一度 Colab を開いたノートブックを再閲覧した状態。
- * 「Googleドライブを開く」が加わって導線が2つになったら、ヘッダーが混まないよう
+ * 「マイドライブを開く」が加わって導線が2つになったら、ヘッダーが混まないよう
  * どちらもアイコンのみ + tooltip に切り替える。
  *
  * @summary Colab 遷移後のヘッダー（アイコン2つ + tooltip）
@@ -352,13 +352,13 @@ export const NotebookWithGoogleDriveLink: Story = {
   play: async ({ canvas }) => {
     const colabLink = canvas.getByRole('link', { name: 'Colab で開く' })
     await expect(colabLink).toHaveAttribute('href', COLAB_URL)
-    const googleDriveLink = canvas.getByRole('link', { name: 'Googleドライブを開く' })
+    const googleDriveLink = canvas.getByRole('link', { name: 'マイドライブを開く' })
     await expect(googleDriveLink).toHaveAttribute('href', GOOGLE_DRIVE_URL)
     await expect(googleDriveLink).toHaveAttribute('target', '_blank')
     await userEvent.hover(googleDriveLink)
     // tooltip は portal で描画されるため document.body から探す
     await expect(await within(document.body).findByRole('tooltip')).toHaveTextContent(
-      'Googleドライブを開く'
+      'マイドライブを開く'
     )
   },
 }

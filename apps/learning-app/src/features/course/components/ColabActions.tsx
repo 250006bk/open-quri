@@ -16,7 +16,7 @@ export type ColabActionsProps = {
   colabUrl: string
   /**
    * このブラウザでこの教材の Colab を開いたことがあるか。
-   * true のとき「Googleドライブを開く」導線を加え、コピーしたノートブックへのアクセスを補助する。
+   * true のとき「マイドライブを開く」導線を加え、コピーしたノートブックへのアクセスを補助する。
    */
   colabOpened: boolean
   /** 「Colab で開く」クリック時。container が localStorage への遷移記録に使う */
@@ -29,7 +29,7 @@ export type ColabActionsProps = {
  * 主アクションは置き換えない。
  *
  * 選択肢が「Colab で開く」1つだけのときは直置きのボタン、
- * Colab 遷移後に「Googleドライブを開く」が加わって2つになったら
+ * Colab 遷移後に「マイドライブを開く」が加わって2つになったら
  * 「...」メニューに折り込む。いずれも新規タブで開く。
  * Google ドライブ URL が紐づいた（= Colab URL を組み立てられる）教材でのみ表示する。
  */
