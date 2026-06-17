@@ -774,6 +774,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CreateInstructorQuestionResponse'
+        '403':
+          description: コースで講師への質問が無効化されている
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: 指定されたスレッドが存在しない、所有者でない、またはスレッドスコープのコースに所属していない
           content:

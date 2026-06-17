@@ -3,6 +3,7 @@ CourseDetail:
   required:
     - slug
     - title
+    - instructor_question_enabled
   properties:
     slug:
       type: string
@@ -18,6 +19,13 @@ CourseDetail:
       nullable: true
       description: コース開始日
       example: '2026-04-01'
+    instructor_question_enabled:
+      type: boolean
+      description: |
+        このコースで受講生が講師へ質問できるか。
+        無効（false）のコースでは受講生は新規の質問を送信できない。
+        新規コースの既定は false（opt-in。運営が明示的に有効化するまで送信不可）。
+      example: false
 CourseWithLectures:
   type: object
   required:

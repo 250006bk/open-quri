@@ -21,6 +21,13 @@ class CourseDetail(BaseModel):
     start_date: Annotated[
         date | None, Field(description="コース開始日", examples=["2026-04-01"])
     ] = None
+    instructor_question_enabled: Annotated[
+        bool,
+        Field(
+            description="このコースで受講生が講師へ質問できるか。\n無効（false）のコースでは受講生は新規の質問を送信できない。\n新規コースの既定は false（opt-in。運営が明示的に有効化するまで送信不可）。\n",
+            examples=[False],
+        ),
+    ]
 
 
 class LectureListItem(BaseModel):

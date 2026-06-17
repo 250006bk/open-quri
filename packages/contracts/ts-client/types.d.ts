@@ -506,6 +506,13 @@ export interface components {
              * @example 2026-04-01
              */
             start_date?: string | null;
+            /**
+             * @description このコースで受講生が講師へ質問できるか。
+             *     無効（false）のコースでは受講生は新規の質問を送信できない。
+             *     新規コースの既定は false（opt-in。運営が明示的に有効化するまで送信不可）。
+             * @example false
+             */
+            instructor_question_enabled: boolean;
         };
         /** @description コースと講義一覧をネストで返すスキーマ。サイドバーやスコープ選択ツリー用。 */
         CourseWithLectures: {
@@ -1994,6 +2001,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreateInstructorQuestionResponse"];
+                };
+            };
+            /** @description コースで講師への質問が無効化されている */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description 指定されたスレッドが存在しない、所有者でない、またはスレッドスコープのコースに所属していない */
