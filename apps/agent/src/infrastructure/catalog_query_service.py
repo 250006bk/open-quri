@@ -125,7 +125,13 @@ class CatalogQueryService:
         ).fetchone()
         if row is None:
             return None
-        return CourseDetail(slug=row["slug"], title=row["title"], start_date=None)
+        return CourseDetail(
+            slug=row["slug"],
+            title=row["title"],
+            start_date=None,
+            # リファレンス実装の agent は講師への質問機能を持たないため常に無効。
+            instructor_question_enabled=False,
+        )
 
     def _get_lectures_sync(self, course_slug: str) -> list[LectureListItem] | None:
         # コースが存在するか確認
