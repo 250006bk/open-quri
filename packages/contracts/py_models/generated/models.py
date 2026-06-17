@@ -56,6 +56,12 @@ class DocumentType(StrEnum):
     file = "file"
 
 
+class FileType(StrEnum):
+    pdf = "pdf"
+    ipynb = "ipynb"
+    txt = "txt"
+
+
 class IndexingStatus(StrEnum):
     pending = "pending"
     processing = "processing"
@@ -63,10 +69,64 @@ class IndexingStatus(StrEnum):
     failed = "failed"
 
 
-class FileType(StrEnum):
-    pdf = "pdf"
-    ipynb = "ipynb"
-    txt = "txt"
+class MaterialListItem(BaseModel):
+    id: Annotated[
+        UUID,
+        Field(description="教材ID", examples=["550e8400-e29b-41d4-a716-446655440000"]),
+    ]
+    title: Annotated[
+        str, Field(description="教材タイトル", examples=["第1回講義スライド"])
+    ]
+    document_type: DocumentType
+    indexing_status: IndexingStatus
+    revised_at: Annotated[
+        AwareDatetime,
+        Field(description="教材の改訂日時", examples=["2026-04-01T10:00:00+09:00"]),
+    ]
+    visible: Annotated[
+        bool,
+        Field(
+            description="受講生への公開状態。true=公開、false=非表示（デフォルト）",
+            examples=[False],
+        ),
+    ]
+    downloadable: Annotated[
+        bool,
+        Field(
+            description="ダウンロード許可。true=ダウンロード可、false=ダウンロード不可（デフォルト）",
+            examples=[False],
+        ),
+    ]
+    display_order: Annotated[
+        int,
+        Field(
+            description="グループ（コースまたは講義）内での表示順（昇順）",
+            examples=[0],
+            ge=0,
+        ),
+    ]
+    course_title: Annotated[
+        str | None,
+        Field(
+            description="紐づくコースのタイトル（ContextPicker表示用）",
+            examples=["LLM講座 2026 Spring"],
+        ),
+    ] = None
+    external_url: Annotated[
+        AnyUrl | None,
+        Field(
+            description="LinkDocument の外部 URL。\n- document_type が link かつ source_uri が http:// または https:// で始まる場合のみ値が入る\n- document_type が file の場合は null\n- source_uri が HTTP(S) 以外のスキーマを持つ LinkDocument は null\n",
+            examples=["https://www.notion.so/page-id"],
+        ),
+    ] = None
+    file_type: FileType | None = None
+    lecture_title: Annotated[
+        str | None,
+        Field(
+            description="紐づく講義のタイトル（ContextPicker表示用）",
+            examples=["第1回 大規模言語モデルの基礎"],
+        ),
+    ] = None
 
 
 class QuestionType(StrEnum):
@@ -428,6 +488,7 @@ class MaterialDetail(BaseModel):
             examples=["https://www.notion.so/page-id"],
         ),
     ] = None
+    file_type: FileType | None = None
     course_slug: Annotated[
         str | None,
         Field(
@@ -458,64 +519,11 @@ class MaterialDetail(BaseModel):
             examples=[3600],
         ),
     ] = None
-
-
-class MaterialListItem(BaseModel):
-    id: Annotated[
-        UUID,
-        Field(description="教材ID", examples=["550e8400-e29b-41d4-a716-446655440000"]),
-    ]
-    title: Annotated[
-        str, Field(description="教材タイトル", examples=["第1回講義スライド"])
-    ]
-    document_type: DocumentType
-    indexing_status: IndexingStatus
-    revised_at: Annotated[
-        AwareDatetime,
-        Field(description="教材の改訂日時", examples=["2026-04-01T10:00:00+09:00"]),
-    ]
-    visible: Annotated[
-        bool,
-        Field(
-            description="受講生への公開状態。true=公開、false=非表示（デフォルト）",
-            examples=[False],
-        ),
-    ]
-    downloadable: Annotated[
-        bool,
-        Field(
-            description="ダウンロード許可。true=ダウンロード可、false=ダウンロード不可（デフォルト）",
-            examples=[False],
-        ),
-    ]
-    display_order: Annotated[
-        int,
-        Field(
-            description="グループ（コースまたは講義）内での表示順（昇順）",
-            examples=[0],
-            ge=0,
-        ),
-    ]
-    course_title: Annotated[
+    google_drive_file_id: Annotated[
         str | None,
         Field(
-            description="紐づくコースのタイトル（ContextPicker表示用）",
-            examples=["LLM講座 2026 Spring"],
-        ),
-    ] = None
-    external_url: Annotated[
-        AnyUrl | None,
-        Field(
-            description="LinkDocument の外部 URL。\n- document_type が link かつ source_uri が http:// または https:// で始まる場合のみ値が入る\n- document_type が file の場合は null\n- source_uri が HTTP(S) 以外のスキーマを持つ LinkDocument は null\n",
-            examples=["https://www.notion.so/page-id"],
-        ),
-    ] = None
-    file_type: FileType | None = None
-    lecture_title: Annotated[
-        str | None,
-        Field(
-            description="紐づく講義のタイトル（ContextPicker表示用）",
-            examples=["第1回 大規模言語モデルの基礎"],
+            description="ノートブック（.ipynb）教材に紐づく Google ドライブのファイル ID。\n受講生はこの ID から Colab URL を組み立てて開く（URL の組み立てはフロントエンド）。\nノートブック以外・未紐づけの場合は null。\n",
+            examples=["1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU"],
         ),
     ] = None
 
