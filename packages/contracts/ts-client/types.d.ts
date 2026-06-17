@@ -618,6 +618,7 @@ export interface components {
              * @example https://www.notion.so/page-id
              */
             source_uri?: string | null;
+            file_type?: components["schemas"]["FileType"];
             /**
              * @description 紐づくコースのslug（フラットURL設計のため親情報を含める）
              * @example machine-learning-101
@@ -642,6 +643,13 @@ export interface components {
              * @example 3600
              */
             content_url_expires_in?: number | null;
+            /**
+             * @description ノートブック（.ipynb）教材に紐づく Google ドライブのファイル ID。
+             *     受講生はこの ID から Colab URL を組み立てて開く（URL の組み立てはフロントエンド）。
+             *     ノートブック以外・未紐づけの場合は null。
+             * @example 1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU
+             */
+            google_drive_file_id?: string | null;
         };
         /** @description 教材一覧用の軽量スキーマ。 */
         MaterialListItem: {
