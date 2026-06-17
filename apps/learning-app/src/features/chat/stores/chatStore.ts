@@ -118,6 +118,19 @@ export interface ChatMessage {
   traceSteps?: TraceStepItem[]
 }
 
+/**
+ * 講師への質問。AI チャットとは別チャネルで、タイムラインにはステータス行だけを
+ * `askedAt` / `answeredAt` の時系列位置に出し、本体（質問/回答）は別パネルに分離する。
+ */
+export interface InstructorQuestionEntry {
+  id: string
+  status: 'open' | 'closed'
+  questionText: string
+  answerText: string | null
+  askedAt: number
+  answeredAt: number | null
+}
+
 /** スレッドごとの状態 */
 export interface ThreadEntry {
   status: 'idle' | 'streaming'
@@ -129,6 +142,8 @@ export interface ThreadEntry {
   streamingPhase: StreamingPhase
   /** ストリーミング中のツール呼び出しステップ（時系列順） */
   toolSteps: ToolStep[]
+  /** 講師への質問（時系列のステータス行と送信可否の導出に使う） */
+  instructorQuestions: InstructorQuestionEntry[]
 }
 
 interface ChatState {
@@ -156,7 +171,14 @@ interface ChatState {
   setMessageFeedback: (key: string, messageId: string, feedback: 'good' | 'bad' | null) => void
   setThreadError: (key: string, error: string | null) => void
   // サーバーデータからストアをhydrate（1回のsetで完結）
-  hydrateThread: (key: string, messages: ChatMessage[], scope: ScopeRef | null) => void
+  hydrateThread: (
+    key: string,
+    messages: ChatMessage[],
+    scope: ScopeRef | null,
+    instructorQuestions?: InstructorQuestionEntry[]
+  ) => void
+  /** 講師への質問を追加する（送信成功時）。スレッド未登録なら no-op。 */
+  addInstructorQuestion: (threadId: string, question: InstructorQuestionEntry) => void
 
   // requestToken → realThreadId のリダイレクトマップ
   pendingRedirects: Map<string, string>
@@ -193,6 +215,7 @@ export const useChatStore = create<ChatState>()((set) => ({
         error: null,
         streamingPhase: null,
         toolSteps: [],
+        instructorQuestions: existing?.instructorQuestions ?? [],
       })
       return { threads: next }
     })
@@ -240,6 +263,7 @@ export const useChatStore = create<ChatState>()((set) => ({
         error: entry?.error ?? null,
         streamingPhase: entry?.streamingPhase ?? null,
         toolSteps: entry?.toolSteps ?? [],
+        instructorQuestions: entry?.instructorQuestions ?? [],
       })
       return { threads: next }
     })
@@ -340,7 +364,12 @@ export const useChatStore = create<ChatState>()((set) => ({
     })
   },
 
-  hydrateThread: (key: string, messages: ChatMessage[], scope: ScopeRef | null) => {
+  hydrateThread: (
+    key: string,
+    messages: ChatMessage[],
+    scope: ScopeRef | null,
+    instructorQuestions: InstructorQuestionEntry[] = []
+  ) => {
     set((state) => {
       // 既にストアにあれば何もしない（二重hydrate防止）
       if (state.threads.has(key)) return state
@@ -353,6 +382,20 @@ export const useChatStore = create<ChatState>()((set) => ({
         error: null,
         streamingPhase: null,
         toolSteps: [],
+        instructorQuestions,
+      })
+      return { threads: next }
+    })
+  },
+
+  addInstructorQuestion: (threadId: string, question: InstructorQuestionEntry) => {
+    set((state) => {
+      const entry = state.threads.get(threadId)
+      if (!entry) return state
+      const next = new Map(state.threads)
+      next.set(threadId, {
+        ...entry,
+        instructorQuestions: [...entry.instructorQuestions, question],
       })
       return { threads: next }
     })

@@ -10,6 +10,7 @@ export { InstructorQuestionDetailPanel } from './components/InstructorQuestionDe
 export type { InstructorQuestionDetailItem } from './components/InstructorQuestionDetailPanel'
 export type {
   ChatMessage,
+  InstructorQuestionEntry,
   ToolStep,
   ToolStepStatus,
   StreamingPhase,

@@ -35,6 +35,17 @@ interface StoredMessage {
   feedback: 'good' | 'bad' | null
 }
 
+interface StoredInstructorQuestion {
+  id: string
+  status: 'open' | 'closed'
+  scope: { type: string; course_slug?: string; lecture_slug?: string }
+  question_text: string
+  answer_text: string | null
+  asked_at: string
+  answered_at: string | null
+  answer_read_at: string | null
+}
+
 interface StoredThread {
   id: string
   title: string
@@ -42,6 +53,7 @@ interface StoredThread {
   created_at: string
   last_message_at: string
   scope: { type: string; course_slug?: string; lecture_slug?: string; label?: string } | null
+  instructor_questions: StoredInstructorQuestion[]
 }
 
 const threads: Map<string, StoredThread> = new Map()
@@ -90,6 +102,7 @@ export const chatHandlers = [
       title: thread.title,
       messages: thread.messages,
       scope: thread.scope,
+      instructor_questions: thread.instructor_questions,
     })
   }),
 
@@ -106,6 +119,47 @@ export const chatHandlers = [
       thread.scope = body.scope
     }
     return new HttpResponse(null, { status: 204 })
+  }),
+
+  // 講師への質問を作成
+  http.post('/v1/threads/:thread_id/instructor-questions', async ({ params, request }) => {
+    const thread = threads.get(params.thread_id as string)
+    if (!thread) {
+      return HttpResponse.json({ detail: 'Thread not found' }, { status: 404 })
+    }
+    const body = (await request.json()) as { question_text: string }
+    if (!body.question_text || body.question_text.trim() === '') {
+      return HttpResponse.json({ detail: 'question_text must not be empty' }, { status: 422 })
+    }
+    if (!thread.scope) {
+      return HttpResponse.json({ detail: 'Thread scope is required' }, { status: 409 })
+    }
+    if (thread.instructor_questions.some((q) => q.status === 'open')) {
+      return HttpResponse.json(
+        { detail: 'An instructor question is already open' },
+        { status: 409 }
+      )
+    }
+    const scope =
+      thread.scope.type === 'lecture'
+        ? {
+            type: 'lecture' as const,
+            course_slug: thread.scope.course_slug!,
+            lecture_slug: thread.scope.lecture_slug!,
+          }
+        : { type: 'course' as const, course_slug: thread.scope.course_slug! }
+    const question: StoredInstructorQuestion = {
+      id: crypto.randomUUID(),
+      status: 'open',
+      scope,
+      question_text: body.question_text,
+      answer_text: null,
+      asked_at: new Date().toISOString(),
+      answered_at: null,
+      answer_read_at: null,
+    }
+    thread.instructor_questions.push(question)
+    return HttpResponse.json({ instructor_question: question }, { status: 201 })
   }),
 
   // チャットストリーミング
@@ -126,6 +180,7 @@ export const chatHandlers = [
         created_at: now,
         last_message_at: now,
         scope: body.scope ?? null,
+        instructor_questions: [],
       }
       threads.set(threadId, thread)
     }

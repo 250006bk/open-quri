@@ -6,7 +6,7 @@ import type { ChatMessageItem } from '@/components/screen/chat/chat-screen'
 import { ChatScreen } from '@/components/screen/chat/chat-screen'
 import type { CitationSourceItem } from '@/components/ui/citation-sources'
 import { ContentPreviewDialog } from '@/components/screen/_shared/content-preview-dialog'
-import type { ChatMessage as StoreChatMessage } from '@/features/chat'
+import type { ChatMessage as StoreChatMessage, InstructorQuestionEntry } from '@/features/chat'
 import { useChatStream, useChatStore, mapServerTraceSteps } from '@/features/chat'
 import { MaterialPreview } from '@/features/course'
 import { RecommendedQuestionsCard } from '@/features/recommendations'
@@ -102,6 +102,20 @@ function toChatMessageItemFromServer(m: ServerChatMessage): ChatMessageItem {
   }
 }
 
+type ServerInstructorQuestion = components['schemas']['InstructorQuestionThreadItem']
+
+/** サーバーの講師への質問 → ストア型。時刻は ms に正規化する。 */
+function mapServerInstructorQuestion(q: ServerInstructorQuestion): InstructorQuestionEntry {
+  return {
+    id: q.id,
+    status: q.status,
+    questionText: q.question_text,
+    answerText: q.answer_text,
+    askedAt: new Date(q.asked_at).getTime(),
+    answeredAt: q.answered_at ? new Date(q.answered_at).getTime() : null,
+  }
+}
+
 export default function ChatPage() {
   const { threadId } = useParams<{ threadId: string }>()
   const [inputValue, setInputValue] = useState('')
@@ -112,6 +126,13 @@ export default function ChatPage() {
   )
   // SSE エラー（thread.error）と分離して管理し、意味を混ぜない
   const [feedbackError, setFeedbackError] = useState<string | null>(null)
+  // 講師への質問: Popover を開いている assistant メッセージと送信状態
+  const [openInstructorQuestionMessageId, setOpenInstructorQuestionMessageId] = useState<
+    string | null
+  >(null)
+  const [isSubmittingInstructorQuestion, setIsSubmittingInstructorQuestion] = useState(false)
+  const [instructorQuestionSubmitted, setInstructorQuestionSubmitted] = useState(false)
+  const [instructorQuestionError, setInstructorQuestionError] = useState<string | null>(null)
   const $api = useApi()
   const client = useClient()
 
@@ -149,15 +170,50 @@ export default function ChatPage() {
   const activeScopeLectureSlug =
     effectiveScope?.type === 'lecture' ? effectiveScope.lectureSlug : undefined
 
-  const messages = useMemo<ChatMessageItem[]>(() => {
-    if (thread?.messages?.length) {
-      return thread.messages.map(toChatMessageItemFromStore)
-    }
-    if (serverThread?.messages?.length) {
-      return serverThread.messages.map(toChatMessageItemFromServer)
+  // 講師への質問: ストア優先、なければサーバーデータから
+  const instructorQuestions = useMemo<InstructorQuestionEntry[]>(() => {
+    if (thread?.instructorQuestions) return thread.instructorQuestions
+    if (serverThread?.instructor_questions?.length) {
+      return serverThread.instructor_questions.map(mapServerInstructorQuestion)
     }
     return []
-  }, [thread?.messages, serverThread?.messages])
+  }, [thread?.instructorQuestions, serverThread?.instructor_questions])
+
+  const messages = useMemo<ChatMessageItem[]>(() => {
+    const base: { ts: number; item: ChatMessageItem }[] = thread?.messages?.length
+      ? thread.messages.map((m) => ({ ts: m.timestamp, item: toChatMessageItemFromStore(m) }))
+      : serverThread?.messages?.length
+        ? serverThread.messages.map((m) => ({
+            ts: new Date(m.sent_at).getTime(),
+            item: toChatMessageItemFromServer(m),
+          }))
+        : []
+    if (instructorQuestions.length === 0) return base.map((b) => b.item)
+    // 講師への質問は AI 対話に混ぜず、asked_at の時系列位置に「送りました」のステータス行だけを差し込む。
+    const markers = instructorQuestions.map((q) => ({
+      ts: q.askedAt,
+      item: {
+        id: `instructor-question-sent-${q.id}`,
+        role: 'instructor_question_status' as const,
+        content: '',
+        instructorQuestionStatus: 'sent' as const,
+        instructorQuestionId: q.id,
+      },
+    }))
+    return [...base, ...markers].sort((a, b) => a.ts - b.ts).map((x) => x.item)
+  }, [thread?.messages, serverThread?.messages, instructorQuestions])
+
+  // 送信可否: スコープ有 かつ オープンな講師への質問が無いとき送れる
+  const hasOpenInstructorQuestion = useMemo(
+    () => instructorQuestions.some((q) => q.status === 'open'),
+    [instructorQuestions]
+  )
+  const canAskInstructor = effectiveScope !== null && !hasOpenInstructorQuestion
+  const instructorQuestionDisabledReason = !effectiveScope
+    ? t('chat_ask_instructor_scope_required')
+    : hasOpenInstructorQuestion
+      ? t('chat_ask_instructor_pending_reason')
+      : undefined
 
   // スコープポップオーバー用コース一覧
   const { data: coursesData } = $api.useQuery('get', '/v1/users/me/courses')
@@ -226,6 +282,10 @@ export default function ChatPage() {
   useEffect(() => {
     setFeedbackError(null)
     setPendingFeedbackMessageIds(new Set())
+    setOpenInstructorQuestionMessageId(null)
+    setIsSubmittingInstructorQuestion(false)
+    setInstructorQuestionSubmitted(false)
+    setInstructorQuestionError(null)
   }, [threadId])
 
   // --- Hook 集約ここまで ---
@@ -253,7 +313,12 @@ export default function ChatPage() {
       }),
     }))
     const scope = serverThread.scope ? mapServerScope(serverThread.scope) : null
-    useChatStore.getState().hydrateThread(threadId, mappedMessages, scope)
+    const serverInstructorQuestions = (serverThread.instructor_questions ?? []).map(
+      mapServerInstructorQuestion
+    )
+    useChatStore
+      .getState()
+      .hydrateThread(threadId, mappedMessages, scope, serverInstructorQuestions)
   }
 
   // --- イベントハンドラ ---
@@ -402,6 +467,43 @@ export default function ChatPage() {
     })
   }
 
+  // 講師への質問の Popover 開閉。開き直したら前回の送信済み表示・エラーをリセットする。
+  const handleInstructorQuestionOpenChange = (messageId: string, open: boolean) => {
+    setOpenInstructorQuestionMessageId(open ? messageId : null)
+    if (open) {
+      setInstructorQuestionSubmitted(false)
+      setInstructorQuestionError(null)
+    }
+  }
+
+  // 講師への質問を送信する（成功でストアに追加し、確認ビューに切り替える）。
+  const handleInstructorQuestionSubmit = async (messageId: string, questionText: string) => {
+    if (!threadId) return
+    setOpenInstructorQuestionMessageId(messageId)
+    setIsSubmittingInstructorQuestion(true)
+    setInstructorQuestionError(null)
+    try {
+      const { data, error: postError } = await client.POST(
+        '/v1/threads/{thread_id}/instructor-questions',
+        { params: { path: { thread_id: threadId } }, body: { question_text: questionText } }
+      )
+      setIsSubmittingInstructorQuestion(false)
+      if (postError || !data) {
+        setInstructorQuestionError(t('chat_ask_instructor_submit_error'))
+        return
+      }
+      // 送信後も同スレッドで AI 対話を継続できるよう、チャット系の状態には触れない。
+      ensureStoreThread()
+      useChatStore
+        .getState()
+        .addInstructorQuestion(threadId, mapServerInstructorQuestion(data.instructor_question))
+      setInstructorQuestionSubmitted(true)
+    } catch {
+      setIsSubmittingInstructorQuestion(false)
+      setInstructorQuestionError(t('chat_ask_instructor_submit_error'))
+    }
+  }
+
   return (
     <>
       <ChatScreen
@@ -425,6 +527,17 @@ export default function ChatPage() {
         onDetachContext={handleDetachContext}
         onFeedback={handleFeedback}
         pendingFeedbackMessageIds={pendingFeedbackMessageIds}
+        instructorQuestion={{
+          canAskInstructor,
+          disabledReason: instructorQuestionDisabledReason,
+          scopeLabel,
+          openForMessageId: openInstructorQuestionMessageId,
+          onOpenChange: handleInstructorQuestionOpenChange,
+          onSubmit: handleInstructorQuestionSubmit,
+          isSubmitting: isSubmittingInstructorQuestion,
+          submitted: instructorQuestionSubmitted,
+          validationError: instructorQuestionError,
+        }}
         streamingStatus={
           thread?.streamingPhase != null || (thread?.toolSteps?.length ?? 0) > 0
             ? { phase: thread!.streamingPhase, toolSteps: thread!.toolSteps }
