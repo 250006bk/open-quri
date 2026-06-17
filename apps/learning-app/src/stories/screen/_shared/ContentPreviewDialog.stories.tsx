@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { Expand, MessageCirclePlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ContentPreviewDialog } from '@/components/screen/_shared/content-preview-dialog'
 import type { ContentPreviewDialogProps } from '@/components/screen/_shared/content-preview-dialog'
+import { ColabActions } from '@/features/course'
 
 /**
  * ボタンクリックでダイアログを開閉するラッパー。
@@ -26,7 +28,7 @@ function DialogStory({
 const noop = () => {}
 
 const meta = {
-  title: 'Screen/_shared/ContentPreviewDialog',
+  title: 'Components/screen/_shared/ContentPreviewDialog',
   component: ContentPreviewDialog,
   tags: ['autodocs'],
   parameters: { layout: 'centered' },
@@ -115,4 +117,67 @@ export const WithLongExcerpt: Story = {
  */
 export const NoPreview: Story = {
   render: () => <DialogStory title={TITLE} onAddToContext={noop} onOpen={noop} />,
+}
+
+// --- Colab 連携済みノートブック ---
+
+const NOTEBOOK_TITLE = '第3回演習_Transformer実装.ipynb'
+const COLAB_URL = 'https://colab.research.google.com/drive/1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU'
+
+const NotebookPreviewPlaceholder = () => (
+  <div className="flex h-[40vh] items-center justify-center text-sm text-muted-foreground">
+    ノートブックプレビュー領域
+  </div>
+)
+
+const ColabFooter = ({ colabOpened }: { colabOpened: boolean }) => (
+  <>
+    <Button variant="outline">
+      <MessageCirclePlus className="size-4" />
+      チャットに追加
+    </Button>
+    <div className="flex items-center gap-2">
+      <ColabActions colabUrl={COLAB_URL} colabOpened={colabOpened} />
+      <Button>
+        <Expand className="size-4" />
+        全画面で見る
+      </Button>
+    </div>
+  </>
+)
+
+/**
+ * Google ドライブ URL が紐づいたノートブック教材のプレビュー。
+ * Quri 内で全画面で見る既存の主アクションはそのまま残し、その左に
+ * 「Colab で開く」（新規タブ）を直置きのボタンで並べる。
+ *
+ * @summary Colab 連携済みノートブックのプレビュー
+ */
+export const NotebookWithColabAction: Story = {
+  render: () => (
+    <DialogStory
+      title={NOTEBOOK_TITLE}
+      description="Notebook"
+      preview={<NotebookPreviewPlaceholder />}
+      actions={<ColabFooter colabOpened={false} />}
+    />
+  ),
+}
+
+/**
+ * このブラウザで一度 Colab を開いたノートブックを再閲覧したときのプレビュー。
+ * 「Googleドライブを開く」が加わって選択肢が2つになるので「...」メニューに折り込む
+ * （全画面で見るは主アクションのまま）。
+ *
+ * @summary Colab 遷移後のプレビュー（Google ドライブ導線つき）
+ */
+export const NotebookWithGoogleDriveLink: Story = {
+  render: () => (
+    <DialogStory
+      title={NOTEBOOK_TITLE}
+      description="Notebook"
+      preview={<NotebookPreviewPlaceholder />}
+      actions={<ColabFooter colabOpened={true} />}
+    />
+  ),
 }

@@ -8,8 +8,13 @@ import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '@quri/ui/r
 interface ImmersiveLayoutProps {
   /** 閉じるボタン押下時のコールバック */
   onClose: () => void
-  /** アクション領域（ページ送り・ダウンロード等） */
+  /** アクション領域（ページ送り・ダウンロード等）。パネルトグルと同じピル内に並ぶ */
   headerActions?: ReactNode
+  /**
+   * ピルの外（左隣）に独立して置くアクション。
+   * ラベル付きボタン等、アイコン列のピルに同居させると見た目が崩れるものに使う
+   */
+  headerStandaloneActions?: ReactNode
   /** メインコンテンツ領域 */
   children: ReactNode
   /** 右パネルのコンテンツ（チャット等） */
@@ -29,6 +34,7 @@ interface ImmersiveLayoutProps {
 export function ImmersiveLayout({
   onClose,
   headerActions,
+  headerStandaloneActions,
   children,
   sidePanel,
   sidePanelOpen = false,
@@ -69,7 +75,8 @@ export function ImmersiveLayout({
         </div>
 
         {/* 右: アクション + パネルトグル（常時表示。縦スクロール型PDFでは操作中に消えると致命的なため） */}
-        <div className="pointer-events-auto flex items-center">
+        <div className="pointer-events-auto flex items-center gap-2">
+          {headerStandaloneActions}
           {(headerActions || (sidePanel && onToggleSidePanel && !sidePanelOpen)) && (
             <span className="inline-flex items-center rounded-full border border-border glass px-1.5">
               {headerActions}

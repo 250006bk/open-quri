@@ -53,6 +53,8 @@ export type MaterialScreenProps = {
   onDownload?: () => void
   /** ヘッダーの追加アクション */
   headerActions?: ReactNode
+  /** ピルの外に独立して置くヘッダーアクション（ラベル付きボタン等） */
+  headerStandaloneActions?: ReactNode
 
   // --- チャットパネル ---
   /** パネルの開閉状態 */
@@ -278,6 +280,7 @@ export function MaterialScreen({
   totalPages,
   onDownload,
   headerActions,
+  headerStandaloneActions,
   chatPanelOpen = false,
   onToggleChatPanel,
   messages,
@@ -356,6 +359,7 @@ export function MaterialScreen({
     <ImmersiveLayout
       onClose={onClose}
       headerActions={pageActions}
+      headerStandaloneActions={headerStandaloneActions}
       sidePanel={chatPanel}
       sidePanelOpen={onToggleChatPanel ? chatPanelOpen : panelOpen}
       onToggleSidePanel={handleTogglePanel}

@@ -1,10 +1,14 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect, userEvent, within } from 'storybook/test'
+import { ExternalLink, FolderOpen } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { MaterialScreen } from './material-screen'
 import type { ChatMessageItem } from './material-screen'
 
 const meta = {
-  title: 'Screen/MaterialScreen',
+  title: 'Screens/MaterialScreen',
   component: MaterialScreen,
   tags: ['autodocs'],
   parameters: { layout: 'fullscreen' },
@@ -237,6 +241,126 @@ function NoPaginationStory() {
 
 export const NoPagination: Story = {
   render: () => <NoPaginationStory />,
+}
+
+// --- Colab 連携済みノートブック ---
+
+const COLAB_URL = 'https://colab.research.google.com/drive/1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU'
+const GOOGLE_DRIVE_URL = 'https://drive.google.com/drive/my-drive'
+
+function NotebookPlaceholder() {
+  return (
+    <div className="flex h-full items-center justify-center text-muted-foreground">
+      <div className="text-center">
+        <div className="mb-2 text-4xl">📓</div>
+        <p>ノートブックビューア領域</p>
+        <p className="mt-1 text-xs">第3回演習_Transformer実装.ipynb</p>
+      </div>
+    </div>
+  )
+}
+
+/** ヘッダー操作バーのアイコンリンク。ラベルは tooltip + aria-label で示す */
+function HeaderIconLink({ href, label, icon }: { href: string; label: string; icon: ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={label}
+          className="p-2 text-secondary-foreground transition-colors hover:text-foreground tap-target"
+        >
+          {icon}
+        </a>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+function NotebookWithColabStory({ colabOpened }: { colabOpened: boolean }) {
+  const [panelOpen, setPanelOpen] = useState(false)
+  const [input, setInput] = useState('')
+  return (
+    <MaterialScreen
+      onClose={() => {}}
+      headerActions={
+        colabOpened ? (
+          <>
+            <HeaderIconLink
+              href={COLAB_URL}
+              label="Colab で開く"
+              icon={<ExternalLink className="size-4" />}
+            />
+            <HeaderIconLink
+              href={GOOGLE_DRIVE_URL}
+              label="Googleドライブを開く"
+              icon={<FolderOpen className="size-4" />}
+            />
+          </>
+        ) : undefined
+      }
+      headerStandaloneActions={
+        colabOpened ? undefined : (
+          <Button variant="outline" size="sm" asChild>
+            <a href={COLAB_URL} target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="size-4" />
+              Colab で開く
+            </a>
+          </Button>
+        )
+      }
+      chatPanelOpen={panelOpen}
+      onToggleChatPanel={() => setPanelOpen(!panelOpen)}
+      messages={[]}
+      inputValue={input}
+      onInputChange={setInput}
+      onSubmit={() => setInput('')}
+    >
+      <NotebookPlaceholder />
+    </MaterialScreen>
+  )
+}
+
+/**
+ * Colab 連携済みノートブックの全画面閲覧。導線が「Colab で開く」1つだけの間は
+ * ラベル付きボタンで何ができるかを明示する（新規タブで開く）。
+ * ペイン開閉トグルのピルには同居させず、その左に独立して置く。
+ *
+ * @summary ノートブック全画面のヘッダー Colab 導線（ラベル付きボタン）
+ */
+export const NotebookWithColabAction: Story = {
+  render: () => <NotebookWithColabStory colabOpened={false} />,
+  play: async ({ canvas }) => {
+    const colabLink = canvas.getByRole('link', { name: 'Colab で開く' })
+    await expect(colabLink).toHaveAttribute('href', COLAB_URL)
+    await expect(colabLink).toHaveAttribute('target', '_blank')
+  },
+}
+
+/**
+ * このブラウザで一度 Colab を開いたノートブックを再閲覧した状態。
+ * 「Googleドライブを開く」が加わって導線が2つになったら、ヘッダーが混まないよう
+ * どちらもアイコンのみ + tooltip に切り替える。
+ *
+ * @summary Colab 遷移後のヘッダー（アイコン2つ + tooltip）
+ */
+export const NotebookWithGoogleDriveLink: Story = {
+  render: () => <NotebookWithColabStory colabOpened={true} />,
+  play: async ({ canvas }) => {
+    const colabLink = canvas.getByRole('link', { name: 'Colab で開く' })
+    await expect(colabLink).toHaveAttribute('href', COLAB_URL)
+    const googleDriveLink = canvas.getByRole('link', { name: 'Googleドライブを開く' })
+    await expect(googleDriveLink).toHaveAttribute('href', GOOGLE_DRIVE_URL)
+    await expect(googleDriveLink).toHaveAttribute('target', '_blank')
+    await userEvent.hover(googleDriveLink)
+    // tooltip は portal で描画されるため document.body から探す
+    await expect(await within(document.body).findByRole('tooltip')).toHaveTextContent(
+      'Googleドライブを開く'
+    )
+  },
 }
 
 /**

@@ -8,3 +8,4 @@ export {
   MaterialFullViewer,
 } from '@quri/material-viewer'
 export { MaterialPreview } from './components/MaterialPreview'
+export { ColabActions } from './components/ColabActions'
