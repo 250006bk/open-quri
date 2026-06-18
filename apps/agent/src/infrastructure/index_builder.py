@@ -48,6 +48,8 @@ class MaterialSpec:
     file_name: str
     visible: bool
     position: int
+    # ノートブック教材に紐づく Google ドライブのファイル ID（manifest に任意指定。Colab 連携用）
+    google_drive_file_id: str | None = None
 
 
 def material_uuid(course_slug: str, lecture_slug: str, file_name: str) -> uuid.UUID:
@@ -94,6 +96,7 @@ def load_manifest(materials_dir: Path) -> list[MaterialSpec]:
                             file_name=file_name,
                             visible=bool(material.get("visible", True)),
                             position=material_pos,
+                            google_drive_file_id=material.get("google_drive_file_id"),
                         )
                     )
     except (KeyError, TypeError) as e:
@@ -203,8 +206,9 @@ async def build_index(
             material_id = material_uuid(spec.course_slug, spec.lecture_slug, spec.file_name)
             conn.execute(
                 "INSERT INTO materials "
-                "(id, course_slug, lecture_slug, title, file_name, visible, position) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "(id, course_slug, lecture_slug, title, file_name, visible, position, "
+                "google_drive_file_id) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     str(material_id),
                     spec.course_slug,
@@ -213,6 +217,7 @@ async def build_index(
                     spec.file_name,
                     1 if spec.visible else 0,
                     spec.position,
+                    spec.google_drive_file_id,
                 ),
             )
 

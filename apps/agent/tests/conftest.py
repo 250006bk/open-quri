@@ -61,7 +61,11 @@ MANIFEST = {
                     "slug": "nn",
                     "title": "ニューラルネットワーク",
                     "materials": [
-                        {"title": "NN 講義ノート", "file": "nn.txt"},
+                        {
+                            "title": "NN 講義ノート",
+                            "file": "nn.txt",
+                            "google_drive_file_id": "1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU",
+                        },
                         {"title": "非公開ドラフト", "file": "draft.txt", "visible": False},
                     ],
                 },

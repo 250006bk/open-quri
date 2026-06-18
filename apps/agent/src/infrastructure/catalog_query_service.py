@@ -176,6 +176,7 @@ class CatalogQueryService:
             course_title=course_title,
             external_url=None,
             file_type=file_type,
+            google_drive_file_id=row["google_drive_file_id"],
             lecture_title=lecture_title,
         )
 
@@ -191,6 +192,7 @@ class CatalogQueryService:
         rows = self._conn.execute(
             """
             SELECT m.id, m.title, m.file_name, m.visible, m.position,
+                   m.google_drive_file_id,
                    l.title AS lecture_title
             FROM materials m
             JOIN lectures l ON l.course_slug = m.course_slug AND l.slug = m.lecture_slug
@@ -218,7 +220,7 @@ class CatalogQueryService:
         course_title = course_row["title"] if course_row else None
         rows = self._conn.execute(
             """
-            SELECT id, title, file_name, visible, position
+            SELECT id, title, file_name, visible, position, google_drive_file_id
             FROM materials
             WHERE course_slug = ? AND lecture_slug = ?
             ORDER BY position ASC
@@ -231,7 +233,7 @@ class CatalogQueryService:
         row = self._conn.execute(
             """
             SELECT m.id, m.title, m.file_name, m.visible, m.position,
-                   m.course_slug, m.lecture_slug
+                   m.course_slug, m.lecture_slug, m.google_drive_file_id
             FROM materials m
             WHERE m.id = ?
             """,
@@ -250,11 +252,12 @@ class CatalogQueryService:
             downloadable=False,
             display_order=row["position"],
             source_uri=None,
+            file_type=_file_type_from_name(row["file_name"]),
             course_slug=row["course_slug"],
             lecture_slug=row["lecture_slug"],
             content_url=content_url,  # type: ignore[arg-type]
             content_url_expires_in=None,
-            # MaterialDetail には file_type フィールドがない（MaterialListItem のみ）
+            google_drive_file_id=row["google_drive_file_id"],
         )
 
     def _resolve_scope_sync(self, scope: Scope) -> ResolvedScope:

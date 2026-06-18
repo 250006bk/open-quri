@@ -105,6 +105,23 @@ class TestListLectureMaterials:
         response = await client.get("/v1/courses/ml-basics/lectures/nonexistent/materials")
         assert response.status_code == 404
 
+    async def test_ノートブック教材一覧にgoogle_drive_file_idが含まれる(
+        self, client: AsyncClient
+    ) -> None:
+        # manifest で NN 講義ノートに google_drive_file_id を付与済み
+        response = await client.get("/v1/courses/ml-basics/lectures/nn/materials")
+        assert response.status_code == 200
+        nn = next(m for m in response.json() if m["title"] == "NN 講義ノート")
+        assert nn["google_drive_file_id"] == "1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU"
+
+    async def test_google_drive_file_idを持たない教材はnullで返る(
+        self, client: AsyncClient
+    ) -> None:
+        response = await client.get("/v1/courses/ml-basics/lectures/cv/materials")
+        assert response.status_code == 200
+        cnn = next(m for m in response.json() if m["title"] == "CNN 講義ノート")
+        assert cnn["google_drive_file_id"] is None
+
 
 class TestGetMaterial:
     """GET /v1/materials/{material_id}"""
@@ -122,6 +139,20 @@ class TestGetMaterial:
         assert data["id"] == material_id
         assert "content_url" in data
         assert "http://testserver/static/materials/" in data["content_url"]
+
+    async def test_教材詳細にgoogle_drive_file_idとfile_typeが含まれる(
+        self, client: AsyncClient
+    ) -> None:
+        # NN 講義ノート（google_drive_file_id 付き）の ID を一覧から取得する
+        list_response = await client.get("/v1/courses/ml-basics/lectures/nn/materials")
+        nn = next(m for m in list_response.json() if m["title"] == "NN 講義ノート")
+
+        response = await client.get(f"/v1/materials/{nn['id']}")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["google_drive_file_id"] == "1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU"
+        # #16 で MaterialDetail に追加された file_type も file_name から導出して返す
+        assert data["file_type"] == "txt"
 
     async def test_存在しない教材は404になる(self, client: AsyncClient) -> None:
         response = await client.get("/v1/materials/00000000-0000-0000-0000-000000000000")
