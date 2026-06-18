@@ -86,7 +86,7 @@ class TestBuildIndex:
         conn = sqlite3.connect(output)
         conn.row_factory = sqlite3.Row
         try:
-            assert get_index_meta(conn, "schema_version") == "1"
+            assert get_index_meta(conn, "schema_version") == "2"
             assert get_index_meta(conn, "embedding_model") == "fake-trigram"
             assert get_index_meta(conn, "embedding_dimensions") == str(FAKE_EMBEDDING_DIMENSIONS)
             assert conn.execute("SELECT COUNT(*) FROM courses").fetchone()[0] == 2
