@@ -33,6 +33,11 @@ vi.mock('@/features/course', () => ({
   MaterialPreview: ({ materialId }: { materialId: string }) => (
     <div data-testid="material-preview" data-material-id={materialId} />
   ),
+  ColabActions: ({ colabUrl }: { colabUrl: string }) => (
+    <a href={colabUrl} target="_blank" rel="noopener noreferrer" data-testid="colab-actions">
+      Colab で開く
+    </a>
+  ),
 }))
 
 function mockResponse(data: unknown, status = 200) {
@@ -459,6 +464,68 @@ describe('LecturePage', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('dialog')).toBeInTheDocument()
+    })
+  })
+
+  describe('Colab 導線', () => {
+    const notebookMaterials = [
+      {
+        id: 'mat-nb',
+        title: '演習ノートブック',
+        document_type: 'file',
+        file_type: 'ipynb',
+        external_url: null,
+        content_url: 'https://example.com/notebook.ipynb',
+        google_drive_file_id: '1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU',
+        indexing_status: 'completed',
+        revised_at: '2026-03-01T10:00:00+09:00',
+      },
+    ]
+
+    it('google_drive_file_id を持つノートブック教材のプレビューで「Colab で開く」が表示される', async () => {
+      mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}')
+          return Promise.resolve(mockResponse(mockLecture))
+        if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials')
+          return Promise.resolve(mockResponse(notebookMaterials))
+        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        if (url === '/v1/materials/{material_id}')
+          return Promise.resolve(mockResponse(mockMaterialDetail))
+        return Promise.resolve(mockResponse(null))
+      })
+
+      renderLecturePage()
+
+      await waitFor(() => {
+        expect(screen.getByText('演習ノートブック')).toBeInTheDocument()
+      })
+
+      fireEvent.click(screen.getByText('演習ノートブック'))
+
+      await waitFor(() => {
+        expect(screen.getByRole('dialog')).toBeInTheDocument()
+      })
+
+      expect(screen.getByTestId('colab-actions')).toHaveAttribute(
+        'href',
+        'https://colab.research.google.com/drive/1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU'
+      )
+    })
+
+    it('google_drive_file_id を持たない教材のプレビューには「Colab で開く」が表示されない', async () => {
+      renderLecturePage()
+
+      await waitFor(() => {
+        expect(screen.getByText('スライド')).toBeInTheDocument()
+      })
+
+      fireEvent.click(screen.getByText('スライド'))
+
+      await waitFor(() => {
+        expect(screen.getByRole('dialog')).toBeInTheDocument()
+      })
+
+      expect(screen.queryByTestId('colab-actions')).not.toBeInTheDocument()
     })
   })
 

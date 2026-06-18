@@ -290,6 +290,45 @@ describe('MaterialPage', () => {
     expect(screen.queryByRole('link', { name: 'ダウンロード' })).not.toBeInTheDocument()
   })
 
+  describe('Colab 導線', () => {
+    const COLAB_URL = 'https://colab.research.google.com/drive/1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU'
+
+    it('google_drive_file_id を持つノートブック教材で「Colab で開く」が新規タブリンクとして表示される', async () => {
+      mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/materials/{material_id}')
+          return Promise.resolve(
+            mockResponse({
+              ...mockMaterial,
+              content_url: 'https://example.com/notebook.ipynb',
+              file_type: 'ipynb',
+              google_drive_file_id: '1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU',
+            })
+          )
+        return Promise.resolve(mockResponse(null))
+      })
+
+      renderMaterialPage()
+
+      await waitFor(() => {
+        expect(screen.getByTestId('notebook-viewer')).toBeInTheDocument()
+      })
+
+      const colabLink = screen.getByRole('link', { name: 'Colab で開く' })
+      expect(colabLink).toHaveAttribute('href', COLAB_URL)
+      expect(colabLink).toHaveAttribute('target', '_blank')
+    })
+
+    it('google_drive_file_id を持たない教材では「Colab で開く」が表示されない', async () => {
+      renderMaterialPage()
+
+      await waitFor(() => {
+        expect(screen.getByTestId('pdf-viewer')).toBeInTheDocument()
+      })
+
+      expect(screen.queryByRole('link', { name: 'Colab で開く' })).not.toBeInTheDocument()
+    })
+  })
+
   describe('zoom コントロール', () => {
     it('load 後に zoom コントロールが表示され、初期 100% では拡大・縮小両方とも有効', async () => {
       renderMaterialPage()

@@ -2,8 +2,9 @@ import { Suspense, useState, useMemo } from 'react'
 import { useParams } from 'react-router-dom'
 import { useViewTransitionNavigate as useNavigate } from '@/lib/useViewTransitionNavigate'
 import { ErrorBoundary } from 'react-error-boundary'
-import { Download, ZoomIn, ZoomOut } from 'lucide-react'
+import { Download, ExternalLink, ZoomIn, ZoomOut } from 'lucide-react'
 import { MaterialScreen } from '@/components/screen/material/material-screen'
+import { Button } from '@/components/ui/button'
 import ErrorCard from '@/components/ErrorCard'
 import ErrorFallback from '@/components/ErrorFallback'
 import { useApi } from '@/lib/api-context'
@@ -211,6 +212,21 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
       </>
     ) : undefined
 
+  // Colab 連携済みノートブック教材は「Colab で開く」をヘッダーに足す（導線が1つの間はラベル付きボタン）。
+  // google_drive_file_id は BE 側でノートブックにのみ設定されるため、存在判定だけで足りる。
+  const colabAction = material.google_drive_file_id ? (
+    <Button variant="outline" size="sm" asChild>
+      <a
+        href={`https://colab.research.google.com/drive/${material.google_drive_file_id}`}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <ExternalLink className="size-4" />
+        {t('material_open_in_colab')}
+      </a>
+    </Button>
+  ) : undefined
+
   // 非公開教材は受講生に 404 として表示する（ロール認証未導入のため API は 200 を返す）
   // NOTE: React hooks より後に配置すること（hooks の呼び出し順序を安定させるため）
   if (material.visible === false) {
@@ -221,6 +237,7 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
     <MaterialScreen
       onClose={() => navigate(-1)}
       headerActions={headerActions}
+      headerStandaloneActions={colabAction}
       chatPanelOpen={chatOpen}
       onToggleChatPanel={toggleChat}
       messages={messages}
