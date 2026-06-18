@@ -28,6 +28,13 @@ class CourseDetail(BaseModel):
             examples=[False],
         ),
     ]
+    instructor_question_window_days: Annotated[
+        int | None,
+        Field(
+            description="講義回スコープの質問の既定受付日数（講義予定日 scheduled_at 起点）。\n講義回ごとの開始/終了日時で上書きでき、null は期間制限なしを表す。\n新規コースの既定は 7（1週間）。\n",
+            examples=[7],
+        ),
+    ] = None
 
 
 class LectureListItem(BaseModel):
