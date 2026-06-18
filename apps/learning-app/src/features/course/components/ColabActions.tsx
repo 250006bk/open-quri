@@ -7,9 +7,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { t } from '@/i18n/messages'
-
-/** Google ドライブ（マイドライブ）の固定 URL。コピー先ファイルの場所は Quri から観測できないため一覧へ誘導する */
-const GOOGLE_DRIVE_URL = 'https://drive.google.com/drive/my-drive'
+import { MY_DRIVE_URL } from '../colab'
 
 export type ColabActionsProps = {
   /** ノートブックを Colab で開く URL（https://colab.research.google.com/drive/{fileId}） */
@@ -60,7 +58,7 @@ export function ColabActions({ colabUrl, colabOpened, onOpenColab }: ColabAction
           </a>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <a href={GOOGLE_DRIVE_URL} target="_blank" rel="noopener noreferrer">
+          <a href={MY_DRIVE_URL} target="_blank" rel="noopener noreferrer">
             <FolderOpen className="size-4" />
             {t('material_open_google_drive')}
           </a>

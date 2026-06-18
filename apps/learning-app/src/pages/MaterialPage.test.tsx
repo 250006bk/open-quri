@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import MaterialPage from './MaterialPage'
 import { TestApiProvider } from '@/test/api-test-utils'
+import { useColabOpenedStore } from '@/features/course'
 
 const mockApiGet = vi.fn()
 const mockTrackEvent = vi.fn()
@@ -292,6 +293,20 @@ describe('MaterialPage', () => {
 
   describe('Colab 導線', () => {
     const COLAB_URL = 'https://colab.research.google.com/drive/1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU'
+    const MY_DRIVE_URL = 'https://drive.google.com/drive/my-drive'
+
+    const notebookResponse = () =>
+      mockResponse({
+        ...mockMaterial,
+        content_url: 'https://example.com/notebook.ipynb',
+        file_type: 'ipynb',
+        google_drive_file_id: '1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU',
+      })
+
+    beforeEach(() => {
+      // localStorage 由来の「Colab 開いた」記録をテスト間でリセットする
+      useColabOpenedStore.setState({ openedMaterialIds: {} })
+    })
 
     it('google_drive_file_id を持つノートブック教材で「Colab で開く」が新規タブリンクとして表示される', async () => {
       mockApiGet.mockImplementation((url: string) => {
@@ -326,6 +341,58 @@ describe('MaterialPage', () => {
       })
 
       expect(screen.queryByRole('link', { name: 'Colab で開く' })).not.toBeInTheDocument()
+    })
+
+    it('未オープン時は「マイドライブを開く」導線が出ない', async () => {
+      mockApiGet.mockImplementation((url: string) =>
+        url === '/v1/materials/{material_id}'
+          ? Promise.resolve(notebookResponse())
+          : Promise.resolve(mockResponse(null))
+      )
+
+      renderMaterialPage()
+
+      await waitFor(() => {
+        expect(screen.getByRole('link', { name: 'Colab で開く' })).toBeInTheDocument()
+      })
+      expect(screen.queryByRole('link', { name: 'マイドライブを開く' })).not.toBeInTheDocument()
+    })
+
+    it('「Colab で開く」をクリックすると「マイドライブを開く」導線が現れる', async () => {
+      mockApiGet.mockImplementation((url: string) =>
+        url === '/v1/materials/{material_id}'
+          ? Promise.resolve(notebookResponse())
+          : Promise.resolve(mockResponse(null))
+      )
+
+      renderMaterialPage()
+
+      const colabLink = await screen.findByRole('link', { name: 'Colab で開く' })
+      fireEvent.click(colabLink)
+
+      const myDriveLink = await screen.findByRole('link', { name: 'マイドライブを開く' })
+      expect(myDriveLink).toHaveAttribute('href', MY_DRIVE_URL)
+      expect(myDriveLink).toHaveAttribute('target', '_blank')
+      // Colab 導線も引き続き出る
+      expect(screen.getByRole('link', { name: 'Colab で開く' })).toHaveAttribute('href', COLAB_URL)
+    })
+
+    it('既に Colab を開いた教材は最初から「マイドライブを開く」導線が出る', async () => {
+      useColabOpenedStore.setState({ openedMaterialIds: { [mockMaterial.id]: true } })
+      mockApiGet.mockImplementation((url: string) =>
+        url === '/v1/materials/{material_id}'
+          ? Promise.resolve(notebookResponse())
+          : Promise.resolve(mockResponse(null))
+      )
+
+      renderMaterialPage()
+
+      await waitFor(() => {
+        expect(screen.getByRole('link', { name: 'マイドライブを開く' })).toHaveAttribute(
+          'href',
+          MY_DRIVE_URL
+        )
+      })
     })
   })
 
