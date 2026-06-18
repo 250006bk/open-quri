@@ -237,6 +237,7 @@ describe('chatStore', () => {
       answerText: null,
       askedAt: 1000,
       answeredAt: null,
+      answerReadAt: null,
     }
 
     it('setMessages で初期化されたスレッドは instructorQuestions: [] を持つ', () => {

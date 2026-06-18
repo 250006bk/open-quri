@@ -129,6 +129,8 @@ export interface InstructorQuestionEntry {
   answerText: string | null
   askedAt: number
   answeredAt: number | null
+  /** 受講生が回答を確認した時刻（ms）。未読は null。サイドバーの未読ドット判定に使う。 */
+  answerReadAt: number | null
 }
 
 /** スレッドごとの状態 */

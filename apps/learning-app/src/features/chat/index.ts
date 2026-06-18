@@ -1,5 +1,6 @@
 export { useChatStore, mapServerTraceSteps } from './stores/chatStore'
 export { useChatStream } from './hooks/useChatStream'
+export { useMarkInstructorQuestionReadOnOpen } from './hooks/useMarkInstructorQuestionReadOnOpen'
 export { StreamingStatus } from './components/streaming-status'
 export type { StreamingStatusProps } from './components/streaming-status'
 export { ThoughtStepCollapsible } from './components/thought-step-collapsible'

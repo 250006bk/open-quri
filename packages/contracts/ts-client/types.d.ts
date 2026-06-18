@@ -349,6 +349,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/users/me/instructor-questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 自分の回答済み講師質問を取得する
+         * @description learning-app のサイドバー「講師への質問」インボックス用に、自分が送った質問のうち
+         *     回答が届いたもの（closed）だけを新しい順に横断一覧する。回答待ち（open）は返さない。
+         *     各項目の `answer_read_at` が null なら未読で、サイドバーの未読ドットに使う。
+         */
+        get: operations["listMyInstructorQuestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/instructor-questions/{instructor_question_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 自分の講師質問の回答を既読にする
+         * @description learning-app で回答の詳細パネルを開いた時に呼び、回答を既読にする。
+         *     既読化は単調で、二重呼び出しは冪等（最初の既読日時を保つ）。回答待ち（未回答）の質問は既読にできない。
+         */
+        post: operations["markMyInstructorQuestionRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/messages/{message_id}/feedback": {
         parameters: {
             query?: never;
@@ -874,6 +917,11 @@ export interface components {
         CreateInstructorQuestionResponse: {
             instructor_question: components["schemas"]["InstructorQuestionThreadItem"];
         };
+        MyInstructorQuestionsResponse: {
+            items: components["schemas"]["InstructorQuestionInboxItem"][];
+            /** @description 次ページ取得用 cursor。最終ページでは null。 */
+            next_cursor: string | null;
+        };
         MessageFeedbackRequest: {
             type: components["schemas"]["MessageFeedbackType"];
         };
@@ -1188,6 +1236,43 @@ export interface components {
              * @description 受講生が回答を確認した日時。未回答または未読の場合は null。
              * @example 2026-06-17T10:00:00Z
              */
+            answer_read_at: string | null;
+        };
+        InstructorQuestionInboxItem: {
+            /**
+             * Format: uuid
+             * @description 講師への質問ID
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description 質問元スレッドID。クリック時にこのスレッドへ遷移して詳細パネルを開く。
+             */
+            thread_id: string;
+            /** @description 質問送信時点のコースslug */
+            course_slug: string;
+            /** @description 質問送信時点のコース表示名 */
+            course_title: string;
+            /** @description 質問送信時点の講義slug。コーススコープの質問では null。 */
+            lecture_slug: string | null;
+            /** @description 質問送信時点の講義表示名。コーススコープの質問では null。 */
+            lecture_title: string | null;
+            status: components["schemas"]["InstructorQuestionStatus"];
+            /** @description 受講生が送った質問文 */
+            question_text: string;
+            /** @description 講師からの回答。インボックスは回答済み（closed）のみ返すため常に存在する。 */
+            answer_text: string;
+            /**
+             * Format: date-time
+             * @description 質問が送信された日時
+             */
+            asked_at: string;
+            /**
+             * Format: date-time
+             * @description 回答が送信された日時
+             */
+            answered_at: string;
+            /** @description 受講生が回答を確認した日時。未読では null（サイドバーの未読ドット判定に使う）。 */
             answer_read_at: string | null;
         };
         QuizAnswerInput: {
@@ -2044,6 +2129,97 @@ export interface operations {
                 };
             };
             /** @description スレッドにスコープがない、または未回答の講師への質問が既に存在する */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listMyInstructorQuestions: {
+        parameters: {
+            query?: {
+                /** @description 1ページあたりの件数 */
+                limit?: number;
+                /** @description 前回レスポンスの `next_cursor` */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 自分の回答済み講師質問一覧 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyInstructorQuestionsResponse"];
+                };
+            };
+            /** @description いずれのコースにも所属していない */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 不正な limit、cursor */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    markMyInstructorQuestionRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 講師への質問ID */
+                instructor_question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 回答を既読にした（既読済みの場合も 204） */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description いずれのコースにも所属していない */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 指定された講師への質問が存在しない、または自分の質問ではない */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 回答待ち（未回答）の質問は既読にできない */
             409: {
                 headers: {
                     [name: string]: unknown;

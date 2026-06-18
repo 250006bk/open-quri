@@ -1045,6 +1045,16 @@ describe('ChatPage', () => {
                   answered_at: '2026-01-01T00:00:09Z',
                   answer_read_at: null,
                 },
+                {
+                  id: 'iq-closed-2',
+                  status: 'closed',
+                  scope: { type: 'course', course_slug: 'llm-2026s' },
+                  question_text: '二つ目の質問',
+                  answer_text: '二つ目の回答',
+                  asked_at: '2026-01-01T00:00:12Z',
+                  answered_at: '2026-01-01T00:00:19Z',
+                  answer_read_at: null,
+                },
               ],
             })
           )
@@ -1129,6 +1139,172 @@ describe('ChatPage', () => {
         expect(iq).toBeDefined()
         expect(iq!.canAskInstructor).toBe(true)
       })
+    })
+  })
+
+  describe('講師からの回答の受領（Story 4）', () => {
+    type DetailConfig = {
+      open: boolean
+      onOpen: (id: string) => void
+      detail: { id: string; status: string; question: string; answer?: string } | null
+    }
+
+    function mockAnsweredThread() {
+      mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/threads/{thread_id}') {
+          return Promise.resolve(
+            mockResponse({
+              id: 'thread-answered',
+              title: 'テスト',
+              scope: { type: 'course', course_slug: 'llm-2026s' },
+              messages: [
+                {
+                  id: 'msg-2',
+                  role: 'assistant',
+                  content: '回答です',
+                  citations: [],
+                  references: [],
+                  sent_at: '2026-01-01T00:00:01Z',
+                },
+              ],
+              instructor_questions: [
+                {
+                  id: 'iq-closed',
+                  status: 'closed',
+                  scope: { type: 'course', course_slug: 'llm-2026s' },
+                  question_text: '質問',
+                  answer_text: '講師の回答',
+                  asked_at: '2026-01-01T00:00:02Z',
+                  answered_at: '2026-01-01T00:00:09Z',
+                  answer_read_at: null,
+                },
+                {
+                  id: 'iq-closed-2',
+                  status: 'closed',
+                  scope: { type: 'course', course_slug: 'llm-2026s' },
+                  question_text: '二つ目の質問',
+                  answer_text: '二つ目の回答',
+                  asked_at: '2026-01-01T00:00:12Z',
+                  answered_at: '2026-01-01T00:00:19Z',
+                  answer_read_at: null,
+                },
+              ],
+            })
+          )
+        }
+        if (url === '/v1/courses/{course_slug}') {
+          return Promise.resolve(
+            mockResponse({
+              slug: 'llm-2026s',
+              title: 'LLM講座',
+              start_date: null,
+              instructor_question_enabled: true,
+            })
+          )
+        }
+        if (url === '/v1/users/me/courses') {
+          return Promise.resolve(
+            mockResponse([{ slug: 'llm-2026s', title: 'LLM講座', lectures: [] }])
+          )
+        }
+        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        return Promise.resolve(mockResponse(null))
+      })
+    }
+
+    function readCallCount(fetchSpy: ReturnType<typeof vi.spyOn>): number {
+      return fetchSpy.mock.calls.filter((call) => {
+        const url = typeof call[0] === 'string' ? call[0] : (call[0] as Request).url
+        return url.includes('/instructor-questions/iq-closed/read')
+      }).length
+    }
+
+    it('回答済みの質問の詳細パネルを開くと回答が表示され、既読化APIが呼ばれる', async () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = typeof input === 'string' ? input : (input as Request).url
+        if (url.includes('/read')) return new Response(null, { status: 204 })
+        return new Response(JSON.stringify(null), { status: 200 })
+      })
+      mockAnsweredThread()
+
+      renderChatPage('thread-answered')
+      await waitFor(() => expect(screen.getByText('回答です')).toBeInTheDocument())
+      await waitFor(() => expect(lastChatScreenProps.instructorQuestionDetail).toBeDefined())
+
+      // パネルは初期状態では閉じている（スレッドを開いただけでは既読化しない）
+      expect((lastChatScreenProps.instructorQuestionDetail as DetailConfig).open).toBe(false)
+      expect(readCallCount(fetchSpy)).toBe(0)
+
+      // ステータス行クリックで詳細パネルを開く
+      await act(async () => {
+        ;(lastChatScreenProps.instructorQuestionDetail as DetailConfig).onOpen('iq-closed')
+      })
+
+      // 質問と回答がセットで表示される
+      await waitFor(() => {
+        const d = (lastChatScreenProps.instructorQuestionDetail as DetailConfig).detail
+        expect(d?.id).toBe('iq-closed')
+        expect(d?.status).toBe('answered')
+        expect(d?.answer).toBe('講師の回答')
+      })
+
+      // 既読化 API が一度呼ばれる
+      await waitFor(() => expect(readCallCount(fetchSpy)).toBe(1))
+
+      fetchSpy.mockRestore()
+    })
+
+    it('スレッドを開くだけ（パネル未オープン）では既読化APIは呼ばれない', async () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = typeof input === 'string' ? input : (input as Request).url
+        if (url.includes('/read')) return new Response(null, { status: 204 })
+        return new Response(JSON.stringify(null), { status: 200 })
+      })
+      mockAnsweredThread()
+
+      renderChatPage('thread-answered')
+      await waitFor(() => expect(screen.getByText('回答です')).toBeInTheDocument())
+      await waitFor(() => expect(lastChatScreenProps.instructorQuestionDetail).toBeDefined())
+
+      expect(readCallCount(fetchSpy)).toBe(0)
+
+      fetchSpy.mockRestore()
+    })
+
+    it('パネルを開いたまま別の質問を開くと選択が切り替わる（URL が SoT）', async () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = typeof input === 'string' ? input : (input as Request).url
+        if (url.includes('/read')) return new Response(null, { status: 204 })
+        return new Response(JSON.stringify(null), { status: 200 })
+      })
+      mockAnsweredThread()
+
+      renderChatPage('thread-answered')
+      await waitFor(() => expect(screen.getByText('回答です')).toBeInTheDocument())
+      await waitFor(() => expect(lastChatScreenProps.instructorQuestionDetail).toBeDefined())
+
+      // 1つ目の質問を開く
+      await act(async () => {
+        ;(lastChatScreenProps.instructorQuestionDetail as DetailConfig).onOpen('iq-closed')
+      })
+      await waitFor(() => {
+        expect((lastChatScreenProps.instructorQuestionDetail as DetailConfig).detail?.id).toBe(
+          'iq-closed'
+        )
+      })
+
+      // パネルを開いたまま2つ目の質問を開く（サイドバーから別質問を選ぶ操作に相当）。
+      // URL を SoT にしたことで、古い選択に引きずられず切り替わる。
+      await act(async () => {
+        ;(lastChatScreenProps.instructorQuestionDetail as DetailConfig).onOpen('iq-closed-2')
+      })
+      await waitFor(() => {
+        const d = (lastChatScreenProps.instructorQuestionDetail as DetailConfig).detail
+        expect(d?.id).toBe('iq-closed-2')
+        expect(d?.answer).toBe('二つ目の回答')
+      })
+
+      fetchSpy.mockRestore()
     })
   })
 })

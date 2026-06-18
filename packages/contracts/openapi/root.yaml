@@ -794,6 +794,97 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       x-authz-gate: exists(course[member])
       x-authz-filter: thread[owner] & course[member]
+  /v1/users/me/instructor-questions:
+    get:
+      operationId: listMyInstructorQuestions
+      summary: 自分の回答済み講師質問を取得する
+      description: |
+        learning-app のサイドバー「講師への質問」インボックス用に、自分が送った質問のうち
+        回答が届いたもの（closed）だけを新しい順に横断一覧する。回答待ち（open）は返さない。
+        各項目の `answer_read_at` が null なら未読で、サイドバーの未読ドットに使う。
+      tags:
+        - chat
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 50
+          description: 1ページあたりの件数
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+          description: 前回レスポンスの `next_cursor`
+      responses:
+        '200':
+          description: 自分の回答済み講師質問一覧
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyInstructorQuestionsResponse'
+        '403':
+          description: いずれのコースにも所属していない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 不正な limit、cursor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: exists(course[member])
+      x-authz-filter: thread[owner] & course[member]
+  /v1/users/me/instructor-questions/{instructor_question_id}/read:
+    post:
+      operationId: markMyInstructorQuestionRead
+      summary: 自分の講師質問の回答を既読にする
+      description: |
+        learning-app で回答の詳細パネルを開いた時に呼び、回答を既読にする。
+        既読化は単調で、二重呼び出しは冪等（最初の既読日時を保つ）。回答待ち（未回答）の質問は既読にできない。
+      tags:
+        - chat
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: instructor_question_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: 講師への質問ID
+      responses:
+        '204':
+          description: 回答を既読にした（既読済みの場合も 204）
+        '403':
+          description: いずれのコースにも所属していない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 指定された講師への質問が存在しない、または自分の質問ではない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 回答待ち（未回答）の質問は既読にできない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: exists(course[member])
+      x-authz-filter: thread[owner] & course[member]
   /v1/messages/{message_id}/feedback:
     put:
       operationId: setMessageFeedback
@@ -1206,6 +1297,8 @@ components:
       $ref: schemas/chat.yaml#/CreateInstructorQuestionRequest
     CreateInstructorQuestionResponse:
       $ref: schemas/chat.yaml#/CreateInstructorQuestionResponse
+    MyInstructorQuestionsResponse:
+      $ref: schemas/chat.yaml#/MyInstructorQuestionsResponse
     MessageFeedbackRequest:
       $ref: schemas/chat.yaml#/MessageFeedbackRequest
     Scope:

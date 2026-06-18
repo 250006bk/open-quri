@@ -1,13 +1,22 @@
-import { useEffect, useMemo, useState, Suspense } from 'react'
+import { useCallback, useEffect, useMemo, useState, Suspense } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
-import { useParams, Navigate } from 'react-router-dom'
+import { useParams, useSearchParams, Navigate } from 'react-router-dom'
 import type { components } from '@quri/contracts/types'
 import type { ChatMessageItem } from '@/components/screen/chat/chat-screen'
 import { ChatScreen } from '@/components/screen/chat/chat-screen'
 import type { CitationSourceItem } from '@/components/ui/citation-sources'
 import { ContentPreviewDialog } from '@/components/screen/_shared/content-preview-dialog'
-import type { ChatMessage as StoreChatMessage, InstructorQuestionEntry } from '@/features/chat'
-import { useChatStream, useChatStore, mapServerTraceSteps } from '@/features/chat'
+import type {
+  ChatMessage as StoreChatMessage,
+  InstructorQuestionEntry,
+  InstructorQuestionDetailItem,
+} from '@/features/chat'
+import {
+  useChatStream,
+  useChatStore,
+  useMarkInstructorQuestionReadOnOpen,
+  mapServerTraceSteps,
+} from '@/features/chat'
 import { MaterialPreview } from '@/features/course'
 import { RecommendedQuestionsCard } from '@/features/recommendations'
 import { toContextItem } from '@/features/context'
@@ -113,6 +122,7 @@ function mapServerInstructorQuestion(q: ServerInstructorQuestion): InstructorQue
     answerText: q.answer_text,
     askedAt: new Date(q.asked_at).getTime(),
     answeredAt: q.answered_at ? new Date(q.answered_at).getTime() : null,
+    answerReadAt: q.answer_read_at ? new Date(q.answer_read_at).getTime() : null,
   }
 }
 
@@ -133,6 +143,9 @@ export default function ChatPage() {
   const [isSubmittingInstructorQuestion, setIsSubmittingInstructorQuestion] = useState(false)
   const [instructorQuestionSubmitted, setInstructorQuestionSubmitted] = useState(false)
   const [instructorQuestionError, setInstructorQuestionError] = useState<string | null>(null)
+  // 詳細パネルで開いている講師への質問は URL（?instructorQuestion=<id>）を single source of
+  // truth とする。ステータス行クリックもサイドバー遷移も URL を更新して開く。
+  const [searchParams, setSearchParams] = useSearchParams()
   const $api = useApi()
   const client = useClient()
 
@@ -311,6 +324,51 @@ export default function ChatPage() {
     })
   }, [scopeMaterials, courseScopeMaterials])
 
+  // 詳細パネルで開く質問 ID は URL（?instructorQuestion=<id>）が single source of truth。
+  // ステータス行クリックもサイドバー遷移も URL を更新するため、選択は常に一意に定まる。
+  const detailQuestionId = searchParams.get('instructorQuestion')
+
+  // 詳細パネルの選択 ID を URL に一元管理する（id 指定で開く / null で閉じる）。
+  // open/close 双方の URLSearchParams 操作をここに集約する。
+  const setDetailQuestionId = useCallback(
+    (questionId: string | null) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          if (questionId === null) next.delete('instructorQuestion')
+          else next.set('instructorQuestion', questionId)
+          return next
+        },
+        { replace: true }
+      )
+    },
+    [setSearchParams]
+  )
+
+  // 開いている質問エントリを先に派生させ、表示 DTO と既読化フックの入力を一本化する。
+  const detailQuestion = useMemo<InstructorQuestionEntry | null>(
+    () =>
+      detailQuestionId
+        ? (instructorQuestions.find((q) => q.id === detailQuestionId) ?? null)
+        : null,
+    [detailQuestionId, instructorQuestions]
+  )
+
+  // 詳細パネルに渡す表示用 DTO（store 状態 'closed' は表示語 'answered' に対応づける）
+  const instructorQuestionDetailItem = useMemo<InstructorQuestionDetailItem | null>(() => {
+    if (!detailQuestion) return null
+    return {
+      id: detailQuestion.id,
+      status: detailQuestion.status === 'closed' ? 'answered' : 'open',
+      scopeLabel,
+      question: detailQuestion.questionText,
+      ...(detailQuestion.answerText != null && { answer: detailQuestion.answerText }),
+    }
+  }, [detailQuestion, scopeLabel])
+
+  // 回答済み・未読の質問の詳細パネルを開いた時にサーバへ既読化する（外部同期フック）。
+  useMarkInstructorQuestionReadOnOpen(detailQuestion)
+
   // スレッド切替時は feedback 関連のローカル state をリセット
   // （ChatPage はルート間で再利用されるため、別スレッドに残留させない）
   useEffect(() => {
@@ -320,6 +378,8 @@ export default function ChatPage() {
     setIsSubmittingInstructorQuestion(false)
     setInstructorQuestionSubmitted(false)
     setInstructorQuestionError(null)
+    // 詳細パネルの選択は URL に持つため、ここでのリセットは不要
+    // （スレッド遷移時は URL ごと切り替わる）
   }, [threadId])
 
   // --- Hook 集約ここまで ---
@@ -538,6 +598,16 @@ export default function ChatPage() {
     }
   }
 
+  // ステータス行クリックで詳細パネルを開く（URL が SoT、既読化はフック側で実行）。
+  const handleOpenInstructorQuestionDetail = (questionId: string) => {
+    setDetailQuestionId(questionId)
+  }
+
+  // 詳細パネルを閉じる。
+  const handleInstructorQuestionDetailOpenChange = (open: boolean) => {
+    if (!open) setDetailQuestionId(null)
+  }
+
   return (
     <>
       <ChatScreen
@@ -576,6 +646,12 @@ export default function ChatPage() {
               }
             : undefined
         }
+        instructorQuestionDetail={{
+          open: instructorQuestionDetailItem !== null,
+          onOpenChange: handleInstructorQuestionDetailOpenChange,
+          detail: instructorQuestionDetailItem,
+          onOpen: handleOpenInstructorQuestionDetail,
+        }}
         streamingStatus={
           thread?.streamingPhase != null || (thread?.toolSteps?.length ?? 0) > 0
             ? { phase: thread!.streamingPhase, toolSteps: thread!.toolSteps }
