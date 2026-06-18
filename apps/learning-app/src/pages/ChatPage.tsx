@@ -139,8 +139,8 @@ export default function ChatPage() {
   const [isSubmittingInstructorQuestion, setIsSubmittingInstructorQuestion] = useState(false)
   const [instructorQuestionSubmitted, setInstructorQuestionSubmitted] = useState(false)
   const [instructorQuestionError, setInstructorQuestionError] = useState<string | null>(null)
-  // 詳細パネルで開いている講師への質問 ID（ステータス行クリック / サイドバー遷移で設定）
-  const [openDetailQuestionId, setOpenDetailQuestionId] = useState<string | null>(null)
+  // 詳細パネルで開いている講師への質問は URL（?instructorQuestion=<id>）を single source of
+  // truth とする。ステータス行クリックもサイドバー遷移も URL を更新して開く。
   const [searchParams, setSearchParams] = useSearchParams()
   const $api = useApi()
   const client = useClient()
@@ -321,10 +321,9 @@ export default function ChatPage() {
     })
   }, [scopeMaterials, courseScopeMaterials])
 
-  // 詳細パネルで開く質問 ID: ステータス行クリックのローカル状態を優先し、
-  // 無ければサイドバーからの deep-link（?instructorQuestion=<id>）を使う。
-  const urlOpenQuestionId = searchParams.get('instructorQuestion')
-  const detailQuestionId = openDetailQuestionId ?? urlOpenQuestionId
+  // 詳細パネルで開く質問 ID は URL（?instructorQuestion=<id>）が single source of truth。
+  // ステータス行クリックもサイドバー遷移も URL を更新するため、選択は常に一意に定まる。
+  const detailQuestionId = searchParams.get('instructorQuestion')
 
   // 詳細パネルに渡す表示用 DTO（store 状態 'closed' は表示語 'answered' に対応づける）
   const instructorQuestionDetailItem = useMemo<InstructorQuestionDetailItem | null>(() => {
@@ -381,7 +380,8 @@ export default function ChatPage() {
     setIsSubmittingInstructorQuestion(false)
     setInstructorQuestionSubmitted(false)
     setInstructorQuestionError(null)
-    setOpenDetailQuestionId(null)
+    // 詳細パネルの選択は URL に持つため、ここでのリセットは不要
+    // （スレッド遷移時は URL ごと切り替わる）
   }, [threadId])
 
   // --- Hook 集約ここまで ---
@@ -600,15 +600,18 @@ export default function ChatPage() {
     }
   }
 
-  // ステータス行クリックで詳細パネルを開く（既読化は detailQuestionId を見る effect 側で実行）
+  // ステータス行クリックで詳細パネルを開く。URL を SoT とし ?instructorQuestion=<id> を
+  // 更新する（既読化は detailQuestionId を見る effect 側で実行）。サイドバーから別の質問を
+  // 開いた時も URL が変わるため、選択が古い state に引きずられない。
   const handleOpenInstructorQuestionDetail = (questionId: string) => {
-    setOpenDetailQuestionId(questionId)
+    const next = new URLSearchParams(searchParams)
+    next.set('instructorQuestion', questionId)
+    setSearchParams(next, { replace: true })
   }
 
-  // 詳細パネルを閉じる。deep-link の URL パラメータも除去する。
+  // 詳細パネルを閉じる。URL の選択パラメータを除去する。
   const handleInstructorQuestionDetailOpenChange = (open: boolean) => {
     if (open) return
-    setOpenDetailQuestionId(null)
     if (searchParams.has('instructorQuestion')) {
       const next = new URLSearchParams(searchParams)
       next.delete('instructorQuestion')

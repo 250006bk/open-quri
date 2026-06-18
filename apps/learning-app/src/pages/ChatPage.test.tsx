@@ -1045,6 +1045,16 @@ describe('ChatPage', () => {
                   answered_at: '2026-01-01T00:00:09Z',
                   answer_read_at: null,
                 },
+                {
+                  id: 'iq-closed-2',
+                  status: 'closed',
+                  scope: { type: 'course', course_slug: 'llm-2026s' },
+                  question_text: '二つ目の質問',
+                  answer_text: '二つ目の回答',
+                  asked_at: '2026-01-01T00:00:12Z',
+                  answered_at: '2026-01-01T00:00:19Z',
+                  answer_read_at: null,
+                },
               ],
             })
           )
@@ -1168,6 +1178,16 @@ describe('ChatPage', () => {
                   answered_at: '2026-01-01T00:00:09Z',
                   answer_read_at: null,
                 },
+                {
+                  id: 'iq-closed-2',
+                  status: 'closed',
+                  scope: { type: 'course', course_slug: 'llm-2026s' },
+                  question_text: '二つ目の質問',
+                  answer_text: '二つ目の回答',
+                  asked_at: '2026-01-01T00:00:12Z',
+                  answered_at: '2026-01-01T00:00:19Z',
+                  answer_read_at: null,
+                },
               ],
             })
           )
@@ -1247,6 +1267,42 @@ describe('ChatPage', () => {
       await waitFor(() => expect(lastChatScreenProps.instructorQuestionDetail).toBeDefined())
 
       expect(readCallCount(fetchSpy)).toBe(0)
+
+      fetchSpy.mockRestore()
+    })
+
+    it('パネルを開いたまま別の質問を開くと選択が切り替わる（URL が SoT）', async () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = typeof input === 'string' ? input : (input as Request).url
+        if (url.includes('/read')) return new Response(null, { status: 204 })
+        return new Response(JSON.stringify(null), { status: 200 })
+      })
+      mockAnsweredThread()
+
+      renderChatPage('thread-answered')
+      await waitFor(() => expect(screen.getByText('回答です')).toBeInTheDocument())
+      await waitFor(() => expect(lastChatScreenProps.instructorQuestionDetail).toBeDefined())
+
+      // 1つ目の質問を開く
+      await act(async () => {
+        ;(lastChatScreenProps.instructorQuestionDetail as DetailConfig).onOpen('iq-closed')
+      })
+      await waitFor(() => {
+        expect((lastChatScreenProps.instructorQuestionDetail as DetailConfig).detail?.id).toBe(
+          'iq-closed'
+        )
+      })
+
+      // パネルを開いたまま2つ目の質問を開く（サイドバーから別質問を選ぶ操作に相当）。
+      // URL を SoT にしたことで、古い選択に引きずられず切り替わる。
+      await act(async () => {
+        ;(lastChatScreenProps.instructorQuestionDetail as DetailConfig).onOpen('iq-closed-2')
+      })
+      await waitFor(() => {
+        const d = (lastChatScreenProps.instructorQuestionDetail as DetailConfig).detail
+        expect(d?.id).toBe('iq-closed-2')
+        expect(d?.answer).toBe('二つ目の回答')
+      })
 
       fetchSpy.mockRestore()
     })
