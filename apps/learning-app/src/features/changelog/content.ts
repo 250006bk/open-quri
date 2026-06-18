@@ -37,6 +37,19 @@ export const roadmapItems: RoadmapItem[] = [
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: '2026-06-18',
+    type: 'feature',
+    title: {
+      ja: '演習ノートブックをGoogle Colabで開いて実行できるようになりました',
+      en: 'You can now open and run exercise notebooks in Google Colab',
+    },
+    description: {
+      ja: 'これまで閲覧のみだった演習用ノートブック（.ipynb）の教材を、Google Colab で開いてコードを実行できるようになりました。教材の表示画面から Colab に移動できます。一度 Colab で開いた教材には、コピーしたファイルを見つけやすいよう、マイドライブへのリンクもあわせて表示されます。',
+      en: 'Exercise notebook (.ipynb) materials, which used to be view-only, can now be opened in Google Colab so you can run the code. You can jump to Colab right from the material view. Once you have opened a material in Colab, a link to your Google Drive is also shown so you can easily find your copied file.',
+    },
+    categories: [{ ja: '教材', en: 'Materials' }],
+  },
+  {
     date: '2026-06-11',
     type: 'feature',
     title: {
