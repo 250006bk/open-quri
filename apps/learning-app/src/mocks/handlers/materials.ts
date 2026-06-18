@@ -233,6 +233,13 @@ const courseMaterials: Record<
       document_type: 'file',
       file_type: 'pdf',
     },
+    {
+      suffix: 'course-mat-4',
+      title: '共通演習ノートブック',
+      document_type: 'file',
+      file_type: 'ipynb',
+      google_drive_file_id: '1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU',
+    },
   ],
   'dl-2026s': [
     { suffix: 'course-mat-1', title: 'コースシラバス', document_type: 'file', file_type: 'pdf' },

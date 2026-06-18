@@ -13,7 +13,7 @@ import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { useApi } from '@/lib/api-context'
 import { useChatStream } from '@/features/chat'
 import type { ContextReference } from '@/features/context'
-import { MaterialPreview } from '@/features/course'
+import { ColabActions, MaterialPreview } from '@/features/course'
 import { useRecommendedQuestions } from '@/features/recommendations'
 import { fileTypeLabel } from '@/lib/file-type-label'
 import { t } from '@/i18n/messages'
@@ -70,6 +70,7 @@ function CourseContent({ courseSlug }: { courseSlug: string }) {
         documentType: m.document_type as 'file' | 'link',
         description: fileTypeLabel(m.document_type, m.file_type),
         externalUrl: m.external_url ?? null,
+        googleDriveFileId: m.google_drive_file_id ?? null,
       })),
     [materialsData]
   )
@@ -157,11 +158,22 @@ function CourseContent({ courseSlug }: { courseSlug: string }) {
       </Suspense>
     ) : undefined
 
+  // Colab 連携済みノートブック教材は「全画面で見る」の左に Colab 導線を足す。
+  // google_drive_file_id は BE 側でノートブックにのみ設定されるため、存在判定だけで足りる。
+  const colabSecondaryAction =
+    previewMaterial?.googleDriveFileId != null ? (
+      <ColabActions
+        colabUrl={`https://colab.research.google.com/drive/${previewMaterial.googleDriveFileId}`}
+        colabOpened={false}
+      />
+    ) : undefined
+
   const currentPreviewContent =
     previewContent != null
       ? {
           ...previewContent,
           preview: previewNode,
+          ...(colabSecondaryAction != null ? { secondaryAction: colabSecondaryAction } : {}),
         }
       : null
 

@@ -256,6 +256,74 @@ describe('CoursePage', () => {
     })
   })
 
+  describe('Colab 導線', () => {
+    const notebookMaterials = [
+      {
+        id: 'course-mat-nb',
+        title: '演習ノートブック',
+        document_type: 'file',
+        file_type: 'ipynb',
+        external_url: null,
+        google_drive_file_id: '1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU',
+        indexing_status: 'completed',
+        revised_at: '2026-03-01T10:00:00+09:00',
+      },
+    ]
+
+    it('google_drive_file_id を持つコースのノートブック教材プレビューに「Colab で開く」が表示される', async () => {
+      mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
+        if (url === '/v1/courses/{course_slug}/materials')
+          return Promise.resolve(mockResponse(notebookMaterials))
+        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        return Promise.resolve(mockResponse(null))
+      })
+
+      renderCoursePage()
+
+      await waitFor(() => {
+        expect(screen.getByText('演習ノートブック')).toBeInTheDocument()
+      })
+
+      fireEvent.click(screen.getByText('演習ノートブック'))
+
+      await waitFor(() => {
+        expect(screen.getByRole('dialog')).toBeInTheDocument()
+      })
+
+      const colabLink = screen.getByRole('link', { name: 'Colab で開く' })
+      expect(colabLink).toHaveAttribute(
+        'href',
+        'https://colab.research.google.com/drive/1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU'
+      )
+      expect(colabLink).toHaveAttribute('target', '_blank')
+    })
+
+    it('google_drive_file_id を持たないコース教材プレビューには「Colab で開く」が表示されない', async () => {
+      mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
+        if (url === '/v1/courses/{course_slug}/materials')
+          return Promise.resolve(mockResponse(mockMaterialsWithLink))
+        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        return Promise.resolve(mockResponse(null))
+      })
+
+      renderCoursePage()
+
+      await waitFor(() => {
+        expect(screen.getByText('PDF教材')).toBeInTheDocument()
+      })
+
+      fireEvent.click(screen.getByText('PDF教材'))
+
+      await waitFor(() => {
+        expect(screen.getByRole('dialog')).toBeInTheDocument()
+      })
+
+      expect(screen.queryByRole('link', { name: 'Colab で開く' })).not.toBeInTheDocument()
+    })
+  })
+
   describe('アナリティクス: chat_message_send', () => {
     it('チャット送信時に画面名つきの chat_message_send (新規スレッド) を送信する', async () => {
       renderCoursePage()
