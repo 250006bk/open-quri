@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useRef, useState, Suspense } from 'react'
+import { useCallback, useEffect, useMemo, useState, Suspense } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 import { useParams, useSearchParams, Navigate } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
 import type { components } from '@quri/contracts/types'
 import type { ChatMessageItem } from '@/components/screen/chat/chat-screen'
 import { ChatScreen } from '@/components/screen/chat/chat-screen'
@@ -12,7 +11,12 @@ import type {
   InstructorQuestionEntry,
   InstructorQuestionDetailItem,
 } from '@/features/chat'
-import { useChatStream, useChatStore, mapServerTraceSteps } from '@/features/chat'
+import {
+  useChatStream,
+  useChatStore,
+  useMarkInstructorQuestionReadOnOpen,
+  mapServerTraceSteps,
+} from '@/features/chat'
 import { MaterialPreview } from '@/features/course'
 import { RecommendedQuestionsCard } from '@/features/recommendations'
 import { toContextItem } from '@/features/context'
@@ -144,7 +148,6 @@ export default function ChatPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const $api = useApi()
   const client = useClient()
-  const queryClient = useQueryClient()
 
   // --- データ取得 ---
 
@@ -325,7 +328,24 @@ export default function ChatPage() {
   // ステータス行クリックもサイドバー遷移も URL を更新するため、選択は常に一意に定まる。
   const detailQuestionId = searchParams.get('instructorQuestion')
 
-  // 開いている質問エントリを先に派生させ、表示 DTO と既読化 effect の入力を一本化する。
+  // 詳細パネルの選択 ID を URL に一元管理する（id 指定で開く / null で閉じる）。
+  // open/close 双方の URLSearchParams 操作をここに集約する。
+  const setDetailQuestionId = useCallback(
+    (questionId: string | null) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          if (questionId === null) next.delete('instructorQuestion')
+          else next.set('instructorQuestion', questionId)
+          return next
+        },
+        { replace: true }
+      )
+    },
+    [setSearchParams]
+  )
+
+  // 開いている質問エントリを先に派生させ、表示 DTO と既読化フックの入力を一本化する。
   const detailQuestion = useMemo<InstructorQuestionEntry | null>(
     () =>
       detailQuestionId
@@ -346,42 +366,8 @@ export default function ChatPage() {
     }
   }, [detailQuestion, scopeLabel])
 
-  // 既読化 POST 済み/送信中の質問 ID。store の hydrate 状態に依存せず重複 POST を防ぐ。
-  const readPostedRef = useRef<Set<string>>(new Set())
-
-  // 既読化: 回答済み（closed）かつ未読の質問の詳細パネルを開いた時に一度だけサーバへ同期する
-  // （外部同期のみで store は書き換えない）。スレッドを開いただけ（パネル未オープン）では
-  // 発火しない。成功したらサイドバーのインボックス（未読ドット）を最新化する。
-  useEffect(() => {
-    if (!detailQuestion || detailQuestion.status !== 'closed') return
-    if (detailQuestion.answerReadAt !== null) return
-    const questionId = detailQuestion.id
-    if (readPostedRef.current.has(questionId)) return
-    readPostedRef.current.add(questionId)
-    let cancelled = false
-    client
-      .POST('/v1/users/me/instructor-questions/{instructor_question_id}/read', {
-        params: { path: { instructor_question_id: questionId } },
-      })
-      .then(({ error: readError }) => {
-        if (cancelled) return
-        if (readError) {
-          console.error('講師質問の既読化に失敗しました', readError)
-          readPostedRef.current.delete(questionId) // 失敗時は再試行できるよう解除
-          return
-        }
-        queryClient.invalidateQueries({
-          queryKey: ['get', '/v1/users/me/instructor-questions'],
-        })
-      })
-      .catch((err) => {
-        console.error('講師質問の既読化に失敗しました', err)
-        if (!cancelled) readPostedRef.current.delete(questionId)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [detailQuestion, client, queryClient])
+  // 回答済み・未読の質問の詳細パネルを開いた時にサーバへ既読化する（外部同期フック）。
+  useMarkInstructorQuestionReadOnOpen(detailQuestion)
 
   // スレッド切替時は feedback 関連のローカル state をリセット
   // （ChatPage はルート間で再利用されるため、別スレッドに残留させない）
@@ -612,23 +598,14 @@ export default function ChatPage() {
     }
   }
 
-  // ステータス行クリックで詳細パネルを開く。URL を SoT とし ?instructorQuestion=<id> を
-  // 更新する（既読化は detailQuestionId を見る effect 側で実行）。サイドバーから別の質問を
-  // 開いた時も URL が変わるため、選択が古い state に引きずられない。
+  // ステータス行クリックで詳細パネルを開く（URL が SoT、既読化はフック側で実行）。
   const handleOpenInstructorQuestionDetail = (questionId: string) => {
-    const next = new URLSearchParams(searchParams)
-    next.set('instructorQuestion', questionId)
-    setSearchParams(next, { replace: true })
+    setDetailQuestionId(questionId)
   }
 
-  // 詳細パネルを閉じる。URL の選択パラメータを除去する。
+  // 詳細パネルを閉じる。
   const handleInstructorQuestionDetailOpenChange = (open: boolean) => {
-    if (open) return
-    if (searchParams.has('instructorQuestion')) {
-      const next = new URLSearchParams(searchParams)
-      next.delete('instructorQuestion')
-      setSearchParams(next, { replace: true })
-    }
+    if (!open) setDetailQuestionId(null)
   }
 
   return (
