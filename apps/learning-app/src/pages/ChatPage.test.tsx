@@ -88,6 +88,16 @@ describe('ChatPage', () => {
           ])
         )
       }
+      if (url === '/v1/courses/{course_slug}') {
+        return Promise.resolve(
+          mockResponse({
+            slug: 'llm-2026s',
+            title: 'LLM講座',
+            start_date: null,
+            instructor_question_enabled: true,
+          })
+        )
+      }
       if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
       return Promise.resolve(mockResponse(null))
     })
@@ -812,6 +822,313 @@ describe('ChatPage', () => {
       expect(courses).toHaveLength(1)
       expect(courses[0].slug).toBe('llm-2026s')
       expect(courses[0].lectures).toHaveLength(1)
+    })
+  })
+
+  describe('講師への質問（Story 1）', () => {
+    type InstructorQuestionConfig = {
+      canAskInstructor: boolean
+      disabledReason?: string
+      submitted?: boolean
+      onSubmit: (messageId: string, questionText: string) => Promise<void>
+    }
+
+    it('送信すると確認ビューになり、タイムラインにステータス行が出て再送信できなくなる', async () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = typeof input === 'string' ? input : (input as Request).url
+        if (url.includes('/instructor-questions')) {
+          return new Response(
+            JSON.stringify({
+              instructor_question: {
+                id: 'iq-1',
+                status: 'open',
+                scope: { type: 'course', course_slug: 'llm-2026s' },
+                question_text: '講師に確認したいです',
+                answer_text: null,
+                asked_at: '2026-01-01T00:00:05Z',
+                answered_at: null,
+                answer_read_at: null,
+              },
+            }),
+            { status: 201, headers: { 'Content-Type': 'application/json' } }
+          )
+        }
+        return new Response(JSON.stringify(null), { status: 200 })
+      })
+
+      useChatStore.getState().setMessages('thread-iq', [
+        { id: 'msg-1', role: 'user', content: '質問', timestamp: 1000 },
+        { id: 'msg-2', role: 'assistant', content: '回答', timestamp: 2000, feedback: null },
+      ])
+      useChatStore
+        .getState()
+        .setScope('thread-iq', { type: 'course', courseSlug: 'llm-2026s', label: 'LLM講座' })
+
+      renderChatPage('thread-iq')
+      await waitFor(() => expect(screen.getByText('回答')).toBeInTheDocument())
+      // コース詳細が有効と確認できてボタンが出るのを待つ
+      await waitFor(() => expect(lastChatScreenProps.instructorQuestion).toBeDefined())
+
+      const before = lastChatScreenProps.instructorQuestion as InstructorQuestionConfig
+      expect(before.canAskInstructor).toBe(true)
+
+      await act(async () => {
+        await before.onSubmit('msg-2', '講師に確認したいです')
+      })
+
+      // ストアに追加され、確認ビュー + 1スレッド1オープンで送信不可になる
+      expect(useChatStore.getState().threads.get('thread-iq')!.instructorQuestions).toHaveLength(1)
+      const after = lastChatScreenProps.instructorQuestion as InstructorQuestionConfig
+      expect(after.submitted).toBe(true)
+      expect(after.canAskInstructor).toBe(false)
+
+      // タイムラインに「送りました」ステータス行が差し込まれる
+      const messages = lastChatScreenProps.messages as Array<{ role: string }>
+      expect(messages.some((m) => m.role === 'instructor_question_status')).toBe(true)
+
+      // 送信 API が呼ばれている
+      const postCalls = fetchSpy.mock.calls.filter((call) => {
+        const url = typeof call[0] === 'string' ? call[0] : (call[0] as Request).url
+        return url.includes('/instructor-questions')
+      })
+      expect(postCalls.length).toBe(1)
+
+      fetchSpy.mockRestore()
+    })
+
+    it('スコープ未設定のスレッドでは送信できず、理由が示される', async () => {
+      useChatStore
+        .getState()
+        .setMessages('thread-noscope', [
+          { id: 'msg-2', role: 'assistant', content: '回答', timestamp: 2000, feedback: null },
+        ])
+      // scope は null のまま
+
+      renderChatPage('thread-noscope')
+      await waitFor(() => expect(screen.getByText('回答')).toBeInTheDocument())
+
+      const iq = lastChatScreenProps.instructorQuestion as InstructorQuestionConfig
+      expect(iq.canAskInstructor).toBe(false)
+      expect(iq.disabledReason).toBeTruthy()
+    })
+
+    it('既にオープンな質問があると送信できず、ステータス行が出る', async () => {
+      mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/threads/{thread_id}') {
+          return Promise.resolve(
+            mockResponse({
+              id: 'thread-open',
+              title: 'テスト',
+              scope: { type: 'course', course_slug: 'llm-2026s' },
+              messages: [
+                {
+                  id: 'msg-2',
+                  role: 'assistant',
+                  content: '回答です',
+                  citations: [],
+                  references: [],
+                  sent_at: '2026-01-01T00:00:01Z',
+                },
+              ],
+              instructor_questions: [
+                {
+                  id: 'iq-existing',
+                  status: 'open',
+                  scope: { type: 'course', course_slug: 'llm-2026s' },
+                  question_text: '前の質問',
+                  answer_text: null,
+                  asked_at: '2026-01-01T00:00:02Z',
+                  answered_at: null,
+                  answer_read_at: null,
+                },
+              ],
+            })
+          )
+        }
+        if (url === '/v1/courses/{course_slug}') {
+          return Promise.resolve(
+            mockResponse({
+              slug: 'llm-2026s',
+              title: 'LLM講座',
+              start_date: null,
+              instructor_question_enabled: true,
+            })
+          )
+        }
+        if (url === '/v1/users/me/courses') {
+          return Promise.resolve(
+            mockResponse([{ slug: 'llm-2026s', title: 'LLM講座', lectures: [] }])
+          )
+        }
+        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        return Promise.resolve(mockResponse(null))
+      })
+
+      renderChatPage('thread-open')
+      await waitFor(() => expect(screen.getByText('回答です')).toBeInTheDocument())
+      // コース詳細が有効と確認できてボタンが出るのを待つ（オープンな質問があるので送信は不可）
+      await waitFor(() => expect(lastChatScreenProps.instructorQuestion).toBeDefined())
+
+      const iq = lastChatScreenProps.instructorQuestion as InstructorQuestionConfig
+      expect(iq.canAskInstructor).toBe(false)
+      expect(iq.disabledReason).toBeTruthy()
+
+      const messages = lastChatScreenProps.messages as Array<{ role: string }>
+      expect(messages.some((m) => m.role === 'instructor_question_status')).toBe(true)
+    })
+
+    it('講師への質問が無効なコースのスコープではボタンを出さない', async () => {
+      mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/courses/{course_slug}') {
+          return Promise.resolve(
+            mockResponse({
+              slug: 'llm-2026s',
+              title: 'LLM講座',
+              start_date: null,
+              instructor_question_enabled: false,
+            })
+          )
+        }
+        if (url === '/v1/users/me/courses') {
+          return Promise.resolve(
+            mockResponse([{ slug: 'llm-2026s', title: 'LLM講座', lectures: [] }])
+          )
+        }
+        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        return Promise.resolve(mockResponse(null))
+      })
+
+      useChatStore
+        .getState()
+        .setMessages('thread-disabled', [
+          { id: 'msg-2', role: 'assistant', content: '回答', timestamp: 2000, feedback: null },
+        ])
+      useChatStore
+        .getState()
+        .setScope('thread-disabled', { type: 'course', courseSlug: 'llm-2026s', label: 'LLM講座' })
+
+      renderChatPage('thread-disabled')
+      await waitFor(() => expect(screen.getByText('回答')).toBeInTheDocument())
+
+      // コースが opt-out なら instructorQuestion config 自体を渡さない（ボタン非表示）
+      await waitFor(() => {
+        expect(lastChatScreenProps.instructorQuestion).toBeUndefined()
+      })
+    })
+
+    it('回答済みの質問は「送りました」と「届きました」の両方が時系列で出る', async () => {
+      mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/threads/{thread_id}') {
+          return Promise.resolve(
+            mockResponse({
+              id: 'thread-answered',
+              title: 'テスト',
+              scope: { type: 'course', course_slug: 'llm-2026s' },
+              messages: [
+                {
+                  id: 'msg-2',
+                  role: 'assistant',
+                  content: '回答です',
+                  citations: [],
+                  references: [],
+                  sent_at: '2026-01-01T00:00:01Z',
+                },
+              ],
+              instructor_questions: [
+                {
+                  id: 'iq-closed',
+                  status: 'closed',
+                  scope: { type: 'course', course_slug: 'llm-2026s' },
+                  question_text: '質問',
+                  answer_text: '講師の回答',
+                  asked_at: '2026-01-01T00:00:02Z',
+                  answered_at: '2026-01-01T00:00:09Z',
+                  answer_read_at: null,
+                },
+              ],
+            })
+          )
+        }
+        if (url === '/v1/courses/{course_slug}') {
+          return Promise.resolve(
+            mockResponse({
+              slug: 'llm-2026s',
+              title: 'LLM講座',
+              start_date: null,
+              instructor_question_enabled: true,
+            })
+          )
+        }
+        if (url === '/v1/users/me/courses') {
+          return Promise.resolve(
+            mockResponse([{ slug: 'llm-2026s', title: 'LLM講座', lectures: [] }])
+          )
+        }
+        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        return Promise.resolve(mockResponse(null))
+      })
+
+      renderChatPage('thread-answered')
+      await waitFor(() => expect(screen.getByText('回答です')).toBeInTheDocument())
+
+      const messages = lastChatScreenProps.messages as Array<{
+        role: string
+        instructorQuestionStatus?: string
+      }>
+      const statuses = messages
+        .filter((m) => m.role === 'instructor_question_status')
+        .map((m) => m.instructorQuestionStatus)
+      expect(statuses).toContain('sent')
+      expect(statuses).toContain('answered')
+    })
+
+    it('コース詳細の取得前は送信ボタンを出さず、取得後に有効なら出す', async () => {
+      let resolveCourse!: (value: ReturnType<typeof mockResponse>) => void
+      const coursePending = new Promise<ReturnType<typeof mockResponse>>((resolve) => {
+        resolveCourse = resolve
+      })
+      mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/courses/{course_slug}') return coursePending
+        if (url === '/v1/users/me/courses') {
+          return Promise.resolve(
+            mockResponse([{ slug: 'llm-2026s', title: 'LLM講座', lectures: [] }])
+          )
+        }
+        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        return Promise.resolve(mockResponse(null))
+      })
+
+      useChatStore
+        .getState()
+        .setMessages('thread-loading', [
+          { id: 'msg-2', role: 'assistant', content: '回答', timestamp: 2000, feedback: null },
+        ])
+      useChatStore
+        .getState()
+        .setScope('thread-loading', { type: 'course', courseSlug: 'llm-2026s', label: 'LLM講座' })
+
+      renderChatPage('thread-loading')
+      await waitFor(() => expect(screen.getByText('回答')).toBeInTheDocument())
+
+      // コース詳細の取得前は許可が未確認なのでボタンを出さない（取得前に送信できる穴を塞ぐ）
+      expect(lastChatScreenProps.instructorQuestion).toBeUndefined()
+
+      // 取得後に有効と分かったらボタンが出て送信可能になる
+      await act(async () => {
+        resolveCourse(
+          mockResponse({
+            slug: 'llm-2026s',
+            title: 'LLM講座',
+            start_date: null,
+            instructor_question_enabled: true,
+          })
+        )
+      })
+      await waitFor(() => {
+        const iq = lastChatScreenProps.instructorQuestion as InstructorQuestionConfig | undefined
+        expect(iq).toBeDefined()
+        expect(iq!.canAskInstructor).toBe(true)
+      })
     })
   })
 })

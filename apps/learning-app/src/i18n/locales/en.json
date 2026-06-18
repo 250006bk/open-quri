@@ -134,6 +134,7 @@
   "chat_ask_instructor_submit": "Send",
   "chat_ask_instructor_sent_title": "Sent to the instructor",
   "chat_ask_instructor_best_effort": "Responses are best-effort; a reply from the instructor is not guaranteed.",
+  "chat_ask_instructor_submit_error": "Failed to send your question to the instructor. Please try again later.",
   "chat_ask_instructor_close": "Close",
   "chat_instructor_question_header": "Question to the instructor",
   "chat_instructor_question_answer_header": "Reply from the instructor",

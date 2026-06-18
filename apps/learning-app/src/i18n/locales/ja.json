@@ -134,6 +134,7 @@
   "chat_ask_instructor_submit": "送信",
   "chat_ask_instructor_sent_title": "講師に送信しました",
   "chat_ask_instructor_best_effort": "ベストエフォートでの対応となり、講師からの返信は保証されません。",
+  "chat_ask_instructor_submit_error": "講師への質問の送信に失敗しました。時間をおいて再度お試しください。",
   "chat_ask_instructor_close": "閉じる",
   "chat_instructor_question_header": "講師への質問",
   "chat_instructor_question_answer_header": "講師からの回答",
