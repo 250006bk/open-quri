@@ -775,7 +775,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CreateInstructorQuestionResponse'
         '403':
-          description: コースで講師への質問が無効化されている
+          description: コースで講師への質問が無効、講義回が受付対象外、または受付期間外
           content:
             application/json:
               schema:

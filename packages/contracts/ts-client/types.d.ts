@@ -513,6 +513,13 @@ export interface components {
              * @example false
              */
             instructor_question_enabled: boolean;
+            /**
+             * @description 講義回スコープの質問の既定受付日数（講義予定日 scheduled_at 起点）。
+             *     講義回ごとの開始/終了日時で上書きでき、null は期間制限なしを表す。
+             *     新規コースの既定は 7（1週間）。
+             * @example 7
+             */
+            instructor_question_window_days?: number | null;
         };
         /** @description コースと講義一覧をネストで返すスキーマ。サイドバーやスコープ選択ツリー用。 */
         CourseWithLectures: {
@@ -2018,7 +2025,7 @@ export interface operations {
                     "application/json": components["schemas"]["CreateInstructorQuestionResponse"];
                 };
             };
-            /** @description コースで講師への質問が無効化されている */
+            /** @description コースで講師への質問が無効、講義回が受付対象外、または受付期間外 */
             403: {
                 headers: {
                     [name: string]: unknown;
