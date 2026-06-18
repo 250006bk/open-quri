@@ -108,6 +108,26 @@ describe('useMarkInstructorQuestionReadOnOpen', () => {
     await waitFor(() => expect(readCallCount(fetchSpy)).toBe(2))
   })
 
+  it('POST が reject（ネットワークエラー）した場合も ref を解除し、再試行できる', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockRejectedValueOnce(new Error('network error'))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+
+    const { rerender } = renderHook(
+      ({ question }: { question: InstructorQuestionEntry | null }) =>
+        useMarkInstructorQuestionReadOnOpen(question),
+      { wrapper: Wrapper, initialProps: { question: makeQuestion() } }
+    )
+
+    await waitFor(() => expect(readCallCount(fetchSpy)).toBe(1))
+    // catch の後始末（ref 解除）を流してから再レンダー
+    await flush()
+
+    rerender({ question: makeQuestion() })
+    await waitFor(() => expect(readCallCount(fetchSpy)).toBe(2))
+  })
+
   it('detailQuestion が null のときは POST しない', async () => {
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
