@@ -189,17 +189,36 @@ export default function ChatPage() {
           }))
         : []
     if (instructorQuestions.length === 0) return base.map((b) => b.item)
-    // 講師への質問は AI 対話に混ぜず、asked_at の時系列位置に「送りました」のステータス行だけを差し込む。
-    const markers = instructorQuestions.map((q) => ({
-      ts: q.askedAt,
-      item: {
-        id: `instructor-question-sent-${q.id}`,
-        role: 'instructor_question_status' as const,
-        content: '',
-        instructorQuestionStatus: 'sent' as const,
-        instructorQuestionId: q.id,
-      },
-    }))
+    // 講師への質問は AI 対話に混ぜず、ステータス行だけを時系列位置に差し込む。
+    // 送信（asked_at）の「送りました」に加え、回答済み（answered_at）があれば
+    // その時刻に「届きました」も出す（復元したクローズ済み質問を正しく表す）。
+    const markers: { ts: number; item: ChatMessageItem }[] = instructorQuestions.flatMap((q) => {
+      const items: { ts: number; item: ChatMessageItem }[] = [
+        {
+          ts: q.askedAt,
+          item: {
+            id: `instructor-question-sent-${q.id}`,
+            role: 'instructor_question_status',
+            content: '',
+            instructorQuestionStatus: 'sent',
+            instructorQuestionId: q.id,
+          },
+        },
+      ]
+      if (q.answeredAt != null) {
+        items.push({
+          ts: q.answeredAt,
+          item: {
+            id: `instructor-question-answered-${q.id}`,
+            role: 'instructor_question_status',
+            content: '',
+            instructorQuestionStatus: 'answered',
+            instructorQuestionId: q.id,
+          },
+        })
+      }
+      return items
+    })
     return [...base, ...markers].sort((a, b) => a.ts - b.ts).map((x) => x.item)
   }, [thread?.messages, serverThread?.messages, instructorQuestions])
 
@@ -264,6 +283,17 @@ export default function ChatPage() {
     { params: { path: { course_slug: activeScopeCourseSlug! }, query: { visible: true } } },
     { enabled: !!activeScopeCourseSlug && !activeScopeLectureSlug }
   )
+
+  // スコープのコースが講師への質問を無効（opt-in 未有効化）にしているか。
+  // 無効なら送信ボタン自体を出さない（サーバも 403 を返す）。新規コースの既定は false。
+  const { data: scopeCourseDetail } = $api.useQuery(
+    'get',
+    '/v1/courses/{course_slug}',
+    { params: { path: { course_slug: activeScopeCourseSlug! } } },
+    { enabled: !!activeScopeCourseSlug }
+  )
+  const instructorQuestionDisabledForCourse =
+    !!activeScopeCourseSlug && scopeCourseDetail?.instructor_question_enabled === false
 
   const availableContexts = useMemo(() => {
     const rawMaterials = scopeMaterials ?? courseScopeMaterials ?? []
@@ -527,17 +557,21 @@ export default function ChatPage() {
         onDetachContext={handleDetachContext}
         onFeedback={handleFeedback}
         pendingFeedbackMessageIds={pendingFeedbackMessageIds}
-        instructorQuestion={{
-          canAskInstructor,
-          disabledReason: instructorQuestionDisabledReason,
-          scopeLabel,
-          openForMessageId: openInstructorQuestionMessageId,
-          onOpenChange: handleInstructorQuestionOpenChange,
-          onSubmit: handleInstructorQuestionSubmit,
-          isSubmitting: isSubmittingInstructorQuestion,
-          submitted: instructorQuestionSubmitted,
-          validationError: instructorQuestionError,
-        }}
+        instructorQuestion={
+          instructorQuestionDisabledForCourse
+            ? undefined
+            : {
+                canAskInstructor,
+                disabledReason: instructorQuestionDisabledReason,
+                scopeLabel,
+                openForMessageId: openInstructorQuestionMessageId,
+                onOpenChange: handleInstructorQuestionOpenChange,
+                onSubmit: handleInstructorQuestionSubmit,
+                isSubmitting: isSubmittingInstructorQuestion,
+                submitted: instructorQuestionSubmitted,
+                validationError: instructorQuestionError,
+              }
+        }
         streamingStatus={
           thread?.streamingPhase != null || (thread?.toolSteps?.length ?? 0) > 0
             ? { phase: thread!.streamingPhase, toolSteps: thread!.toolSteps }
