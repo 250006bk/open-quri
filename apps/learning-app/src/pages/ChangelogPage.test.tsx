@@ -21,6 +21,9 @@ describe('ChangelogPage', () => {
     expect(screen.getAllByText('進行中')).toHaveLength(2)
     expect(screen.queryByText('教材や問題を選んだ言語で読めるようにする')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'リリース済み' })).not.toBeInTheDocument()
+    expect(
+      screen.getByText('演習ノートブックをGoogle Colabで開いて実行できるようになりました')
+    ).toBeInTheDocument()
     expect(screen.getByText('教材閲覧ページを改善しました')).toBeInTheDocument()
     expect(
       screen.getByText('スマートフォンのブラウザでも教材とチャットを使いやすくしました')
@@ -56,6 +59,9 @@ describe('ChangelogPage', () => {
     expect(screen.getByText('Understanding measurement')).toBeInTheDocument()
     expect(screen.getAllByText('In progress')).toHaveLength(2)
     expect(screen.queryByRole('heading', { name: 'Released' })).not.toBeInTheDocument()
+    expect(
+      screen.getByText('You can now open and run exercise notebooks in Google Colab')
+    ).toBeInTheDocument()
     expect(screen.getByText('The material viewing page has been improved')).toBeInTheDocument()
     expect(
       screen.getByText('Materials and chat are now easier to use in mobile browsers')
