@@ -237,6 +237,7 @@ describe('chatStore', () => {
       answerText: null,
       askedAt: 1000,
       answeredAt: null,
+      answerReadAt: null,
     }
 
     it('setMessages で初期化されたスレッドは instructorQuestions: [] を持つ', () => {
@@ -289,6 +290,39 @@ describe('chatStore', () => {
 
     it('addInstructorQuestion は存在しないスレッドでは何もしない', () => {
       useChatStore.getState().addInstructorQuestion('non-existent', instructorQuestion)
+
+      expect(useChatStore.getState().threads.size).toBe(0)
+    })
+
+    it('markInstructorQuestionRead で回答を既読にできる', () => {
+      const closedQuestion = { ...instructorQuestion, status: 'closed' as const, answeredAt: 2000 }
+      useChatStore.getState().hydrateThread('thread-1', [], null, [closedQuestion])
+
+      useChatStore.getState().markInstructorQuestionRead('thread-1', 'iq-1', 3000)
+
+      expect(
+        useChatStore.getState().threads.get('thread-1')!.instructorQuestions[0].answerReadAt
+      ).toBe(3000)
+    })
+
+    it('markInstructorQuestionRead は単調で、既読済みなら最初の既読時刻を保つ', () => {
+      const readQuestion = {
+        ...instructorQuestion,
+        status: 'closed' as const,
+        answeredAt: 2000,
+        answerReadAt: 3000,
+      }
+      useChatStore.getState().hydrateThread('thread-1', [], null, [readQuestion])
+
+      useChatStore.getState().markInstructorQuestionRead('thread-1', 'iq-1', 9999)
+
+      expect(
+        useChatStore.getState().threads.get('thread-1')!.instructorQuestions[0].answerReadAt
+      ).toBe(3000)
+    })
+
+    it('markInstructorQuestionRead は存在しないスレッド/質問では何もしない', () => {
+      useChatStore.getState().markInstructorQuestionRead('non-existent', 'iq-1', 3000)
 
       expect(useChatStore.getState().threads.size).toBe(0)
     })

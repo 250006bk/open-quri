@@ -1,12 +1,17 @@
 import { useEffect, useMemo, useState, Suspense } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
-import { useParams, Navigate } from 'react-router-dom'
+import { useParams, useSearchParams, Navigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import type { components } from '@quri/contracts/types'
 import type { ChatMessageItem } from '@/components/screen/chat/chat-screen'
 import { ChatScreen } from '@/components/screen/chat/chat-screen'
 import type { CitationSourceItem } from '@/components/ui/citation-sources'
 import { ContentPreviewDialog } from '@/components/screen/_shared/content-preview-dialog'
-import type { ChatMessage as StoreChatMessage, InstructorQuestionEntry } from '@/features/chat'
+import type {
+  ChatMessage as StoreChatMessage,
+  InstructorQuestionEntry,
+  InstructorQuestionDetailItem,
+} from '@/features/chat'
 import { useChatStream, useChatStore, mapServerTraceSteps } from '@/features/chat'
 import { MaterialPreview } from '@/features/course'
 import { RecommendedQuestionsCard } from '@/features/recommendations'
@@ -113,6 +118,7 @@ function mapServerInstructorQuestion(q: ServerInstructorQuestion): InstructorQue
     answerText: q.answer_text,
     askedAt: new Date(q.asked_at).getTime(),
     answeredAt: q.answered_at ? new Date(q.answered_at).getTime() : null,
+    answerReadAt: q.answer_read_at ? new Date(q.answer_read_at).getTime() : null,
   }
 }
 
@@ -133,8 +139,12 @@ export default function ChatPage() {
   const [isSubmittingInstructorQuestion, setIsSubmittingInstructorQuestion] = useState(false)
   const [instructorQuestionSubmitted, setInstructorQuestionSubmitted] = useState(false)
   const [instructorQuestionError, setInstructorQuestionError] = useState<string | null>(null)
+  // 詳細パネルで開いている講師への質問 ID（ステータス行クリック / サイドバー遷移で設定）
+  const [openDetailQuestionId, setOpenDetailQuestionId] = useState<string | null>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
   const $api = useApi()
   const client = useClient()
+  const queryClient = useQueryClient()
 
   // --- データ取得 ---
 
@@ -311,6 +321,57 @@ export default function ChatPage() {
     })
   }, [scopeMaterials, courseScopeMaterials])
 
+  // 詳細パネルで開く質問 ID: ステータス行クリックのローカル状態を優先し、
+  // 無ければサイドバーからの deep-link（?instructorQuestion=<id>）を使う。
+  const urlOpenQuestionId = searchParams.get('instructorQuestion')
+  const detailQuestionId = openDetailQuestionId ?? urlOpenQuestionId
+
+  // 詳細パネルに渡す表示用 DTO（store 状態 'closed' は表示語 'answered' に対応づける）
+  const instructorQuestionDetailItem = useMemo<InstructorQuestionDetailItem | null>(() => {
+    if (!detailQuestionId) return null
+    const q = instructorQuestions.find((x) => x.id === detailQuestionId)
+    if (!q) return null
+    return {
+      id: q.id,
+      status: q.status === 'closed' ? 'answered' : 'open',
+      scopeLabel,
+      question: q.questionText,
+      ...(q.answerText != null && { answer: q.answerText }),
+    }
+  }, [detailQuestionId, instructorQuestions, scopeLabel])
+
+  // 既読化: 回答済み（closed）かつ未読の質問の詳細パネルを開いた時に一度だけ実行する。
+  // スレッドを開いただけ（パネル未オープン）では発火しない。サーバ既読化が成功したら
+  // サイドバーのインボックス（未読ドット）を最新化する。
+  useEffect(() => {
+    if (!threadId || !detailQuestionId) return
+    const q = instructorQuestions.find((x) => x.id === detailQuestionId)
+    if (!q || q.status !== 'closed' || q.answerReadAt !== null) return
+    // 楽観的にストアを既読化（同スレッド内での再 POST を抑止）
+    useChatStore.getState().markInstructorQuestionRead(threadId, detailQuestionId, Date.now())
+    let cancelled = false
+    client
+      .POST('/v1/users/me/instructor-questions/{instructor_question_id}/read', {
+        params: { path: { instructor_question_id: detailQuestionId } },
+      })
+      .then(({ error: readError }) => {
+        if (cancelled) return
+        if (readError) {
+          console.error('講師質問の既読化に失敗しました', readError)
+          return
+        }
+        queryClient.invalidateQueries({
+          queryKey: ['get', '/v1/users/me/instructor-questions'],
+        })
+      })
+      .catch((err) => {
+        console.error('講師質問の既読化に失敗しました', err)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [threadId, detailQuestionId, instructorQuestions, client, queryClient])
+
   // スレッド切替時は feedback 関連のローカル state をリセット
   // （ChatPage はルート間で再利用されるため、別スレッドに残留させない）
   useEffect(() => {
@@ -320,6 +381,7 @@ export default function ChatPage() {
     setIsSubmittingInstructorQuestion(false)
     setInstructorQuestionSubmitted(false)
     setInstructorQuestionError(null)
+    setOpenDetailQuestionId(null)
   }, [threadId])
 
   // --- Hook 集約ここまで ---
@@ -538,6 +600,22 @@ export default function ChatPage() {
     }
   }
 
+  // ステータス行クリックで詳細パネルを開く（既読化は detailQuestionId を見る effect 側で実行）
+  const handleOpenInstructorQuestionDetail = (questionId: string) => {
+    setOpenDetailQuestionId(questionId)
+  }
+
+  // 詳細パネルを閉じる。deep-link の URL パラメータも除去する。
+  const handleInstructorQuestionDetailOpenChange = (open: boolean) => {
+    if (open) return
+    setOpenDetailQuestionId(null)
+    if (searchParams.has('instructorQuestion')) {
+      const next = new URLSearchParams(searchParams)
+      next.delete('instructorQuestion')
+      setSearchParams(next, { replace: true })
+    }
+  }
+
   return (
     <>
       <ChatScreen
@@ -576,6 +654,12 @@ export default function ChatPage() {
               }
             : undefined
         }
+        instructorQuestionDetail={{
+          open: instructorQuestionDetailItem !== null,
+          onOpenChange: handleInstructorQuestionDetailOpenChange,
+          detail: instructorQuestionDetailItem,
+          onOpen: handleOpenInstructorQuestionDetail,
+        }}
         streamingStatus={
           thread?.streamingPhase != null || (thread?.toolSteps?.length ?? 0) > 0
             ? { phase: thread!.streamingPhase, toolSteps: thread!.toolSteps }

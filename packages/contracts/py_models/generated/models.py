@@ -414,6 +414,42 @@ class CreateInstructorQuestionRequest(BaseModel):
     ]
 
 
+class InstructorQuestionInboxItem(BaseModel):
+    id: Annotated[UUID, Field(description="講師への質問ID")]
+    thread_id: Annotated[
+        UUID,
+        Field(
+            description="質問元スレッドID。クリック時にこのスレッドへ遷移して詳細パネルを開く。"
+        ),
+    ]
+    course_slug: Annotated[str, Field(description="質問送信時点のコースslug")]
+    course_title: Annotated[str, Field(description="質問送信時点のコース表示名")]
+    lecture_slug: Annotated[
+        str | None,
+        Field(description="質問送信時点の講義slug。コーススコープの質問では null。"),
+    ]
+    lecture_title: Annotated[
+        str | None,
+        Field(description="質問送信時点の講義表示名。コーススコープの質問では null。"),
+    ]
+    status: InstructorQuestionStatus
+    question_text: Annotated[str, Field(description="受講生が送った質問文")]
+    answer_text: Annotated[
+        str,
+        Field(
+            description="講師からの回答。インボックスは回答済み（closed）のみ返すため常に存在する。"
+        ),
+    ]
+    asked_at: Annotated[AwareDatetime, Field(description="質問が送信された日時")]
+    answered_at: Annotated[AwareDatetime, Field(description="回答が送信された日時")]
+    answer_read_at: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="受講生が回答を確認した日時。未読では null（サイドバーの未読ドット判定に使う）。"
+        ),
+    ]
+
+
 class MessageFeedbackRequest(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -669,6 +705,13 @@ class TraceStep(RootModel[ThoughtTraceStep | ToolCallTraceStep]):
 
 class CreateInstructorQuestionResponse(BaseModel):
     instructor_question: InstructorQuestionThreadItem
+
+
+class MyInstructorQuestionsResponse(BaseModel):
+    items: list[InstructorQuestionInboxItem]
+    next_cursor: Annotated[
+        str | None, Field(description="次ページ取得用 cursor。最終ページでは null。")
+    ]
 
 
 class UserSettings(BaseModel):

@@ -162,6 +162,49 @@ export const chatHandlers = [
     return HttpResponse.json({ instructor_question: question }, { status: 201 })
   }),
 
+  // 受講生のインボックス: 回答が届いた（closed）自分の質問を横断一覧（新しい順）
+  http.get('/v1/users/me/instructor-questions', () => {
+    const items = Array.from(threads.values())
+      .flatMap((thread) =>
+        thread.instructor_questions
+          .filter((q) => q.status === 'closed')
+          .map((q) => ({
+            id: q.id,
+            thread_id: thread.id,
+            course_slug: q.scope.course_slug ?? '',
+            course_title: q.scope.course_slug ?? '',
+            lecture_slug: q.scope.lecture_slug ?? null,
+            lecture_title: q.scope.lecture_slug ?? null,
+            status: q.status,
+            question_text: q.question_text,
+            answer_text: q.answer_text ?? '',
+            asked_at: q.asked_at,
+            answered_at: q.answered_at ?? q.asked_at,
+            answer_read_at: q.answer_read_at,
+          }))
+      )
+      .sort((a, b) => new Date(b.answered_at).getTime() - new Date(a.answered_at).getTime())
+    return HttpResponse.json({ items, next_cursor: null })
+  }),
+
+  // 回答の既読化（詳細パネルを開いた時）。回答済みのみ既読化でき、冪等。
+  http.post('/v1/users/me/instructor-questions/:instructor_question_id/read', ({ params }) => {
+    const located = findInstructorQuestion(params.instructor_question_id as string)
+    if (!located) {
+      return HttpResponse.json({ detail: 'Instructor question not found' }, { status: 404 })
+    }
+    if (located.question.status !== 'closed') {
+      return HttpResponse.json(
+        { detail: 'This instructor question has not been answered yet' },
+        { status: 409 }
+      )
+    }
+    if (located.question.answer_read_at === null) {
+      located.question.answer_read_at = new Date().toISOString()
+    }
+    return new HttpResponse(null, { status: 204 })
+  }),
+
   // チャットストリーミング
   http.post('/v1/chat', async ({ request }) => {
     const body = (await request.json()) as ChatRequestBody
@@ -339,6 +382,14 @@ function findMessage(messageId: string): { message: StoredMessage } | null {
   for (const thread of threads.values()) {
     const message = thread.messages.find((m) => m.id === messageId)
     if (message) return { message }
+  }
+  return null
+}
+
+function findInstructorQuestion(questionId: string): { question: StoredInstructorQuestion } | null {
+  for (const thread of threads.values()) {
+    const question = thread.instructor_questions.find((q) => q.id === questionId)
+    if (question) return { question }
   }
   return null
 }
