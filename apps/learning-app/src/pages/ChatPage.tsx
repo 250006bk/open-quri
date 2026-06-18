@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, Suspense } from 'react'
+import { useEffect, useMemo, useRef, useState, Suspense } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 import { useParams, useSearchParams, Navigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -325,38 +325,49 @@ export default function ChatPage() {
   // ステータス行クリックもサイドバー遷移も URL を更新するため、選択は常に一意に定まる。
   const detailQuestionId = searchParams.get('instructorQuestion')
 
+  // 開いている質問エントリを先に派生させ、表示 DTO と既読化 effect の入力を一本化する。
+  const detailQuestion = useMemo<InstructorQuestionEntry | null>(
+    () =>
+      detailQuestionId
+        ? (instructorQuestions.find((q) => q.id === detailQuestionId) ?? null)
+        : null,
+    [detailQuestionId, instructorQuestions]
+  )
+
   // 詳細パネルに渡す表示用 DTO（store 状態 'closed' は表示語 'answered' に対応づける）
   const instructorQuestionDetailItem = useMemo<InstructorQuestionDetailItem | null>(() => {
-    if (!detailQuestionId) return null
-    const q = instructorQuestions.find((x) => x.id === detailQuestionId)
-    if (!q) return null
+    if (!detailQuestion) return null
     return {
-      id: q.id,
-      status: q.status === 'closed' ? 'answered' : 'open',
+      id: detailQuestion.id,
+      status: detailQuestion.status === 'closed' ? 'answered' : 'open',
       scopeLabel,
-      question: q.questionText,
-      ...(q.answerText != null && { answer: q.answerText }),
+      question: detailQuestion.questionText,
+      ...(detailQuestion.answerText != null && { answer: detailQuestion.answerText }),
     }
-  }, [detailQuestionId, instructorQuestions, scopeLabel])
+  }, [detailQuestion, scopeLabel])
 
-  // 既読化: 回答済み（closed）かつ未読の質問の詳細パネルを開いた時に一度だけ実行する。
-  // スレッドを開いただけ（パネル未オープン）では発火しない。サーバ既読化が成功したら
-  // サイドバーのインボックス（未読ドット）を最新化する。
+  // 既読化 POST 済み/送信中の質問 ID。store の hydrate 状態に依存せず重複 POST を防ぐ。
+  const readPostedRef = useRef<Set<string>>(new Set())
+
+  // 既読化: 回答済み（closed）かつ未読の質問の詳細パネルを開いた時に一度だけサーバへ同期する
+  // （外部同期のみで store は書き換えない）。スレッドを開いただけ（パネル未オープン）では
+  // 発火しない。成功したらサイドバーのインボックス（未読ドット）を最新化する。
   useEffect(() => {
-    if (!threadId || !detailQuestionId) return
-    const q = instructorQuestions.find((x) => x.id === detailQuestionId)
-    if (!q || q.status !== 'closed' || q.answerReadAt !== null) return
-    // 楽観的にストアを既読化（同スレッド内での再 POST を抑止）
-    useChatStore.getState().markInstructorQuestionRead(threadId, detailQuestionId, Date.now())
+    if (!detailQuestion || detailQuestion.status !== 'closed') return
+    if (detailQuestion.answerReadAt !== null) return
+    const questionId = detailQuestion.id
+    if (readPostedRef.current.has(questionId)) return
+    readPostedRef.current.add(questionId)
     let cancelled = false
     client
       .POST('/v1/users/me/instructor-questions/{instructor_question_id}/read', {
-        params: { path: { instructor_question_id: detailQuestionId } },
+        params: { path: { instructor_question_id: questionId } },
       })
       .then(({ error: readError }) => {
         if (cancelled) return
         if (readError) {
           console.error('講師質問の既読化に失敗しました', readError)
+          readPostedRef.current.delete(questionId) // 失敗時は再試行できるよう解除
           return
         }
         queryClient.invalidateQueries({
@@ -365,11 +376,12 @@ export default function ChatPage() {
       })
       .catch((err) => {
         console.error('講師質問の既読化に失敗しました', err)
+        if (!cancelled) readPostedRef.current.delete(questionId)
       })
     return () => {
       cancelled = true
     }
-  }, [threadId, detailQuestionId, instructorQuestions, client, queryClient])
+  }, [detailQuestion, client, queryClient])
 
   // スレッド切替時は feedback 関連のローカル state をリセット
   // （ChatPage はルート間で再利用されるため、別スレッドに残留させない）

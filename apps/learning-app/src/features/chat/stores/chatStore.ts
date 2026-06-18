@@ -181,11 +181,6 @@ interface ChatState {
   ) => void
   /** 講師への質問を追加する（送信成功時）。スレッド未登録なら no-op。 */
   addInstructorQuestion: (threadId: string, question: InstructorQuestionEntry) => void
-  /**
-   * 講師への質問の回答を既読にする（詳細パネルを開いた時）。既読化は単調で、
-   * 既に answerReadAt があれば変更しない。スレッド/質問未登録なら no-op。
-   */
-  markInstructorQuestionRead: (threadId: string, questionId: string, readAt: number) => void
 
   // requestToken → realThreadId のリダイレクトマップ
   pendingRedirects: Map<string, string>
@@ -404,23 +399,6 @@ export const useChatStore = create<ChatState>()((set) => ({
         ...entry,
         instructorQuestions: [...entry.instructorQuestions, question],
       })
-      return { threads: next }
-    })
-  },
-
-  markInstructorQuestionRead: (threadId: string, questionId: string, readAt: number) => {
-    set((state) => {
-      const entry = state.threads.get(threadId)
-      if (!entry) return state
-      const index = entry.instructorQuestions.findIndex((q) => q.id === questionId)
-      if (index === -1) return state
-      const target = entry.instructorQuestions[index]
-      // 単調: 既に既読なら最初の既読時刻を保つ
-      if (target.answerReadAt !== null) return state
-      const nextQuestions = entry.instructorQuestions.slice()
-      nextQuestions[index] = { ...target, answerReadAt: readAt }
-      const next = new Map(state.threads)
-      next.set(threadId, { ...entry, instructorQuestions: nextQuestions })
       return { threads: next }
     })
   },
