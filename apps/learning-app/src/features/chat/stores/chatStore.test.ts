@@ -229,6 +229,71 @@ describe('chatStore', () => {
     })
   })
 
+  describe('instructor questions', () => {
+    const instructorQuestion = {
+      id: 'iq-1',
+      status: 'open' as const,
+      questionText: '講師に確認したいです',
+      answerText: null,
+      askedAt: 1000,
+      answeredAt: null,
+    }
+
+    it('setMessages で初期化されたスレッドは instructorQuestions: [] を持つ', () => {
+      useChatStore
+        .getState()
+        .setMessages('thread-1', [
+          { id: 'msg-1', role: 'user', content: 'test', timestamp: Date.now() },
+        ])
+
+      expect(useChatStore.getState().threads.get('thread-1')!.instructorQuestions).toEqual([])
+    })
+
+    it('hydrateThread でサーバ復元済みの講師質問を保持できる', () => {
+      const messages = [{ id: 'msg-1', role: 'user' as const, content: 'test', timestamp: 1000 }]
+      const closedQuestion = {
+        ...instructorQuestion,
+        id: 'iq-closed',
+        status: 'closed' as const,
+        answerText: '講師の回答',
+        answeredAt: 2000,
+      }
+
+      useChatStore
+        .getState()
+        .hydrateThread(
+          'thread-1',
+          messages,
+          { type: 'course', courseSlug: 'intro-to-ml', label: '機械学習入門' },
+          [closedQuestion]
+        )
+
+      const entry = useChatStore.getState().threads.get('thread-1')!
+      expect(entry.messages).toEqual(messages)
+      expect(entry.instructorQuestions).toEqual([closedQuestion])
+    })
+
+    it('addInstructorQuestion で既存スレッドに講師質問を追加できる', () => {
+      useChatStore
+        .getState()
+        .setMessages('thread-1', [
+          { id: 'msg-1', role: 'user', content: 'test', timestamp: Date.now() },
+        ])
+
+      useChatStore.getState().addInstructorQuestion('thread-1', instructorQuestion)
+
+      expect(useChatStore.getState().threads.get('thread-1')!.instructorQuestions).toEqual([
+        instructorQuestion,
+      ])
+    })
+
+    it('addInstructorQuestion は存在しないスレッドでは何もしない', () => {
+      useChatStore.getState().addInstructorQuestion('non-existent', instructorQuestion)
+
+      expect(useChatStore.getState().threads.size).toBe(0)
+    })
+  })
+
   describe('addCitation', () => {
     it('最後のアシスタントメッセージに引用元を追加できる', () => {
       useChatStore
