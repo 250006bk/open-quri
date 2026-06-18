@@ -222,17 +222,32 @@ export default function ChatPage() {
     return [...base, ...markers].sort((a, b) => a.ts - b.ts).map((x) => x.item)
   }, [thread?.messages, serverThread?.messages, instructorQuestions])
 
-  // 送信可否: スコープ有 かつ オープンな講師への質問が無いとき送れる
+  // スコープのコースが講師への質問を許可しているか。新規コースの既定は false（opt-in）で、
+  // サーバも無効コースは 403 で弾く。取得前（undefined）は「未確認」として送信させない
+  // （コース詳細を取得する前に開いて送れてしまう穴を塞ぐ）。
+  const { data: scopeCourseDetail } = $api.useQuery(
+    'get',
+    '/v1/courses/{course_slug}',
+    { params: { path: { course_slug: activeScopeCourseSlug! } } },
+    { enabled: !!activeScopeCourseSlug }
+  )
+  const courseAllowsInstructorQuestion = scopeCourseDetail?.instructor_question_enabled === true
+
+  // 送信可否: スコープ有 かつ コースが許可と確認済み かつ オープンな講師への質問が無いとき
   const hasOpenInstructorQuestion = useMemo(
     () => instructorQuestions.some((q) => q.status === 'open'),
     [instructorQuestions]
   )
-  const canAskInstructor = effectiveScope !== null && !hasOpenInstructorQuestion
+  const canAskInstructor =
+    effectiveScope !== null && courseAllowsInstructorQuestion && !hasOpenInstructorQuestion
   const instructorQuestionDisabledReason = !effectiveScope
     ? t('chat_ask_instructor_scope_required')
     : hasOpenInstructorQuestion
       ? t('chat_ask_instructor_pending_reason')
       : undefined
+  // ボタン表示: スコープ未設定（scope 選択を促す無効ボタン）か、コース許可を確認できたときだけ。
+  // スコープ有 ×（コース詳細の取得前 or 無効）では出さない。
+  const showInstructorQuestion = effectiveScope === null || courseAllowsInstructorQuestion
 
   // スコープポップオーバー用コース一覧
   const { data: coursesData } = $api.useQuery('get', '/v1/users/me/courses')
@@ -283,17 +298,6 @@ export default function ChatPage() {
     { params: { path: { course_slug: activeScopeCourseSlug! }, query: { visible: true } } },
     { enabled: !!activeScopeCourseSlug && !activeScopeLectureSlug }
   )
-
-  // スコープのコースが講師への質問を無効（opt-in 未有効化）にしているか。
-  // 無効なら送信ボタン自体を出さない（サーバも 403 を返す）。新規コースの既定は false。
-  const { data: scopeCourseDetail } = $api.useQuery(
-    'get',
-    '/v1/courses/{course_slug}',
-    { params: { path: { course_slug: activeScopeCourseSlug! } } },
-    { enabled: !!activeScopeCourseSlug }
-  )
-  const instructorQuestionDisabledForCourse =
-    !!activeScopeCourseSlug && scopeCourseDetail?.instructor_question_enabled === false
 
   const availableContexts = useMemo(() => {
     const rawMaterials = scopeMaterials ?? courseScopeMaterials ?? []
@@ -558,9 +562,8 @@ export default function ChatPage() {
         onFeedback={handleFeedback}
         pendingFeedbackMessageIds={pendingFeedbackMessageIds}
         instructorQuestion={
-          instructorQuestionDisabledForCourse
-            ? undefined
-            : {
+          showInstructorQuestion
+            ? {
                 canAskInstructor,
                 disabledReason: instructorQuestionDisabledReason,
                 scopeLabel,
@@ -571,6 +574,7 @@ export default function ChatPage() {
                 submitted: instructorQuestionSubmitted,
                 validationError: instructorQuestionError,
               }
+            : undefined
         }
         streamingStatus={
           thread?.streamingPhase != null || (thread?.toolSteps?.length ?? 0) > 0

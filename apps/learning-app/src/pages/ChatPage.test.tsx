@@ -88,6 +88,16 @@ describe('ChatPage', () => {
           ])
         )
       }
+      if (url === '/v1/courses/{course_slug}') {
+        return Promise.resolve(
+          mockResponse({
+            slug: 'llm-2026s',
+            title: 'LLM講座',
+            start_date: null,
+            instructor_question_enabled: true,
+          })
+        )
+      }
       if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
       return Promise.resolve(mockResponse(null))
     })
@@ -856,6 +866,8 @@ describe('ChatPage', () => {
 
       renderChatPage('thread-iq')
       await waitFor(() => expect(screen.getByText('回答')).toBeInTheDocument())
+      // コース詳細が有効と確認できてボタンが出るのを待つ
+      await waitFor(() => expect(lastChatScreenProps.instructorQuestion).toBeDefined())
 
       const before = lastChatScreenProps.instructorQuestion as InstructorQuestionConfig
       expect(before.canAskInstructor).toBe(true)
@@ -933,6 +945,16 @@ describe('ChatPage', () => {
             })
           )
         }
+        if (url === '/v1/courses/{course_slug}') {
+          return Promise.resolve(
+            mockResponse({
+              slug: 'llm-2026s',
+              title: 'LLM講座',
+              start_date: null,
+              instructor_question_enabled: true,
+            })
+          )
+        }
         if (url === '/v1/users/me/courses') {
           return Promise.resolve(
             mockResponse([{ slug: 'llm-2026s', title: 'LLM講座', lectures: [] }])
@@ -944,6 +966,8 @@ describe('ChatPage', () => {
 
       renderChatPage('thread-open')
       await waitFor(() => expect(screen.getByText('回答です')).toBeInTheDocument())
+      // コース詳細が有効と確認できてボタンが出るのを待つ（オープンな質問があるので送信は不可）
+      await waitFor(() => expect(lastChatScreenProps.instructorQuestion).toBeDefined())
 
       const iq = lastChatScreenProps.instructorQuestion as InstructorQuestionConfig
       expect(iq.canAskInstructor).toBe(false)
@@ -1056,6 +1080,55 @@ describe('ChatPage', () => {
         .map((m) => m.instructorQuestionStatus)
       expect(statuses).toContain('sent')
       expect(statuses).toContain('answered')
+    })
+
+    it('コース詳細の取得前は送信ボタンを出さず、取得後に有効なら出す', async () => {
+      let resolveCourse!: (value: ReturnType<typeof mockResponse>) => void
+      const coursePending = new Promise<ReturnType<typeof mockResponse>>((resolve) => {
+        resolveCourse = resolve
+      })
+      mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/courses/{course_slug}') return coursePending
+        if (url === '/v1/users/me/courses') {
+          return Promise.resolve(
+            mockResponse([{ slug: 'llm-2026s', title: 'LLM講座', lectures: [] }])
+          )
+        }
+        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        return Promise.resolve(mockResponse(null))
+      })
+
+      useChatStore
+        .getState()
+        .setMessages('thread-loading', [
+          { id: 'msg-2', role: 'assistant', content: '回答', timestamp: 2000, feedback: null },
+        ])
+      useChatStore
+        .getState()
+        .setScope('thread-loading', { type: 'course', courseSlug: 'llm-2026s', label: 'LLM講座' })
+
+      renderChatPage('thread-loading')
+      await waitFor(() => expect(screen.getByText('回答')).toBeInTheDocument())
+
+      // コース詳細の取得前は許可が未確認なのでボタンを出さない（取得前に送信できる穴を塞ぐ）
+      expect(lastChatScreenProps.instructorQuestion).toBeUndefined()
+
+      // 取得後に有効と分かったらボタンが出て送信可能になる
+      await act(async () => {
+        resolveCourse(
+          mockResponse({
+            slug: 'llm-2026s',
+            title: 'LLM講座',
+            start_date: null,
+            instructor_question_enabled: true,
+          })
+        )
+      })
+      await waitFor(() => {
+        const iq = lastChatScreenProps.instructorQuestion as InstructorQuestionConfig | undefined
+        expect(iq).toBeDefined()
+        expect(iq!.canAskInstructor).toBe(true)
+      })
     })
   })
 })
