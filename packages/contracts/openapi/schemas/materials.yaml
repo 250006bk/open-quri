@@ -141,6 +141,14 @@ MaterialListItem:
       example: https://www.notion.so/page-id
     file_type:
       $ref: '#/FileType'
+    google_drive_file_id:
+      type: string
+      nullable: true
+      description: |
+        ノートブック（.ipynb）教材に紐づく Google ドライブのファイル ID。
+        受講生はこの ID から Colab URL を組み立てて開く（URL の組み立てはフロントエンド）。
+        ノートブック以外・未紐づけの場合は null。
+      example: 1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU
     lecture_title:
       type: string
       nullable: true

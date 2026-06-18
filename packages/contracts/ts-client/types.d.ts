@@ -703,6 +703,13 @@ export interface components {
             external_url?: string | null;
             file_type?: components["schemas"]["FileType"];
             /**
+             * @description ノートブック（.ipynb）教材に紐づく Google ドライブのファイル ID。
+             *     受講生はこの ID から Colab URL を組み立てて開く（URL の組み立てはフロントエンド）。
+             *     ノートブック以外・未紐づけの場合は null。
+             * @example 1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU
+             */
+            google_drive_file_id?: string | null;
+            /**
              * @description 紐づく講義のタイトル（ContextPicker表示用）
              * @example 第1回 大規模言語モデルの基礎
              */

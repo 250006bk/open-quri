@@ -10,7 +10,7 @@
 import sqlite3
 from pathlib import Path
 
-SCHEMA_VERSION = "1"
+SCHEMA_VERSION = "2"
 EMBEDDING_MODEL = "text-embedding-3-large"
 EMBEDDING_DIMENSIONS = 3072
 
@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS materials (
     file_name    TEXT NOT NULL,
     visible      INTEGER NOT NULL DEFAULT 1,
     position     INTEGER NOT NULL DEFAULT 0,
+    google_drive_file_id TEXT,
     FOREIGN KEY (course_slug, lecture_slug) REFERENCES lectures(course_slug, slug)
 );
 

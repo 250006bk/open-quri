@@ -90,6 +90,7 @@ const lectureMaterials: Record<
     document_type: 'file' | 'link'
     file_type?: 'pdf' | 'ipynb' | 'txt' | null
     external_url?: string | null
+    google_drive_file_id?: string | null
   }>
 > = {
   'lecture-01': [
@@ -123,7 +124,13 @@ const lectureMaterials: Record<
       document_type: 'link',
       external_url: 'https://arxiv.org/abs/1706.03762',
     },
-    { suffix: 'mat-3', title: '演習ノートブック', document_type: 'file', file_type: 'ipynb' },
+    {
+      suffix: 'mat-3',
+      title: '演習ノートブック',
+      document_type: 'file',
+      file_type: 'ipynb',
+      google_drive_file_id: '1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU',
+    },
   ],
   'lecture-03': [
     { suffix: 'mat-1', title: '講義スライド', document_type: 'file', file_type: 'pdf' },
@@ -185,6 +192,7 @@ function getMaterialsForLecture(courseSlug: string, lectureSlug: string, lecture
     title: def.title,
     document_type: def.document_type,
     file_type: def.file_type ?? null,
+    google_drive_file_id: def.google_drive_file_id ?? null,
     content_url: def.document_type === 'file' ? getSampleFileUrl(def.title) : null,
     external_url: def.document_type === 'link' ? (def.external_url ?? null) : null,
     indexing_status: 'completed' as const,
@@ -208,6 +216,7 @@ const courseMaterials: Record<
     document_type: 'file' | 'link'
     file_type?: 'pdf' | 'ipynb' | 'txt' | null
     external_url?: string | null
+    google_drive_file_id?: string | null
   }>
 > = {
   'llm-2026s': [
@@ -224,6 +233,13 @@ const courseMaterials: Record<
       document_type: 'file',
       file_type: 'pdf',
     },
+    {
+      suffix: 'course-mat-4',
+      title: '共通演習ノートブック',
+      document_type: 'file',
+      file_type: 'ipynb',
+      google_drive_file_id: '1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU',
+    },
   ],
   'dl-2026s': [
     { suffix: 'course-mat-1', title: 'コースシラバス', document_type: 'file', file_type: 'pdf' },
@@ -239,6 +255,7 @@ function getCourseMaterials(courseSlug: string) {
     title: def.title,
     document_type: def.document_type,
     file_type: def.file_type ?? null,
+    google_drive_file_id: def.google_drive_file_id ?? null,
     content_url: def.document_type === 'file' ? getSampleFileUrl(def.title) : null,
     external_url: def.document_type === 'link' ? (def.external_url ?? null) : null,
     indexing_status: 'completed' as const,

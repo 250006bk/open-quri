@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { Expand, MessageCirclePlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ContentPreviewDialog } from '@/components/screen/_shared/content-preview-dialog'
 import type { ContentPreviewDialogProps } from '@/components/screen/_shared/content-preview-dialog'
@@ -130,26 +129,10 @@ const NotebookPreviewPlaceholder = () => (
   </div>
 )
 
-const ColabFooter = ({ colabOpened }: { colabOpened: boolean }) => (
-  <>
-    <Button variant="outline">
-      <MessageCirclePlus className="size-4" />
-      チャットに追加
-    </Button>
-    <div className="flex items-center gap-2">
-      <ColabActions colabUrl={COLAB_URL} colabOpened={colabOpened} />
-      <Button>
-        <Expand className="size-4" />
-        全画面で見る
-      </Button>
-    </div>
-  </>
-)
-
 /**
  * Google ドライブ URL が紐づいたノートブック教材のプレビュー。
  * Quri 内で全画面で見る既存の主アクションはそのまま残し、その左に
- * 「Colab で開く」（新規タブ）を直置きのボタンで並べる。
+ * 「Colab で開く」（新規タブ）を直置きのボタンで並べる（secondaryAction スロット）。
  *
  * @summary Colab 連携済みノートブックのプレビュー
  */
@@ -159,7 +142,9 @@ export const NotebookWithColabAction: Story = {
       title={NOTEBOOK_TITLE}
       description="Notebook"
       preview={<NotebookPreviewPlaceholder />}
-      actions={<ColabFooter colabOpened={false} />}
+      secondaryAction={<ColabActions colabUrl={COLAB_URL} colabOpened={false} />}
+      onAddToContext={noop}
+      onOpen={noop}
     />
   ),
 }
@@ -177,7 +162,9 @@ export const NotebookWithGoogleDriveLink: Story = {
       title={NOTEBOOK_TITLE}
       description="Notebook"
       preview={<NotebookPreviewPlaceholder />}
-      actions={<ColabFooter colabOpened={true} />}
+      secondaryAction={<ColabActions colabUrl={COLAB_URL} colabOpened={true} />}
+      onAddToContext={noop}
+      onOpen={noop}
     />
   ),
 }

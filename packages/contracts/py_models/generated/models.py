@@ -120,6 +120,13 @@ class MaterialListItem(BaseModel):
         ),
     ] = None
     file_type: FileType | None = None
+    google_drive_file_id: Annotated[
+        str | None,
+        Field(
+            description="ノートブック（.ipynb）教材に紐づく Google ドライブのファイル ID。\n受講生はこの ID から Colab URL を組み立てて開く（URL の組み立てはフロントエンド）。\nノートブック以外・未紐づけの場合は null。\n",
+            examples=["1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU"],
+        ),
+    ] = None
     lecture_title: Annotated[
         str | None,
         Field(

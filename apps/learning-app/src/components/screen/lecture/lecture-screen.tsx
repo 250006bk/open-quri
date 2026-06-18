@@ -34,6 +34,11 @@ export type MaterialItem = {
    * FileDocument の場合も null。
    */
   externalUrl: string | null
+  /**
+   * 紐づく Google ドライブのファイル ID（Colab 連携用）。
+   * 値があれば Colab 導線を表示する。BE 側でノートブック教材にのみ設定される。
+   */
+  googleDriveFileId: string | null
 }
 
 export type QuizSessionItem = {
@@ -360,6 +365,7 @@ export function LectureScreen({
         preview={previewContent?.preview}
         openAction={previewContent?.openAction}
         actions={previewContent?.actions}
+        secondaryAction={previewContent?.secondaryAction}
         onAddToContext={onAddToContext}
         onOpen={onOpen}
       />

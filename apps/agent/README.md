@@ -77,6 +77,8 @@ data/materials/
 - `file` は教材ディレクトリからの相対パス
 - `visible: false` の教材は検索（LLM への文脈提供）には使われますが、
   受講者への出典表示には出ません（matsuolab/quri と同じ可視性セマンティクス）
+- `google_drive_file_id`（任意）を付けると、その教材の閲覧画面に「Colab で開く」導線が出ます
+  （`https://colab.research.google.com/drive/{id}` を新規タブで開く）
 
 索引の生成（埋め込み生成に OpenAI 鍵が必要です。`text-embedding-3-large` を使用）:
 
