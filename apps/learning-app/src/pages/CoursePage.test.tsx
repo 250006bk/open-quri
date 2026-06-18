@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import CoursePage from './CoursePage'
 import { TestApiProvider } from '@/test/api-test-utils'
+import { useColabOpenedStore } from '@/features/course'
 
 const mockApiGet = vi.fn()
 const mockTrackEvent = vi.fn()
@@ -257,6 +258,10 @@ describe('CoursePage', () => {
   })
 
   describe('Colab 導線', () => {
+    beforeEach(() => {
+      useColabOpenedStore.setState({ openedMaterialIds: {} })
+    })
+
     const notebookMaterials = [
       {
         id: 'course-mat-nb',

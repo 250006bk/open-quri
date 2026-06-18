@@ -33,11 +33,33 @@ vi.mock('@/features/course', () => ({
   MaterialPreview: ({ materialId }: { materialId: string }) => (
     <div data-testid="material-preview" data-material-id={materialId} />
   ),
-  ColabActions: ({ colabUrl }: { colabUrl: string }) => (
-    <a href={colabUrl} target="_blank" rel="noopener noreferrer" data-testid="colab-actions">
+  ColabActions: ({
+    colabUrl,
+    colabOpened,
+    onOpenColab,
+  }: {
+    colabUrl: string
+    colabOpened: boolean
+    onOpenColab?: () => void
+  }) => (
+    <a
+      href={colabUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      data-testid="colab-actions"
+      data-colab-opened={colabOpened}
+      onClick={onOpenColab}
+    >
       Colab で開く
     </a>
   ),
+  buildColabUrl: (fileId: string) => `https://colab.research.google.com/drive/${fileId}`,
+  useColabOpenedStore: (
+    selector: (state: {
+      openedMaterialIds: Record<string, true>
+      markColabOpened: (id: string) => void
+    }) => unknown
+  ) => selector({ openedMaterialIds: {}, markColabOpened: () => {} }),
 }))
 
 function mockResponse(data: unknown, status = 200) {

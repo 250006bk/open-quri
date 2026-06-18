@@ -1,10 +1,12 @@
+import type { ReactNode } from 'react'
 import { Suspense, useState, useMemo } from 'react'
 import { useParams } from 'react-router-dom'
 import { useViewTransitionNavigate as useNavigate } from '@/lib/useViewTransitionNavigate'
 import { ErrorBoundary } from 'react-error-boundary'
-import { Download, ExternalLink, ZoomIn, ZoomOut } from 'lucide-react'
+import { Download, ExternalLink, FolderOpen, ZoomIn, ZoomOut } from 'lucide-react'
 import { MaterialScreen } from '@/components/screen/material/material-screen'
 import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import ErrorCard from '@/components/ErrorCard'
 import ErrorFallback from '@/components/ErrorFallback'
 import { useApi } from '@/lib/api-context'
@@ -12,10 +14,35 @@ import { useChatStream, useChatStore } from '@/features/chat'
 import type { ContextReference } from '@/features/context'
 import { useLayoutStore } from '@/stores/layoutStore'
 import { useThemeStore } from '@/stores/themeStore'
-import { MaterialFullViewer } from '@/features/course'
+import {
+  buildColabUrl,
+  MaterialFullViewer,
+  MY_DRIVE_URL,
+  useColabOpenedStore,
+} from '@/features/course'
 import { t } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
 import { useFireOnce } from '@/lib/useFireOnce'
+
+/** ヘッダーのアイコンリンク（新規タブ、tooltip つき）。導線が複数並ぶときに使う。 */
+function HeaderIconLink({ href, label, icon }: { href: string; label: string; icon: ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={label}
+          className="p-2 text-secondary-foreground transition-colors hover:text-foreground tap-target"
+        >
+          {icon}
+        </a>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  )
+}
 
 function MaterialContent({ courseSlug, materialId }: { courseSlug: string; materialId: string }) {
   const navigate = useNavigate()
@@ -27,6 +54,8 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
   const [threadId, setThreadId] = useState<string | null>(null)
   const { chatOpen, toggleChat } = useLayoutStore()
   const theme = useThemeStore((s) => s.theme)
+  const colabOpened = useColabOpenedStore((s) => s.openedMaterialIds[materialId] === true)
+  const markColabOpened = useColabOpenedStore((s) => s.markColabOpened)
   const { sendMessage, isLoading, error, selectThread } = useChatStream(threadId ?? undefined)
 
   // スレッド一覧（同じ講義スコープでフィルタ）
@@ -200,7 +229,7 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
       </a>
     ) : null
 
-  const headerActions =
+  const baseHeaderActions =
     pageIndicator || zoomControls || downloadAction ? (
       <>
         {pageIndicator}
@@ -210,22 +239,57 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
         )}
         {downloadAction}
       </>
+    ) : null
+
+  // Colab 連携済みノートブック教材の遷移導線。google_drive_file_id は BE 側でノートブックに
+  // のみ設定されるため、存在判定だけで足りる。
+  const colabUrl = material.google_drive_file_id
+    ? buildColabUrl(material.google_drive_file_id)
+    : null
+
+  // 導線が「Colab で開く」1つだけの間はラベル付きの独立ボタン。クリックで遷移を記録する。
+  const colabStandaloneAction =
+    colabUrl && !colabOpened ? (
+      <Button variant="outline" size="sm" asChild>
+        <a
+          href={colabUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => markColabOpened(materialId)}
+        >
+          <ExternalLink className="size-4" />
+          {t('material_open_in_colab')}
+        </a>
+      </Button>
     ) : undefined
 
-  // Colab 連携済みノートブック教材は「Colab で開く」をヘッダーに足す（導線が1つの間はラベル付きボタン）。
-  // google_drive_file_id は BE 側でノートブックにのみ設定されるため、存在判定だけで足りる。
-  const colabAction = material.google_drive_file_id ? (
-    <Button variant="outline" size="sm" asChild>
-      <a
-        href={`https://colab.research.google.com/drive/${material.google_drive_file_id}`}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        <ExternalLink className="size-4" />
-        {t('material_open_in_colab')}
-      </a>
-    </Button>
-  ) : undefined
+  // Colab 遷移後は「マイドライブを開く」が加わるので、ヘッダーにアイコン2つ（tooltip）で並べる。
+  const colabHeaderLinks =
+    colabUrl && colabOpened ? (
+      <>
+        <HeaderIconLink
+          href={colabUrl}
+          label={t('material_open_in_colab')}
+          icon={<ExternalLink className="size-4" />}
+        />
+        <HeaderIconLink
+          href={MY_DRIVE_URL}
+          label={t('material_open_google_drive')}
+          icon={<FolderOpen className="size-4" />}
+        />
+      </>
+    ) : null
+
+  const headerActions =
+    baseHeaderActions || colabHeaderLinks ? (
+      <>
+        {baseHeaderActions}
+        {baseHeaderActions && colabHeaderLinks && (
+          <div className="mx-1 h-4 w-px bg-secondary-foreground/30" />
+        )}
+        {colabHeaderLinks}
+      </>
+    ) : undefined
 
   // 非公開教材は受講生に 404 として表示する（ロール認証未導入のため API は 200 を返す）
   // NOTE: React hooks より後に配置すること（hooks の呼び出し順序を安定させるため）
@@ -237,7 +301,7 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
     <MaterialScreen
       onClose={() => navigate(-1)}
       headerActions={headerActions}
-      headerStandaloneActions={colabAction}
+      headerStandaloneActions={colabStandaloneAction}
       chatPanelOpen={chatOpen}
       onToggleChatPanel={toggleChat}
       messages={messages}
