@@ -33,9 +33,11 @@ export function useMarkInstructorQuestionReadOnOpen(
       .POST('/v1/users/me/instructor-questions/{instructor_question_id}/read', {
         params: { path: { instructor_question_id: questionId } },
       })
-      .then(({ error: readError }) => {
-        if (readError) {
-          console.error('講師質問の既読化に失敗しました', readError)
+      .then(({ error: readError, response }) => {
+        // 既読化は 204（本文なし）成功。成否は response.ok で判定する
+        // （204 と 4xx/5xx は error 本文が無く区別できないことがあるため）。
+        if (!response.ok) {
+          console.error('講師質問の既読化に失敗しました', readError ?? response.status)
           readPostedRef.current.delete(questionId) // 失敗時は再試行できるよう解除
           return
         }
