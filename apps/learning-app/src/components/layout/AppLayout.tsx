@@ -10,6 +10,7 @@ import {
   Rocket,
   ChevronRight,
   ChevronDown,
+  ChevronUp,
   CircleUser,
   CircleCheck,
   Clock,
@@ -81,8 +82,6 @@ interface AppLayoutProps {
   activeChatId?: string
   /** 講師への質問の一覧。スレッド横断で表示する。 */
   instructorQuestions?: SidebarInstructorQuestion[]
-  /** 現在詳細を開いている講師への質問のID */
-  activeInstructorQuestionId?: string
   /** ロードマップ・更新履歴ページを表示中か */
   activeChangelog?: boolean
   /** 未読のアップデート通知があるか */
@@ -196,23 +195,21 @@ function CourseTree({
 
 function InstructorQuestionListItem({
   instructorQuestion,
-  active,
   onClick,
 }: {
   instructorQuestion: SidebarInstructorQuestion
-  active: boolean
   onClick?: (id: string) => void
 }) {
   const answered = instructorQuestion.status === 'answered'
   const StatusIcon = answered ? CircleCheck : Clock
   return (
+    // 質問元スレッドへのショートカット。実体は「最近のチャット」側がアクティブ表示されるため、
+    // ここではアクティブ表示を持たせず、二重ハイライトによる混乱を避ける。
     <button
       onClick={() => onClick?.(instructorQuestion.id)}
       className={cn(
-        'flex items-center gap-1.5 rounded-lg px-3 py-2 text-left text-sm transition-colors',
-        active ? 'bg-muted font-medium text-foreground' : 'hover:bg-muted',
-        !active &&
-          (instructorQuestion.unread ? 'font-medium text-foreground' : 'text-secondary-foreground')
+        'flex items-center gap-1.5 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-muted',
+        instructorQuestion.unread ? 'font-medium text-foreground' : 'text-secondary-foreground'
       )}
     >
       <StatusIcon
@@ -234,6 +231,61 @@ function InstructorQuestionListItem({
   )
 }
 
+/**
+ * 講師への質問インボックス。未読は常に表示し、既読はデフォルトで隠す。折りたたみ時は
+ * 「すべて見る」だけを出し、開くとそのボタンは消えて既読が並び、最下部に「折りたたむ」を出す。
+ * これにより既読が常時縦幅を食わない。各項目は質問元スレッドへのショートカットで、
+ * アクティブ表示は持たない（実体は「最近のチャット」側でハイライトされる）。
+ */
+function InstructorQuestionInbox({
+  instructorQuestions,
+  onInstructorQuestionClick,
+}: {
+  instructorQuestions: SidebarInstructorQuestion[]
+  onInstructorQuestionClick?: (id: string) => void
+}) {
+  const unread = instructorQuestions.filter((q) => q.unread)
+  const read = instructorQuestions.filter((q) => !q.unread)
+  const [readExpanded, setReadExpanded] = useState(false)
+
+  const renderItem = (instructorQuestion: SidebarInstructorQuestion) => (
+    <InstructorQuestionListItem
+      key={instructorQuestion.id}
+      instructorQuestion={instructorQuestion}
+      onClick={onInstructorQuestionClick}
+    />
+  )
+
+  return (
+    <SidebarSection label={t('nav_instructor_questions')}>
+      {unread.map(renderItem)}
+      {read.length > 0 &&
+        (readExpanded ? (
+          <>
+            {read.map(renderItem)}
+            {/* 展開時は下部に「折りたたむ」を出す */}
+            <button
+              onClick={() => setReadExpanded(false)}
+              className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-left text-sm text-secondary-foreground transition-colors hover:bg-muted"
+            >
+              <ChevronUp className="size-3 shrink-0" />
+              <span className="truncate">{t('nav_collapse')}</span>
+            </button>
+          </>
+        ) : (
+          // 折りたたみ時は「すべて見る」のみ表示し、開くとこのボタンは消える
+          <button
+            onClick={() => setReadExpanded(true)}
+            className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-left text-sm text-secondary-foreground transition-colors hover:bg-muted"
+          >
+            <ChevronDown className="size-3 shrink-0" />
+            <span className="truncate">{t('nav_instructor_questions_see_all')}</span>
+          </button>
+        ))}
+    </SidebarSection>
+  )
+}
+
 function SidebarNav({
   courses = [],
   activeCourseSlug,
@@ -241,7 +293,6 @@ function SidebarNav({
   recentChats = [],
   activeChatId,
   instructorQuestions = [],
-  activeInstructorQuestionId,
   onNewChat,
   onCourseClick,
   onLectureClick,
@@ -255,7 +306,6 @@ function SidebarNav({
   | 'recentChats'
   | 'activeChatId'
   | 'instructorQuestions'
-  | 'activeInstructorQuestionId'
   | 'onNewChat'
   | 'onCourseClick'
   | 'onLectureClick'
@@ -289,18 +339,12 @@ function SidebarNav({
         </SidebarSection>
       )}
 
-      {/* 講師への質問（スレッド横断の一覧） */}
+      {/* 講師への質問（スレッド横断の一覧）。未読は常に表示し、既読は折りたたみ内に隠す。 */}
       {instructorQuestions.length > 0 && (
-        <SidebarSection label={t('nav_instructor_questions')}>
-          {instructorQuestions.map((instructorQuestion) => (
-            <InstructorQuestionListItem
-              key={instructorQuestion.id}
-              instructorQuestion={instructorQuestion}
-              active={instructorQuestion.id === activeInstructorQuestionId}
-              onClick={onInstructorQuestionClick}
-            />
-          ))}
-        </SidebarSection>
+        <InstructorQuestionInbox
+          instructorQuestions={instructorQuestions}
+          onInstructorQuestionClick={onInstructorQuestionClick}
+        />
       )}
 
       {/* 最近のチャット */}
@@ -417,7 +461,6 @@ function SidebarPanel({
     | 'recentChats'
     | 'activeChatId'
     | 'instructorQuestions'
-    | 'activeInstructorQuestionId'
     | 'renderHomeLink'
     | 'onNewChat'
     | 'onCourseClick'
@@ -494,7 +537,6 @@ export function AppLayout({
   recentChats,
   activeChatId,
   instructorQuestions,
-  activeInstructorQuestionId,
   activeChangelog,
   hasUnreadChangelogNotification,
   user,
@@ -517,7 +559,6 @@ export function AppLayout({
     recentChats,
     activeChatId,
     instructorQuestions,
-    activeInstructorQuestionId,
     renderHomeLink,
     onNewChat,
     onCourseClick,

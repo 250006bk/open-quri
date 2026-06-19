@@ -1,5 +1,5 @@
 import { Suspense, useMemo, useState } from 'react'
-import { Link, Outlet, useLocation, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Outlet, useLocation, useParams } from 'react-router-dom'
 import { useViewTransitionNavigate as useNavigate } from '@/lib/useViewTransitionNavigate'
 import { ErrorBoundary } from 'react-error-boundary'
 import { t } from '@/i18n/messages'
@@ -19,7 +19,6 @@ function AppShellContent() {
   const navigate = useNavigate()
   const location = useLocation()
   const params = useParams<{ courseSlug?: string; lectureSlug?: string; threadId?: string }>()
-  const [searchParams] = useSearchParams()
 
   // ストア
   const { sidebarOpen, toggleSidebar } = useLayoutStore()
@@ -76,8 +75,6 @@ function AppShellContent() {
     for (const q of inboxData?.items ?? []) map.set(q.id, q.thread_id)
     return map
   }, [inboxData?.items])
-  // 現在開いている質問（deep-link の ?instructorQuestion=<id>）をアクティブ表示する
-  const activeInstructorQuestionId = searchParams.get('instructorQuestion') ?? undefined
 
   return (
     <>
@@ -92,7 +89,6 @@ function AppShellContent() {
         recentChats={recentChats}
         activeChatId={activeChatId}
         instructorQuestions={instructorQuestions}
-        activeInstructorQuestionId={activeInstructorQuestionId}
         user={{ email: userName }}
         theme={theme}
         renderHomeLink={(props) => <Link to="/" {...props} />}

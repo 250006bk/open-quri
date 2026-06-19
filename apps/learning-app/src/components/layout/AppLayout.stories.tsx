@@ -36,6 +36,7 @@ const mockChats: SidebarChat[] = [
   { id: '3', title: '確率分布の復習' },
 ]
 
+// インボックスは回答が届いた（answered）質問のみ。未読は常に表示し、既読は折りたたみに隠す。
 const mockInstructorQuestions: SidebarInstructorQuestion[] = [
   {
     id: 'esc-1',
@@ -43,7 +44,18 @@ const mockInstructorQuestions: SidebarInstructorQuestion[] = [
     status: 'answered',
     unread: true,
   },
-  { id: 'esc-2', question: '誤差逆伝播の導出がよく分かりません', status: 'open' },
+  {
+    id: 'esc-2',
+    question: '誤差逆伝播の導出がよく分かりません',
+    status: 'answered',
+    unread: false,
+  },
+  {
+    id: 'esc-3',
+    question: '正則化の使い分けを知りたいです',
+    status: 'answered',
+    unread: false,
+  },
 ]
 
 const mockUser: SidebarUser = { email: 'tanaka@example.com' }
@@ -51,16 +63,11 @@ const mockUser: SidebarUser = { email: 'tanaka@example.com' }
 function InteractiveAppLayout({
   defaultOpen = true,
   instructorQuestions,
-  initialActiveInstructorQuestionId,
 }: {
   defaultOpen?: boolean
   instructorQuestions?: SidebarInstructorQuestion[]
-  initialActiveInstructorQuestionId?: string
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(defaultOpen)
-  const [activeInstructorQuestionId, setActiveInstructorQuestionId] = useState(
-    initialActiveInstructorQuestionId
-  )
   return (
     <AppLayout
       sidebarOpen={sidebarOpen}
@@ -70,8 +77,6 @@ function InteractiveAppLayout({
       activeCourseSlug="llm-2026s"
       recentChats={mockChats}
       instructorQuestions={instructorQuestions}
-      activeInstructorQuestionId={activeInstructorQuestionId}
-      onInstructorQuestionClick={setActiveInstructorQuestionId}
       user={mockUser}
       theme="light"
     >
@@ -106,21 +111,35 @@ export const MobileSidebarOpen: Story = {
 }
 
 /**
- * サイドバーに「講師への質問」セクションを出した状態。スレッド横断で講師に質問した内容を
- * 一覧化し、どのスレッドにあるか分からなくなる問題を解消する。回答済み（チェック）と回答待ち
- * （時計）をアイコンで、未読の新着回答を末尾の未読ドットで示す。選択中は背景でハイライトする。
+ * サイドバーに「講師への質問」セクションを出した状態。スレッド横断で回答が届いた質問を
+ * 一覧化し、どのスレッドにあるか分からなくなる問題を解消する。未読（新着回答）の質問は
+ * 常に表示し、末尾の未読ドットで示す。既読の質問はデフォルトでは隠し、「すべて見る」を押すと
+ * その場で展開、最下部の「折りたたむ」で戻す（既読が常時縦幅を食わない）。各項目は質問元
+ * スレッドへのショートカットで、アクティブ表示は持たない（実体は「最近のチャット」側が
+ * ハイライトされ、二重ハイライトを避ける）。
  *
  * 項目クリックの実体（質問元スレッドへ遷移して詳細パネルを開く）はページ層の責務。ここでは
- * AppLayout の `instructorQuestions` / `activeInstructorQuestionId` / `onInstructorQuestionClick` の描画のみを確認する。
+ * AppLayout の `instructorQuestions` / `onInstructorQuestionClick` の描画のみを確認する。
  *
- * @summary サイドバーの「講師への質問」一覧（回答済み/待ち・未読・選択中）の表示確認
+ * @summary サイドバーの「講師への質問」一覧（未読は常時表示・既読は折りたたみ・ショートカット）の表示確認
  */
 export const WithInstructorQuestions: Story = {
   render: () => (
+    <InteractiveAppLayout defaultOpen={true} instructorQuestions={mockInstructorQuestions} />
+  ),
+}
+
+/**
+ * 未読が無い状態。未読項目が無いときは、セクションに「すべて見る」だけが出る（既読は
+ * デフォルトで隠れ、押すと展開）。未読を常時表示しつつ既読が縦幅を食わないことの確認用。
+ *
+ * @summary 未読なし時（「すべて見る」のみ）の表示確認
+ */
+export const WithReadInstructorQuestionsOnly: Story = {
+  render: () => (
     <InteractiveAppLayout
       defaultOpen={true}
-      instructorQuestions={mockInstructorQuestions}
-      initialActiveInstructorQuestionId="esc-1"
+      instructorQuestions={mockInstructorQuestions.map((q) => ({ ...q, unread: false }))}
     />
   ),
 }
