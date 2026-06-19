@@ -1,5 +1,6 @@
-import { Suspense, useMemo, useState } from 'react'
+import { Suspense, useCallback, useMemo, useState } from 'react'
 import { Link, Outlet, useLocation, useParams } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { useViewTransitionNavigate as useNavigate } from '@/lib/useViewTransitionNavigate'
 import { ErrorBoundary } from 'react-error-boundary'
 import { t } from '@/i18n/messages'
@@ -19,6 +20,25 @@ function AppShellContent() {
   const navigate = useNavigate()
   const location = useLocation()
   const params = useParams<{ courseSlug?: string; lectureSlug?: string; threadId?: string }>()
+  const queryClient = useQueryClient()
+
+  // サイドバーから特定スレッドを開く操作で、そのスレッド詳細を invalidate して最新化する。
+  // スレッド詳細は staleTime で短時間キャッシュしており（連続トグルや戻る/進みでの再取得を
+  // 避ける）、講師の回答はスレッド外で付くため、意図的に開く時はキャッシュ期間内でも即時に
+  // 回答・既読を取り直せるようにする。
+  const openThread = useCallback(
+    (threadId: string, search = '') => {
+      queryClient.invalidateQueries({
+        predicate: (q) =>
+          q.queryKey[0] === 'get' &&
+          q.queryKey[1] === '/v1/threads/{thread_id}' &&
+          (q.queryKey[2] as { params?: { path?: { thread_id?: string } } } | undefined)?.params
+            ?.path?.thread_id === threadId,
+      })
+      navigate(`/chat/${threadId}${search}`)
+    },
+    [queryClient, navigate]
+  )
 
   // ストア
   const { sidebarOpen, toggleSidebar } = useLayoutStore()
@@ -96,10 +116,10 @@ function AppShellContent() {
         onChangelogClick={() => navigate(CHANGELOG_PATH)}
         onCourseClick={(slug) => navigate(`/courses/${slug}`)}
         onLectureClick={(cs, ls) => navigate(`/courses/${cs}/lectures/${ls}`)}
-        onChatClick={(id) => navigate(`/chat/${id}`)}
+        onChatClick={(id) => openThread(id)}
         onInstructorQuestionClick={(id) => {
           const threadId = inboxThreadByQuestionId.get(id)
-          if (threadId) navigate(`/chat/${threadId}?instructorQuestion=${id}`)
+          if (threadId) openThread(threadId, `?instructorQuestion=${id}`)
         }}
         onSettings={() => setSettingsOpen(true)}
         onToggleTheme={toggleTheme}
