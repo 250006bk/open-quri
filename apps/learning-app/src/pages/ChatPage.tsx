@@ -154,16 +154,21 @@ export default function ChatPage() {
   // ストアからスレッド状態を取得（ストリーミング中やhydrate済みのスレッド）
   const thread = useChatStore((s) => (threadId ? s.threads.get(threadId) : undefined))
 
-  // サーバーからスレッド詳細を取得（ストアに未登録の場合のみ有効化）
+  // requestToken → realThreadId のリダイレクトマップ
+  const redirectTo = useChatStore((s) => (threadId ? s.pendingRedirects.get(threadId) : undefined))
+
+  // サーバーからスレッド詳細を取得する。講師の回答はこのスレッド外（lecture-console）で付くため、
+  // ストアにスレッドがあっても取得対象にする（回答・既読を最新化できるようにする）。
+  // staleTime を短く取り、連続トグルや戻る/進みでの再マウントはキャッシュ、しばらく経って
+  // から開き直した時は経路に依らず自動で再取得する。サイドバーからスレッドを開く操作では
+  // AppShell が該当スレッドを invalidate するため、その瞬間は即時最新になる。
+  // pendingRedirect 中は叩かない。
   const { data: serverThread } = $api.useQuery(
     'get',
     '/v1/threads/{thread_id}',
     { params: { path: { thread_id: threadId! } } },
-    { enabled: !!threadId && !thread }
+    { enabled: !!threadId && !redirectTo, staleTime: 30_000 }
   )
-
-  // requestToken → realThreadId のリダイレクトマップ
-  const redirectTo = useChatStore((s) => (threadId ? s.pendingRedirects.get(threadId) : undefined))
 
   // ストリーミング状態（threadId で追跡）
   const { sendMessage, isLoading, error } = useChatStream(threadId)
@@ -183,13 +188,15 @@ export default function ChatPage() {
   const activeScopeLectureSlug =
     effectiveScope?.type === 'lecture' ? effectiveScope.lectureSlug : undefined
 
-  // 講師への質問: ストア優先、なければサーバーデータから
+  // 講師への質問: サーバーを真実とする（回答・既読はスレッド外で更新されるため）。
+  // 送信直後でまだサーバ取得に載っていない楽観追加分（store のみ）だけを id で補完する。
   const instructorQuestions = useMemo<InstructorQuestionEntry[]>(() => {
-    if (thread?.instructorQuestions) return thread.instructorQuestions
-    if (serverThread?.instructor_questions?.length) {
-      return serverThread.instructor_questions.map(mapServerInstructorQuestion)
-    }
-    return []
+    const serverList = serverThread?.instructor_questions?.map(mapServerInstructorQuestion) ?? []
+    const storeList = thread?.instructorQuestions ?? []
+    if (serverList.length === 0) return storeList
+    const serverIds = new Set(serverList.map((q) => q.id))
+    const storeOnly = storeList.filter((q) => !serverIds.has(q.id))
+    return [...serverList, ...storeOnly]
   }, [thread?.instructorQuestions, serverThread?.instructor_questions])
 
   const messages = useMemo<ChatMessageItem[]>(() => {

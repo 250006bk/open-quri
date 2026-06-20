@@ -1306,5 +1306,58 @@ describe('ChatPage', () => {
 
       fetchSpy.mockRestore()
     })
+
+    it('ストアに古い未回答が残っていてもサーバの回答済みを反映し既読化する（リロード不要）', async () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = typeof input === 'string' ? input : (input as Request).url
+        if (url.includes('/read')) return new Response(null, { status: 204 })
+        return new Response(JSON.stringify(null), { status: 200 })
+      })
+      mockAnsweredThread() // サーバは iq-closed を回答済み（answer_read_at: null）で返す
+
+      // 送信直後の「未回答（open）・回答なし」状態がストアに残っているケースを再現
+      useChatStore.getState().hydrateThread(
+        'thread-answered',
+        [
+          {
+            id: 'msg-2',
+            role: 'assistant',
+            content: '回答です',
+            timestamp: 1000,
+            feedback: null,
+          },
+        ],
+        { type: 'course', courseSlug: 'llm-2026s', label: 'LLM講座' },
+        [
+          {
+            id: 'iq-closed',
+            status: 'open',
+            questionText: '質問',
+            answerText: null,
+            askedAt: 2000,
+            answeredAt: null,
+            answerReadAt: null,
+          },
+        ]
+      )
+
+      renderChatPage('thread-answered')
+      await waitFor(() => expect(screen.getByText('回答です')).toBeInTheDocument())
+      await waitFor(() => expect(lastChatScreenProps.instructorQuestionDetail).toBeDefined())
+
+      // サーバ反映後にステータス行を開くと、ストアの古い open ではなくサーバの回答済みが出る
+      await act(async () => {
+        ;(lastChatScreenProps.instructorQuestionDetail as DetailConfig).onOpen('iq-closed')
+      })
+      await waitFor(() => {
+        const d = (lastChatScreenProps.instructorQuestionDetail as DetailConfig).detail
+        expect(d?.status).toBe('answered')
+        expect(d?.answer).toBe('講師の回答')
+      })
+      // 既読化 API も呼ばれる（リロード不要で既読になる）
+      await waitFor(() => expect(readCallCount(fetchSpy)).toBe(1))
+
+      fetchSpy.mockRestore()
+    })
   })
 })
