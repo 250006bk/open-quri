@@ -186,10 +186,12 @@ IndexingStatus:
     - processing
     - indexed
     - failed
+    - skipped
   description: |
     インデックス化ステータス:
     - pending: アップロード完了、インデックス化待ち
     - processing: Step Functions パイプライン実行中
     - indexed: インデックス化完了
     - failed: インデックス化失敗
+    - skipped: チャット参照対象外のためインデックス化しない
   example: pending

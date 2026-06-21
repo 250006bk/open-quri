@@ -74,6 +74,7 @@ class IndexingStatus(StrEnum):
     processing = "processing"
     indexed = "indexed"
     failed = "failed"
+    skipped = "skipped"
 
 
 class MaterialListItem(BaseModel):

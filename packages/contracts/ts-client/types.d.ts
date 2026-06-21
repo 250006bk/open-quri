@@ -985,10 +985,11 @@ export interface components {
          *     - processing: Step Functions パイプライン実行中
          *     - indexed: インデックス化完了
          *     - failed: インデックス化失敗
+         *     - skipped: チャット参照対象外のためインデックス化しない
          * @example pending
          * @enum {string}
          */
-        IndexingStatus: "pending" | "processing" | "indexed" | "failed";
+        IndexingStatus: "pending" | "processing" | "indexed" | "failed" | "skipped";
         /**
          * @description ファイル種別（FileDocumentのみ）:
          *     - pdf: PDFファイル
