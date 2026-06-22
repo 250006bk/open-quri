@@ -2,6 +2,46 @@
 
 学習者向け React UI。
 
+## 起動モード
+
+learning-app は環境変数から接続先を解決します（`src/lib/apiMode.ts` の `resolveApiMode()`）。
+
+| モード | 条件 | 接続先 |
+|--------|------|--------|
+| **mock** | `VITE_API_BASE_URL` 未設定 | MSW モック（バックエンド不要） |
+| **local** | `VITE_API_BASE_URL` 設定 + Auth0 変数すべて未設定 | `apps/agent`（認証なし・ローカル RAG agent） |
+| **auth0** | `VITE_API_BASE_URL` 設定 + Auth0 変数あり | Auth0 で保護された本番 API |
+
+設定例は [`.env.example`](.env.example) を参照してください。
+
+### モックモード（バックエンド不要）
+
+```bash
+pnpm dev          # http://localhost:5173（VITE_API_BASE_URL 未設定なら MSW モック）
+```
+
+### ローカル agent モード（open-quri の RAG agent に接続）
+
+`apps/agent` を配布索引（`index.sqlite`）で起動したうえで、learning-app を
+`VITE_API_BASE_URL=http://localhost:8001`・Auth0 変数なしで起動します。
+
+いちばん簡単なのはリポジトリルートの `pnpm dev` です。agent の前提が揃っていれば
+agent と learning-app を同時起動し、ローカル agent モードで繋ぎます（全体像はルートの
+[`README.md`](../../README.md)、agent 側の手順・接続要点は
+[`apps/agent/README.md`](../agent/README.md) を参照）。
+
+learning-app だけを手動で起動する場合:
+
+```bash
+# apps/agent を別ターミナルで起動済みにしておく
+VITE_API_BASE_URL=http://localhost:8001 pnpm dev   # http://localhost:5173
+```
+
+> [!NOTE]
+> `.env.local` に `VITE_AUTH0_*` が残っていると auth0 モードに切り替わります。
+> ローカル agent モードでは Auth0 変数を空にしてください。
+> クイズと講師質問インボックスは agent 側で未提供のため、その導線のみ無効化（空表示）されます。
+
 ## Google Analytics
 
 production / staging 環境で Google Analytics 4 (gtag.js) を読み込む。本セクションは **コードを書く時の参照** をまとめる。GA4 property / Admin 操作 / staging 検証手順 / カスタムディメンション登録などの**運用情報は [`docs/runbooks/learning-app-ga4-operations.md`](../../docs/runbooks/learning-app-ga4-operations.md)** にある。設計判断は [ADR](../../docs/stories/20260511T1914_adr_learning-app-analytics-events.md) を参照。

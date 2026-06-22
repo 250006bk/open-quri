@@ -30,13 +30,53 @@ ANSWER_AGENT_MODEL_NAME=gpt-5.4        # 必須（OpenAI のモデル名）
 INDEX_DB_PATH=data/index.sqlite        # 既定値
 CHAT_DB_PATH=data/chat.sqlite          # 既定値（gitignore 済み・使い捨て）
 MATERIALS_DIR=data/materials           # 既定値（教材ファイルの静的配信元）
+PUBLIC_BASE_URL=http://localhost:8001  # 既定値（教材ファイルの配信 URL に使う）
+CORS_ORIGINS=http://localhost:5173     # 既定値（learning-app の dev サーバ origin。複数はカンマ区切り）
 
 uv run uvicorn "src.main:create_app" --factory --reload --port 8001
 ```
 
 - 必須設定や索引が欠けている場合は、設定方法を案内するエラーで起動に失敗します
 - 会話履歴は `chat.sqlite` に保存されます。壊れた場合は削除すれば空の状態で再生成されます
-- learning-app からは `VITE_API_BASE_URL=http://localhost:8001` で接続します（接続モードは後続 PR で追加）
+
+## learning-app との接続
+
+learning-app を**ローカル agent モード**（Auth0 なし・このサーバへ直接接続）で起動すると、
+ブラウザから教材検索つきチャットを通しで試せます。
+
+いちばん簡単なのはリポジトリルートの `pnpm dev` です。agent の前提
+（`uv` / `OPENAI_API_KEY` / `ANSWER_AGENT_MODEL_NAME` / `data/index.sqlite`）が揃っていれば、
+agent（`http://localhost:8001`）と learning-app（`http://localhost:5173`）を同時に起動し、
+`VITE_API_BASE_URL=http://localhost:8001` を渡してローカル agent モードで繋ぎます
+（揃っていなければ MSW モックモードにフォールバック）。手順の全体像はルートの
+[`README.md`](../../README.md) を参照してください。
+
+agent と learning-app を別々に起動したい場合:
+
+```bash
+# 1) このディレクトリで agent を起動（上記「サーバの起動」参照）
+uv run uvicorn "src.main:create_app" --factory --reload --port 8001
+
+# 2) 別ターミナルで learning-app をローカル agent モードで起動
+#    apps/learning-app/.env.local に VITE_AUTH0_* が残っていると Auth0 モードに
+#    なるため、ローカル agent モードでは空にしておくこと。
+cd ../learning-app
+VITE_API_BASE_URL=http://localhost:8001 pnpm dev   # http://localhost:5173
+```
+
+接続まわりの要点:
+
+- **CORS**: ブラウザは `http://localhost:5173` から `http://localhost:8001` へ直接アクセスします。
+  agent は `CORS_ORIGINS`（既定 `http://localhost:5173`）の origin を許可します。learning-app を
+  別ポートで動かす場合はその origin を `CORS_ORIGINS` に追加してください。
+- **認証なしの単一ユーザー**: ローカル agent モードは Auth0 を使いません。`PUT /v1/users/me` は
+  冪等な no-op（204）で、ユーザー設定（表示言語など）は `chat.sqlite` に単一ユーザー分だけ保存されます。
+- **教材ファイルの配信**: 教材本文は `MATERIALS_DIR` から `GET /static/materials/<file>` で配信されます。
+  検索対象に索引化できるのは `.txt` / `.md` のみですが、ビューア表示用のファイルとしては
+  `manifest.json` の `file` に置いた任意形式が静的配信されます。
+- **未提供の機能**: 理解度チェック（クイズ）と講師質問インボックスは open-quri では提供しておらず、
+  該当 API はスタブ応答（クイズ）または未実装（インボックスは 404 → 空表示）になります。
+  画面は壊れず、それ以外の受講者向け機能は通しで動作します。
 
 ## 教材索引（index.sqlite）の作り方
 
