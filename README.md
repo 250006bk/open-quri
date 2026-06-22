@@ -39,7 +39,9 @@ pnpm dev            # http://localhost:5173
 agent モードのセットアップ（環境変数・教材索引の作り方・教材の差し替え）は [`apps/agent/README.md`](apps/agent/README.md) を参照してください。
 
 > [!NOTE]
-> 教材は同梱していません。`apps/agent/README.md` の手順で索引（`index.sqlite`）を生成してください。
+> 教材は同梱していません。`apps/agent/README.md` の手順で索引（`index.sqlite`）を生成するか、
+> 配布された `index.sqlite` と教材ファイルを受け取った場合は `apps/agent/README.md` の
+> 「配布された教材索引（index.sqlite）を使う」に従って配置してください。
 
 ## 動作確認用のサンプル教材（モックモード）
 

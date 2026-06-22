@@ -38,6 +38,42 @@ uv run uvicorn "src.main:create_app" --factory --reload --port 8001
 - 会話履歴は `chat.sqlite` に保存されます。壊れた場合は削除すれば空の状態で再生成されます
 - learning-app からは `VITE_API_BASE_URL=http://localhost:8001` で接続します（接続モードは後続 PR で追加）
 
+## 配布された教材索引（index.sqlite）を使う
+
+教材索引（`index.sqlite`）と教材ファイルを**配布された場合**は、自分で索引を作る必要は
+ありません。配布物は `apps/agent/data/` にそのまま展開できる構成で配られます。索引には
+チャンクの埋め込みが含まれており、**検索はこの SQLite だけで完結します**（別途ベクトル
+データベースは不要です）。
+
+1. 配布された `data/` ディレクトリを `apps/agent/` に展開する。既定パス
+   （`INDEX_DB_PATH=data/index.sqlite` / `MATERIALS_DIR=data/materials`）に一致するため、
+   パス系の環境変数を設定する必要はありません。
+
+   ```
+   apps/agent/data/
+   ├── index.sqlite          # 教材索引（メタデータ + 本文ブロック + 埋め込み）
+   └── materials/            # 教材ファイル（PDF 等。索引の materials.file_name と同名）
+       └── ...
+   ```
+
+2. `OPENAI_API_KEY` と `ANSWER_AGENT_MODEL_NAME` を設定する（[サーバの起動](#サーバの起動)と同じ。
+   OpenAI 鍵はクエリ埋め込みとチャット応答に使われます）。
+3. [サーバの起動](#サーバの起動)の手順でサーバを起動し、learning-app から接続する。
+
+```bash
+# data/ を apps/agent/ に展開した状態で
+uv run uvicorn "src.main:create_app" --factory --reload --port 8001
+```
+
+- 配布された索引は**そのまま使えます**。`build_index.py` を実行する必要はありません
+  （実行すると索引が作り直されます）。
+- 索引は読み取り専用です。起動時に「教材索引のスキーマバージョンが一致しません」と出た
+  場合は、この agent のバージョンに合う `index.sqlite` を配布元から取得し直してください。
+- 教材ビューアでファイルが 404 になる場合は、`MATERIALS_DIR` 内のファイル名が索引の
+  `materials.file_name` と一致しているか確認してください。
+- 配布された `index.sqlite` や教材ファイルはリポジトリにコミットしないでください
+  （現状 `.gitignore` 済みなのは `chat.sqlite` のみです。必要なら `data/` を `.gitignore` に追加してください）。
+
 ## 教材索引（index.sqlite）の作り方
 
 教材ディレクトリを用意し、`manifest.json` で構成を記述します。
