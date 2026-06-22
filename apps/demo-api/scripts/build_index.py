@@ -1,11 +1,11 @@
 """教材索引（index.sqlite）ビルド CLI
 
-使い方（apps/agent から）:
+使い方（apps/demo-api から）:
 
     OPENAI_API_KEY=sk-... uv run python scripts/build_index.py \\
         --materials-dir data/materials --output data/index.sqlite
 
-教材ディレクトリの形式は apps/agent/README.md を参照。
+教材ディレクトリの形式は apps/demo-api/README.md を参照。
 """
 
 import argparse
@@ -14,7 +14,7 @@ import os
 import sys
 from pathlib import Path
 
-# scripts/ から直接実行できるよう、apps/agent をパスに追加する
+# scripts/ から直接実行できるよう、apps/demo-api をパスに追加する
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from openai import AsyncOpenAI  # noqa: E402

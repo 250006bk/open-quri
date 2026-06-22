@@ -73,9 +73,9 @@ class IndexNotFoundError(Exception):
         self.path = path
         super().__init__(
             f"教材索引が見つかりません: {path}\n"
-            "apps/agent/scripts/build_index.py で索引を生成するか、"
+            "apps/demo-api/scripts/build_index.py で索引を生成するか、"
             "生成済みの index.sqlite を配置してください。"
-            "手順は apps/agent/README.md を参照してください。"
+            "手順は apps/demo-api/README.md を参照してください。"
         )
 
 

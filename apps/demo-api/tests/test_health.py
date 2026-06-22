@@ -10,4 +10,4 @@ async def test_ヘルスエンドポイントが_healthy_を返す(client: Async
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "healthy"
-    assert data["service"] == "quri-agent"
+    assert data["service"] == "quri-demo-api"

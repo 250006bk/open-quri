@@ -184,7 +184,7 @@ describe('App', () => {
     )
   })
 
-  describe('ローカル agent モード (VITE_API_BASE_URL 設定 + Auth0 変数なし)', () => {
+  describe('ローカル demo-api モード (VITE_API_BASE_URL 設定 + Auth0 変数なし)', () => {
     afterEach(() => {
       vi.unstubAllEnvs()
     })

@@ -1,5 +1,5 @@
 /**
- * AuthApiProvider のローカル agent 版。
+ * AuthApiProvider のローカル demo-api 版。
  * 本家（quri）に還流しない open-quri 限定の変更。
  * 本家からのコピー追従時のコンフリクトを最小化するため、既存ファイルを触らず複製している。
  *
@@ -21,9 +21,9 @@ type EnsureUserState = 'pending' | 'ready' | 'failed'
 const noop = () => {}
 
 /**
- * ローカル agent モード用プロバイダー
+ * ローカル demo-api モード用プロバイダー
  *
- * apps/agent（認証なし、http://localhost:8001）への接続に使用する。
+ * apps/demo-api（認証なし、http://localhost:8001）への接続に使用する。
  * PUT /v1/users/me 成功後に children を render する。
  * 失敗時は retry UI を表示し、ユーザーが進めないようにする。
  */
