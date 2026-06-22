@@ -41,19 +41,27 @@ uv run uvicorn "src.main:create_app" --factory --reload --port 8001
 ## 配布された教材索引（index.sqlite）を使う
 
 教材索引（`index.sqlite`）と教材ファイルを**配布された場合**は、自分で索引を作る必要は
-ありません。受け取った `index.sqlite` と教材ファイルを所定の場所に置くだけで RAG 検索が
-動きます。索引にはチャンクの埋め込みが含まれており、**検索はこの SQLite だけで完結します**
-（別途ベクトルデータベースは不要です）。
+ありません。配布物は `apps/agent/data/` にそのまま展開できる構成で配られます。索引には
+チャンクの埋め込みが含まれており、**検索はこの SQLite だけで完結します**（別途ベクトル
+データベースは不要です）。
 
-1. 受け取った `index.sqlite` を `INDEX_DB_PATH`（既定 `data/index.sqlite`）に置く。
-2. 受け取った教材ファイル（PDF など）を `MATERIALS_DIR`（既定 `data/materials/`）に、
-   **配布時のファイル名のまま**置く（索引の `materials.file_name` と一致している必要があります）。
-3. `OPENAI_API_KEY` と `ANSWER_AGENT_MODEL_NAME` を設定する（[サーバの起動](#サーバの起動)と同じ。
+1. 配布された `data/` ディレクトリを `apps/agent/` に展開する。既定パス
+   （`INDEX_DB_PATH=data/index.sqlite` / `MATERIALS_DIR=data/materials`）に一致するため、
+   パス系の環境変数を設定する必要はありません。
+
+   ```
+   apps/agent/data/
+   ├── index.sqlite          # 教材索引（メタデータ + 本文ブロック + 埋め込み）
+   └── materials/            # 教材ファイル（PDF 等。索引の materials.file_name と同名）
+       └── ...
+   ```
+
+2. `OPENAI_API_KEY` と `ANSWER_AGENT_MODEL_NAME` を設定する（[サーバの起動](#サーバの起動)と同じ。
    OpenAI 鍵はクエリ埋め込みとチャット応答に使われます）。
-4. [サーバの起動](#サーバの起動)の手順でサーバを起動し、learning-app から接続する。
+3. [サーバの起動](#サーバの起動)の手順でサーバを起動し、learning-app から接続する。
 
 ```bash
-# 配布物を data/ に配置した状態で
+# data/ を apps/agent/ に展開した状態で
 uv run uvicorn "src.main:create_app" --factory --reload --port 8001
 ```
 
