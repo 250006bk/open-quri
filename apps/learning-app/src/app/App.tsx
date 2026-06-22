@@ -50,7 +50,7 @@ function App() {
     )
   }
 
-  // ローカル agent モード（VITE_API_BASE_URL 設定 + Auth0 変数なし）
+  // ローカル demo-api モード（VITE_API_BASE_URL 設定 + Auth0 変数なし）
   if (mode === 'local') {
     return (
       <AppProvider>

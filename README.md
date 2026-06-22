@@ -8,12 +8,12 @@
 ## いま動かせるもの
 
 1. **モックモード（Phase 1）**: 受講者向け SPA **learning-app** を MSW のモックだけで単体起動。バックエンド・LLM の API キー・認証（Auth0）はいずれも不要
-2. **RAG agent モード（Phase 2）**: 単体で動く RAG agent（`apps/agent`）に learning-app を接続し、教材のローカル検索つきチャットを体験。必要なのは各自の OpenAI API キーのみ
+2. **RAG agent モード（Phase 2）**: 単体で動く RAG agent（`apps/demo-api`）に learning-app を接続し、教材のローカル検索つきチャットを体験。必要なのは各自の OpenAI API キーのみ
 
 ```
 apps/
   learning-app/     # 受講者向け React SPA
-  agent/            # 単体で動く RAG agent（FastAPI + sqlite ローカル検索）
+  demo-api/         # 単体で動く RAG agent（FastAPI + sqlite ローカル検索）
 packages/
   ui/               # @quri/ui            共有 UI コンポーネント
   material-viewer/  # @quri/material-viewer 教材ビューア（PDF / ipynb）
@@ -25,7 +25,7 @@ packages/
 
 - Node.js 24（`.nvmrc` 参照）
 - pnpm 10（`packageManager` でピン留め済み）
-- （agent モードのみ）[uv](https://docs.astral.sh/uv/) と OpenAI API キー
+- （demo-api モードのみ）[uv](https://docs.astral.sh/uv/) と OpenAI API キー
 
 ## 起動
 
@@ -34,13 +34,13 @@ pnpm install
 pnpm dev            # http://localhost:5173
 ```
 
-`pnpm dev` は agent の前提（uv / OPENAI_API_KEY / ANSWER_AGENT_MODEL_NAME / 教材索引）が揃っていれば **agent + learning-app を同時起動**し、揃っていなければ案内を表示して **MSW モックモード**で起動します。モックモードを明示するには `pnpm dev:mock` を使います。
+`pnpm dev` は demo-api の前提（uv / OPENAI_API_KEY / ANSWER_AGENT_MODEL_NAME / 教材索引）が揃っていれば **demo-api + learning-app を同時起動**し、揃っていなければ案内を表示して **MSW モックモード**で起動します。モックモードを明示するには `pnpm dev:mock` を使います。
 
-agent モードのセットアップ（環境変数・教材索引の作り方・教材の差し替え）は [`apps/agent/README.md`](apps/agent/README.md) を参照してください。
+demo-api モードのセットアップ（環境変数・教材索引の作り方・教材の差し替え）は [`apps/demo-api/README.md`](apps/demo-api/README.md) を参照してください。
 
 > [!NOTE]
-> 教材は同梱していません。`apps/agent/README.md` の手順で索引（`index.sqlite`）を生成するか、
-> 配布された `index.sqlite` と教材ファイルを受け取った場合は `apps/agent/README.md` の
+> 教材は同梱していません。`apps/demo-api/README.md` の手順で索引（`index.sqlite`）を生成するか、
+> 配布された `index.sqlite` と教材ファイルを受け取った場合は `apps/demo-api/README.md` の
 > 「配布された教材索引（index.sqlite）を使う」に従って配置してください。
 
 ## 動作確認用のサンプル教材（モックモード）
@@ -71,6 +71,6 @@ pnpm format         # Prettier
 ## ロードマップ
 
 - **Phase 1（完了）**: learning-app をモックで単体起動。
-- **Phase 2（現在）**: 単体で動く RAG agent（`apps/agent` + `quri-chat-core`）を追加。教材の同梱は権利確認のうえ別途。
+- **Phase 2（現在）**: 単体で動く RAG agent（`apps/demo-api` + `quri-chat-core`）を追加。教材の同梱は権利確認のうえ別途。
 - **Phase 3**: 持ち込み教材の索引化 CLI（`indexer`）。
 - **Phase 4**: パッケージ配布と matsuolab/quri への取り込み導線の安定化。

@@ -3,7 +3,7 @@ name: Backend CI
 on:
   pull_request:
     paths:
-      - 'apps/agent/**'
+      - 'apps/demo-api/**'
       - 'packages/chat-core/**'
       - 'packages/chat-presentation-adapters/**'
       - 'packages/primitives/**'
@@ -13,7 +13,7 @@ on:
     branches:
       - main
     paths:
-      - 'apps/agent/**'
+      - 'apps/demo-api/**'
       - 'packages/chat-core/**'
       - 'packages/chat-presentation-adapters/**'
       - 'packages/primitives/**'
@@ -35,7 +35,7 @@ jobs:
       matrix:
         # 各パッケージは独立した uv プロジェクト（個別 uv.lock）。
         package:
-          - apps/agent
+          - apps/demo-api
           - packages/chat-core
           - packages/chat-presentation-adapters
           - packages/primitives

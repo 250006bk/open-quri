@@ -1,7 +1,7 @@
 [project]
-name = "quri-agent"
+name = "quri-demo-api"
 version = "0.1.0"
-description = "Standalone Quri RAG agent - local sqlite search + FastAPI server"
+description = "Quri demo API server - learner contract subset over local sqlite search (FastAPI)"
 requires-python = ">=3.13"
 dependencies = [
     "quri-chat-core",

@@ -9,7 +9,7 @@ learning-app は環境変数から接続先を解決します（`src/lib/apiMode
 | モード | 条件 | 接続先 |
 |--------|------|--------|
 | **mock** | `VITE_API_BASE_URL` 未設定 | MSW モック（バックエンド不要） |
-| **local** | `VITE_API_BASE_URL` 設定 + Auth0 変数すべて未設定 | `apps/agent`（認証なし・ローカル RAG agent） |
+| **local** | `VITE_API_BASE_URL` 設定 + Auth0 変数すべて未設定 | `apps/demo-api`（認証なし・ローカル RAG agent） |
 | **auth0** | `VITE_API_BASE_URL` 設定 + Auth0 変数あり | Auth0 で保護された本番 API |
 
 設定例は [`.env.example`](.env.example) を参照してください。
@@ -20,27 +20,27 @@ learning-app は環境変数から接続先を解決します（`src/lib/apiMode
 pnpm dev          # http://localhost:5173（VITE_API_BASE_URL 未設定なら MSW モック）
 ```
 
-### ローカル agent モード（open-quri の RAG agent に接続）
+### ローカル demo-api モード（open-quri の RAG agent に接続）
 
-`apps/agent` を配布索引（`index.sqlite`）で起動したうえで、learning-app を
+`apps/demo-api` を配布索引（`index.sqlite`）で起動したうえで、learning-app を
 `VITE_API_BASE_URL=http://localhost:8001`・Auth0 変数なしで起動します。
 
-いちばん簡単なのはリポジトリルートの `pnpm dev` です。agent の前提が揃っていれば
-agent と learning-app を同時起動し、ローカル agent モードで繋ぎます（全体像はルートの
-[`README.md`](../../README.md)、agent 側の手順・接続要点は
-[`apps/agent/README.md`](../agent/README.md) を参照）。
+いちばん簡単なのはリポジトリルートの `pnpm dev` です。demo-api の前提が揃っていれば
+demo-api と learning-app を同時起動し、ローカル demo-api モードで繋ぎます（全体像はルートの
+[`README.md`](../../README.md)、demo-api 側の手順・接続要点は
+[`apps/demo-api/README.md`](../demo-api/README.md) を参照）。
 
 learning-app だけを手動で起動する場合:
 
 ```bash
-# apps/agent を別ターミナルで起動済みにしておく
+# apps/demo-api を別ターミナルで起動済みにしておく
 VITE_API_BASE_URL=http://localhost:8001 pnpm dev   # http://localhost:5173
 ```
 
 > [!NOTE]
 > `.env.local` に `VITE_AUTH0_*` が残っていると auth0 モードに切り替わります。
-> ローカル agent モードでは Auth0 変数を空にしてください。
-> クイズ・講師質問インボックス・推薦トピックは agent 側で未提供のため、その導線のみ無効化（空表示 / pill 非表示）されます。
+> ローカル demo-api モードでは Auth0 変数を空にしてください。
+> クイズ・講師質問インボックス・推薦トピックは demo-api 側で未提供のため、その導線のみ無効化（空表示 / pill 非表示）されます。
 
 ## Google Analytics
 

@@ -1,8 +1,8 @@
-# Quri Agent
+# Quri Demo API
 
-単体で動く Quri の RAG agent です。教材の事前索引（`index.sqlite`）に対する
-ローカル検索（キーワード + ベクトル）と、learning-app に接続できる API サーバ
-（FastAPI、受講者向け契約サブセット準拠）で構成します。
+learning-app の動作確認用の簡易 API サーバ（受講者向け契約サブセット準拠・FastAPI）です。
+教材の事前索引（`index.sqlite`）に対するローカル検索（キーワード + ベクトル）つきの
+RAG チャットを、単体で動く形で提供します。
 
 - 検索エンジン本体: [`packages/chat-core`](../../packages/chat-core)（`quri-chat-core`）
 - 検索の実装: sqlite による `Retriever` 実装（このアプリの `src/infrastructure/retrieval/`）
@@ -15,7 +15,7 @@
 ## セットアップ
 
 ```bash
-cd apps/agent
+cd apps/demo-api
 uv sync --all-extras
 ```
 
@@ -41,25 +41,25 @@ uv run uvicorn "src.main:create_app" --factory --reload --port 8001
 
 ## learning-app との接続
 
-learning-app を**ローカル agent モード**（Auth0 なし・このサーバへ直接接続）で起動すると、
+learning-app を**ローカル demo-api モード**（Auth0 なし・このサーバへ直接接続）で起動すると、
 ブラウザから教材検索つきチャットを通しで試せます。
 
-いちばん簡単なのはリポジトリルートの `pnpm dev` です。agent の前提
+いちばん簡単なのはリポジトリルートの `pnpm dev` です。demo-api の前提
 （`uv` / `OPENAI_API_KEY` / `ANSWER_AGENT_MODEL_NAME` / `data/index.sqlite`）が揃っていれば、
-agent（`http://localhost:8001`）と learning-app（`http://localhost:5173`）を同時に起動し、
-`VITE_API_BASE_URL=http://localhost:8001` を渡してローカル agent モードで繋ぎます
+demo-api（`http://localhost:8001`）と learning-app（`http://localhost:5173`）を同時に起動し、
+`VITE_API_BASE_URL=http://localhost:8001` を渡してローカル demo-api モードで繋ぎます
 （揃っていなければ MSW モックモードにフォールバック）。手順の全体像はルートの
 [`README.md`](../../README.md) を参照してください。
 
-agent と learning-app を別々に起動したい場合:
+demo-api と learning-app を別々に起動したい場合:
 
 ```bash
-# 1) このディレクトリで agent を起動（上記「サーバの起動」参照）
+# 1) このディレクトリで demo-api を起動（上記「サーバの起動」参照）
 uv run uvicorn "src.main:create_app" --factory --reload --port 8001
 
-# 2) 別ターミナルで learning-app をローカル agent モードで起動
+# 2) 別ターミナルで learning-app をローカル demo-api モードで起動
 #    apps/learning-app/.env.local に VITE_AUTH0_* が残っていると Auth0 モードに
-#    なるため、ローカル agent モードでは空にしておくこと。
+#    なるため、ローカル demo-api モードでは空にしておくこと。
 cd ../learning-app
 VITE_API_BASE_URL=http://localhost:8001 pnpm dev   # http://localhost:5173
 ```
@@ -67,9 +67,9 @@ VITE_API_BASE_URL=http://localhost:8001 pnpm dev   # http://localhost:5173
 接続まわりの要点:
 
 - **CORS**: ブラウザは `http://localhost:5173` から `http://localhost:8001` へ直接アクセスします。
-  agent は `CORS_ORIGINS`（既定 `http://localhost:5173`）の origin を許可します。learning-app を
+  demo-api は `CORS_ORIGINS`（既定 `http://localhost:5173`）の origin を許可します。learning-app を
   別ポートで動かす場合はその origin を `CORS_ORIGINS` に追加してください。
-- **認証なしの単一ユーザー**: ローカル agent モードは Auth0 を使いません。`PUT /v1/users/me` は
+- **認証なしの単一ユーザー**: ローカル demo-api モードは Auth0 を使いません。`PUT /v1/users/me` は
   冪等な no-op（204）で、ユーザー設定（表示言語など）は `chat.sqlite` に単一ユーザー分だけ保存されます。
 - **教材ファイルの配信**: 教材本文は `MATERIALS_DIR` から `GET /static/materials/<file>` で配信されます。
   検索対象に索引化できるのは `.txt` / `.md` のみですが、ビューア表示用のファイルとしては
@@ -83,16 +83,16 @@ VITE_API_BASE_URL=http://localhost:8001 pnpm dev   # http://localhost:5173
 ## 配布された教材索引（index.sqlite）を使う
 
 教材索引（`index.sqlite`）と教材ファイルを**配布された場合**は、自分で索引を作る必要は
-ありません。配布物は `apps/agent/data/` にそのまま展開できる構成で配られます。索引には
+ありません。配布物は `apps/demo-api/data/` にそのまま展開できる構成で配られます。索引には
 チャンクの埋め込みが含まれており、**検索はこの SQLite だけで完結します**（別途ベクトル
 データベースは不要です）。
 
-1. 配布された `data/` ディレクトリを `apps/agent/` に展開する。既定パス
+1. 配布された `data/` ディレクトリを `apps/demo-api/` に展開する。既定パス
    （`INDEX_DB_PATH=data/index.sqlite` / `MATERIALS_DIR=data/materials`）に一致するため、
    パス系の環境変数を設定する必要はありません。
 
    ```
-   apps/agent/data/
+   apps/demo-api/data/
    ├── index.sqlite          # 教材索引（メタデータ + 本文ブロック + 埋め込み）
    └── materials/            # 教材ファイル（PDF 等。索引の materials.file_name と同名）
        └── ...
@@ -103,14 +103,14 @@ VITE_API_BASE_URL=http://localhost:8001 pnpm dev   # http://localhost:5173
 3. [サーバの起動](#サーバの起動)の手順でサーバを起動し、learning-app から接続する。
 
 ```bash
-# data/ を apps/agent/ に展開した状態で
+# data/ を apps/demo-api/ に展開した状態で
 uv run uvicorn "src.main:create_app" --factory --reload --port 8001
 ```
 
 - 配布された索引は**そのまま使えます**。`build_index.py` を実行する必要はありません
   （実行すると索引が作り直されます）。
 - 索引は読み取り専用です。起動時に「教材索引のスキーマバージョンが一致しません」と出た
-  場合は、この agent のバージョンに合う `index.sqlite` を配布元から取得し直してください。
+  場合は、この demo-api のバージョンに合う `index.sqlite` を配布元から取得し直してください。
 - 教材ビューアでファイルが 404 になる場合は、`MATERIALS_DIR` 内のファイル名が索引の
   `materials.file_name` と一致しているか確認してください。
 - 配布された `index.sqlite` や教材ファイルはリポジトリにコミットしないでください
