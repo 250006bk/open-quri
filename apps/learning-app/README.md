@@ -40,7 +40,7 @@ VITE_API_BASE_URL=http://localhost:8001 pnpm dev   # http://localhost:5173
 > [!NOTE]
 > `.env.local` に `VITE_AUTH0_*` が残っていると auth0 モードに切り替わります。
 > ローカル agent モードでは Auth0 変数を空にしてください。
-> クイズと講師質問インボックスは agent 側で未提供のため、その導線のみ無効化（空表示）されます。
+> クイズ・講師質問インボックス・推薦トピックは agent 側で未提供のため、その導線のみ無効化（空表示 / pill 非表示）されます。
 
 ## Google Analytics
 
