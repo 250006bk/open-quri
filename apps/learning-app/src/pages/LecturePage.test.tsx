@@ -90,7 +90,7 @@ const mockMaterials = [
     file_type: 'pdf',
     external_url: null,
     content_url: 'https://mozilla.github.io/pdf.js/web/compressed.tracemonkey-pldi-09.pdf',
-    indexing_status: 'completed',
+    indexing_status: 'indexed',
     revised_at: '2026-03-01T10:00:00+09:00',
   },
   {
@@ -100,7 +100,31 @@ const mockMaterials = [
     file_type: null,
     external_url: 'https://example.com/ref',
     content_url: null,
-    indexing_status: 'completed',
+    indexing_status: 'indexed',
+    revised_at: '2026-03-01T10:00:00+09:00',
+  },
+]
+
+// チャット参照対象外の LinkDocument（HTTP(S) URL あり、indexing_status: 'skipped'）
+const mockMaterialsWithSkippedLink = [
+  {
+    id: 'mat-1',
+    title: 'スライド',
+    document_type: 'file',
+    file_type: 'pdf',
+    external_url: null,
+    content_url: 'https://mozilla.github.io/pdf.js/web/compressed.tracemonkey-pldi-09.pdf',
+    indexing_status: 'indexed',
+    revised_at: '2026-03-01T10:00:00+09:00',
+  },
+  {
+    id: 'mat-skipped-link',
+    title: 'YouTube 補助動画',
+    document_type: 'link',
+    file_type: null,
+    external_url: 'https://www.youtube.com/watch?v=example',
+    content_url: null,
+    indexing_status: 'skipped',
     revised_at: '2026-03-01T10:00:00+09:00',
   },
 ]
@@ -114,7 +138,7 @@ const mockMaterialsWithDisabledLink = [
     file_type: 'pdf',
     external_url: null,
     content_url: 'https://mozilla.github.io/pdf.js/web/compressed.tracemonkey-pldi-09.pdf',
-    indexing_status: 'completed',
+    indexing_status: 'indexed',
     revised_at: '2026-03-01T10:00:00+09:00',
   },
   {
@@ -124,7 +148,7 @@ const mockMaterialsWithDisabledLink = [
     file_type: null,
     external_url: null,
     content_url: null,
-    indexing_status: 'completed',
+    indexing_status: 'indexed',
     revised_at: '2026-03-01T10:00:00+09:00',
   },
 ]
@@ -134,7 +158,7 @@ const mockMaterialDetail = {
   title: 'スライド',
   document_type: 'file',
   content_url: 'https://mozilla.github.io/pdf.js/web/compressed.tracemonkey-pldi-09.pdf',
-  indexing_status: 'completed',
+  indexing_status: 'indexed',
   revised_at: '2026-03-01T10:00:00+09:00',
   course_slug: 'llm-2026s',
   course_title: 'LLM講座 2026 Spring',
@@ -204,7 +228,7 @@ describe('LecturePage', () => {
         document_type: 'file',
         file_type: 'pdf',
         external_url: null,
-        indexing_status: 'completed',
+        indexing_status: 'indexed',
         revised_at: '2026-03-01T10:00:00+09:00',
       },
       {
@@ -213,7 +237,7 @@ describe('LecturePage', () => {
         document_type: 'file',
         file_type: 'ipynb',
         external_url: null,
-        indexing_status: 'completed',
+        indexing_status: 'indexed',
         revised_at: '2026-03-01T10:00:00+09:00',
       },
       {
@@ -222,7 +246,7 @@ describe('LecturePage', () => {
         document_type: 'file',
         file_type: 'txt',
         external_url: null,
-        indexing_status: 'completed',
+        indexing_status: 'indexed',
         revised_at: '2026-03-01T10:00:00+09:00',
       },
       {
@@ -231,7 +255,7 @@ describe('LecturePage', () => {
         document_type: 'link',
         file_type: null,
         external_url: 'https://example.com/link',
-        indexing_status: 'completed',
+        indexing_status: 'indexed',
         revised_at: '2026-03-01T10:00:00+09:00',
       },
     ]
@@ -480,6 +504,34 @@ describe('LecturePage', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  it('indexing_status: skipped の LinkDocument は別タブ anchor を維持しつつ「チャット参照対象外」を表示する', async () => {
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}')
+        return Promise.resolve(mockResponse(mockLecture))
+      if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials')
+        return Promise.resolve(mockResponse(mockMaterialsWithSkippedLink))
+      if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+      if (url === '/v1/materials/{material_id}')
+        return Promise.resolve(mockResponse(mockMaterialDetail))
+      return Promise.resolve(mockResponse(null))
+    })
+
+    renderLecturePage()
+
+    await waitFor(() => {
+      expect(screen.getByText('YouTube 補助動画')).toBeInTheDocument()
+    })
+
+    // 別タブ anchor が維持されている
+    const linkAnchor = screen.getByRole('link', { name: /YouTube 補助動画/ })
+    expect(linkAnchor).toHaveAttribute('href', 'https://www.youtube.com/watch?v=example')
+    expect(linkAnchor).toHaveAttribute('target', '_blank')
+    expect(linkAnchor).toHaveAttribute('rel', 'noopener noreferrer')
+
+    // 「チャット参照対象外」サブラベルが同時に表示される
+    expect(screen.getByText('この資料に対する質問は現在サポートされていません')).toBeInTheDocument()
+  })
+
   it('FileDocument クリックで PreviewDialog が開く', async () => {
     renderLecturePage()
 
@@ -504,7 +556,7 @@ describe('LecturePage', () => {
         external_url: null,
         content_url: 'https://example.com/notebook.ipynb',
         google_drive_file_id: '1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU',
-        indexing_status: 'completed',
+        indexing_status: 'indexed',
         revised_at: '2026-03-01T10:00:00+09:00',
       },
     ]

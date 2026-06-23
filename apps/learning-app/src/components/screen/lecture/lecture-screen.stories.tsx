@@ -40,14 +40,46 @@ const mockChats: ChatHistoryItem[] = [
 ]
 
 const mockMaterials: MaterialItem[] = [
-  { id: 'mat-1', title: '講義スライド', documentType: 'file', description: 'PDF · 42ページ' },
+  {
+    id: 'mat-1',
+    title: '講義スライド',
+    documentType: 'file',
+    description: 'PDF · 42ページ',
+    externalUrl: null,
+    googleDriveFileId: null,
+    isChatReferenceable: true,
+  },
   {
     id: 'mat-2',
     title: 'Attention Is All You Need',
     documentType: 'link',
     description: '外部リンク · 論文',
+    externalUrl: 'https://arxiv.org/abs/1706.03762',
+    googleDriveFileId: null,
+    isChatReferenceable: true,
   },
-  { id: 'mat-3', title: '演習ノートブック', documentType: 'file', description: 'Jupyter · 12セル' },
+  {
+    id: 'mat-3',
+    title: '演習ノートブック',
+    documentType: 'file',
+    description: 'Jupyter · 12セル',
+    externalUrl: null,
+    googleDriveFileId: null,
+    isChatReferenceable: true,
+  },
+]
+
+const mockMaterialsWithSkipped: MaterialItem[] = [
+  ...mockMaterials,
+  {
+    id: 'mat-4',
+    title: '参考文献リスト',
+    documentType: 'link',
+    description: '外部リンク',
+    externalUrl: 'https://example.com/references',
+    googleDriveFileId: null,
+    isChatReferenceable: false,
+  },
 ]
 
 const mockQuizSummary: QuizSummary = {
@@ -232,6 +264,26 @@ export const QuizNotAvailable: Story = {
       quizSummary={null}
       isQuizAvailable={false}
       chats={[]}
+      promptSuggestions={mockPromptSuggestions}
+    />
+  ),
+}
+
+/**
+ * チャット参照対象外（isChatReferenceable=false）の教材が混在するケース。
+ * Notion 以外の外部 URL を教材として登録した場合、受講生にはカードの
+ * document_type ラベルの下に「この資料に対する質問は現在サポートされていません」
+ * というサブラベルが表示される。リンクは別タブで開ける。
+ *
+ * @summary skipped 教材を含む講義
+ */
+export const WithSkippedMaterial: Story = {
+  render: () => (
+    <InteractiveLectureScreen
+      title="第7回: 外部リンク教材を含む講義"
+      materials={mockMaterialsWithSkipped}
+      quizSummary={null}
+      chats={mockChats}
       promptSuggestions={mockPromptSuggestions}
     />
   ),

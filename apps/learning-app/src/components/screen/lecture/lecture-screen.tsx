@@ -1,4 +1,11 @@
-import { BadgeCheck, CornerDownLeft, ExternalLink, FileText, MessageCircle } from 'lucide-react'
+import {
+  BadgeCheck,
+  Ban,
+  CornerDownLeft,
+  ExternalLink,
+  FileText,
+  MessageCircle,
+} from 'lucide-react'
 import { TopicScoreList } from '@/features/quiz'
 import {
   PromptInput,
@@ -39,6 +46,11 @@ export type MaterialItem = {
    * 値があれば Colab 導線を表示する。BE 側でノートブック教材にのみ設定される。
    */
   googleDriveFileId: string | null
+  /**
+   * チャット参照対象かどうか。false の場合、受講生に
+   * 「この資料に対する質問は現在サポートされていません」の補助テキストを表示する。
+   */
+  isChatReferenceable: boolean
 }
 
 export type QuizSessionItem = {
@@ -197,8 +209,14 @@ export function LectureScreen({
         {/* コンテンツカード（教材 + 理解度チェック） */}
         {showContentCardGrid && (
           <div className="grid gap-3 sm:grid-cols-2">
-            {materials.map((material) =>
-              material.documentType === 'link' && material.externalUrl != null ? (
+            {materials.map((material) => {
+              const notice = !material.isChatReferenceable ? (
+                <>
+                  <Ban className="size-3 shrink-0" aria-hidden="true" />
+                  <span>{t('material_chat_unsupported_notice')}</span>
+                </>
+              ) : undefined
+              return material.documentType === 'link' && material.externalUrl != null ? (
                 // HTTP(S) リンク: 別タブで直接開く
                 <a
                   key={material.id}
@@ -213,6 +231,7 @@ export function LectureScreen({
                     icon={<ExternalLink className="size-4" />}
                     label={material.title}
                     description={material.description}
+                    notice={notice}
                   />
                 </a>
               ) : material.documentType === 'link' ? (
@@ -222,6 +241,7 @@ export function LectureScreen({
                     icon={<ExternalLink className="size-4" />}
                     label={material.title}
                     description={t('common_unavailable')}
+                    notice={notice}
                   />
                 </div>
               ) : (
@@ -231,10 +251,11 @@ export function LectureScreen({
                   icon={<FileText className="size-4" />}
                   label={material.title}
                   description={material.description}
+                  notice={notice}
                   onClick={onMaterialClick ? () => onMaterialClick(material) : undefined}
                 />
               )
-            )}
+            })}
             {showQuizUnavailableCard && (
               <ContentCard
                 icon={<BadgeCheck className="size-4" />}

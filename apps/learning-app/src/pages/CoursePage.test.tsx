@@ -53,7 +53,7 @@ const mockMaterialsWithLink = [
     document_type: 'file',
     file_type: 'pdf',
     external_url: null,
-    indexing_status: 'completed',
+    indexing_status: 'indexed',
     revised_at: '2026-03-01T10:00:00+09:00',
   },
   {
@@ -62,7 +62,7 @@ const mockMaterialsWithLink = [
     document_type: 'link',
     file_type: null,
     external_url: 'https://example.com/resource',
-    indexing_status: 'completed',
+    indexing_status: 'indexed',
     revised_at: '2026-03-01T10:00:00+09:00',
   },
 ]
@@ -75,7 +75,7 @@ const mockMaterialsWithDisabledLink = [
     document_type: 'file',
     file_type: 'pdf',
     external_url: null,
-    indexing_status: 'completed',
+    indexing_status: 'indexed',
     revised_at: '2026-03-01T10:00:00+09:00',
   },
   {
@@ -84,7 +84,7 @@ const mockMaterialsWithDisabledLink = [
     document_type: 'link',
     file_type: null,
     external_url: null,
-    indexing_status: 'completed',
+    indexing_status: 'indexed',
     revised_at: '2026-03-01T10:00:00+09:00',
   },
 ]
@@ -127,7 +127,7 @@ describe('CoursePage', () => {
         document_type: 'file',
         file_type: 'pdf',
         external_url: null,
-        indexing_status: 'completed',
+        indexing_status: 'indexed',
         revised_at: '2026-03-01T10:00:00+09:00',
       },
       {
@@ -136,7 +136,7 @@ describe('CoursePage', () => {
         document_type: 'link',
         file_type: null,
         external_url: 'https://example.com/link',
-        indexing_status: 'completed',
+        indexing_status: 'indexed',
         revised_at: '2026-03-01T10:00:00+09:00',
       },
     ]
@@ -270,7 +270,7 @@ describe('CoursePage', () => {
         file_type: 'ipynb',
         external_url: null,
         google_drive_file_id: '1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU',
-        indexing_status: 'completed',
+        indexing_status: 'indexed',
         revised_at: '2026-03-01T10:00:00+09:00',
       },
     ]

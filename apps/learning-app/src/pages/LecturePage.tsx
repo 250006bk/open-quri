@@ -70,6 +70,7 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
         description: fileTypeLabel(m.document_type, m.file_type),
         externalUrl: m.external_url ?? null,
         googleDriveFileId: m.google_drive_file_id ?? null,
+        isChatReferenceable: m.indexing_status !== 'skipped',
       })),
     [materialsData]
   )

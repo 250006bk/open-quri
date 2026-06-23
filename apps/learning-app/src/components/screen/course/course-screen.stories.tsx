@@ -66,9 +66,46 @@ const mockChats: ChatHistoryItem[] = [
 ]
 
 const mockMaterials: CourseMaterialItem[] = [
-  { id: 'cmat-1', title: 'コースシラバス', documentType: 'file', description: 'PDF · 3ページ' },
-  { id: 'cmat-2', title: '参考文献リスト', documentType: 'link', description: '外部リンク' },
-  { id: 'cmat-3', title: '環境構築ガイド', documentType: 'file', description: 'PDF · 8ページ' },
+  {
+    id: 'cmat-1',
+    title: 'コースシラバス',
+    documentType: 'file',
+    description: 'PDF · 3ページ',
+    externalUrl: null,
+    googleDriveFileId: null,
+    isChatReferenceable: true,
+  },
+  {
+    id: 'cmat-2',
+    title: '参考文献リスト',
+    documentType: 'link',
+    description: '外部リンク',
+    externalUrl: 'https://example.com/references',
+    googleDriveFileId: null,
+    isChatReferenceable: true,
+  },
+  {
+    id: 'cmat-3',
+    title: '環境構築ガイド',
+    documentType: 'file',
+    description: 'PDF · 8ページ',
+    externalUrl: null,
+    googleDriveFileId: null,
+    isChatReferenceable: true,
+  },
+]
+
+const mockMaterialsWithSkipped: CourseMaterialItem[] = [
+  ...mockMaterials,
+  {
+    id: 'cmat-4',
+    title: '関連 YouTube 動画',
+    documentType: 'link',
+    description: '外部リンク',
+    externalUrl: 'https://www.youtube.com/watch?v=example',
+    googleDriveFileId: null,
+    isChatReferenceable: false,
+  },
 ]
 
 function mockPreview(mat: CourseMaterialItem): ContentPreview {
@@ -133,4 +170,25 @@ export const Empty: Story = {
   args: {
     title: 'LLM講座 2026 Spring',
   },
+}
+
+/**
+ * チャット参照対象外（isChatReferenceable=false）の教材が混在するケース。
+ * Notion 以外の外部 URL を教材として登録した場合、受講生にはカードの
+ * document_type ラベルの下に「この資料に対する質問は現在サポートされていません」
+ * というサブラベルが表示される。リンクは別タブで開ける。
+ *
+ * @summary skipped 教材を含むコース
+ */
+export const WithSkippedMaterial: Story = {
+  render: () => (
+    <InteractiveCourseScreen
+      title="LLM講座 2026 Spring"
+      lectures={mockLectures}
+      nextLectureSlug="lecture-03"
+      chats={mockChats}
+      materials={mockMaterialsWithSkipped}
+      promptSuggestions={mockPromptSuggestions}
+    />
+  ),
 }
