@@ -741,6 +741,43 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       x-authz-gate: exists(course[member])
       x-authz-filter: thread[owner]
+  /v1/threads/{thread_id}/active-leaf:
+    post:
+      operationId: switchActiveLeaf
+      summary: 表示中のバージョン（アクティブパスの末端）を切り替える
+      description: |
+        バージョン分岐を持つスレッドで、ユーザーが選択した sequence の枝へ表示を切り替える。
+        選択 sequence から各分岐点の最後に開いた子（active_child）を下向きに辿って末端を算出し、
+        スレッドの current_leaf を更新する。これによりリロード後も同じ枝・同じページ位置が復元される。
+      tags:
+        - chat
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: スレッドID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActiveLeafRequest'
+      responses:
+        '204':
+          description: アクティブパスの末端が正常に更新された
+        '404':
+          description: スレッドまたは選択された sequence が存在しない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: exists(course[member])
+      x-authz-filter: thread[owner]
   /v1/threads/{thread_id}/instructor-questions:
     post:
       operationId: createInstructorQuestion
@@ -1301,6 +1338,8 @@ components:
       $ref: schemas/chat.yaml#/MyInstructorQuestionsResponse
     MessageFeedbackRequest:
       $ref: schemas/chat.yaml#/MessageFeedbackRequest
+    ActiveLeafRequest:
+      $ref: schemas/chat.yaml#/ActiveLeafRequest
     Scope:
       $ref: schemas/context.yaml#/Scope
     UserSettings:

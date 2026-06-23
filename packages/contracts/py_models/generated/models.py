@@ -464,6 +464,19 @@ class MessageFeedbackRequest(BaseModel):
     type: MessageFeedbackType
 
 
+class ActiveLeafRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    selected_sequence_id: Annotated[
+        UUID,
+        Field(
+            description="切り替え先として選択した sequence の ID（external_id）。\nサーバはこの sequence から各分岐点の active_child を下向きに辿って末端を算出し、\nスレッドの current_leaf をその末端に更新する（末端算出はサーバ責務）。\n",
+            examples=["770e8400-e29b-41d4-a716-446655440003"],
+        ),
+    ]
+
+
 class DisplayLocale(StrEnum):
     ja = "ja"
     en = "en"
@@ -762,6 +775,13 @@ class ChatRequest(BaseModel):
             examples=["550e8400-e29b-41d4-a716-446655440000"],
         ),
     ] = None
+    edit_sequence_id: Annotated[
+        UUID | None,
+        Field(
+            description="編集対象の元 sequence の ID（external_id）。指定すると、その sequence と同じ親を持つ\n新しいバージョン（兄弟 sequence）を作成し、編集後の内容で AI 応答を再生成する。\n元のやりとりは削除されず、バージョン分岐として保持される。\nnull（既定）の場合はアクティブパス末端への通常の新規送信。\n",
+            examples=["770e8400-e29b-41d4-a716-446655440001"],
+        ),
+    ] = None
     request_token: Annotated[
         UUID,
         Field(
@@ -834,6 +854,36 @@ class ChatMessage(BaseModel):
             description="当該ユーザーが付けたフィードバック。未フィードバックは null（assistant メッセージのみ有意、user メッセージでは常に null）"
         ),
     ]
+    sequence_id: Annotated[
+        UUID | None,
+        Field(
+            description="このメッセージが属する sequence（1往復＝user 1件 + assistant 1件）の ID（external_id）。\nバージョン分岐の単位であり、同一 sequence の user / assistant メッセージは同じ値を持つ。\nバージョン管理が未設定の既存スレッドでは null。\n",
+            examples=["770e8400-e29b-41d4-a716-446655440001"],
+        ),
+    ] = None
+    parent_sequence_id: Annotated[
+        UUID | None,
+        Field(
+            description="この sequence の親 sequence（直前のやりとり）の ID（external_id）。\nツリーのルート（最初のやりとり）では null。\n同じ parent を持つ sequence 同士が、編集で生まれた兄弟バージョンの関係になる。\n",
+            examples=["770e8400-e29b-41d4-a716-446655440000"],
+        ),
+    ] = None
+    sibling_index: Annotated[
+        int | None,
+        Field(
+            description="同じ parent を持つ兄弟バージョン内での 0 始まりの位置（created_at, id の昇順で安定）。\nバージョン切替 UI では `sibling_index + 1 / sibling_count`（例: 2 / 3）と表示する。\n",
+            examples=[1],
+            ge=0,
+        ),
+    ] = None
+    sibling_count: Annotated[
+        int | None,
+        Field(
+            description="同じ parent を持つ兄弟バージョンの総数。1 の場合は未編集で、バージョン切替 UI は表示しない。\nバージョン切替 UI の「‹ n / m ›」の m に対応する。\n",
+            examples=[2],
+            ge=1,
+        ),
+    ] = None
 
 
 class ThreadDetail(BaseModel):
@@ -851,8 +901,18 @@ class ThreadDetail(BaseModel):
         ),
     ]
     messages: Annotated[
-        list[ChatMessage], Field(description="スレッド内のメッセージ一覧（時系列順）")
+        list[ChatMessage],
+        Field(
+            description="スレッド内のメッセージ一覧。アクティブパス（current_leaf → root）上の\nsequence のみを時系列順で返す。経路外の兄弟バージョンの sequence は含まれない。\n"
+        ),
     ]
+    current_leaf_sequence_id: Annotated[
+        UUID | None,
+        Field(
+            description="現在表示中の枝の末端 sequence の ID（external_id）。アクティブパス（current_leaf → root）の起点。\nバージョン分岐を持たない既存スレッドや未設定の場合は null。\n",
+            examples=["770e8400-e29b-41d4-a716-446655440005"],
+        ),
+    ] = None
     scope: Annotated[Scope | None, Field(description="スレッドの現在のスコープ")] = None
     instructor_questions: Annotated[
         list[InstructorQuestionThreadItem] | None,

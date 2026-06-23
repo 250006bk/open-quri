@@ -327,6 +327,28 @@ export interface paths {
         patch: operations["updateThread"];
         trace?: never;
     };
+    "/v1/threads/{thread_id}/active-leaf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 表示中のバージョン（アクティブパスの末端）を切り替える
+         * @description バージョン分岐を持つスレッドで、ユーザーが選択した sequence の枝へ表示を切り替える。
+         *     選択 sequence から各分岐点の最後に開いた子（active_child）を下向きに辿って末端を算出し、
+         *     スレッドの current_leaf を更新する。これによりリロード後も同じ枝・同じページ位置が復元される。
+         */
+        post: operations["switchActiveLeaf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/threads/{thread_id}/instructor-questions": {
         parameters: {
             query?: never;
@@ -863,6 +885,15 @@ export interface components {
             thread_id?: string | null;
             /**
              * Format: uuid
+             * @description 編集対象の元 sequence の ID（external_id）。指定すると、その sequence と同じ親を持つ
+             *     新しいバージョン（兄弟 sequence）を作成し、編集後の内容で AI 応答を再生成する。
+             *     元のやりとりは削除されず、バージョン分岐として保持される。
+             *     null（既定）の場合はアクティブパス末端への通常の新規送信。
+             * @example 770e8400-e29b-41d4-a716-446655440001
+             */
+            edit_sequence_id?: string | null;
+            /**
+             * Format: uuid
              * @description クライアント発行の相関トークン（data-threadイベントでthreadIdと対で返却される）
              * @example 660e8400-e29b-41d4-a716-446655440099
              */
@@ -897,8 +928,18 @@ export interface components {
              * @example ニューラルネットワークとは何ですか?
              */
             title: string;
-            /** @description スレッド内のメッセージ一覧（時系列順） */
+            /**
+             * @description スレッド内のメッセージ一覧。アクティブパス（current_leaf → root）上の
+             *     sequence のみを時系列順で返す。経路外の兄弟バージョンの sequence は含まれない。
+             */
             messages: components["schemas"]["ChatMessage"][];
+            /**
+             * Format: uuid
+             * @description 現在表示中の枝の末端 sequence の ID（external_id）。アクティブパス（current_leaf → root）の起点。
+             *     バージョン分岐を持たない既存スレッドや未設定の場合は null。
+             * @example 770e8400-e29b-41d4-a716-446655440005
+             */
+            current_leaf_sequence_id?: string | null;
             /** @description スレッドの現在のスコープ */
             scope?: components["schemas"]["Scope"];
             /**
@@ -924,6 +965,16 @@ export interface components {
         };
         MessageFeedbackRequest: {
             type: components["schemas"]["MessageFeedbackType"];
+        };
+        ActiveLeafRequest: {
+            /**
+             * Format: uuid
+             * @description 切り替え先として選択した sequence の ID（external_id）。
+             *     サーバはこの sequence から各分岐点の active_child を下向きに辿って末端を算出し、
+             *     スレッドの current_leaf をその末端に更新する（末端算出はサーバ責務）。
+             * @example 770e8400-e29b-41d4-a716-446655440003
+             */
+            selected_sequence_id: string;
         };
         Scope: {
             /** @enum {string} */
@@ -1193,6 +1244,34 @@ export interface components {
             sent_at: string;
             /** @description 当該ユーザーが付けたフィードバック。未フィードバックは null（assistant メッセージのみ有意、user メッセージでは常に null） */
             feedback: components["schemas"]["MessageFeedbackType"] | null;
+            /**
+             * Format: uuid
+             * @description このメッセージが属する sequence（1往復＝user 1件 + assistant 1件）の ID（external_id）。
+             *     バージョン分岐の単位であり、同一 sequence の user / assistant メッセージは同じ値を持つ。
+             *     バージョン管理が未設定の既存スレッドでは null。
+             * @example 770e8400-e29b-41d4-a716-446655440001
+             */
+            sequence_id?: string | null;
+            /**
+             * Format: uuid
+             * @description この sequence の親 sequence（直前のやりとり）の ID（external_id）。
+             *     ツリーのルート（最初のやりとり）では null。
+             *     同じ parent を持つ sequence 同士が、編集で生まれた兄弟バージョンの関係になる。
+             * @example 770e8400-e29b-41d4-a716-446655440000
+             */
+            parent_sequence_id?: string | null;
+            /**
+             * @description 同じ parent を持つ兄弟バージョン内での 0 始まりの位置（created_at, id の昇順で安定）。
+             *     バージョン切替 UI では `sibling_index + 1 / sibling_count`（例: 2 / 3）と表示する。
+             * @example 1
+             */
+            sibling_index?: number;
+            /**
+             * @description 同じ parent を持つ兄弟バージョンの総数。1 の場合は未編集で、バージョン切替 UI は表示しない。
+             *     バージョン切替 UI の「‹ n / m ›」の m に対応する。
+             * @example 2
+             */
+            sibling_count?: number;
         };
         /**
          * @description 講師への質問ステータス:
@@ -2075,6 +2154,40 @@ export interface operations {
                 content?: never;
             };
             /** @description スレッドが存在しない */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    switchActiveLeaf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description スレッドID */
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActiveLeafRequest"];
+            };
+        };
+        responses: {
+            /** @description アクティブパスの末端が正常に更新された */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description スレッドまたは選択された sequence が存在しない */
             404: {
                 headers: {
                     [name: string]: unknown;
