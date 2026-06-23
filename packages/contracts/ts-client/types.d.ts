@@ -339,8 +339,13 @@ export interface paths {
         /**
          * 表示中のバージョン（アクティブパスの末端）を切り替える
          * @description バージョン分岐を持つスレッドで、ユーザーが選択した sequence の枝へ表示を切り替える。
-         *     選択 sequence から各分岐点の最後に開いた子（active_child）を下向きに辿って末端を算出し、
-         *     スレッドの current_leaf を更新する。これによりリロード後も同じ枝・同じページ位置が復元される。
+         *     サーバは選択 sequence を起点に2方向の状態更新を行う:
+         *     (1) 上向き: 選択 sequence から root まで parent を辿り、経路上の各親の active_child を
+         *         選択側の子に更新する（どの兄弟を選んだかを各分岐点に記憶させる）。これを怠ると、
+         *         上位分岐を切り替えて戻ったときに選択が失われる。
+         *     (2) 下向き: 選択 sequence から active_child を末端まで辿り、その末端を current_leaf に
+         *         更新する（その枝で最後に開いていたページ位置を復元する）。
+         *     これによりリロード後も同じ枝・同じページ位置が復元される。
          */
         post: operations["switchActiveLeaf"];
         delete?: never;
