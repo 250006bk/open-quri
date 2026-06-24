@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   deriveInstructorQuestionWindow,
   isWithinInstructorQuestionWindow,
+  nextInstructorQuestionBoundary,
 } from './instructorQuestionWindow'
 
 describe('deriveInstructorQuestionWindow', () => {
@@ -150,5 +151,38 @@ describe('isWithinInstructorQuestionWindow', () => {
         now
       )
     ).toBe(true)
+  })
+})
+
+describe('nextInstructorQuestionBoundary', () => {
+  const now = new Date('2026-06-24T12:00:00+09:00')
+  const opens = new Date('2026-06-25T00:00:00+09:00')
+  const closes = new Date('2026-06-30T00:00:00+09:00')
+
+  it('開始前 → 次の境界は opens', () => {
+    expect(nextInstructorQuestionBoundary({ opens, closes }, now)).toEqual(opens)
+  })
+
+  it('受付中（opens 済み・closes 前）→ 次の境界は closes', () => {
+    const within = new Date('2026-06-26T00:00:00+09:00')
+    expect(nextInstructorQuestionBoundary({ opens, closes }, within)).toEqual(closes)
+  })
+
+  it('終了後 → 境界なし（null）', () => {
+    const after = new Date('2026-07-01T00:00:00+09:00')
+    expect(nextInstructorQuestionBoundary({ opens, closes }, after)).toBeNull()
+  })
+
+  it('opens なし・closes 前 → 次の境界は closes', () => {
+    expect(nextInstructorQuestionBoundary({ opens: null, closes }, now)).toEqual(closes)
+  })
+
+  it('closes なし・opens 済み → 境界なし（null）', () => {
+    const within = new Date('2026-06-26T00:00:00+09:00')
+    expect(nextInstructorQuestionBoundary({ opens, closes: null }, within)).toBeNull()
+  })
+
+  it('両方なし（制限なし）→ 境界なし（null）', () => {
+    expect(nextInstructorQuestionBoundary({ opens: null, closes: null }, now)).toBeNull()
   })
 })

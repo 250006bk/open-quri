@@ -21,6 +21,7 @@ import { MaterialPreview } from '@/features/course'
 import {
   deriveInstructorQuestionWindow,
   isWithinInstructorQuestionWindow,
+  nextInstructorQuestionBoundary,
 } from './instructorQuestionWindow'
 import { RecommendedQuestionsCard } from '@/features/recommendations'
 import { toContextItem } from '@/features/context'
@@ -272,6 +273,10 @@ export default function ChatPage() {
     { enabled: !!activeScopeCourseSlug && !!activeScopeLectureSlug }
   )
 
+  // 受付期間の境界を画面を開いたまま跨いだときに状態を再評価するための現在時刻 state。
+  // 次の境界時刻に setTimeout で更新する（常時 polling はしない）。
+  const [now, setNow] = useState(() => new Date())
+
   // 講義スコープ固有の受付可否。コーススコープ（lectureSlug なし）は 'not_lecture_scope'。
   // 取得前（undefined）は 'loading' として送信させない（コース詳細未取得時と同じ方針）。
   const lectureAcceptanceStatus = useMemo(():
@@ -285,8 +290,24 @@ export default function ChatPage() {
     if (scopeLectureDetail.instructor_question_excluded === true) return 'excluded'
     const windowDays = scopeCourseDetail?.instructor_question_window_days ?? null
     const win = deriveInstructorQuestionWindow(scopeLectureDetail, windowDays)
-    return isWithinInstructorQuestionWindow(win, new Date()) ? 'within_window' : 'outside_window'
-  }, [activeScopeLectureSlug, scopeLectureDetail, scopeCourseDetail])
+    return isWithinInstructorQuestionWindow(win, now) ? 'within_window' : 'outside_window'
+  }, [activeScopeLectureSlug, scopeLectureDetail, scopeCourseDetail, now])
+
+  // 次の受付境界（opens / closes）の時刻に now を更新し、境界を跨いだ瞬間に
+  // lectureAcceptanceStatus を再評価する。境界が無ければ何もしない。
+  useEffect(() => {
+    if (!activeScopeLectureSlug || !scopeLectureDetail) return
+    if (scopeLectureDetail.instructor_question_excluded === true) return
+    const windowDays = scopeCourseDetail?.instructor_question_window_days ?? null
+    const win = deriveInstructorQuestionWindow(scopeLectureDetail, windowDays)
+    const boundary = nextInstructorQuestionBoundary(win, now)
+    if (boundary === null) return
+    // setTimeout の上限（約24.8日）を超える遠い境界はその時点で再予約する。
+    const MAX_DELAY = 2_147_483_647
+    const delay = Math.min(Math.max(boundary.getTime() - now.getTime(), 0), MAX_DELAY)
+    const timer = setTimeout(() => setNow(new Date()), delay)
+    return () => clearTimeout(timer)
+  }, [activeScopeLectureSlug, scopeLectureDetail, scopeCourseDetail, now])
 
   // 送信可否: スコープ有 かつ コースが許可と確認済み かつ オープンな講師への質問が無い
   // かつ 講義スコープ固有の受付チェックを通過しているとき

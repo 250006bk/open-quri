@@ -55,3 +55,17 @@ export function isWithinInstructorQuestionWindow(
     (window.closes === null || now.getTime() <= window.closes.getTime())
   )
 }
+
+/**
+ * now 以降で受付可否が変わる次の境界時刻を返す（無ければ null）。
+ * 開始前なら opens（開始で受付可になる）、受付中なら closes（終了で受付不可になる）。
+ * 画面を開いたまま境界を跨いだときに状態を再評価するための setTimeout 予約に使う。
+ */
+export function nextInstructorQuestionBoundary(
+  window: InstructorQuestionWindow,
+  now: Date
+): Date | null {
+  if (window.opens !== null && now.getTime() < window.opens.getTime()) return window.opens
+  if (window.closes !== null && now.getTime() < window.closes.getTime()) return window.closes
+  return null
+}
