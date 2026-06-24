@@ -132,6 +132,10 @@ describe('AuthApiProvider', () => {
       expect(screen.getByText('ユーザー登録に失敗しました')).toBeInTheDocument()
     })
     expect(queryByText('テストコンテンツ')).not.toBeInTheDocument()
+    // API がエラー応答を返した (= API に到達している) ことが分かる診断情報を表示する
+    expect(screen.getByTestId('ensure-user-error-detail')).toHaveTextContent(
+      'api 500: Internal Server Error'
+    )
   })
 
   it('PUT /v1/users/me が reject したとき children を render せず retry UI を表示する', async () => {
@@ -151,6 +155,58 @@ describe('AuthApiProvider', () => {
       expect(screen.getByText('ユーザー登録に失敗しました')).toBeInTheDocument()
     })
     expect(queryByText('テストコンテンツ')).not.toBeInTheDocument()
+    // ネットワーク/CORS 等の例外内容を表示する
+    expect(screen.getByTestId('ensure-user-error-detail')).toHaveTextContent('Error: network error')
+  })
+
+  it('トークン取得失敗 (Auth0 エラー) のとき診断情報に auth エラーコードを表示する', async () => {
+    const putMock = vi
+      .fn()
+      .mockRejectedValue({ error: 'consent_required', error_description: 'Consent required' })
+    mockCreateAuthenticatedClient.mockReturnValue({ GET: vi.fn(), PUT: putMock })
+    mockUseAuth0.mockReturnValue(createMockAuth0State({ isAuthenticated: true }))
+
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <AuthApiProvider>
+          <div>テストコンテンツ</div>
+        </AuthApiProvider>
+      </QueryClientProvider>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('ensure-user-error-detail')).toHaveTextContent(
+        'auth consent_required: Consent required'
+      )
+    })
+  })
+
+  it('エラー情報コピーボタンを押すと診断情報をクリップボードに書き込む', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.assign(navigator, { clipboard: { writeText } })
+    const putMock = vi.fn().mockRejectedValue(new Error('network error'))
+    mockCreateAuthenticatedClient.mockReturnValue({ GET: vi.fn(), PUT: putMock })
+    mockUseAuth0.mockReturnValue(createMockAuth0State({ isAuthenticated: true }))
+
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <AuthApiProvider>
+          <div>テストコンテンツ</div>
+        </AuthApiProvider>
+      </QueryClientProvider>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText('エラー情報をコピー')).toBeInTheDocument()
+    })
+
+    fireEvent.click(screen.getByText('エラー情報をコピー'))
+
+    expect(writeText).toHaveBeenCalledTimes(1)
+    expect(writeText.mock.calls[0][0]).toContain('code: Error: network error')
+    await waitFor(() => {
+      expect(screen.getByText('コピーしました')).toBeInTheDocument()
+    })
   })
 
   it('retry ボタンを押すと PUT が再発火し、成功すれば children を render する', async () => {
