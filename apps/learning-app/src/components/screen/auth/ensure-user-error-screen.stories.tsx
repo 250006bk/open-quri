@@ -6,9 +6,7 @@ const meta = {
   component: EnsureUserErrorScreen,
   parameters: { layout: 'fullscreen' },
   args: {
-    copied: false,
     onRetry: () => alert('再試行'),
-    onCopyDetail: () => alert('エラー情報をコピー'),
   },
   tags: ['autodocs'],
 } satisfies Meta<typeof EnsureUserErrorScreen>
@@ -29,11 +27,6 @@ export const ApiError: Story = {
 /** Auth0 のトークン取得に失敗したケース (consent 未付与 / Cookie ブロック等) */
 export const AuthError: Story = {
   args: { errorDetail: 'auth consent_required: Consent required' },
-}
-
-/** エラー情報コピー後のフィードバック表示状態 */
-export const Copied: Story = {
-  args: { errorDetail: 'TypeError: Failed to fetch', copied: true },
 }
 
 /** 診断コードが取得できなかった場合 (診断ブロックは非表示) */

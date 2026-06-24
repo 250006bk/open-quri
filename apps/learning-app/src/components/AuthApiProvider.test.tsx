@@ -133,7 +133,7 @@ describe('AuthApiProvider', () => {
     })
     expect(queryByText('テストコンテンツ')).not.toBeInTheDocument()
     // API がエラー応答を返した (= API に到達している) ことが分かる診断情報を表示する
-    expect(screen.getByTestId('ensure-user-error-detail')).toHaveTextContent(
+    expect(screen.getByTestId('error-diagnostic-detail')).toHaveTextContent(
       'api 500: Internal Server Error'
     )
   })
@@ -156,7 +156,7 @@ describe('AuthApiProvider', () => {
     })
     expect(queryByText('テストコンテンツ')).not.toBeInTheDocument()
     // ネットワーク/CORS 等の例外内容を表示する
-    expect(screen.getByTestId('ensure-user-error-detail')).toHaveTextContent('Error: network error')
+    expect(screen.getByTestId('error-diagnostic-detail')).toHaveTextContent('Error: network error')
   })
 
   it('トークン取得失敗 (Auth0 エラー) のとき診断情報に auth エラーコードを表示する', async () => {
@@ -175,7 +175,7 @@ describe('AuthApiProvider', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByTestId('ensure-user-error-detail')).toHaveTextContent(
+      expect(screen.getByTestId('error-diagnostic-detail')).toHaveTextContent(
         'auth consent_required: Consent required'
       )
     })
