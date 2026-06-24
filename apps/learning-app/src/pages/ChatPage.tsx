@@ -18,6 +18,10 @@ import {
   mapServerTraceSteps,
 } from '@/features/chat'
 import { MaterialPreview } from '@/features/course'
+import {
+  deriveInstructorQuestionWindow,
+  isWithinInstructorQuestionWindow,
+} from './instructorQuestionWindow'
 import { RecommendedQuestionsCard } from '@/features/recommendations'
 import { toContextItem } from '@/features/context'
 import type { ScopeRef } from '@/features/context'
@@ -253,18 +257,57 @@ export default function ChatPage() {
   )
   const courseAllowsInstructorQuestion = scopeCourseDetail?.instructor_question_enabled === true
 
-  // 送信可否: スコープ有 かつ コースが許可と確認済み かつ オープンな講師への質問が無いとき
+  // 講義スコープのとき講義詳細を取得（受付期間・除外判定に使用）。コーススコープのときは不要。
+  const { data: scopeLectureDetail } = $api.useQuery(
+    'get',
+    '/v1/courses/{course_slug}/lectures/{lecture_slug}',
+    {
+      params: {
+        path: {
+          course_slug: activeScopeCourseSlug!,
+          lecture_slug: activeScopeLectureSlug!,
+        },
+      },
+    },
+    { enabled: !!activeScopeCourseSlug && !!activeScopeLectureSlug }
+  )
+
+  // 講義スコープ固有の受付可否。コーススコープ（lectureSlug なし）は 'not_lecture_scope'。
+  // 取得前（undefined）は 'loading' として送信させない（コース詳細未取得時と同じ方針）。
+  const lectureAcceptanceStatus = useMemo(():
+    | 'not_lecture_scope'
+    | 'loading'
+    | 'excluded'
+    | 'outside_window'
+    | 'within_window' => {
+    if (!activeScopeLectureSlug) return 'not_lecture_scope'
+    if (!scopeLectureDetail) return 'loading'
+    if (scopeLectureDetail.instructor_question_excluded === true) return 'excluded'
+    const windowDays = scopeCourseDetail?.instructor_question_window_days ?? null
+    const win = deriveInstructorQuestionWindow(scopeLectureDetail, windowDays)
+    return isWithinInstructorQuestionWindow(win, new Date()) ? 'within_window' : 'outside_window'
+  }, [activeScopeLectureSlug, scopeLectureDetail, scopeCourseDetail])
+
+  // 送信可否: スコープ有 かつ コースが許可と確認済み かつ オープンな講師への質問が無い
+  // かつ 講義スコープ固有の受付チェックを通過しているとき
   const hasOpenInstructorQuestion = useMemo(
     () => instructorQuestions.some((q) => q.status === 'open'),
     [instructorQuestions]
   )
   const canAskInstructor =
-    effectiveScope !== null && courseAllowsInstructorQuestion && !hasOpenInstructorQuestion
+    effectiveScope !== null &&
+    courseAllowsInstructorQuestion &&
+    !hasOpenInstructorQuestion &&
+    (lectureAcceptanceStatus === 'not_lecture_scope' || lectureAcceptanceStatus === 'within_window')
   const instructorQuestionDisabledReason = !effectiveScope
     ? t('chat_ask_instructor_scope_required')
     : hasOpenInstructorQuestion
       ? t('chat_ask_instructor_pending_reason')
-      : undefined
+      : lectureAcceptanceStatus === 'excluded'
+        ? t('chat_ask_instructor_excluded_reason')
+        : lectureAcceptanceStatus === 'outside_window'
+          ? t('chat_ask_instructor_window_closed_reason')
+          : undefined
   // ボタン表示: スコープ未設定（scope 選択を促す無効ボタン）か、コース許可を確認できたときだけ。
   // スコープ有 ×（コース詳細の取得前 or 無効）では出さない。
   const showInstructorQuestion = effectiveScope === null || courseAllowsInstructorQuestion

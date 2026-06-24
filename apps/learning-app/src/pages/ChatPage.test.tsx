@@ -1360,4 +1360,197 @@ describe('ChatPage', () => {
       fetchSpy.mockRestore()
     })
   })
+
+  describe('講義スコープの受付状態による送信制御（Story 6）', () => {
+    type IQProps = { canAskInstructor: boolean; disabledReason?: string }
+
+    /** 講義スコープのスレッドを作り renderChatPage する共通セットアップ */
+    function setupLectureScope(threadId: string) {
+      useChatStore
+        .getState()
+        .setMessages(threadId, [
+          { id: 'msg-1', role: 'assistant', content: '回答', timestamp: 1000, feedback: null },
+        ])
+      useChatStore.getState().setScope(threadId, {
+        type: 'lecture',
+        courseSlug: 'llm-2026s',
+        lectureSlug: 'lec-01',
+        label: '第1回',
+      })
+      renderChatPage(threadId)
+    }
+
+    it('excluded=true の講義スコープでは送信不可、除外理由が表示される', async () => {
+      mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/courses/{course_slug}') {
+          return Promise.resolve(
+            mockResponse({
+              slug: 'llm-2026s',
+              title: 'LLM講座',
+              start_date: null,
+              instructor_question_enabled: true,
+            })
+          )
+        }
+        if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}') {
+          return Promise.resolve(
+            mockResponse({
+              slug: 'lec-01',
+              title: '第1回',
+              scheduled_at: '2026-04-08T10:00:00+09:00',
+              topics: [],
+              is_quiz_available: false,
+              instructor_question_excluded: true,
+              instructor_question_opens_at: null,
+              instructor_question_closes_at: null,
+            })
+          )
+        }
+        if (url === '/v1/users/me/courses') {
+          return Promise.resolve(
+            mockResponse([
+              {
+                slug: 'llm-2026s',
+                title: 'LLM講座',
+                lectures: [{ slug: 'lec-01', title: '第1回' }],
+              },
+            ])
+          )
+        }
+        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        return Promise.resolve(mockResponse(null))
+      })
+
+      setupLectureScope('thread-excluded')
+      await waitFor(() => expect(screen.getByText('回答')).toBeInTheDocument())
+      // コース詳細と講義詳細の両方が届いてからボタンが確定するのを待つ
+      await waitFor(() => expect(lastChatScreenProps.instructorQuestion).toBeDefined())
+
+      const iq = lastChatScreenProps.instructorQuestion as IQProps
+      expect(iq.canAskInstructor).toBe(false)
+      expect(iq.disabledReason).toBe('この回は講師への質問を受け付けていません')
+    })
+
+    it('closes_at が過去の講義スコープでは送信不可、受付期間外の理由が表示される', async () => {
+      mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/courses/{course_slug}') {
+          return Promise.resolve(
+            mockResponse({
+              slug: 'llm-2026s',
+              title: 'LLM講座',
+              start_date: null,
+              instructor_question_enabled: true,
+            })
+          )
+        }
+        if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}') {
+          return Promise.resolve(
+            mockResponse({
+              slug: 'lec-01',
+              title: '第1回',
+              scheduled_at: '2020-01-01T10:00:00Z',
+              topics: [],
+              is_quiz_available: false,
+              instructor_question_excluded: false,
+              instructor_question_opens_at: null,
+              instructor_question_closes_at: '2020-01-08T10:00:00Z', // 過去
+            })
+          )
+        }
+        if (url === '/v1/users/me/courses') {
+          return Promise.resolve(
+            mockResponse([
+              {
+                slug: 'llm-2026s',
+                title: 'LLM講座',
+                lectures: [{ slug: 'lec-01', title: '第1回' }],
+              },
+            ])
+          )
+        }
+        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        return Promise.resolve(mockResponse(null))
+      })
+
+      setupLectureScope('thread-window-closed')
+      await waitFor(() => expect(screen.getByText('回答')).toBeInTheDocument())
+      await waitFor(() => expect(lastChatScreenProps.instructorQuestion).toBeDefined())
+
+      const iq = lastChatScreenProps.instructorQuestion as IQProps
+      expect(iq.canAskInstructor).toBe(false)
+      expect(iq.disabledReason).toBe('現在は講師への質問の受付期間外です')
+    })
+
+    it('opens_at/closes_at が null かつ window_days も null → 制限なし → 送信可能', async () => {
+      mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/courses/{course_slug}') {
+          return Promise.resolve(
+            mockResponse({
+              slug: 'llm-2026s',
+              title: 'LLM講座',
+              start_date: null,
+              instructor_question_enabled: true,
+              instructor_question_window_days: null,
+            })
+          )
+        }
+        if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}') {
+          return Promise.resolve(
+            mockResponse({
+              slug: 'lec-01',
+              title: '第1回',
+              scheduled_at: '2026-04-08T10:00:00+09:00',
+              topics: [],
+              is_quiz_available: false,
+              instructor_question_excluded: false,
+              instructor_question_opens_at: null,
+              instructor_question_closes_at: null,
+            })
+          )
+        }
+        if (url === '/v1/users/me/courses') {
+          return Promise.resolve(
+            mockResponse([
+              {
+                slug: 'llm-2026s',
+                title: 'LLM講座',
+                lectures: [{ slug: 'lec-01', title: '第1回' }],
+              },
+            ])
+          )
+        }
+        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        return Promise.resolve(mockResponse(null))
+      })
+
+      setupLectureScope('thread-window-open')
+      await waitFor(() => expect(screen.getByText('回答')).toBeInTheDocument())
+      await waitFor(() => {
+        const iq = lastChatScreenProps.instructorQuestion as IQProps | undefined
+        expect(iq?.canAskInstructor).toBe(true)
+      })
+    })
+
+    it('コーススコープでは受付期間判定を受けない（コース有効なら送信可能）', async () => {
+      // beforeEach の default mock（instructor_question_enabled: true）をそのまま使う。
+      // コーススコープなので講義詳細の取得は発生せず、受付期間チェックも不要。
+      useChatStore
+        .getState()
+        .setMessages('thread-course-scope-only', [
+          { id: 'msg-1', role: 'assistant', content: '回答', timestamp: 1000, feedback: null },
+        ])
+      useChatStore.getState().setScope('thread-course-scope-only', {
+        type: 'course',
+        courseSlug: 'llm-2026s',
+        label: 'LLM講座',
+      })
+
+      renderChatPage('thread-course-scope-only')
+      await waitFor(() => expect(screen.getByText('回答')).toBeInTheDocument())
+      await waitFor(() => {
+        const iq = lastChatScreenProps.instructorQuestion as IQProps | undefined
+        expect(iq?.canAskInstructor).toBe(true)
+      })
+    })
+  })
 })
