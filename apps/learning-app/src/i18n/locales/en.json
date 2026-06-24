@@ -238,6 +238,7 @@
   "errors_lecture_not_found_description": "Lecture not found.",
   "errors_material_not_found_description": "Material not found.",
   "errors_retry_button": "Retry",
+  "errors_reload_button": "Reload",
   "errors_no_courses_title": "No courses available",
   "errors_no_courses_description": "There are no courses you can take. Please contact your instructor.",
 
@@ -246,6 +247,9 @@
   "auth_error_back_to_login": "Back to sign-in",
   "auth_ensure_user_failed_title": "Failed to register user",
   "auth_ensure_user_failed_description": "Please check your connection and try again.",
+  "errors_diagnostic_label": "Error details (please attach this screen when contacting support)",
+  "errors_diagnostic_copy_button": "Copy error details",
+  "errors_diagnostic_copied_button": "Copied",
   "auth_env_missing": "Required environment variables are missing: {names}",
   "auth_msw_user_name": "MSW mode",
   "auth_local_user_name": "Local mode",

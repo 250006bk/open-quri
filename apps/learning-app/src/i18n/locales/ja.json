@@ -238,6 +238,7 @@
   "errors_lecture_not_found_description": "講義が見つかりませんでした。",
   "errors_material_not_found_description": "教材が見つかりませんでした。",
   "errors_retry_button": "再試行",
+  "errors_reload_button": "再読み込み",
   "errors_no_courses_title": "コースがありません",
   "errors_no_courses_description": "受講できるコースが登録されていません。担当教員にお問い合わせください。",
 
@@ -246,6 +247,9 @@
   "auth_error_back_to_login": "ログインへ戻る",
   "auth_ensure_user_failed_title": "ユーザー登録に失敗しました",
   "auth_ensure_user_failed_description": "通信状況をご確認のうえ、再試行してください。",
+  "errors_diagnostic_label": "エラー情報（お問い合わせ時にこの画面を添付してください）",
+  "errors_diagnostic_copy_button": "エラー情報をコピー",
+  "errors_diagnostic_copied_button": "コピーしました",
   "auth_env_missing": "必須環境変数が未設定です: {names}",
   "auth_msw_user_name": "MSW モード",
   "auth_local_user_name": "ローカルモード",

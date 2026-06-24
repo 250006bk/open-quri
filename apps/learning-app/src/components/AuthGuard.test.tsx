@@ -77,6 +77,8 @@ describe('AuthGuard', () => {
 
     expect(screen.getByText('認証に失敗しました')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /ログインへ戻る/ })).toBeInTheDocument()
+    // 原因切り分け用の診断コードを表示する (受講生はスクリーンショットで共有できる)
+    expect(screen.getByTestId('error-diagnostic-detail')).toHaveTextContent('Error: 認証エラー')
   })
 
   it('再試行ボタンをクリックすると loginWithRedirect を呼び出す', async () => {

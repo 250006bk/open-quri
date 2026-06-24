@@ -1,7 +1,9 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { ErrorBoundary } from 'react-error-boundary'
 import './index.css'
 import App from './app/App.tsx'
+import RootErrorFallback from './components/RootErrorFallback'
 import { useThemeStore } from './stores/themeStore'
 import { initAnalytics } from './lib/analytics'
 
@@ -36,7 +38,9 @@ async function enableMocking() {
 enableMocking().then(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <App />
+      <ErrorBoundary FallbackComponent={RootErrorFallback}>
+        <App />
+      </ErrorBoundary>
     </StrictMode>
   )
 })
