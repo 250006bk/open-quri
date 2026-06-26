@@ -59,7 +59,13 @@ type MockPageProps = {
 // mock の挙動をテストごとに切り替えるための可変設定。
 // numPages: Document が onLoadSuccess で返すページ数。
 // loadError: 非 null なら onLoadSuccess の代わりに onLoadError(error) を呼ぶ。
-const mockPdfConfig = { numPages: 5, loadError: null as Error | null, pageLoadSuccessSpy: vi.fn() }
+const mockPdfConfig = {
+  numPages: 5,
+  loadError: null as Error | null,
+  pageLoadSuccessSpy: vi.fn(),
+  // Page に渡された props を記録する（renderAnnotationLayer の検証に使う）
+  pageProps: [] as Array<{ renderAnnotationLayer?: boolean; renderTextLayer?: boolean }>,
+}
 
 vi.mock('react-pdf', () => ({
   Document: ({ onLoadSuccess, onLoadError, children, ...props }: MockDocumentProps) => {
@@ -88,9 +94,12 @@ vi.mock('react-pdf', () => ({
         })
       }
     }, []) // eslint-disable-line react-hooks/exhaustive-deps
-    return (
-      <div data-testid="pdf-page" data-page={pageNumber} {...(props as Record<string, unknown>)} />
-    )
+    // Page に渡された props を記録（renderAnnotationLayer の検証に使う）
+    mockPdfConfig.pageProps.push({
+      renderAnnotationLayer: props.renderAnnotationLayer as boolean | undefined,
+      renderTextLayer: props.renderTextLayer as boolean | undefined,
+    })
+    return <div data-testid="pdf-page" data-page={pageNumber} />
   },
   pdfjs: { GlobalWorkerOptions: { workerSrc: '' } },
 }))
@@ -130,6 +139,7 @@ describe('PdfViewer', () => {
     mockPdfConfig.numPages = 5
     mockPdfConfig.loadError = null
     mockPdfConfig.pageLoadSuccessSpy.mockClear()
+    mockPdfConfig.pageProps = []
     // 毎テスト IntersectionObserver をリセット（beforeAll の assign が
     // restoreAllMocks / React StrictMode 多重マウントで上書きされる場合に備える）
     resetIO()
@@ -434,5 +444,36 @@ describe('PdfViewer', () => {
 
     // Page の onLoadSuccess が呼ばれ、アスペクト比が取得されている
     expect(mockPdfConfig.pageLoadSuccessSpy).toHaveBeenCalled()
+  })
+
+  // --- AnnotationLayer（PDF内のリンクアノテーションをクリック可能にするレイヤー） ---
+
+  it('フルモードでは AnnotationLayer が有効（renderAnnotationLayer が false でない）', async () => {
+    render(<PdfViewer {...defaultProps} mode="full" totalPages={5} />, { wrapper: Wrapper })
+
+    await waitFor(() => {
+      expect(screen.getAllByTestId('pdf-page')).toHaveLength(5)
+    })
+
+    // Page の mock が記録した renderAnnotationLayer の値を検証する。
+    // 全ページで renderAnnotationLayer が true（false でない）ことを確認。
+    expect(mockPdfConfig.pageProps.length).toBeGreaterThanOrEqual(5)
+    for (const props of mockPdfConfig.pageProps) {
+      expect(props.renderAnnotationLayer).toBe(true)
+    }
+  })
+
+  it('プレビューモードでは AnnotationLayer が無効（タップナビゲーションとの競合回避のため）', async () => {
+    render(<PdfViewer {...defaultProps} currentPage={1} totalPages={5} />, { wrapper: Wrapper })
+
+    await waitFor(() => {
+      expect(screen.getByTestId('pdf-page')).toBeInTheDocument()
+    })
+
+    // preview モードでは renderAnnotationLayer={false} が渡される
+    expect(mockPdfConfig.pageProps.length).toBeGreaterThanOrEqual(1)
+    for (const props of mockPdfConfig.pageProps) {
+      expect(props.renderAnnotationLayer).toBe(false)
+    }
   })
 })
