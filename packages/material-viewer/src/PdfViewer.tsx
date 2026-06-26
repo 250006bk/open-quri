@@ -383,7 +383,7 @@ export function PdfViewer(props: PdfViewerProps) {
                   <Page
                     pageNumber={pageNumber}
                     renderTextLayer
-                    renderAnnotationLayer={false}
+                    renderAnnotationLayer
                     width={pageWidth}
                   />
                 </div>
