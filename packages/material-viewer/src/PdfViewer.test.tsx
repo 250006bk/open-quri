@@ -59,10 +59,16 @@ type MockPageProps = {
 // mock の挙動をテストごとに切り替えるための可変設定。
 // numPages: Document が onLoadSuccess で返すページ数。
 // loadError: 非 null なら onLoadSuccess の代わりに onLoadError(error) を呼ぶ。
-const mockPdfConfig = { numPages: 5, loadError: null as Error | null, pageLoadSuccessSpy: vi.fn() }
+const mockPdfConfig = {
+  numPages: 5,
+  loadError: null as Error | null,
+  pageLoadSuccessSpy: vi.fn(),
+  lastOptions: undefined as Record<string, unknown> | undefined,
+}
 
 vi.mock('react-pdf', () => ({
-  Document: ({ onLoadSuccess, onLoadError, children, ...props }: MockDocumentProps) => {
+  Document: ({ onLoadSuccess, onLoadError, children, options, ...props }: MockDocumentProps) => {
+    mockPdfConfig.lastOptions = options as Record<string, unknown> | undefined
     React.useEffect(() => {
       if (mockPdfConfig.loadError) {
         onLoadError?.(mockPdfConfig.loadError)
@@ -130,6 +136,7 @@ describe('PdfViewer', () => {
     mockPdfConfig.numPages = 5
     mockPdfConfig.loadError = null
     mockPdfConfig.pageLoadSuccessSpy.mockClear()
+    mockPdfConfig.lastOptions = undefined
     // 毎テスト IntersectionObserver をリセット（beforeAll の assign が
     // restoreAllMocks / React StrictMode 多重マウントで上書きされる場合に備える）
     resetIO()
@@ -243,6 +250,23 @@ describe('PdfViewer', () => {
 
     expect(screen.queryByLabelText('前のページへ移動')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('次のページへ移動')).not.toBeInTheDocument()
+  })
+
+  // --- CMap / 標準フォント設定（日本語など CID-keyed フォントの文字化け防止） ---
+
+  it('Document に CMap と標準フォントの取得先を options で渡す', async () => {
+    render(<PdfViewer {...defaultProps} totalPages={5} />, { wrapper: Wrapper })
+
+    await waitFor(() => {
+      expect(screen.getByTestId('pdf-document')).toBeInTheDocument()
+    })
+
+    // 日本語 PDF は CID-keyed フォントのデコードに CMap が必須。
+    // CMap が無いと文字グリフが欠落して文字化けする。
+    expect(mockPdfConfig.lastOptions).toBeDefined()
+    expect(mockPdfConfig.lastOptions?.cMapUrl).toMatch(/\/cmaps\/$/)
+    expect(mockPdfConfig.lastOptions?.cMapPacked).toBe(true)
+    expect(mockPdfConfig.lastOptions?.standardFontDataUrl).toMatch(/\/standard_fonts\/$/)
   })
 
   // --- onLoadSuccess ---

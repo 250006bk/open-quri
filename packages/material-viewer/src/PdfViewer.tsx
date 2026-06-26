@@ -1,5 +1,6 @@
 import { useRef, useState, useEffect, useCallback } from 'react'
 import { Document, Page, pdfjs } from 'react-pdf'
+import type { DocumentProps } from 'react-pdf'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, FileX } from 'lucide-react'
 import 'react-pdf/dist/Page/AnnotationLayer.css'
@@ -8,6 +9,16 @@ import { stableCacheKey } from './stableCacheKey'
 import { PdfSkeleton } from './PdfSkeleton'
 
 pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`
+
+// 日本語など CID-keyed フォントを含む PDF は CMap が無いとグリフをデコードできず文字化けする。
+// worker と同じ unpkg CDN（同一バージョン）から CMap（packed）と標準フォントを読み込む。
+// react-pdf は options に新しい参照を渡すたびに Document を再読み込みするため、
+// モジュールレベルの安定した定数として一度だけ生成する。
+const PDF_OPTIONS: NonNullable<DocumentProps['options']> = {
+  cMapUrl: `//unpkg.com/pdfjs-dist@${pdfjs.version}/cmaps/`,
+  cMapPacked: true,
+  standardFontDataUrl: `//unpkg.com/pdfjs-dist@${pdfjs.version}/standard_fonts/`,
+}
 
 async function fetchPdf(url: string): Promise<Blob> {
   const res = await fetch(url)
@@ -272,6 +283,7 @@ export function PdfViewer(props: PdfViewerProps) {
           {!error && blobUrl && (
             <Document
               file={blobUrl}
+              options={PDF_OPTIONS}
               onLoadSuccess={handleLoadSuccess}
               onLoadError={handleLoadError}
               className={`transition-opacity duration-300 ease-out ${parsed ? 'opacity-100' : 'opacity-0'}`}
@@ -368,6 +380,7 @@ export function PdfViewer(props: PdfViewerProps) {
         {!error && blobUrl && (
           <Document
             file={blobUrl}
+            options={PDF_OPTIONS}
             onLoadSuccess={handleLoadSuccess}
             onLoadError={handleLoadError}
             className={`mx-auto transition-opacity duration-800 ease-out ${parsed ? 'opacity-100' : 'opacity-0'}`}
