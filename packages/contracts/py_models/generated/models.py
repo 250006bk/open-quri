@@ -871,7 +871,7 @@ class ChatMessage(BaseModel):
     sibling_index: Annotated[
         int | None,
         Field(
-            description="同じ parent を持つ兄弟バージョン内での 0 始まりの位置（created_at, id の昇順で安定）。\nバージョン切替 UI では `sibling_index + 1 / sibling_count`（例: 2 / 3）と表示する。\n",
+            description="同じ parent を持つ兄弟バージョン内での 0 始まりの位置（created_at, id の昇順で安定）。\nバージョン切替 UI では `sibling_index + 1 / sibling_count`（例: 2 / 3）と表示する。\nバージョン管理が未設定の既存スレッドでは null。\n",
             examples=[1],
             ge=0,
         ),
@@ -879,7 +879,7 @@ class ChatMessage(BaseModel):
     sibling_count: Annotated[
         int | None,
         Field(
-            description="同じ parent を持つ兄弟バージョンの総数。1 の場合は未編集で、バージョン切替 UI は表示しない。\nバージョン切替 UI の「‹ n / m ›」の m に対応する。\n",
+            description="同じ parent を持つ兄弟バージョンの総数。1 の場合は未編集で、バージョン切替 UI は表示しない。\nバージョン切替 UI の「‹ n / m ›」の m に対応する。\nバージョン管理が未設定の既存スレッドでは null。\n",
             examples=[2],
             ge=1,
         ),

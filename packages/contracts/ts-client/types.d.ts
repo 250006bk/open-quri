@@ -1268,15 +1268,17 @@ export interface components {
             /**
              * @description 同じ parent を持つ兄弟バージョン内での 0 始まりの位置（created_at, id の昇順で安定）。
              *     バージョン切替 UI では `sibling_index + 1 / sibling_count`（例: 2 / 3）と表示する。
+             *     バージョン管理が未設定の既存スレッドでは null。
              * @example 1
              */
-            sibling_index?: number;
+            sibling_index?: number | null;
             /**
              * @description 同じ parent を持つ兄弟バージョンの総数。1 の場合は未編集で、バージョン切替 UI は表示しない。
              *     バージョン切替 UI の「‹ n / m ›」の m に対応する。
+             *     バージョン管理が未設定の既存スレッドでは null。
              * @example 2
              */
-            sibling_count?: number;
+            sibling_count?: number | null;
         };
         /**
          * @description 講師への質問ステータス:
