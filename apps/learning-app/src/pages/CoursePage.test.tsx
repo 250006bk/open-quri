@@ -67,6 +67,19 @@ const mockMaterialsWithLink = [
   },
 ]
 
+const mockMaterialsWithSkippedLink = [
+  ...mockMaterialsWithLink,
+  {
+    id: 'mat-skipped-link',
+    title: 'YouTube 補助動画',
+    document_type: 'link',
+    file_type: null,
+    external_url: 'https://www.youtube.com/watch?v=example',
+    indexing_status: 'skipped',
+    revised_at: '2026-03-01T10:00:00+09:00',
+  },
+]
+
 // 非 HTTP(S) URI を持つ LinkDocument（API は external_url: null で返す）
 const mockMaterialsWithDisabledLink = [
   {
@@ -207,6 +220,28 @@ describe('CoursePage', () => {
 
     // ダイアログが開かないことを確認
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('indexing_status: skipped の LinkDocument は別タブ anchor を維持しつつ「チャット参照対象外」を表示する', async () => {
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
+      if (url === '/v1/courses/{course_slug}/materials')
+        return Promise.resolve(mockResponse(mockMaterialsWithSkippedLink))
+      if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+      return Promise.resolve(mockResponse(null))
+    })
+
+    renderCoursePage()
+
+    await waitFor(() => {
+      expect(screen.getByText('YouTube 補助動画')).toBeInTheDocument()
+    })
+
+    const linkAnchor = screen.getByRole('link', { name: /YouTube 補助動画/ })
+    expect(linkAnchor).toHaveAttribute('href', 'https://www.youtube.com/watch?v=example')
+    expect(linkAnchor).toHaveAttribute('target', '_blank')
+    expect(linkAnchor).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(screen.getByText('この資料に対する質問は現在サポートされていません')).toBeInTheDocument()
   })
 
   it('非 HTTP(S) LinkDocument (external_url: null) はクリック不可カードとして表示される', async () => {
