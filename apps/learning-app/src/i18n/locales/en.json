@@ -99,6 +99,7 @@
   "material_chat_empty": "Ask about this material",
   "material_chat_recent_heading": "Recent chats",
   "material_chat_placeholder": "Type your question…",
+  "material_chat_unsupported_notice": "Chat with this material is not currently supported.",
   "material_unavailable_content": "This content is not available",
   "material_preview_empty": "No preview",
   "material_preview_load_error": "Could not load the material",

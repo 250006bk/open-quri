@@ -99,6 +99,7 @@
   "material_chat_empty": "この教材について質問してみましょう",
   "material_chat_recent_heading": "最近のチャット",
   "material_chat_placeholder": "質問を入力…",
+  "material_chat_unsupported_notice": "この資料に対する質問は現在サポートされていません",
   "material_unavailable_content": "利用できないコンテンツです",
   "material_preview_empty": "プレビューなし",
   "material_preview_load_error": "教材を読み込めませんでした",
