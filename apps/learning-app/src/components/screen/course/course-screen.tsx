@@ -38,10 +38,10 @@ export type CourseMaterialItem = {
    */
   googleDriveFileId: string | null
   /**
-   * チャット参照対象かどうか。false の場合、受講生に
+   * インデックス処理が skipped かどうか。true の場合、受講生に
    * 「この資料に対する質問は現在サポートされていません」の補助テキストを表示する。
    */
-  isChatReferenceable: boolean
+  isIndexingSkipped: boolean
 }
 
 export type CourseLectureItem = LectureScheduleItem
@@ -193,7 +193,7 @@ export function CourseScreen({
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
               {materials.map((material) => {
-                const notice = !material.isChatReferenceable ? (
+                const notice = material.isIndexingSkipped ? (
                   <>
                     <Ban className="size-3 shrink-0" aria-hidden="true" />
                     <span>{t('material_chat_unsupported_notice')}</span>

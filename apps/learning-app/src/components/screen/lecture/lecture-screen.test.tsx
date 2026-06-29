@@ -10,16 +10,16 @@ const baseMaterial: MaterialItem = {
   description: 'PDF · 1ページ',
   externalUrl: null,
   googleDriveFileId: null,
-  isChatReferenceable: true,
+  isIndexingSkipped: false,
 }
 
 describe('LectureScreen', () => {
   describe('material notice (チャット参照対象外サブラベル)', () => {
-    it('isChatReferenceable=false の教材に「チャット参照対象外」のサブラベルを表示する', () => {
+    it('isIndexingSkipped=true の教材に「チャット参照対象外」のサブラベルを表示する', () => {
       render(
         <LectureScreen
           title="サンプル講義"
-          materials={[{ ...baseMaterial, isChatReferenceable: false }]}
+          materials={[{ ...baseMaterial, isIndexingSkipped: true }]}
         />
       )
       expect(
@@ -27,11 +27,11 @@ describe('LectureScreen', () => {
       ).toBeInTheDocument()
     })
 
-    it('isChatReferenceable=true の教材ではサブラベルを表示しない', () => {
+    it('isIndexingSkipped=false の教材ではサブラベルを表示しない', () => {
       render(
         <LectureScreen
           title="サンプル講義"
-          materials={[{ ...baseMaterial, isChatReferenceable: true }]}
+          materials={[{ ...baseMaterial, isIndexingSkipped: false }]}
         />
       )
       expect(

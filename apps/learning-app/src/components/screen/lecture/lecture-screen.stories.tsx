@@ -47,7 +47,7 @@ const mockMaterials: MaterialItem[] = [
     description: 'PDF · 42ページ',
     externalUrl: null,
     googleDriveFileId: null,
-    isChatReferenceable: true,
+    isIndexingSkipped: false,
   },
   {
     id: 'mat-2',
@@ -56,7 +56,7 @@ const mockMaterials: MaterialItem[] = [
     description: '外部リンク · 論文',
     externalUrl: 'https://arxiv.org/abs/1706.03762',
     googleDriveFileId: null,
-    isChatReferenceable: true,
+    isIndexingSkipped: false,
   },
   {
     id: 'mat-3',
@@ -65,7 +65,7 @@ const mockMaterials: MaterialItem[] = [
     description: 'Jupyter · 12セル',
     externalUrl: null,
     googleDriveFileId: null,
-    isChatReferenceable: true,
+    isIndexingSkipped: false,
   },
 ]
 
@@ -78,7 +78,7 @@ const mockMaterialsWithSkipped: MaterialItem[] = [
     description: '外部リンク',
     externalUrl: 'https://example.com/references',
     googleDriveFileId: null,
-    isChatReferenceable: false,
+    isIndexingSkipped: true,
   },
 ]
 
@@ -270,7 +270,7 @@ export const QuizNotAvailable: Story = {
 }
 
 /**
- * チャット参照対象外（isChatReferenceable=false）の教材が混在するケース。
+ * インデックス化対象外（isIndexingSkipped=true）の教材が混在するケース。
  * Notion 以外の外部 URL を教材として登録した場合、受講生にはカードの
  * document_type ラベルの下に「この資料に対する質問は現在サポートされていません」
  * というサブラベルが表示される。リンクは別タブで開ける。
