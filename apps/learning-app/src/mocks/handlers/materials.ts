@@ -195,7 +195,7 @@ function getMaterialsForLecture(courseSlug: string, lectureSlug: string, lecture
     google_drive_file_id: def.google_drive_file_id ?? null,
     content_url: def.document_type === 'file' ? getSampleFileUrl(def.title) : null,
     external_url: def.document_type === 'link' ? (def.external_url ?? null) : null,
-    indexing_status: 'completed' as const,
+    indexing_status: 'indexed' as const,
     revised_at: '2026-03-01T10:00:00+09:00',
     course_slug: courseSlug,
     course_title: courseTitle,
@@ -217,6 +217,7 @@ const courseMaterials: Record<
     file_type?: 'pdf' | 'ipynb' | 'txt' | null
     external_url?: string | null
     google_drive_file_id?: string | null
+    indexing_status?: 'pending' | 'processing' | 'indexed' | 'failed' | 'skipped'
   }>
 > = {
   'llm-2026s': [
@@ -226,6 +227,7 @@ const courseMaterials: Record<
       title: '参考文献リスト',
       document_type: 'link',
       external_url: 'https://example.com/references',
+      indexing_status: 'skipped',
     },
     {
       suffix: 'course-mat-3',
@@ -258,7 +260,7 @@ function getCourseMaterials(courseSlug: string) {
     google_drive_file_id: def.google_drive_file_id ?? null,
     content_url: def.document_type === 'file' ? getSampleFileUrl(def.title) : null,
     external_url: def.document_type === 'link' ? (def.external_url ?? null) : null,
-    indexing_status: 'completed' as const,
+    indexing_status: def.indexing_status ?? ('indexed' as const),
     revised_at: '2026-03-01T10:00:00+09:00',
     course_slug: courseSlug,
     course_title: courseTitle,
