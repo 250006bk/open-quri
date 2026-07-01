@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createElement, type ReactNode } from 'react'
@@ -48,6 +48,27 @@ function createWrapper() {
 describe('useRecommendedQuestions', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    // 推薦フラグ有効時の挙動を検証する（既定は無効なので明示的に有効化する）。
+    vi.stubEnv('VITE_RECOMMENDATIONS_ENABLED', 'true')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('推薦フラグが無効（既定）の場合、API を呼ばず questions は空になる', async () => {
+    vi.stubEnv('VITE_RECOMMENDATIONS_ENABLED', '')
+
+    const { result } = renderHook(() => useRecommendedQuestions({ courseSlug: 'intro-ml' }), {
+      wrapper: createWrapper(),
+    })
+
+    expect(result.current.questions).toEqual([])
+    expect(result.current.isLoading).toBe(false)
+
+    // 念のため非同期の発火機会を与えても呼ばれないことを確認する。
+    await Promise.resolve()
+    expect(mockApiGet).not.toHaveBeenCalled()
   })
 
   it('スコープ未指定の場合、クエリパラメータなしで API を呼ぶ', async () => {

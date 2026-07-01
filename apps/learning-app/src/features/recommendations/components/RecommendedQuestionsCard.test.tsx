@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -55,6 +55,12 @@ function renderCard(
 describe('RecommendedQuestionsCard', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    // カードは推薦フラグ有効時にのみ表示されるため、明示的に有効化する（既定は無効）。
+    vi.stubEnv('VITE_RECOMMENDATIONS_ENABLED', 'true')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
   })
 
   it('推薦トピックがある場合、トピック名をテンプレに当てはめた質問が表示される', async () => {

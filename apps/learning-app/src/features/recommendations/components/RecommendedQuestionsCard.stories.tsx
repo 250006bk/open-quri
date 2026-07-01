@@ -19,6 +19,9 @@ type RecommendedTopic = { slug: string; names: { locale: string; name: string }[
  */
 function withRecommendedTopics(topics: RecommendedTopic[]): Decorator {
   return (Story) => {
+    // 推薦フラグは既定で無効（本番では呼び出し停止中）。story ではカードの表示を
+    // ドキュメントするため有効化する。
+    import.meta.env.VITE_RECOMMENDATIONS_ENABLED = 'true'
     const client = createClient<paths>({
       baseUrl: 'http://localhost',
       fetch: async () =>
