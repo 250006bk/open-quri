@@ -741,6 +741,44 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       x-authz-gate: exists(course[member])
       x-authz-filter: thread[owner]
+  /v1/threads/{thread_id}/sequences/{sequence_id}/active:
+    put:
+      operationId: setActiveSequence
+      summary: 指定した sequence の枝を表示中のバージョンにする
+      description: |
+        path で指定した sequence が属する枝を、スレッドの表示中バージョンに切り替える。
+        切替先 sequence の ID は Sequence.sibling_ids から得る。冪等。
+        切替は永続化され、リロード後も同じ枝・同じページ位置が復元される。
+      tags:
+        - chat
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: スレッドID
+        - name: sequence_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: 表示中の枝として選択する sequence の ID（external_id）
+      responses:
+        '204':
+          description: 表示中のバージョンが正常に更新された
+        '404':
+          description: スレッドが存在しない、もしくは sequence がそのスレッドに属さない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: exists(course[member])
+      x-authz-filter: thread[owner]
   /v1/threads/{thread_id}/instructor-questions:
     post:
       operationId: createInstructorQuestion

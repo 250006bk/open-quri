@@ -130,6 +130,57 @@ ChatMessage:
       oneOf:
         - $ref: '#/MessageFeedbackType'
         - type: 'null'
+    sequence_id:
+      type: string
+      format: uuid
+      nullable: true
+      description: |
+        このメッセージが属する sequence（1往復＝user 1件 + assistant 1件）の ID（external_id）。
+        バージョン分岐の単位であり、同一 sequence の user / assistant メッセージは同じ値を持つ。
+        バージョン管理が未設定の既存スレッドでは null。
+      example: 770e8400-e29b-41d4-a716-446655440001
+    parent_sequence_id:
+      type: string
+      format: uuid
+      nullable: true
+      description: |
+        この sequence の親 sequence（直前のやりとり）の ID（external_id）。
+        ツリーのルート（最初のやりとり）では null。
+        同じ parent を持つ sequence 同士が、編集で生まれた兄弟バージョンの関係になる。
+      example: 770e8400-e29b-41d4-a716-446655440000
+    sibling_index:
+      type: integer
+      minimum: 0
+      nullable: true
+      description: |
+        同じ parent を持つ兄弟バージョン内での 0 始まりの位置（created_at, id の昇順で安定）。
+        バージョン切替 UI では `sibling_index + 1 / sibling_count`（例: 2 / 3）と表示する。
+        バージョン管理が未設定の既存スレッドでは null。
+      example: 1
+    sibling_count:
+      type: integer
+      minimum: 1
+      nullable: true
+      description: |
+        同じ parent を持つ兄弟バージョンの総数。1 の場合は未編集で、バージョン切替 UI は表示しない。
+        バージョン切替 UI の「‹ n / m ›」の m に対応する。
+        バージョン管理が未設定の既存スレッドでは null。
+      example: 2
+    sibling_ids:
+      type: array
+      items:
+        type: string
+        format: uuid
+      nullable: true
+      description: |
+        この sequence と同じ parent を持つ兄弟 sequence の ID（external_id）一覧。
+        sibling_index と同じ並び（created_at, id の昇順）で、要素数は sibling_count に一致する。
+        `sibling_ids[sibling_index]` はこの sequence 自身の id に一致する。
+        経路外（非表示）の兄弟も含む。
+        バージョン管理が未設定の既存スレッドでは null。
+      example:
+        - 770e8400-e29b-41d4-a716-446655440000
+        - 770e8400-e29b-41d4-a716-446655440001
 TraceStep:
   oneOf:
     - $ref: '#/ThoughtTraceStep'
@@ -390,7 +441,17 @@ ThreadDetail:
       type: array
       items:
         $ref: '#/ChatMessage'
-      description: スレッド内のメッセージ一覧（時系列順）
+      description: |
+        スレッド内のメッセージ一覧。アクティブパス（current_leaf → root）上の
+        sequence のみを時系列順で返す。経路外の兄弟バージョンの sequence は含まれない。
+    current_leaf_sequence_id:
+      type: string
+      format: uuid
+      nullable: true
+      description: |
+        現在表示中の枝の末端 sequence の ID（external_id）。アクティブパス（current_leaf → root）の起点。
+        バージョン分岐を持たない既存スレッドや未設定の場合は null。
+      example: 770e8400-e29b-41d4-a716-446655440005
     scope:
       $ref: context.yaml#/Scope
       nullable: true
@@ -418,6 +479,19 @@ ChatRequest:
       nullable: true
       description: 既存スレッドID（新規スレッドの場合はnull）
       example: 550e8400-e29b-41d4-a716-446655440000
+    parent_sequence_id:
+      type: string
+      format: uuid
+      nullable: true
+      description: |
+        新しく作る sequence をどの親 sequence の下にぶら下げるかを指定する（external_id）。
+        null（既定）はアクティブパス末端を親とする通常の新規送信。
+        値を指定すると、その親の下に新しい子 sequence を作成する。メッセージ編集は
+        「編集対象 sequence の親」を指定することで、編集対象と同じ親を持つ兄弟バージョンとして
+        表現する（元のやりとりは削除されず、バージョン分岐として保持される）。
+        新規スレッド作成時（thread_id が null）に指定した場合は 400 Bad Request。
+        指定 sequence が存在しない、もしくは thread_id のスレッドに属さない場合は 404 Not Found。
+      example: 770e8400-e29b-41d4-a716-446655440000
     request_token:
       type: string
       format: uuid
@@ -434,7 +508,10 @@ ChatRequest:
       type: array
       items:
         $ref: context.yaml#/ContextReference
-      description: このメッセージに添付するコンテキスト参照
+      description: |
+        このメッセージに添付するコンテキスト参照。クライアントが送る最終集合をそのまま採用する。
+        メッセージ編集（parent_sequence_id 指定）時も、引き継ぎたい参照はクライアントが明示的に
+        ここへ含めて送る（サーバは元 sequence の参照を自動でコピーしない）。
       default: []
     location:
       $ref: context.yaml#/Location
