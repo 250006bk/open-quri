@@ -1,10 +1,13 @@
 """Retriever 公開境界（build_retrieval_tool_factory）のテスト"""
 
+import json
+from collections.abc import AsyncIterator
 from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
-from pydantic_ai.models.test import TestModel
+from pydantic_ai.messages import ModelMessage, ToolReturnPart
+from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 
 from quri_chat_core.application.chat_engine_event import ToolCallStarted
 from quri_chat_core.domain.retrieval import RetrievedBlock
@@ -137,15 +140,48 @@ class TestEngineIntegration:
 
     @pytest.fixture
     def engine_with_retriever(self) -> tuple[PydanticAIChatEngine, _FakeRetriever]:
-        retriever = _FakeRetriever(blocks=[_make_block()])
+        block = _make_block()
+        retriever = _FakeRetriever(blocks=[block])
         factory = build_retrieval_tool_factory(
             retriever, tool_name="vector_search", description="Search course materials."
         )
+
+        async def stream_fn(
+            messages: list[ModelMessage], info: AgentInfo
+        ) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
+            returned_tools = [
+                part.tool_name
+                for message in messages
+                for part in getattr(message, "parts", [])
+                if isinstance(part, ToolReturnPart)
+            ]
+            if "vector_search" not in returned_tools:
+                yield {
+                    0: DeltaToolCall(
+                        name="vector_search",
+                        json_args=json.dumps({"query": "ニューラルネットワーク"}),
+                        tool_call_id="call_vector_search",
+                    )
+                }
+                return
+            if "record_answer_basis" not in returned_tools:
+                yield {
+                    0: DeltaToolCall(
+                        name="record_answer_basis",
+                        json_args=json.dumps(
+                            {
+                                "answer_type": "grounded",
+                                "used_block_ids": [str(block.block_id)],
+                            }
+                        ),
+                        tool_call_id="call_record_answer_basis",
+                    )
+                }
+                return
+            yield "教材に基づく回答です"
+
         engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
-        engine._model = TestModel(  # type: ignore[assignment]
-            call_tools=["vector_search"],
-            custom_output_text="教材に基づく回答です",
-        )
+        engine._model = FunctionModel(stream_function=stream_fn)  # type: ignore[assignment]
         engine._tool_factories = [factory]
         engine._usage_limits = DEFAULT_USAGE_LIMITS
         return engine, retriever

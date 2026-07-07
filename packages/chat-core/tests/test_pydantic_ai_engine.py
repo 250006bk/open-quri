@@ -1,13 +1,21 @@
 """PydanticAIChatEngine のテスト"""
 
+import json
 from collections.abc import AsyncIterator, Sequence
 from datetime import UTC, datetime
 from unittest.mock import MagicMock
 from uuid import UUID, uuid4
 
 import pytest
-from pydantic_ai.messages import ModelMessage, ModelRequest, ModelResponse, TextPart, UserPromptPart
-from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelRequest,
+    ModelResponse,
+    TextPart,
+    ToolReturnPart,
+    UserPromptPart,
+)
+from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 from pydantic_ai.models.test import TestModel
 
 from quri_chat_core.application.chat_engine_event import (
@@ -32,6 +40,8 @@ from quri_chat_core.infrastructure.pydantic_ai_engine import (
     _BASE_SYSTEM_PROMPT,
     PydanticAIChatEngine,
 )
+
+_ANSWER_BASIS_TOOL = "record_answer_basis"
 
 
 def _make_block(**kwargs: object) -> RetrievedBlock:
@@ -100,6 +110,78 @@ def _make_engine(
     engine._model = TestModel(
         call_tools=call_tools or [],
         custom_output_text=result_text,
+    )  # type: ignore[assignment]
+    engine._tool_factories = tool_factories
+    engine._usage_limits = DEFAULT_USAGE_LIMITS
+    return engine
+
+
+def _make_scripted_chat_model(
+    *,
+    search_tool_name: str,
+    answer_type: str,
+    used_block_ids: list[UUID],
+    result_text: str,
+) -> FunctionModel:
+    """検索、回答根拠申告、最終回答の順に返す FunctionModel を作る。"""
+
+    async def stream_fn(
+        messages: list[ModelMessage], info: AgentInfo
+    ) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
+        returned_tools = [
+            part.tool_name
+            for message in messages
+            for part in getattr(message, "parts", [])
+            if isinstance(part, ToolReturnPart)
+        ]
+        function_tool_names = {tool.name for tool in info.function_tools}
+
+        if search_tool_name in function_tool_names and search_tool_name not in returned_tools:
+            yield {
+                0: DeltaToolCall(
+                    name=search_tool_name,
+                    json_args=json.dumps({"query": "ニューラルネットワーク"}),
+                    tool_call_id=f"call_{search_tool_name}",
+                )
+            }
+            return
+
+        if _ANSWER_BASIS_TOOL in function_tool_names and _ANSWER_BASIS_TOOL not in returned_tools:
+            yield {
+                0: DeltaToolCall(
+                    name=_ANSWER_BASIS_TOOL,
+                    json_args=json.dumps(
+                        {
+                            "answer_type": answer_type,
+                            "used_block_ids": [str(block_id) for block_id in used_block_ids],
+                        }
+                    ),
+                    tool_call_id=f"call_{_ANSWER_BASIS_TOOL}",
+                )
+            }
+            return
+
+        yield result_text
+
+    return FunctionModel(stream_function=stream_fn)
+
+
+def _make_scripted_engine(
+    blocks: list[RetrievedBlock],
+    *,
+    used_block_ids: list[UUID],
+    answer_type: str = "grounded",
+    result_text: str = "教材に基づく回答です。",
+    search_tool_name: str = "keyword_search",
+) -> PydanticAIChatEngine:
+    """検索と回答根拠申告を行う scripted engine を作る。"""
+    tool_factories = _make_tool_factories(blocks, [search_tool_name])
+    engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+    engine._model = _make_scripted_chat_model(
+        search_tool_name=search_tool_name,
+        answer_type=answer_type,
+        used_block_ids=used_block_ids,
+        result_text=result_text,
     )  # type: ignore[assignment]
     engine._tool_factories = tool_factories
     engine._usage_limits = DEFAULT_USAGE_LIMITS
@@ -198,13 +280,11 @@ class TestStreamResponseWithToolFactories:
             call_tools=["keyword_search"],
         )
 
-        source_docs = [
-            e
-            async for e in engine.stream_response("NNとは？", (), resolved_scope=None)
-            if isinstance(e, SourceDocument)
-        ]
+        events = [e async for e in engine.stream_response("NNとは？", (), resolved_scope=None)]
 
-        assert len(source_docs) >= 1
+        tool_starts = [e for e in events if isinstance(e, ToolCallStarted)]
+        assert len(tool_starts) >= 1
+        assert tool_starts[0].tool_name == "keyword_search"
 
     async def test_ac1_vector_search_tool_is_called(self) -> None:
         """vector_search ツールが呼ばれることを確認"""
@@ -216,13 +296,11 @@ class TestStreamResponseWithToolFactories:
             call_tools=["vector_search"],
         )
 
-        source_docs = [
-            e
-            async for e in engine.stream_response("NNとは？", (), resolved_scope=None)
-            if isinstance(e, SourceDocument)
-        ]
+        events = [e async for e in engine.stream_response("NNとは？", (), resolved_scope=None)]
 
-        assert len(source_docs) >= 1
+        tool_starts = [e for e in events if isinstance(e, ToolCallStarted)]
+        assert len(tool_starts) >= 1
+        assert tool_starts[0].tool_name == "vector_search"
 
     async def test_ac2_scope_passed_to_tool_factories(self) -> None:
         """scope が tool factory に渡される"""
@@ -268,10 +346,9 @@ class TestStreamResponseWithToolFactories:
         """SourceDocument が TextDelta の後に yield される"""
         block_id = UUID("22222222-2222-2222-2222-222222222222")
         blocks = [_make_block(block_id=block_id)]
-        tool_factories = _make_tool_factories(blocks, ["keyword_search"])
-        engine = _make_engine(
-            tool_factories=tool_factories,
-            call_tools=["keyword_search"],
+        engine = _make_scripted_engine(
+            blocks,
+            used_block_ids=[block_id],
             result_text="回答テキスト",
         )
 
@@ -294,6 +371,131 @@ class TestStreamResponseWithToolFactories:
         )
         assert last_delta_idx < first_src_idx
 
+    async def test_only_declared_used_block_becomes_source_document(self) -> None:
+        """回答根拠として申告された block だけが SourceDocument になる"""
+        used_block_id = UUID("22222222-2222-2222-2222-222222222222")
+        unused_block_id = UUID("33333333-3333-3333-3333-333333333333")
+        blocks = [
+            _make_block(block_id=used_block_id, title="回答に使った教材"),
+            _make_block(block_id=unused_block_id, title="検索されたが使っていない教材"),
+        ]
+        engine = _make_scripted_engine(
+            blocks,
+            used_block_ids=[used_block_id],
+            result_text="教材に基づく回答です。",
+        )
+
+        events = [event async for event in engine.stream_response("質問", (), resolved_scope=None)]
+
+        source_docs = [event for event in events if isinstance(event, SourceDocument)]
+        assert len(source_docs) == 1
+        assert source_docs[0].title == "回答に使った教材"
+        text = "".join(event.content for event in events if isinstance(event, TextDelta))
+        assert "教材に基づく" in text
+
+    async def test_general_knowledge_answer_yields_no_source_documents(self) -> None:
+        """一般知識だけで回答した場合、教材の引用元を表示しない"""
+        block_id = UUID("22222222-2222-2222-2222-222222222222")
+        blocks = [_make_block(block_id=block_id)]
+        engine = _make_scripted_engine(
+            blocks,
+            answer_type="general_knowledge",
+            used_block_ids=[],
+            result_text="教材では確認できませんでした。一般知識として説明します。",
+        )
+
+        events = [
+            event async for event in engine.stream_response("教材外の質問", (), resolved_scope=None)
+        ]
+
+        assert [event for event in events if isinstance(event, SourceDocument)] == []
+        text = "".join(event.content for event in events if isinstance(event, TextDelta))
+        assert "教材では確認できませんでした" in text
+        assert "一般知識" in text
+
+    async def test_mixed_answer_cites_only_material_part(self) -> None:
+        """教材と一般知識を組み合わせた回答では、教材部分に使った block だけを引用する"""
+        material_block_id = UUID("22222222-2222-2222-2222-222222222222")
+        unrelated_block_id = UUID("33333333-3333-3333-3333-333333333333")
+        blocks = [
+            _make_block(block_id=material_block_id, title="教材で確認した内容"),
+            _make_block(block_id=unrelated_block_id, title="一般知識部分には使わない教材"),
+        ]
+        engine = _make_scripted_engine(
+            blocks,
+            answer_type="mixed",
+            used_block_ids=[material_block_id],
+            result_text="教材では前半だけ確認できます。一般知識として後半を補足します。",
+        )
+
+        events = [
+            event
+            async for event in engine.stream_response(
+                "部分的に教材外の質問", (), resolved_scope=None
+            )
+        ]
+
+        source_docs = [event for event in events if isinstance(event, SourceDocument)]
+        assert len(source_docs) == 1
+        assert source_docs[0].title == "教材で確認した内容"
+        text = "".join(event.content for event in events if isinstance(event, TextDelta))
+        assert "教材では" in text
+        assert "一般知識" in text
+
+    async def test_search_error_answer_yields_no_source_documents(self) -> None:
+        """教材検索に失敗した場合、一般知識で補完せず引用元も表示しない"""
+
+        from pydantic_ai import RunContext
+
+        async def _keyword_search(ctx: RunContext[AgentRunState], query: str) -> str:
+            return "（教材検索でエラーが発生しました）"
+
+        _keyword_search.__name__ = "keyword_search"
+
+        def factory(scope: ResolvedScope | None) -> RetrievalTool:
+            return _keyword_search
+
+        engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+        engine._model = _make_scripted_chat_model(
+            search_tool_name="keyword_search",
+            answer_type="search_error",
+            used_block_ids=[],
+            result_text="教材を参照できませんでした。時間をおいて再度お試しください。",
+        )  # type: ignore[assignment]
+        engine._tool_factories = [factory]
+        engine._usage_limits = DEFAULT_USAGE_LIMITS
+
+        events = [event async for event in engine.stream_response("質問", (), resolved_scope=None)]
+
+        assert [event for event in events if isinstance(event, SourceDocument)] == []
+        text = "".join(event.content for event in events if isinstance(event, TextDelta))
+        assert "教材を参照できませんでした" in text
+        assert "一般知識" not in text
+
+    async def test_answer_basis_tool_event_is_not_user_visible(self) -> None:
+        """回答根拠申告 tool は内部用なので UI 向け tool event に出さない"""
+        block_id = UUID("22222222-2222-2222-2222-222222222222")
+        blocks = [_make_block(block_id=block_id)]
+        tool_factories = _make_tool_factories(blocks, ["keyword_search"])
+        engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+        engine._model = _make_scripted_chat_model(
+            search_tool_name="keyword_search",
+            answer_type="grounded",
+            used_block_ids=[block_id],
+            result_text="回答です。",
+        )  # type: ignore[assignment]
+        engine._tool_factories = tool_factories
+        engine._usage_limits = DEFAULT_USAGE_LIMITS
+
+        events = [event async for event in engine.stream_response("質問", (), resolved_scope=None)]
+
+        visible_tool_names = [
+            event.tool_name
+            for event in events
+            if isinstance(event, (ToolCallStarted, ToolInputAvailable))
+        ]
+        assert _ANSWER_BASIS_TOOL not in visible_tool_names
+
     async def test_document_type_inferred_from_source_uri(self) -> None:
         """source_uri が HTTP(S) の block は document_type=link、それ以外は file になる（#683）"""
         link_block = _make_block(
@@ -304,10 +506,9 @@ class TestStreamResponseWithToolFactories:
             block_id=UUID("33333333-3333-3333-3333-333333333333"),
             source_uri="s3://bucket/materials/lecture-01.pdf",
         )
-        tool_factories = _make_tool_factories([link_block, file_block], ["keyword_search"])
-        engine = _make_engine(
-            tool_factories=tool_factories,
-            call_tools=["keyword_search"],
+        engine = _make_scripted_engine(
+            [link_block, file_block],
+            used_block_ids=[link_block.block_id, file_block.block_id],
         )
 
         source_docs = [
@@ -328,11 +529,7 @@ class TestStreamResponseWithToolFactories:
         """同一 block_id は SourceDocument で重複排除される"""
         block_id = UUID("22222222-2222-2222-2222-222222222222")
         blocks = [_make_block(block_id=block_id), _make_block(block_id=block_id)]
-        tool_factories = _make_tool_factories(blocks, ["keyword_search"])
-        engine = _make_engine(
-            tool_factories=tool_factories,
-            call_tools=["keyword_search"],
-        )
+        engine = _make_scripted_engine(blocks, used_block_ids=[block_id])
 
         source_docs = [
             e
@@ -354,15 +551,29 @@ class TestStreamResponseWithToolFactories:
 
         assert source_docs == []
 
-    async def test_invisible_material_excluded_from_source_documents(self) -> None:
-        """visible=False の教材は SourceDocument として yield されない"""
-        block_id = uuid4()
-        blocks = [_make_block(block_id=block_id, visible=False)]
+    async def test_no_source_documents_without_answer_basis_declaration(self) -> None:
+        """回答根拠申告がない場合は安全側として SourceDocument を yield しない"""
+        block_id = UUID("22222222-2222-2222-2222-222222222222")
+        blocks = [_make_block(block_id=block_id)]
         tool_factories = _make_tool_factories(blocks, ["keyword_search"])
         engine = _make_engine(
             tool_factories=tool_factories,
             call_tools=["keyword_search"],
         )
+
+        source_docs = [
+            e
+            async for e in engine.stream_response("質問", (), resolved_scope=None)
+            if isinstance(e, SourceDocument)
+        ]
+
+        assert source_docs == []
+
+    async def test_invisible_material_excluded_from_source_documents(self) -> None:
+        """visible=False の教材は SourceDocument として yield されない"""
+        block_id = uuid4()
+        blocks = [_make_block(block_id=block_id, visible=False)]
+        engine = _make_scripted_engine(blocks, used_block_ids=[block_id])
 
         source_docs = [
             e
@@ -379,11 +590,7 @@ class TestStreamResponseWithToolFactories:
             UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
         ]
         blocks = [_make_block(block_id=bid, visible=False) for bid in block_ids]
-        tool_factories = _make_tool_factories(blocks, ["keyword_search"])
-        engine = _make_engine(
-            tool_factories=tool_factories,
-            call_tools=["keyword_search"],
-        )
+        engine = _make_scripted_engine(blocks, used_block_ids=block_ids)
 
         source_docs = [
             e
@@ -401,11 +608,7 @@ class TestStreamResponseWithToolFactories:
             _make_block(block_id=visible_id, title="公開教材", visible=True),
             _make_block(block_id=invisible_id, title="非公開教材", visible=False),
         ]
-        tool_factories = _make_tool_factories(blocks, ["keyword_search"])
-        engine = _make_engine(
-            tool_factories=tool_factories,
-            call_tools=["keyword_search"],
-        )
+        engine = _make_scripted_engine(blocks, used_block_ids=[visible_id, invisible_id])
 
         source_docs = [
             e
