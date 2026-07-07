@@ -11,27 +11,53 @@ import { resolveLocalized, type Localized } from './users'
 // - llm-2026s: ja 主言語・英訳ありコース（lecture-05 のみ英訳なし＝講義単位フォールバック）
 // - dl-2026s: ja 主言語・英訳なしコース（en 設定でも ja 値＝コース単位フォールバック）
 // - ml-intro: en 主言語・日本語訳なしコース（ja 設定でも en 値＝逆方向フォールバック）
-const mockCourseList: Array<{ slug: string; titles: Localized; start_date: string | null }> = [
+// - machine-learning-101: 講師質問デモ用コース（instructor_question_enabled: true）
+const mockCourseList: Array<{
+  slug: string
+  titles: Localized
+  start_date: string | null
+  instructor_question_enabled: boolean
+  instructor_question_window_days?: number | null
+}> = [
   {
     slug: 'llm-2026s',
     titles: { ja: 'LLM講座 2026 Spring', en: 'LLM Course 2026 Spring' },
     start_date: '2026-04-01',
+    instructor_question_enabled: false,
   },
   {
     slug: 'dl-2026s',
     titles: { ja: '深層学習 応用講座 2026 Spring' },
     start_date: '2026-04-15',
+    instructor_question_enabled: false,
   },
   {
     slug: 'ml-intro',
     titles: { en: 'Intro to Machine Learning 2026' },
     start_date: null,
+    instructor_question_enabled: false,
+  },
+  {
+    // 講師質問フロー（Story 6）のデモ用コース。
+    // instructor_question_enabled: true / window_days: 7 で受付判定が機能する。
+    slug: 'machine-learning-101',
+    titles: { ja: '機械学習入門', en: 'Introduction to Machine Learning' },
+    start_date: '2026-06-01',
+    instructor_question_enabled: true,
+    instructor_question_window_days: 7,
   },
 ]
 
 const mockLectures: Record<
   string,
-  Array<{ slug: string; titles: Localized; scheduled_at: string | null }>
+  Array<{
+    slug: string
+    titles: Localized
+    scheduled_at: string | null
+    instructor_question_excluded?: boolean
+    instructor_question_opens_at?: string | null
+    instructor_question_closes_at?: string | null
+  }>
 > = {
   'llm-2026s': [
     {
@@ -77,6 +103,49 @@ const mockLectures: Record<
       slug: 'lecture-01',
       titles: { en: 'Lecture 1: What is Machine Learning?' },
       scheduled_at: null,
+    },
+  ],
+  // 講師質問フロー（Story 6）デモ用。各 slug で受付状態が異なる。
+  // - lecture-01: 受付中（scheduled_at 3日前、window 7日 → 今日は期間内）
+  // - lecture-guest: 除外（instructor_question_excluded: true）
+  // - lecture-closed: 受付終了（instructor_question_closes_at が過去）
+  // - lecture-future: 受付前（instructor_question_opens_at が未来）
+  'machine-learning-101': [
+    {
+      slug: 'lecture-01',
+      titles: { ja: '第1回 機械学習の基礎', en: 'Lecture 1: Foundations of Machine Learning' },
+      // 2026-06-21: 本日（2026-06-24）の 3 日前。window 7 日 → closes 2026-06-28 → 受付中
+      scheduled_at: '2026-06-21T10:00:00+09:00',
+      instructor_question_excluded: false,
+      instructor_question_opens_at: null,
+      instructor_question_closes_at: null,
+    },
+    {
+      slug: 'lecture-guest',
+      titles: { ja: '第2回 ゲスト講義（特別回）', en: 'Lecture 2: Guest Lecture (Special)' },
+      scheduled_at: '2026-06-14T10:00:00+09:00',
+      // ゲスト回など除外フラグが立っている講義。enabled であっても送信不可。
+      instructor_question_excluded: true,
+      instructor_question_opens_at: null,
+      instructor_question_closes_at: null,
+    },
+    {
+      slug: 'lecture-closed',
+      titles: { ja: '第3回 受付終了（過去回）', en: 'Lecture 3: Questions Closed' },
+      scheduled_at: '2020-01-01T10:00:00+09:00',
+      instructor_question_excluded: false,
+      instructor_question_opens_at: null,
+      // 明示的に過去日時を設定 → 受付終了（outside_window）
+      instructor_question_closes_at: '2020-01-01T00:00:00+09:00',
+    },
+    {
+      slug: 'lecture-future',
+      titles: { ja: '第4回 受付前（予定回）', en: 'Lecture 4: Not Yet Open' },
+      scheduled_at: '2026-07-15T10:00:00+09:00',
+      instructor_question_excluded: false,
+      // 講義開始日と同日に設定 → 未来なので開始前（outside_window）
+      instructor_question_opens_at: '2026-07-15T10:00:00+09:00',
+      instructor_question_closes_at: null,
     },
   ],
 }
@@ -378,6 +447,9 @@ export const materialsHandlers = [
       scheduled_at: lecture.scheduled_at,
       topics: [],
       is_quiz_available: lecture.scheduled_at != null,
+      instructor_question_excluded: lecture.instructor_question_excluded ?? false,
+      instructor_question_opens_at: lecture.instructor_question_opens_at ?? null,
+      instructor_question_closes_at: lecture.instructor_question_closes_at ?? null,
     })
   }),
 
@@ -407,6 +479,8 @@ export const materialsHandlers = [
         slug: course.slug,
         title: resolveLocalized(course.titles),
         start_date: course.start_date,
+        instructor_question_enabled: course.instructor_question_enabled,
+        instructor_question_window_days: course.instructor_question_window_days ?? null,
       })
     }
 

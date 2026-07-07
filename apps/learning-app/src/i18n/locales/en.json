@@ -130,6 +130,8 @@
   "chat_instructor_question_scope_prefix": "To: ",
   "chat_ask_instructor_scope_required": "Select a course or lecture to ask your instructor",
   "chat_ask_instructor_pending_reason": "Waiting for the instructor's reply. You can ask again after it arrives.",
+  "chat_ask_instructor_excluded_reason": "This session isn't accepting instructor questions.",
+  "chat_ask_instructor_window_closed_reason": "Instructor questions aren't being accepted right now.",
   "chat_ask_instructor_question_label": "Your question",
   "chat_ask_instructor_question_placeholder": "Write what you'd like to ask the instructor…",
   "chat_ask_instructor_cancel": "Cancel",

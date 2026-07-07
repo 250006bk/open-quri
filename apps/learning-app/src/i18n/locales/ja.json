@@ -130,6 +130,8 @@
   "chat_instructor_question_scope_prefix": "送信先: ",
   "chat_ask_instructor_scope_required": "コースまたは講義を選ぶと講師に質問できます",
   "chat_ask_instructor_pending_reason": "講師の回答待ちです。回答後にまた質問できます",
+  "chat_ask_instructor_excluded_reason": "この回は講師への質問を受け付けていません",
+  "chat_ask_instructor_window_closed_reason": "現在は講師への質問の受付期間外です",
   "chat_ask_instructor_question_label": "質問文",
   "chat_ask_instructor_question_placeholder": "講師に伝えたいことを入力…",
   "chat_ask_instructor_cancel": "キャンセル",
