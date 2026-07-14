@@ -22,6 +22,9 @@ describe('ChangelogPage', () => {
     expect(screen.queryByText('教材や問題を選んだ言語で読めるようにする')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'リリース済み' })).not.toBeInTheDocument()
     expect(
+      screen.getByText('AIチャットが教材にない内容も補足できるようになりました')
+    ).toBeInTheDocument()
+    expect(
       screen.getByText('演習ノートブックをGoogle Colabで開いて実行できるようになりました')
     ).toBeInTheDocument()
     expect(screen.getByText('教材閲覧ページを改善しました')).toBeInTheDocument()
@@ -59,6 +62,9 @@ describe('ChangelogPage', () => {
     expect(screen.getByText('Understanding measurement')).toBeInTheDocument()
     expect(screen.getAllByText('In progress')).toHaveLength(2)
     expect(screen.queryByRole('heading', { name: 'Released' })).not.toBeInTheDocument()
+    expect(
+      screen.getByText('AI chat can now add context for questions beyond course materials')
+    ).toBeInTheDocument()
     expect(
       screen.getByText('You can now open and run exercise notebooks in Google Colab')
     ).toBeInTheDocument()
