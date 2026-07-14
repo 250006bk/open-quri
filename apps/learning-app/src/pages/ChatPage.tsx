@@ -16,6 +16,7 @@ import {
   useChatStore,
   useMarkInstructorQuestionReadOnOpen,
   mapServerTraceSteps,
+  useInstructorQuestionAcceptance,
 } from '@/features/chat'
 import { MaterialPreview } from '@/features/course'
 import { RecommendedQuestionsCard } from '@/features/recommendations'
@@ -253,18 +254,34 @@ export default function ChatPage() {
   )
   const courseAllowsInstructorQuestion = scopeCourseDetail?.instructor_question_enabled === true
 
-  // 送信可否: スコープ有 かつ コースが許可と確認済み かつ オープンな講師への質問が無いとき
+  // 講義スコープ固有の受付可否（コーススコープは 'not_lecture_scope'、取得前は 'loading'）。
+  // 境界時刻跨ぎの自動再評価も hook 内で完結する。
+  const lectureAcceptanceStatus = useInstructorQuestionAcceptance({
+    courseSlug: activeScopeCourseSlug ?? null,
+    lectureSlug: activeScopeLectureSlug ?? null,
+    windowDays: scopeCourseDetail?.instructor_question_window_days ?? null,
+  })
+
+  // 送信可否: スコープ有 かつ コースが許可と確認済み かつ オープンな講師への質問が無い
+  // かつ 講義スコープ固有の受付チェックを通過しているとき
   const hasOpenInstructorQuestion = useMemo(
     () => instructorQuestions.some((q) => q.status === 'open'),
     [instructorQuestions]
   )
   const canAskInstructor =
-    effectiveScope !== null && courseAllowsInstructorQuestion && !hasOpenInstructorQuestion
+    effectiveScope !== null &&
+    courseAllowsInstructorQuestion &&
+    !hasOpenInstructorQuestion &&
+    (lectureAcceptanceStatus === 'not_lecture_scope' || lectureAcceptanceStatus === 'within_window')
   const instructorQuestionDisabledReason = !effectiveScope
     ? t('chat_ask_instructor_scope_required')
     : hasOpenInstructorQuestion
       ? t('chat_ask_instructor_pending_reason')
-      : undefined
+      : lectureAcceptanceStatus === 'excluded'
+        ? t('chat_ask_instructor_excluded_reason')
+        : lectureAcceptanceStatus === 'outside_window'
+          ? t('chat_ask_instructor_window_closed_reason')
+          : undefined
   // ボタン表示: スコープ未設定（scope 選択を促す無効ボタン）か、コース許可を確認できたときだけ。
   // スコープ有 ×（コース詳細の取得前 or 無効）では出さない。
   const showInstructorQuestion = effectiveScope === null || courseAllowsInstructorQuestion

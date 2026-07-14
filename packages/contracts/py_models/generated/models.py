@@ -745,6 +745,27 @@ class LectureDetail(BaseModel):
             examples=[True],
         ),
     ]
+    instructor_question_excluded: Annotated[
+        bool | None,
+        Field(
+            description="この講義回を講師への質問の対象から除外しているか（ゲスト回など）。\n受付可否はコースの instructor_question_enabled / 受付期間との合成で決まる。\n",
+            examples=[False],
+        ),
+    ] = None
+    instructor_question_opens_at: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="講師への質問の受付開始日時の明示設定。\nnull の場合は scheduled_at とコースの既定受付日数から導出する。\n",
+            examples=["2026-04-08T10:00:00+09:00"],
+        ),
+    ] = None
+    instructor_question_closes_at: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="講師への質問の受付終了日時の明示設定。\nnull の場合は scheduled_at とコースの既定受付日数から導出する。\n",
+            examples=["2026-04-15T10:00:00+09:00"],
+        ),
+    ] = None
 
 
 class ChatRequest(BaseModel):

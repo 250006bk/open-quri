@@ -649,6 +649,26 @@ export interface components {
              * @example true
              */
             is_quiz_available: boolean;
+            /**
+             * @description この講義回を講師への質問の対象から除外しているか（ゲスト回など）。
+             *     受付可否はコースの instructor_question_enabled / 受付期間との合成で決まる。
+             * @example false
+             */
+            instructor_question_excluded?: boolean;
+            /**
+             * Format: date-time
+             * @description 講師への質問の受付開始日時の明示設定。
+             *     null の場合は scheduled_at とコースの既定受付日数から導出する。
+             * @example 2026-04-08T10:00:00+09:00
+             */
+            instructor_question_opens_at?: string | null;
+            /**
+             * Format: date-time
+             * @description 講師への質問の受付終了日時の明示設定。
+             *     null の場合は scheduled_at とコースの既定受付日数から導出する。
+             * @example 2026-04-15T10:00:00+09:00
+             */
+            instructor_question_closes_at?: string | null;
         };
         MaterialDetail: {
             /**
