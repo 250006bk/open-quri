@@ -85,6 +85,8 @@ async def record_answer_basis(
             block_id = UUID(raw_id)
         except ValueError:
             continue
+        # 申告時点までに検索で得た block だけを採用する。
+        # モデルが検索前に申告した場合、後続検索の block が引用に混ざることを防ぐ。
         if block_id in available_ids:
             parsed_ids.add(block_id)
     ctx.deps.answer_type = answer_type
@@ -138,7 +140,7 @@ _BASE_SYSTEM_PROMPT = (
 
 def _build_source_documents(
     collected_blocks: list[RetrievedBlock],
-    used_block_ids: set[UUID] | None = None,
+    used_block_ids: set[UUID] | None,
 ) -> list[SourceDocument]:
     """回答に使用された visible な RetrievedBlock から SourceDocument リストを生成する。重複は除外。
 
@@ -152,7 +154,7 @@ def _build_source_documents(
     docs: list[SourceDocument] = []
     for block in collected_blocks:
         bid = block.block_id
-        if used_block_ids is not None and bid not in used_block_ids:
+        if bid not in used_block_ids:
             continue
         if not block.visible:
             continue
