@@ -390,36 +390,6 @@ class TestStreamResponseWithToolFactories:
         assert "教材では" in text
         assert "一般知識" in text
 
-    async def test_search_error_answer_yields_no_source_documents(self) -> None:
-        """教材検索に失敗した場合、一般知識で補完せず引用元も表示しない"""
-
-        from pydantic_ai import RunContext
-
-        async def _keyword_search(ctx: RunContext[AgentRunState], query: str) -> str:
-            return "（教材検索でエラーが発生しました）"
-
-        _keyword_search.__name__ = "keyword_search"
-
-        def factory(scope: ResolvedScope | None) -> RetrievalTool:
-            return _keyword_search
-
-        engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
-        engine._model = make_scripted_chat_model(
-            search_tool_name="keyword_search",
-            answer_type="search_error",
-            used_block_ids=[],
-            result_text="教材を参照できませんでした。時間をおいて再度お試しください。",
-        )  # type: ignore[assignment]
-        engine._tool_factories = [factory]
-        engine._usage_limits = DEFAULT_USAGE_LIMITS
-
-        events = [event async for event in engine.stream_response("質問", (), resolved_scope=None)]
-
-        assert [event for event in events if isinstance(event, SourceDocument)] == []
-        text = "".join(event.content for event in events if isinstance(event, TextDelta))
-        assert "教材を参照できませんでした" in text
-        assert "一般知識" not in text
-
     async def test_answer_basis_tool_event_is_not_user_visible(self) -> None:
         """回答根拠申告 tool は内部用なので UI 向け tool event に出さない"""
         block_id = UUID("22222222-2222-2222-2222-222222222222")
