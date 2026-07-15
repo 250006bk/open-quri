@@ -394,16 +394,11 @@ class TestStreamResponseWithToolFactories:
         """回答根拠申告 tool は内部用なので UI 向け tool event に出さない"""
         block_id = UUID("22222222-2222-2222-2222-222222222222")
         blocks = [_make_block(block_id=block_id)]
-        tool_factories = _make_tool_factories(blocks, ["keyword_search"])
-        engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
-        engine._model = make_scripted_chat_model(
-            search_tool_name="keyword_search",
-            answer_type="grounded",
+        engine = _make_scripted_engine(
+            blocks,
             used_block_ids=[block_id],
             result_text="回答です。",
-        )  # type: ignore[assignment]
-        engine._tool_factories = tool_factories
-        engine._usage_limits = DEFAULT_USAGE_LIMITS
+        )
 
         events = [event async for event in engine.stream_response("質問", (), resolved_scope=None)]
 
