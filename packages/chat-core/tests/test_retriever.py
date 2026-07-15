@@ -1,13 +1,9 @@
 """Retriever 公開境界（build_retrieval_tool_factory）のテスト"""
 
-import json
-from collections.abc import AsyncIterator
 from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
-from pydantic_ai.messages import ModelMessage, ToolReturnPart
-from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 
 from quri_chat_core.application.chat_engine_event import ToolCallStarted
 from quri_chat_core.domain.retrieval import RetrievedBlock
@@ -15,11 +11,9 @@ from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
 from quri_chat_core.domain.value_objects.source_document import SourceDocument
 from quri_chat_core.infrastructure.agent_factory import DEFAULT_USAGE_LIMITS
 from quri_chat_core.infrastructure.agent_run_state import AgentRunState
-from quri_chat_core.infrastructure.pydantic_ai_engine import (
-    _ANSWER_BASIS_TOOL_NAME,
-    PydanticAIChatEngine,
-)
+from quri_chat_core.infrastructure.pydantic_ai_engine import PydanticAIChatEngine
 from quri_chat_core.retriever import build_retrieval_tool_factory
+from tests.conftest import make_scripted_chat_model
 
 
 def _make_block(**kwargs: object) -> RetrievedBlock:
@@ -149,42 +143,13 @@ class TestEngineIntegration:
             retriever, tool_name="vector_search", description="Search course materials."
         )
 
-        async def stream_fn(
-            messages: list[ModelMessage], info: AgentInfo
-        ) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
-            returned_tools = [
-                part.tool_name
-                for message in messages
-                for part in getattr(message, "parts", [])
-                if isinstance(part, ToolReturnPart)
-            ]
-            if "vector_search" not in returned_tools:
-                yield {
-                    0: DeltaToolCall(
-                        name="vector_search",
-                        json_args=json.dumps({"query": "ニューラルネットワーク"}),
-                        tool_call_id="call_vector_search",
-                    )
-                }
-                return
-            if _ANSWER_BASIS_TOOL_NAME not in returned_tools:
-                yield {
-                    0: DeltaToolCall(
-                        name=_ANSWER_BASIS_TOOL_NAME,
-                        json_args=json.dumps(
-                            {
-                                "answer_type": "grounded",
-                                "used_block_ids": [str(block.block_id)],
-                            }
-                        ),
-                        tool_call_id=f"call_{_ANSWER_BASIS_TOOL_NAME}",
-                    )
-                }
-                return
-            yield "教材に基づく回答です"
-
         engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
-        engine._model = FunctionModel(stream_function=stream_fn)  # type: ignore[assignment]
+        engine._model = make_scripted_chat_model(
+            search_tool_name="vector_search",
+            answer_type="grounded",
+            used_block_ids=[block.block_id],
+            result_text="教材に基づく回答です",
+        )  # type: ignore[assignment]
         engine._tool_factories = [factory]
         engine._usage_limits = DEFAULT_USAGE_LIMITS
         return engine, retriever
