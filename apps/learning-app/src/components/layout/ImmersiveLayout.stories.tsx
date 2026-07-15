@@ -14,7 +14,15 @@ import {
   PromptInputActions,
   PromptInputSubmit,
 } from '@/components/ui/prompt-input'
-import { ChevronLeft, ChevronRight, Download, ArrowUp, Plus, History } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  ArrowUp,
+  Plus,
+  History,
+  PanelRightClose,
+} from 'lucide-react'
 
 const meta = {
   title: 'Layout/ImmersiveLayout',
@@ -46,7 +54,7 @@ function MockChatPanel({ onClose }: { onClose?: () => void }) {
             className="inline-flex rounded-full border border-border glass p-2 text-secondary-foreground hover:text-foreground transition-colors"
             aria-label="チャットを閉じる"
           >
-            <ChevronRight className="size-4" />
+            <PanelRightClose className="size-4" />
           </button>
         )}
       </ChatPanelHeader>

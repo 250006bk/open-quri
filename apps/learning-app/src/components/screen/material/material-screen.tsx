@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, type ReactNode } from 'react'
-import { ArrowUp, ChevronRight, Download, History, MessageCircle, Plus } from 'lucide-react'
+import { ArrowUp, Download, History, MessageCircle, PanelRightClose, Plus } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -183,7 +183,7 @@ export function MaterialChatPanel({
             className="inline-flex rounded-full border border-border glass p-2 text-secondary-foreground transition-colors hover:text-foreground tap-target"
             aria-label={t('material_chat_close')}
           >
-            <ChevronRight className="size-4" />
+            <PanelRightClose className="size-4" />
           </button>
         )}
       </ChatPanelHeader>

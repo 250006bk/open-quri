@@ -2,6 +2,30 @@ import { render, screen, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { MaterialChatPanel } from './material-screen'
 
+describe('MaterialChatPanel close button', () => {
+  it('閉じるボタンはパネルを畳むアイコン（PanelRightClose）で描画され、戻る/進むに見える裸のシェブロンは使わない', () => {
+    render(
+      <MaterialChatPanel messages={[]} inputValue="" onInputChange={() => {}} onClose={() => {}} />
+    )
+
+    const closeButton = screen.getByRole('button', { name: 'チャットを閉じる' })
+    // lucide-react は `lucide-<kebab-name>` のクラスを付与する
+    expect(closeButton.querySelector('.lucide-panel-right-close')).not.toBeNull()
+    expect(closeButton.querySelector('.lucide-chevron-right')).toBeNull()
+  })
+
+  it('閉じるボタンのクリックで onClose が呼ばれる', () => {
+    const onClose = vi.fn()
+    render(
+      <MaterialChatPanel messages={[]} inputValue="" onInputChange={() => {}} onClose={onClose} />
+    )
+
+    screen.getByRole('button', { name: 'チャットを閉じる' }).click()
+
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
 let ioCallback: IntersectionObserverCallback | null = null
 const mockObserve = vi.fn()
 const mockDisconnect = vi.fn()
