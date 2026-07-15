@@ -354,11 +354,15 @@ class PydanticAIChatEngine:
 
         result = await run_task
         final_text: str = result.output
+        answer_basis_declared = deps.used_block_ids is not None
+        answer_basis_block_count = len(deps.used_block_ids) if deps.used_block_ids is not None else 0
 
         logger.info(
-            "エージェント応答完了: chars=%d, streamed=%d",
+            "エージェント応答完了: chars=%d, streamed=%d, answer_basis_declared=%s, answer_basis_block_count=%d",
             len(final_text),
             emitted_text_length,
+            answer_basis_declared,
+            answer_basis_block_count,
         )
 
         # TextPartDelta が emit されなかった場合（TestModel等）のフォールバック
