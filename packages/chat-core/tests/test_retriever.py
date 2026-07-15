@@ -15,7 +15,10 @@ from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
 from quri_chat_core.domain.value_objects.source_document import SourceDocument
 from quri_chat_core.infrastructure.agent_factory import DEFAULT_USAGE_LIMITS
 from quri_chat_core.infrastructure.agent_run_state import AgentRunState
-from quri_chat_core.infrastructure.pydantic_ai_engine import PydanticAIChatEngine
+from quri_chat_core.infrastructure.pydantic_ai_engine import (
+    _ANSWER_BASIS_TOOL_NAME,
+    PydanticAIChatEngine,
+)
 from quri_chat_core.retriever import build_retrieval_tool_factory
 
 
@@ -164,17 +167,17 @@ class TestEngineIntegration:
                     )
                 }
                 return
-            if "record_answer_basis" not in returned_tools:
+            if _ANSWER_BASIS_TOOL_NAME not in returned_tools:
                 yield {
                     0: DeltaToolCall(
-                        name="record_answer_basis",
+                        name=_ANSWER_BASIS_TOOL_NAME,
                         json_args=json.dumps(
                             {
                                 "answer_type": "grounded",
                                 "used_block_ids": [str(block.block_id)],
                             }
                         ),
-                        tool_call_id="call_record_answer_basis",
+                        tool_call_id=f"call_{_ANSWER_BASIS_TOOL_NAME}",
                     )
                 }
                 return

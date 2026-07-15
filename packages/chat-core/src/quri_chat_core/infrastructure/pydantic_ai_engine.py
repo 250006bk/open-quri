@@ -65,7 +65,35 @@ _EXTENSION_TO_MEDIA_TYPE: dict[str, str] = {
 # UI に公開するツール名の allowlist。ここにないツールはイベントとして emit しない。
 # pydantic-ai 内部の output tool（final_result 等）は自動的に除外される。
 _USER_VISIBLE_TOOLS: frozenset[str] = frozenset({"keyword_search", "vector_search"})
-_ANSWER_BASIS_TOOL_NAME = "record_answer_basis"
+
+
+async def record_answer_basis(
+    ctx: RunContext[AgentRunState],
+    answer_type: AnswerType,
+    used_block_ids: list[str],
+) -> str:
+    """Record the basis of the final answer.
+
+    Args:
+        answer_type: Classification of the final answer.
+        used_block_ids: block_id values actually used as evidence in the final answer.
+    """
+    parsed_ids: set[UUID] = set()
+    available_ids = {block.block_id for block in ctx.deps.collected_blocks}
+    for raw_id in used_block_ids:
+        try:
+            block_id = UUID(raw_id)
+        except ValueError:
+            continue
+        if block_id in available_ids:
+            parsed_ids.add(block_id)
+    ctx.deps.answer_type = answer_type
+    ctx.deps.used_block_ids = parsed_ids
+    return "recorded"
+
+
+# 内部専用 tool。_USER_VISIBLE_TOOLS に含めないことで UI 向け tool event から除外する。
+_ANSWER_BASIS_TOOL_NAME = record_answer_basis.__name__
 
 
 def _media_type_from_source_uri(source_uri: str) -> str:
@@ -194,30 +222,6 @@ class PydanticAIChatEngine:
 
         tools = [factory(resolved_scope) for factory in self._tool_factories]
         deps = AgentRunState()
-
-        async def record_answer_basis(
-            ctx: RunContext[AgentRunState],
-            answer_type: AnswerType,
-            used_block_ids: list[str],
-        ) -> str:
-            """Record the basis of the final answer.
-
-            Args:
-                answer_type: Classification of the final answer.
-                used_block_ids: block_id values actually used as evidence in the final answer.
-            """
-            parsed_ids: set[UUID] = set()
-            available_ids = {block.block_id for block in ctx.deps.collected_blocks}
-            for raw_id in used_block_ids:
-                try:
-                    block_id = UUID(raw_id)
-                except ValueError:
-                    continue
-                if block_id in available_ids:
-                    parsed_ids.add(block_id)
-            ctx.deps.answer_type = answer_type
-            ctx.deps.used_block_ids = parsed_ids
-            return "recorded"
 
         agent: Agent[AgentRunState, str] = Agent(
             self._model,

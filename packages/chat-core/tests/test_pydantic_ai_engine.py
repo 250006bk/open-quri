@@ -38,10 +38,9 @@ from quri_chat_core.infrastructure.agent_run_state import (
 )
 from quri_chat_core.infrastructure.pydantic_ai_engine import (
     _BASE_SYSTEM_PROMPT,
+    _ANSWER_BASIS_TOOL_NAME,
     PydanticAIChatEngine,
 )
-
-_ANSWER_BASIS_TOOL = "record_answer_basis"
 
 
 def _make_block(**kwargs: object) -> RetrievedBlock:
@@ -146,17 +145,20 @@ def _make_scripted_chat_model(
             }
             return
 
-        if _ANSWER_BASIS_TOOL in function_tool_names and _ANSWER_BASIS_TOOL not in returned_tools:
+        if (
+            _ANSWER_BASIS_TOOL_NAME in function_tool_names
+            and _ANSWER_BASIS_TOOL_NAME not in returned_tools
+        ):
             yield {
                 0: DeltaToolCall(
-                    name=_ANSWER_BASIS_TOOL,
+                    name=_ANSWER_BASIS_TOOL_NAME,
                     json_args=json.dumps(
                         {
                             "answer_type": answer_type,
                             "used_block_ids": [str(block_id) for block_id in used_block_ids],
                         }
                     ),
-                    tool_call_id=f"call_{_ANSWER_BASIS_TOOL}",
+                    tool_call_id=f"call_{_ANSWER_BASIS_TOOL_NAME}",
                 )
             }
             return
@@ -494,7 +496,7 @@ class TestStreamResponseWithToolFactories:
             for event in events
             if isinstance(event, (ToolCallStarted, ToolInputAvailable))
         ]
-        assert _ANSWER_BASIS_TOOL not in visible_tool_names
+        assert _ANSWER_BASIS_TOOL_NAME not in visible_tool_names
 
     async def test_document_type_inferred_from_source_uri(self) -> None:
         """source_uri が HTTP(S) の block は document_type=link、それ以外は file になる（#683）"""
