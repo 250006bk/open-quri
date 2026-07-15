@@ -35,8 +35,8 @@ from quri_chat_core.infrastructure.agent_run_state import (
     RetrievalToolFactory,
 )
 from quri_chat_core.infrastructure.pydantic_ai_engine import (
-    _BASE_SYSTEM_PROMPT,
     _ANSWER_BASIS_TOOL_NAME,
+    _BASE_SYSTEM_PROMPT,
     PydanticAIChatEngine,
 )
 from tests.conftest import make_scripted_chat_model

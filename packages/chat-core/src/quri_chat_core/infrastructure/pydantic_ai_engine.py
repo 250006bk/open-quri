@@ -357,7 +357,9 @@ class PydanticAIChatEngine:
         result = await run_task
         final_text: str = result.output
         answer_basis_declared = deps.used_block_ids is not None
-        answer_basis_block_count = len(deps.used_block_ids) if deps.used_block_ids is not None else 0
+        answer_basis_block_count = (
+            len(deps.used_block_ids) if deps.used_block_ids is not None else 0
+        )
         answer_type = deps.answer_type or "undeclared"
 
         logger.info(
