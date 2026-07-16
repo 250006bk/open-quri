@@ -4,7 +4,6 @@ from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
-from pydantic_ai.models.test import TestModel
 
 from quri_chat_core.application.chat_engine_event import ToolCallStarted
 from quri_chat_core.domain.retrieval import RetrievedBlock
@@ -14,6 +13,7 @@ from quri_chat_core.infrastructure.agent_factory import DEFAULT_USAGE_LIMITS
 from quri_chat_core.infrastructure.agent_run_state import AgentRunState
 from quri_chat_core.infrastructure.pydantic_ai_engine import PydanticAIChatEngine
 from quri_chat_core.retriever import build_retrieval_tool_factory
+from tests.conftest import make_scripted_chat_model
 
 
 def _make_block(**kwargs: object) -> RetrievedBlock:
@@ -137,15 +137,19 @@ class TestEngineIntegration:
 
     @pytest.fixture
     def engine_with_retriever(self) -> tuple[PydanticAIChatEngine, _FakeRetriever]:
-        retriever = _FakeRetriever(blocks=[_make_block()])
+        block = _make_block()
+        retriever = _FakeRetriever(blocks=[block])
         factory = build_retrieval_tool_factory(
             retriever, tool_name="vector_search", description="Search course materials."
         )
+
         engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
-        engine._model = TestModel(  # type: ignore[assignment]
-            call_tools=["vector_search"],
-            custom_output_text="教材に基づく回答です",
-        )
+        engine._model = make_scripted_chat_model(
+            search_tool_name="vector_search",
+            answer_type="grounded",
+            used_block_ids=[block.block_id],
+            result_text="教材に基づく回答です",
+        )  # type: ignore[assignment]
         engine._tool_factories = [factory]
         engine._usage_limits = DEFAULT_USAGE_LIMITS
         return engine, retriever

@@ -37,6 +37,19 @@ export const roadmapItems: RoadmapItem[] = [
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: '2026-07-14',
+    type: 'improvement',
+    title: {
+      ja: 'AIチャットが教材にない内容も補足できるようになりました',
+      en: 'AI chat can now add context for questions beyond course materials',
+    },
+    description: {
+      ja: '教材に十分な根拠がない質問でも、その旨を示したうえで一般的な知識による補足を返せるようになりました。教材を根拠にした部分と補足を区別し、回答に使った教材だけを引用元として表示します。',
+      en: 'When course materials do not contain enough information, AI chat can now say so and add context based on general knowledge. It separates material-based answers from supplemental context and shows only the materials actually used as sources.',
+    },
+    categories: [{ ja: 'AIチャット', en: 'AI chat' }],
+  },
+  {
     date: '2026-06-18',
     type: 'feature',
     title: {

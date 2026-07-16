@@ -12,7 +12,8 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_USAGE_LIMITS = UsageLimits(
     request_limit=10,
-    tool_calls_limit=5,
+    # 検索 tool 最大5回 + 回答根拠申告 tool 1回を許可する。
+    tool_calls_limit=6,
 )
 
 
