@@ -38,7 +38,7 @@ describe('Materials API Handler', () => {
   })
 
   it('理解度チェック無効デモ用コースは quiz_enabled: false を返す', async () => {
-    const response = await fetch('/v1/courses/dl-2026s')
+    const response = await fetch('/v1/courses/ai-seminar-2026s')
     const data = await response.json()
 
     expect(response.status).toBe(200)

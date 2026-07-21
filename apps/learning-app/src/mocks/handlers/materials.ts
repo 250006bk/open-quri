@@ -9,10 +9,10 @@ import { resolveLocalized, type Localized } from './users'
 
 // Mock data for openapi-fetch (courses/lectures list endpoints)
 // - llm-2026s: ja 主言語・英訳ありコース（lecture-05 のみ英訳なし＝講義単位フォールバック）
-// - dl-2026s: ja 主言語・英訳なしコース（en 設定でも ja 値＝コース単位フォールバック）。
-//   理解度チェック無効デモ用コースを兼ねる（quiz_enabled: false）
+// - dl-2026s: ja 主言語・英訳なしコース（en 設定でも ja 値＝コース単位フォールバック）
 // - ml-intro: en 主言語・日本語訳なしコース（ja 設定でも en 値＝逆方向フォールバック）
 // - machine-learning-101: 講師質問デモ用コース（instructor_question_enabled: true）
+// - ai-seminar-2026s: 理解度チェック無効デモ用コース（quiz_enabled: false）
 const mockCourseList: Array<{
   slug: string
   titles: Localized
@@ -29,13 +29,11 @@ const mockCourseList: Array<{
     quiz_enabled: true,
   },
   {
-    // 理解度チェックを運用しないコースのデモ用。
-    // quiz_enabled: false で learning-app の quiz 関連 UI が一切表示されない。
     slug: 'dl-2026s',
     titles: { ja: '深層学習 応用講座 2026 Spring' },
     start_date: '2026-04-15',
     instructor_question_enabled: false,
-    quiz_enabled: false,
+    quiz_enabled: true,
   },
   {
     slug: 'ml-intro',
@@ -53,6 +51,15 @@ const mockCourseList: Array<{
     instructor_question_enabled: true,
     instructor_question_window_days: 7,
     quiz_enabled: true,
+  },
+  {
+    // 理解度チェックを運用しないコースのデモ用。
+    // quiz_enabled: false で learning-app の quiz 関連 UI が一切表示されない。
+    slug: 'ai-seminar-2026s',
+    titles: { ja: 'AI応用セミナー 2026 Spring', en: 'Applied AI Seminar 2026 Spring' },
+    start_date: '2026-05-01',
+    instructor_question_enabled: false,
+    quiz_enabled: false,
   },
 ]
 
@@ -111,6 +118,15 @@ const mockLectures: Record<
       slug: 'lecture-01',
       titles: { en: 'Lecture 1: What is Machine Learning?' },
       scheduled_at: null,
+    },
+  ],
+  // 理解度チェック無効デモ用。scheduled_at あり（is_quiz_available: true）でも
+  // コース単位の quiz_enabled: false が優先されて quiz UI が非表示になることを確認できる。
+  'ai-seminar-2026s': [
+    {
+      slug: 'lecture-01',
+      titles: { ja: '第1回 生成AIの活用事例', en: 'Lecture 1: Generative AI in Practice' },
+      scheduled_at: '2026-05-08T15:00:00+09:00',
     },
   ],
   // 講師質問フロー（Story 6）デモ用。各 slug で受付状態が異なる。
