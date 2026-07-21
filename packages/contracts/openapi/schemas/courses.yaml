@@ -4,6 +4,7 @@ CourseDetail:
     - slug
     - title
     - instructor_question_enabled
+    - quiz_enabled
   properties:
     slug:
       type: string
@@ -26,6 +27,14 @@ CourseDetail:
         無効（false）のコースでは受講生は新規の質問を送信できない。
         新規コースの既定は false（opt-in。運営が明示的に有効化するまで送信不可）。
       example: false
+    quiz_enabled:
+      type: boolean
+      description: |
+        このコースで理解度チェックを利用するか。
+        無効（false）のコースでは学習者に理解度チェックの UI を表示せず、受験もできない。
+        講義単位の is_quiz_available（published 問題数からの導出値）とは独立した設定値。
+        既定は true（利用する）。
+      example: true
     instructor_question_window_days:
       type: integer
       nullable: true

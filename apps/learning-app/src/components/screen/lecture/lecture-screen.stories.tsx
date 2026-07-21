@@ -270,6 +270,28 @@ export const QuizNotAvailable: Story = {
 }
 
 /**
+ * コース単位で理解度チェックを利用しない設定（コースの quiz_enabled = false）。
+ * 受験サマリや講義単位の利用可否に関わらず、理解度チェック関連 UI
+ * （未受験カード・準備中カード・受験済み詳細・受験履歴）が一切表示されない。
+ * 講義単位の is_quiz_available = false による「準備中」表示（QuizNotAvailable）とは別物。
+ *
+ * @summary コース単位で理解度チェック無効
+ */
+export const QuizDisabledCourse: Story = {
+  render: () => (
+    <InteractiveLectureScreen
+      title="第8回: 理解度チェックを運用しないコースの講義"
+      materials={mockMaterials.slice(0, 2)}
+      quizSummary={mockQuizSummary}
+      isQuizAvailable={true}
+      isQuizEnabled={false}
+      chats={mockChats}
+      promptSuggestions={mockPromptSuggestions}
+    />
+  ),
+}
+
+/**
  * インデックス化対象外（isIndexingSkipped=true）の教材が混在するケース。
  * Notion 以外の外部 URL を教材として登録した場合、受講生にはカードの
  * document_type ラベルの下に「この資料に対する質問は現在サポートされていません」

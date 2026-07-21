@@ -39,4 +39,82 @@ describe('LectureScreen', () => {
       ).not.toBeInTheDocument()
     })
   })
+
+  describe('コース単位の理解度チェック非表示 (isQuizEnabled)', () => {
+    const attemptedSummary = {
+      bestScore: 8,
+      bestTotal: 10,
+      attemptCount: 2,
+      topics: [],
+    }
+
+    it('isQuizEnabled=false のとき未受験カードを表示しない', () => {
+      render(
+        <LectureScreen
+          title="サンプル講義"
+          materials={[baseMaterial]}
+          quizSummary={null}
+          isQuizAvailable={true}
+          isQuizEnabled={false}
+        />
+      )
+      expect(screen.queryByText('チェックを受ける')).not.toBeInTheDocument()
+      expect(screen.queryByText('この講義の理解度をチェックしましょう')).not.toBeInTheDocument()
+    })
+
+    it('isQuizEnabled=false のとき isQuizAvailable=false でも「準備中」カードを表示しない', () => {
+      render(
+        <LectureScreen
+          title="サンプル講義"
+          materials={[baseMaterial]}
+          quizSummary={null}
+          isQuizAvailable={false}
+          isQuizEnabled={false}
+        />
+      )
+      expect(screen.queryByText('準備中')).not.toBeInTheDocument()
+      expect(screen.queryByText('理解度チェック')).not.toBeInTheDocument()
+    })
+
+    it('isQuizEnabled=false のとき受験済み詳細カードと受験履歴を表示しない', () => {
+      render(
+        <LectureScreen
+          title="サンプル講義"
+          materials={[baseMaterial]}
+          quizSummary={attemptedSummary}
+          quizSessions={[
+            {
+              sessionId: 's-1',
+              score: 8,
+              totalQuestions: 10,
+              createdAt: '2026-07-01T10:00:00+09:00',
+            },
+          ]}
+          isQuizAvailable={true}
+          isQuizEnabled={false}
+        />
+      )
+      expect(screen.queryByText('80%')).not.toBeInTheDocument()
+      expect(screen.queryByText('理解度チェック')).not.toBeInTheDocument()
+      expect(screen.queryByText('受験履歴')).not.toBeInTheDocument()
+    })
+
+    it('isQuizEnabled=true のときは従来どおり未受験カードを表示する', () => {
+      render(
+        <LectureScreen
+          title="サンプル講義"
+          materials={[baseMaterial]}
+          quizSummary={null}
+          isQuizAvailable={true}
+          isQuizEnabled={true}
+        />
+      )
+      expect(screen.getByText('チェックを受ける')).toBeInTheDocument()
+    })
+
+    it('isQuizEnabled 未指定のときは従来どおり未受験カードを表示する', () => {
+      render(<LectureScreen title="サンプル講義" materials={[baseMaterial]} quizSummary={null} />)
+      expect(screen.getByText('チェックを受ける')).toBeInTheDocument()
+    })
+  })
 })

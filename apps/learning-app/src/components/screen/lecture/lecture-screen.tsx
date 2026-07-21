@@ -78,6 +78,12 @@ export type LectureScreenProps = {
   quizSessions?: QuizSessionItem[]
   /** 理解度チェックが利用可能か（APIの is_quiz_available フラグ） */
   isQuizAvailable?: boolean
+  /**
+   * コース単位で理解度チェックを利用するか（コースの quiz_enabled フラグ）。
+   * false のとき理解度チェック関連 UI（未受験カード・準備中カード・受験済み詳細・受験履歴）を
+   * 一切表示しない。講義単位の isQuizAvailable による「準備中」表示とは独立した設定値。
+   */
+  isQuizEnabled?: boolean
   /** プロンプト入力のプレースホルダ */
   placeholder?: string
   /** 入力欄の上に表示するプロンプトサジェスト */
@@ -128,6 +134,7 @@ export function LectureScreen({
   quizSummary,
   quizSessions = [],
   isQuizAvailable,
+  isQuizEnabled,
   placeholder = t('lecture_prompt_placeholder'),
   promptSuggestions = [],
   attachedContexts = [],
@@ -152,8 +159,12 @@ export function LectureScreen({
     quizSummary != null && quizSummary.bestTotal > 0
       ? Math.round((quizSummary.bestScore / quizSummary.bestTotal) * 100)
       : null
+  // コース単位で理解度チェックが無効なら quiz 関連 UI を一切表示しない
+  const hideQuiz = isQuizEnabled === false
   const showQuizUnavailableCard =
-    (quizSummary == null || quizSummary.attemptCount === 0) && isQuizAvailable === false
+    !hideQuiz &&
+    (quizSummary == null || quizSummary.attemptCount === 0) &&
+    isQuizAvailable === false
   const showContentCardGrid = materials.length > 0 || showQuizUnavailableCard
   return (
     <div className="relative flex h-full flex-col items-center overflow-y-auto px-6">
@@ -267,25 +278,27 @@ export function LectureScreen({
         )}
 
         {/* 理解度チェック（未受験 + 利用可能の場合） */}
-        {(quizSummary == null || quizSummary.attemptCount === 0) && isQuizAvailable !== false && (
-          <div className="rounded-xl border border-border bg-card/80 backdrop-blur-sm p-4 space-y-3">
-            <p className="text-base font-semibold">{t('lecture_quiz_unattempted_title')}</p>
-            <div className="space-y-1">
-              <p className="text-sm text-secondary-foreground">
-                {t('lecture_quiz_unattempted_description_1')}
-              </p>
-              <p className="text-sm text-secondary-foreground">
-                {t('lecture_quiz_unattempted_description_2')}
-              </p>
+        {!hideQuiz &&
+          (quizSummary == null || quizSummary.attemptCount === 0) &&
+          isQuizAvailable !== false && (
+            <div className="rounded-xl border border-border bg-card/80 backdrop-blur-sm p-4 space-y-3">
+              <p className="text-base font-semibold">{t('lecture_quiz_unattempted_title')}</p>
+              <div className="space-y-1">
+                <p className="text-sm text-secondary-foreground">
+                  {t('lecture_quiz_unattempted_description_1')}
+                </p>
+                <p className="text-sm text-secondary-foreground">
+                  {t('lecture_quiz_unattempted_description_2')}
+                </p>
+              </div>
+              <Button size="sm" onClick={onQuizClick}>
+                {t('lecture_quiz_take_button')}
+              </Button>
             </div>
-            <Button size="sm" onClick={onQuizClick}>
-              {t('lecture_quiz_take_button')}
-            </Button>
-          </div>
-        )}
+          )}
 
         {/* 理解度チェック詳細（受験済みの場合のみ表示） */}
-        {quizSummary != null && quizSummary.attemptCount > 0 && (
+        {!hideQuiz && quizSummary != null && quizSummary.attemptCount > 0 && (
           <>
             <div className="rounded-xl border border-border bg-card/80 backdrop-blur-sm p-4 space-y-3">
               <div className="flex items-center justify-between">

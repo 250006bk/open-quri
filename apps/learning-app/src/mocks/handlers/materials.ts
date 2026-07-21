@@ -12,30 +12,37 @@ import { resolveLocalized, type Localized } from './users'
 // - dl-2026s: ja 主言語・英訳なしコース（en 設定でも ja 値＝コース単位フォールバック）
 // - ml-intro: en 主言語・日本語訳なしコース（ja 設定でも en 値＝逆方向フォールバック）
 // - machine-learning-101: 講師質問デモ用コース（instructor_question_enabled: true）
+// - dl-2026s: 理解度チェック無効デモ用コース（quiz_enabled: false）
 const mockCourseList: Array<{
   slug: string
   titles: Localized
   start_date: string | null
   instructor_question_enabled: boolean
   instructor_question_window_days?: number | null
+  quiz_enabled: boolean
 }> = [
   {
     slug: 'llm-2026s',
     titles: { ja: 'LLM講座 2026 Spring', en: 'LLM Course 2026 Spring' },
     start_date: '2026-04-01',
     instructor_question_enabled: false,
+    quiz_enabled: true,
   },
   {
+    // 理解度チェックを運用しないコースのデモ用。
+    // quiz_enabled: false で learning-app の quiz 関連 UI が一切表示されない。
     slug: 'dl-2026s',
     titles: { ja: '深層学習 応用講座 2026 Spring' },
     start_date: '2026-04-15',
     instructor_question_enabled: false,
+    quiz_enabled: false,
   },
   {
     slug: 'ml-intro',
     titles: { en: 'Intro to Machine Learning 2026' },
     start_date: null,
     instructor_question_enabled: false,
+    quiz_enabled: true,
   },
   {
     // 講師質問フロー（Story 6）のデモ用コース。
@@ -45,6 +52,7 @@ const mockCourseList: Array<{
     start_date: '2026-06-01',
     instructor_question_enabled: true,
     instructor_question_window_days: 7,
+    quiz_enabled: true,
   },
 ]
 
@@ -480,6 +488,7 @@ export const materialsHandlers = [
         title: resolveLocalized(course.titles),
         start_date: course.start_date,
         instructor_question_enabled: course.instructor_question_enabled,
+        quiz_enabled: course.quiz_enabled,
         instructor_question_window_days: course.instructor_question_window_days ?? null,
       })
     }

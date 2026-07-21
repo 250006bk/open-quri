@@ -38,6 +38,9 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
 
   const { questions: recommendedQuestions } = useRecommendedQuestions({ courseSlug, lectureSlug })
 
+  const { data: course } = $api.useSuspenseQuery('get', '/v1/courses/{course_slug}', {
+    params: { path: { course_slug: courseSlug } },
+  })
   const { data: lecture } = $api.useSuspenseQuery(
     'get',
     '/v1/courses/{course_slug}/lectures/{lecture_slug}',
@@ -259,6 +262,7 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
       quizSummary={quizSummary}
       quizSessions={quizSessions}
       isQuizAvailable={isQuizAvailable}
+      isQuizEnabled={course.quiz_enabled}
       chats={chats}
       attachedContexts={attachedContexts}
       availableContexts={availableContexts}

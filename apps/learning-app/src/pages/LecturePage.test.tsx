@@ -75,6 +75,14 @@ function mockResponse(data: unknown, status = 200) {
   }
 }
 
+const mockCourse = {
+  slug: 'llm-2026s',
+  title: 'LLM講座 2026 Spring',
+  start_date: '2026-04-01',
+  instructor_question_enabled: false,
+  quiz_enabled: true,
+  instructor_question_window_days: null,
+}
 const mockLecture = {
   slug: 'lecture-01',
   title: '第1回 大規模言語モデルの基礎',
@@ -198,6 +206,7 @@ describe('LecturePage', () => {
     vi.clearAllMocks()
     mockTrackEvent.mockReset()
     mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
       if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}')
         return Promise.resolve(mockResponse(mockLecture))
       if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials')
@@ -260,6 +269,7 @@ describe('LecturePage', () => {
       },
     ]
     mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
       if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}')
         return Promise.resolve(mockResponse(mockLecture))
       if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials')
@@ -318,6 +328,7 @@ describe('LecturePage', () => {
 
   it('is_quiz_available が true かつ未受験のとき「チェックを受ける」ボタンが表示されクリックで quiz に遷移', async () => {
     mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
       if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}')
         return Promise.resolve(mockResponse({ ...mockLecture, is_quiz_available: true }))
       if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials')
@@ -359,6 +370,7 @@ describe('LecturePage', () => {
 
   it('既受験時は「チェックを受ける」ボタンが表示されない', async () => {
     mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
       if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}')
         return Promise.resolve(mockResponse({ ...mockLecture, is_quiz_available: true }))
       if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials')
@@ -396,6 +408,7 @@ describe('LecturePage', () => {
 
   it('quiz/summary 取得失敗時でも「チェックを受ける」ボタンと任意性の説明文が表示される', async () => {
     mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
       if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}')
         return Promise.resolve(mockResponse({ ...mockLecture, is_quiz_available: true }))
       if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials')
@@ -427,6 +440,7 @@ describe('LecturePage', () => {
 
   it('is_quiz_available が false のとき「準備中」が表示されクイズカードはクリック不可', async () => {
     mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
       if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}')
         return Promise.resolve(mockResponse({ ...mockLecture, is_quiz_available: false }))
       if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials')
@@ -446,6 +460,100 @@ describe('LecturePage', () => {
     fireEvent.click(screen.getByText('理解度チェック'))
 
     expect(screen.queryByTestId('quiz-page')).not.toBeInTheDocument()
+  })
+
+  describe('コース単位の理解度チェック無効 (quiz_enabled: false)', () => {
+    const mockQuizDisabledCourse = { ...mockCourse, quiz_enabled: false }
+
+    it('未受験でも「チェックを受ける」カードを表示しない', async () => {
+      mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/courses/{course_slug}')
+          return Promise.resolve(mockResponse(mockQuizDisabledCourse))
+        if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}')
+          return Promise.resolve(mockResponse({ ...mockLecture, is_quiz_available: true }))
+        if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials')
+          return Promise.resolve(mockResponse(mockMaterials))
+        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/summary')
+          return Promise.resolve(
+            mockResponse({
+              best_score: null,
+              best_total_questions: null,
+              latest_score: null,
+              latest_total_questions: null,
+              attempt_count: 0,
+              topic_scores: [],
+            })
+          )
+        return Promise.resolve(mockResponse(null))
+      })
+
+      renderLecturePage()
+
+      await waitFor(() => {
+        expect(screen.getByText('第1回 大規模言語モデルの基礎')).toBeInTheDocument()
+      })
+
+      expect(screen.queryByText('チェックを受ける')).not.toBeInTheDocument()
+      expect(screen.queryByText('この講義の理解度をチェックしましょう')).not.toBeInTheDocument()
+    })
+
+    it('is_quiz_available が false でも「準備中」カードを表示しない', async () => {
+      mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/courses/{course_slug}')
+          return Promise.resolve(mockResponse(mockQuizDisabledCourse))
+        if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}')
+          return Promise.resolve(mockResponse({ ...mockLecture, is_quiz_available: false }))
+        if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials')
+          return Promise.resolve(mockResponse(mockMaterials))
+        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        return Promise.resolve(mockResponse(null))
+      })
+
+      renderLecturePage()
+
+      await waitFor(() => {
+        expect(screen.getByText('第1回 大規模言語モデルの基礎')).toBeInTheDocument()
+      })
+
+      expect(screen.queryByText('準備中')).not.toBeInTheDocument()
+      expect(screen.queryByText('理解度チェック')).not.toBeInTheDocument()
+    })
+
+    it('受験済みでも理解度チェック詳細カードを表示しない', async () => {
+      mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/courses/{course_slug}')
+          return Promise.resolve(mockResponse(mockQuizDisabledCourse))
+        if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}')
+          return Promise.resolve(mockResponse({ ...mockLecture, is_quiz_available: true }))
+        if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials')
+          return Promise.resolve(mockResponse(mockMaterials))
+        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/summary')
+          return Promise.resolve(
+            mockResponse({
+              best_score: 8,
+              best_total_questions: 10,
+              latest_score: 6,
+              latest_total_questions: 10,
+              attempt_count: 2,
+              topic_scores: [],
+            })
+          )
+        if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/my-sessions')
+          return Promise.resolve(mockResponse([]))
+        return Promise.resolve(mockResponse(null))
+      })
+
+      renderLecturePage()
+
+      await waitFor(() => {
+        expect(screen.getByText('第1回 大規模言語モデルの基礎')).toBeInTheDocument()
+      })
+
+      expect(screen.queryByText('80%')).not.toBeInTheDocument()
+      expect(screen.queryByText('理解度チェック')).not.toBeInTheDocument()
+    })
   })
 
   it('LinkDocument クリックで PreviewDialog を開かず外部 URL へのリンクが存在する', async () => {
@@ -477,6 +585,7 @@ describe('LecturePage', () => {
 
   it('非 HTTP(S) LinkDocument (external_url: null) はクリック不可カードとして表示される', async () => {
     mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
       if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}')
         return Promise.resolve(mockResponse(mockLecture))
       if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials')
@@ -506,6 +615,7 @@ describe('LecturePage', () => {
 
   it('indexing_status: skipped の LinkDocument は別タブ anchor を維持しつつ「チャット参照対象外」を表示する', async () => {
     mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
       if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}')
         return Promise.resolve(mockResponse(mockLecture))
       if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials')
@@ -568,6 +678,7 @@ describe('LecturePage', () => {
 
     const mockNotebook = () => {
       mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
         if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}')
           return Promise.resolve(mockResponse(mockLecture))
         if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials')

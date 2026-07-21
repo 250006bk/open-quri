@@ -23,6 +23,15 @@ vi.mock('@/lib/analytics', () => ({
   trackEvent: (...args: unknown[]) => mockTrackEvent(...args),
 }))
 
+const mockCourse = {
+  slug: 'llm-2026s',
+  title: 'LLM講座 2026 Spring',
+  start_date: '2026-04-01',
+  instructor_question_enabled: false,
+  quiz_enabled: true,
+  instructor_question_window_days: null,
+}
+
 const mockLecture = {
   title: '第2回 Transformer アーキテクチャ',
   is_quiz_available: true,
@@ -58,12 +67,16 @@ function mockResponse(data: unknown, status = 200) {
 }
 
 function setupMocks(options?: {
+  courseResponse?: unknown
+  courseStatus?: number
   lectureResponse?: unknown
   lectureStatus?: number
   questionsResponse?: unknown
   questionsStatus?: number
 }) {
   const {
+    courseResponse = mockCourse,
+    courseStatus = 200,
     lectureResponse = mockLecture,
     lectureStatus = 200,
     questionsResponse = mockQuestions,
@@ -71,6 +84,9 @@ function setupMocks(options?: {
   } = options ?? {}
 
   mockApiGet.mockImplementation((url: string) => {
+    if (url === '/v1/courses/{course_slug}') {
+      return Promise.resolve(mockResponse(courseResponse, courseStatus))
+    }
     if (url.includes('/quiz/questions')) {
       return Promise.resolve(mockResponse(questionsResponse, questionsStatus))
     }
@@ -147,6 +163,17 @@ describe('QuizPage', () => {
       await waitFor(() => {
         expect(screen.getByText('前の問題には戻れません')).toBeInTheDocument()
       })
+    })
+
+    it('コースの quiz_enabled が false のとき開始画面を表示せず講義画面へリダイレクトする', async () => {
+      setupMocks({ courseResponse: { ...mockCourse, quiz_enabled: false } })
+
+      renderQuizPage()
+
+      await waitFor(() => {
+        expect(screen.getByTestId('lecture-page')).toBeInTheDocument()
+      })
+      expect(screen.queryByRole('heading', { name: '理解度チェック' })).not.toBeInTheDocument()
     })
   })
 
