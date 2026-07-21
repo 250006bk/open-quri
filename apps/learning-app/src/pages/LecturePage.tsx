@@ -1,4 +1,5 @@
 import { Suspense, useState, useMemo } from 'react'
+import { useSuspenseQueries } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { useViewTransitionNavigate as useNavigate } from '@/lib/useViewTransitionNavigate'
 import { ErrorBoundary } from 'react-error-boundary'
@@ -38,24 +39,30 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
 
   const { questions: recommendedQuestions } = useRecommendedQuestions({ courseSlug, lectureSlug })
 
-  const { data: course } = $api.useSuspenseQuery('get', '/v1/courses/{course_slug}', {
-    params: { path: { course_slug: courseSlug } },
-  })
-  const { data: lecture } = $api.useSuspenseQuery(
-    'get',
-    '/v1/courses/{course_slug}/lectures/{lecture_slug}',
-    { params: { path: { course_slug: courseSlug, lecture_slug: lectureSlug } } }
-  )
-  const { data: materialsData } = $api.useSuspenseQuery(
-    'get',
-    '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials',
-    {
-      params: {
-        path: { course_slug: courseSlug, lecture_slug: lectureSlug },
-        query: { visible: true },
-      },
-    }
-  )
+  // 相互依存のない 4 クエリを並列 fetch する。$api.useSuspenseQuery を並べると
+  // 先頭の suspend で後続の fetch が始まらず直列 waterfall になるため 1 hook に集約
+  const [{ data: course }, { data: lecture }, { data: materialsData }, { data: sessionsData }] =
+    useSuspenseQueries({
+      queries: [
+        $api.queryOptions('get', '/v1/courses/{course_slug}', {
+          params: { path: { course_slug: courseSlug } },
+        }),
+        $api.queryOptions('get', '/v1/courses/{course_slug}/lectures/{lecture_slug}', {
+          params: { path: { course_slug: courseSlug, lecture_slug: lectureSlug } },
+        }),
+        $api.queryOptions('get', '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials', {
+          params: {
+            path: { course_slug: courseSlug, lecture_slug: lectureSlug },
+            query: { visible: true },
+          },
+        }),
+        $api.queryOptions(
+          'get',
+          '/v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/my-sessions',
+          { params: { path: { course_slug: courseSlug, lecture_slug: lectureSlug } } }
+        ),
+      ],
+    })
   const { data: threadsData } = $api.useQuery('get', '/v1/threads')
   const { data: summaryData } = $api.useQuery(
     'get',
@@ -92,12 +99,6 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
       }),
     }
   }, [summaryData, locale])
-
-  const { data: sessionsData } = $api.useSuspenseQuery(
-    'get',
-    '/v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/my-sessions',
-    { params: { path: { course_slug: courseSlug, lecture_slug: lectureSlug } } }
-  )
 
   const quizSessions = useMemo(
     () =>
