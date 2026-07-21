@@ -9,10 +9,10 @@ import { resolveLocalized, type Localized } from './users'
 
 // Mock data for openapi-fetch (courses/lectures list endpoints)
 // - llm-2026s: ja 主言語・英訳ありコース（lecture-05 のみ英訳なし＝講義単位フォールバック）
-// - dl-2026s: ja 主言語・英訳なしコース（en 設定でも ja 値＝コース単位フォールバック）
+// - dl-2026s: ja 主言語・英訳なしコース（en 設定でも ja 値＝コース単位フォールバック）。
+//   理解度チェック無効デモ用コースを兼ねる（quiz_enabled: false）
 // - ml-intro: en 主言語・日本語訳なしコース（ja 設定でも en 値＝逆方向フォールバック）
 // - machine-learning-101: 講師質問デモ用コース（instructor_question_enabled: true）
-// - dl-2026s: 理解度チェック無効デモ用コース（quiz_enabled: false）
 const mockCourseList: Array<{
   slug: string
   titles: Localized

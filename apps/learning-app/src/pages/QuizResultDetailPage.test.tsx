@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import QuizResultDetailPage from './QuizResultDetailPage'
+import QuizEnabledGuard from '@/app/QuizEnabledGuard'
 import { TestApiProvider } from '@/test/api-test-utils'
 
 const mockApiGet = vi.fn()
@@ -68,10 +69,13 @@ function renderQuizResultDetailPage(
           initialEntries={[`/courses/${courseSlug}/lectures/${lectureSlug}/results/${sessionId}`]}
         >
           <Routes>
-            <Route
-              path="/courses/:courseSlug/lectures/:lectureSlug/results/:sessionId"
-              element={<QuizResultDetailPage />}
-            />
+            {/* 実ルーティングと同じく QuizEnabledGuard 配下にマウントする */}
+            <Route element={<QuizEnabledGuard />}>
+              <Route
+                path="/courses/:courseSlug/lectures/:lectureSlug/results/:sessionId"
+                element={<QuizResultDetailPage />}
+              />
+            </Route>
             <Route
               path="/courses/:courseSlug/lectures/:lectureSlug"
               element={<div data-testid="lecture-page">lecture page</div>}

@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { Navigate, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { useViewTransitionNavigate as useNavigate } from '@/lib/useViewTransitionNavigate'
 import { ErrorBoundary } from 'react-error-boundary'
 import { QueryErrorResetBoundary } from '@tanstack/react-query'
@@ -31,20 +31,11 @@ function QuizResultDetailContent({
   const lectureUrl = `/courses/${courseSlug}/lectures/${lectureSlug}`
   const quizUrl = `/courses/${courseSlug}/lectures/${lectureSlug}/quiz`
 
-  const { data: course } = $api.useSuspenseQuery('get', '/v1/courses/{course_slug}', {
-    params: { path: { course_slug: courseSlug } },
-  })
-
   const { data } = $api.useSuspenseQuery('get', '/v1/quiz/my-sessions/{session_id}', {
     params: {
       path: { session_id: sessionId },
     },
   })
-
-  // コース単位で理解度チェックが無効なら講義画面へ戻す（URL 直叩き対策）
-  if (course.quiz_enabled === false) {
-    return <Navigate to={lectureUrl} replace />
-  }
 
   return (
     <QuizResultScreen

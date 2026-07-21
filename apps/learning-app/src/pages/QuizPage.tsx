@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Navigate, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { useViewTransitionNavigate as useNavigate } from '@/lib/useViewTransitionNavigate'
 import { ErrorBoundary } from 'react-error-boundary'
 import { useQueryClient } from '@tanstack/react-query'
@@ -59,15 +59,6 @@ function QuizContent({ courseSlug, lectureSlug }: QuizContentProps) {
     }
     return quizSessionCorrelationIdRef.current as string
   }
-
-  // コース詳細（キャッシュヒット: CoursePage / LecturePage で取得済み）
-  const {
-    data: course,
-    error: courseError,
-    refetch: refetchCourse,
-  } = $api.useQuery('get', '/v1/courses/{course_slug}', {
-    params: { path: { course_slug: courseSlug } },
-  })
 
   // 講義詳細（キャッシュヒット: LecturePage で取得済み）
   const {
@@ -212,17 +203,12 @@ function QuizContent({ courseSlug, lectureSlug }: QuizContentProps) {
     navigate(lecturePageUrl)
   }
 
-  // コース単位で理解度チェックが無効なら講義画面へ戻す（URL 直叩き対策）
-  if (course?.quiz_enabled === false) {
-    return <Navigate to={lecturePageUrl} replace />
-  }
-
   // --- view state の組み立て（error → loading → phase の優先順序） ---
 
   let view: QuizView
   let onClose: () => void
 
-  const error = courseError || lectureError || questionsError
+  const error = lectureError || questionsError
 
   if (error) {
     const status = isApiError(error) ? error.status : undefined
@@ -238,14 +224,13 @@ function QuizContent({ courseSlug, lectureSlug }: QuizContentProps) {
         kind: 'unexpectedError',
         message: isApiError(error) ? error.detail : 'Unknown error',
         onRetry: () => {
-          refetchCourse()
           refetchLecture()
           refetch()
         },
       }
       onClose = () => navigate(lecturePageUrl)
     }
-  } else if (!course || !lecture || !questions) {
+  } else if (!lecture || !questions) {
     view = { kind: 'loading' }
     onClose = () => navigate(lecturePageUrl)
   } else if (phase === 'result' && sessionResult) {

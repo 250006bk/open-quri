@@ -3,6 +3,7 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import QuizPage from './QuizPage'
+import QuizEnabledGuard from '@/app/QuizEnabledGuard'
 import { TestApiProvider } from '@/test/api-test-utils'
 import { useQuizStore } from '@/features/quiz'
 
@@ -111,7 +112,13 @@ function renderQuizPage(courseSlug = 'llm-2026s', lectureSlug = 'lecture-01') {
       <TestApiProvider>
         <MemoryRouter initialEntries={[`/courses/${courseSlug}/lectures/${lectureSlug}/quiz`]}>
           <Routes>
-            <Route path="/courses/:courseSlug/lectures/:lectureSlug/quiz" element={<QuizPage />} />
+            {/* 実ルーティングと同じく QuizEnabledGuard 配下にマウントする */}
+            <Route element={<QuizEnabledGuard />}>
+              <Route
+                path="/courses/:courseSlug/lectures/:lectureSlug/quiz"
+                element={<QuizPage />}
+              />
+            </Route>
             <Route
               path="/courses/:courseSlug/lectures/:lectureSlug"
               element={<div data-testid="lecture-page">lecture page</div>}
