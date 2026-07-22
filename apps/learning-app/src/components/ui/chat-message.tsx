@@ -18,6 +18,7 @@ function ChatMessage({
       {...props}
     >
       <div
+        data-slot="chat-message-bubble"
         className={cn(
           'max-w-[85%]',
           role === 'user' &&

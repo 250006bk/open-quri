@@ -144,7 +144,13 @@ export function MaterialChatPanel({
   }
 
   return (
-    <ChatPanel>
+    // 教材と並ぶ狭幅サイドバー（lg+）で本文を UIテキスト相当（14px / 行送り 1.5）に詰め、1画面の情報量を確保する。
+    // <lg ではパネルがオーバーレイ（画面の大半）でチャット自体が主読み面になるため基準サイズのまま。
+    // 境界は px（1024px）で書く——構造側の切替（useMediaQuery の DESKTOP_QUERY / layoutStore は
+    // matchMedia('(min-width: 1024px)') = px 基準）と厳密に一致させるため（lg: の 64rem では既定 16px 以外でズレる）。
+    // assistant の .chat-markdown と user の text-base は同一の吹き出し（data-slot=chat-message-bubble）に載るため
+    // 1セレクタで一括上書きする。h2 / h3 / code / table は rem 指定のため基準サイズのまま変わらない。
+    <ChatPanel className="[@media(width>=1024px)]:[&_[data-slot=chat-message-bubble]]:text-sm [@media(width>=1024px)]:[&_[data-slot=chat-message-bubble]]:leading-normal">
       <ChatPanelHeader>
         {(allChats.length > 0 || onNewChat) && (
           <span className="inline-flex items-center rounded-full border border-border glass px-1">
