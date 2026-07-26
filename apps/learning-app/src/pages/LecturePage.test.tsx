@@ -474,17 +474,6 @@ describe('LecturePage', () => {
         if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials')
           return Promise.resolve(mockResponse(mockMaterials))
         if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
-        if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/summary')
-          return Promise.resolve(
-            mockResponse({
-              best_score: null,
-              best_total_questions: null,
-              latest_score: null,
-              latest_total_questions: null,
-              attempt_count: 0,
-              topic_scores: [],
-            })
-          )
         return Promise.resolve(mockResponse(null))
       })
 
@@ -520,7 +509,9 @@ describe('LecturePage', () => {
       expect(screen.queryByText('理解度チェック')).not.toBeInTheDocument()
     })
 
-    it('受験済みでも理解度チェック詳細カードを表示しない', async () => {
+    // backend は無効コースの quiz エンドポイントを拒否するため、呼ぶと suspense query の
+    // エラーが ErrorBoundary まで伝播して講義画面全体がエラー表示になる
+    it('quiz/summary と quiz/my-sessions を呼ばない', async () => {
       mockApiGet.mockImplementation((url: string) => {
         if (url === '/v1/courses/{course_slug}')
           return Promise.resolve(mockResponse(mockQuizDisabledCourse))
@@ -529,19 +520,6 @@ describe('LecturePage', () => {
         if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials')
           return Promise.resolve(mockResponse(mockMaterials))
         if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
-        if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/summary')
-          return Promise.resolve(
-            mockResponse({
-              best_score: 8,
-              best_total_questions: 10,
-              latest_score: 6,
-              latest_total_questions: 10,
-              attempt_count: 2,
-              topic_scores: [],
-            })
-          )
-        if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/my-sessions')
-          return Promise.resolve(mockResponse([]))
         return Promise.resolve(mockResponse(null))
       })
 
@@ -551,8 +529,13 @@ describe('LecturePage', () => {
         expect(screen.getByText('第1回 大規模言語モデルの基礎')).toBeInTheDocument()
       })
 
-      expect(screen.queryByText('80%')).not.toBeInTheDocument()
-      expect(screen.queryByText('理解度チェック')).not.toBeInTheDocument()
+      const requestedUrls = mockApiGet.mock.calls.map(([url]) => url as string)
+      expect(requestedUrls).not.toContain(
+        '/v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/summary'
+      )
+      expect(requestedUrls).not.toContain(
+        '/v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/my-sessions'
+      )
     })
   })
 

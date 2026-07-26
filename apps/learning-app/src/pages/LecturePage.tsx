@@ -39,35 +39,42 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
 
   const { questions: recommendedQuestions } = useRecommendedQuestions({ courseSlug, lectureSlug })
 
-  // 相互依存のない 4 クエリを並列 fetch する。$api.useSuspenseQuery を並べると
+  // 相互依存のない 3 クエリを並列 fetch する。$api.useSuspenseQuery を並べると
   // 先頭の suspend で後続の fetch が始まらず直列 waterfall になるため 1 hook に集約
-  const [{ data: course }, { data: lecture }, { data: materialsData }, { data: sessionsData }] =
-    useSuspenseQueries({
-      queries: [
-        $api.queryOptions('get', '/v1/courses/{course_slug}', {
-          params: { path: { course_slug: courseSlug } },
-        }),
-        $api.queryOptions('get', '/v1/courses/{course_slug}/lectures/{lecture_slug}', {
-          params: { path: { course_slug: courseSlug, lecture_slug: lectureSlug } },
-        }),
-        $api.queryOptions('get', '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials', {
-          params: {
-            path: { course_slug: courseSlug, lecture_slug: lectureSlug },
-            query: { visible: true },
-          },
-        }),
-        $api.queryOptions(
-          'get',
-          '/v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/my-sessions',
-          { params: { path: { course_slug: courseSlug, lecture_slug: lectureSlug } } }
-        ),
-      ],
-    })
+  const [{ data: course }, { data: lecture }, { data: materialsData }] = useSuspenseQueries({
+    queries: [
+      $api.queryOptions('get', '/v1/courses/{course_slug}', {
+        params: { path: { course_slug: courseSlug } },
+      }),
+      $api.queryOptions('get', '/v1/courses/{course_slug}/lectures/{lecture_slug}', {
+        params: { path: { course_slug: courseSlug, lecture_slug: lectureSlug } },
+      }),
+      $api.queryOptions('get', '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials', {
+        params: {
+          path: { course_slug: courseSlug, lecture_slug: lectureSlug },
+          query: { visible: true },
+        },
+      }),
+    ],
+  })
+
+  // コース単位で理解度チェックが無効なら quiz 系 API を呼ばない。backend は無効コースの
+  // quiz エンドポイントを拒否するため、呼ぶと講義画面全体がエラー表示になってしまう。
+  // quiz_disabled は optional なので、field を返さない旧 backend は有効として扱う
+  const quizDisabled = course.quiz_disabled === true
+
   const { data: threadsData } = $api.useQuery('get', '/v1/threads')
   const { data: summaryData } = $api.useQuery(
     'get',
     '/v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/summary',
-    { params: { path: { course_slug: courseSlug, lecture_slug: lectureSlug } } }
+    { params: { path: { course_slug: courseSlug, lecture_slug: lectureSlug } } },
+    { enabled: !quizDisabled }
+  )
+  const { data: sessionsData } = $api.useQuery(
+    'get',
+    '/v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/my-sessions',
+    { params: { path: { course_slug: courseSlug, lecture_slug: lectureSlug } } },
+    { enabled: !quizDisabled }
   )
 
   // 教材一覧をマッピング
@@ -263,7 +270,7 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
       quizSummary={quizSummary}
       quizSessions={quizSessions}
       isQuizAvailable={isQuizAvailable}
-      isQuizDisabled={course.quiz_disabled}
+      isQuizDisabled={quizDisabled}
       chats={chats}
       attachedContexts={attachedContexts}
       availableContexts={availableContexts}
