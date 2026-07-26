@@ -58,8 +58,9 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
     ],
   })
 
-  // コース単位で理解度チェックが無効なら quiz 系 API を呼ばない。backend は無効コースの
-  // quiz エンドポイントを拒否するため、呼ぶと講義画面全体がエラー表示になってしまう。
+  // コース単位で理解度チェックが無効なら quiz 系 API を呼ばない。backend が拒否するのは
+  // 受験系（問題取得・回答送信）だけで、下の summary / my-sessions は過去の受験結果の
+  // 閲覧なので無効コースでも 200 を返す。この画面での非表示はフロント側の判定で担保する。
   // quiz_disabled は optional なので、field を返さない旧 backend は有効として扱う
   const quizDisabled = course.quiz_disabled === true
 

@@ -509,8 +509,8 @@ describe('LecturePage', () => {
       expect(screen.queryByText('理解度チェック')).not.toBeInTheDocument()
     })
 
-    // backend は無効コースの quiz エンドポイントを拒否するため、呼ぶと suspense query の
-    // エラーが ErrorBoundary まで伝播して講義画面全体がエラー表示になる
+    // この 2 本は backend では拒否されない（過去の受験結果の閲覧のため）。無効コースで
+    // 受験結果を取りに行かないことはフロント側の判定でしか担保できないので、ここで固定する
     it('quiz/summary と quiz/my-sessions を呼ばない', async () => {
       mockApiGet.mockImplementation((url: string) => {
         if (url === '/v1/courses/{course_slug}')
