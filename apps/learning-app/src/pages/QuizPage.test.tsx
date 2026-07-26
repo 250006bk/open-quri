@@ -440,6 +440,29 @@ describe('QuizPage', () => {
       vi.restoreAllMocks()
     })
 
+    it('送信 403 エラーで再送信を促さず「講義に戻る」ボタンを表示する', async () => {
+      // 受験中にコースの理解度チェックが無効化された場合。再送信しても成功しない
+      await answerAllAndSubmit(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ detail: 'Quiz is disabled for this course' }), {
+            status: 403,
+          })
+        )
+      )
+
+      await waitFor(() => {
+        expect(
+          screen.getByText(
+            'このコースでは理解度チェックを受けられなくなりました。講義に戻ってください。'
+          )
+        ).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: '講義に戻る' })).toBeInTheDocument()
+      })
+      expect(screen.queryByRole('button', { name: '再送信' })).not.toBeInTheDocument()
+
+      vi.restoreAllMocks()
+    })
+
     it('送信ネットワークエラーで「再送信」ボタンを表示する', async () => {
       await answerAllAndSubmit(() => Promise.reject(new Error('Network error')))
 

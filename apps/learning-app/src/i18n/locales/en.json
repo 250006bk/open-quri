@@ -199,6 +199,7 @@
   "quiz_submit_error_not_found_title": "Lecture not found",
   "quiz_submit_error_not_found_message": "Lecture not found.",
   "quiz_submit_error_validation_message": "There is a problem with your answers. Please reload and try again.",
+  "quiz_submit_error_disabled_message": "Understanding checks are no longer available for this course. Please return to the lecture.",
   "quiz_submit_error_data_message": "Could not retrieve the result. Please reload and try again.",
   "quiz_submit_error_network_message": "A network error occurred. Your answers are kept — you can resend.",
   "quiz_submit_error_send_failed": "Could not send. Please try again.",

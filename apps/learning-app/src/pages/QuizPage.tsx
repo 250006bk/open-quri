@@ -33,7 +33,7 @@ function QuizContent({ courseSlug, lectureSlug }: QuizContentProps) {
   const [abortDialogOpen, setAbortDialogOpen] = useState(false)
   const [sessionResult, setSessionResult] = useState<QuizSessionResponse | null>(null)
   const [submitError, setSubmitError] = useState<{
-    type: 'validation' | 'not_found' | 'network'
+    type: 'validation' | 'not_found' | 'network' | 'disabled'
     message: string
   } | null>(null)
   const {
@@ -144,6 +144,13 @@ function QuizContent({ courseSlug, lectureSlug }: QuizContentProps) {
           setSubmitError({
             type: 'validation',
             message: t('quiz_submit_error_validation_message'),
+          })
+        } else if (response?.status === 403) {
+          // 受験中にコースの理解度チェックが無効化されると送信が 403 になる。再送信しても
+          // 成功しないため、既定の「再送信をお試しください」ではなく専用の文言を出す。
+          setSubmitError({
+            type: 'disabled',
+            message: t('quiz_submit_error_disabled_message'),
           })
         } else {
           setSubmitError({
