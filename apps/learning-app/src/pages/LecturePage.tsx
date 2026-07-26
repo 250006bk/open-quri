@@ -263,7 +263,7 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
       quizSummary={quizSummary}
       quizSessions={quizSessions}
       isQuizAvailable={isQuizAvailable}
-      isQuizEnabled={course.quiz_enabled}
+      isQuizDisabled={course.quiz_disabled}
       chats={chats}
       attachedContexts={attachedContexts}
       availableContexts={availableContexts}

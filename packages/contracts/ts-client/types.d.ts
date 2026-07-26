@@ -579,13 +579,13 @@ export interface components {
              */
             instructor_question_enabled: boolean;
             /**
-             * @description このコースで理解度チェックを利用するか。
-             *     無効（false）のコースでは学習者に理解度チェックの UI を表示せず、受験もできない。
+             * @description このコースで理解度チェックを無効にするか。
+             *     無効（true）のコースでは学習者に理解度チェックの UI を表示せず、受験もできない。
              *     講義単位の is_quiz_available（published 問題数からの導出値）とは独立した設定値。
-             *     既定は true（利用する）。
-             * @example true
+             *     省略時は false（理解度チェックを利用する）と解釈する。
+             * @example false
              */
-            quiz_enabled: boolean;
+            quiz_disabled?: boolean;
             /**
              * @description 講義回スコープの質問の既定受付日数（講義予定日 scheduled_at 起点）。
              *     講義回ごとの開始/終了日時で上書きでき、null は期間制限なしを表す。

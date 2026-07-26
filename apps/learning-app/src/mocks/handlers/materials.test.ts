@@ -34,15 +34,15 @@ describe('Materials API Handler', () => {
     expect(data).toHaveProperty('slug', 'llm-2026s')
     expect(data).toHaveProperty('title', 'LLM講座 2026 Spring')
     expect(data).toHaveProperty('start_date', '2026-04-01')
-    expect(data).toHaveProperty('quiz_enabled', true)
+    expect(data).toHaveProperty('quiz_disabled', false)
   })
 
-  it('理解度チェック無効デモ用コースは quiz_enabled: false を返す', async () => {
+  it('理解度チェック無効デモ用コースは quiz_disabled: true を返す', async () => {
     const response = await fetch('/v1/courses/ai-seminar-2026s')
     const data = await response.json()
 
     expect(response.status).toBe(200)
-    expect(data).toHaveProperty('quiz_enabled', false)
+    expect(data).toHaveProperty('quiz_disabled', true)
   })
 
   it('存在しないコースに404を返す', async () => {

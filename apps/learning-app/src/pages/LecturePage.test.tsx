@@ -80,7 +80,7 @@ const mockCourse = {
   title: 'LLM講座 2026 Spring',
   start_date: '2026-04-01',
   instructor_question_enabled: false,
-  quiz_enabled: true,
+  quiz_disabled: false,
   instructor_question_window_days: null,
 }
 const mockLecture = {
@@ -462,8 +462,8 @@ describe('LecturePage', () => {
     expect(screen.queryByTestId('quiz-page')).not.toBeInTheDocument()
   })
 
-  describe('コース単位の理解度チェック無効 (quiz_enabled: false)', () => {
-    const mockQuizDisabledCourse = { ...mockCourse, quiz_enabled: false }
+  describe('コース単位の理解度チェック無効 (quiz_disabled: true)', () => {
+    const mockQuizDisabledCourse = { ...mockCourse, quiz_disabled: true }
 
     it('未受験でも「チェックを受ける」カードを表示しない', async () => {
       mockApiGet.mockImplementation((url: string) => {

@@ -79,11 +79,11 @@ export type LectureScreenProps = {
   /** 理解度チェックが利用可能か（APIの is_quiz_available フラグ） */
   isQuizAvailable?: boolean
   /**
-   * コース単位で理解度チェックを利用するか（コースの quiz_enabled フラグ）。
-   * false のとき理解度チェック関連 UI（未受験カード・準備中カード・受験済み詳細・受験履歴）を
+   * コース単位で理解度チェックを無効にするか（コースの quiz_disabled フラグ）。
+   * true のとき理解度チェック関連 UI（未受験カード・準備中カード・受験済み詳細・受験履歴）を
    * 一切表示しない。講義単位の isQuizAvailable による「準備中」表示とは独立した設定値。
    */
-  isQuizEnabled?: boolean
+  isQuizDisabled?: boolean
   /** プロンプト入力のプレースホルダ */
   placeholder?: string
   /** 入力欄の上に表示するプロンプトサジェスト */
@@ -134,7 +134,7 @@ export function LectureScreen({
   quizSummary,
   quizSessions = [],
   isQuizAvailable,
-  isQuizEnabled,
+  isQuizDisabled,
   placeholder = t('lecture_prompt_placeholder'),
   promptSuggestions = [],
   attachedContexts = [],
@@ -160,7 +160,7 @@ export function LectureScreen({
       ? Math.round((quizSummary.bestScore / quizSummary.bestTotal) * 100)
       : null
   // コース単位で理解度チェックが無効なら quiz 関連 UI を一切表示しない
-  const hideQuiz = isQuizEnabled === false
+  const hideQuiz = isQuizDisabled === true
   const showQuizUnavailableCard =
     !hideQuiz &&
     (quizSummary == null || quizSummary.attemptCount === 0) &&

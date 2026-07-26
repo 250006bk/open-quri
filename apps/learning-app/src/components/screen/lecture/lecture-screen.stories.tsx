@@ -270,7 +270,7 @@ export const QuizNotAvailable: Story = {
 }
 
 /**
- * コース単位で理解度チェックを利用しない設定（コースの quiz_enabled = false）。
+ * コース単位で理解度チェックを利用しない設定（コースの quiz_disabled = true）。
  * 受験サマリや講義単位の利用可否に関わらず、理解度チェック関連 UI
  * （未受験カード・準備中カード・受験済み詳細・受験履歴）が一切表示されない。
  * 講義単位の is_quiz_available = false による「準備中」表示（QuizNotAvailable）とは別物。
@@ -284,7 +284,7 @@ export const QuizDisabledCourse: Story = {
       materials={mockMaterials.slice(0, 2)}
       quizSummary={mockQuizSummary}
       isQuizAvailable={true}
-      isQuizEnabled={false}
+      isQuizDisabled={true}
       chats={mockChats}
       promptSuggestions={mockPromptSuggestions}
     />

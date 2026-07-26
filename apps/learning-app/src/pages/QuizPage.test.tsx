@@ -29,7 +29,7 @@ const mockCourse = {
   title: 'LLM講座 2026 Spring',
   start_date: '2026-04-01',
   instructor_question_enabled: false,
-  quiz_enabled: true,
+  quiz_disabled: false,
   instructor_question_window_days: null,
 }
 
@@ -172,8 +172,8 @@ describe('QuizPage', () => {
       })
     })
 
-    it('コースの quiz_enabled が false のとき開始画面を表示せず講義画面へリダイレクトする', async () => {
-      setupMocks({ courseResponse: { ...mockCourse, quiz_enabled: false } })
+    it('コースの quiz_disabled が true のとき開始画面を表示せず講義画面へリダイレクトする', async () => {
+      setupMocks({ courseResponse: { ...mockCourse, quiz_disabled: true } })
 
       renderQuizPage()
 

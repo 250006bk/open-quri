@@ -31,7 +31,7 @@ const mockCourse = {
   title: 'LLM講座 2026 Spring',
   start_date: '2026-04-01',
   instructor_question_enabled: false,
-  quiz_enabled: true,
+  quiz_disabled: false,
   instructor_question_window_days: null,
 }
 
@@ -92,7 +92,7 @@ describe('QuizResultDetailPage', () => {
     vi.clearAllMocks()
   })
 
-  it('コースの quiz_enabled が true のとき受験結果を表示する', async () => {
+  it('コースの quiz_disabled が false のとき受験結果を表示する', async () => {
     setupMocks()
 
     renderQuizResultDetailPage()
@@ -103,8 +103,8 @@ describe('QuizResultDetailPage', () => {
     expect(screen.queryByTestId('lecture-page')).not.toBeInTheDocument()
   })
 
-  it('コースの quiz_enabled が false のとき結果を表示せず講義画面へリダイレクトする', async () => {
-    setupMocks({ ...mockCourse, quiz_enabled: false })
+  it('コースの quiz_disabled が true のとき結果を表示せず講義画面へリダイレクトする', async () => {
+    setupMocks({ ...mockCourse, quiz_disabled: true })
 
     renderQuizResultDetailPage()
 

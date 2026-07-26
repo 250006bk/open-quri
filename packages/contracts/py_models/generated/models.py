@@ -28,13 +28,13 @@ class CourseDetail(BaseModel):
             examples=[False],
         ),
     ]
-    quiz_enabled: Annotated[
-        bool,
+    quiz_disabled: Annotated[
+        bool | None,
         Field(
-            description="このコースで理解度チェックを利用するか。\n無効（false）のコースでは学習者に理解度チェックの UI を表示せず、受験もできない。\n講義単位の is_quiz_available（published 問題数からの導出値）とは独立した設定値。\n既定は true（利用する）。\n",
-            examples=[True],
+            description="このコースで理解度チェックを無効にするか。\n無効（true）のコースでは学習者に理解度チェックの UI を表示せず、受験もできない。\n講義単位の is_quiz_available（published 問題数からの導出値）とは独立した設定値。\n省略時は false（理解度チェックを利用する）と解釈する。\n",
+            examples=[False],
         ),
-    ]
+    ] = None
     instructor_question_window_days: Annotated[
         int | None,
         Field(

@@ -17,15 +17,16 @@ function QuizEnabledCheck({
     params: { path: { course_slug: courseSlug } },
   })
 
-  // コース単位で理解度チェックが無効なら講義画面へ戻す（URL 直叩き対策）
-  if (course.quiz_enabled === false) {
+  // コース単位で理解度チェックが無効なら講義画面へ戻す（URL 直叩き対策）。
+  // quiz_disabled は optional なので、field を返さない旧 backend は有効として扱う
+  if (course.quiz_disabled === true) {
     return <Navigate to={`/courses/${courseSlug}/lectures/${lectureSlug}`} replace />
   }
 
   return <Outlet />
 }
 
-/** quiz 関連ルートを束ねる layout route。コースの quiz_enabled が false なら講義画面へ戻す */
+/** quiz 関連ルートを束ねる layout route。コースの quiz_disabled が true なら講義画面へ戻す */
 export default function QuizEnabledGuard() {
   const { courseSlug, lectureSlug } = useParams<{ courseSlug: string; lectureSlug: string }>()
 

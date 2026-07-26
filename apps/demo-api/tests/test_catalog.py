@@ -36,7 +36,7 @@ class TestGetCourse:
         assert data["slug"] == "ml-basics"
         assert data["title"] == "機械学習入門"
         # リファレンス実装はクイズ出題機能を持たないため常に無効
-        assert data["quiz_enabled"] is False
+        assert data["quiz_disabled"] is True
 
     async def test_存在しないコースは404になる(self, client: AsyncClient) -> None:
         response = await client.get("/v1/courses/nonexistent")
