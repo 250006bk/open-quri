@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { GA_SCRIPT_ID, initAnalytics, trackEvent } from './analytics'
+import {
+  GA_SCRIPT_ID,
+  initAnalytics,
+  trackEvent,
+  setAnalyticsUserId,
+  clearAnalyticsUserId,
+} from './analytics'
 
 function resetAnalyticsState() {
   document.getElementById(GA_SCRIPT_ID)?.remove()
@@ -308,6 +314,74 @@ describe('trackEvent()', () => {
       const [, , params] = mockGtag.mock.calls[0] as [string, string, Record<string, unknown>]
       expect(params.answer_status).toBe('skipped')
       expect(params.selected_choice).toBeUndefined()
+    })
+  })
+})
+
+describe('setAnalyticsUserId() / clearAnalyticsUserId()', () => {
+  beforeEach(() => {
+    resetAnalyticsState()
+    vi.unstubAllEnvs()
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('本番環境かつ ID 設定済みかつ gtag 初期化済みで user_id を設定する', () => {
+    vi.stubEnv('PROD', true)
+    vi.stubEnv('VITE_GA_MEASUREMENT_ID', 'G-TESTID')
+    const mockGtag = vi.fn()
+    window.gtag = mockGtag
+
+    setAnalyticsUserId('11111111-1111-4111-8111-111111111111')
+
+    expect(mockGtag).toHaveBeenCalledExactlyOnceWith('set', {
+      user_id: '11111111-1111-4111-8111-111111111111',
+    })
+  })
+
+  it('本番環境かつ ID 設定済みかつ gtag 初期化済みで user_id をクリアする', () => {
+    vi.stubEnv('PROD', true)
+    vi.stubEnv('VITE_GA_MEASUREMENT_ID', 'G-TESTID')
+    const mockGtag = vi.fn()
+    window.gtag = mockGtag
+
+    clearAnalyticsUserId()
+
+    expect(mockGtag).toHaveBeenCalledExactlyOnceWith('set', { user_id: undefined })
+  })
+
+  describe('no-op 条件', () => {
+    it('PROD=false のとき gtag を呼ばない', () => {
+      vi.stubEnv('PROD', false)
+      vi.stubEnv('VITE_GA_MEASUREMENT_ID', 'G-TESTID')
+      const mockGtag = vi.fn()
+      window.gtag = mockGtag
+
+      setAnalyticsUserId('11111111-1111-4111-8111-111111111111')
+
+      expect(mockGtag).not.toHaveBeenCalled()
+    })
+
+    it('VITE_GA_MEASUREMENT_ID が未設定のとき gtag を呼ばない', () => {
+      vi.stubEnv('PROD', true)
+      vi.stubEnv('VITE_GA_MEASUREMENT_ID', '')
+      const mockGtag = vi.fn()
+      window.gtag = mockGtag
+
+      setAnalyticsUserId('11111111-1111-4111-8111-111111111111')
+
+      expect(mockGtag).not.toHaveBeenCalled()
+    })
+
+    it('window.gtag が undefined のとき例外が発生しない', () => {
+      vi.stubEnv('PROD', true)
+      vi.stubEnv('VITE_GA_MEASUREMENT_ID', 'G-TESTID')
+      window.gtag = undefined
+
+      expect(() => setAnalyticsUserId('11111111-1111-4111-8111-111111111111')).not.toThrow()
+      expect(() => clearAnalyticsUserId()).not.toThrow()
     })
   })
 })

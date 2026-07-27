@@ -58,9 +58,12 @@ export function resolveLocalized(values: Localized): string {
   return resolved
 }
 
+/** テスト用固定値。実 backend の `users.external_id` (uuid) に相当する。 */
+export const mockUserExternalId = '11111111-1111-4111-8111-111111111111'
+
 export const usersHandlers = [
   http.put('/v1/users/me', () => {
-    return new HttpResponse(null, { status: 204 })
+    return HttpResponse.json({ external_id: mockUserExternalId }, { status: 200 })
   }),
 
   http.get('/v1/users/me/settings', () => {

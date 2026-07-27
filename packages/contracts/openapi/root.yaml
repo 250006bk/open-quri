@@ -76,8 +76,12 @@ paths:
       parameters:
         - $ref: schemas/users.yaml#/AcceptLanguageHeader
       responses:
-        '204':
+        '200':
           description: ユーザー存在保証完了（新規登録または既存ユーザー）
+          content:
+            application/json:
+              schema:
+                $ref: schemas/users.yaml#/EnsureCurrentUserResponse
         '401':
           description: 認証エラー（トークンが無効または期限切れ）
           content:

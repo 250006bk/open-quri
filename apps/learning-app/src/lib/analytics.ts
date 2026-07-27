@@ -60,6 +60,30 @@ export function initAnalytics(config: AnalyticsConfig = loadAnalyticsConfig()): 
   gtag('config', config.measurementId)
 }
 
+/**
+ * GA4 に認証済みユーザーの `user_id` を設定する。
+ *
+ * - 本番環境かつ Measurement ID 設定済みかつ `window.gtag` 初期化済みの場合のみ送信する
+ * - 非本番環境・ID 未設定・未初期化時は no-op（エラーも発生しない）
+ * - `auth0_sub` 等の個人特定可能情報は渡さないこと（`users.external_id` のみ許容）
+ */
+export function setAnalyticsUserId(userId: string): void {
+  if (!import.meta.env.PROD) return
+  if (!import.meta.env.VITE_GA_MEASUREMENT_ID) return
+  if (typeof window.gtag !== 'function') return
+
+  window.gtag('set', { user_id: userId })
+}
+
+/** ログアウト時に GA4 の `user_id` をクリアする。ガード条件は {@link setAnalyticsUserId} と同じ。 */
+export function clearAnalyticsUserId(): void {
+  if (!import.meta.env.PROD) return
+  if (!import.meta.env.VITE_GA_MEASUREMENT_ID) return
+  if (typeof window.gtag !== 'function') return
+
+  window.gtag('set', { user_id: undefined })
+}
+
 // ---------------------------------------------------------------------------
 // カスタムイベント型定義
 // ---------------------------------------------------------------------------

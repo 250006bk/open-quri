@@ -7,6 +7,7 @@ import { ApiProvider } from '@/lib/api-context'
 import { AuthUserProvider } from '@/lib/auth-context'
 import { EnsureUserErrorScreen } from '@/components/screen/auth/ensure-user-error-screen'
 import { formatErrorDiagnostic } from '@/lib/diagnostics'
+import { setAnalyticsUserId, clearAnalyticsUserId } from '@/lib/analytics'
 
 type EnsureUserState = 'pending' | 'ready' | 'failed'
 
@@ -55,6 +56,7 @@ export default function AuthApiProvider({ children }: { children: ReactNode }) {
           setErrorDetail(formatErrorDiagnostic(response.error))
           setEnsureState('failed')
         } else {
+          setAnalyticsUserId(response.data.external_id)
           setEnsureState('ready')
         }
       })
@@ -79,7 +81,10 @@ export default function AuthApiProvider({ children }: { children: ReactNode }) {
   const authUser = useMemo(
     () => ({
       userName: user?.name ?? user?.email ?? '',
-      onLogout: () => logout({ logoutParams: { returnTo: window.location.origin } }),
+      onLogout: () => {
+        clearAnalyticsUserId()
+        logout({ logoutParams: { returnTo: window.location.origin } })
+      },
     }),
     [user?.name, user?.email, logout]
   )

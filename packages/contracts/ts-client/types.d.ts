@@ -1019,6 +1019,14 @@ export interface components {
         UpdateUserSettingsRequest: {
             display_locale: components["schemas"]["DisplayLocale"];
         };
+        EnsureCurrentUserResponse: {
+            /**
+             * Format: uuid
+             * @description 外部公開用ユーザーID（GA4 等の外部連携で使用）
+             * @example 550e8400-e29b-41d4-a716-446655440000
+             */
+            external_id: string;
+        };
         /**
          * @description 受講生の UI 表示言語
          * @enum {string}
@@ -1504,11 +1512,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description ユーザー存在保証完了（新規登録または既存ユーザー） */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["EnsureCurrentUserResponse"];
+                };
             };
             /** @description 認証エラー（トークンが無効または期限切れ） */
             401: {
