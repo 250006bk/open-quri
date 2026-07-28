@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import MaterialPage from './MaterialPage'
 import { TestApiProvider } from '@/test/api-test-utils'
-import { useColabOpenedStore } from '@/features/course'
+import { useColabOpenedStore, useMaterialLastPageStore } from '@/features/course'
 
 const mockApiGet = vi.fn()
 const mockTrackEvent = vi.fn()
@@ -35,22 +35,29 @@ vi.mock('@quri/material-viewer', async () => {
   // 新 contract: full viewer は currentPage/tapNavigation を受け取らず、
   // onLoadSuccess（総ページ数）と onPageChange（IO 観測ページ）を親へ通知するだけ。
   // n/total 表示は親（MaterialPage）のヘッダが担う。
+  // initialPage は実物の PdfViewer と同じく mount 時点の値で確定する（後からの prop 変化
+  // では再復元しない）ため、mock も useState の初期値でキャプチャして data 属性に出す。
+  // 親が key で remount しない限り新しい値が反映されない実物の契約をそのまま模倣することで、
+  // SPA 内の教材切替テストが「key の有無」を検証できる。
   const MaterialFullViewer = ({
     url,
     onPageChange,
     onLoadSuccess,
+    initialPage,
   }: {
     url: string
     onPageChange?: (page: number) => void
     onLoadSuccess?: (numPages: number) => void
+    initialPage?: number
   }) => {
+    const [mountInitialPage] = React.useState(initialPage)
     const isNotebook = url.endsWith('.ipynb')
     if (isNotebook) {
       return React.createElement('div', { 'data-testid': 'notebook-viewer' })
     }
     return React.createElement(
       'div',
-      { 'data-testid': 'pdf-viewer' },
+      { 'data-testid': 'pdf-viewer', 'data-initial-page': String(mountInitialPage) },
       // onLoadSuccess(10) を発火し、親の totalPages を 10 に設定させる
       React.createElement('button', { onClick: () => onLoadSuccess?.(10) }, 'load'),
       // IO 観測のシミュレーション: onPageChange(3) を発火させる
@@ -513,6 +520,120 @@ describe('MaterialPage', () => {
       })
 
       expect(mockTrackEvent).not.toHaveBeenCalledWith('material_view', expect.anything())
+    })
+  })
+
+  describe('ページ位置の保存と復元（issue #1211）', () => {
+    beforeEach(() => {
+      // localStorage 由来の保存ページをテスト間でリセットする
+      window.localStorage.clear()
+      useMaterialLastPageStore.setState({ lastPageByMaterialId: {} })
+    })
+
+    it('保存済みページがあれば viewer に initialPage として渡す', async () => {
+      useMaterialLastPageStore.setState({ lastPageByMaterialId: { [mockMaterial.id]: 7 } })
+
+      renderMaterialPage()
+
+      await waitFor(() => {
+        expect(screen.getByTestId('pdf-viewer')).toHaveAttribute('data-initial-page', '7')
+      })
+    })
+
+    it('保存が無ければ initialPage は undefined（1 ページ目から表示・現行どおり）', async () => {
+      renderMaterialPage()
+
+      await waitFor(() => {
+        expect(screen.getByTestId('pdf-viewer')).toHaveAttribute('data-initial-page', 'undefined')
+      })
+    })
+
+    it('IO が観測したページを教材キーで保存し、ヘッダ表示も更新する', async () => {
+      renderMaterialPage()
+
+      await waitFor(() => {
+        expect(screen.getByTestId('pdf-viewer')).toBeInTheDocument()
+      })
+      fireEvent.click(screen.getByText('load'))
+      fireEvent.click(screen.getByText('observe-page-3'))
+
+      await waitFor(() => {
+        expect(screen.getByText('3 / 10')).toBeInTheDocument()
+      })
+      expect(useMaterialLastPageStore.getState().lastPageByMaterialId[mockMaterial.id]).toBe(3)
+    })
+
+    it('復元後の観測でも保存が継続する（保存済みの教材で新しいページが上書き保存される）', async () => {
+      useMaterialLastPageStore.setState({ lastPageByMaterialId: { [mockMaterial.id]: 7 } })
+
+      renderMaterialPage()
+
+      await waitFor(() => {
+        expect(screen.getByTestId('pdf-viewer')).toBeInTheDocument()
+      })
+      fireEvent.click(screen.getByText('load'))
+      fireEvent.click(screen.getByText('observe-page-3'))
+
+      await waitFor(() => {
+        expect(useMaterialLastPageStore.getState().lastPageByMaterialId[mockMaterial.id]).toBe(3)
+      })
+    })
+
+    it('別教材の保存値は適用されない（教材ごとに独立）', async () => {
+      useMaterialLastPageStore.setState({ lastPageByMaterialId: { 'other-material': 9 } })
+
+      renderMaterialPage()
+
+      await waitFor(() => {
+        expect(screen.getByTestId('pdf-viewer')).toHaveAttribute('data-initial-page', 'undefined')
+      })
+    })
+
+    it('SPA 内で別教材へ遷移すると viewer が作り直され、遷移先教材の保存値から復元される', async () => {
+      // 実物の PdfViewer は mount 時に復元先を確定するため、教材切替で viewer を
+      // remount（key={materialId}）しない実装だと mock の data-initial-page が
+      // 遷移前の値のまま残り、このテストが落ちる
+      useMaterialLastPageStore.setState({
+        lastPageByMaterialId: { 'mat-A': 5, 'mat-B': 9 },
+      })
+      mockApiGet.mockImplementation(
+        (url: string, opts?: { params?: { path?: { material_id?: string } } }) => {
+          if (url === '/v1/materials/{material_id}') {
+            const id = opts?.params?.path?.material_id ?? mockMaterial.id
+            return Promise.resolve(mockResponse({ ...mockMaterial, id }))
+          }
+          return Promise.resolve(mockResponse(null))
+        }
+      )
+
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      })
+      render(
+        <QueryClientProvider client={queryClient}>
+          <TestApiProvider>
+            <MemoryRouter initialEntries={['/courses/llm-2026s/materials/mat-A']}>
+              <Link to="/courses/llm-2026s/materials/mat-B">go-to-mat-B</Link>
+              <Routes>
+                <Route
+                  path="/courses/:courseSlug/materials/:materialId"
+                  element={<MaterialPage />}
+                />
+              </Routes>
+            </MemoryRouter>
+          </TestApiProvider>
+        </QueryClientProvider>
+      )
+
+      await waitFor(() => {
+        expect(screen.getByTestId('pdf-viewer')).toHaveAttribute('data-initial-page', '5')
+      })
+
+      fireEvent.click(screen.getByText('go-to-mat-B'))
+
+      await waitFor(() => {
+        expect(screen.getByTestId('pdf-viewer')).toHaveAttribute('data-initial-page', '9')
+      })
     })
   })
 })

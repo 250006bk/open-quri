@@ -22,6 +22,11 @@ export type MaterialFullViewerProps = {
   // --- 表示制御 prop ---
   /** PDF の表示倍率（0.25〜4.0、デフォルト 1.0 = 全幅1枚表示） */
   zoom?: number
+  /**
+   * PDF の復元先ページ（1-based）。ロード完了後にこのページへスクロールする。
+   * 未指定 / 2 未満 / 非整数は復元しない。notebook はページ概念を持たないため無視される。
+   */
+  initialPage?: number
 }
 
 /**
@@ -31,7 +36,7 @@ export type MaterialFullViewerProps = {
  *  - 一般 prop: `url` / `revisedAt` / `theme`。教材ソースと表示テーマ。
  *  - 観測用 prop: `onPageChange` / `onLoadSuccess`。PDF は全ページ縦スクロールで表示し、
  *    現在ページ・総ページ数を親（`MaterialPage` など）に通知する片方向データフロー。
- *  - 表示制御 prop: `zoom`。PDF ページの表示倍率。
+ *  - 表示制御 prop: `zoom` / `initialPage`。PDF ページの表示倍率と復元先ページ。
  *
  * 高さ契約: 親レイアウトが高さを与える前提で、ビューア自身は wrapper を持たず内部の
  * `h-full` で親に追従する。`className` を受け取る口は意図的に持たない。
@@ -43,6 +48,7 @@ export function MaterialFullViewer({
   onPageChange,
   onLoadSuccess,
   zoom,
+  initialPage,
 }: MaterialFullViewerProps) {
   const materialType = detectMaterialType(url)
 
@@ -64,6 +70,7 @@ export function MaterialFullViewer({
           onPageChange={onPageChange}
           onLoadSuccess={onLoadSuccess}
           zoom={zoom}
+          initialPage={initialPage}
         />
       </Suspense>
     )

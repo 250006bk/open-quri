@@ -19,6 +19,7 @@ import {
   MaterialFullViewer,
   MY_DRIVE_URL,
   useColabOpenedStore,
+  useMaterialLastPageStore,
 } from '@/features/course'
 import { t } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
@@ -56,6 +57,17 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
   const theme = useThemeStore((s) => s.theme)
   const colabOpened = useColabOpenedStore((s) => s.openedMaterialIds[materialId] === true)
   const markColabOpened = useColabOpenedStore((s) => s.markColabOpened)
+  const setLastPage = useMaterialLastPageStore((s) => s.setLastPage)
+  // 前回この教材で最後に見ていたページ。localStorage 由来のため実行時には型に反する値
+  // （0 以下・小数・文字列）も入り得るが、値の検証は PdfViewer の initialPage 公開契約
+  // （2 以上の整数のみ復元・それ以外は 1 ページ目から）が担うため、ここでは生のまま渡す。
+  const initialPage = useMaterialLastPageStore((s) => s.lastPageByMaterialId[materialId])
+  // IO が観測した現在ページ: ヘッダの n/total 表示の更新と「最後に見ていたページ」の
+  // 保存を同時に行う（issue #1211）
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page)
+    setLastPage(materialId, page)
+  }
   const { sendMessage, isLoading, error, selectThread } = useChatStream(threadId ?? undefined)
 
   // スレッド一覧（同じ講義スコープでフィルタ）
@@ -327,12 +339,17 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
           }
         >
           <MaterialFullViewer
+            // viewer は mount 時点の initialPage で復元先を確定するため、SPA 内で別教材へ
+            // 遷移したとき（同一 Route・同一インスタンス）は key で remount させないと
+            // 遷移先教材の保存ページから復元されない
+            key={materialId}
             url={contentUrl}
             revisedAt={material?.revised_at}
-            onPageChange={setCurrentPage}
+            onPageChange={handlePageChange}
             onLoadSuccess={setTotalPages}
             theme={theme}
             zoom={zoom}
+            initialPage={initialPage}
           />
         </ErrorBoundary>
       ) : (
