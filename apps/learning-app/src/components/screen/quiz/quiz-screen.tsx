@@ -49,7 +49,7 @@ export type QuizView =
   | { kind: 'submitting' }
   | {
       kind: 'submitError'
-      errorType: 'validation' | 'not_found' | 'network'
+      errorType: 'validation' | 'not_found' | 'network' | 'disabled'
       message: string
       onRetry?: () => void
       onNavigate?: () => void
@@ -179,7 +179,7 @@ export function QuizScreen({ onClose, view }: QuizScreenProps) {
                   {t('quiz_submit_error_back_to_lectures_button')}
                 </Button>
               )}
-              {view.errorType === 'validation' && (
+              {(view.errorType === 'validation' || view.errorType === 'disabled') && (
                 <Button onClick={view.onClose}>
                   {t('quiz_submit_error_back_to_lecture_button')}
                 </Button>

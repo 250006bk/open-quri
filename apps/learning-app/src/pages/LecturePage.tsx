@@ -1,4 +1,5 @@
 import { Suspense, useState, useMemo } from 'react'
+import { useSuspenseQueries } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { useViewTransitionNavigate as useNavigate } from '@/lib/useViewTransitionNavigate'
 import { ErrorBoundary } from 'react-error-boundary'
@@ -38,26 +39,43 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
 
   const { questions: recommendedQuestions } = useRecommendedQuestions({ courseSlug, lectureSlug })
 
-  const { data: lecture } = $api.useSuspenseQuery(
-    'get',
-    '/v1/courses/{course_slug}/lectures/{lecture_slug}',
-    { params: { path: { course_slug: courseSlug, lecture_slug: lectureSlug } } }
-  )
-  const { data: materialsData } = $api.useSuspenseQuery(
-    'get',
-    '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials',
-    {
-      params: {
-        path: { course_slug: courseSlug, lecture_slug: lectureSlug },
-        query: { visible: true },
-      },
-    }
-  )
+  // 相互依存のない 3 クエリを並列 fetch する。$api.useSuspenseQuery を並べると
+  // 先頭の suspend で後続の fetch が始まらず直列 waterfall になるため 1 hook に集約
+  const [{ data: course }, { data: lecture }, { data: materialsData }] = useSuspenseQueries({
+    queries: [
+      $api.queryOptions('get', '/v1/courses/{course_slug}', {
+        params: { path: { course_slug: courseSlug } },
+      }),
+      $api.queryOptions('get', '/v1/courses/{course_slug}/lectures/{lecture_slug}', {
+        params: { path: { course_slug: courseSlug, lecture_slug: lectureSlug } },
+      }),
+      $api.queryOptions('get', '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials', {
+        params: {
+          path: { course_slug: courseSlug, lecture_slug: lectureSlug },
+          query: { visible: true },
+        },
+      }),
+    ],
+  })
+
+  // コース単位で理解度チェックが無効なら quiz 系 API を呼ばない。backend が拒否するのは
+  // 受験系（問題取得・回答送信）だけで、下の summary / my-sessions は過去の受験結果の
+  // 閲覧なので無効コースでも 200 を返す。この画面での非表示はフロント側の判定で担保する。
+  // quiz_disabled は optional なので、field を返さない旧 backend は有効として扱う
+  const quizDisabled = course.quiz_disabled === true
+
   const { data: threadsData } = $api.useQuery('get', '/v1/threads')
   const { data: summaryData } = $api.useQuery(
     'get',
     '/v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/summary',
-    { params: { path: { course_slug: courseSlug, lecture_slug: lectureSlug } } }
+    { params: { path: { course_slug: courseSlug, lecture_slug: lectureSlug } } },
+    { enabled: !quizDisabled }
+  )
+  const { data: sessionsData } = $api.useQuery(
+    'get',
+    '/v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/my-sessions',
+    { params: { path: { course_slug: courseSlug, lecture_slug: lectureSlug } } },
+    { enabled: !quizDisabled }
   )
 
   // 教材一覧をマッピング
@@ -89,12 +107,6 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
       }),
     }
   }, [summaryData, locale])
-
-  const { data: sessionsData } = $api.useSuspenseQuery(
-    'get',
-    '/v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/my-sessions',
-    { params: { path: { course_slug: courseSlug, lecture_slug: lectureSlug } } }
-  )
 
   const quizSessions = useMemo(
     () =>
@@ -259,6 +271,7 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
       quizSummary={quizSummary}
       quizSessions={quizSessions}
       isQuizAvailable={isQuizAvailable}
+      isQuizDisabled={quizDisabled}
       chats={chats}
       attachedContexts={attachedContexts}
       availableContexts={availableContexts}

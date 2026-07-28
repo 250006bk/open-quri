@@ -131,6 +131,8 @@ class CatalogQueryService:
             start_date=None,
             # リファレンス実装の agent は講師への質問機能を持たないため常に無効。
             instructor_question_enabled=False,
+            # リファレンス実装はクイズ出題機能を持たない（quiz API は 422 スタブ）ため常に無効。
+            quiz_disabled=True,
         )
 
     def _get_lectures_sync(self, course_slug: str) -> list[LectureListItem] | None:

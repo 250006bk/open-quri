@@ -26,6 +26,14 @@ CourseDetail:
         無効（false）のコースでは受講生は新規の質問を送信できない。
         新規コースの既定は false（opt-in。運営が明示的に有効化するまで送信不可）。
       example: false
+    quiz_disabled:
+      type: boolean
+      description: |
+        このコースで理解度チェックを無効にするか。
+        無効（true）のコースでは学習者に理解度チェックの UI を表示せず、受験もできない。
+        講義単位の is_quiz_available（published 問題数からの導出値）とは独立した設定値。
+        省略時は false（理解度チェックを利用する）と解釈する。
+      example: false
     instructor_question_window_days:
       type: integer
       nullable: true

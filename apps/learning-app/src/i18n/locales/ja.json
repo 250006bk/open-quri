@@ -199,6 +199,7 @@
   "quiz_submit_error_not_found_title": "講義が見つかりません",
   "quiz_submit_error_not_found_message": "講義が見つかりません。",
   "quiz_submit_error_validation_message": "回答データに問題があります。再読み込みしてお試しください。",
+  "quiz_submit_error_disabled_message": "このコースでは理解度チェックを受けられなくなりました。講義に戻ってください。",
   "quiz_submit_error_data_message": "結果の取得に失敗しました。再読み込みしてお試しください。",
   "quiz_submit_error_network_message": "通信エラーが発生しました。回答データは残っているので再送信できます。",
   "quiz_submit_error_send_failed": "送信できませんでした。再送信をお試しください。",
