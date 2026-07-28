@@ -244,7 +244,7 @@ class ErrorResponse(BaseModel):
     error_code: Annotated[
         str | None,
         Field(
-            description="機械可読のエラー識別子。`active_job_exists` / `material_not_indexed` / `material_not_attached_to_lecture` / `no_topic_attached` / `lambda_invoke_failed` / `invalid_explanation` のいずれか。\n既存エラーは error_code 未設定で互換。\n"
+            description="機械可読のエラー識別子。`active_job_exists` / `material_not_indexed` / `material_not_attached_to_lecture` / `no_topic_attached` / `lambda_invoke_failed` / `invalid_explanation` / `quiz_disabled` のいずれか。\n既存エラーは error_code 未設定で互換。\n"
         ),
     ] = None
 

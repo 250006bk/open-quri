@@ -145,9 +145,10 @@ function QuizContent({ courseSlug, lectureSlug }: QuizContentProps) {
             type: 'validation',
             message: t('quiz_submit_error_validation_message'),
           })
-        } else if (response?.status === 403) {
-          // 受験中にコースの理解度チェックが無効化されると送信が 403 になる。再送信しても
-          // 成功しないため、既定の「再送信をお試しください」ではなく専用の文言を出す。
+        } else if (response?.status === 403 && apiError?.error_code === 'quiz_disabled') {
+          // 受験中にコースの理解度チェックが無効化されると、送信が error_code: quiz_disabled の
+          // 403 になる。再送信しても成功しないため、既定の「再送信をお試しください」ではなく
+          // 専用の文言を出す。403 にはコース未所属も含まれるため status だけでは判別しない。
           setSubmitError({
             type: 'disabled',
             message: t('quiz_submit_error_disabled_message'),

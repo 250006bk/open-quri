@@ -440,13 +440,17 @@ describe('QuizPage', () => {
       vi.restoreAllMocks()
     })
 
-    it('送信 403 エラーで再送信を促さず「講義に戻る」ボタンを表示する', async () => {
+    it('送信 403 かつ error_code quiz_disabled のとき再送信を促さず「講義に戻る」ボタンを表示する', async () => {
       // 受験中にコースの理解度チェックが無効化された場合。再送信しても成功しない
       await answerAllAndSubmit(() =>
         Promise.resolve(
-          new Response(JSON.stringify({ detail: 'Quiz is disabled for this course' }), {
-            status: 403,
-          })
+          new Response(
+            JSON.stringify({
+              detail: 'Quiz is disabled for this course',
+              error_code: 'quiz_disabled',
+            }),
+            { status: 403 }
+          )
         )
       )
 
@@ -459,6 +463,30 @@ describe('QuizPage', () => {
         expect(screen.getByRole('button', { name: '講義に戻る' })).toBeInTheDocument()
       })
       expect(screen.queryByRole('button', { name: '再送信' })).not.toBeInTheDocument()
+
+      vi.restoreAllMocks()
+    })
+
+    it('送信 403 でも error_code がなければ理解度チェック無効の文言を出さない', async () => {
+      // コース未所属など quiz 無効化以外の 403。無効化の文言を出すと誤った案内になる
+      await answerAllAndSubmit(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ detail: 'Forbidden' }), {
+            status: 403,
+          })
+        )
+      )
+
+      await waitFor(() => {
+        expect(
+          screen.getByText('送信できませんでした。再送信をお試しください。')
+        ).toBeInTheDocument()
+      })
+      expect(
+        screen.queryByText(
+          'このコースでは理解度チェックを受けられなくなりました。講義に戻ってください。'
+        )
+      ).not.toBeInTheDocument()
 
       vi.restoreAllMocks()
     })
