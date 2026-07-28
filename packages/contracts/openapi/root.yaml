@@ -81,7 +81,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: schemas/users.yaml#/EnsureCurrentUserResponse
+                $ref: '#/components/schemas/EnsureCurrentUserResponse'
         '401':
           description: 認証エラー（トークンが無効または期限切れ）
           content:
@@ -1349,6 +1349,8 @@ components:
       $ref: schemas/users.yaml#/UserSettings
     UpdateUserSettingsRequest:
       $ref: schemas/users.yaml#/UpdateUserSettingsRequest
+    EnsureCurrentUserResponse:
+      $ref: schemas/users.yaml#/EnsureCurrentUserResponse
   securitySchemes:
     bearerAuth:
       type: http

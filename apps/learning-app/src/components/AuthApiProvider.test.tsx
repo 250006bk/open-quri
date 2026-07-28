@@ -6,7 +6,7 @@ import { createAuthenticatedClient } from '@/lib/api'
 import { useApi } from '@/lib/api-context'
 import { useAuthUser } from '@/lib/auth-context'
 import { createMockAuth0State } from '@/test/auth-helpers'
-import { setAnalyticsUserId, clearAnalyticsUserId } from '@/lib/analytics'
+import { setAnalyticsUserId, clearAnalyticsUserId, sendInitialPageView } from '@/lib/analytics'
 import AuthApiProvider from './AuthApiProvider'
 
 const mockExternalId = vi.hoisted(() => '11111111-1111-4111-8111-111111111111')
@@ -26,6 +26,7 @@ vi.mock('@/lib/api', async (importOriginal) => {
 vi.mock('@/lib/analytics', () => ({
   setAnalyticsUserId: vi.fn(),
   clearAnalyticsUserId: vi.fn(),
+  sendInitialPageView: vi.fn(),
 }))
 
 const mockUseAuth0 = useAuth0 as unknown as Mock
@@ -51,6 +52,7 @@ describe('AuthApiProvider', () => {
     })
     vi.mocked(setAnalyticsUserId).mockClear()
     vi.mocked(clearAnalyticsUserId).mockClear()
+    vi.mocked(sendInitialPageView).mockClear()
   })
 
   it('PUT /v1/users/me 成功後に external_id で GA4 の user_id を設定する', async () => {
@@ -67,6 +69,25 @@ describe('AuthApiProvider', () => {
     await waitFor(() => {
       expect(setAnalyticsUserId).toHaveBeenCalledExactlyOnceWith(mockExternalId)
     })
+  })
+
+  it('PUT /v1/users/me 成功後に user_id 設定の後で初回 page_view を送信する', async () => {
+    mockUseAuth0.mockReturnValue(createMockAuth0State({ isAuthenticated: true }))
+
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <AuthApiProvider>
+          <div>テストコンテンツ</div>
+        </AuthApiProvider>
+      </QueryClientProvider>
+    )
+
+    await waitFor(() => {
+      expect(sendInitialPageView).toHaveBeenCalledOnce()
+    })
+    const userIdCallOrder = vi.mocked(setAnalyticsUserId).mock.invocationCallOrder[0]
+    const pageViewCallOrder = vi.mocked(sendInitialPageView).mock.invocationCallOrder[0]
+    expect(userIdCallOrder).toBeLessThan(pageViewCallOrder)
   })
 
   it('ログアウト時に GA4 の user_id をクリアする', async () => {

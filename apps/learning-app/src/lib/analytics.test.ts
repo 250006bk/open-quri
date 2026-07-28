@@ -5,6 +5,7 @@ import {
   trackEvent,
   setAnalyticsUserId,
   clearAnalyticsUserId,
+  sendInitialPageView,
 } from './analytics'
 
 function resetAnalyticsState() {
@@ -53,6 +54,19 @@ describe('initAnalytics', () => {
     })
     expect(configCall).toBeDefined()
     expect(configCall?.[1]).toBe('G-ABC123')
+  })
+
+  it('config command は send_page_view: false を指定し自動 page_view を止める', () => {
+    initAnalytics({ measurementId: 'G-ABC123', enabled: true })
+
+    const configCall = window.dataLayer?.find((entry): entry is IArguments => {
+      return (
+        entry !== null &&
+        typeof entry === 'object' &&
+        (entry as { [k: number]: unknown })[0] === 'config'
+      )
+    })
+    expect(configCall?.[2]).toEqual({ send_page_view: false })
   })
 
   it('dataLayer には Array ではなく Arguments オブジェクトを push する（gtag.js 仕様）', () => {
@@ -382,6 +396,84 @@ describe('setAnalyticsUserId() / clearAnalyticsUserId()', () => {
 
       expect(() => setAnalyticsUserId('11111111-1111-4111-8111-111111111111')).not.toThrow()
       expect(() => clearAnalyticsUserId()).not.toThrow()
+    })
+  })
+})
+
+describe('sendInitialPageView()', () => {
+  beforeEach(() => {
+    resetAnalyticsState()
+    vi.unstubAllEnvs()
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('本番環境かつ ID 設定済みかつ gtag 初期化済みで page_view イベントを送信する', () => {
+    vi.stubEnv('PROD', true)
+    vi.stubEnv('VITE_GA_MEASUREMENT_ID', 'G-TESTID')
+    const mockGtag = vi.fn()
+    window.gtag = mockGtag
+
+    sendInitialPageView()
+
+    expect(mockGtag).toHaveBeenCalledOnce()
+    const [command, eventName, params] = mockGtag.mock.calls[0] as [
+      string,
+      string,
+      Record<string, unknown>,
+    ]
+    expect(command).toBe('event')
+    expect(eventName).toBe('page_view')
+    expect(typeof params.page_location).toBe('string')
+    expect(typeof params.page_path).toBe('string')
+  })
+
+  it('setAnalyticsUserId の後に呼ぶと同じ gtag インスタンスに user_id が set 済みの状態で送信される', () => {
+    vi.stubEnv('PROD', true)
+    vi.stubEnv('VITE_GA_MEASUREMENT_ID', 'G-TESTID')
+    const mockGtag = vi.fn()
+    window.gtag = mockGtag
+
+    setAnalyticsUserId('11111111-1111-4111-8111-111111111111')
+    sendInitialPageView()
+
+    expect(mockGtag).toHaveBeenNthCalledWith(1, 'set', {
+      user_id: '11111111-1111-4111-8111-111111111111',
+    })
+    expect(mockGtag).toHaveBeenNthCalledWith(2, 'event', 'page_view', expect.any(Object))
+  })
+
+  describe('no-op 条件', () => {
+    it('PROD=false のとき gtag を呼ばない', () => {
+      vi.stubEnv('PROD', false)
+      vi.stubEnv('VITE_GA_MEASUREMENT_ID', 'G-TESTID')
+      const mockGtag = vi.fn()
+      window.gtag = mockGtag
+
+      sendInitialPageView()
+
+      expect(mockGtag).not.toHaveBeenCalled()
+    })
+
+    it('VITE_GA_MEASUREMENT_ID が未設定のとき gtag を呼ばない', () => {
+      vi.stubEnv('PROD', true)
+      vi.stubEnv('VITE_GA_MEASUREMENT_ID', '')
+      const mockGtag = vi.fn()
+      window.gtag = mockGtag
+
+      sendInitialPageView()
+
+      expect(mockGtag).not.toHaveBeenCalled()
+    })
+
+    it('window.gtag が undefined のとき例外が発生しない', () => {
+      vi.stubEnv('PROD', true)
+      vi.stubEnv('VITE_GA_MEASUREMENT_ID', 'G-TESTID')
+      window.gtag = undefined
+
+      expect(() => sendInitialPageView()).not.toThrow()
     })
   })
 })

@@ -7,7 +7,7 @@ import { ApiProvider } from '@/lib/api-context'
 import { AuthUserProvider } from '@/lib/auth-context'
 import { EnsureUserErrorScreen } from '@/components/screen/auth/ensure-user-error-screen'
 import { formatErrorDiagnostic } from '@/lib/diagnostics'
-import { setAnalyticsUserId, clearAnalyticsUserId } from '@/lib/analytics'
+import { setAnalyticsUserId, clearAnalyticsUserId, sendInitialPageView } from '@/lib/analytics'
 
 type EnsureUserState = 'pending' | 'ready' | 'failed'
 
@@ -56,7 +56,10 @@ export default function AuthApiProvider({ children }: { children: ReactNode }) {
           setErrorDetail(formatErrorDiagnostic(response.error))
           setEnsureState('failed')
         } else {
+          // user_id を先に設定してから page_view を送ることで、初回 page_view も
+          // アカウント単位で名寄せできるようにする (initAnalytics の send_page_view: false と対)
           setAnalyticsUserId(response.data.external_id)
+          sendInitialPageView()
           setEnsureState('ready')
         }
       })
