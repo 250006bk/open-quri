@@ -50,6 +50,19 @@ export const changelogEntries: ChangelogEntry[] = [
     categories: [{ ja: 'AIチャット', en: 'AI chat' }],
   },
   {
+    date: '2026-07-08',
+    type: 'fix',
+    title: {
+      ja: 'PDF教材内のリンクをクリックして開けるようになりました',
+      en: 'Links inside PDF materials are now clickable',
+    },
+    description: {
+      ja: 'PDF教材の本文中に書かれたリンクを、教材を開いて読んでいるときにそのままクリックして開けるようになりました。',
+      en: 'Links written inside PDF materials can now be clicked and opened directly while you are reading. Previously they could not be clicked.',
+    },
+    categories: [{ ja: '教材', en: 'Materials' }],
+  },
+  {
     date: '2026-06-18',
     type: 'feature',
     title: {
