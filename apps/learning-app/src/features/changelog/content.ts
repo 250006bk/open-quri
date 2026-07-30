@@ -37,6 +37,19 @@ export const roadmapItems: RoadmapItem[] = [
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: '2026-07-28',
+    type: 'improvement',
+    title: {
+      ja: 'PDF教材を最後に見ていたページから読み返せるようになりました',
+      en: 'PDF materials now reopen at the last page you were reading',
+    },
+    description: {
+      ja: 'PDF教材を閉じたり、別のタブに移動して戻ってきたりしても、最後に見ていたページから続けて読めるようになりました。教材ごとに最後のページを覚えているので、長い教材でも毎回読んでいた場所を探し直す必要がありません。',
+      en: 'When you reopen a PDF material — after closing it or switching to another tab and coming back — it now continues from the last page you were reading. Each material remembers your last page, so you no longer have to scroll through long materials to find where you left off.',
+    },
+    categories: [{ ja: '教材', en: 'Materials' }],
+  },
+  {
     date: '2026-07-14',
     type: 'improvement',
     title: {
@@ -48,6 +61,19 @@ export const changelogEntries: ChangelogEntry[] = [
       en: 'When course materials do not contain enough information, AI chat can now say so and add context based on general knowledge. It separates material-based answers from supplemental context and shows only the materials actually used as sources.',
     },
     categories: [{ ja: 'AIチャット', en: 'AI chat' }],
+  },
+  {
+    date: '2026-07-08',
+    type: 'fix',
+    title: {
+      ja: 'PDF教材内のリンクをクリックして開けるようになりました',
+      en: 'Links inside PDF materials are now clickable',
+    },
+    description: {
+      ja: 'PDF教材の本文中に書かれたリンクを、教材を開いて読んでいるときにそのままクリックして開けるようになりました。',
+      en: 'Links written inside PDF materials can now be clicked and opened directly while you are reading. Previously they could not be clicked.',
+    },
+    categories: [{ ja: '教材', en: 'Materials' }],
   },
   {
     date: '2026-06-18',

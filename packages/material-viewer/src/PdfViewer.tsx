@@ -61,6 +61,13 @@ export type PdfViewerFullProps = PdfViewerCommonProps & {
   mode: 'full'
   /** コンテナ幅に対する倍率（0.25〜4.0、デフォルト 1.0＝全幅1枚） */
   zoom?: number
+  /**
+   * 復元先ページ（1-based・full モード専用）。PDF ロード完了後にこのページへ
+   * instant スクロールする。未指定 / 2 未満 / 非整数は復元しない。
+   * mount 時点の値で確定するため、復元後にこの prop を変えても再スクロールしない
+   * （教材切替は親が key で remount して新しい値を渡す）。
+   */
+  initialPage?: number
 }
 
 export type PdfViewerProps = PdfViewerPreviewProps | PdfViewerFullProps
@@ -80,10 +87,29 @@ export function PdfViewer(props: PdfViewerProps) {
   // フルモード用 zoom: コンテナ幅に対する倍率（デフォルト 1.0 = 全幅＝1枚表示）
   const zoom = props.mode === 'full' ? (props.zoom ?? 1.0) : 1
 
+  // 復元先ページ（issue #1211）。ref にするのは、復元の進行状態が描画に影響せず、親が保存値を
+  // 更新して prop が変わっても再スクロールさせないため（教材切替は親の key remount で新値が渡る）。
+  // null は復元不要／復元済み。
+  const rawInitialPage = props.mode === 'full' ? props.initialPage : undefined
+  const pendingRestorePageRef = useRef<number | null>(
+    typeof rawInitialPage === 'number' && Number.isInteger(rawInitialPage) && rawInitialPage >= 2
+      ? rawInitialPage
+      : null
+  )
+  // 最終幅で寸法が確定した Page の番号集合。確定前のラッパはプレースホルダ高しか持たず、
+  // その状態でスクロールすると上のページが後から伸びて着地がズレ、ガード解除後の IO が
+  // 1 ページ目を保存して復元が自壊する（実ブラウザで実測）。
+  const loadedPagesRef = useRef<Set<number>>(new Set())
+
   const { data: pdfBlob } = useSuspenseQuery({
     queryKey: ['pdf', stableCacheKey(url), revisedAt],
     queryFn: () => fetchPdf(url),
     retry: false,
+    // 同一 (URL, revisedAt) の PDF は不変コンテンツで、差し替えは revisedAt の変化が queryKey
+    // ごと切り替える。stale 扱いにするとタブ復帰（refetchOnWindowFocus）のたびに再フェッチされ、
+    // 新しい Blob → 新しい object URL → document 再ロード → スクロールが先頭へ戻り IO が
+    // 1 ページ目を保存してしまう（タブ切替のたびに閲覧位置が失われる実害。実ブラウザで実測）。
+    staleTime: Infinity,
   })
 
   // Object URL は effect 内で生成・破棄を対にし、StrictMode の再マウントでも安全にする。
@@ -125,6 +151,11 @@ export function PdfViewer(props: PdfViewerProps) {
         latestRatio.current.set(pageNum, entry.intersectionRatio)
       }
     }
+    // 復元完了までは観測を親に通知しない（issue #1211）。マウント直後の IO は「最も見えて
+    // いるページ＝1」を通知するため、復元スクロールより先に届くと保存済みページが 1 で
+    // 上書きされて復元が自壊する。ratio の蓄積は上で続けており（IO は threshold を跨いだ
+    // 要素しか再通知しないため捨てると欠ける）、解除後の通知は最新の可視状態から計算される。
+    if (pendingRestorePageRef.current != null) return
     let bestPage: number | null = null
     let bestRatio = 0
     for (const [page, ratio] of latestRatio.current) {
@@ -188,6 +219,40 @@ export function PdfViewer(props: PdfViewerProps) {
     }
   }, [mode, numPages])
 
+  // フルモード用ページ幅: スクロールコンテナの contentRect.width × zoom を整数量子化。
+  // contentRect は box-sizing に応じて content-box / border-box のいずれかを返す。
+  const pageWidth = containerSize ? Math.floor(containerSize.width * zoom) : undefined
+
+  // フルモード: 保存済みページへの復元（issue #1211）。復元先の offsetTop は上のページの高さで
+  // 決まるので、それらが最終確定してからスクロールする。高さは「最終幅 pageWidth」と「各ページの
+  // 寸法確定（onLoadSuccess）」の両方で決まる。pageWidth 未確定の間に届く onLoadSuccess は
+  // react-pdf のデフォルト幅での確定で最終幅では高さが変わるため数えない（width→scale が変われば
+  // onLoadSuccess は再発火し、最終幅確定後に数え直される）。behavior は instant（auto）＝smooth は
+  // 途中ページの IO を余計に発火させるため使わない。
+  const handleFullPageLoadSuccess = (pageNumber: number) => {
+    if (pageWidth == null) return
+    loadedPagesRef.current.add(pageNumber)
+    const target = pendingRestorePageRef.current
+    if (target == null || numPages == null) return
+    const clamped = Math.min(target, numPages)
+    for (let page = 1; page <= clamped; page++) {
+      if (!loadedPagesRef.current.has(page)) return
+    }
+    pageRefs.current.get(clamped)?.scrollIntoView({ block: 'start', behavior: 'auto' })
+    // ラッパ不在等でスクロールできなくても解除する（復元は 1 回きり・以降のページ保存を止めない）
+    pendingRestorePageRef.current = null
+  }
+
+  // 復元先ページ自身とそれより上のロード失敗では寸法が確定せず復元が成立しないため、ガードを
+  // 解除して以降のページ保存が永久に止まるのを防ぐ（下のページの失敗は着地に影響しないので解除しない）。
+  const handleFullPageLoadError = (pageNumber: number) => {
+    const target = pendingRestorePageRef.current
+    if (target == null || numPages == null) return
+    if (pageNumber <= Math.min(target, numPages)) {
+      pendingRestorePageRef.current = null
+    }
+  }
+
   // プレビューモード: コンテナに収まるように計測。
   useEffect(() => {
     if (mode !== 'preview') return
@@ -211,10 +276,6 @@ export function PdfViewer(props: PdfViewerProps) {
     return () => observer.disconnect()
   }, [mode])
 
-  // フルモード用ページ幅: スクロールコンテナの contentRect.width × zoom を整数量子化。
-  // contentRect は box-sizing に応じて content-box / border-box のいずれかを返す。
-  const pageWidth = containerSize ? Math.floor(containerSize.width * zoom) : undefined
-
   // プレビューモード: contain（コンテナ内に収める）表示。
   // full モードの fit-width と異なり、縦長 PDF がコンテナ高さを超えて見切れないよう
   // ページ実寸のアスペクト比を考慮する。コンテナより縦長なら高さ基準、横長なら幅基準。
@@ -224,6 +285,9 @@ export function PdfViewer(props: PdfViewerProps) {
       : previewSize?.width
 
   const handleLoadSuccess = ({ numPages: count }: { numPages: number }) => {
+    // 新しい document のページ寸法確定を数え直す（PDF 差し替えで同じページ数でも、
+    // ラッパは作り直されて再びプレースホルダ高から始まるため）
+    loadedPagesRef.current.clear()
     setParsed(true)
     setNumPages(count)
     setError(false)
@@ -398,6 +462,8 @@ export function PdfViewer(props: PdfViewerProps) {
                     renderTextLayer
                     renderAnnotationLayer
                     width={pageWidth}
+                    onLoadSuccess={() => handleFullPageLoadSuccess(pageNumber)}
+                    onLoadError={() => handleFullPageLoadError(pageNumber)}
                   />
                 </div>
               ))}

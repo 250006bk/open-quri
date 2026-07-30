@@ -12,12 +12,15 @@ import { resolveLocalized, type Localized } from './users'
 // - dl-2026s: ja 主言語・英訳なしコース（en 設定でも ja 値＝コース単位フォールバック）
 // - ml-intro: en 主言語・日本語訳なしコース（ja 設定でも en 値＝逆方向フォールバック）
 // - machine-learning-101: 講師質問デモ用コース（instructor_question_enabled: true）
+// - ai-seminar-2026s: 理解度チェック無効デモ用コース（quiz_disabled: true）
 const mockCourseList: Array<{
   slug: string
   titles: Localized
   start_date: string | null
   instructor_question_enabled: boolean
   instructor_question_window_days?: number | null
+  // 省略時は理解度チェックを利用する（レスポンスでは false を返す）
+  quiz_disabled?: boolean
 }> = [
   {
     slug: 'llm-2026s',
@@ -45,6 +48,15 @@ const mockCourseList: Array<{
     start_date: '2026-06-01',
     instructor_question_enabled: true,
     instructor_question_window_days: 7,
+  },
+  {
+    // 理解度チェックを運用しないコースのデモ用。
+    // quiz_disabled: true で learning-app の quiz 関連 UI が一切表示されない。
+    slug: 'ai-seminar-2026s',
+    titles: { ja: 'AI応用セミナー 2026 Spring', en: 'Applied AI Seminar 2026 Spring' },
+    start_date: '2026-05-01',
+    instructor_question_enabled: false,
+    quiz_disabled: true,
   },
 ]
 
@@ -103,6 +115,15 @@ const mockLectures: Record<
       slug: 'lecture-01',
       titles: { en: 'Lecture 1: What is Machine Learning?' },
       scheduled_at: null,
+    },
+  ],
+  // 理解度チェック無効デモ用。scheduled_at あり（is_quiz_available: true）でも
+  // コース単位の quiz_disabled: true が優先されて quiz UI が非表示になることを確認できる。
+  'ai-seminar-2026s': [
+    {
+      slug: 'lecture-01',
+      titles: { ja: '第1回 生成AIの活用事例', en: 'Lecture 1: Generative AI in Practice' },
+      scheduled_at: '2026-05-08T15:00:00+09:00',
     },
   ],
   // 講師質問フロー（Story 6）デモ用。各 slug で受付状態が異なる。
@@ -480,6 +501,7 @@ export const materialsHandlers = [
         title: resolveLocalized(course.titles),
         start_date: course.start_date,
         instructor_question_enabled: course.instructor_question_enabled,
+        quiz_disabled: course.quiz_disabled ?? false,
         instructor_question_window_days: course.instructor_question_window_days ?? null,
       })
     }

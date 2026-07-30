@@ -3,6 +3,7 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import QuizPage from './QuizPage'
+import QuizEnabledGuard from '@/app/QuizEnabledGuard'
 import { TestApiProvider } from '@/test/api-test-utils'
 import { useQuizStore } from '@/features/quiz'
 
@@ -22,6 +23,15 @@ vi.mock('@/lib/api', async (importOriginal) => {
 vi.mock('@/lib/analytics', () => ({
   trackEvent: (...args: unknown[]) => mockTrackEvent(...args),
 }))
+
+const mockCourse = {
+  slug: 'llm-2026s',
+  title: 'LLM講座 2026 Spring',
+  start_date: '2026-04-01',
+  instructor_question_enabled: false,
+  quiz_disabled: false,
+  instructor_question_window_days: null,
+}
 
 const mockLecture = {
   title: '第2回 Transformer アーキテクチャ',
@@ -58,12 +68,16 @@ function mockResponse(data: unknown, status = 200) {
 }
 
 function setupMocks(options?: {
+  courseResponse?: unknown
+  courseStatus?: number
   lectureResponse?: unknown
   lectureStatus?: number
   questionsResponse?: unknown
   questionsStatus?: number
 }) {
   const {
+    courseResponse = mockCourse,
+    courseStatus = 200,
     lectureResponse = mockLecture,
     lectureStatus = 200,
     questionsResponse = mockQuestions,
@@ -71,6 +85,9 @@ function setupMocks(options?: {
   } = options ?? {}
 
   mockApiGet.mockImplementation((url: string) => {
+    if (url === '/v1/courses/{course_slug}') {
+      return Promise.resolve(mockResponse(courseResponse, courseStatus))
+    }
     if (url.includes('/quiz/questions')) {
       return Promise.resolve(mockResponse(questionsResponse, questionsStatus))
     }
@@ -95,7 +112,13 @@ function renderQuizPage(courseSlug = 'llm-2026s', lectureSlug = 'lecture-01') {
       <TestApiProvider>
         <MemoryRouter initialEntries={[`/courses/${courseSlug}/lectures/${lectureSlug}/quiz`]}>
           <Routes>
-            <Route path="/courses/:courseSlug/lectures/:lectureSlug/quiz" element={<QuizPage />} />
+            {/* 実ルーティングと同じく QuizEnabledGuard 配下にマウントする */}
+            <Route element={<QuizEnabledGuard />}>
+              <Route
+                path="/courses/:courseSlug/lectures/:lectureSlug/quiz"
+                element={<QuizPage />}
+              />
+            </Route>
             <Route
               path="/courses/:courseSlug/lectures/:lectureSlug"
               element={<div data-testid="lecture-page">lecture page</div>}
@@ -147,6 +170,17 @@ describe('QuizPage', () => {
       await waitFor(() => {
         expect(screen.getByText('前の問題には戻れません')).toBeInTheDocument()
       })
+    })
+
+    it('コースの quiz_disabled が true のとき開始画面を表示せず講義画面へリダイレクトする', async () => {
+      setupMocks({ courseResponse: { ...mockCourse, quiz_disabled: true } })
+
+      renderQuizPage()
+
+      await waitFor(() => {
+        expect(screen.getByTestId('lecture-page')).toBeInTheDocument()
+      })
+      expect(screen.queryByRole('heading', { name: '理解度チェック' })).not.toBeInTheDocument()
     })
   })
 
@@ -402,6 +436,57 @@ describe('QuizPage', () => {
         ).toBeInTheDocument()
         expect(screen.getByRole('button', { name: '講義に戻る' })).toBeInTheDocument()
       })
+
+      vi.restoreAllMocks()
+    })
+
+    it('送信 403 かつ error_code quiz_disabled のとき再送信を促さず「講義に戻る」ボタンを表示する', async () => {
+      // 受験中にコースの理解度チェックが無効化された場合。再送信しても成功しない
+      await answerAllAndSubmit(() =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify({
+              detail: 'Quiz is disabled for this course',
+              error_code: 'quiz_disabled',
+            }),
+            { status: 403 }
+          )
+        )
+      )
+
+      await waitFor(() => {
+        expect(
+          screen.getByText(
+            'このコースでは理解度チェックを受けられなくなりました。講義に戻ってください。'
+          )
+        ).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: '講義に戻る' })).toBeInTheDocument()
+      })
+      expect(screen.queryByRole('button', { name: '再送信' })).not.toBeInTheDocument()
+
+      vi.restoreAllMocks()
+    })
+
+    it('送信 403 でも error_code がなければ理解度チェック無効の文言を出さない', async () => {
+      // コース未所属など quiz 無効化以外の 403。無効化の文言を出すと誤った案内になる
+      await answerAllAndSubmit(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ detail: 'Forbidden' }), {
+            status: 403,
+          })
+        )
+      )
+
+      await waitFor(() => {
+        expect(
+          screen.getByText('送信できませんでした。再送信をお試しください。')
+        ).toBeInTheDocument()
+      })
+      expect(
+        screen.queryByText(
+          'このコースでは理解度チェックを受けられなくなりました。講義に戻ってください。'
+        )
+      ).not.toBeInTheDocument()
 
       vi.restoreAllMocks()
     })

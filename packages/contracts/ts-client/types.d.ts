@@ -456,6 +456,8 @@ export interface paths {
          * 理解度チェックの回答を送信し採点する
          * @description 受講生が理解度チェックの回答を送信する。
          *     自動採点を行い、セッション・回答・トピック別スコアを返却する。
+         *     コースが理解度チェックを利用しない設定（quiz_disabled=true）の場合は
+         *     `error_code: quiz_disabled` の403を返却する。
          */
         post: operations["submitQuizSession"];
         delete?: never;
@@ -498,6 +500,8 @@ export interface paths {
          *     初回受験はランダム選出。2回目以降は解答履歴に基づく適応的出題
          *     （Leitner-lite: 未出題保証 + 間隔反復 + 弱点優先）。
          *     正解は含まれない。publishedが10問未満の場合は422を返却する。
+         *     コースが理解度チェックを利用しない設定（quiz_disabled=true）の場合は
+         *     `error_code: quiz_disabled` の403を返却する。
          */
         get: operations["fetchQuizQuestions"];
         put?: never;
@@ -578,6 +582,14 @@ export interface components {
              * @example false
              */
             instructor_question_enabled: boolean;
+            /**
+             * @description このコースで理解度チェックを無効にするか。
+             *     無効（true）のコースでは学習者に理解度チェックの UI を表示せず、受験もできない。
+             *     講義単位の is_quiz_available（published 問題数からの導出値）とは独立した設定値。
+             *     省略時は false（理解度チェックを利用する）と解釈する。
+             * @example false
+             */
+            quiz_disabled?: boolean;
             /**
              * @description 講義回スコープの質問の既定受付日数（講義予定日 scheduled_at 起点）。
              *     講義回ごとの開始/終了日時で上書きでき、null は期間制限なしを表す。
@@ -886,7 +898,7 @@ export interface components {
             /** @description エラーメッセージ */
             detail: string;
             /**
-             * @description 機械可読のエラー識別子。`active_job_exists` / `material_not_indexed` / `material_not_attached_to_lecture` / `no_topic_attached` / `lambda_invoke_failed` / `invalid_explanation` のいずれか。
+             * @description 機械可読のエラー識別子。`active_job_exists` / `material_not_indexed` / `material_not_attached_to_lecture` / `no_topic_attached` / `lambda_invoke_failed` / `invalid_explanation` / `quiz_disabled` のいずれか。
              *     既存エラーは error_code 未設定で互換。
              */
             error_code?: string | null;

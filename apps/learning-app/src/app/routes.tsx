@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { ErrorBoundary } from 'react-error-boundary'
 import AppShell from './AppShell'
+import QuizEnabledGuard from './QuizEnabledGuard'
 import HomePage from '@/pages/HomePage'
 import ChatPage from '@/pages/ChatPage'
 import ChangelogPage from '@/pages/ChangelogPage'
@@ -66,11 +67,13 @@ export default function AppRoutes() {
         />
       </Route>
       <Route path="/courses/:courseSlug/materials/:materialId" element={<MaterialPage />} />
-      <Route path="/courses/:courseSlug/lectures/:lectureSlug/quiz" element={<QuizPage />} />
-      <Route
-        path="/courses/:courseSlug/lectures/:lectureSlug/results/:sessionId"
-        element={<QuizResultDetailPage />}
-      />
+      <Route element={<QuizEnabledGuard />}>
+        <Route path="/courses/:courseSlug/lectures/:lectureSlug/quiz" element={<QuizPage />} />
+        <Route
+          path="/courses/:courseSlug/lectures/:lectureSlug/results/:sessionId"
+          element={<QuizResultDetailPage />}
+        />
+      </Route>
     </Routes>
   )
 }
