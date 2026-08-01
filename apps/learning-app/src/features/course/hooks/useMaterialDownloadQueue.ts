@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useClient } from '@/lib/api-context'
 import { trackEvent, type ScreenName } from '@/lib/analytics'
 
@@ -45,7 +45,18 @@ export function useMaterialDownloadQueue(context: {
   const canceledRef = useRef(false)
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const contextRef = useRef(context)
-  contextRef.current = context
+
+  // 計測用の値は描画の副作用にしないため effect で同期する
+  useEffect(() => {
+    contextRef.current = context
+  }, [context])
+
+  // 画面を離れた後に完了表示を消そうとしないよう、待機中のタイマーを片付ける
+  useEffect(() => {
+    return () => {
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current)
+    }
+  }, [])
 
   const downloadOne = useCallback(
     async (target: DownloadTarget) => {
@@ -97,8 +108,10 @@ export function useMaterialDownloadQueue(context: {
         try {
           await downloadOne(target)
           setDownloadStates((prev) => ({ ...prev, [target.id]: 'done' }))
-        } catch {
-          // 1 件失敗しても行列は止めない。失敗した資料だけ再試行できる状態で残す
+        } catch (cause) {
+          // 1 件失敗しても行列は止めない。失敗した資料だけ再試行できる状態で残す。
+          // 画面には「失敗・再試行できる」ことだけを出すので、原因は握り潰さず開発者向けに残す
+          console.error('教材のダウンロードに失敗しました', { materialId: target.id, cause })
           setDownloadStates((prev) => ({ ...prev, [target.id]: 'error' }))
         } finally {
           queueRef.current.shift()
