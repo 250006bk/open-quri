@@ -249,46 +249,70 @@ function InteractiveLectureScreen(props: React.ComponentProps<typeof LectureScre
 
 /**
  * ダウンロードを模擬する wrapper。
- * 実装では「押した時点で取得 URL を取り直して 1 件ずつ保存する」ため、
- * ここでも 1 件ずつ順番に状態を進めて待ち時間の見え方を再現する。
+ * 本実装（`useMaterialDownloadQueue`）と同じく **単一の待ち行列**で、
+ * 押された順に 1 件ずつしか処理しない。カードのボタンを連打しても
+ * 一括ボタンで積んでも、動きは同じになる。
  */
 function DownloadSimulator({
   failIds = [],
   ...props
 }: React.ComponentProps<typeof LectureScreen> & { failIds?: string[] }) {
   const [states, setStates] = useState<Record<string, MaterialDownloadState>>({})
+  const queue = useRef<MaterialItem[]>([])
+  const pendingIds = useRef<Set<string>>(new Set())
+  const draining = useRef(false)
   const canceled = useRef(false)
 
-  const run = async (targets: MaterialItem[]) => {
-    canceled.current = false
-    setStates(Object.fromEntries(targets.map((m) => [m.id, 'queued' as MaterialDownloadState])))
-    for (const target of targets) {
-      if (canceled.current) return
-      setStates((prev) => ({ ...prev, [target.id]: 'downloading' }))
-      await new Promise((resolve) => setTimeout(resolve, 1200))
-      if (canceled.current) return
-      setStates((prev) => ({
-        ...prev,
-        [target.id]: failIds.includes(target.id) ? 'error' : 'done',
-      }))
+  const drain = async () => {
+    if (draining.current) return
+    draining.current = true
+    try {
+      while (queue.current.length > 0) {
+        if (canceled.current) {
+          const dropped = queue.current.splice(0)
+          dropped.forEach((m) => pendingIds.current.delete(m.id))
+          setStates((prev) => {
+            const next = { ...prev }
+            dropped.forEach((m) => delete next[m.id])
+            return next
+          })
+          break
+        }
+        const target = queue.current[0]!
+        setStates((prev) => ({ ...prev, [target.id]: 'downloading' }))
+        await new Promise((resolve) => setTimeout(resolve, 1200))
+        setStates((prev) => ({
+          ...prev,
+          [target.id]: failIds.includes(target.id) ? 'error' : 'done',
+        }))
+        queue.current.shift()
+        pendingIds.current.delete(target.id)
+      }
+    } finally {
+      draining.current = false
     }
+  }
+
+  const enqueue = (targets: MaterialItem[]) => {
+    const fresh = targets.filter((m) => !pendingIds.current.has(m.id))
+    if (fresh.length === 0) return
+    canceled.current = false
+    fresh.forEach((m) => pendingIds.current.add(m.id))
+    queue.current.push(...fresh)
+    setStates((prev) => ({
+      ...prev,
+      ...Object.fromEntries(fresh.map((m) => [m.id, 'queued' as MaterialDownloadState])),
+    }))
+    void drain()
   }
 
   return (
     <InteractiveLectureScreen
       {...props}
       downloadStates={states}
-      onDownloadMaterials={run}
+      onDownloadMaterials={enqueue}
       onStopDownload={() => {
         canceled.current = true
-        setStates((prev) =>
-          Object.fromEntries(
-            Object.entries(prev).map(([id, s]) => [
-              id,
-              s === 'queued' || s === 'downloading' ? 'idle' : s,
-            ])
-          )
-        )
       }}
     />
   )
@@ -411,7 +435,8 @@ export const WithSkippedMaterial: Story = {
  * 配布不可の資料と外部リンクにはボタンを出さない（押せないボタンを並べない）。
  * カード本体を押すと従来どおりプレビューが開き、ボタンだけが独立して押せる。
  *
- * ボタンを押すと、取得 URL を取り直す待ち時間 → 完了 の順に表示が変わる。
+ * **複数のボタンを続けて押しても同時には走らない。** 押した順に待ち行列へ積まれ、
+ * 上から 1 件ずつ処理される。2 件以上になると進捗行が出る。
  *
  * @summary カードごとのダウンロードボタン
  */
@@ -428,16 +453,15 @@ export const MaterialDownload: Story = {
 }
 
 /**
- * 資料を選んで、1 件ずつ順番に保存していく操作。
- * 「選択してダウンロード」で選択モードに入り、選んだ資料を上から順に 1 件ずつ処理する。
- * ZIP でまとめず、利用者がボタンを 1 つずつ押したのと同じ動きにするため、
- * 進捗行に「何件目か」を出し、途中で中止できるようにしている。
+ * 「一括ダウンロード」で、その講義のダウンロード可能な資料をまとめて保存する。
+ * ZIP にはせず、カードのボタンを 1 つずつ押したのとまったく同じ待ち行列に
+ * 全件を積むだけ。だから動きは「上から順に 1 件ずつ」で、途中で中止もできる。
  *
- * 選択モード中は、配布不可の資料と外部リンクは選べない（減光表示）。
+ * 一括ボタンは対象が 2 件以上あるときだけ出る（1 件ならカードのボタンで足りるため）。
  *
- * @summary 選択して順番にダウンロード
+ * @summary 一括ダウンロード（中身は順次）
  */
-export const SelectAndDownloadInOrder: Story = {
+export const DownloadAllInOrder: Story = {
   render: () => (
     <DownloadSimulator
       title="第1回: 大規模言語モデルの基礎"
@@ -445,7 +469,6 @@ export const SelectAndDownloadInOrder: Story = {
       quizSummary={null}
       chats={mockChats}
       promptSuggestions={mockPromptSuggestions}
-      selectableDownload
     />
   ),
 }
@@ -467,7 +490,6 @@ export const MaterialDownloadFailed: Story = {
       quizSummary={null}
       chats={mockChats}
       promptSuggestions={mockPromptSuggestions}
-      selectableDownload
       failIds={['mat-3']}
     />
   ),
@@ -475,7 +497,8 @@ export const MaterialDownloadFailed: Story = {
 
 /**
  * 順次ダウンロードが進行中の瞬間を固定表示したもの。
- * 進行中の資料はスピナー、待機中の資料は薄いアイコン、完了した資料はチェックになる。
+ * 進行中の資料はスピナー、順番待ちの資料は薄いアイコン、完了した資料はチェックになる。
+ * 進行中は一括ダウンロードのボタンが押せなくなる。
  *
  * @summary 順次ダウンロードの進行中表示
  */
@@ -487,7 +510,6 @@ export const SequentialDownloadInProgress: Story = {
       quizSummary={null}
       chats={mockChats}
       promptSuggestions={mockPromptSuggestions}
-      selectableDownload
       downloadStates={{
         'mat-1': 'done',
         'mat-5': 'downloading',

@@ -1,14 +1,14 @@
-import { useState } from 'react'
 import {
   BadgeCheck,
   Ban,
   CornerDownLeft,
+  Download,
   ExternalLink,
   FileText,
   MessageCircle,
 } from 'lucide-react'
-import { Checkbox } from '@quri/ui/checkbox'
 import { TopicScoreList } from '@/features/quiz'
+import type { MaterialDownloadState } from '@/features/course'
 import {
   PromptInput,
   PromptInputTextarea,
@@ -24,10 +24,7 @@ import { useLocaleStore } from '@/stores/localeStore'
 import { formatScheduleParts } from '@/lib/date'
 import { ContentCard } from '../_shared/content-card'
 import { ContentPreviewDialog } from '../_shared/content-preview-dialog'
-import {
-  MaterialDownloadButton,
-  type MaterialDownloadState,
-} from '../_shared/material-download-button'
+import { MaterialDownloadButton } from '../_shared/material-download-button'
 import type { ChatHistoryItem, ContentPreview } from '../_shared/types'
 import { Button } from '@quri/ui/button'
 
@@ -114,14 +111,13 @@ export type LectureScreenProps = {
    */
   downloadStates?: Record<string, MaterialDownloadState>
   /**
-   * ダウンロード開始時のコールバック。単体ボタンは 1 件、選択ダウンロードは複数件を渡す。
-   * 複数件は「利用者がボタンを 1 つずつ押したのと同じ」= 順番に 1 件ずつ処理する想定。
+   * ダウンロード開始時のコールバック。カードのボタンは 1 件、一括ボタンは全件を渡す。
+   * 受け取り側は単一の待ち行列に積み、**必ず 1 件ずつ順番に**処理する
+   * （同時に走らせない）。だから連打も一括も動きは同じになる。
    */
   onDownloadMaterials?: (materials: MaterialItem[]) => void
   /** 進行中のダウンロードを中止する */
   onStopDownload?: () => void
-  /** 複数選択してまとめてダウンロードする導線を出すか（既定: false） */
-  selectableDownload?: boolean
   /** 理解度チェックカードクリック時のコールバック */
   onQuizClick?: () => void
   /** 受験結果クリック時のコールバック */
@@ -174,7 +170,6 @@ export function LectureScreen({
   downloadStates = {},
   onDownloadMaterials,
   onStopDownload,
-  selectableDownload = false,
   onQuizClick,
   onSessionClick,
   onSubmit,
@@ -185,34 +180,19 @@ export function LectureScreen({
   onOpen,
 }: LectureScreenProps) {
   const locale = useLocaleStore((s) => s.locale)
-  const [selectMode, setSelectMode] = useState(false)
-  const [selectedIds, setSelectedIds] = useState<string[]>([])
 
   const downloadableMaterials = materials.filter((m) => m.downloadable)
   const canDownload = onDownloadMaterials != null && downloadableMaterials.length > 0
-  // 「選択してまとめて」は 2 件以上ないと単体ボタンと変わらないので出さない
-  const canSelectDownload = canDownload && selectableDownload && downloadableMaterials.length >= 2
+  // 一括ボタンは 2 件以上ないとカード単体のボタンと変わらないので出さない
+  const showDownloadAll = canDownload && downloadableMaterials.length >= 2
 
   // 進捗は downloadStates から導出する（画面側に進捗の複製を持たない）
   const inFlight = Object.values(downloadStates)
   const activeTotal = inFlight.filter((s) => s !== 'idle').length
   const settled = inFlight.filter((s) => s === 'done' || s === 'error').length
   const running = inFlight.some((s) => s === 'downloading' || s === 'queued')
-  // 単体ダウンロードはボタンのスピナーで足りるので、進捗行は複数件のときだけ出す
+  // 1 件だけのときはボタンのスピナーで足りるので、進捗行は複数件のときだけ出す
   const showProgress = activeTotal >= 2
-
-  const exitSelectMode = () => {
-    setSelectMode(false)
-    setSelectedIds([])
-  }
-  const toggleSelected = (id: string) =>
-    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
-  const startSelectedDownload = () => {
-    const targets = downloadableMaterials.filter((m) => selectedIds.includes(m.id))
-    if (targets.length === 0) return
-    onDownloadMaterials?.(targets)
-    exitSelectMode()
-  }
 
   const bestPct =
     quizSummary != null && quizSummary.bestTotal > 0
@@ -279,46 +259,17 @@ export function LectureScreen({
         {/* コンテンツカード（教材 + 理解度チェック） */}
         {showContentCardGrid && (
           <div className="space-y-3">
-            {/* 選択ダウンロードのツールバー */}
-            {canSelectDownload && !selectMode && !running && (
+            {/* 一括ダウンロード（中身は 1 件ずつ順番に処理する。カードのボタンと同じ列に積むだけ） */}
+            {showDownloadAll && (
               <div className="flex justify-end">
                 <button
                   type="button"
-                  onClick={() => setSelectMode(true)}
-                  className="text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+                  onClick={() => onDownloadMaterials?.(downloadableMaterials)}
+                  disabled={running}
+                  className="flex items-center gap-1.5 text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline disabled:cursor-default disabled:opacity-50 disabled:hover:no-underline"
                 >
-                  {t('lecture_materials_select_start')}
-                </button>
-              </div>
-            )}
-            {selectMode && (
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-3">
-                  <span className="text-xs text-muted-foreground">
-                    {t('lecture_materials_select_hint')}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSelectedIds(
-                        selectedIds.length === downloadableMaterials.length
-                          ? []
-                          : downloadableMaterials.map((m) => m.id)
-                      )
-                    }
-                    className="text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
-                  >
-                    {selectedIds.length === downloadableMaterials.length
-                      ? t('lecture_materials_select_clear')
-                      : t('lecture_materials_select_all')}
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  onClick={exitSelectMode}
-                  className="text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
-                >
-                  {t('lecture_materials_select_cancel')}
+                  <Download className="size-3.5" aria-hidden="true" />
+                  {t('lecture_materials_download_all')}
                 </button>
               </div>
             )}
@@ -338,38 +289,7 @@ export function LectureScreen({
                   <FileText className="size-4" />
                 )
 
-                // 選択モード: ダウンロード可能な教材だけ選べる。他は減光して操作させない
-                if (selectMode) {
-                  return material.downloadable ? (
-                    <ContentCard
-                      key={material.id}
-                      icon={icon}
-                      label={material.title}
-                      description={material.description}
-                      notice={notice}
-                      selected={selectedIds.includes(material.id)}
-                      leading={
-                        <Checkbox
-                          checked={selectedIds.includes(material.id)}
-                          onCheckedChange={() => toggleSelected(material.id)}
-                          aria-label={material.title}
-                        />
-                      }
-                      onClick={() => toggleSelected(material.id)}
-                    />
-                  ) : (
-                    <div key={material.id} className="opacity-50">
-                      <ContentCard
-                        icon={icon}
-                        label={material.title}
-                        description={material.description}
-                        notice={notice}
-                      />
-                    </div>
-                  )
-                }
-
-                // 通常モード: ダウンロード可能なファイル教材だけ右端にボタンを出す
+                // ダウンロード可能なファイル教材だけ右端にボタンを出す
                 const actions =
                   canDownload && material.downloadable ? (
                     <MaterialDownloadButton
@@ -419,7 +339,7 @@ export function LectureScreen({
                   />
                 )
               })}
-              {showQuizUnavailableCard && !selectMode && (
+              {showQuizUnavailableCard && (
                 <ContentCard
                   icon={<BadgeCheck className="size-4" />}
                   label={t('lecture_quiz_unavailable_label')}
@@ -427,19 +347,6 @@ export function LectureScreen({
                 />
               )}
             </div>
-
-            {/* 選択ダウンロードの実行ボタン */}
-            {selectMode && (
-              <div className="flex justify-end">
-                <Button
-                  size="sm"
-                  disabled={selectedIds.length === 0}
-                  onClick={startSelectedDownload}
-                >
-                  {t('lecture_materials_download_selected', { count: selectedIds.length })}
-                </Button>
-              </div>
-            )}
 
             {/* 順次ダウンロードの進捗（複数件のときのみ） */}
             {showProgress && (

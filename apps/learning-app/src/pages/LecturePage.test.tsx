@@ -38,9 +38,12 @@ vi.mock('@/features/chat/hooks/useChatStream', () => ({
 vi.mock('@/features/course', async () => {
   const { useColabOpenedStore } = await import('@/features/course/stores/colabOpenedStore')
   const { buildColabUrl } = await import('@/features/course/colab')
+  const { useMaterialDownloadQueue } =
+    await import('@/features/course/hooks/useMaterialDownloadQueue')
   return {
     useColabOpenedStore,
     buildColabUrl,
+    useMaterialDownloadQueue,
     MaterialPreview: ({ materialId }: { materialId: string }) => (
       <div data-testid="material-preview" data-material-id={materialId} />
     ),
@@ -820,6 +823,66 @@ describe('LecturePage', () => {
       const params = callArgs![1] as Record<string, unknown>
       expect(Object.keys(params)).not.toContain('external_url')
       expect(Object.keys(params)).not.toContain('url')
+    })
+  })
+
+  describe('資料カードからのダウンロード', () => {
+    const downloadableMaterials = [
+      { ...mockMaterials[0], downloadable: true },
+      { ...mockMaterials[1], downloadable: false },
+    ]
+
+    beforeEach(() => {
+      mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
+        if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}')
+          return Promise.resolve(mockResponse(mockLecture))
+        if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials')
+          return Promise.resolve(mockResponse(downloadableMaterials))
+        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        return Promise.resolve(mockResponse(null))
+      })
+    })
+
+    it('downloadable な教材にだけダウンロードボタンを出し、押すと取得 URL を引いて保存する', async () => {
+      // jsdom は実ナビゲーションを行わないため、保存の起動はクリックの発生で観測する
+      const clickedHrefs: string[] = []
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+        this: HTMLAnchorElement
+      ) {
+        clickedHrefs.push(this.href)
+      })
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            ...mockMaterialDetail,
+            content_url: 'https://example-bucket.s3.amazonaws.com/mat-1.pdf?sig=x',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+
+      renderLecturePage()
+      await waitFor(() => {
+        expect(screen.getByText('スライド')).toBeInTheDocument()
+      })
+
+      // downloadable: false の教材にはボタンを出さない
+      expect(screen.getAllByRole('button', { name: 'ダウンロード' })).toHaveLength(1)
+
+      fireEvent.click(screen.getByRole('button', { name: 'ダウンロード' }))
+
+      await waitFor(() => {
+        expect(clickedHrefs).toHaveLength(1)
+      })
+      const fetched = fetchSpy.mock.calls[0]?.[0]
+      const fetchedUrl = fetched instanceof Request ? fetched.url : String(fetched)
+      expect(fetchedUrl).toContain('/v1/materials/mat-1')
+      expect(clickedHrefs[0]).toContain('mat-1.pdf')
+      expect(mockTrackEvent).toHaveBeenCalledWith(
+        'material_download',
+        expect.objectContaining({ screen_name: 'lecture_detail', material_id: 'mat-1' })
+      )
     })
   })
 })

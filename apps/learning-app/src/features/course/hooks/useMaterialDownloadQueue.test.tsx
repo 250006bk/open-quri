@@ -1,0 +1,209 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { renderHook, act, waitFor } from '@testing-library/react'
+import { createElement, type ReactNode } from 'react'
+import { TestApiProvider } from '@/test/api-test-utils'
+import { useMaterialDownloadQueue } from './useMaterialDownloadQueue'
+
+/** fetch の解決をテスト側で握るための deferred */
+type Deferred = { url: string; resolve: (value: Response) => void; reject: (reason: Error) => void }
+
+let deferreds: Deferred[] = []
+let clickedHrefs: string[] = []
+
+function materialDetailResponse(id: string) {
+  return new Response(
+    JSON.stringify({
+      id,
+      title: `教材 ${id}`,
+      document_type: 'file',
+      indexing_status: 'indexed',
+      revised_at: '2026-04-01T10:00:00+09:00',
+      visible: true,
+      downloadable: true,
+      display_order: 0,
+      content_url: `https://example-bucket.s3.amazonaws.com/${id}.pdf?sig=x`,
+    }),
+    { status: 200, headers: { 'Content-Type': 'application/json' } }
+  )
+}
+
+function wrapper({ children }: { children: ReactNode }) {
+  return createElement(TestApiProvider, null, children)
+}
+
+function target(id: string) {
+  return { id, title: `教材 ${id}` }
+}
+
+/** 直近に取得しようとした教材 ID（fetch の URL から拾う） */
+function requestedIds() {
+  return deferreds.map((d) => d.url.split('/v1/materials/')[1]?.split('?')[0] ?? '')
+}
+
+beforeEach(() => {
+  deferreds = []
+  clickedHrefs = []
+  vi.spyOn(globalThis, 'fetch').mockImplementation(
+    (input: RequestInfo | URL) =>
+      new Promise<Response>((resolve, reject) => {
+        deferreds.push({ url: String((input as Request).url ?? input), resolve, reject })
+      })
+  )
+  // jsdom は実ナビゲーションを行わないため、保存の起動はクリックの発生で観測する
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement
+  ) {
+    clickedHrefs.push(this.href)
+  })
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('useMaterialDownloadQueue', () => {
+  it('続けて押しても同時には走らせず、押した順に 1 件ずつ処理する', async () => {
+    const { result } = renderHook(
+      () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
+      { wrapper }
+    )
+
+    // 2 件を続けて押す（カードのボタン連打に相当）
+    act(() => {
+      result.current.downloadMaterials([target('mat-a')])
+      result.current.downloadMaterials([target('mat-b')])
+    })
+
+    // 1 件目だけが取得に進み、2 件目は順番待ちで止まっている
+    await waitFor(() => expect(deferreds).toHaveLength(1))
+    expect(requestedIds()).toEqual(['mat-a'])
+    expect(result.current.downloadStates).toEqual({
+      'mat-a': 'downloading',
+      'mat-b': 'queued',
+    })
+
+    // 1 件目が終わって初めて 2 件目の取得が始まる
+    await act(async () => {
+      deferreds[0]!.resolve(materialDetailResponse('mat-a'))
+    })
+    await waitFor(() => expect(deferreds).toHaveLength(2))
+    expect(requestedIds()).toEqual(['mat-a', 'mat-b'])
+    expect(result.current.downloadStates['mat-a']).toBe('done')
+    expect(result.current.downloadStates['mat-b']).toBe('downloading')
+
+    await act(async () => {
+      deferreds[1]!.resolve(materialDetailResponse('mat-b'))
+    })
+    await waitFor(() => expect(result.current.downloadStates['mat-b']).toBe('done'))
+
+    // 取得できた署名付き URL で保存が起動している
+    expect(clickedHrefs).toHaveLength(2)
+    expect(clickedHrefs[0]).toContain('mat-a.pdf')
+    expect(clickedHrefs[1]).toContain('mat-b.pdf')
+  })
+
+  it('一括でまとめて渡しても、同時には走らせず 1 件ずつ処理する', async () => {
+    const { result } = renderHook(
+      () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
+      { wrapper }
+    )
+
+    act(() => {
+      result.current.downloadMaterials([target('mat-a'), target('mat-b'), target('mat-c')])
+    })
+
+    await waitFor(() => expect(deferreds).toHaveLength(1))
+    expect(result.current.downloadStates).toEqual({
+      'mat-a': 'downloading',
+      'mat-b': 'queued',
+      'mat-c': 'queued',
+    })
+
+    await act(async () => {
+      deferreds[0]!.resolve(materialDetailResponse('mat-a'))
+    })
+    await waitFor(() => expect(deferreds).toHaveLength(2))
+    // 3 件目はまだ取得に進んでいない
+    expect(requestedIds()).toEqual(['mat-a', 'mat-b'])
+  })
+
+  it('1 件失敗しても行列は止めず、失敗した資料だけ error として残す', async () => {
+    const { result } = renderHook(
+      () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
+      { wrapper }
+    )
+
+    act(() => {
+      result.current.downloadMaterials([target('mat-a'), target('mat-b')])
+    })
+
+    await waitFor(() => expect(deferreds).toHaveLength(1))
+    await act(async () => {
+      deferreds[0]!.resolve(new Response('', { status: 500 }))
+    })
+
+    await waitFor(() => expect(result.current.downloadStates['mat-a']).toBe('error'))
+    await waitFor(() => expect(deferreds).toHaveLength(2))
+
+    await act(async () => {
+      deferreds[1]!.resolve(materialDetailResponse('mat-b'))
+    })
+    await waitFor(() => expect(result.current.downloadStates['mat-b']).toBe('done'))
+    expect(result.current.downloadStates['mat-a']).toBe('error')
+    // 失敗した分は保存が起動していない
+    expect(clickedHrefs).toHaveLength(1)
+  })
+
+  it('すでに待ち行列にある資料は二重に積まない', async () => {
+    const { result } = renderHook(
+      () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
+      { wrapper }
+    )
+
+    act(() => {
+      result.current.downloadMaterials([target('mat-a'), target('mat-b')])
+      // 一括ボタンを続けて押した状況
+      result.current.downloadMaterials([target('mat-a'), target('mat-b')])
+    })
+
+    await waitFor(() => expect(deferreds).toHaveLength(1))
+    await act(async () => {
+      deferreds[0]!.resolve(materialDetailResponse('mat-a'))
+    })
+    await waitFor(() => expect(deferreds).toHaveLength(2))
+    await act(async () => {
+      deferreds[1]!.resolve(materialDetailResponse('mat-b'))
+    })
+
+    // 2 件だけで打ち止め（重複して積まれていれば 3 件目の取得が始まる）
+    await waitFor(() => expect(result.current.downloadStates['mat-b']).toBe('done'))
+    expect(deferreds).toHaveLength(2)
+    expect(clickedHrefs).toHaveLength(2)
+  })
+
+  it('中止すると、処理中の 1 件は最後まで進み、残りは待ち行列から消える', async () => {
+    const { result } = renderHook(
+      () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
+      { wrapper }
+    )
+
+    act(() => {
+      result.current.downloadMaterials([target('mat-a'), target('mat-b'), target('mat-c')])
+    })
+    await waitFor(() => expect(deferreds).toHaveLength(1))
+
+    act(() => {
+      result.current.stopDownload()
+    })
+
+    await act(async () => {
+      deferreds[0]!.resolve(materialDetailResponse('mat-a'))
+    })
+
+    await waitFor(() => expect(result.current.downloadStates['mat-a']).toBe('done'))
+    // 残りは取得に進まず、表示からも消えている
+    expect(deferreds).toHaveLength(1)
+    expect(result.current.downloadStates['mat-b']).toBeUndefined()
+    expect(result.current.downloadStates['mat-c']).toBeUndefined()
+  })
+})

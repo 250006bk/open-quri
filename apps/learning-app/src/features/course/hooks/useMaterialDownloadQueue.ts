@@ -1,0 +1,143 @@
+import { useCallback, useRef, useState } from 'react'
+import { useClient } from '@/lib/api-context'
+import { trackEvent, type ScreenName } from '@/lib/analytics'
+
+/** 教材 1 件のダウンロード進行状態 */
+export type MaterialDownloadState = 'idle' | 'queued' | 'downloading' | 'done' | 'error'
+
+/** ダウンロード対象。待ち行列の表示と計測に必要な分だけ受け取る */
+export type DownloadTarget = {
+  id: string
+  title: string
+}
+
+/** 完了表示（チェック）を残す時間。過ぎたら idle に戻す */
+const DONE_RESET_MS = 5000
+
+/**
+ * 押した順に 1 件ずつダウンロードする待ち行列。
+ *
+ * 教材一覧 API は取得 URL を返さないため、1 件ごとに教材詳細を引いて
+ * 署名付き URL（`Content-Disposition: attachment` 付き）を取り直してから保存する。
+ *
+ * **同時には決して走らせない。** 走っている間に押されたものは行列の末尾に積むだけで、
+ * 処理役（drain）は常に 1 つ。そのためカードのボタンを連打しても、一括ボタンで
+ * まとめて積んでも、動きは「押した順に 1 件ずつ」で同じになる。
+ * 署名付き URL の取得が同時に何本も飛ばないので、サーバ側の負荷も増えない。
+ *
+ * なお実ファイルの転送は S3 からブラウザへ直接行われ、**転送の完了はブラウザ側の
+ * 管轄で観測できない**。ここで順番を保証しているのは「URL の取得と保存の開始」まで。
+ */
+export function useMaterialDownloadQueue(context: {
+  /** 計測用の画面名 */
+  screenName: ScreenName
+  courseSlug?: string
+  lectureSlug?: string
+}) {
+  const client = useClient()
+  const [downloadStates, setDownloadStates] = useState<Record<string, MaterialDownloadState>>({})
+
+  const queueRef = useRef<DownloadTarget[]>([])
+  /** 行列に積まれている / 処理中の ID。二重に積まないための集合 */
+  const pendingIdsRef = useRef<Set<string>>(new Set())
+  /** 処理役が走っているか。同時実行を防ぐ唯一の門番 */
+  const drainingRef = useRef(false)
+  const canceledRef = useRef(false)
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const contextRef = useRef(context)
+  contextRef.current = context
+
+  const downloadOne = useCallback(
+    async (target: DownloadTarget) => {
+      const { data, error } = await client.GET('/v1/materials/{material_id}', {
+        params: { path: { material_id: target.id } },
+      })
+      if (error || !data?.content_url) {
+        throw new Error(`content_url を取得できませんでした: ${target.id}`)
+      }
+      // 署名付き URL は毎回取り直す（有効期限があるためキャッシュしない）。
+      // 保存になるか表示になるかは URL の Content-Disposition が決める。
+      const anchor = document.createElement('a')
+      anchor.href = String(data.content_url)
+      anchor.download = ''
+      anchor.rel = 'noopener'
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+
+      const { screenName, courseSlug, lectureSlug } = contextRef.current
+      trackEvent('material_download', {
+        screen_name: screenName,
+        material_id: target.id,
+        material_title: target.title,
+        ...(courseSlug ? { course_slug: courseSlug } : {}),
+        ...(lectureSlug ? { lecture_slug: lectureSlug } : {}),
+      })
+    },
+    [client]
+  )
+
+  const drain = useCallback(async () => {
+    if (drainingRef.current) return
+    drainingRef.current = true
+    try {
+      while (queueRef.current.length > 0) {
+        if (canceledRef.current) {
+          const dropped = queueRef.current.splice(0)
+          dropped.forEach((m) => pendingIdsRef.current.delete(m.id))
+          setDownloadStates((prev) => {
+            const next = { ...prev }
+            dropped.forEach((m) => delete next[m.id])
+            return next
+          })
+          break
+        }
+        const target = queueRef.current[0]!
+        setDownloadStates((prev) => ({ ...prev, [target.id]: 'downloading' }))
+        try {
+          await downloadOne(target)
+          setDownloadStates((prev) => ({ ...prev, [target.id]: 'done' }))
+        } catch {
+          // 1 件失敗しても行列は止めない。失敗した資料だけ再試行できる状態で残す
+          setDownloadStates((prev) => ({ ...prev, [target.id]: 'error' }))
+        } finally {
+          queueRef.current.shift()
+          pendingIdsRef.current.delete(target.id)
+        }
+      }
+    } finally {
+      drainingRef.current = false
+      // 成功した分の表示だけ少し置いてから消す。失敗は再試行を促すため残す
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current)
+      resetTimerRef.current = setTimeout(() => {
+        setDownloadStates((prev) =>
+          Object.fromEntries(Object.entries(prev).filter(([, s]) => s === 'error'))
+        )
+      }, DONE_RESET_MS)
+    }
+  }, [downloadOne])
+
+  const downloadMaterials = useCallback(
+    (targets: DownloadTarget[]) => {
+      const fresh = targets.filter((m) => !pendingIdsRef.current.has(m.id))
+      if (fresh.length === 0) return
+      canceledRef.current = false
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current)
+      fresh.forEach((m) => pendingIdsRef.current.add(m.id))
+      queueRef.current.push(...fresh)
+      setDownloadStates((prev) => ({
+        ...prev,
+        ...Object.fromEntries(fresh.map((m) => [m.id, 'queued' as MaterialDownloadState])),
+      }))
+      void drain()
+    },
+    [drain]
+  )
+
+  /** 未処理の待ち行列を捨てる。処理中の 1 件は最後まで進む */
+  const stopDownload = useCallback(() => {
+    canceledRef.current = true
+  }, [])
+
+  return { downloadStates, downloadMaterials, stopDownload }
+}

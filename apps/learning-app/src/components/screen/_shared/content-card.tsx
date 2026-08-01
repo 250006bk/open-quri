@@ -6,9 +6,7 @@ export function ContentCard({
   description,
   notice,
   suffix,
-  leading,
   actions,
-  selected,
   onClick,
 }: {
   icon: React.ReactNode
@@ -18,26 +16,16 @@ export function ContentCard({
   notice?: React.ReactNode
   /** カード右端に表示する追加コンテンツ（ゲージ等） */
   suffix?: React.ReactNode
-  /** アイコンの前に表示するコンテンツ（選択チェックボックス等） */
-  leading?: React.ReactNode
   /**
    * カード右端に置く操作要素（ダウンロードボタン等）。
    * onClick の当たり判定の外に描画されるため、カード本体のクリックとは独立して押せる。
    */
   actions?: React.ReactNode
-  /** 選択状態。true でカードを強調する（選択モード用） */
-  selected?: boolean
   onClick?: () => void
 }) {
   const Comp = onClick ? 'button' : 'div'
   return (
-    <div
-      className={cn(
-        'group flex items-center gap-3 rounded-xl border bg-card/80 p-4 backdrop-blur-sm transition-colors hover:bg-muted/80',
-        selected ? 'border-primary ring-1 ring-primary' : 'border-border'
-      )}
-    >
-      {leading && <div className="shrink-0">{leading}</div>}
+    <div className="group flex items-center gap-3 rounded-xl border border-border bg-card/80 p-4 backdrop-blur-sm transition-colors hover:bg-muted/80">
       <Comp
         onClick={onClick}
         className={cn(

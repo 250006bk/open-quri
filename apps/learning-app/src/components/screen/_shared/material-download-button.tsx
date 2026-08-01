@@ -1,15 +1,7 @@
 import { AlertCircle, Check, Download, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { t } from '@/i18n/messages'
-
-/**
- * 1 件の教材のダウンロード進行状態。
- *
- * 一覧 API は署名付きの取得 URL を返さないため、押した時点で URL を取り直してから
- * ダウンロードが始まる。待ち時間が見えないと「押したのに何も起きない」と受け取られるので、
- * 状態を UI に出す。
- */
-export type MaterialDownloadState = 'idle' | 'queued' | 'downloading' | 'done' | 'error'
+import type { MaterialDownloadState } from '@/features/course'
 
 const STATE_ICON: Record<MaterialDownloadState, React.ReactNode> = {
   idle: <Download className="size-4" />,
