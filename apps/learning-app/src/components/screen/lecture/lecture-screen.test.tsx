@@ -11,6 +11,7 @@ const baseMaterial: MaterialItem = {
   externalUrl: null,
   googleDriveFileId: null,
   isIndexingSkipped: false,
+  downloadable: false,
 }
 
 describe('LectureScreen', () => {

@@ -1,7 +1,13 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { LectureScreen } from './lecture-screen'
-import type { MaterialItem, QuizSummary, ChatHistoryItem, ContentPreview } from './lecture-screen'
+import type {
+  MaterialItem,
+  MaterialDownloadState,
+  QuizSummary,
+  ChatHistoryItem,
+  ContentPreview,
+} from './lecture-screen'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { mockSidebarProps } from '../_shared/mock-sidebar-data'
 import { Badge } from '@/components/ui/badge'
@@ -48,6 +54,7 @@ const mockMaterials: MaterialItem[] = [
     externalUrl: null,
     googleDriveFileId: null,
     isIndexingSkipped: false,
+    downloadable: true,
   },
   {
     id: 'mat-2',
@@ -57,6 +64,7 @@ const mockMaterials: MaterialItem[] = [
     externalUrl: 'https://arxiv.org/abs/1706.03762',
     googleDriveFileId: null,
     isIndexingSkipped: false,
+    downloadable: false,
   },
   {
     id: 'mat-3',
@@ -66,6 +74,7 @@ const mockMaterials: MaterialItem[] = [
     externalUrl: null,
     googleDriveFileId: null,
     isIndexingSkipped: false,
+    downloadable: true,
   },
 ]
 
@@ -79,7 +88,45 @@ const mockMaterialsWithSkipped: MaterialItem[] = [
     externalUrl: 'https://example.com/references',
     googleDriveFileId: null,
     isIndexingSkipped: true,
+    downloadable: false,
   },
+]
+
+/** ダウンロード導線を見るための教材セット（DL可 4 件 + DL不可のファイル 1 件 + リンク 1 件） */
+const mockDownloadableMaterials: MaterialItem[] = [
+  mockMaterials[0]!,
+  {
+    id: 'mat-5',
+    title: '事前読解テキスト',
+    documentType: 'file',
+    description: 'PDF · 8ページ',
+    externalUrl: null,
+    googleDriveFileId: null,
+    isIndexingSkipped: false,
+    downloadable: true,
+  },
+  mockMaterials[2]!,
+  {
+    id: 'mat-6',
+    title: '補足資料',
+    documentType: 'file',
+    description: 'PDF · 3ページ',
+    externalUrl: null,
+    googleDriveFileId: null,
+    isIndexingSkipped: false,
+    downloadable: true,
+  },
+  {
+    id: 'mat-7',
+    title: '配布不可の講義ノート',
+    documentType: 'file',
+    description: 'PDF · 15ページ',
+    externalUrl: null,
+    googleDriveFileId: null,
+    isIndexingSkipped: false,
+    downloadable: false,
+  },
+  mockMaterials[1]!,
 ]
 
 const mockQuizSummary: QuizSummary = {
@@ -200,6 +247,53 @@ function InteractiveLectureScreen(props: React.ComponentProps<typeof LectureScre
   )
 }
 
+/**
+ * ダウンロードを模擬する wrapper。
+ * 実装では「押した時点で取得 URL を取り直して 1 件ずつ保存する」ため、
+ * ここでも 1 件ずつ順番に状態を進めて待ち時間の見え方を再現する。
+ */
+function DownloadSimulator({
+  failIds = [],
+  ...props
+}: React.ComponentProps<typeof LectureScreen> & { failIds?: string[] }) {
+  const [states, setStates] = useState<Record<string, MaterialDownloadState>>({})
+  const canceled = useRef(false)
+
+  const run = async (targets: MaterialItem[]) => {
+    canceled.current = false
+    setStates(Object.fromEntries(targets.map((m) => [m.id, 'queued' as MaterialDownloadState])))
+    for (const target of targets) {
+      if (canceled.current) return
+      setStates((prev) => ({ ...prev, [target.id]: 'downloading' }))
+      await new Promise((resolve) => setTimeout(resolve, 1200))
+      if (canceled.current) return
+      setStates((prev) => ({
+        ...prev,
+        [target.id]: failIds.includes(target.id) ? 'error' : 'done',
+      }))
+    }
+  }
+
+  return (
+    <InteractiveLectureScreen
+      {...props}
+      downloadStates={states}
+      onDownloadMaterials={run}
+      onStopDownload={() => {
+        canceled.current = true
+        setStates((prev) =>
+          Object.fromEntries(
+            Object.entries(prev).map(([id, s]) => [
+              id,
+              s === 'queued' || s === 'downloading' ? 'idle' : s,
+            ])
+          )
+        )
+      }}
+    />
+  )
+}
+
 const mockPromptSuggestions = ['この講義を要約して', '重要なポイントは？', '演習問題を出して']
 
 /** 受験済み（カードクリックでプレビューが開く）。「詳細を見る」と「もう一度チェックする」が表示される */
@@ -307,6 +401,101 @@ export const WithSkippedMaterial: Story = {
       quizSummary={null}
       chats={mockChats}
       promptSuggestions={mockPromptSuggestions}
+    />
+  ),
+}
+
+/**
+ * 資料カードからそのまま保存できる状態。
+ * ダウンロードが許可された資料だけ、カード右端にダウンロードボタンが出る。
+ * 配布不可の資料と外部リンクにはボタンを出さない（押せないボタンを並べない）。
+ * カード本体を押すと従来どおりプレビューが開き、ボタンだけが独立して押せる。
+ *
+ * ボタンを押すと、取得 URL を取り直す待ち時間 → 完了 の順に表示が変わる。
+ *
+ * @summary カードごとのダウンロードボタン
+ */
+export const MaterialDownload: Story = {
+  render: () => (
+    <DownloadSimulator
+      title="第1回: 大規模言語モデルの基礎"
+      materials={mockDownloadableMaterials}
+      quizSummary={null}
+      chats={mockChats}
+      promptSuggestions={mockPromptSuggestions}
+    />
+  ),
+}
+
+/**
+ * 資料を選んで、1 件ずつ順番に保存していく操作。
+ * 「選択してダウンロード」で選択モードに入り、選んだ資料を上から順に 1 件ずつ処理する。
+ * ZIP でまとめず、利用者がボタンを 1 つずつ押したのと同じ動きにするため、
+ * 進捗行に「何件目か」を出し、途中で中止できるようにしている。
+ *
+ * 選択モード中は、配布不可の資料と外部リンクは選べない（減光表示）。
+ *
+ * @summary 選択して順番にダウンロード
+ */
+export const SelectAndDownloadInOrder: Story = {
+  render: () => (
+    <DownloadSimulator
+      title="第1回: 大規模言語モデルの基礎"
+      materials={mockDownloadableMaterials}
+      quizSummary={null}
+      chats={mockChats}
+      promptSuggestions={mockPromptSuggestions}
+      selectableDownload
+    />
+  ),
+}
+
+/**
+ * ダウンロードに失敗したときの見え方。
+ * 失敗した資料だけボタンが警告色になり、もう一度押して再試行できる。
+ * 順番に処理している途中で 1 件失敗しても、残りの資料は続けて保存される。
+ *
+ * このストーリーでは「演習ノートブック」が必ず失敗する。
+ *
+ * @summary ダウンロード失敗と再試行
+ */
+export const MaterialDownloadFailed: Story = {
+  render: () => (
+    <DownloadSimulator
+      title="第1回: 大規模言語モデルの基礎"
+      materials={mockDownloadableMaterials}
+      quizSummary={null}
+      chats={mockChats}
+      promptSuggestions={mockPromptSuggestions}
+      selectableDownload
+      failIds={['mat-3']}
+    />
+  ),
+}
+
+/**
+ * 順次ダウンロードが進行中の瞬間を固定表示したもの。
+ * 進行中の資料はスピナー、待機中の資料は薄いアイコン、完了した資料はチェックになる。
+ *
+ * @summary 順次ダウンロードの進行中表示
+ */
+export const SequentialDownloadInProgress: Story = {
+  render: () => (
+    <LectureScreen
+      title="第1回: 大規模言語モデルの基礎"
+      materials={mockDownloadableMaterials}
+      quizSummary={null}
+      chats={mockChats}
+      promptSuggestions={mockPromptSuggestions}
+      selectableDownload
+      downloadStates={{
+        'mat-1': 'done',
+        'mat-5': 'downloading',
+        'mat-3': 'queued',
+        'mat-6': 'queued',
+      }}
+      onDownloadMaterials={() => {}}
+      onStopDownload={() => {}}
     />
   ),
 }

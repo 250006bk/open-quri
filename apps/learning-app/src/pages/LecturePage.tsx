@@ -89,6 +89,7 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
         externalUrl: m.external_url ?? null,
         googleDriveFileId: m.google_drive_file_id ?? null,
         isIndexingSkipped: m.indexing_status === 'skipped',
+        downloadable: m.downloadable,
       })),
     [materialsData]
   )

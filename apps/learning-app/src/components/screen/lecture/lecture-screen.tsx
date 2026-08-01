@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import {
   BadgeCheck,
   Ban,
@@ -6,6 +7,7 @@ import {
   FileText,
   MessageCircle,
 } from 'lucide-react'
+import { Checkbox } from '@quri/ui/checkbox'
 import { TopicScoreList } from '@/features/quiz'
 import {
   PromptInput,
@@ -22,12 +24,17 @@ import { useLocaleStore } from '@/stores/localeStore'
 import { formatScheduleParts } from '@/lib/date'
 import { ContentCard } from '../_shared/content-card'
 import { ContentPreviewDialog } from '../_shared/content-preview-dialog'
+import {
+  MaterialDownloadButton,
+  type MaterialDownloadState,
+} from '../_shared/material-download-button'
 import type { ChatHistoryItem, ContentPreview } from '../_shared/types'
 import { Button } from '@quri/ui/button'
 
 // --- 型定義 ---
 
 export type { ChatHistoryItem, ContentPreview }
+export type { MaterialDownloadState }
 
 export type MaterialItem = {
   id: string
@@ -51,6 +58,11 @@ export type MaterialItem = {
    * 「この資料に対する質問は現在サポートされていません」の補助テキストを表示する。
    */
   isIndexingSkipped: boolean
+  /**
+   * ダウンロード可否（教材の downloadable フラグ）。
+   * true のときだけカードにダウンロードボタンを出す。link 教材は常に false。
+   */
+  downloadable: boolean
 }
 
 export type QuizSessionItem = {
@@ -96,6 +108,20 @@ export type LectureScreenProps = {
   onMaterialClick?: (material: MaterialItem) => void
   /** 外部リンク教材クリック時のコールバック（external_url が設定されている link 教材のみ） */
   onLinkMaterialClick?: (material: MaterialItem) => void
+  /**
+   * 教材 ID ごとのダウンロード進行状態。未設定の教材は idle 扱い。
+   * 単体ダウンロードも順次ダウンロードもこの Record だけで表現する。
+   */
+  downloadStates?: Record<string, MaterialDownloadState>
+  /**
+   * ダウンロード開始時のコールバック。単体ボタンは 1 件、選択ダウンロードは複数件を渡す。
+   * 複数件は「利用者がボタンを 1 つずつ押したのと同じ」= 順番に 1 件ずつ処理する想定。
+   */
+  onDownloadMaterials?: (materials: MaterialItem[]) => void
+  /** 進行中のダウンロードを中止する */
+  onStopDownload?: () => void
+  /** 複数選択してまとめてダウンロードする導線を出すか（既定: false） */
+  selectableDownload?: boolean
   /** 理解度チェックカードクリック時のコールバック */
   onQuizClick?: () => void
   /** 受験結果クリック時のコールバック */
@@ -145,6 +171,10 @@ export function LectureScreen({
   onDetachContext,
   onMaterialClick,
   onLinkMaterialClick,
+  downloadStates = {},
+  onDownloadMaterials,
+  onStopDownload,
+  selectableDownload = false,
   onQuizClick,
   onSessionClick,
   onSubmit,
@@ -155,6 +185,35 @@ export function LectureScreen({
   onOpen,
 }: LectureScreenProps) {
   const locale = useLocaleStore((s) => s.locale)
+  const [selectMode, setSelectMode] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+
+  const downloadableMaterials = materials.filter((m) => m.downloadable)
+  const canDownload = onDownloadMaterials != null && downloadableMaterials.length > 0
+  // 「選択してまとめて」は 2 件以上ないと単体ボタンと変わらないので出さない
+  const canSelectDownload = canDownload && selectableDownload && downloadableMaterials.length >= 2
+
+  // 進捗は downloadStates から導出する（画面側に進捗の複製を持たない）
+  const inFlight = Object.values(downloadStates)
+  const activeTotal = inFlight.filter((s) => s !== 'idle').length
+  const settled = inFlight.filter((s) => s === 'done' || s === 'error').length
+  const running = inFlight.some((s) => s === 'downloading' || s === 'queued')
+  // 単体ダウンロードはボタンのスピナーで足りるので、進捗行は複数件のときだけ出す
+  const showProgress = activeTotal >= 2
+
+  const exitSelectMode = () => {
+    setSelectMode(false)
+    setSelectedIds([])
+  }
+  const toggleSelected = (id: string) =>
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  const startSelectedDownload = () => {
+    const targets = downloadableMaterials.filter((m) => selectedIds.includes(m.id))
+    if (targets.length === 0) return
+    onDownloadMaterials?.(targets)
+    exitSelectMode()
+  }
+
   const bestPct =
     quizSummary != null && quizSummary.bestTotal > 0
       ? Math.round((quizSummary.bestScore / quizSummary.bestTotal) * 100)
@@ -219,60 +278,193 @@ export function LectureScreen({
 
         {/* コンテンツカード（教材 + 理解度チェック） */}
         {showContentCardGrid && (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {materials.map((material) => {
-              const notice = material.isIndexingSkipped ? (
-                <>
-                  <Ban className="size-3 shrink-0" aria-hidden="true" />
-                  <span>{t('material_chat_unsupported_notice')}</span>
-                </>
-              ) : undefined
-              return material.documentType === 'link' && material.externalUrl != null ? (
-                // HTTP(S) リンク: 別タブで直接開く
-                <a
-                  key={material.id}
-                  href={material.externalUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="block"
-                  aria-label={material.title}
-                  onClick={() => onLinkMaterialClick?.(material)}
+          <div className="space-y-3">
+            {/* 選択ダウンロードのツールバー */}
+            {canSelectDownload && !selectMode && !running && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setSelectMode(true)}
+                  className="text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
                 >
+                  {t('lecture_materials_select_start')}
+                </button>
+              </div>
+            )}
+            {selectMode && (
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-3">
+                  <span className="text-xs text-muted-foreground">
+                    {t('lecture_materials_select_hint')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedIds(
+                        selectedIds.length === downloadableMaterials.length
+                          ? []
+                          : downloadableMaterials.map((m) => m.id)
+                      )
+                    }
+                    className="text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+                  >
+                    {selectedIds.length === downloadableMaterials.length
+                      ? t('lecture_materials_select_clear')
+                      : t('lecture_materials_select_all')}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={exitSelectMode}
+                  className="text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+                >
+                  {t('lecture_materials_select_cancel')}
+                </button>
+              </div>
+            )}
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              {materials.map((material) => {
+                const notice = material.isIndexingSkipped ? (
+                  <>
+                    <Ban className="size-3 shrink-0" aria-hidden="true" />
+                    <span>{t('material_chat_unsupported_notice')}</span>
+                  </>
+                ) : undefined
+                const isLink = material.documentType === 'link'
+                const icon = isLink ? (
+                  <ExternalLink className="size-4" />
+                ) : (
+                  <FileText className="size-4" />
+                )
+
+                // 選択モード: ダウンロード可能な教材だけ選べる。他は減光して操作させない
+                if (selectMode) {
+                  return material.downloadable ? (
+                    <ContentCard
+                      key={material.id}
+                      icon={icon}
+                      label={material.title}
+                      description={material.description}
+                      notice={notice}
+                      selected={selectedIds.includes(material.id)}
+                      leading={
+                        <Checkbox
+                          checked={selectedIds.includes(material.id)}
+                          onCheckedChange={() => toggleSelected(material.id)}
+                          aria-label={material.title}
+                        />
+                      }
+                      onClick={() => toggleSelected(material.id)}
+                    />
+                  ) : (
+                    <div key={material.id} className="opacity-50">
+                      <ContentCard
+                        icon={icon}
+                        label={material.title}
+                        description={material.description}
+                        notice={notice}
+                      />
+                    </div>
+                  )
+                }
+
+                // 通常モード: ダウンロード可能なファイル教材だけ右端にボタンを出す
+                const actions =
+                  canDownload && material.downloadable ? (
+                    <MaterialDownloadButton
+                      state={downloadStates[material.id] ?? 'idle'}
+                      onDownload={() => onDownloadMaterials?.([material])}
+                    />
+                  ) : undefined
+
+                return isLink && material.externalUrl != null ? (
+                  // HTTP(S) リンク: 別タブで直接開く
+                  <a
+                    key={material.id}
+                    href={material.externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block"
+                    aria-label={material.title}
+                    onClick={() => onLinkMaterialClick?.(material)}
+                  >
+                    <ContentCard
+                      icon={icon}
+                      label={material.title}
+                      description={material.description}
+                      notice={notice}
+                    />
+                  </a>
+                ) : isLink ? (
+                  // 非 HTTP(S) リンク: クリック不可カード
+                  <div key={material.id} className="cursor-not-allowed">
+                    <ContentCard
+                      icon={icon}
+                      label={material.title}
+                      description={t('common_unavailable')}
+                      notice={notice}
+                    />
+                  </div>
+                ) : (
+                  // ファイル教材: プレビューダイアログを開く
                   <ContentCard
-                    icon={<ExternalLink className="size-4" />}
+                    key={material.id}
+                    icon={icon}
                     label={material.title}
                     description={material.description}
                     notice={notice}
+                    actions={actions}
+                    onClick={onMaterialClick ? () => onMaterialClick(material) : undefined}
                   />
-                </a>
-              ) : material.documentType === 'link' ? (
-                // 非 HTTP(S) リンク: クリック不可カード
-                <div key={material.id} className="cursor-not-allowed">
-                  <ContentCard
-                    icon={<ExternalLink className="size-4" />}
-                    label={material.title}
-                    description={t('common_unavailable')}
-                    notice={notice}
-                  />
-                </div>
-              ) : (
-                // ファイル教材: プレビューダイアログを開く
+                )
+              })}
+              {showQuizUnavailableCard && !selectMode && (
                 <ContentCard
-                  key={material.id}
-                  icon={<FileText className="size-4" />}
-                  label={material.title}
-                  description={material.description}
-                  notice={notice}
-                  onClick={onMaterialClick ? () => onMaterialClick(material) : undefined}
+                  icon={<BadgeCheck className="size-4" />}
+                  label={t('lecture_quiz_unavailable_label')}
+                  description={t('lecture_quiz_unavailable_description')}
                 />
-              )
-            })}
-            {showQuizUnavailableCard && (
-              <ContentCard
-                icon={<BadgeCheck className="size-4" />}
-                label={t('lecture_quiz_unavailable_label')}
-                description={t('lecture_quiz_unavailable_description')}
-              />
+              )}
+            </div>
+
+            {/* 選択ダウンロードの実行ボタン */}
+            {selectMode && (
+              <div className="flex justify-end">
+                <Button
+                  size="sm"
+                  disabled={selectedIds.length === 0}
+                  onClick={startSelectedDownload}
+                >
+                  {t('lecture_materials_download_selected', { count: selectedIds.length })}
+                </Button>
+              </div>
+            )}
+
+            {/* 順次ダウンロードの進捗（複数件のときのみ） */}
+            {showProgress && (
+              <div
+                className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card/80 px-4 py-3 backdrop-blur-sm"
+                role="status"
+              >
+                <span className="text-xs text-secondary-foreground">
+                  {running
+                    ? t('lecture_materials_download_progress', {
+                        done: settled + 1 > activeTotal ? activeTotal : settled + 1,
+                        total: activeTotal,
+                      })
+                    : t('lecture_materials_download_complete', { total: activeTotal })}
+                </span>
+                {running && onStopDownload && (
+                  <button
+                    type="button"
+                    onClick={onStopDownload}
+                    className="text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+                  >
+                    {t('lecture_materials_download_stop')}
+                  </button>
+                )}
+              </div>
             )}
           </div>
         )}
