@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { LectureScreen } from './lecture-screen'
 import type { MaterialItem } from './lecture-screen'
 
@@ -116,6 +116,66 @@ describe('LectureScreen', () => {
     it('isQuizDisabled 未指定のときは従来どおり未受験カードを表示する', () => {
       render(<LectureScreen title="サンプル講義" materials={[baseMaterial]} quizSummary={null} />)
       expect(screen.getByText('チェックを受ける')).toBeInTheDocument()
+    })
+  })
+
+  describe('一括ダウンロードの対象', () => {
+    const downloadableFile = (id: string): MaterialItem => ({
+      ...baseMaterial,
+      id,
+      title: `ファイル ${id}`,
+      downloadable: true,
+    })
+    // downloadable は「配布を許可するか」の設定なので、外部リンク教材にも立ちうる
+    const downloadableLink = (id: string): MaterialItem => ({
+      ...baseMaterial,
+      id,
+      title: `リンク ${id}`,
+      documentType: 'link',
+      externalUrl: 'https://example.com/ref',
+      downloadable: true,
+    })
+
+    it('ダウンロードできるファイルが 1 件しかないときは一括ダウンロードを出さない', () => {
+      render(
+        <LectureScreen
+          title="サンプル講義"
+          materials={[downloadableFile('mat-1'), downloadableLink('mat-2')]}
+          quizSummary={null}
+          onDownloadMaterials={() => {}}
+        />
+      )
+      expect(screen.queryByRole('button', { name: '一括ダウンロード' })).not.toBeInTheDocument()
+    })
+
+    it('ダウンロードできるファイルが 2 件以上あるときは一括ダウンロードを出す', () => {
+      render(
+        <LectureScreen
+          title="サンプル講義"
+          materials={[downloadableFile('mat-1'), downloadableFile('mat-2')]}
+          quizSummary={null}
+          onDownloadMaterials={() => {}}
+        />
+      )
+      expect(screen.getByRole('button', { name: '一括ダウンロード' })).toBeInTheDocument()
+    })
+
+    it('一括ダウンロードは外部リンク教材を対象に含めない', () => {
+      const received: string[][] = []
+      render(
+        <LectureScreen
+          title="サンプル講義"
+          materials={[
+            downloadableFile('mat-1'),
+            downloadableLink('mat-2'),
+            downloadableFile('mat-3'),
+          ]}
+          quizSummary={null}
+          onDownloadMaterials={(targets) => received.push(targets.map((t) => t.id))}
+        />
+      )
+      fireEvent.click(screen.getByRole('button', { name: '一括ダウンロード' }))
+      expect(received).toEqual([['mat-1', 'mat-3']])
     })
   })
 })

@@ -57,7 +57,8 @@ export type MaterialItem = {
   isIndexingSkipped: boolean
   /**
    * ダウンロード可否（教材の downloadable フラグ）。
-   * true のときだけカードにダウンロードボタンを出す。link 教材は常に false。
+   * これは「配布を許可するか」の設定でしかなく、外部リンク教材にも立ちうる。
+   * 実際にダウンロードできるのはファイル教材だけなので、判定には documentType も併せて見る。
    */
   downloadable: boolean
 }
@@ -181,7 +182,9 @@ export function LectureScreen({
 }: LectureScreenProps) {
   const locale = useLocaleStore((s) => s.locale)
 
-  const downloadableMaterials = materials.filter((m) => m.downloadable)
+  // downloadable は「配布を許可するか」の設定でしかなく、外部リンク教材にも立ちうる。
+  // ダウンロードできるのは実体のあるファイル教材だけなので、種別でも絞る
+  const downloadableMaterials = materials.filter((m) => m.downloadable && m.documentType === 'file')
   const canDownload = onDownloadMaterials != null && downloadableMaterials.length > 0
   // 一括ボタンは 2 件以上ないとカード単体のボタンと変わらないので出さない
   const showDownloadAll = canDownload && downloadableMaterials.length >= 2
