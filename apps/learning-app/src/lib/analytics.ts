@@ -111,7 +111,7 @@ export function clearAnalyticsUserId(): void {
   if (!import.meta.env.VITE_GA_MEASUREMENT_ID) return
   if (typeof window.gtag !== 'function') return
 
-  window.gtag('set', { user_id: undefined })
+  window.gtag('set', { user_id: null })
 }
 
 // ---------------------------------------------------------------------------

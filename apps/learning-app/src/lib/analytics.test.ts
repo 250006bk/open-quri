@@ -363,7 +363,7 @@ describe('setAnalyticsUserId() / clearAnalyticsUserId()', () => {
 
     clearAnalyticsUserId()
 
-    expect(mockGtag).toHaveBeenCalledExactlyOnceWith('set', { user_id: undefined })
+    expect(mockGtag).toHaveBeenCalledExactlyOnceWith('set', { user_id: null })
   })
 
   describe('no-op 条件', () => {
