@@ -27,6 +27,9 @@ const DONE_RESET_MS = 5000
  *
  * なお実ファイルの転送は S3 からブラウザへ直接行われ、**転送の完了はブラウザ側の
  * 管轄で観測できない**。ここで順番を保証しているのは「URL の取得と保存の開始」まで。
+ *
+ * 画面を離れたとき（アンマウント時）は、まだ始まっていない順番待ちを捨てる。
+ * 処理中の 1 件だけは最後まで進み、その保存は起動される。
  */
 export function useMaterialDownloadQueue(context: {
   /** 計測用の画面名 */
@@ -49,13 +52,6 @@ export function useMaterialDownloadQueue(context: {
   useEffect(() => {
     contextRef.current = context
   }, [context])
-
-  // 画面を離れた後に完了表示を消そうとしないよう、待機中のタイマーを片付ける
-  useEffect(() => {
-    return () => {
-      if (resetTimerRef.current) clearTimeout(resetTimerRef.current)
-    }
-  }, [])
 
   const downloadOne = useCallback(
     async (target: DownloadTarget) => {
@@ -149,6 +145,16 @@ export function useMaterialDownloadQueue(context: {
       return next
     })
   }, [])
+
+  // 画面を離れたら、まだ始まっていない順番待ちを捨て、完了表示のタイマーも片付ける。
+  // 中止も進捗も見えない画面の裏で保存が続くのを避け、戻ってきて押し直したときに
+  // 旧インスタンスの残りと二重に走ることも防ぐ（処理中の 1 件だけは最後まで進む）
+  useEffect(() => {
+    return () => {
+      stopDownload()
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current)
+    }
+  }, [stopDownload])
 
   return { downloadStates, downloadMaterials, stopDownload }
 }

@@ -241,6 +241,30 @@ describe('useMaterialDownloadQueue', () => {
     expect(result.current.downloadStates['mat-c']).toBeUndefined()
   })
 
+  it('画面を離れると、処理中の 1 件は最後まで進み、順番待ちは捨てられる', async () => {
+    const { result, unmount } = renderHook(
+      () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
+      { wrapper }
+    )
+
+    act(() => {
+      result.current.downloadMaterials([target('mat-a'), target('mat-b')])
+    })
+    await waitFor(() => expect(deferreds).toHaveLength(1))
+
+    // mat-a の取得中に画面を離れる（SPA 内の遷移でアンマウント）
+    unmount()
+
+    await act(async () => {
+      deferreds[0]!.resolve(materialDetailResponse('mat-a'))
+    })
+    await waitFor(() => expect(clickedHrefs).toHaveLength(1))
+
+    // 処理中だった mat-a の保存は起動し、順番待ちの mat-b は取得に進まない
+    expect(clickedHrefs[0]).toContain('mat-a.pdf')
+    expect(deferreds).toHaveLength(1)
+  })
+
   it('個別とほぼ同時に一括を押しても、同じ待ち行列に合流して 1 件ずつ処理される', async () => {
     const { result } = renderHook(
       () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
