@@ -1,5 +1,3 @@
-import { cn } from '@/lib/utils'
-
 export function ContentCard({
   icon,
   label,
@@ -23,27 +21,32 @@ export function ContentCard({
   actions?: React.ReactNode
   onClick?: () => void
 }) {
-  const Comp = onClick ? 'button' : 'div'
+  const content = (
+    <>
+      <div className="shrink-0 text-muted-foreground">{icon}</div>
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-sm font-medium text-foreground">{label}</div>
+        {description && <div className="mt-1 text-xs text-muted-foreground">{description}</div>}
+        {notice && (
+          <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">{notice}</div>
+        )}
+      </div>
+    </>
+  )
   return (
     <div className="group flex items-center gap-3 rounded-xl border border-border bg-card/80 p-4 backdrop-blur-sm transition-colors hover:bg-muted/80">
-      <Comp
-        onClick={onClick}
-        className={cn(
-          'flex min-w-0 flex-1 items-center gap-3 text-left',
-          onClick && 'cursor-pointer'
-        )}
-      >
-        <div className="shrink-0 text-muted-foreground">{icon}</div>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium text-foreground">{label}</div>
-          {description && <div className="mt-1 text-xs text-muted-foreground">{description}</div>}
-          {notice && (
-            <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-              {notice}
-            </div>
-          )}
-        </div>
-      </Comp>
+      {onClick ? (
+        // type を明示しないと submit になり、form の中に置かれたとき送信を起こしてしまう
+        <button
+          type="button"
+          onClick={onClick}
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+        >
+          {content}
+        </button>
+      ) : (
+        <div className="flex min-w-0 flex-1 items-center gap-3 text-left">{content}</div>
+      )}
       {suffix && <div className="shrink-0">{suffix}</div>}
       {actions && <div className="shrink-0">{actions}</div>}
     </div>
