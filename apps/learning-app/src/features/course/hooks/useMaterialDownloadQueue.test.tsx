@@ -241,4 +241,41 @@ describe('useMaterialDownloadQueue', () => {
     expect(result.current.downloadStates['mat-c']).toBeUndefined()
   })
 
+  it('個別とほぼ同時に一括を押しても、同じ待ち行列に合流して 1 件ずつ処理される', async () => {
+    const { result } = renderHook(
+      () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
+      { wrapper }
+    )
+
+    // カードのボタン（個別）の直後に一括ボタンを押した状況。一括には個別で押した資料も含まれる
+    act(() => {
+      result.current.downloadMaterials([target('mat-a')])
+      result.current.downloadMaterials([target('mat-a'), target('mat-b'), target('mat-c')])
+    })
+
+    // mat-a は二重に積まれず、残りは順番待ちに合流する
+    await waitFor(() => expect(deferreds).toHaveLength(1))
+    expect(result.current.downloadStates).toEqual({
+      'mat-a': 'downloading',
+      'mat-b': 'queued',
+      'mat-c': 'queued',
+    })
+
+    await act(async () => {
+      deferreds[0]!.resolve(materialDetailResponse('mat-a'))
+    })
+    await waitFor(() => expect(deferreds).toHaveLength(2))
+    await act(async () => {
+      deferreds[1]!.resolve(materialDetailResponse('mat-b'))
+    })
+    await waitFor(() => expect(deferreds).toHaveLength(3))
+    await act(async () => {
+      deferreds[2]!.resolve(materialDetailResponse('mat-c'))
+    })
+    await waitFor(() => expect(result.current.downloadStates['mat-c']).toBe('done'))
+
+    // 取得は a → b → c の順に 1 回ずつ。保存も 3 件だけ起動している
+    expect(requestedIds()).toEqual(['mat-a', 'mat-b', 'mat-c'])
+    expect(clickedHrefs).toHaveLength(3)
+  })
 })
