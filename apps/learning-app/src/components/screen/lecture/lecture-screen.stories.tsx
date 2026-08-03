@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button'
 import { FileText, MessageCirclePlus, RotateCcw, Play } from 'lucide-react'
 
 const meta = {
-  title: 'Screen/LectureScreen',
+  title: 'Screens/LectureScreen',
   component: LectureScreen,
   tags: ['autodocs'],
   parameters: { layout: 'fullscreen' },
