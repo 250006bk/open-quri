@@ -196,14 +196,49 @@ describe('useMaterialDownloadQueue', () => {
       result.current.stopDownload()
     })
 
+    // 押した瞬間に順番待ちの表示が消える（処理中の 1 件だけが残る）
+    expect(result.current.downloadStates['mat-b']).toBeUndefined()
+    expect(result.current.downloadStates['mat-c']).toBeUndefined()
+
     await act(async () => {
       deferreds[0]!.resolve(materialDetailResponse('mat-a'))
     })
 
     await waitFor(() => expect(result.current.downloadStates['mat-a']).toBe('done'))
-    // 残りは取得に進まず、表示からも消えている
+    // 残りは取得に進まない
     expect(deferreds).toHaveLength(1)
+  })
+
+  it('中止の直後に別の資料を押しても、中止した資料は復活しない', async () => {
+    const { result } = renderHook(
+      () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
+      { wrapper }
+    )
+
+    act(() => {
+      result.current.downloadMaterials([target('mat-a'), target('mat-b'), target('mat-c')])
+    })
+    await waitFor(() => expect(deferreds).toHaveLength(1))
+
+    // mat-a の処理中に中止し、終わる前に別の資料 mat-d を押す
+    act(() => {
+      result.current.stopDownload()
+      result.current.downloadMaterials([target('mat-d')])
+    })
+
+    await act(async () => {
+      deferreds[0]!.resolve(materialDetailResponse('mat-a'))
+    })
+    await waitFor(() => expect(result.current.downloadStates['mat-d']).toBe('downloading'))
+    await act(async () => {
+      deferreds[1]!.resolve(materialDetailResponse('mat-d'))
+    })
+    await waitFor(() => expect(result.current.downloadStates['mat-d']).toBe('done'))
+
+    // 中止した mat-b / mat-c は取得に進んでいない（mat-a → mat-d の 2 件だけ）
+    expect(requestedIds()).toEqual(['mat-a', 'mat-d'])
     expect(result.current.downloadStates['mat-b']).toBeUndefined()
     expect(result.current.downloadStates['mat-c']).toBeUndefined()
   })
+
 })

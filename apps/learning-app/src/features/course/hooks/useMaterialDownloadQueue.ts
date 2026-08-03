@@ -42,7 +42,6 @@ export function useMaterialDownloadQueue(context: {
   const pendingIdsRef = useRef<Set<string>>(new Set())
   /** 処理役が走っているか。同時実行を防ぐ唯一の門番 */
   const drainingRef = useRef(false)
-  const canceledRef = useRef(false)
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const contextRef = useRef(context)
 
@@ -93,16 +92,6 @@ export function useMaterialDownloadQueue(context: {
     drainingRef.current = true
     try {
       while (queueRef.current.length > 0) {
-        if (canceledRef.current) {
-          const dropped = queueRef.current.splice(0)
-          dropped.forEach((m) => pendingIdsRef.current.delete(m.id))
-          setDownloadStates((prev) => {
-            const next = { ...prev }
-            dropped.forEach((m) => delete next[m.id])
-            return next
-          })
-          break
-        }
         const target = queueRef.current[0]!
         setDownloadStates((prev) => ({ ...prev, [target.id]: 'downloading' }))
         try {
@@ -134,7 +123,6 @@ export function useMaterialDownloadQueue(context: {
     (targets: DownloadTarget[]) => {
       const fresh = targets.filter((m) => !pendingIdsRef.current.has(m.id))
       if (fresh.length === 0) return
-      canceledRef.current = false
       if (resetTimerRef.current) clearTimeout(resetTimerRef.current)
       fresh.forEach((m) => pendingIdsRef.current.add(m.id))
       queueRef.current.push(...fresh)
@@ -149,7 +137,17 @@ export function useMaterialDownloadQueue(context: {
 
   /** 未処理の待ち行列を捨てる。処理中の 1 件は最後まで進む */
   const stopDownload = useCallback(() => {
-    canceledRef.current = true
+    // 押した瞬間に行列から同期的に抜く。フラグを立てて drain 側で遅延処理する形にすると、
+    // 処理中の 1 件が終わる前に別のダウンロードが開始された場合にフラグが上書きされ、
+    // 中止したはずの資料が続行されてしまう
+    const dropped = queueRef.current.splice(drainingRef.current ? 1 : 0)
+    if (dropped.length === 0) return
+    dropped.forEach((m) => pendingIdsRef.current.delete(m.id))
+    setDownloadStates((prev) => {
+      const next = { ...prev }
+      dropped.forEach((m) => delete next[m.id])
+      return next
+    })
   }, [])
 
   return { downloadStates, downloadMaterials, stopDownload }

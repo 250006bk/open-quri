@@ -261,23 +261,12 @@ function DownloadSimulator({
   const queue = useRef<MaterialItem[]>([])
   const pendingIds = useRef<Set<string>>(new Set())
   const draining = useRef(false)
-  const canceled = useRef(false)
 
   const drain = async () => {
     if (draining.current) return
     draining.current = true
     try {
       while (queue.current.length > 0) {
-        if (canceled.current) {
-          const dropped = queue.current.splice(0)
-          dropped.forEach((m) => pendingIds.current.delete(m.id))
-          setStates((prev) => {
-            const next = { ...prev }
-            dropped.forEach((m) => delete next[m.id])
-            return next
-          })
-          break
-        }
         const target = queue.current[0]!
         setStates((prev) => ({ ...prev, [target.id]: 'downloading' }))
         await new Promise((resolve) => setTimeout(resolve, 1200))
@@ -296,7 +285,6 @@ function DownloadSimulator({
   const enqueue = (targets: MaterialItem[]) => {
     const fresh = targets.filter((m) => !pendingIds.current.has(m.id))
     if (fresh.length === 0) return
-    canceled.current = false
     fresh.forEach((m) => pendingIds.current.add(m.id))
     queue.current.push(...fresh)
     setStates((prev) => ({
@@ -312,7 +300,14 @@ function DownloadSimulator({
       downloadStates={states}
       onDownloadMaterials={enqueue}
       onStopDownload={() => {
-        canceled.current = true
+        // 本実装と同じく、押した瞬間に順番待ちを同期的に行列から抜く（処理中の 1 件は進む）
+        const dropped = queue.current.splice(draining.current ? 1 : 0)
+        dropped.forEach((m) => pendingIds.current.delete(m.id))
+        setStates((prev) => {
+          const next = { ...prev }
+          dropped.forEach((m) => delete next[m.id])
+          return next
+        })
       }}
     />
   )
