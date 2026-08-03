@@ -92,6 +92,7 @@
   "lecture_materials_download_all": "一括ダウンロード",
   "lecture_materials_download_progress": "{done}/{total}件 ダウンロード中…",
   "lecture_materials_download_complete": "{total}件のダウンロードが完了しました",
+  "lecture_materials_download_finished_with_failures": "ダウンロードが終わりました（成功 {done}件・失敗 {failed}件）",
   "lecture_materials_download_stop": "中止",
 
   "material_download_aria": "ダウンロード",

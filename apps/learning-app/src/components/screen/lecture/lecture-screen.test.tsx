@@ -160,6 +160,34 @@ describe('LectureScreen', () => {
       expect(screen.getByRole('button', { name: '一括ダウンロード' })).toBeInTheDocument()
     })
 
+    it('全件成功したときは成功件数だけを完了表示に出す', () => {
+      render(
+        <LectureScreen
+          title="サンプル講義"
+          materials={[downloadableFile('mat-1'), downloadableFile('mat-2')]}
+          quizSummary={null}
+          onDownloadMaterials={() => {}}
+          downloadStates={{ 'mat-1': 'done', 'mat-2': 'done' }}
+        />
+      )
+      expect(screen.getByRole('status')).toHaveTextContent('2件のダウンロードが完了しました')
+    })
+
+    it('失敗した資料があるときは「完了」に数えず、成功と失敗の内訳を出す', () => {
+      render(
+        <LectureScreen
+          title="サンプル講義"
+          materials={[downloadableFile('mat-1'), downloadableFile('mat-2')]}
+          quizSummary={null}
+          onDownloadMaterials={() => {}}
+          downloadStates={{ 'mat-1': 'done', 'mat-2': 'error' }}
+        />
+      )
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'ダウンロードが終わりました（成功 1件・失敗 1件）'
+      )
+    })
+
     it('一括ダウンロードは外部リンク教材を対象に含めない', () => {
       const received: string[][] = []
       render(

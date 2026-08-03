@@ -192,7 +192,9 @@ export function LectureScreen({
   // 進捗は downloadStates から導出する（画面側に進捗の複製を持たない）
   const inFlight = Object.values(downloadStates)
   const activeTotal = inFlight.filter((s) => s !== 'idle').length
-  const settled = inFlight.filter((s) => s === 'done' || s === 'error').length
+  const doneCount = inFlight.filter((s) => s === 'done').length
+  const errorCount = inFlight.filter((s) => s === 'error').length
+  const settled = doneCount + errorCount
   const running = inFlight.some((s) => s === 'downloading' || s === 'queued')
   // 1 件だけのときはボタンのスピナーで足りるので、進捗行は複数件のときだけ出す
   const showProgress = activeTotal >= 2
@@ -363,7 +365,13 @@ export function LectureScreen({
                         done: settled + 1 > activeTotal ? activeTotal : settled + 1,
                         total: activeTotal,
                       })
-                    : t('lecture_materials_download_complete', { total: activeTotal })}
+                    : // 失敗した資料を「完了」に数えない。失敗があるときは内訳を出す
+                      errorCount > 0
+                      ? t('lecture_materials_download_finished_with_failures', {
+                          done: doneCount,
+                          failed: errorCount,
+                        })
+                      : t('lecture_materials_download_complete', { total: doneCount })}
                 </span>
                 {running && onStopDownload && (
                   <button
