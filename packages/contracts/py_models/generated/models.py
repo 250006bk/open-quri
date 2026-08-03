@@ -481,6 +481,16 @@ class UpdateUserSettingsRequest(BaseModel):
     display_locale: DisplayLocale
 
 
+class EnsureCurrentUserResponse(BaseModel):
+    external_id: Annotated[
+        UUID,
+        Field(
+            description="外部公開用ユーザーID（GA4 等の外部連携で使用）",
+            examples=["550e8400-e29b-41d4-a716-446655440000"],
+        ),
+    ]
+
+
 class CourseWithLectures(BaseModel):
     slug: Annotated[
         str, Field(description="コースのslug", examples=["machine-learning-101"])

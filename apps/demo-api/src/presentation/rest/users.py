@@ -1,17 +1,27 @@
 """ユーザー管理 API ルート"""
 
 from fastapi import APIRouter, Response, status
-from py_models import CourseWithLectures, DisplayLocale, UpdateUserSettingsRequest, UserSettings
+from py_models import (
+    CourseWithLectures,
+    DisplayLocale,
+    EnsureCurrentUserResponse,
+    UpdateUserSettingsRequest,
+    UserSettings,
+)
 
 from src.presentation.rest.dependencies import CatalogServiceDep, ThreadRepoDep
 
 router = APIRouter(prefix="/v1/users", tags=["users"])
 
+# open-quri のローカル demo-api は認証なしの単一ユーザーのため、固定 UUID を返す
+# (quri 本体の users.external_id に相当する概念が存在しないための demo 用ダミー値)
+DEMO_USER_EXTERNAL_ID = "00000000-0000-0000-0000-000000000001"
 
-@router.put("/me", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
-async def ensure_current_user() -> Response:
+
+@router.put("/me", response_model=EnsureCurrentUserResponse)
+async def ensure_current_user() -> EnsureCurrentUserResponse:
     """現在のユーザーの存在を保証する（open-quri: 単一ユーザーのため冪等 no-op）"""
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    return EnsureCurrentUserResponse(external_id=DEMO_USER_EXTERNAL_ID)
 
 
 @router.get("/me/settings", response_model=UserSettings)

@@ -70,7 +70,8 @@ VITE_API_BASE_URL=http://localhost:8001 pnpm dev   # http://localhost:5173
   demo-api は `CORS_ORIGINS`（既定 `http://localhost:5173`）の origin を許可します。learning-app を
   別ポートで動かす場合はその origin を `CORS_ORIGINS` に追加してください。
 - **認証なしの単一ユーザー**: ローカル demo-api モードは Auth0 を使いません。`PUT /v1/users/me` は
-  冪等な no-op（204）で、ユーザー設定（表示言語など）は `chat.sqlite` に単一ユーザー分だけ保存されます。
+  冪等な no-op で、固定の `external_id`（`00000000-0000-0000-0000-000000000001`）を含む 200 を返します。
+  ユーザー設定（表示言語など）は `chat.sqlite` に単一ユーザー分だけ保存されます。
 - **教材ファイルの配信**: 教材本文は `MATERIALS_DIR` から `GET /static/materials/<file>` で配信されます。
   検索対象に索引化できるのは `.txt` / `.md` のみですが、ビューア表示用のファイルとしては
   `manifest.json` の `file` に置いた任意形式が静的配信されます。

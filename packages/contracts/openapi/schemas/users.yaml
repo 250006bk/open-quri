@@ -18,6 +18,16 @@ UpdateUserSettingsRequest:
   properties:
     display_locale:
       $ref: '#/DisplayLocale'
+EnsureCurrentUserResponse:
+  type: object
+  required:
+    - external_id
+  properties:
+    external_id:
+      type: string
+      format: uuid
+      description: 外部公開用ユーザーID（GA4 等の外部連携で使用）
+      example: 550e8400-e29b-41d4-a716-446655440000
 AcceptLanguageHeader:
   name: Accept-Language
   in: header

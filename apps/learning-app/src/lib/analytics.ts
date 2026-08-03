@@ -5,9 +5,15 @@
  * `VITE_GA_MEASUREMENT_ID` が設定されている場合のみ gtag.js を読み込む。
  * 開発・テスト環境では何も行わない。
  *
- * SPA のページ遷移は GA4 property の Enhanced Measurement (Page views) が
- * `history.pushState` を購読して自動で `page_view` を送信するため、
- * このモジュールから手動で `page_view` を送ることはしない。
+ * SPA のページ遷移 (2 回目以降) は GA4 property の Enhanced Measurement
+ * (Page views) が `history.pushState` を購読して自動で `page_view` を送信する。
+ *
+ * 初回 page_view のみ例外: `initAnalytics()` の `config` コマンドは
+ * `send_page_view: false` を指定し自動送信を止めている。認証済みユーザーの
+ * `external_id` (GA4 `user_id`) が判明する前に初回 page_view が匿名で
+ * 送信されてしまう (=以後の同一ユーザーのイベントと名寄せできない) のを防ぐため、
+ * `sendInitialPageView()` を ensure-user 完了後 (`AuthApiProvider`) または
+ * 未認証時のログイン画面表示時 (`LoginPage`) に明示的に呼び出す。
  *
  * カスタムイベントの送信は必ず `trackEvent()` 経由で行い、
  * 各画面から `window.gtag` を直接呼び出さないこと。
@@ -57,7 +63,55 @@ export function initAnalytics(config: AnalyticsConfig = loadAnalyticsConfig()): 
   window.gtag = gtag
 
   gtag('js', new Date())
-  gtag('config', config.measurementId)
+  // send_page_view: false — 初回 page_view の自動送信を止め、sendInitialPageView() で
+  // 明示的に送る (user_id 判明後に送れるようにするため。ファイル冒頭コメント参照)
+  gtag('config', config.measurementId, { send_page_view: false })
+}
+
+/**
+ * 初回 page_view を明示的に送信する。
+ *
+ * - 本番環境かつ Measurement ID 設定済みかつ `window.gtag` 初期化済みの場合のみ送信する
+ * - 非本番環境・ID 未設定・未初期化時は no-op（エラーも発生しない）
+ * - 認証済みユーザーの場合は `setAnalyticsUserId()` を先に呼んでおくことで、この
+ *   page_view にも `user_id` が付与される (gtag の `set` は以降の全イベントに効く)
+ * - 2 回目以降のページ遷移は Enhanced Measurement が自動送信するため、呼び出しは
+ *   ensure-user 完了後 (`AuthApiProvider`) またはログイン画面表示時 (`LoginPage`)
+ *   の初回 1 回のみでよい
+ */
+export function sendInitialPageView(): void {
+  if (!import.meta.env.PROD) return
+  if (!import.meta.env.VITE_GA_MEASUREMENT_ID) return
+  if (typeof window.gtag !== 'function') return
+
+  window.gtag('event', 'page_view', {
+    page_location: window.location.href,
+    page_path: window.location.pathname + window.location.search,
+  })
+}
+
+/**
+ * GA4 に認証済みユーザーの `user_id` を設定する。
+ *
+ * - 本番環境かつ Measurement ID 設定済みかつ `window.gtag` 初期化済みの場合のみ送信する
+ * - 非本番環境・ID 未設定・未初期化時は no-op（エラーも発生しない）
+ * - `auth0_sub` 等の個人特定可能情報は渡さないこと（`users.external_id` のみ許容）
+ */
+export function setAnalyticsUserId(userId: string): void {
+  if (!import.meta.env.PROD) return
+  if (!import.meta.env.VITE_GA_MEASUREMENT_ID) return
+  if (typeof window.gtag !== 'function') return
+
+  window.gtag('set', { user_id: userId })
+}
+
+/** ログアウト時に GA4 の `user_id` をクリアする。ガード条件は {@link setAnalyticsUserId} と同じ。 */
+export function clearAnalyticsUserId(): void {
+  if (!import.meta.env.PROD) return
+  if (!import.meta.env.VITE_GA_MEASUREMENT_ID) return
+  if (typeof window.gtag !== 'function') return
+
+  window.gtag('set', { user_id: null })
 }
 
 // ---------------------------------------------------------------------------
