@@ -84,7 +84,7 @@ function PanelBody({
               {t('chat_instructor_question_answer_header')}
             </p>
             {detail.answer ? (
-              <div className="chat-markdown rounded-xl border border-border bg-secondary/40 px-4 py-3 text-sm">
+              <div className="chat-markdown rounded-xl border border-border bg-secondary/40 px-4 py-3">
                 <ChatMarkdown>{detail.answer}</ChatMarkdown>
               </div>
             ) : (

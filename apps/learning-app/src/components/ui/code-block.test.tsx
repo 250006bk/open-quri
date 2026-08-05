@@ -67,9 +67,9 @@ describe('CodeBlock', () => {
       }
     )
 
-    // index.css の .chat-markdown pre:not(.shiki) は var(--secondary) 背景を強制する。
-    // loading フォールバックに code-block-plain クラスがないとこのルールに巻き込まれ、
-    // ハイライト完了時に var(--secondary) → var(--muted) の背景フラッシュが起きる。
+    // index.css の .chat-markdown pre:not(.shiki) が components レイヤーに入ったため
+    // background / padding は utility が勝つが、margin: 0.75em 0 だけは utility が無く効いてしまう。
+    // code-block-plain クラスで除外しないと、親の rounded-lg 枠の内側に上下の隙間が入る。
     it('ハイライター準備中の loading フォールバック pre に code-block-plain クラスが付く', () => {
       // render 直後（highlighter ロード完了前）は同期的に loading フォールバックが出る
       const { container } = render(<CodeBlock code="loading test" language="python" />)

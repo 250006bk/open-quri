@@ -57,8 +57,10 @@ function getHighlighter(): Promise<HighlighterCore> {
 
 /**
  * ハイライトなしのプレーン表示。loading 中とハイライト失敗時の両方で使う。
- * code-block-plain クラスで index.css の `.chat-markdown pre:not(.shiki)` ルールから
- * 除外し、ハイライト本体（var(--muted)）と背景を揃えて背景フラッシュを防ぐ。
+ * code-block-plain クラスで index.css の `.chat-markdown pre:not(.shiki)` ルールから除外する。
+ * 同ルールが components レイヤーに入った現在、background / padding / overflow-x は
+ * utility (`bg-muted p-4 overflow-x-auto`) が勝つため、除外の残る役割は
+ * `margin: 0.75em 0` を防ぐことだけ（親の rounded-lg 枠の内側に上下の隙間が入るのを防ぐ）。
  */
 function PlainCodeFallback({ code }: { code: string }) {
   return (
