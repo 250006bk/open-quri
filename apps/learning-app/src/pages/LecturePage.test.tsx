@@ -827,9 +827,13 @@ describe('LecturePage', () => {
   })
 
   describe('資料カードからのダウンロード', () => {
+    // downloadable: false の出し分けは「ファイル教材どうし」で比べないと確かめられない。
+    // リンク教材は downloadable の値に関わらずボタンを持たないため、
+    // 対照にリンクを置くと downloadable の判定を消しても件数が変わらない
     const downloadableMaterials = [
       { ...mockMaterials[0], downloadable: true },
-      { ...mockMaterials[1], downloadable: false },
+      { ...mockMaterials[0], id: 'mat-3', title: '配布不可ノート', downloadable: false },
+      { ...mockMaterials[1], downloadable: true },
     ]
 
     beforeEach(() => {
@@ -867,7 +871,8 @@ describe('LecturePage', () => {
         expect(screen.getByText('スライド')).toBeInTheDocument()
       })
 
-      // downloadable: false の教材にはボタンを出さない
+      // 3 件のうちボタンが出るのは downloadable なファイル教材 1 件だけ。
+      // 残りは配布不可のファイル教材（downloadable: false）と、downloadable な外部リンク教材
       expect(screen.getAllByRole('button', { name: 'ダウンロード' })).toHaveLength(1)
 
       fireEvent.click(screen.getByRole('button', { name: 'ダウンロード' }))
