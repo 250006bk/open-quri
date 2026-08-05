@@ -3,6 +3,8 @@
 from typing import Protocol
 
 from quri_chat_core.domain.value_objects.message_id import MessageId
+from quri_chat_core.domain.value_objects.parent_ref import ParentRef
+from quri_chat_core.domain.value_objects.sequence_id import SequenceId
 from quri_chat_core.domain.value_objects.thread_id import ThreadId
 from quri_chat_core.domain.value_objects.user_id import UserId
 
@@ -47,6 +49,16 @@ class ThreadRepository(Protocol):
 
         Returns:
             Thread、またはスレッドが存在しない・別ユーザーの場合はNone
+
+        Note:
+            メッセージ編集バージョン分岐に対応し、アクティブパス基準で返す。
+            ``current_leaf_sequence_id`` が設定されたスレッドでは、current_leaf から
+            ``parent_sequence_id`` を上向きに辿る一意の1本道（root → leaf の時系列順）上の
+            sequence のみを ``sequences`` に含め、経路外の兄弟バージョンは含めない。
+            各 sequence には ``parent_sequence_id`` と、同じ親を持つ全兄弟（経路外含む）から
+            導出した ``sibling_index`` / ``sibling_count`` / ``sibling_ids`` を付与する。
+            ``current_leaf_sequence_id`` が None の既存スレッドは、従来どおり全 sequence を
+            フラットに返すフォールバック挙動とし、sibling_* は None のままとする（backfill 不要）。
         """
         ...
 
@@ -66,16 +78,52 @@ class ThreadRepository(Protocol):
         thread_external_id: ThreadId,
         messages: tuple[Message, ...],
         trace: Trace | None = None,
+        parent: ParentRef | None = None,
     ) -> Sequence:
         """スレッドに新しいシーケンスとメッセージを追加する
+
+        sequence tree は「すべての第一階層 sequence を子に持つ仮想の根元ノード（root）」を
+        頂点とする単一の木として扱う（``parent_ref`` モジュール参照）。これにより
+        「編集 = 同じ親を持つ兄弟バージョンの作成」が第一階層を含む全階層で成立する。
 
         Args:
             thread_external_id: スレッドの外部ID
             messages: 追加するメッセージのタプル（通常user + assistant）
             trace: トレース情報（推論・ツール呼び出しステップを含む）
+            parent: 新しい sequence をどの親の下にぶら下げるかの位置指定。
+                - None（既定）: アクティブパス末端（thread の current_leaf）を親とする
+                  通常の新規送信。新規スレッドの初回はまだ current_leaf が無いため
+                  root 直下に作成される（RootParent 指定と同じ結果）。
+                  レガシースレッド（``Thread.current_leaf_sequence_id`` が None で
+                  既存 sequence あり）では current_leaf を設定せず親なしの
+                  フラット追記として振る舞う（``Raises:`` 節の ``RootParent`` の項と
+                  同根の、フラット履歴をアクティブパスから外さないための保護）。
+                - ``RootParent()``: 仮想 root を親として第一階層に新しい sequence を
+                  作成する（第一階層＝最初のやりとりの編集で、既存の第一階層 sequence
+                  の兄弟バージョンを作る。新規スレッドの初回送信も同一の操作）。
+                - ``SequenceParent(sequence_id)``: その sequence を親として新しい子
+                  sequence を作成する（第二階層以降の編集）。
 
         Returns:
-            作成されたSequence（external_id含む）
+            作成されたSequence（external_id含む）。``parent_sequence_id`` を反映する
+            （root 直下の場合は None）。
+
+        Raises:
+            ThreadNotFoundError: スレッドが存在しない場合。
+                ``SequenceParent`` 指定時: その sequence が存在しない・当該スレッドに
+                属さない場合（黙ってルート化せず、存在隠蔽のためどちらも区別しない）。
+                ``RootParent`` 指定時: レガシースレッド（``Thread.current_leaf_sequence_id``
+                が None かつ既存 sequence あり）に指定した場合。レガシー sequence は
+                どのツリーにも属さず、``RootParent`` を許すと既存のフラット履歴全体が
+                アクティブパスから外れ兄弟バージョンとして誤表示されるため拒否する。
+                ``set_active_sequence`` のレガシー拒否と対称の読み書き保護。
+
+        Note:
+            この操作は同一トランザクション内で原子的に行われ、生成失敗時に永続化へ
+            到達しないことで「質問だけ保存される」部分失敗を防ぐ。
+            レガシースレッドへのフラット追記（``Args:`` の ``parent`` = None の項を参照）では
+            ``current_leaf_sequence_id`` を据え置き、thread の ``updated_at`` のみ
+            前進させる。
 
         Note:
             ``Message.id.value`` が ``UUID(int=0)`` の場合は DB 側の DEFAULT に委ねて
@@ -141,5 +189,57 @@ class ThreadRepository(Protocol):
             content / citations / references など他の属性は変更されない。
             この制約は実装詳細であり、将来 Message の他の可変属性が追加された際に
             同メソッドを拡張して対応する想定。
+        """
+        ...
+
+    async def get_ancestor_path(
+        self, thread_external_id: ThreadId, sequence_id: SequenceId, user_sub: UserId
+    ) -> tuple[Sequence, ...] | None:
+        """指定 sequence から root までの祖先パスを取得する（所有権チェック付き）。
+
+        メッセージ編集（``parent_sequence_id`` 指定）時の文脈構築に使う。編集後の AI 応答は
+        「編集対象 sequence の親 → root」を文脈に生成する必要があり、これは表示中の
+        アクティブパス（current_leaf → root）とは別経路になりうる（current_leaf 基準で
+        組むと、まだ存在しない未来の往復を文脈に含めてしまう）。``parent_sequence_id`` の
+        所有権・スレッド所属の検証（存在隠蔽の 404 判定）にも用いる。
+
+        Args:
+            thread_external_id: スレッドの外部ID
+            sequence_id: 起点となる sequence の外部ID
+            user_sub: ユーザーの認証識別子（Auth0 sub等）
+
+        Returns:
+            起点 sequence を含み root を先頭とする時系列昇順（root → 起点）の Sequence タプル。
+            sequence が存在しない、指定スレッドに属さない、または別ユーザーのスレッドの場合は
+            None（存在隠蔽のため区別しない）。root sequence を指定した場合は要素1つの ``(root,)``。
+        """
+        ...
+
+    async def set_active_sequence(
+        self, thread_external_id: ThreadId, sequence_id: SequenceId, user_sub: UserId
+    ) -> None:
+        """表示中の枝（アクティブパス）を、指定 sequence を通る枝へ切り替える。
+
+        バージョン切替を1原子操作で行う。冪等。
+
+        処理（同一トランザクション）:
+            1. 指定 sequence が当該スレッドに属し、呼び出しユーザーの所有であることを検証する。
+               レガシースレッド（``Thread.current_leaf_sequence_id`` が None）の sequence は
+               どのツリーにも属さないため検証失敗とする。
+               ``add_sequence_with_messages`` の ``RootParent`` + レガシー拒否と対称の
+               読み書き保護（理由は同メソッドの ``Raises:`` 節を参照）。
+            2. 指定 sequence から root へ ``parent_sequence_id`` を上向きに辿り、経路上の各親の
+               ``active_child_sequence_id`` を「その親の経路上の子」へ更新する（ページ位置の記録）。
+            3. 指定 sequence から ``active_child_sequence_id`` を下向きに末端まで辿り、その末端を
+               thread の ``current_leaf_sequence_id`` に設定する（最後に開いた子＝ページ位置の復元）。
+
+        Args:
+            thread_external_id: スレッドの外部ID
+            sequence_id: 切替先として選んだ sequence の外部ID
+            user_sub: ユーザーの認証識別子（Auth0 sub等）
+
+        Raises:
+            ThreadNotFoundError: スレッドが存在しない、別ユーザー、または sequence が当該
+                スレッドのツリーに属さない場合（存在隠蔽。current_leaf は変更しない）。
         """
         ...

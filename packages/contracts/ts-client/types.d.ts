@@ -916,17 +916,21 @@ export interface components {
              */
             thread_id?: string | null;
             /**
-             * Format: uuid
-             * @description 新しく作る sequence をどの親 sequence の下にぶら下げるかを指定する（external_id）。
-             *     null（既定）はアクティブパス末端を親とする通常の新規送信。
-             *     値を指定すると、その親の下に新しい子 sequence を作成する。メッセージ編集は
-             *     「編集対象 sequence の親」を指定することで、編集対象と同じ親を持つ兄弟バージョンとして
-             *     表現する（元のやりとりは削除されず、バージョン分岐として保持される）。
-             *     新規スレッド作成時（thread_id が null）に指定した場合は 400 Bad Request。
-             *     指定 sequence が存在しない、もしくは thread_id のスレッドに属さない場合は 404 Not Found。
-             * @example 770e8400-e29b-41d4-a716-446655440000
+             * @description 新しく作る sequence をどの親の下にぶら下げるかの位置指定。
+             *     省略時はアクティブパス末端を親とする通常の新規送信
+             *     （バージョン分岐未設定のレガシースレッドではフラット追記）。
+             *     メッセージ編集は「編集対象 sequence の親」を指定することで、編集対象と
+             *     同じ親を持つ兄弟バージョンとして表現する（元のやりとりは削除されず、
+             *     バージョン分岐として保持される）。
+             *     - `{type: sequence, sequence_id}`: その sequence を親として新しい子 sequence を
+             *       作成する（第二階層以降の編集）。新規スレッド作成時（thread_id が null）に
+             *       指定した場合は 400 Bad Request。指定 sequence が存在しない、もしくは
+             *       thread_id のスレッドに属さない場合は 404 Not Found。
+             *     - `{type: root}`: 第一階層に新しい sequence を作成する（詳細は RootParent を
+             *       参照）。レガシースレッド（既存 sequence があり current_leaf が null）に
+             *       指定した場合は 404 Not Found。
              */
-            parent_sequence_id?: string | null;
+            parent?: components["schemas"]["Parent"];
             /**
              * Format: uuid
              * @description クライアント発行の相関トークン（data-threadイベントでthreadIdと対で返却される）
@@ -941,7 +945,7 @@ export interface components {
             scope?: components["schemas"]["Scope"];
             /**
              * @description このメッセージに添付するコンテキスト参照。クライアントが送る最終集合をそのまま採用する。
-             *     メッセージ編集（parent_sequence_id 指定）時も、引き継ぎたい参照はクライアントが明示的に
+             *     メッセージ編集（parent 指定）時も、引き継ぎたい参照はクライアントが明示的に
              *     ここへ含めて送る（サーバは元 sequence の参照を自動でコピーしない）。
              * @default []
              */
@@ -1086,6 +1090,29 @@ export interface components {
          * @enum {string|null}
          */
         FileType: "pdf" | "ipynb" | "txt" | null;
+        RootParent: {
+            /**
+             * @description 第一階層に新しい sequence を作成する（最初のやりとりの編集）。
+             *     新規スレッドの初回送信と同一の操作であり、thread_id が null でも指定可。
+             *      (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: "root";
+        };
+        SequenceParent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "sequence";
+            /**
+             * Format: uuid
+             * @description 親として指定する既存 sequence の ID（external_id）
+             * @example 770e8400-e29b-41d4-a716-446655440000
+             */
+            sequence_id: string;
+        };
+        Parent: components["schemas"]["RootParent"] | components["schemas"]["SequenceParent"];
         ContextReference: {
             /** @enum {string} */
             type: "material";
@@ -1244,6 +1271,11 @@ export interface components {
          * @enum {string}
          */
         MessageFeedbackType: "good" | "bad";
+        /**
+         * @description チャットメッセージ。
+         *     バージョン分岐が未設定の既存スレッド（レガシースレッド）では
+         *     sequence_id / parent_sequence_id / sibling_index / sibling_count / sibling_ids は null。
+         */
         ChatMessage: {
             /**
              * Format: uuid
@@ -1284,29 +1316,26 @@ export interface components {
              * Format: uuid
              * @description このメッセージが属する sequence（1往復＝user 1件 + assistant 1件）の ID（external_id）。
              *     バージョン分岐の単位であり、同一 sequence の user / assistant メッセージは同じ値を持つ。
-             *     バージョン管理が未設定の既存スレッドでは null。
              * @example 770e8400-e29b-41d4-a716-446655440001
              */
             sequence_id?: string | null;
             /**
              * Format: uuid
              * @description この sequence の親 sequence（直前のやりとり）の ID（external_id）。
-             *     ツリーのルート（最初のやりとり）では null。
-             *     同じ parent を持つ sequence 同士が、編集で生まれた兄弟バージョンの関係になる。
+             *     第一階層の sequence では null（``RootParent`` 参照）。
+             *     同じ parent を持つ sequence 同士が兄弟バージョンの関係になる。
              * @example 770e8400-e29b-41d4-a716-446655440000
              */
             parent_sequence_id?: string | null;
             /**
              * @description 同じ parent を持つ兄弟バージョン内での 0 始まりの位置（created_at, id の昇順で安定）。
              *     バージョン切替 UI では `sibling_index + 1 / sibling_count`（例: 2 / 3）と表示する。
-             *     バージョン管理が未設定の既存スレッドでは null。
              * @example 1
              */
             sibling_index?: number | null;
             /**
              * @description 同じ parent を持つ兄弟バージョンの総数。1 の場合は未編集で、バージョン切替 UI は表示しない。
              *     バージョン切替 UI の「‹ n / m ›」の m に対応する。
-             *     バージョン管理が未設定の既存スレッドでは null。
              * @example 2
              */
             sibling_count?: number | null;
@@ -1315,7 +1344,6 @@ export interface components {
              *     sibling_index と同じ並び（created_at, id の昇順）で、要素数は sibling_count に一致する。
              *     `sibling_ids[sibling_index]` はこの sequence 自身の id に一致する。
              *     経路外（非表示）の兄弟も含む。
-             *     バージョン管理が未設定の既存スレッドでは null。
              * @example [
              *       "770e8400-e29b-41d4-a716-446655440000",
              *       "770e8400-e29b-41d4-a716-446655440001"

@@ -31,6 +31,11 @@ from quri_chat_core.domain.value_objects.context_reference import (
 from quri_chat_core.domain.value_objects.message_feedback_type import MessageFeedbackType
 from quri_chat_core.domain.value_objects.message_id import MessageId
 from quri_chat_core.domain.value_objects.message_role import MessageRole
+from quri_chat_core.domain.value_objects.parent_ref import (
+    ParentRef,
+    RootParent,
+    SequenceParent,
+)
 from quri_chat_core.domain.value_objects.scope import CourseScope, LectureScope, Scope
 from quri_chat_core.domain.value_objects.sequence_id import SequenceId
 from quri_chat_core.domain.value_objects.sequence_type import SequenceType
@@ -267,9 +272,28 @@ class SqliteThreadRepository:
         thread_external_id: ThreadId,
         messages: tuple[Message, ...],
         trace: Trace | None = None,
+        parent: ParentRef | None = None,
     ) -> Sequence:
         return await asyncio.to_thread(
-            self._add_sequence_sync, thread_external_id.value, messages, trace
+            self._add_sequence_sync,
+            thread_external_id.value,
+            messages,
+            trace,
+            parent,
+        )
+
+    async def get_ancestor_path(
+        self, thread_external_id: ThreadId, sequence_id: SequenceId, user_sub: UserId
+    ) -> tuple[Sequence, ...] | None:
+        return await asyncio.to_thread(
+            self._get_ancestor_path_sync, thread_external_id.value, sequence_id.value
+        )
+
+    async def set_active_sequence(
+        self, thread_external_id: ThreadId, sequence_id: SequenceId, user_sub: UserId
+    ) -> None:
+        return await asyncio.to_thread(
+            self._set_active_sequence_sync, thread_external_id.value, sequence_id.value
         )
 
     async def update_thread_scope(
@@ -319,74 +343,209 @@ class SqliteThreadRepository:
         )
 
     def _get_thread_sync(self, external_id: UUID) -> Thread | None:
-        rows = self._conn.execute(
-            """
-            SELECT t.external_id AS t_eid, t.title AS t_title, t.scope AS t_scope,
-                   t.created_at AS t_created,
-                   s.external_id AS s_eid, s.trace_steps AS s_trace, s.created_at AS s_created,
-                   m.external_id AS m_eid, m.role AS m_role, m.content AS m_content,
-                   m.citations AS m_cit, m.msg_references AS m_ref,
-                   m.sent_at AS m_sent, m.feedback_type AS m_feedback
-            FROM threads t
-            LEFT JOIN sequences s ON s.thread_id = t.id
-            LEFT JOIN messages m ON m.sequence_id = s.id
-            WHERE t.external_id = ?
-            ORDER BY s.created_at ASC, m.sent_at ASC
-            """,
+        thread_row = self._conn.execute(
+            "SELECT id, external_id, title, scope, created_at, current_leaf_sequence_id "
+            "FROM threads WHERE external_id = ?",
             (str(external_id),),
-        ).fetchall()
-
-        if not rows:
+        ).fetchone()
+        if thread_row is None:
             return None
 
-        first = rows[0]
-        sequences: dict[str, list[Message]] = {}
-        sequence_traces: dict[str, Trace | None] = {}
-        sequence_order: list[str] = []
-        last_message_at: datetime | None = None
+        thread_internal_id = thread_row["id"]
+        current_leaf_internal = thread_row["current_leaf_sequence_id"]
 
-        for row in rows:
-            s_eid = row["s_eid"]
-            if s_eid is None:
-                continue
-            if s_eid not in sequences:
-                sequences[s_eid] = []
-                sequence_order.append(s_eid)
-                sequence_traces[s_eid] = _json_to_trace(row["s_trace"], UUID(s_eid))
-            m_eid = row["m_eid"]
-            if m_eid is None:
-                continue
-            msg_uuid = UUID(m_eid)
-            fb_raw = row["m_feedback"]
-            msg = Message(
-                id=MessageId(value=msg_uuid),
-                role=MessageRole(row["m_role"]),
-                content=row["m_content"],
-                sent_at=_parse_dt(row["m_sent"]),
-                references=_json_to_references(row["m_ref"]),
-                citations=_json_to_citations(row["m_cit"], msg_uuid),
-                feedback=MessageFeedbackType(fb_raw) if fb_raw else None,
+        # スレッド内の全 sequence を created_at, id 昇順で取得（兄弟順の安定基準）
+        seq_rows = self._conn.execute(
+            "SELECT id, external_id, parent_sequence_id, trace_steps "
+            "FROM sequences WHERE thread_id = ? ORDER BY created_at ASC, id ASC",
+            (thread_internal_id,),
+        ).fetchall()
+        seq_by_internal = {row["id"]: row for row in seq_rows}
+        ext_by_internal = {row["id"]: UUID(row["external_id"]) for row in seq_rows}
+        messages_by_seq = self._messages_by_sequence(thread_internal_id)
+
+        last_message_at: datetime | None = None
+        for msgs in messages_by_seq.values():
+            for msg in msgs:
+                if last_message_at is None or msg.sent_at > last_message_at:
+                    last_message_at = msg.sent_at
+
+        def _trace(internal_id: int) -> Trace | None:
+            return _json_to_trace(
+                seq_by_internal[internal_id]["trace_steps"], ext_by_internal[internal_id]
             )
-            sequences[s_eid].append(msg)
-            if last_message_at is None or msg.sent_at > last_message_at:
-                last_message_at = msg.sent_at
+
+        if current_leaf_internal is None:
+            # フォールバック: バージョン分岐が未設定の既存スレッドは全 sequence をフラットに返す。
+            # parent / sibling_* は付与しない（None のまま）。
+            sequences = tuple(
+                Sequence(
+                    id=SequenceId(value=ext_by_internal[row["id"]]),
+                    type=SequenceType.LEARNER_QUESTION,
+                    messages=tuple(messages_by_seq.get(row["id"], [])),
+                    trace=_trace(row["id"]),
+                )
+                for row in seq_rows
+            )
+            current_leaf_external = None
+        else:
+            # アクティブパス: current_leaf から parent を上向きに辿る一意の1本道（root 先頭へ反転）
+            path_internal: list[int] = []
+            node: int | None = current_leaf_internal
+            while node is not None and node in seq_by_internal:
+                path_internal.append(node)
+                node = seq_by_internal[node]["parent_sequence_id"]
+            path_internal.reverse()
+
+            # 兄弟グループ: 同じ親（None=root 群）ごとに created_at, id 昇順で並べる
+            sibling_groups: dict[int | None, list[int]] = {}
+            for row in seq_rows:
+                sibling_groups.setdefault(row["parent_sequence_id"], []).append(row["id"])
+
+            path_sequences: list[Sequence] = []
+            for internal_id in path_internal:
+                parent_internal = seq_by_internal[internal_id]["parent_sequence_id"]
+                group = sibling_groups[parent_internal]
+                parent_external = (
+                    ext_by_internal[parent_internal] if parent_internal is not None else None
+                )
+                path_sequences.append(
+                    Sequence(
+                        id=SequenceId(value=ext_by_internal[internal_id]),
+                        type=SequenceType.LEARNER_QUESTION,
+                        messages=tuple(messages_by_seq.get(internal_id, [])),
+                        trace=_trace(internal_id),
+                        parent_sequence_id=(
+                            SequenceId(value=parent_external)
+                            if parent_external is not None
+                            else None
+                        ),
+                        sibling_index=group.index(internal_id),
+                        sibling_count=len(group),
+                        sibling_ids=tuple(SequenceId(value=ext_by_internal[g]) for g in group),
+                    )
+                )
+            sequences = tuple(path_sequences)
+            current_leaf_external = ext_by_internal.get(current_leaf_internal)
 
         return Thread(
-            id=ThreadId(value=UUID(first["t_eid"])),
-            title=first["t_title"],
-            scope=_json_to_scope(first["t_scope"]),
-            started_at=_parse_dt(first["t_created"]),
+            id=ThreadId(value=UUID(thread_row["external_id"])),
+            title=thread_row["title"],
+            scope=_json_to_scope(thread_row["scope"]),
+            started_at=_parse_dt(thread_row["created_at"]),
             last_message_at=last_message_at,
-            sequences=tuple(
-                Sequence(
-                    id=SequenceId(value=UUID(s_eid)),
-                    type=SequenceType.LEARNER_QUESTION,
-                    messages=tuple(sequences[s_eid]),
-                    trace=sequence_traces.get(s_eid),
-                )
-                for s_eid in sequence_order
+            sequences=sequences,
+            current_leaf_sequence_id=(
+                SequenceId(value=current_leaf_external)
+                if current_leaf_external is not None
+                else None
             ),
         )
+
+    def _get_ancestor_path_sync(
+        self, thread_external_id: UUID, sequence_id: UUID
+    ) -> tuple[Sequence, ...] | None:
+        thread_row = self._conn.execute(
+            "SELECT id FROM threads WHERE external_id = ?", (str(thread_external_id),)
+        ).fetchone()
+        if thread_row is None:
+            return None
+        thread_internal_id = thread_row["id"]
+
+        seq_rows = self._conn.execute(
+            "SELECT id, external_id, parent_sequence_id, trace_steps "
+            "FROM sequences WHERE thread_id = ?",
+            (thread_internal_id,),
+        ).fetchall()
+        seq_by_internal = {row["id"]: row for row in seq_rows}
+        ext_by_internal = {row["id"]: UUID(row["external_id"]) for row in seq_rows}
+        internal_by_ext = {UUID(row["external_id"]): row["id"] for row in seq_rows}
+
+        start_internal = internal_by_ext.get(sequence_id)
+        if start_internal is None:
+            return None  # 存在しない / 別スレッド（存在隠蔽）
+
+        messages_by_seq = self._messages_by_sequence(thread_internal_id)
+
+        path_internal: list[int] = []
+        node: int | None = start_internal
+        while node is not None and node in seq_by_internal:
+            path_internal.append(node)
+            node = seq_by_internal[node]["parent_sequence_id"]
+        path_internal.reverse()  # root 先頭
+
+        return tuple(
+            Sequence(
+                id=SequenceId(value=ext_by_internal[internal_id]),
+                type=SequenceType.LEARNER_QUESTION,
+                messages=tuple(messages_by_seq.get(internal_id, [])),
+                trace=_json_to_trace(
+                    seq_by_internal[internal_id]["trace_steps"], ext_by_internal[internal_id]
+                ),
+                parent_sequence_id=(
+                    SequenceId(
+                        value=ext_by_internal[seq_by_internal[internal_id]["parent_sequence_id"]]
+                    )
+                    if seq_by_internal[internal_id]["parent_sequence_id"] is not None
+                    else None
+                ),
+            )
+            for internal_id in path_internal
+        )
+
+    def _set_active_sequence_sync(self, thread_external_id: UUID, sequence_id: UUID) -> None:
+        with self._conn:  # BEGIN / COMMIT / ROLLBACK
+            thread_row = self._conn.execute(
+                "SELECT id, current_leaf_sequence_id FROM threads WHERE external_id = ?",
+                (str(thread_external_id),),
+            ).fetchone()
+            if thread_row is None:
+                raise ThreadNotFoundError(ThreadId(value=thread_external_id))
+            if thread_row["current_leaf_sequence_id"] is None:
+                # レガシースレッド（current_leaf=NULL）の sequence はどのツリーにも属さない。
+                # 切替を許すと current_leaf が立って tree モードへ反転し、親リンクの無い
+                # 既存履歴がアクティブパスから消えるため、「ツリーに属さない」existence
+                # 隠蔽として拒否する（通常送信のフラット追記保護と対称の読み書き保護）。
+                raise ThreadNotFoundError(ThreadId(value=thread_external_id))
+            thread_internal_id = thread_row["id"]
+
+            seq_rows = self._conn.execute(
+                "SELECT id, external_id, parent_sequence_id, active_child_sequence_id "
+                "FROM sequences WHERE thread_id = ?",
+                (thread_internal_id,),
+            ).fetchall()
+            seq_by_internal = {row["id"]: row for row in seq_rows}
+            internal_by_ext = {UUID(row["external_id"]): row["id"] for row in seq_rows}
+
+            target_internal = internal_by_ext.get(sequence_id)
+            if target_internal is None:
+                # 存在しない / 当該スレッドのツリー外（所有権・所属検証＝存在隠蔽）
+                raise ThreadNotFoundError(ThreadId(value=thread_external_id))
+
+            now = _now_str()
+            # 上向き: target→root の経路で、各親の active_child を経路上の子に更新する
+            child = target_internal
+            parent = seq_by_internal[child]["parent_sequence_id"]
+            while parent is not None and parent in seq_by_internal:
+                self._conn.execute(
+                    "UPDATE sequences SET active_child_sequence_id = ?, updated_at = ? WHERE id = ?",
+                    (child, now, parent),
+                )
+                child = parent
+                parent = seq_by_internal[parent]["parent_sequence_id"]
+
+            # 下向き: target から active_child を末端まで辿る（target 以下は上の更新で変わらない）
+            leaf = target_internal
+            while True:
+                next_child = seq_by_internal[leaf]["active_child_sequence_id"]
+                if next_child is None or next_child not in seq_by_internal:
+                    break
+                leaf = next_child
+
+            self._conn.execute(
+                "UPDATE threads SET current_leaf_sequence_id = ?, updated_at = ? WHERE id = ?",
+                (leaf, now, thread_internal_id),
+            )
 
     def _list_threads_sync(self) -> tuple[ThreadSummary, ...]:
         rows = self._conn.execute(
@@ -415,23 +574,83 @@ class SqliteThreadRepository:
         )
 
     def _add_sequence_sync(
-        self, thread_external_id: UUID, messages: tuple[Message, ...], trace: Trace | None
+        self,
+        thread_external_id: UUID,
+        messages: tuple[Message, ...],
+        trace: Trace | None,
+        parent: ParentRef | None,
     ) -> Sequence:
         with self._conn:  # BEGIN / COMMIT / ROLLBACK
             thread_row = self._conn.execute(
-                "SELECT id FROM threads WHERE external_id = ?", (str(thread_external_id),)
+                "SELECT id, current_leaf_sequence_id FROM threads WHERE external_id = ?",
+                (str(thread_external_id),),
             ).fetchone()
             if thread_row is None:
                 raise ThreadNotFoundError(ThreadId(value=thread_external_id))
             thread_internal_id = thread_row["id"]
 
-            # sequence 挿入
+            # 親の解決と「tree モードにするか」の判定（quri 側実装と同じ意味論）:
+            #  - SequenceParent: その親の下に子を作成（第二階層以降の編集）→ tree 化
+            #  - RootParent: 仮想 root 直下に第一階層 sequence を作成（第一階層の編集＝
+            #    既存第一階層の兄弟バージョン。新規スレッド初回送信と同一の操作）→ tree 化。
+            #    ただしレガシースレッド（current_leaf なし & 既存 sequence あり）は拒否——
+            #    許すと既存のフラット履歴が全てアクティブパスから外れ、かつ NULL 親の既存
+            #    sequence 全体が新 sequence の「兄弟バージョン」として誤表示される
+            #    （set_active_sequence のレガシー拒否と対称の書き込み保護）。
+            #  - None & current_leaf あり: tree-native の通常送信 → current_leaf の子
+            #  - None & current_leaf なし: 新規スレッドの初回なら tree 開始、既存
+            #    sequence を持つレガシースレッドなら履歴保護のためフラット追記
+            #    （tree 化すると親リンクの無い既存履歴がアクティブパスから消えるため、
+            #    current_leaf を設定せず据え置く）。
+            # SequenceParent の親が存在しない・当該スレッドに属さない場合は、黙って
+            # ルート化せず ThreadNotFoundError を送出する（存在隠蔽の 404。
+            # トランザクションごと巻き戻す）。
+            parent_internal_id: int | None
+            parent_external: UUID | None
+            set_current_leaf: bool
+            if isinstance(parent, SequenceParent):
+                parent_row = self._conn.execute(
+                    "SELECT id, external_id FROM sequences WHERE external_id = ? AND thread_id = ?",
+                    (str(parent.sequence_id.value), thread_internal_id),
+                ).fetchone()
+                if parent_row is None:
+                    raise ThreadNotFoundError(ThreadId(value=thread_external_id))
+                parent_internal_id = parent_row["id"]
+                parent_external = UUID(parent_row["external_id"])
+                set_current_leaf = True
+            elif isinstance(parent, RootParent):
+                parent_internal_id = None
+                parent_external = None
+                if thread_row["current_leaf_sequence_id"] is None:
+                    existing = self._conn.execute(
+                        "SELECT 1 FROM sequences WHERE thread_id = ? LIMIT 1",
+                        (thread_internal_id,),
+                    ).fetchone()
+                    if existing is not None:
+                        # レガシースレッドに第一階層のツリーは存在しない（存在隠蔽）
+                        raise ThreadNotFoundError(ThreadId(value=thread_external_id))
+                set_current_leaf = True
+            elif thread_row["current_leaf_sequence_id"] is not None:
+                parent_internal_id = thread_row["current_leaf_sequence_id"]
+                parent_external = self._external_id_of_sequence(parent_internal_id)
+                set_current_leaf = True
+            else:
+                parent_internal_id = None
+                parent_external = None
+                existing = self._conn.execute(
+                    "SELECT 1 FROM sequences WHERE thread_id = ? LIMIT 1",
+                    (thread_internal_id,),
+                ).fetchone()
+                set_current_leaf = existing is None  # 既存なし=新規スレッド初回のみ tree 開始
+
+            # sequence 挿入（解決した親を parent_sequence_id に設定）
             seq_eid = str(uuid4())
             now = _now_str()
             self._conn.execute(
-                "INSERT INTO sequences (external_id, thread_id, trace_steps, created_at) "
-                "VALUES (?, ?, ?, ?)",
-                (seq_eid, thread_internal_id, _trace_to_json(trace), now),
+                "INSERT INTO sequences "
+                "(external_id, thread_id, trace_steps, created_at, updated_at, parent_sequence_id) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (seq_eid, thread_internal_id, _trace_to_json(trace), now, now, parent_internal_id),
             )
             seq_row = self._conn.execute(
                 "SELECT id FROM sequences WHERE external_id = ?", (seq_eid,)
@@ -473,11 +692,29 @@ class SqliteThreadRepository:
                     )
                 )
 
-            # thread の updated_at を更新
-            if saved_messages:
+            # 表示中の枝の末端（current_leaf）を新 sequence へ進める。
+            # レガシースレッドへのフラット追記（set_current_leaf=False）では current_leaf を
+            # 据え置き、スレッドの updated_at のみ最終メッセージ時刻へ進める。
+            # messages が空（実運用では起きないが防御的に）のときは last_at=None とし、
+            # quri 側と同じく tree モードでは now にフォールバック、フラット追記では
+            # updated_at を触らない。
+            last_at = saved_messages[-1].sent_at.isoformat() if saved_messages else None
+            if set_current_leaf:
+                self._conn.execute(
+                    "UPDATE threads SET current_leaf_sequence_id = ?, updated_at = ? WHERE id = ?",
+                    (seq_internal_id, last_at if last_at is not None else now, thread_internal_id),
+                )
+                # 親があれば、その分岐点で最後に開いた子（active_child）を新 sequence に記録する
+                if parent_internal_id is not None:
+                    self._conn.execute(
+                        "UPDATE sequences SET active_child_sequence_id = ?, updated_at = ? "
+                        "WHERE id = ?",
+                        (seq_internal_id, now, parent_internal_id),
+                    )
+            elif last_at is not None:
                 self._conn.execute(
                     "UPDATE threads SET updated_at = ? WHERE id = ?",
-                    (saved_messages[-1].sent_at.isoformat(), thread_internal_id),
+                    (last_at, thread_internal_id),
                 )
 
         return Sequence(
@@ -485,7 +722,47 @@ class SqliteThreadRepository:
             type=SequenceType.LEARNER_QUESTION,
             messages=tuple(saved_messages),
             trace=trace,
+            parent_sequence_id=SequenceId(value=parent_external)
+            if parent_external is not None
+            else None,
         )
+
+    def _external_id_of_sequence(self, internal_id: int | None) -> UUID | None:
+        if internal_id is None:
+            return None
+        row = self._conn.execute(
+            "SELECT external_id FROM sequences WHERE id = ?", (internal_id,)
+        ).fetchone()
+        return UUID(row["external_id"]) if row is not None else None
+
+    def _messages_by_sequence(self, thread_internal_id: int) -> dict[int, list[Message]]:
+        """スレッド内の全メッセージを sequence 内部 id ごとに sent_at 昇順で束ねる。"""
+        rows = self._conn.execute(
+            """
+            SELECT m.sequence_id AS seq_id, m.external_id, m.role, m.content,
+                   m.citations, m.msg_references, m.sent_at, m.feedback_type
+            FROM messages m
+            JOIN sequences s ON m.sequence_id = s.id
+            WHERE s.thread_id = ?
+            ORDER BY m.sent_at ASC
+            """,
+            (thread_internal_id,),
+        ).fetchall()
+        result: dict[int, list[Message]] = {}
+        for row in rows:
+            msg_uuid = UUID(row["external_id"])
+            fb_raw = row["feedback_type"]
+            msg = Message(
+                id=MessageId(value=msg_uuid),
+                role=MessageRole(row["role"]),
+                content=row["content"],
+                sent_at=_parse_dt(row["sent_at"]),
+                references=_json_to_references(row["msg_references"]),
+                citations=_json_to_citations(row["citations"], msg_uuid),
+                feedback=MessageFeedbackType(fb_raw) if fb_raw else None,
+            )
+            result.setdefault(row["seq_id"], []).append(msg)
+        return result
 
     def _update_thread_scope_sync(self, external_id: UUID, scope: Scope | None) -> None:
         now = _now_str()
