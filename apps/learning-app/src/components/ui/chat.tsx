@@ -23,12 +23,23 @@ function ChatPanelHeader({ className, children, ...props }: React.ComponentProps
   )
 }
 
+/**
+ * チャット本文のスクロール領域。
+ *
+ * `scrollbar-gutter: stable` でスクロールバーの領域を常に確保している。
+ * `overflow-y-auto` だけだと、本文が伸びてスクロールバーが出た瞬間にコンテンツ幅が
+ * その分（実測 10px）縮み、AI の回答が流れている最中に本文が組み直されて見える。
+ * 先に gutter を確保しておけば、スクロールバーの出現で幅が変わらない。
+ */
 const ChatPanelMessages = React.forwardRef<HTMLDivElement, React.ComponentProps<'div'>>(
   ({ className, children, ...props }, ref) => (
     <div
       ref={ref}
       data-slot="chat-panel-messages"
-      className={cn('flex flex-1 flex-col overflow-y-auto px-4 py-4', className)}
+      className={cn(
+        'flex flex-1 flex-col overflow-y-auto px-4 py-4 [scrollbar-gutter:stable]',
+        className
+      )}
       {...props}
     >
       {children}

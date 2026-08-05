@@ -454,8 +454,9 @@ export function ChatScreen({
           </div>
         )}
 
-        {/* メッセージ領域 */}
-        <div ref={containerRef} className="flex-1 overflow-y-auto">
+        {/* メッセージ領域: スクロールバー出現で本文幅が変わらないよう gutter を先に確保する。
+            理由は ChatPanelMessages（components/ui/chat.tsx）の JSDoc を参照。 */}
+        <div ref={containerRef} className="flex-1 overflow-y-auto [scrollbar-gutter:stable]">
           {!hasMessages && !isLoading ? (
             <div className="flex h-full flex-col items-center justify-center gap-4 px-4">
               <p className="text-sm text-muted-foreground">{t('chat_empty_prompt')}</p>
