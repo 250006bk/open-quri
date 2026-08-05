@@ -80,6 +80,8 @@ export function useMaterialDownloadQueue(context: {
   /** 処理役が走っているか。同時実行を防ぐ唯一の門番 */
   const drainingRef = useRef(false)
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** 画面を離れたか。処理中の 1 件は残るので、その後片付けが空振りしないよう見張る */
+  const unmountedRef = useRef(false)
   const contextRef = useRef(context)
 
   // 計測用の値は描画の副作用にしないため effect で同期する
@@ -89,30 +91,27 @@ export function useMaterialDownloadQueue(context: {
 
   const downloadOne = useCallback(
     async (target: DownloadTarget) => {
-      const { data, error } = await client.GET('/v1/materials/{material_id}', {
+      const { data, error, response } = await client.GET('/v1/materials/{material_id}', {
         params: { path: { material_id: target.id } },
       })
       if (error || !data?.content_url) {
-        throw new Error(`content_url を取得できませんでした: ${target.id}`)
+        // status と本文を捨てると、あとから 403（配布不可）/ 404 / 500 / 認証切れ /
+        // 200 だが content_url が無い、を区別できなくなる。cause に載せて持ち回る。
+        // なお openapi-fetch は本文が空の 500 で error に空文字を返す（falsy）ため、
+        // ここの判定を `if (error)` だけに単純化すると 500 が成功として通ってしまう
+        throw new Error(`content_url を取得できませんでした: ${target.id}`, {
+          cause: { status: response?.status, detail: error },
+        })
       }
       // 署名付き URL は毎回取り直す（有効期限があるためキャッシュしない）。
-      // 保存になるか表示になるかは URL の Content-Disposition が決める。
+      // 保存になるか表示になるかは URL の Content-Disposition が決める
+      // （content_url は S3 のクロスオリジン URL なので download 属性は無視される）。
       const anchor = document.createElement('a')
       anchor.href = String(data.content_url)
-      anchor.download = ''
       anchor.rel = 'noopener'
       document.body.appendChild(anchor)
       anchor.click()
       anchor.remove()
-
-      const { screenName, courseSlug, lectureSlug } = contextRef.current
-      trackEvent('material_download', {
-        screen_name: screenName,
-        material_id: target.id,
-        material_title: target.title,
-        ...(courseSlug ? { course_slug: courseSlug } : {}),
-        ...(lectureSlug ? { lecture_slug: lectureSlug } : {}),
-      })
     },
     [client]
   )
@@ -124,10 +123,10 @@ export function useMaterialDownloadQueue(context: {
       while (queueRef.current.length > 0) {
         const target = queueRef.current[0]!
         setDownloadStates((prev) => ({ ...prev, [target.id]: 'downloading' }))
+        let started = false
         try {
           await downloadOne(target)
-          setDownloadStates((prev) => ({ ...prev, [target.id]: 'done' }))
-          writeRun({ ...(runRef.current ?? EMPTY_RUN), done: (runRef.current?.done ?? 0) + 1 })
+          started = true
         } catch (cause) {
           // 1 件失敗しても行列は止めない。失敗した資料だけ再試行できる状態で残す。
           // 画面には「失敗・再試行できる」ことだけを出すので、原因は握り潰さず開発者向けに残す
@@ -138,19 +137,45 @@ export function useMaterialDownloadQueue(context: {
           queueRef.current.shift()
           pendingIdsRef.current.delete(target.id)
         }
+
+        if (started) {
+          setDownloadStates((prev) => ({ ...prev, [target.id]: 'done' }))
+          writeRun({ ...(runRef.current ?? EMPTY_RUN), done: (runRef.current?.done ?? 0) + 1 })
+          // 計測は保存を起動したあとに行う。ここで投げても保存自体は始まっているので、
+          // 上の catch に含めて「失敗」扱いにすると、利用者に二重取得を促してしまう
+          try {
+            const { screenName, courseSlug, lectureSlug } = contextRef.current
+            trackEvent('material_download', {
+              screen_name: screenName,
+              material_id: target.id,
+              material_title: target.title,
+              ...(courseSlug ? { course_slug: courseSlug } : {}),
+              ...(lectureSlug ? { lecture_slug: lectureSlug } : {}),
+            })
+          } catch (cause) {
+            console.error('material_download の計測に失敗しました', {
+              materialId: target.id,
+              cause,
+            })
+          }
+        }
       }
     } finally {
       drainingRef.current = false
-      writeRun({ ...(runRef.current ?? EMPTY_RUN), running: false })
-      // 成功した分の表示だけ少し置いてから消す。失敗は再試行を促すため残す。
-      // 進捗行は一過性の通知なので、実行の集計ごと畳む（失敗はカード側に残るので気づける）
-      if (resetTimerRef.current) clearTimeout(resetTimerRef.current)
-      resetTimerRef.current = setTimeout(() => {
-        setDownloadStates((prev) =>
-          Object.fromEntries(Object.entries(prev).filter(([, s]) => s === 'error'))
-        )
-        writeRun(null)
-      }, DONE_RESET_MS)
+      // 画面を離れたあとは表示する相手がいない。ここで張り直すと、片付ける者のいない
+      // タイマーが 5 秒残る（アンマウント時の clearTimeout はもう走り終えている）
+      if (!unmountedRef.current) {
+        writeRun({ ...(runRef.current ?? EMPTY_RUN), running: false })
+        // 成功した分の表示だけ少し置いてから消す。失敗は再試行を促すため残す。
+        // 進捗行は一過性の通知なので、実行の集計ごと畳む（失敗はカード側に残るので気づける）
+        if (resetTimerRef.current) clearTimeout(resetTimerRef.current)
+        resetTimerRef.current = setTimeout(() => {
+          setDownloadStates((prev) =>
+            Object.fromEntries(Object.entries(prev).filter(([, s]) => s === 'error'))
+          )
+          writeRun(null)
+        }, DONE_RESET_MS)
+      }
     }
   }, [downloadOne, writeRun])
 
@@ -202,6 +227,7 @@ export function useMaterialDownloadQueue(context: {
   // 旧インスタンスの残りと二重に走ることも防ぐ（処理中の 1 件だけは最後まで進む）
   useEffect(() => {
     return () => {
+      unmountedRef.current = true
       stopDownload()
       if (resetTimerRef.current) clearTimeout(resetTimerRef.current)
     }

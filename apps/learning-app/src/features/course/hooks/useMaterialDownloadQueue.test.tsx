@@ -2,7 +2,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
 import { TestApiProvider } from '@/test/api-test-utils'
+import { trackEvent } from '@/lib/analytics'
 import { useMaterialDownloadQueue } from './useMaterialDownloadQueue'
+
+vi.mock('@/lib/analytics', () => ({ trackEvent: vi.fn() }))
+const mockTrackEvent = vi.mocked(trackEvent)
 
 /** fetch の解決をテスト側で握るための deferred */
 type Deferred = { url: string; resolve: (value: Response) => void; reject: (reason: Error) => void }
@@ -43,6 +47,8 @@ function requestedIds() {
 beforeEach(() => {
   deferreds = []
   clickedHrefs = []
+  // vi.mock で作った mock は restoreAllMocks では戻らないので、呼び出し履歴を明示的に消す
+  mockTrackEvent.mockClear()
   vi.spyOn(globalThis, 'fetch').mockImplementation(
     (input: RequestInfo | URL) =>
       new Promise<Response>((resolve, reject) => {
@@ -263,6 +269,61 @@ describe('useMaterialDownloadQueue', () => {
     // 処理中だった mat-a の保存は起動し、順番待ちの mat-b は取得に進まない
     expect(clickedHrefs[0]).toContain('mat-a.pdf')
     expect(deferreds).toHaveLength(1)
+  })
+
+  it('失敗の原因に HTTP status を残し、計測イベントは送らない', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { result } = renderHook(
+      () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
+      { wrapper }
+    )
+
+    act(() => {
+      result.current.downloadMaterials([target('mat-a')])
+    })
+    await waitFor(() => expect(deferreds).toHaveLength(1))
+    await act(async () => {
+      // 403 = 配布不可。恒久的な失敗と一時的な失敗を後から切り分けられる必要がある
+      deferreds[0]!.resolve(
+        new Response(JSON.stringify({ detail: 'material is not downloadable' }), {
+          status: 403,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
+    })
+    await waitFor(() => expect(result.current.downloadStates['mat-a']).toBe('error'))
+
+    const logged = consoleError.mock.calls.find((c) => c[0] === '教材のダウンロードに失敗しました')
+    expect(logged).toBeDefined()
+    expect((logged?.[1] as { cause?: { cause?: unknown } })?.cause).toMatchObject({
+      cause: { status: 403 },
+    })
+    // 保存が起動していないので計測も送らない（送ると失敗が DL 数に混ざる）
+    expect(mockTrackEvent).not.toHaveBeenCalled()
+    expect(clickedHrefs).toHaveLength(0)
+  })
+
+  it('成功したときは計測イベントを送る', async () => {
+    const { result } = renderHook(
+      () => useMaterialDownloadQueue({ screenName: 'lecture_detail', courseSlug: 'c1' }),
+      { wrapper }
+    )
+
+    act(() => {
+      result.current.downloadMaterials([target('mat-a')])
+    })
+    await waitFor(() => expect(deferreds).toHaveLength(1))
+    await act(async () => {
+      deferreds[0]!.resolve(materialDetailResponse('mat-a'))
+    })
+    await waitFor(() => expect(result.current.downloadStates['mat-a']).toBe('done'))
+
+    expect(mockTrackEvent).toHaveBeenCalledWith('material_download', {
+      screen_name: 'lecture_detail',
+      material_id: 'mat-a',
+      material_title: '教材 mat-a',
+      course_slug: 'c1',
+    })
   })
 
   it('新しい実行を始めると、前の実行の集計を引き継がない', async () => {
