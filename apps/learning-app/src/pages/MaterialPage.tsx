@@ -229,11 +229,24 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
       </>
     ) : null
 
+  // 講義詳細ページのカードからの DL だけを計測すると、ここからの DL がまるごと
+  // 抜け落ちて「ダウンロード率」の分母に使えなくなるため、同じイベントを送る
+  const handleDownloadClick = () => {
+    trackEvent('material_download', {
+      screen_name: 'material_detail',
+      material_id: material.id,
+      material_title: material.title,
+      ...(resolvedCourseSlug ? { course_slug: resolvedCourseSlug } : {}),
+      ...(material.lecture_slug ? { lecture_slug: material.lecture_slug } : {}),
+    })
+  }
+
   const downloadAction =
     material.downloadable && contentUrl ? (
       <a
         href={contentUrl}
         download
+        onClick={handleDownloadClick}
         className="p-2 text-secondary-foreground transition-colors hover:text-foreground tap-target"
         aria-label={t('material_download_aria')}
       >

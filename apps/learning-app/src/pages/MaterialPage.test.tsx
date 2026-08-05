@@ -219,6 +219,26 @@ describe('MaterialPage', () => {
     expect(downloadLink).toHaveAttribute('href', mockMaterial.content_url)
   })
 
+  it('ダウンロードボタンを押すと material_download を送る', async () => {
+    // 講義詳細ページのカードからの DL だけを計測すると、ビューアからの DL が
+    // まるごと抜け落ちて「ダウンロード率」の分母に使えなくなる
+    renderMaterialPage()
+
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: 'ダウンロード' })).toBeInTheDocument()
+    })
+
+    fireEvent.click(screen.getByRole('link', { name: 'ダウンロード' }))
+
+    expect(mockTrackEvent).toHaveBeenCalledWith('material_download', {
+      screen_name: 'material_detail',
+      material_id: mockMaterial.id,
+      material_title: mockMaterial.title,
+      course_slug: mockMaterial.course_slug,
+      lecture_slug: mockMaterial.lecture_slug,
+    })
+  })
+
   it('PDF 教材で load 前でも downloadable: true ならダウンロードボタンが表示される', async () => {
     renderMaterialPage()
 
