@@ -11,6 +11,32 @@ export type DownloadTarget = {
   title: string
 }
 
+/**
+ * 1 回の実行（処理役が動き出してから行列が空になるまで）の集計。
+ *
+ * カードごとの状態（`downloadStates`）とは役割が違う。あちらは失敗した資料の
+ * 再試行導線を残すため error を保持し続けるので、**そこから進捗を数えると
+ * 前の実行の失敗が次の実行に混ざる**。進捗の表示はこの集計だけを見る。
+ */
+export type MaterialDownloadRun = {
+  /** この実行で処理する総数。中止で捨てた分は含まない */
+  total: number
+  done: number
+  failed: number
+  /** 中止で捨てた件数 */
+  stopped: number
+  /** まだ処理役が動いているか */
+  running: boolean
+}
+
+const EMPTY_RUN: MaterialDownloadRun = {
+  total: 0,
+  done: 0,
+  failed: 0,
+  stopped: 0,
+  running: false,
+}
+
 /** 完了表示（チェック）を残す時間。過ぎたら idle に戻す */
 const DONE_RESET_MS = 5000
 
@@ -39,6 +65,14 @@ export function useMaterialDownloadQueue(context: {
 }) {
   const client = useClient()
   const [downloadStates, setDownloadStates] = useState<Record<string, MaterialDownloadState>>({})
+  const [downloadRun, setDownloadRun] = useState<MaterialDownloadRun | null>(null)
+
+  /** 集計は drain の途中から同期的に足すので ref を正とし、表示用に state へ写す */
+  const runRef = useRef<MaterialDownloadRun | null>(null)
+  const writeRun = useCallback((next: MaterialDownloadRun | null) => {
+    runRef.current = next
+    setDownloadRun(next)
+  }, [])
 
   const queueRef = useRef<DownloadTarget[]>([])
   /** 行列に積まれている / 処理中の ID。二重に積まないための集合 */
@@ -93,11 +127,13 @@ export function useMaterialDownloadQueue(context: {
         try {
           await downloadOne(target)
           setDownloadStates((prev) => ({ ...prev, [target.id]: 'done' }))
+          writeRun({ ...(runRef.current ?? EMPTY_RUN), done: (runRef.current?.done ?? 0) + 1 })
         } catch (cause) {
           // 1 件失敗しても行列は止めない。失敗した資料だけ再試行できる状態で残す。
           // 画面には「失敗・再試行できる」ことだけを出すので、原因は握り潰さず開発者向けに残す
           console.error('教材のダウンロードに失敗しました', { materialId: target.id, cause })
           setDownloadStates((prev) => ({ ...prev, [target.id]: 'error' }))
+          writeRun({ ...(runRef.current ?? EMPTY_RUN), failed: (runRef.current?.failed ?? 0) + 1 })
         } finally {
           queueRef.current.shift()
           pendingIdsRef.current.delete(target.id)
@@ -105,21 +141,28 @@ export function useMaterialDownloadQueue(context: {
       }
     } finally {
       drainingRef.current = false
-      // 成功した分の表示だけ少し置いてから消す。失敗は再試行を促すため残す
+      writeRun({ ...(runRef.current ?? EMPTY_RUN), running: false })
+      // 成功した分の表示だけ少し置いてから消す。失敗は再試行を促すため残す。
+      // 進捗行は一過性の通知なので、実行の集計ごと畳む（失敗はカード側に残るので気づける）
       if (resetTimerRef.current) clearTimeout(resetTimerRef.current)
       resetTimerRef.current = setTimeout(() => {
         setDownloadStates((prev) =>
           Object.fromEntries(Object.entries(prev).filter(([, s]) => s === 'error'))
         )
+        writeRun(null)
       }, DONE_RESET_MS)
     }
-  }, [downloadOne])
+  }, [downloadOne, writeRun])
 
   const downloadMaterials = useCallback(
     (targets: DownloadTarget[]) => {
       const fresh = targets.filter((m) => !pendingIdsRef.current.has(m.id))
       if (fresh.length === 0) return
       if (resetTimerRef.current) clearTimeout(resetTimerRef.current)
+      // 処理役が止まっているならここから新しい実行が始まる。前の実行の集計は引き継がない。
+      // 動いているなら同じ行列に合流するので、同じ実行の総数に足す
+      const base = drainingRef.current ? (runRef.current ?? EMPTY_RUN) : EMPTY_RUN
+      writeRun({ ...base, total: base.total + fresh.length, running: true })
       fresh.forEach((m) => pendingIdsRef.current.add(m.id))
       queueRef.current.push(...fresh)
       setDownloadStates((prev) => ({
@@ -128,7 +171,7 @@ export function useMaterialDownloadQueue(context: {
       }))
       void drain()
     },
-    [drain]
+    [drain, writeRun]
   )
 
   /** 未処理の待ち行列を捨てる。処理中の 1 件は最後まで進む */
@@ -144,7 +187,15 @@ export function useMaterialDownloadQueue(context: {
       dropped.forEach((m) => delete next[m.id])
       return next
     })
-  }, [])
+    // 捨てた件数を残さないと、中止したのか最初からその件数だったのかを画面が区別できない
+    if (runRef.current) {
+      writeRun({
+        ...runRef.current,
+        total: runRef.current.total - dropped.length,
+        stopped: runRef.current.stopped + dropped.length,
+      })
+    }
+  }, [writeRun])
 
   // 画面を離れたら、まだ始まっていない順番待ちを捨て、完了表示のタイマーも片付ける。
   // 中止も進捗も見えない画面の裏で保存が続くのを避け、戻ってきて押し直したときに
@@ -156,5 +207,5 @@ export function useMaterialDownloadQueue(context: {
     }
   }, [stopDownload])
 
-  return { downloadStates, downloadMaterials, stopDownload }
+  return { downloadStates, downloadRun, downloadMaterials, stopDownload }
 }

@@ -265,6 +265,71 @@ describe('useMaterialDownloadQueue', () => {
     expect(deferreds).toHaveLength(1)
   })
 
+  it('新しい実行を始めると、前の実行の集計を引き継がない', async () => {
+    const { result } = renderHook(
+      () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
+      { wrapper }
+    )
+
+    // 1 回目: 2 件積んで 1 件失敗させる
+    act(() => {
+      result.current.downloadMaterials([target('mat-a'), target('mat-b')])
+    })
+    await waitFor(() => expect(deferreds).toHaveLength(1))
+    await act(async () => {
+      deferreds[0]!.resolve(new Response('', { status: 500 }))
+    })
+    await waitFor(() => expect(deferreds).toHaveLength(2))
+    await act(async () => {
+      deferreds[1]!.resolve(materialDetailResponse('mat-b'))
+    })
+    await waitFor(() => expect(result.current.downloadRun?.running).toBe(false))
+    expect(result.current.downloadRun).toMatchObject({ total: 2, done: 1, failed: 1 })
+
+    // 2 回目: 別の資料を 1 件だけ押す
+    act(() => {
+      result.current.downloadMaterials([target('mat-c')])
+    })
+
+    // 前の実行の失敗は「今の実行」に混ざらない。
+    // カード側の error は再試行導線として残るので、そちらは別物として保持される
+    expect(result.current.downloadRun).toMatchObject({
+      total: 1,
+      done: 0,
+      failed: 0,
+      stopped: 0,
+      running: true,
+    })
+    expect(result.current.downloadStates['mat-a']).toBe('error')
+  })
+
+  it('中止すると、捨てた件数が中止として残り、実行の総数から引かれる', async () => {
+    const { result } = renderHook(
+      () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
+      { wrapper }
+    )
+
+    act(() => {
+      result.current.downloadMaterials([target('mat-a'), target('mat-b'), target('mat-c')])
+    })
+    await waitFor(() => expect(deferreds).toHaveLength(1))
+    expect(result.current.downloadRun).toMatchObject({ total: 3, stopped: 0 })
+
+    act(() => {
+      result.current.stopDownload()
+    })
+
+    // 処理中の 1 件だけが残り、捨てた 2 件は中止として数える
+    expect(result.current.downloadRun).toMatchObject({ total: 1, stopped: 2 })
+
+    await act(async () => {
+      deferreds[0]!.resolve(materialDetailResponse('mat-a'))
+    })
+    await waitFor(() => expect(result.current.downloadRun?.running).toBe(false))
+    // 中止と正常終了を画面が区別できるよう、終わったあとも中止の件数が残る
+    expect(result.current.downloadRun).toMatchObject({ total: 1, done: 1, stopped: 2 })
+  })
+
   it('個別とほぼ同時に一括を押しても、同じ待ち行列に合流して 1 件ずつ処理される', async () => {
     const { result } = renderHook(
       () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),

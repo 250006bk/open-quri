@@ -4,6 +4,7 @@ import { LectureScreen } from './lecture-screen'
 import type {
   MaterialItem,
   MaterialDownloadState,
+  MaterialDownloadRun,
   QuizSummary,
   ChatHistoryItem,
   ContentPreview,
@@ -247,20 +248,39 @@ function InteractiveLectureScreen(props: React.ComponentProps<typeof LectureScre
   )
 }
 
+const EMPTY_RUN: MaterialDownloadRun = {
+  total: 0,
+  done: 0,
+  failed: 0,
+  stopped: 0,
+  running: false,
+}
+
 /**
  * ダウンロードを模擬する wrapper。
  * 本実装（`useMaterialDownloadQueue`）と同じく **単一の待ち行列**で、
  * 押された順に 1 件ずつしか処理しない。カードのボタンを連打しても
  * 一括ボタンで積んでも、動きは同じになる。
+ *
+ * NOTE: 行列と集計のロジックを本実装から写している。story と実装がずれる余地があるので、
+ * 本来は API クライアントを差し替えて `useMaterialDownloadQueue` 自体を回すべき。
+ * 完了表示を畳むタイマー（`DONE_RESET_MS`）はここでは模擬していない。
  */
 function DownloadSimulator({
   failIds = [],
   ...props
 }: React.ComponentProps<typeof LectureScreen> & { failIds?: string[] }) {
   const [states, setStates] = useState<Record<string, MaterialDownloadState>>({})
+  const [run, setRun] = useState<MaterialDownloadRun | null>(null)
+  const runRef = useRef<MaterialDownloadRun | null>(null)
   const queue = useRef<MaterialItem[]>([])
   const pendingIds = useRef<Set<string>>(new Set())
   const draining = useRef(false)
+
+  const writeRun = (next: MaterialDownloadRun | null) => {
+    runRef.current = next
+    setRun(next)
+  }
 
   const drain = async () => {
     if (draining.current) return
@@ -270,21 +290,29 @@ function DownloadSimulator({
         const target = queue.current[0]!
         setStates((prev) => ({ ...prev, [target.id]: 'downloading' }))
         await new Promise((resolve) => setTimeout(resolve, 1200))
-        setStates((prev) => ({
-          ...prev,
-          [target.id]: failIds.includes(target.id) ? 'error' : 'done',
-        }))
+        const failed = failIds.includes(target.id)
+        setStates((prev) => ({ ...prev, [target.id]: failed ? 'error' : 'done' }))
+        const current = runRef.current ?? EMPTY_RUN
+        writeRun(
+          failed
+            ? { ...current, failed: current.failed + 1 }
+            : { ...current, done: current.done + 1 }
+        )
         queue.current.shift()
         pendingIds.current.delete(target.id)
       }
     } finally {
       draining.current = false
+      writeRun({ ...(runRef.current ?? EMPTY_RUN), running: false })
     }
   }
 
   const enqueue = (targets: MaterialItem[]) => {
     const fresh = targets.filter((m) => !pendingIds.current.has(m.id))
     if (fresh.length === 0) return
+    // 処理役が止まっていればここから新しい実行。前の実行の集計は引き継がない
+    const base = draining.current ? (runRef.current ?? EMPTY_RUN) : EMPTY_RUN
+    writeRun({ ...base, total: base.total + fresh.length, running: true })
     fresh.forEach((m) => pendingIds.current.add(m.id))
     queue.current.push(...fresh)
     setStates((prev) => ({
@@ -298,16 +326,25 @@ function DownloadSimulator({
     <InteractiveLectureScreen
       {...props}
       downloadStates={states}
+      downloadRun={run}
       onDownloadMaterials={enqueue}
       onStopDownload={() => {
         // 本実装と同じく、押した瞬間に順番待ちを同期的に行列から抜く（処理中の 1 件は進む）
         const dropped = queue.current.splice(draining.current ? 1 : 0)
+        if (dropped.length === 0) return
         dropped.forEach((m) => pendingIds.current.delete(m.id))
         setStates((prev) => {
           const next = { ...prev }
           dropped.forEach((m) => delete next[m.id])
           return next
         })
+        if (runRef.current) {
+          writeRun({
+            ...runRef.current,
+            total: runRef.current.total - dropped.length,
+            stopped: runRef.current.stopped + dropped.length,
+          })
+        }
       }}
     />
   )
