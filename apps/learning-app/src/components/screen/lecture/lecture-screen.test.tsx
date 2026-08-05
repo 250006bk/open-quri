@@ -240,6 +240,20 @@ describe('LectureScreen', () => {
       expect(screen.queryByRole('status')).not.toBeInTheDocument()
     })
 
+    it('1 件だけの実行でも、失敗したときは画面にテキストで出す', () => {
+      // アイコンの色変化だけだと、マウスはホバーしないと分からずタッチでは何も伝わらない。
+      // aria-label の変化もスクリーンリーダーには読み上げられないため、テキストを出す
+      renderWithRun({ total: 1, failed: 1 })
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'ダウンロードが終わりました（成功 0件・失敗 1件）'
+      )
+    })
+
+    it('1 件だけの実行が成功したときは進捗行を出さない', () => {
+      renderWithRun({ total: 1, done: 1 })
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    })
+
     it('実行していないときは進捗行を出さない', () => {
       render(
         <LectureScreen

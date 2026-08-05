@@ -200,8 +200,12 @@ export function LectureScreen({
   // error を残し続けるので、そこから数えると前の実行の失敗が次の実行に混ざる
   const settled = downloadRun != null ? downloadRun.done + downloadRun.failed : 0
   // 1 件だけのときはボタンのスピナーで足りるので進捗行は出さない。
-  // ただし中止したときは、捨てたことを伝える必要があるので残り 1 件でも出す
-  const showProgress = downloadRun != null && (downloadRun.total >= 2 || downloadRun.stopped > 0)
+  // ただし失敗と中止は、アイコンの色変化だけでは伝わらない（マウスはホバーしないと分からず、
+  // タッチでは何も伝わらず、aria-label の変化はスクリーンリーダーに読み上げられない）ため、
+  // 残り 1 件でもテキストとして出す
+  const showProgress =
+    downloadRun != null &&
+    (downloadRun.total >= 2 || downloadRun.stopped > 0 || downloadRun.failed > 0)
 
   const bestPct =
     quizSummary != null && quizSummary.bestTotal > 0
