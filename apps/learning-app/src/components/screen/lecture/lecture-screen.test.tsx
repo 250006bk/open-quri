@@ -211,9 +211,12 @@ describe('LectureScreen', () => {
       expect(screen.getByRole('status')).toHaveTextContent('2/3件 ダウンロード中…')
     })
 
-    it('全件成功したときは成功件数だけを完了表示に出す', () => {
+    // 保存の起動までしか観測できない（anchor.click() は成否を返さず、転送はブラウザの管轄）ので
+    // 「完了しました」とは言い切らない
+    it('全件成功したときは開始した件数を出す', () => {
       renderWithRun({ total: 2, done: 2 })
-      expect(screen.getByRole('status')).toHaveTextContent('2件のダウンロードが完了しました')
+      expect(screen.getByRole('status')).toHaveTextContent('2件のダウンロードを開始しました')
+      expect(screen.getByRole('status')).not.toHaveTextContent('完了しました')
     })
 
     it('失敗した資料があるときは「完了」に数えず、成功と失敗の内訳を出す', () => {

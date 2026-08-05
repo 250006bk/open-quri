@@ -91,7 +91,7 @@
   "lecture_recent_chats_heading": "Recent chats",
   "lecture_materials_download_all": "Download all",
   "lecture_materials_download_progress": "Downloading {done} of {total}…",
-  "lecture_materials_download_complete": "Finished downloading {total} item(s)",
+  "lecture_materials_download_complete": "Started downloading {total} item(s)",
   "lecture_materials_download_finished_with_failures": "Finished: {done} downloaded, {failed} failed",
   "lecture_materials_download_stopped": "Stopped: {done} downloaded, {stopped} cancelled",
   "lecture_materials_download_stop": "Stop",
