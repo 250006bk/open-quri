@@ -468,9 +468,12 @@ export const WithSkippedMaterial: Story = {
  * カード本体を押すと従来どおりプレビューが開き、ボタンだけが独立して押せる。
  *
  * **複数のボタンを続けて押しても同時には走らない。** 押した順に待ち行列へ積まれ、
- * 上から 1 件ずつ処理される。2 件以上になると進捗行が出る。
+ * 上から 1 件ずつ処理される。2 件以上になると進捗行と中止が出る。
  *
- * @summary カードごとのダウンロードボタン
+ * 「一括ダウンロード」も同じ待ち行列に全件を積むだけで、ZIP にはしない。
+ * だからカードのボタンを 1 つずつ押したときとまったく同じ動きになる。
+ *
+ * @summary ダウンロードの導線（カードごと / 一括）
  */
 export const MaterialDownload: Story = {
   render: () => (
@@ -485,19 +488,24 @@ export const MaterialDownload: Story = {
 }
 
 /**
- * 「一括ダウンロード」で、その講義のダウンロード可能な資料をまとめて保存する。
- * ZIP にはせず、カードのボタンを 1 つずつ押したのとまったく同じ待ち行列に
- * 全件を積むだけ。だから動きは「上から順に 1 件ずつ」で、途中で中止もできる。
+ * ダウンロードできるファイルが 1 件しかない講義。
+ * 一括ボタンはカードのボタンと機能が同じになるため出さない。
  *
- * 一括ボタンは対象が 2 件以上あるときだけ出る（1 件ならカードのボタンで足りるため）。
+ * `downloadable` は「配布を許可するか」の設定でしかなく外部リンク教材にも立つので、
+ * 一括の対象はファイル教材だけに絞っている。この story のリンク教材は
+ * `downloadable: true` だが、対象には数えない。
  *
- * @summary 一括ダウンロード（中身は順次）
+ * @summary ダウンロード対象が 1 件（一括ボタンなし）
  */
-export const DownloadAllInOrder: Story = {
+export const SingleDownloadableMaterial: Story = {
   render: () => (
     <DownloadSimulator
       title="第1回: 大規模言語モデルの基礎"
-      materials={mockDownloadableMaterials}
+      materials={[
+        mockDownloadableMaterials[0]!,
+        { ...mockMaterials[1]!, downloadable: true },
+        { ...mockDownloadableMaterials[4]! },
+      ]}
       quizSummary={null}
       chats={mockChats}
       promptSuggestions={mockPromptSuggestions}
