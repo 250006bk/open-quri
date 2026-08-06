@@ -64,8 +64,11 @@ export function MaterialDownloadButton({
         'hover:bg-secondary hover:text-foreground dark:hover:bg-secondary/80',
         // 順番待ち・処理中は押した直後の唯一のフィードバックなので、opacity で
         // 薄めず常時色より一段濃くして見えるようにする（薄い常時色 × disabled の
-        // opacity が掛け算になり、ほぼ不可視になっていた）
-        busy && 'text-muted-foreground',
+        // opacity が掛け算になり、ほぼ不可視になっていた）。あわせて、focus を
+        // 保つため disabled にしないぶん見た目まで「押せる」ままにならないよう、
+        // hover の反応を打ち消し cursor で押せないことを伝える
+        busy &&
+          'text-muted-foreground cursor-not-allowed hover:bg-transparent dark:hover:bg-transparent hover:text-muted-foreground',
         state === 'done' && 'text-primary',
         state === 'error' && 'text-destructive hover:text-destructive'
       )}
