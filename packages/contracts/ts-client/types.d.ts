@@ -736,10 +736,10 @@ export interface components {
             /**
              * Format: uri
              * @description 教材コンテンツの閲覧用URL。
-             *     - FileDocument: S3 Pre-signed Download URL
+             *     - FileDocument: CloudFront signed URL（CloudFront 未設定環境では S3 Pre-signed Download URL にフォールバック）
              *     - LinkDocument: source_uriと同値
              *     - 閲覧不可（status≠ready）の場合: null
-             * @example https://example-bucket.s3.amazonaws.com/materials/550e8400/doc.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256
+             * @example https://materials.example.com/materials/550e8400/doc.pdf?Expires=1700000000&Signature=xxx&Key-Pair-Id=xxx
              */
             content_url?: string | null;
             /**
