@@ -554,6 +554,7 @@ export const SequentialDownloadInProgress: Story = {
         'mat-3': 'queued',
         'mat-6': 'queued',
       }}
+      downloadRun={{ total: 4, done: 1, failed: 0, stopped: 0, running: true }}
       onDownloadMaterials={() => {}}
       onStopDownload={() => {}}
     />

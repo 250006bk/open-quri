@@ -3,7 +3,6 @@ export function ContentCard({
   label,
   description,
   notice,
-  suffix,
   actions,
   onClick,
 }: {
@@ -12,8 +11,6 @@ export function ContentCard({
   description?: string
   /** description の直下に表示する補助テキスト（例: チャット参照対象外の告知） */
   notice?: React.ReactNode
-  /** カード右端に表示する追加コンテンツ（ゲージ等） */
-  suffix?: React.ReactNode
   /**
    * カード右端に置く操作要素（ダウンロードボタン等）。
    * onClick の当たり判定の外に描画されるため、カード本体のクリックとは独立して押せる。
@@ -49,7 +46,6 @@ export function ContentCard({
       ) : (
         <div className="flex min-w-0 flex-1 items-center gap-3 p-4 text-left">{content}</div>
       )}
-      {suffix && <div className="shrink-0 py-4 pr-4">{suffix}</div>}
       {actions && <div className="shrink-0 py-4 pr-4">{actions}</div>}
     </div>
   )

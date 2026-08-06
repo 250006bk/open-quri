@@ -4,11 +4,11 @@ import { t } from '@/i18n/messages'
 import type { MaterialDownloadState } from '@/features/course'
 
 const STATE_ICON: Record<MaterialDownloadState, React.ReactNode> = {
-  idle: <Download className="size-4" />,
-  queued: <Download className="size-4 opacity-50" />,
-  downloading: <Loader2 className="size-4 animate-spin" />,
-  done: <Check className="size-4" />,
-  error: <AlertCircle className="size-4" />,
+  idle: <Download className="size-4" aria-hidden="true" />,
+  queued: <Download className="size-4 opacity-50" aria-hidden="true" />,
+  downloading: <Loader2 className="size-4 animate-spin" aria-hidden="true" />,
+  done: <Check className="size-4" aria-hidden="true" />,
+  error: <AlertCircle className="size-4" aria-hidden="true" />,
 }
 
 const STATE_LABEL_KEY = {
@@ -41,11 +41,9 @@ export function MaterialDownloadButton({
       onClick={onDownload}
       disabled={busy}
       aria-label={t(STATE_LABEL_KEY[state])}
-      title={t(STATE_LABEL_KEY[state])}
       className={cn(
-        'flex size-9 items-center justify-center rounded-lg transition-colors tap-target',
-        'text-muted-foreground hover:bg-background hover:text-foreground',
-        'disabled:cursor-default disabled:hover:bg-transparent',
+        'p-2 text-secondary-foreground transition-colors hover:text-foreground tap-target',
+        'disabled:opacity-30',
         state === 'done' && 'text-primary',
         state === 'error' && 'text-destructive hover:text-destructive'
       )}
