@@ -48,8 +48,12 @@ export function MaterialDownloadButton({
   const button = (
     <button
       type="button"
-      onClick={onDownload}
-      disabled={busy}
+      // disabled 属性は focus 中の要素に付くと focus が body へ落ちて戻らない
+      // （実ブラウザで実測）。キーボード利用者の位置を保つため aria-disabled +
+      // クリック無視で「押せない」を表現する。実行中の再押下は待ち行列側でも
+      // 重複除外されるため、二重ダウンロードは起きない
+      onClick={busy ? undefined : onDownload}
+      aria-disabled={busy || undefined}
       aria-label={t(STATE_LABEL_KEY[state])}
       className={cn(
         // hover の背景は ghost ボタン（ui/button.tsx）と同じトークン。カード内に置かれる

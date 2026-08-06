@@ -28,16 +28,26 @@ describe('MaterialDownloadButton', () => {
     expect(screen.getByRole('button', { name: 'ダウンロード' })).not.toBeDisabled()
   })
 
-  it.each([['queued'], ['downloading']] as const)('%s のとき押せない', (state) => {
-    render(<MaterialDownloadButton state={state} onDownload={() => {}} />)
+  // disabled 属性にすると、押した瞬間にキーボード focus が body へ落ちて戻らない
+  // （実ブラウザで実測）。aria-disabled + クリック無視で「押せない」を表現し、
+  // focus 位置を保つ
+  it.each([['queued'], ['downloading']] as const)(
+    '%s のとき aria-disabled で押せないことを伝え、focus は奪わない',
+    (state) => {
+      render(<MaterialDownloadButton state={state} onDownload={() => {}} />)
 
-    expect(screen.getByRole('button')).toBeDisabled()
-  })
+      const button = screen.getByRole('button')
+      expect(button).toHaveAttribute('aria-disabled', 'true')
+      expect(button).not.toBeDisabled()
+    }
+  )
 
   it.each([['idle'], ['done'], ['error']] as const)('%s のとき押せる', (state) => {
     render(<MaterialDownloadButton state={state} onDownload={() => {}} />)
 
-    expect(screen.getByRole('button')).not.toBeDisabled()
+    const button = screen.getByRole('button')
+    expect(button).not.toBeDisabled()
+    expect(button).not.toHaveAttribute('aria-disabled', 'true')
   })
 
   it('押すと onDownload が呼ばれる', () => {
