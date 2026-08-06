@@ -96,6 +96,8 @@
   "material_download_preparing": "Preparing download",
   "material_download_done": "Downloaded",
   "material_download_error": "Download failed. Please try again",
+  "material_download_error_unavailable": "This material is currently unavailable for download (it may have been withdrawn or deleted)",
+  "material_download_error_network": "A network error occurred. Press again to retry",
   "material_zoom_in": "Zoom in",
   "material_zoom_out": "Fit to screen",
   "material_chat_history": "Chat history",

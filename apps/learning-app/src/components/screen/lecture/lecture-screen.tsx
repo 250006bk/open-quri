@@ -8,7 +8,7 @@ import {
   MessageCircle,
 } from 'lucide-react'
 import { TopicScoreList } from '@/features/quiz'
-import type { MaterialDownloadState } from '@/features/course'
+import type { MaterialDownloadState, MaterialDownloadErrorReason } from '@/features/course'
 import {
   PromptInput,
   PromptInputTextarea,
@@ -31,7 +31,7 @@ import { Button } from '@quri/ui/button'
 // --- 型定義 ---
 
 export type { ChatHistoryItem, ContentPreview }
-export type { MaterialDownloadState }
+export type { MaterialDownloadState, MaterialDownloadErrorReason }
 
 export type MaterialItem = {
   id: string
@@ -111,6 +111,8 @@ export type LectureScreenProps = {
    * 単体ダウンロードも順次ダウンロードもこの Record だけで表現する。
    */
   downloadStates?: Record<string, MaterialDownloadState>
+  /** 失敗した教材 ID → 理由。error 状態のボタンのホバー表示に使う */
+  downloadErrorReasons?: Record<string, MaterialDownloadErrorReason>
   /**
    * ダウンロード開始時のコールバック。カードのボタンは 1 件、一括ボタンは全件を渡す。
    * 受け取り側は単一の待ち行列に積み、必ず 1 件ずつ順番に処理する
@@ -168,6 +170,7 @@ export function LectureScreen({
   onMaterialClick,
   onLinkMaterialClick,
   downloadStates = {},
+  downloadErrorReasons = {},
   onDownloadMaterials,
   onQuizClick,
   onSessionClick,
@@ -287,6 +290,7 @@ export function LectureScreen({
                   canDownload && material.downloadable ? (
                     <MaterialDownloadButton
                       state={downloadStates[material.id] ?? 'idle'}
+                      errorReason={downloadErrorReasons[material.id]}
                       onDownload={() => onDownloadMaterials?.([material])}
                     />
                   ) : undefined

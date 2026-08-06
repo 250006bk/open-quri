@@ -5,6 +5,13 @@ import { trackEvent, type ScreenName } from '@/lib/analytics'
 /** 教材 1 件のダウンロード進行状態 */
 export type MaterialDownloadState = 'idle' | 'queued' | 'downloading' | 'done' | 'error'
 
+/**
+ * 失敗の理由の分類。ホバーで理由を伝えるための粒度で、
+ * unavailable = 再試行しても直らない失敗（配布停止・削除・権限なしなどの 4xx）、
+ * network = 自動再試行でも回復しなかった通信系の失敗（ネットワーク断・5xx）
+ */
+export type MaterialDownloadErrorReason = 'unavailable' | 'network'
+
 /** ダウンロード対象。カードの状態表示と計測に必要な分だけ受け取る（外部利用者はいないため非公開） */
 type DownloadTarget = {
   id: string
@@ -43,10 +50,15 @@ export function useMaterialDownloadQueue(context: {
   lectureSlug?: string
 }): {
   downloadStates: Record<string, MaterialDownloadState>
+  /** 失敗した教材 ID → 理由。error 状態のカードのホバー表示に使う */
+  downloadErrorReasons: Record<string, MaterialDownloadErrorReason>
   downloadMaterials: (targets: DownloadTarget[]) => void
 } {
   const client = useClient()
   const [downloadStates, setDownloadStates] = useState<Record<string, MaterialDownloadState>>({})
+  const [downloadErrorReasons, setDownloadErrorReasons] = useState<
+    Record<string, MaterialDownloadErrorReason>
+  >({})
 
   const queueRef = useRef<DownloadTarget[]>([])
   /** 行列に積まれている / 処理中の ID。二重に積まないための集合 */
@@ -130,9 +142,13 @@ export function useMaterialDownloadQueue(context: {
           started = true
         } catch (err) {
           // 1 件失敗しても行列は止めない。失敗した資料だけ再試行できる状態で残す。
-          // 画面には「失敗・再試行できる」ことだけを出すので、原因は握り潰さず開発者向けに残す
+          // 詳細な原因は開発者向けログに残し、画面にはホバーで分類済みの理由を出す
           console.error('教材のダウンロードに失敗しました', err)
+          const status = (err as { status?: number }).status
+          const reason: MaterialDownloadErrorReason =
+            status !== undefined && status < 500 ? 'unavailable' : 'network'
           setDownloadStates((prev) => ({ ...prev, [target.id]: 'error' }))
+          setDownloadErrorReasons((prev) => ({ ...prev, [target.id]: reason }))
         } finally {
           queueRef.current.shift()
           pendingIdsRef.current.delete(target.id)
@@ -179,6 +195,12 @@ export function useMaterialDownloadQueue(context: {
         ...prev,
         ...Object.fromEntries(fresh.map((m) => [m.id, 'queued' as MaterialDownloadState])),
       }))
+      // 押し直した資料の古い失敗理由は消す（順番待ちに戻った時点で過去の話になる）
+      setDownloadErrorReasons((prev) => {
+        const next = { ...prev }
+        fresh.forEach((m) => delete next[m.id])
+        return next
+      })
       void drain()
     },
     [drain]
@@ -208,5 +230,5 @@ export function useMaterialDownloadQueue(context: {
     }
   }, [dropPendingQueue])
 
-  return { downloadStates, downloadMaterials }
+  return { downloadStates, downloadErrorReasons, downloadMaterials }
 }

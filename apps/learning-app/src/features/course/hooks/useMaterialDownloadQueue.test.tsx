@@ -364,6 +364,47 @@ describe('useMaterialDownloadQueue', () => {
     }
   })
 
+  it('失敗の理由を種類ごとに残し（4xx=unavailable / 通信系=network）、押し直すと消える', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { result } = renderHook(
+      () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
+      { wrapper }
+    )
+
+    act(() => {
+      result.current.downloadMaterials([target('mat-a'), target('mat-b')])
+    })
+
+    // mat-a: 403（恒久的な失敗。再試行なし）
+    await waitFor(() => expect(deferreds).toHaveLength(1))
+    await act(async () => {
+      deferreds[0]!.resolve(new Response('', { status: 403 }))
+    })
+    await waitFor(() => expect(result.current.downloadStates['mat-a']).toBe('error'))
+    expect(result.current.downloadErrorReasons['mat-a']).toBe('unavailable')
+
+    // mat-b: 5xx が再試行込みで 2 回（一時的な失敗が回復しなかった）
+    await waitFor(() => expect(deferreds).toHaveLength(2))
+    await act(async () => {
+      deferreds[1]!.resolve(new Response('', { status: 500 }))
+    })
+    await waitFor(() => expect(deferreds).toHaveLength(3))
+    await act(async () => {
+      deferreds[2]!.resolve(new Response('', { status: 500 }))
+    })
+    await waitFor(() => expect(result.current.downloadStates['mat-b']).toBe('error'))
+    expect(result.current.downloadErrorReasons['mat-b']).toBe('network')
+
+    // 失敗した資料を押し直すと、古い理由は消えて処理に戻る
+    // （行列が空だと queued → downloading へ即座に進むため、error でないことを見る）
+    act(() => {
+      result.current.downloadMaterials([target('mat-a')])
+    })
+    expect(['queued', 'downloading']).toContain(result.current.downloadStates['mat-a'])
+    expect(result.current.downloadErrorReasons['mat-a']).toBeUndefined()
+    consoleError.mockRestore()
+  })
+
   it('個別とほぼ同時に一括を押しても、同じ待ち行列に合流して 1 件ずつ処理される', async () => {
     const { result } = renderHook(
       () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),

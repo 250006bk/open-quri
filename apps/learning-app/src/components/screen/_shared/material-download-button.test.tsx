@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MaterialDownloadButton } from './material-download-button'
 
 describe('MaterialDownloadButton', () => {
@@ -66,5 +67,43 @@ describe('MaterialDownloadButton', () => {
     fireEvent.click(screen.getByRole('button', { name: 'ダウンロードを準備中' }))
 
     expect(onDownload).not.toHaveBeenCalled()
+  })
+
+  // 失敗の理由はホバーで伝える（クリックは従来どおり再試行）
+  it.each([
+    [
+      'unavailable',
+      'この資料は現在ダウンロードできません（配布停止または削除された可能性があります）',
+    ],
+    ['network', '通信に失敗しました。もう一度押すと再試行します'],
+  ] as const)('失敗時にホバーすると理由（%s）を表示する', async (reason, text) => {
+    const user = userEvent.setup()
+    render(<MaterialDownloadButton state="error" errorReason={reason} onDownload={() => {}} />)
+
+    await user.hover(screen.getByRole('button'))
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(text)
+  })
+
+  it('失敗時に理由が未指定でも、汎用の失敗文言をホバーで表示する', async () => {
+    const user = userEvent.setup()
+    render(<MaterialDownloadButton state="error" onDownload={() => {}} />)
+
+    await user.hover(screen.getByRole('button'))
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'ダウンロードに失敗しました。もう一度お試しください'
+    )
+  })
+
+  it('失敗以外の状態ではツールチップを出さない', async () => {
+    const user = userEvent.setup()
+    render(<MaterialDownloadButton state="idle" onDownload={() => {}} />)
+
+    await user.hover(screen.getByRole('button'))
+
+    // 200ms の表示ディレイを跨いでも出ないことを確認する
+    await new Promise((r) => setTimeout(r, 350))
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 })

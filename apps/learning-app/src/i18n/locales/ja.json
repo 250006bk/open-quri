@@ -96,6 +96,8 @@
   "material_download_preparing": "ダウンロードを準備中",
   "material_download_done": "ダウンロード済み",
   "material_download_error": "ダウンロードに失敗しました。もう一度お試しください",
+  "material_download_error_unavailable": "この資料は現在ダウンロードできません（配布停止または削除された可能性があります）",
+  "material_download_error_network": "通信に失敗しました。もう一度押すと再試行します",
   "material_zoom_in": "拡大表示",
   "material_zoom_out": "全体表示",
   "material_chat_history": "チャット履歴",

@@ -13,4 +13,7 @@ export { buildColabUrl, MY_DRIVE_URL } from './colab'
 export { useColabOpenedStore } from './stores/colabOpenedStore'
 export { useMaterialLastPageStore } from './stores/materialLastPageStore'
 export { useMaterialDownloadQueue } from './hooks/useMaterialDownloadQueue'
-export type { MaterialDownloadState } from './hooks/useMaterialDownloadQueue'
+export type {
+  MaterialDownloadState,
+  MaterialDownloadErrorReason,
+} from './hooks/useMaterialDownloadQueue'

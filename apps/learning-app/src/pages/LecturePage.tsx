@@ -39,7 +39,7 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
   const [previewMaterial, setPreviewMaterial] = useState<MaterialItem | null>(null)
 
   const { questions: recommendedQuestions } = useRecommendedQuestions({ courseSlug, lectureSlug })
-  const { downloadStates, downloadMaterials } = useMaterialDownloadQueue({
+  const { downloadStates, downloadErrorReasons, downloadMaterials } = useMaterialDownloadQueue({
     screenName: 'lecture_detail',
     courseSlug,
     lectureSlug,
@@ -295,6 +295,7 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
       onMaterialClick={handleMaterialClick}
       onLinkMaterialClick={handleLinkMaterialClick}
       downloadStates={downloadStates}
+      downloadErrorReasons={downloadErrorReasons}
       onDownloadMaterials={downloadMaterials}
       onClosePreview={() => {
         setPreviewContent(null)

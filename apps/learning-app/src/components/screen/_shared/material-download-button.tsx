@@ -1,7 +1,8 @@
 import { AlertCircle, Check, Download, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { t } from '@/i18n/messages'
-import type { MaterialDownloadState } from '@/features/course'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import type { MaterialDownloadState, MaterialDownloadErrorReason } from '@/features/course'
 
 const STATE_ICON: Record<MaterialDownloadState, React.ReactNode> = {
   idle: <Download className="size-4" aria-hidden="true" />,
@@ -19,23 +20,32 @@ const STATE_LABEL_KEY = {
   error: 'material_download_error',
 } as const
 
+const ERROR_REASON_KEY = {
+  unavailable: 'material_download_error_unavailable',
+  network: 'material_download_error_network',
+} as const
+
 /**
  * 教材カードの右端に置くダウンロードボタン。
  *
  * 教材閲覧ページを開かなくても、資料カードのその場で保存できるようにするための導線。
  * `state` に応じてアイコンと読み上げラベルが変わり、失敗時はもう一度押して再試行できる。
+ * 失敗の理由はホバーの tooltip で伝える（クリックの意味は再試行のまま変えない）。
  */
 export function MaterialDownloadButton({
   state = 'idle',
+  errorReason,
   onDownload,
 }: {
   /** ダウンロード進行状態 */
   state?: MaterialDownloadState
+  /** 失敗の理由。error 状態のときホバーで表示する（未指定なら汎用の失敗文言） */
+  errorReason?: MaterialDownloadErrorReason
   /** ボタン押下時のコールバック */
   onDownload: () => void
 }) {
   const busy = state === 'downloading' || state === 'queued'
-  return (
+  const button = (
     <button
       type="button"
       onClick={onDownload}
@@ -58,5 +68,17 @@ export function MaterialDownloadButton({
     >
       {STATE_ICON[state]}
     </button>
+  )
+
+  if (state !== 'error') return button
+
+  // 小さな赤アイコンだけでは理由が伝わらないため、失敗時だけホバーで理由を出す
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{button}</TooltipTrigger>
+      <TooltipContent>
+        {t(errorReason != null ? ERROR_REASON_KEY[errorReason] : 'material_download_error')}
+      </TooltipContent>
+    </Tooltip>
   )
 }

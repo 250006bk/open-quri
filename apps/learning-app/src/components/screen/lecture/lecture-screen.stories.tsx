@@ -4,6 +4,7 @@ import { LectureScreen } from './lecture-screen'
 import type {
   MaterialItem,
   MaterialDownloadState,
+  MaterialDownloadErrorReason,
   QuizSummary,
   ChatHistoryItem,
   ContentPreview,
@@ -264,6 +265,8 @@ function DownloadSimulator({
   const pendingIds = useRef<Set<string>>(new Set())
   const draining = useRef(false)
 
+  const [errorReasons, setErrorReasons] = useState<Record<string, MaterialDownloadErrorReason>>({})
+
   const drain = async () => {
     if (draining.current) return
     draining.current = true
@@ -274,6 +277,8 @@ function DownloadSimulator({
         await new Promise((resolve) => setTimeout(resolve, 1200))
         const failed = failIds.includes(target.id)
         setStates((prev) => ({ ...prev, [target.id]: failed ? 'error' : 'done' }))
+        // 失敗したら理由も残す（本実装は 4xx=unavailable / 通信系=network。ここでは network 固定）
+        if (failed) setErrorReasons((prev) => ({ ...prev, [target.id]: 'network' }))
         queue.current.shift()
         pendingIds.current.delete(target.id)
       }
@@ -291,11 +296,21 @@ function DownloadSimulator({
       ...prev,
       ...Object.fromEntries(fresh.map((m) => [m.id, 'queued' as MaterialDownloadState])),
     }))
+    setErrorReasons((prev) => {
+      const next = { ...prev }
+      fresh.forEach((m) => delete next[m.id])
+      return next
+    })
     void drain()
   }
 
   return (
-    <InteractiveLectureScreen {...props} downloadStates={states} onDownloadMaterials={enqueue} />
+    <InteractiveLectureScreen
+      {...props}
+      downloadStates={states}
+      downloadErrorReasons={errorReasons}
+      onDownloadMaterials={enqueue}
+    />
   )
 }
 
@@ -466,6 +481,7 @@ export const SingleDownloadableMaterial: Story = {
 /**
  * ダウンロードに失敗したときの見え方。
  * 失敗した資料だけボタンが警告色になり、もう一度押して再試行できる。
+ * 警告アイコンにホバーすると失敗の理由（通信失敗 / 配布停止・削除）が tooltip で出る。
  * 順番に処理している途中で 1 件失敗しても、残りの資料は続けて保存される。
  *
  * このストーリーでは「演習ノートブック」が必ず失敗する。
