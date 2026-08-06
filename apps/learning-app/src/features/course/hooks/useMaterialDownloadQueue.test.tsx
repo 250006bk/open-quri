@@ -161,7 +161,32 @@ describe('useMaterialDownloadQueue', () => {
     expect(requestedIds()).toEqual(['mat-a', 'mat-b'])
   })
 
+  it('一時的な失敗（5xx）は 1 回だけ黙って再試行し、成功すれば失敗として見せない', async () => {
+    const { result } = renderHook(
+      () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
+      { wrapper }
+    )
+
+    act(() => {
+      result.current.downloadMaterials([target('mat-a')])
+    })
+    await waitFor(() => expect(deferreds).toHaveLength(1))
+    await act(async () => {
+      deferreds[0]!.resolve(new Response('', { status: 500 }))
+    })
+
+    // 同じ資料の取得がもう一度だけ走る（利用者には失敗を見せない）
+    await waitFor(() => expect(deferreds).toHaveLength(2))
+    expect(requestedIds()).toEqual(['mat-a', 'mat-a'])
+    await act(async () => {
+      deferreds[1]!.resolve(materialDetailResponse('mat-a'))
+    })
+    await waitFor(() => expect(result.current.downloadStates['mat-a']).toBe('done'))
+    expect(clickedHrefs).toHaveLength(1)
+  })
+
   it('1 件失敗しても行列は止めず、失敗した資料だけ error として残す', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     const { result } = renderHook(
       () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
       { wrapper }
@@ -171,21 +196,27 @@ describe('useMaterialDownloadQueue', () => {
       result.current.downloadMaterials([target('mat-a'), target('mat-b')])
     })
 
+    // mat-a は再試行を含め 2 回とも 5xx で落ちる
     await waitFor(() => expect(deferreds).toHaveLength(1))
     await act(async () => {
       deferreds[0]!.resolve(new Response('', { status: 500 }))
     })
+    await waitFor(() => expect(deferreds).toHaveLength(2))
+    await act(async () => {
+      deferreds[1]!.resolve(new Response('', { status: 500 }))
+    })
 
     await waitFor(() => expect(result.current.downloadStates['mat-a']).toBe('error'))
-    await waitFor(() => expect(deferreds).toHaveLength(2))
+    await waitFor(() => expect(deferreds).toHaveLength(3))
 
     await act(async () => {
-      deferreds[1]!.resolve(materialDetailResponse('mat-b'))
+      deferreds[2]!.resolve(materialDetailResponse('mat-b'))
     })
     await waitFor(() => expect(result.current.downloadStates['mat-b']).toBe('done'))
     expect(result.current.downloadStates['mat-a']).toBe('error')
     // 失敗した分は保存が起動していない
     expect(clickedHrefs).toHaveLength(1)
+    consoleError.mockRestore()
   })
 
   it('すでに待ち行列にある資料は二重に積まない', async () => {
@@ -267,6 +298,8 @@ describe('useMaterialDownloadQueue', () => {
     // 保存が起動していないので計測も送らない（送ると失敗が DL 数に混ざる）
     expect(mockTrackEvent).not.toHaveBeenCalled()
     expect(clickedHrefs).toHaveLength(0)
+    // 権限による失敗（4xx）は再試行しても結果が変わらないので、取得は 1 回だけ
+    expect(deferreds).toHaveLength(1)
   })
 
   it('成功したときは計測イベントを送る', async () => {
@@ -301,7 +334,7 @@ describe('useMaterialDownloadQueue', () => {
         { wrapper }
       )
 
-      // mat-a は失敗、mat-b は成功
+      // mat-a は再試行を含め 2 回とも失敗、mat-b は成功
       act(() => {
         result.current.downloadMaterials([target('mat-a'), target('mat-b')])
       })
@@ -311,7 +344,11 @@ describe('useMaterialDownloadQueue', () => {
       })
       await waitFor(() => expect(deferreds).toHaveLength(2))
       await act(async () => {
-        deferreds[1]!.resolve(materialDetailResponse('mat-b'))
+        deferreds[1]!.resolve(new Response('', { status: 500 }))
+      })
+      await waitFor(() => expect(deferreds).toHaveLength(3))
+      await act(async () => {
+        deferreds[2]!.resolve(materialDetailResponse('mat-b'))
       })
       await waitFor(() => expect(result.current.downloadStates['mat-b']).toBe('done'))
 

@@ -66,7 +66,7 @@ export function useMaterialDownloadQueue(context: {
     contextRef.current = context
   }, [context])
 
-  const downloadOne = useCallback(
+  const fetchContentUrl = useCallback(
     async (target: DownloadTarget) => {
       const { data, error, response } = await client.GET('/v1/materials/{material_id}', {
         params: { path: { material_id: target.id } },
@@ -76,9 +76,30 @@ export function useMaterialDownloadQueue(context: {
         // content_url が無い、をログから区別できない。
         // なお openapi-fetch は本文が空の 500 で error に空文字を返す（falsy）ため、
         // この判定を `if (error)` だけに単純化すると 500 が成功として通ってしまう
-        throw new Error(
-          `content_url を取得できませんでした: ${target.id} (status: ${response?.status})`
+        throw Object.assign(
+          new Error(
+            `content_url を取得できませんでした: ${target.id} (status: ${response?.status})`
+          ),
+          { status: response?.status }
         )
+      }
+      return String(data.content_url)
+    },
+    [client]
+  )
+
+  const downloadOne = useCallback(
+    async (target: DownloadTarget) => {
+      let contentUrl: string
+      try {
+        contentUrl = await fetchContentUrl(target)
+      } catch (err) {
+        // 一時的な失敗（ネットワーク断 = status なし / 5xx）は 1 回だけ黙って再試行し、
+        // 利用者に見せる失敗を減らす。権限・不存在（4xx）や 200 で URL が無いケースは
+        // 再試行しても結果が変わらないので即失敗にする
+        const status = (err as { status?: number }).status
+        if (status !== undefined && status < 500) throw err
+        contentUrl = await fetchContentUrl(target)
       }
       // 署名付き URL は毎回取り直す（有効期限があるためキャッシュしない）。
       // 本番のクロスオリジン URL では download 属性は無視され、保存になるかは
@@ -86,14 +107,14 @@ export function useMaterialDownloadQueue(context: {
       // そのヘッダが無く、download 属性だけが「遷移せず保存」を保証する。
       // これを外すとクリックがページ遷移になり、アプリごと（待ち行列ごと）破棄される
       const anchor = document.createElement('a')
-      anchor.href = String(data.content_url)
+      anchor.href = contentUrl
       anchor.download = ''
       anchor.rel = 'noopener'
       document.body.appendChild(anchor)
       anchor.click()
       anchor.remove()
     },
-    [client]
+    [fetchContentUrl]
   )
 
   const drain = useCallback(async () => {
