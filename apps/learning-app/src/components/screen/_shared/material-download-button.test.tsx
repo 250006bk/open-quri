@@ -39,6 +39,8 @@ describe('MaterialDownloadButton', () => {
       const button = screen.getByRole('button')
       expect(button).toHaveAttribute('aria-disabled', 'true')
       expect(button).not.toBeDisabled()
+      button.focus()
+      expect(button).toHaveFocus()
     }
   )
 
@@ -75,6 +77,20 @@ describe('MaterialDownloadButton', () => {
     render(<MaterialDownloadButton state="downloading" onDownload={onDownload} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'ダウンロードを準備中' }))
+
+    expect(onDownload).not.toHaveBeenCalled()
+  })
+
+  // aria-disabled 化で busy 中もフォーカス可能になったため、focus したまま
+  // キーボードで活性化する経路が新しくできた。ここも無反応であることを固定する
+  it('処理中は focus したまま Enter / Space を押しても onDownload を呼ばない', async () => {
+    const user = userEvent.setup()
+    const onDownload = vi.fn()
+    render(<MaterialDownloadButton state="downloading" onDownload={onDownload} />)
+
+    screen.getByRole('button').focus()
+    await user.keyboard('{Enter}')
+    await user.keyboard(' ')
 
     expect(onDownload).not.toHaveBeenCalled()
   })
