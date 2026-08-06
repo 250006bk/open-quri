@@ -385,7 +385,7 @@ export function LectureScreen({
                             done: downloadRun.done,
                             failed: downloadRun.failed,
                           })
-                        : t('lecture_materials_download_complete', { total: downloadRun.done })}
+                        : t('lecture_materials_download_started', { total: downloadRun.done })}
                 </span>
                 {downloadRun.running && onStopDownload && (
                   <button
