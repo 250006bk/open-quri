@@ -602,9 +602,9 @@ class MaterialDetail(BaseModel):
     content_url: Annotated[
         AnyUrl | None,
         Field(
-            description="教材コンテンツの閲覧用URL。\n- FileDocument: S3 Pre-signed Download URL\n- LinkDocument: source_uriと同値\n- 閲覧不可（status≠ready）の場合: null\n",
+            description="教材コンテンツの閲覧用URL。\n- FileDocument: CloudFront signed URL（CloudFront 未設定環境では S3 Pre-signed Download URL にフォールバック）\n- LinkDocument: source_uriと同値\n- 閲覧不可（status≠ready）の場合: null\n",
             examples=[
-                "https://example-bucket.s3.amazonaws.com/materials/550e8400/doc.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256"
+                "https://materials.example.com/materials/550e8400/doc.pdf?Expires=1700000000&Signature=xxx&Key-Pair-Id=xxx"
             ],
         ),
     ] = None
