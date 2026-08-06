@@ -108,10 +108,13 @@ export function useMaterialDownloadQueue(context: {
         )
       }
       // 署名付き URL は毎回取り直す（有効期限があるためキャッシュしない）。
-      // 保存になるか表示になるかは URL の Content-Disposition が決める
-      // （content_url は S3 のクロスオリジン URL なので download 属性は無視される）
+      // 本番のクロスオリジン URL では download 属性は無視され、保存になるかは
+      // Content-Disposition が決める。一方 dev/モックの同一オリジン URL には
+      // そのヘッダが無く、download 属性だけが「遷移せず保存」を保証する。
+      // これを外すとクリックがページ遷移になり、アプリごと（待ち行列ごと）破棄される
       const anchor = document.createElement('a')
       anchor.href = String(data.content_url)
+      anchor.download = ''
       anchor.rel = 'noopener'
       document.body.appendChild(anchor)
       anchor.click()

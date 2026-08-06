@@ -15,6 +15,7 @@ type Deferred = { url: string; resolve: (value: Response) => void; reject: (reas
 
 let deferreds: Deferred[] = []
 let clickedHrefs: string[] = []
+let clickedDownloadFlags: boolean[] = []
 
 function materialDetailResponse(id: string) {
   return new Response(
@@ -49,6 +50,7 @@ function requestedIds() {
 beforeEach(() => {
   deferreds = []
   clickedHrefs = []
+  clickedDownloadFlags = []
   vi.clearAllMocks()
   mockTrackEvent.mockReset()
   vi.spyOn(globalThis, 'fetch').mockImplementation(
@@ -62,6 +64,7 @@ beforeEach(() => {
     this: HTMLAnchorElement
   ) {
     clickedHrefs.push(this.href)
+    clickedDownloadFlags.push(this.hasAttribute('download'))
   })
 })
 
@@ -108,6 +111,25 @@ describe('useMaterialDownloadQueue', () => {
     expect(clickedHrefs).toHaveLength(2)
     expect(clickedHrefs[0]).toContain('mat-a.pdf')
     expect(clickedHrefs[1]).toContain('mat-b.pdf')
+  })
+
+  it('保存を起動するアンカーに download 属性を付ける（同一オリジンの URL で遷移せず保存にするため）', async () => {
+    const { result } = renderHook(
+      () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
+      { wrapper }
+    )
+
+    act(() => {
+      result.current.downloadMaterials([target('mat-a')])
+    })
+    await waitFor(() => expect(deferreds).toHaveLength(1))
+    await act(async () => {
+      deferreds[0]!.resolve(materialDetailResponse('mat-a'))
+    })
+
+    // download 属性が無いと、Content-Disposition ヘッダを持たない同一オリジンの
+    // URL（dev/モック環境）ではクリックがページ遷移になり、アプリごと破棄される
+    await waitFor(() => expect(clickedDownloadFlags).toEqual([true]))
   })
 
   it('一括でまとめて渡しても、同時には走らせず 1 件ずつ処理する', async () => {
