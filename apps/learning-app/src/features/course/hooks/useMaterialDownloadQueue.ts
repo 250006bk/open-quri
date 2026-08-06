@@ -5,8 +5,8 @@ import { trackEvent, type ScreenName } from '@/lib/analytics'
 /** 教材 1 件のダウンロード進行状態 */
 export type MaterialDownloadState = 'idle' | 'queued' | 'downloading' | 'done' | 'error'
 
-/** ダウンロード対象。カードの状態表示と計測に必要な分だけ受け取る */
-export type DownloadTarget = {
+/** ダウンロード対象。カードの状態表示と計測に必要な分だけ受け取る（外部利用者はいないため非公開） */
+type DownloadTarget = {
   id: string
   title: string
 }
@@ -18,7 +18,9 @@ const DONE_RESET_MS = 5000
  * 押した順に 1 件ずつダウンロードする待ち行列。
  *
  * 教材一覧 API は取得 URL を返さないため、1 件ごとに教材詳細を引いて
- * 署名付き URL（`Content-Disposition: attachment` 付き）を取り直してから保存する。
+ * 署名付き URL を取り直してから保存する。保存（attachment）になるかは契約上の
+ * 保証ではなく、サーバーが URL に付ける Content-Disposition と、下の
+ * download 属性に依る（詳細は downloadOne 内のコメント）。
  *
  * 同時には決して走らせない。走っている間に押されたものは行列の末尾に積むだけで、
  * 処理役（drain）は常に 1 つ。そのためカードのボタンを連打しても、一括ボタンで
@@ -52,7 +54,10 @@ export function useMaterialDownloadQueue(context: {
   /** 処理役が走っているか。同時実行を防ぐ唯一の門番 */
   const drainingRef = useRef(false)
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  /** 画面を離れたか。処理中の 1 件は残るので、その後片付けが空振りしないよう見張る */
+  /**
+   * 画面を離れたか。処理中の 1 件の完了処理はアンマウント後にも走るため、
+   * そこで完了表示のタイマーを張り直さないための見張り
+   */
   const unmountedRef = useRef(false)
   const contextRef = useRef(context)
 
@@ -158,9 +163,18 @@ export function useMaterialDownloadQueue(context: {
     [drain]
   )
 
+  // まだ始まっていない順番待ちを捨てる（処理中の 1 件だけは最後まで進む）。
+  // cleanup 時点の最新の行列を捨てたいので、関数に切り出して cleanup から呼ぶ
+  // （cleanup 内で直接 ref.current を読むと exhaustive-deps が
+  // 「マウント時の値と変わっている」と警告するが、ここではそれが望む動作）
+  const dropPendingQueue = useCallback(() => {
+    const dropped = queueRef.current.splice(drainingRef.current ? 1 : 0)
+    dropped.forEach((m) => pendingIdsRef.current.delete(m.id))
+  }, [])
+
   // 画面を離れたら、まだ始まっていない順番待ちを捨て、完了表示のタイマーも片付ける。
   // 見えない画面の裏で保存が続くのを避け、戻ってきて押し直したときに旧インスタンスの
-  // 残りと二重に走ることも防ぐ（処理中の 1 件だけは最後まで進む）
+  // 残りと二重に走ることも防ぐ
   useEffect(() => {
     // StrictMode はマウント時に「setup → cleanup → setup」を通す。cleanup が立てた
     // アンマウント印を setup で必ず戻さないと、開発時は最初から「離脱済み」扱いになり
@@ -168,11 +182,10 @@ export function useMaterialDownloadQueue(context: {
     unmountedRef.current = false
     return () => {
       unmountedRef.current = true
-      const dropped = queueRef.current.splice(drainingRef.current ? 1 : 0)
-      dropped.forEach((m) => pendingIdsRef.current.delete(m.id))
+      dropPendingQueue()
       if (resetTimerRef.current) clearTimeout(resetTimerRef.current)
     }
-  }, [])
+  }, [dropPendingQueue])
 
   return { downloadStates, downloadMaterials }
 }
