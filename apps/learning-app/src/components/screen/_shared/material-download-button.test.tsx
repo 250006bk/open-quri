@@ -1,54 +1,49 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MaterialDownloadButton } from './material-download-button'
-import type { MaterialDownloadState } from '@/features/course'
 
-/**
- * このボタンは状態をアイコンの見た目でしか表さないため、
- * 読み上げラベルが状態を伝える唯一の非視覚チャネルになる。
- * アイコンの正体や色クラスは Storybook が正なのでここでは確かめない。
- */
 describe('MaterialDownloadButton', () => {
+  // 状態はアイコンでしか表さないので、読み上げラベルが状態を伝える唯一の非視覚チャネルになる
   it.each([
-    ['idle', 'ダウンロード'],
-    ['queued', '順番待ち'],
-    ['downloading', 'ダウンロードを準備中'],
-    ['done', 'ダウンロード済み'],
-    ['error', 'ダウンロードに失敗しました。もう一度お試しください'],
-  ] as [MaterialDownloadState, string][])('%s の状態を読み上げラベルで伝える', (state, label) => {
-    render(<MaterialDownloadButton state={state} onDownload={() => {}} />)
-    expect(screen.getByRole('button', { name: label })).toBeInTheDocument()
-  })
-
-  it.each([
-    ['queued', true],
-    ['downloading', true],
-    ['idle', false],
-    ['done', false],
-    ['error', false],
-  ] as [MaterialDownloadState, boolean][])(
-    '%s のとき押下可否が %s になる',
-    (state, shouldBeDisabled) => {
-      render(<MaterialDownloadButton state={state} onDownload={() => {}} />)
-      const button = screen.getByRole('button')
-      if (shouldBeDisabled) {
-        expect(button).toBeDisabled()
-      } else {
-        expect(button).toBeEnabled()
-      }
+    ['順番待ち', 'queued'],
+    ['準備中', 'downloading'],
+    ['完了', 'done'],
+    ['失敗', 'error'],
+  ] as const)('%s の状態を読み上げラベルで伝える', (_label, state) => {
+    const labels = {
+      queued: '順番待ち',
+      downloading: 'ダウンロードを準備中',
+      done: 'ダウンロード済み',
+      error: 'ダウンロードに失敗しました。もう一度お試しください',
     }
-  )
+    render(<MaterialDownloadButton state={state} onDownload={() => {}} />)
+
+    expect(screen.getByRole('button', { name: labels[state] })).toBeInTheDocument()
+  })
 
   it('state を渡さないと idle として扱う', () => {
     render(<MaterialDownloadButton onDownload={() => {}} />)
-    expect(screen.getByRole('button', { name: 'ダウンロード' })).toBeEnabled()
+
+    expect(screen.getByRole('button', { name: 'ダウンロード' })).not.toBeDisabled()
+  })
+
+  it.each([['queued'], ['downloading']] as const)('%s のとき押せない', (state) => {
+    render(<MaterialDownloadButton state={state} onDownload={() => {}} />)
+
+    expect(screen.getByRole('button')).toBeDisabled()
+  })
+
+  it.each([['idle'], ['done'], ['error']] as const)('%s のとき押せる', (state) => {
+    render(<MaterialDownloadButton state={state} onDownload={() => {}} />)
+
+    expect(screen.getByRole('button')).not.toBeDisabled()
   })
 
   it('押すと onDownload が呼ばれる', () => {
     const onDownload = vi.fn()
     render(<MaterialDownloadButton state="idle" onDownload={onDownload} />)
 
-    fireEvent.click(screen.getByRole('button'))
+    fireEvent.click(screen.getByRole('button', { name: 'ダウンロード' }))
 
     expect(onDownload).toHaveBeenCalledTimes(1)
   })
@@ -57,7 +52,9 @@ describe('MaterialDownloadButton', () => {
     const onDownload = vi.fn()
     render(<MaterialDownloadButton state="error" onDownload={onDownload} />)
 
-    fireEvent.click(screen.getByRole('button'))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'ダウンロードに失敗しました。もう一度お試しください' })
+    )
 
     expect(onDownload).toHaveBeenCalledTimes(1)
   })
@@ -66,7 +63,7 @@ describe('MaterialDownloadButton', () => {
     const onDownload = vi.fn()
     render(<MaterialDownloadButton state="downloading" onDownload={onDownload} />)
 
-    fireEvent.click(screen.getByRole('button'))
+    fireEvent.click(screen.getByRole('button', { name: 'ダウンロードを準備中' }))
 
     expect(onDownload).not.toHaveBeenCalled()
   })

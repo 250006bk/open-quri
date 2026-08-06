@@ -2,11 +2,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
 import { TestApiProvider } from '@/test/api-test-utils'
-import { trackEvent } from '@/lib/analytics'
 import { useMaterialDownloadQueue } from './useMaterialDownloadQueue'
 
-vi.mock('@/lib/analytics', () => ({ trackEvent: vi.fn() }))
-const mockTrackEvent = vi.mocked(trackEvent)
+const mockTrackEvent = vi.fn()
+
+vi.mock('@/lib/analytics', () => ({
+  trackEvent: (...args: unknown[]) => mockTrackEvent(...args),
+}))
 
 /** fetch の解決をテスト側で握るための deferred */
 type Deferred = { url: string; resolve: (value: Response) => void; reject: (reason: Error) => void }
@@ -47,8 +49,8 @@ function requestedIds() {
 beforeEach(() => {
   deferreds = []
   clickedHrefs = []
-  // vi.mock で作った mock は restoreAllMocks では戻らないので、呼び出し履歴を明示的に消す
-  mockTrackEvent.mockClear()
+  vi.clearAllMocks()
+  mockTrackEvent.mockReset()
   vi.spyOn(globalThis, 'fetch').mockImplementation(
     (input: RequestInfo | URL) =>
       new Promise<Response>((resolve, reject) => {
@@ -295,9 +297,7 @@ describe('useMaterialDownloadQueue', () => {
 
     const logged = consoleError.mock.calls.find((c) => c[0] === '教材のダウンロードに失敗しました')
     expect(logged).toBeDefined()
-    expect((logged?.[1] as { cause?: { cause?: unknown } })?.cause).toMatchObject({
-      cause: { status: 403 },
-    })
+    expect((logged?.[1] as Error).message).toContain('status: 403')
     // 保存が起動していないので計測も送らない（送ると失敗が DL 数に混ざる）
     expect(mockTrackEvent).not.toHaveBeenCalled()
     expect(clickedHrefs).toHaveLength(0)

@@ -119,7 +119,7 @@ export type LectureScreenProps = {
   downloadRun?: MaterialDownloadRun | null
   /**
    * ダウンロード開始時のコールバック。カードのボタンは 1 件、一括ボタンは全件を渡す。
-   * 受け取り側は単一の待ち行列に積み、**必ず 1 件ずつ順番に**処理する
+   * 受け取り側は単一の待ち行列に積み、必ず 1 件ずつ順番に処理する
    * （同時に走らせない）。だから連打も一括も動きは同じになる。
    */
   onDownloadMaterials?: (materials: MaterialItem[]) => void

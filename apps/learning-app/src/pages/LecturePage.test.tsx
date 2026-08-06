@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -848,6 +848,10 @@ describe('LecturePage', () => {
       })
     })
 
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
     it('downloadable な教材にだけダウンロードボタンを出し、押すと取得 URL を引いて保存する', async () => {
       // jsdom は実ナビゲーションを行わないため、保存の起動はクリックの発生で観測する
       const clickedHrefs: string[] = []
@@ -884,10 +888,13 @@ describe('LecturePage', () => {
       const fetchedUrl = fetched instanceof Request ? fetched.url : String(fetched)
       expect(fetchedUrl).toContain('/v1/materials/mat-1')
       expect(clickedHrefs[0]).toContain('mat-1.pdf')
-      expect(mockTrackEvent).toHaveBeenCalledWith(
-        'material_download',
-        expect.objectContaining({ screen_name: 'lecture_detail', material_id: 'mat-1' })
-      )
+      expect(mockTrackEvent).toHaveBeenCalledWith('material_download', {
+        screen_name: 'lecture_detail',
+        material_id: 'mat-1',
+        material_title: 'スライド',
+        course_slug: 'llm-2026s',
+        lecture_slug: 'lecture-01',
+      })
     })
   })
 })

@@ -15,8 +15,8 @@ export type DownloadTarget = {
  * 1 回の実行（処理役が動き出してから行列が空になるまで）の集計。
  *
  * カードごとの状態（`downloadStates`）とは役割が違う。あちらは失敗した資料の
- * 再試行導線を残すため error を保持し続けるので、**そこから進捗を数えると
- * 前の実行の失敗が次の実行に混ざる**。進捗の表示はこの集計だけを見る。
+ * 再試行導線を残すため error を保持し続けるので、そこから進捗を数えると
+ * 前の実行の失敗が次の実行に混ざる。進捗の表示はこの集計だけを見る。
  */
 export type MaterialDownloadRun = {
   /** この実行で処理する総数。中止で捨てた分は含まない */
@@ -46,23 +46,27 @@ const DONE_RESET_MS = 5000
  * 教材一覧 API は取得 URL を返さないため、1 件ごとに教材詳細を引いて
  * 署名付き URL（`Content-Disposition: attachment` 付き）を取り直してから保存する。
  *
- * **同時には決して走らせない。** 走っている間に押されたものは行列の末尾に積むだけで、
+ * 同時には決して走らせない。走っている間に押されたものは行列の末尾に積むだけで、
  * 処理役（drain）は常に 1 つ。そのためカードのボタンを連打しても、一括ボタンで
  * まとめて積んでも、動きは「押した順に 1 件ずつ」で同じになる。
- * 署名付き URL の取得が同時に何本も飛ばないので、サーバ側の負荷も増えない。
  *
- * なお実ファイルの転送は S3 からブラウザへ直接行われ、**転送の完了はブラウザ側の
- * 管轄で観測できない**。ここで順番を保証しているのは「URL の取得と保存の開始」まで。
+ * なお実ファイルの転送は S3 からブラウザへ直接行われ、転送の完了は観測できない。
+ * ここで順番を保証しているのは「URL の取得と保存の開始」まで。
  *
  * 画面を離れたとき（アンマウント時）は、まだ始まっていない順番待ちを捨てる。
- * 処理中の 1 件だけは最後まで進み、その保存は起動される。
+ * 処理中の 1 件だけは最後まで進む。
  */
 export function useMaterialDownloadQueue(context: {
   /** 計測用の画面名 */
   screenName: ScreenName
   courseSlug?: string
   lectureSlug?: string
-}) {
+}): {
+  downloadStates: Record<string, MaterialDownloadState>
+  downloadRun: MaterialDownloadRun | null
+  downloadMaterials: (targets: DownloadTarget[]) => void
+  stopDownload: () => void
+} {
   const client = useClient()
   const [downloadStates, setDownloadStates] = useState<Record<string, MaterialDownloadState>>({})
   const [downloadRun, setDownloadRun] = useState<MaterialDownloadRun | null>(null)
@@ -95,17 +99,17 @@ export function useMaterialDownloadQueue(context: {
         params: { path: { material_id: target.id } },
       })
       if (error || !data?.content_url) {
-        // status と本文を捨てると、あとから 403（配布不可）/ 404 / 500 / 認証切れ /
-        // 200 だが content_url が無い、を区別できなくなる。cause に載せて持ち回る。
+        // status を残さないと 403（配布不可）/ 404 / 500 / 認証切れ / 200 だが
+        // content_url が無い、をログから区別できない。
         // なお openapi-fetch は本文が空の 500 で error に空文字を返す（falsy）ため、
-        // ここの判定を `if (error)` だけに単純化すると 500 が成功として通ってしまう
-        throw new Error(`content_url を取得できませんでした: ${target.id}`, {
-          cause: { status: response?.status, detail: error },
-        })
+        // この判定を `if (error)` だけに単純化すると 500 が成功として通ってしまう
+        throw new Error(
+          `content_url を取得できませんでした: ${target.id} (status: ${response?.status})`
+        )
       }
       // 署名付き URL は毎回取り直す（有効期限があるためキャッシュしない）。
       // 保存になるか表示になるかは URL の Content-Disposition が決める
-      // （content_url は S3 のクロスオリジン URL なので download 属性は無視される）。
+      // （content_url は S3 のクロスオリジン URL なので download 属性は無視される）
       const anchor = document.createElement('a')
       anchor.href = String(data.content_url)
       anchor.rel = 'noopener'
@@ -127,10 +131,10 @@ export function useMaterialDownloadQueue(context: {
         try {
           await downloadOne(target)
           started = true
-        } catch (cause) {
+        } catch (err) {
           // 1 件失敗しても行列は止めない。失敗した資料だけ再試行できる状態で残す。
           // 画面には「失敗・再試行できる」ことだけを出すので、原因は握り潰さず開発者向けに残す
-          console.error('教材のダウンロードに失敗しました', { materialId: target.id, cause })
+          console.error('教材のダウンロードに失敗しました', err)
           setDownloadStates((prev) => ({ ...prev, [target.id]: 'error' }))
           writeRun({ ...(runRef.current ?? EMPTY_RUN), failed: (runRef.current?.failed ?? 0) + 1 })
         } finally {
@@ -141,23 +145,16 @@ export function useMaterialDownloadQueue(context: {
         if (started) {
           setDownloadStates((prev) => ({ ...prev, [target.id]: 'done' }))
           writeRun({ ...(runRef.current ?? EMPTY_RUN), done: (runRef.current?.done ?? 0) + 1 })
-          // 計測は保存を起動したあとに行う。ここで投げても保存自体は始まっているので、
-          // 上の catch に含めて「失敗」扱いにすると、利用者に二重取得を促してしまう
-          try {
-            const { screenName, courseSlug, lectureSlug } = contextRef.current
-            trackEvent('material_download', {
-              screen_name: screenName,
-              material_id: target.id,
-              material_title: target.title,
-              ...(courseSlug ? { course_slug: courseSlug } : {}),
-              ...(lectureSlug ? { lecture_slug: lectureSlug } : {}),
-            })
-          } catch (cause) {
-            console.error('material_download の計測に失敗しました', {
-              materialId: target.id,
-              cause,
-            })
-          }
+          // 計測は保存を起動したあと。上の try に含めると、計測の失敗で保存済みの資料が
+          // 「失敗」表示になり、利用者に二重取得を促してしまう
+          const { screenName, courseSlug, lectureSlug } = contextRef.current
+          trackEvent('material_download', {
+            screen_name: screenName,
+            material_id: target.id,
+            material_title: target.title,
+            ...(courseSlug ? { course_slug: courseSlug } : {}),
+            ...(lectureSlug ? { lecture_slug: lectureSlug } : {}),
+          })
         }
       }
     } finally {

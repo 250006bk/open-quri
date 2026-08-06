@@ -211,8 +211,7 @@ describe('LectureScreen', () => {
       expect(screen.getByRole('status')).toHaveTextContent('2/3件 ダウンロード中…')
     })
 
-    // 保存の起動までしか観測できない（anchor.click() は成否を返さず、転送はブラウザの管轄）ので
-    // 「完了しました」とは言い切らない
+    // anchor.click() は成否を返さないため、観測できるのは保存の起動までで完了ではない
     it('全件成功したときは開始した件数を出す', () => {
       renderWithRun({ total: 2, done: 2 })
       expect(screen.getByRole('status')).toHaveTextContent('2件のダウンロードを開始しました')
@@ -234,15 +233,13 @@ describe('LectureScreen', () => {
     })
 
     it('前の実行で失敗が残っていても、1 件だけのダウンロードでは進捗行を出さない', () => {
-      // 失敗したカードの再試行導線として mat-1 の error は残り続けるが、
-      // それは「今の実行」の集計ではないので進捗行に混ぜない
+      // mat-1 の error は再試行導線として残り続けるが、今の実行の集計ではない
       renderWithRun({ total: 1, running: true }, { 'mat-1': 'error', 'mat-2': 'downloading' })
       expect(screen.queryByRole('status')).not.toBeInTheDocument()
     })
 
     it('1 件だけの実行でも、失敗したときは画面にテキストで出す', () => {
-      // アイコンの色変化だけだと、マウスはホバーしないと分からずタッチでは何も伝わらない。
-      // aria-label の変化もスクリーンリーダーには読み上げられないため、テキストを出す
+      // アイコンの色変化と aria-label だけでは、タッチ利用者にも読み上げにも伝わらない
       renderWithRun({ total: 1, failed: 1 })
       expect(screen.getByRole('status')).toHaveTextContent(
         'ダウンロードが終わりました（成功 0件・失敗 1件）'
