@@ -43,8 +43,9 @@ export function MaterialDownloadButton({
       aria-label={t(STATE_LABEL_KEY[state])}
       className={cn(
         // hover の背景は ghost ボタン（ui/button.tsx）と同じトークン。カード内に置かれる
-        // 前提のボタンなので、カード本体とは独立した押下領域であることを背景で示す
-        'rounded-full p-2 text-secondary-foreground transition-colors tap-target',
+        // 前提のボタンなので、カード本体とは独立した押下領域であることを背景で示す。
+        // 常時は控えめな色（一括ダウンロードの導線と同じ muted）にし、ホバーで濃くする
+        'rounded-full p-2 text-muted-foreground transition-colors tap-target',
         'hover:bg-secondary hover:text-foreground dark:hover:bg-secondary/80',
         'disabled:opacity-30',
         state === 'done' && 'text-primary',
