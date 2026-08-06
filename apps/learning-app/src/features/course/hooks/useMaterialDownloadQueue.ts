@@ -5,36 +5,10 @@ import { trackEvent, type ScreenName } from '@/lib/analytics'
 /** 教材 1 件のダウンロード進行状態 */
 export type MaterialDownloadState = 'idle' | 'queued' | 'downloading' | 'done' | 'error'
 
-/** ダウンロード対象。待ち行列の表示と計測に必要な分だけ受け取る */
+/** ダウンロード対象。カードの状態表示と計測に必要な分だけ受け取る */
 export type DownloadTarget = {
   id: string
   title: string
-}
-
-/**
- * 1 回の実行（処理役が動き出してから行列が空になるまで）の集計。
- *
- * カードごとの状態（`downloadStates`）とは役割が違う。あちらは失敗した資料の
- * 再試行導線を残すため error を保持し続けるので、そこから進捗を数えると
- * 前の実行の失敗が次の実行に混ざる。進捗の表示はこの集計だけを見る。
- */
-export type MaterialDownloadRun = {
-  /** この実行で処理する総数。中止で捨てた分は含まない */
-  total: number
-  done: number
-  failed: number
-  /** 中止で捨てた件数 */
-  stopped: number
-  /** まだ処理役が動いているか */
-  running: boolean
-}
-
-const EMPTY_RUN: MaterialDownloadRun = {
-  total: 0,
-  done: 0,
-  failed: 0,
-  stopped: 0,
-  running: false,
 }
 
 /** 完了表示（チェック）を残す時間。過ぎたら idle に戻す */
@@ -50,6 +24,10 @@ const DONE_RESET_MS = 5000
  * 処理役（drain）は常に 1 つ。そのためカードのボタンを連打しても、一括ボタンで
  * まとめて積んでも、動きは「押した順に 1 件ずつ」で同じになる。
  *
+ * 進捗表示・中止は持たない。保存が始まった後の進捗や取り消しはブラウザ標準の
+ * ダウンロード UI に委ねる（Google Drive 等と同じ整理）。アプリが出すのは
+ * カード上の状態（順番待ち / 準備中 / 完了 / 失敗→再試行）だけ。
+ *
  * なお実ファイルの転送は S3 からブラウザへ直接行われ、転送の完了は観測できない。
  * ここで順番を保証しているのは「URL の取得と保存の開始」まで。
  *
@@ -63,20 +41,10 @@ export function useMaterialDownloadQueue(context: {
   lectureSlug?: string
 }): {
   downloadStates: Record<string, MaterialDownloadState>
-  downloadRun: MaterialDownloadRun | null
   downloadMaterials: (targets: DownloadTarget[]) => void
-  stopDownload: () => void
 } {
   const client = useClient()
   const [downloadStates, setDownloadStates] = useState<Record<string, MaterialDownloadState>>({})
-  const [downloadRun, setDownloadRun] = useState<MaterialDownloadRun | null>(null)
-
-  /** 集計は drain の途中から同期的に足すので ref を正とし、表示用に state へ写す */
-  const runRef = useRef<MaterialDownloadRun | null>(null)
-  const writeRun = useCallback((next: MaterialDownloadRun | null) => {
-    runRef.current = next
-    setDownloadRun(next)
-  }, [])
 
   const queueRef = useRef<DownloadTarget[]>([])
   /** 行列に積まれている / 処理中の ID。二重に積まないための集合 */
@@ -139,7 +107,6 @@ export function useMaterialDownloadQueue(context: {
           // 画面には「失敗・再試行できる」ことだけを出すので、原因は握り潰さず開発者向けに残す
           console.error('教材のダウンロードに失敗しました', err)
           setDownloadStates((prev) => ({ ...prev, [target.id]: 'error' }))
-          writeRun({ ...(runRef.current ?? EMPTY_RUN), failed: (runRef.current?.failed ?? 0) + 1 })
         } finally {
           queueRef.current.shift()
           pendingIdsRef.current.delete(target.id)
@@ -147,7 +114,6 @@ export function useMaterialDownloadQueue(context: {
 
         if (started) {
           setDownloadStates((prev) => ({ ...prev, [target.id]: 'done' }))
-          writeRun({ ...(runRef.current ?? EMPTY_RUN), done: (runRef.current?.done ?? 0) + 1 })
           // 計測は保存を起動したあと。上の try に含めると、計測の失敗で保存済みの資料が
           // 「失敗」表示になり、利用者に二重取得を促してしまう
           const { screenName, courseSlug, lectureSlug } = contextRef.current
@@ -165,29 +131,22 @@ export function useMaterialDownloadQueue(context: {
       // 画面を離れたあとは表示する相手がいない。ここで張り直すと、片付ける者のいない
       // タイマーが 5 秒残る（アンマウント時の clearTimeout はもう走り終えている）
       if (!unmountedRef.current) {
-        writeRun({ ...(runRef.current ?? EMPTY_RUN), running: false })
-        // 成功した分の表示だけ少し置いてから消す。失敗は再試行を促すため残す。
-        // 進捗行は一過性の通知なので、実行の集計ごと畳む（失敗はカード側に残るので気づける）
+        // 成功した分のチェック表示だけ少し置いてから消す。失敗は再試行を促すため残す
         if (resetTimerRef.current) clearTimeout(resetTimerRef.current)
         resetTimerRef.current = setTimeout(() => {
           setDownloadStates((prev) =>
             Object.fromEntries(Object.entries(prev).filter(([, s]) => s === 'error'))
           )
-          writeRun(null)
         }, DONE_RESET_MS)
       }
     }
-  }, [downloadOne, writeRun])
+  }, [downloadOne])
 
   const downloadMaterials = useCallback(
     (targets: DownloadTarget[]) => {
       const fresh = targets.filter((m) => !pendingIdsRef.current.has(m.id))
       if (fresh.length === 0) return
       if (resetTimerRef.current) clearTimeout(resetTimerRef.current)
-      // 処理役が止まっているならここから新しい実行が始まる。前の実行の集計は引き継がない。
-      // 動いているなら同じ行列に合流するので、同じ実行の総数に足す
-      const base = drainingRef.current ? (runRef.current ?? EMPTY_RUN) : EMPTY_RUN
-      writeRun({ ...base, total: base.total + fresh.length, running: true })
       fresh.forEach((m) => pendingIdsRef.current.add(m.id))
       queueRef.current.push(...fresh)
       setDownloadStates((prev) => ({
@@ -196,42 +155,24 @@ export function useMaterialDownloadQueue(context: {
       }))
       void drain()
     },
-    [drain, writeRun]
+    [drain]
   )
 
-  /** 未処理の待ち行列を捨てる。処理中の 1 件は最後まで進む */
-  const stopDownload = useCallback(() => {
-    // 押した瞬間に行列から同期的に抜く。フラグを立てて drain 側で遅延処理する形にすると、
-    // 処理中の 1 件が終わる前に別のダウンロードが開始された場合にフラグが上書きされ、
-    // 中止したはずの資料が続行されてしまう
-    const dropped = queueRef.current.splice(drainingRef.current ? 1 : 0)
-    if (dropped.length === 0) return
-    dropped.forEach((m) => pendingIdsRef.current.delete(m.id))
-    setDownloadStates((prev) => {
-      const next = { ...prev }
-      dropped.forEach((m) => delete next[m.id])
-      return next
-    })
-    // 捨てた件数を残さないと、中止したのか最初からその件数だったのかを画面が区別できない
-    if (runRef.current) {
-      writeRun({
-        ...runRef.current,
-        total: runRef.current.total - dropped.length,
-        stopped: runRef.current.stopped + dropped.length,
-      })
-    }
-  }, [writeRun])
-
   // 画面を離れたら、まだ始まっていない順番待ちを捨て、完了表示のタイマーも片付ける。
-  // 中止も進捗も見えない画面の裏で保存が続くのを避け、戻ってきて押し直したときに
-  // 旧インスタンスの残りと二重に走ることも防ぐ（処理中の 1 件だけは最後まで進む）
+  // 見えない画面の裏で保存が続くのを避け、戻ってきて押し直したときに旧インスタンスの
+  // 残りと二重に走ることも防ぐ（処理中の 1 件だけは最後まで進む）
   useEffect(() => {
+    // StrictMode はマウント時に「setup → cleanup → setup」を通す。cleanup が立てた
+    // アンマウント印を setup で必ず戻さないと、開発時は最初から「離脱済み」扱いになり
+    // 完了後の後始末（チェック表示を消すタイマー等）が二度と走らなくなる
+    unmountedRef.current = false
     return () => {
       unmountedRef.current = true
-      stopDownload()
+      const dropped = queueRef.current.splice(drainingRef.current ? 1 : 0)
+      dropped.forEach((m) => pendingIdsRef.current.delete(m.id))
       if (resetTimerRef.current) clearTimeout(resetTimerRef.current)
     }
-  }, [stopDownload])
+  }, [])
 
-  return { downloadStates, downloadRun, downloadMaterials, stopDownload }
+  return { downloadStates, downloadMaterials }
 }

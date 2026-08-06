@@ -39,13 +39,11 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
   const [previewMaterial, setPreviewMaterial] = useState<MaterialItem | null>(null)
 
   const { questions: recommendedQuestions } = useRecommendedQuestions({ courseSlug, lectureSlug })
-  const { downloadStates, downloadRun, downloadMaterials, stopDownload } = useMaterialDownloadQueue(
-    {
-      screenName: 'lecture_detail',
-      courseSlug,
-      lectureSlug,
-    }
-  )
+  const { downloadStates, downloadMaterials } = useMaterialDownloadQueue({
+    screenName: 'lecture_detail',
+    courseSlug,
+    lectureSlug,
+  })
 
   // 相互依存のない 3 クエリを並列 fetch する。$api.useSuspenseQuery を並べると
   // 先頭の suspend で後続の fetch が始まらず直列 waterfall になるため 1 hook に集約
@@ -297,9 +295,7 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
       onMaterialClick={handleMaterialClick}
       onLinkMaterialClick={handleLinkMaterialClick}
       downloadStates={downloadStates}
-      downloadRun={downloadRun}
       onDownloadMaterials={downloadMaterials}
-      onStopDownload={stopDownload}
       onClosePreview={() => {
         setPreviewContent(null)
         setPreviewMaterial(null)

@@ -1,7 +1,7 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { LectureScreen } from './lecture-screen'
-import type { MaterialItem, MaterialDownloadRun } from './lecture-screen'
+import type { MaterialItem } from './lecture-screen'
 
 const baseMaterial: MaterialItem = {
   id: 'mat-1',
@@ -179,7 +179,7 @@ describe('LectureScreen', () => {
     })
   })
 
-  describe('ダウンロードの進捗表示', () => {
+  describe('ダウンロード中の表示', () => {
     const downloadableFile = (id: string): MaterialItem => ({
       ...baseMaterial,
       id,
@@ -192,99 +192,35 @@ describe('LectureScreen', () => {
       downloadableFile('mat-3'),
     ]
 
-    function renderWithRun(run: Partial<MaterialDownloadRun>, states = {}) {
+    // 保存開始後の進捗・取り消しはブラウザ標準のダウンロード UI に委ねる方針のため、
+    // アプリ内には進捗行・中止ボタンを持たない
+    it('処理中でも進捗行・中止ボタンを出さない（カードの状態表示だけ）', () => {
       render(
         <LectureScreen
           title="サンプル講義"
           materials={materials}
           quizSummary={null}
           onDownloadMaterials={() => {}}
-          onStopDownload={() => {}}
-          downloadStates={states}
-          downloadRun={{ total: 0, done: 0, failed: 0, stopped: 0, running: false, ...run }}
-        />
-      )
-    }
-
-    it('実行中は何件目を処理しているかを出す', () => {
-      renderWithRun({ total: 3, done: 1, running: true })
-      expect(screen.getByRole('status')).toHaveTextContent('2/3件 ダウンロード中…')
-    })
-
-    // anchor.click() は成否を返さないため、観測できるのは保存の起動までで完了ではない
-    it('全件成功したときは開始した件数を出す', () => {
-      renderWithRun({ total: 2, done: 2 })
-      expect(screen.getByRole('status')).toHaveTextContent('2件のダウンロードを開始しました')
-      expect(screen.getByRole('status')).not.toHaveTextContent('完了しました')
-    })
-
-    it('失敗した資料があるときは「完了」に数えず、成功と失敗の内訳を出す', () => {
-      renderWithRun({ total: 2, done: 1, failed: 1 })
-      expect(screen.getByRole('status')).toHaveTextContent(
-        'ダウンロードが終わりました（成功 1件・失敗 1件）'
-      )
-    })
-
-    it('中止したときは「完了」ではなく中止した件数を出す', () => {
-      renderWithRun({ total: 2, done: 2, stopped: 2 })
-      const status = screen.getByRole('status')
-      expect(status).toHaveTextContent('ダウンロードを中止しました（成功 2件・中止 2件）')
-      expect(status).not.toHaveTextContent('完了しました')
-    })
-
-    it('前の実行で失敗が残っていても、1 件だけのダウンロードでは進捗行を出さない', () => {
-      // mat-1 の error は再試行導線として残り続けるが、今の実行の集計ではない
-      renderWithRun({ total: 1, running: true }, { 'mat-1': 'error', 'mat-2': 'downloading' })
-      expect(screen.queryByRole('status')).not.toBeInTheDocument()
-    })
-
-    it('1 件だけの実行でも、失敗したときは画面にテキストで出す', () => {
-      // アイコンの色変化と aria-label だけでは、タッチ利用者にも読み上げにも伝わらない
-      renderWithRun({ total: 1, failed: 1 })
-      expect(screen.getByRole('status')).toHaveTextContent(
-        'ダウンロードが終わりました（成功 0件・失敗 1件）'
-      )
-    })
-
-    it('1 件だけの実行が成功したときは進捗行を出さない', () => {
-      renderWithRun({ total: 1, done: 1 })
-      expect(screen.queryByRole('status')).not.toBeInTheDocument()
-    })
-
-    it('実行していないときは進捗行を出さない', () => {
-      render(
-        <LectureScreen
-          title="サンプル講義"
-          materials={materials}
-          quizSummary={null}
-          onDownloadMaterials={() => {}}
-          downloadStates={{ 'mat-1': 'error' }}
+          downloadStates={{ 'mat-1': 'done', 'mat-2': 'downloading', 'mat-3': 'queued' }}
         />
       )
       expect(screen.queryByRole('status')).not.toBeInTheDocument()
-    })
-
-    it('中止ボタンは実行中だけ出て、押すと onStopDownload を呼ぶ', () => {
-      const onStopDownload = vi.fn()
-      render(
-        <LectureScreen
-          title="サンプル講義"
-          materials={materials}
-          quizSummary={null}
-          onDownloadMaterials={() => {}}
-          onStopDownload={onStopDownload}
-          downloadRun={{ total: 3, done: 1, failed: 0, stopped: 0, running: true }}
-        />
-      )
-
-      fireEvent.click(screen.getByRole('button', { name: '中止' }))
-
-      expect(onStopDownload).toHaveBeenCalledTimes(1)
-    })
-
-    it('実行が終わっていれば中止ボタンを出さない', () => {
-      renderWithRun({ total: 3, done: 3 })
       expect(screen.queryByRole('button', { name: '中止' })).not.toBeInTheDocument()
+    })
+
+    it('処理中でも一括ダウンロードは押せる（重複は待ち行列側で除外される）', () => {
+      const received: string[][] = []
+      render(
+        <LectureScreen
+          title="サンプル講義"
+          materials={materials}
+          quizSummary={null}
+          onDownloadMaterials={(targets) => received.push(targets.map((t) => t.id))}
+          downloadStates={{ 'mat-1': 'downloading', 'mat-2': 'queued' }}
+        />
+      )
+      fireEvent.click(screen.getByRole('button', { name: '一括ダウンロード' }))
+      expect(received).toEqual([['mat-1', 'mat-2', 'mat-3']])
     })
   })
 })

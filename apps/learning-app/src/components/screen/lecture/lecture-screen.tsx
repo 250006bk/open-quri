@@ -8,7 +8,7 @@ import {
   MessageCircle,
 } from 'lucide-react'
 import { TopicScoreList } from '@/features/quiz'
-import type { MaterialDownloadState, MaterialDownloadRun } from '@/features/course'
+import type { MaterialDownloadState } from '@/features/course'
 import {
   PromptInput,
   PromptInputTextarea,
@@ -31,7 +31,7 @@ import { Button } from '@quri/ui/button'
 // --- 型定義 ---
 
 export type { ChatHistoryItem, ContentPreview }
-export type { MaterialDownloadState, MaterialDownloadRun }
+export type { MaterialDownloadState }
 
 export type MaterialItem = {
   id: string
@@ -112,19 +112,12 @@ export type LectureScreenProps = {
    */
   downloadStates?: Record<string, MaterialDownloadState>
   /**
-   * 今の実行の集計。進捗行はこれだけから描く。
-   * downloadStates は失敗した資料の再試行導線として error を残し続けるため、
-   * そちらから件数を数えると前の実行の失敗が次の実行に混ざる。
-   */
-  downloadRun?: MaterialDownloadRun | null
-  /**
    * ダウンロード開始時のコールバック。カードのボタンは 1 件、一括ボタンは全件を渡す。
    * 受け取り側は単一の待ち行列に積み、必ず 1 件ずつ順番に処理する
    * （同時に走らせない）。だから連打も一括も動きは同じになる。
+   * 保存開始後の進捗・取り消しはブラウザ標準のダウンロード UI に委ねる。
    */
   onDownloadMaterials?: (materials: MaterialItem[]) => void
-  /** 進行中のダウンロードを中止する */
-  onStopDownload?: () => void
   /** 理解度チェックカードクリック時のコールバック */
   onQuizClick?: () => void
   /** 受験結果クリック時のコールバック */
@@ -175,9 +168,7 @@ export function LectureScreen({
   onMaterialClick,
   onLinkMaterialClick,
   downloadStates = {},
-  downloadRun,
   onDownloadMaterials,
-  onStopDownload,
   onQuizClick,
   onSessionClick,
   onSubmit,
@@ -195,17 +186,6 @@ export function LectureScreen({
   const canDownload = onDownloadMaterials != null && downloadableMaterials.length > 0
   // 一括ボタンは 2 件以上ないとカード単体のボタンと変わらないので出さない
   const showDownloadAll = canDownload && downloadableMaterials.length >= 2
-
-  // 進捗は「今の実行」の集計だけから出す。downloadStates は失敗した資料の再試行導線として
-  // error を残し続けるので、そこから数えると前の実行の失敗が次の実行に混ざる
-  const settled = downloadRun != null ? downloadRun.done + downloadRun.failed : 0
-  // 1 件だけのときはボタンのスピナーで足りるので進捗行は出さない。
-  // ただし失敗と中止は、アイコンの色変化だけでは伝わらない（マウスはホバーしないと分からず、
-  // タッチでは何も伝わらず、aria-label の変化はスクリーンリーダーに読み上げられない）ため、
-  // 残り 1 件でもテキストとして出す
-  const showProgress =
-    downloadRun != null &&
-    (downloadRun.total >= 2 || downloadRun.stopped > 0 || downloadRun.failed > 0)
 
   const bestPct =
     quizSummary != null && quizSummary.bestTotal > 0
@@ -275,11 +255,11 @@ export function LectureScreen({
             {/* 一括ダウンロード（中身は 1 件ずつ順番に処理する。カードのボタンと同じ列に積むだけ） */}
             {showDownloadAll && (
               <div className="flex justify-end">
+                {/* 実行中の再押下は待ち行列側の重複除外で no-op になるため、disabled は不要 */}
                 <button
                   type="button"
                   onClick={() => onDownloadMaterials?.(downloadableMaterials)}
-                  disabled={downloadRun?.running === true}
-                  className="flex items-center gap-1.5 text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline disabled:cursor-default disabled:opacity-50 disabled:hover:no-underline"
+                  className="flex items-center gap-1.5 text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
                 >
                   <Download className="size-3.5" aria-hidden="true" />
                   {t('lecture_materials_download_all')}
@@ -360,44 +340,6 @@ export function LectureScreen({
                 />
               )}
             </div>
-
-            {/* 順次ダウンロードの進捗（複数件のときのみ） */}
-            {showProgress && downloadRun != null && (
-              <div
-                className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card/80 px-4 py-3 backdrop-blur-sm"
-                role="status"
-              >
-                <span className="text-xs text-secondary-foreground">
-                  {downloadRun.running
-                    ? t('lecture_materials_download_progress', {
-                        done: settled + 1,
-                        total: downloadRun.total,
-                      })
-                    : // 中止したなら「完了」と言わない。中止と正常終了は区別する
-                      downloadRun.stopped > 0
-                      ? t('lecture_materials_download_stopped', {
-                          done: downloadRun.done,
-                          stopped: downloadRun.stopped,
-                        })
-                      : // 失敗した資料を「完了」に数えない。失敗があるときは内訳を出す
-                        downloadRun.failed > 0
-                        ? t('lecture_materials_download_finished_with_failures', {
-                            done: downloadRun.done,
-                            failed: downloadRun.failed,
-                          })
-                        : t('lecture_materials_download_started', { total: downloadRun.done })}
-                </span>
-                {downloadRun.running && onStopDownload && (
-                  <button
-                    type="button"
-                    onClick={onStopDownload}
-                    className="text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
-                  >
-                    {t('lecture_materials_download_stop')}
-                  </button>
-                )}
-              </div>
-            )}
           </div>
         )}
 

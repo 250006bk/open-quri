@@ -34,6 +34,10 @@ function materialDetailResponse(id: string) {
   )
 }
 
+// NOTE: StrictMode の「setup → cleanup → setup」二重実行は jsdom + renderHook では
+// 再現しない（実測: effect setup が 1 回しか呼ばれない）。そのため cleanup で立てた
+// 印を setup で戻し忘れる類の開発環境限定バグは、このテストでは検出できず、
+// 実ブラウザ（dev サーバー = StrictMode 有効）での確認が必要
 function wrapper({ children }: { children: ReactNode }) {
   return createElement(TestApiProvider, null, children)
 }
@@ -211,66 +215,6 @@ describe('useMaterialDownloadQueue', () => {
     expect(clickedHrefs).toHaveLength(2)
   })
 
-  it('中止すると、処理中の 1 件は最後まで進み、残りは待ち行列から消える', async () => {
-    const { result } = renderHook(
-      () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
-      { wrapper }
-    )
-
-    act(() => {
-      result.current.downloadMaterials([target('mat-a'), target('mat-b'), target('mat-c')])
-    })
-    await waitFor(() => expect(deferreds).toHaveLength(1))
-
-    act(() => {
-      result.current.stopDownload()
-    })
-
-    // 押した瞬間に順番待ちの表示が消える（処理中の 1 件だけが残る）
-    expect(result.current.downloadStates['mat-b']).toBeUndefined()
-    expect(result.current.downloadStates['mat-c']).toBeUndefined()
-
-    await act(async () => {
-      deferreds[0]!.resolve(materialDetailResponse('mat-a'))
-    })
-
-    await waitFor(() => expect(result.current.downloadStates['mat-a']).toBe('done'))
-    // 残りは取得に進まない
-    expect(deferreds).toHaveLength(1)
-  })
-
-  it('中止の直後に別の資料を押しても、中止した資料は復活しない', async () => {
-    const { result } = renderHook(
-      () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
-      { wrapper }
-    )
-
-    act(() => {
-      result.current.downloadMaterials([target('mat-a'), target('mat-b'), target('mat-c')])
-    })
-    await waitFor(() => expect(deferreds).toHaveLength(1))
-
-    // mat-a の処理中に中止し、終わる前に別の資料 mat-d を押す
-    act(() => {
-      result.current.stopDownload()
-      result.current.downloadMaterials([target('mat-d')])
-    })
-
-    await act(async () => {
-      deferreds[0]!.resolve(materialDetailResponse('mat-a'))
-    })
-    await waitFor(() => expect(result.current.downloadStates['mat-d']).toBe('downloading'))
-    await act(async () => {
-      deferreds[1]!.resolve(materialDetailResponse('mat-d'))
-    })
-    await waitFor(() => expect(result.current.downloadStates['mat-d']).toBe('done'))
-
-    // 中止した mat-b / mat-c は取得に進んでいない（mat-a → mat-d の 2 件だけ）
-    expect(requestedIds()).toEqual(['mat-a', 'mat-d'])
-    expect(result.current.downloadStates['mat-b']).toBeUndefined()
-    expect(result.current.downloadStates['mat-c']).toBeUndefined()
-  })
-
   it('画面を離れると、処理中の 1 件は最後まで進み、順番待ちは捨てられる', async () => {
     const { result, unmount } = renderHook(
       () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
@@ -348,69 +292,39 @@ describe('useMaterialDownloadQueue', () => {
     })
   })
 
-  it('新しい実行を始めると、前の実行の集計を引き継がない', async () => {
-    const { result } = renderHook(
-      () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
-      { wrapper }
-    )
+  it('完了のチェック表示はしばらくすると消え、失敗は再試行導線として残る', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const { result } = renderHook(
+        () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
+        { wrapper }
+      )
 
-    // 1 回目: 2 件積んで 1 件失敗させる
-    act(() => {
-      result.current.downloadMaterials([target('mat-a'), target('mat-b')])
-    })
-    await waitFor(() => expect(deferreds).toHaveLength(1))
-    await act(async () => {
-      deferreds[0]!.resolve(new Response('', { status: 500 }))
-    })
-    await waitFor(() => expect(deferreds).toHaveLength(2))
-    await act(async () => {
-      deferreds[1]!.resolve(materialDetailResponse('mat-b'))
-    })
-    await waitFor(() => expect(result.current.downloadRun?.running).toBe(false))
-    expect(result.current.downloadRun).toMatchObject({ total: 2, done: 1, failed: 1 })
+      // mat-a は失敗、mat-b は成功
+      act(() => {
+        result.current.downloadMaterials([target('mat-a'), target('mat-b')])
+      })
+      await waitFor(() => expect(deferreds).toHaveLength(1))
+      await act(async () => {
+        deferreds[0]!.resolve(new Response('', { status: 500 }))
+      })
+      await waitFor(() => expect(deferreds).toHaveLength(2))
+      await act(async () => {
+        deferreds[1]!.resolve(materialDetailResponse('mat-b'))
+      })
+      await waitFor(() => expect(result.current.downloadStates['mat-b']).toBe('done'))
 
-    // 2 回目: 別の資料を 1 件だけ押す
-    act(() => {
-      result.current.downloadMaterials([target('mat-c')])
-    })
-
-    // 前の実行の失敗は「今の実行」に混ざらない。
-    // カード側の error は再試行導線として残るので、そちらは別物として保持される
-    expect(result.current.downloadRun).toMatchObject({
-      total: 1,
-      done: 0,
-      failed: 0,
-      stopped: 0,
-      running: true,
-    })
-    expect(result.current.downloadStates['mat-a']).toBe('error')
-  })
-
-  it('中止すると、捨てた件数が中止として残り、実行の総数から引かれる', async () => {
-    const { result } = renderHook(
-      () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
-      { wrapper }
-    )
-
-    act(() => {
-      result.current.downloadMaterials([target('mat-a'), target('mat-b'), target('mat-c')])
-    })
-    await waitFor(() => expect(deferreds).toHaveLength(1))
-    expect(result.current.downloadRun).toMatchObject({ total: 3, stopped: 0 })
-
-    act(() => {
-      result.current.stopDownload()
-    })
-
-    // 処理中の 1 件だけが残り、捨てた 2 件は中止として数える
-    expect(result.current.downloadRun).toMatchObject({ total: 1, stopped: 2 })
-
-    await act(async () => {
-      deferreds[0]!.resolve(materialDetailResponse('mat-a'))
-    })
-    await waitFor(() => expect(result.current.downloadRun?.running).toBe(false))
-    // 中止と正常終了を画面が区別できるよう、終わったあとも中止の件数が残る
-    expect(result.current.downloadRun).toMatchObject({ total: 1, done: 1, stopped: 2 })
+      // チェックが永遠に残らない。失敗はもう一度押せるよう残る
+      act(() => {
+        vi.advanceTimersByTime(5000)
+      })
+      expect(result.current.downloadStates['mat-b']).toBeUndefined()
+      expect(result.current.downloadStates['mat-a']).toBe('error')
+    } finally {
+      vi.useRealTimers()
+      consoleError.mockRestore()
+    }
   })
 
   it('個別とほぼ同時に一括を押しても、同じ待ち行列に合流して 1 件ずつ処理される', async () => {

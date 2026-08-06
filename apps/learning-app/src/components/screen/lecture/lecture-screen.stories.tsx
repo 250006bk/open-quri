@@ -4,7 +4,6 @@ import { LectureScreen } from './lecture-screen'
 import type {
   MaterialItem,
   MaterialDownloadState,
-  MaterialDownloadRun,
   QuizSummary,
   ChatHistoryItem,
   ContentPreview,
@@ -248,20 +247,12 @@ function InteractiveLectureScreen(props: React.ComponentProps<typeof LectureScre
   )
 }
 
-const EMPTY_RUN: MaterialDownloadRun = {
-  total: 0,
-  done: 0,
-  failed: 0,
-  stopped: 0,
-  running: false,
-}
-
 /**
  * ダウンロードを模擬する wrapper。
  * 本実装（`useMaterialDownloadQueue`）と同じく単一の待ち行列で、押された順に
  * 1 件ずつしか処理しない。
  *
- * NOTE: 行列と集計のロジックを本実装から写しているため、ずれる余地がある。
+ * NOTE: 行列のロジックを本実装から写しているため、ずれる余地がある。
  * 完了表示を畳むタイマー（`DONE_RESET_MS`）は模擬していない。
  */
 function DownloadSimulator({
@@ -269,16 +260,9 @@ function DownloadSimulator({
   ...props
 }: React.ComponentProps<typeof LectureScreen> & { failIds?: string[] }) {
   const [states, setStates] = useState<Record<string, MaterialDownloadState>>({})
-  const [run, setRun] = useState<MaterialDownloadRun | null>(null)
-  const runRef = useRef<MaterialDownloadRun | null>(null)
   const queue = useRef<MaterialItem[]>([])
   const pendingIds = useRef<Set<string>>(new Set())
   const draining = useRef(false)
-
-  const writeRun = (next: MaterialDownloadRun | null) => {
-    runRef.current = next
-    setRun(next)
-  }
 
   const drain = async () => {
     if (draining.current) return
@@ -290,27 +274,17 @@ function DownloadSimulator({
         await new Promise((resolve) => setTimeout(resolve, 1200))
         const failed = failIds.includes(target.id)
         setStates((prev) => ({ ...prev, [target.id]: failed ? 'error' : 'done' }))
-        const current = runRef.current ?? EMPTY_RUN
-        writeRun(
-          failed
-            ? { ...current, failed: current.failed + 1 }
-            : { ...current, done: current.done + 1 }
-        )
         queue.current.shift()
         pendingIds.current.delete(target.id)
       }
     } finally {
       draining.current = false
-      writeRun({ ...(runRef.current ?? EMPTY_RUN), running: false })
     }
   }
 
   const enqueue = (targets: MaterialItem[]) => {
     const fresh = targets.filter((m) => !pendingIds.current.has(m.id))
     if (fresh.length === 0) return
-    // 処理役が止まっていればここから新しい実行。前の実行の集計は引き継がない
-    const base = draining.current ? (runRef.current ?? EMPTY_RUN) : EMPTY_RUN
-    writeRun({ ...base, total: base.total + fresh.length, running: true })
     fresh.forEach((m) => pendingIds.current.add(m.id))
     queue.current.push(...fresh)
     setStates((prev) => ({
@@ -321,30 +295,7 @@ function DownloadSimulator({
   }
 
   return (
-    <InteractiveLectureScreen
-      {...props}
-      downloadStates={states}
-      downloadRun={run}
-      onDownloadMaterials={enqueue}
-      onStopDownload={() => {
-        // 本実装と同じく、押した瞬間に順番待ちを同期的に行列から抜く（処理中の 1 件は進む）
-        const dropped = queue.current.splice(draining.current ? 1 : 0)
-        if (dropped.length === 0) return
-        dropped.forEach((m) => pendingIds.current.delete(m.id))
-        setStates((prev) => {
-          const next = { ...prev }
-          dropped.forEach((m) => delete next[m.id])
-          return next
-        })
-        if (runRef.current) {
-          writeRun({
-            ...runRef.current,
-            total: runRef.current.total - dropped.length,
-            stopped: runRef.current.stopped + dropped.length,
-          })
-        }
-      }}
-    />
+    <InteractiveLectureScreen {...props} downloadStates={states} onDownloadMaterials={enqueue} />
   )
 }
 
@@ -466,7 +417,8 @@ export const WithSkippedMaterial: Story = {
  * カード本体を押すと従来どおりプレビューが開き、ボタンだけが独立して押せる。
  *
  * 複数のボタンを続けて押しても同時には走らない。押した順に待ち行列へ積まれ、
- * 上から 1 件ずつ処理される。2 件以上になると進捗行と中止が出る。
+ * 上から 1 件ずつ処理される。保存が始まった後の進捗・取り消しは
+ * ブラウザ標準のダウンロード UI に委ねる（アプリ内に進捗表示は持たない）。
  *
  * 「一括ダウンロード」も同じ待ち行列に全件を積むだけで、ZIP にはしない。
  * だからカードのボタンを 1 つずつ押したときとまったく同じ動きになる。
@@ -536,7 +488,7 @@ export const MaterialDownloadFailed: Story = {
 /**
  * 順次ダウンロードが進行中の瞬間を固定表示したもの。
  * 進行中の資料はスピナー、順番待ちの資料は薄いアイコン、完了した資料はチェックになる。
- * 進行中は一括ダウンロードのボタンが押せなくなる。
+ * カードの状態表示がすべてで、アプリ内に進捗行・中止は無い。
  *
  * @summary 順次ダウンロードの進行中表示
  */
@@ -554,9 +506,7 @@ export const SequentialDownloadInProgress: Story = {
         'mat-3': 'queued',
         'mat-6': 'queued',
       }}
-      downloadRun={{ total: 4, done: 1, failed: 0, stopped: 0, running: true }}
       onDownloadMaterials={() => {}}
-      onStopDownload={() => {}}
     />
   ),
 }
