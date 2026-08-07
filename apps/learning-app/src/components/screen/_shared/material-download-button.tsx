@@ -1,18 +1,19 @@
-import { AlertCircle, Download, Loader2 } from 'lucide-react'
+import { AlertCircle, Check, Download, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { t } from '@/i18n/messages'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { MaterialDownloadState, MaterialDownloadErrorReason } from '@/features/course'
 
-// started にチェック（✓）を使わない理由: チェックは「保存が終わった」と読めるが、
-// 分かるのは「ブラウザに保存を渡した」までで、転送の完了は観測できない。
-// 読み上げラベルを直しても、目で見る利用者にはアイコンの意味が残ってしまうため、
-// 色だけを変えた同じダウンロードアイコンで「押下を受け付けた」ことだけを伝える
+// started のチェック（✓）が表すのは「押下を受け付けて保存を起動した」ことで、
+// 保存が終わったことではない（転送はブラウザの管轄で完了を観測できない）。
+// アイコンを idle と同じ形にすると「押したのに何も起きていない」と読めてしまうため、
+// 形の変わるチェックで受け付けを示し、断定を避ける役目は読み上げラベル
+// （material_download_started = ダウンロードを開始しました）に持たせている
 const STATE_ICON: Record<MaterialDownloadState, React.ReactNode> = {
   idle: <Download className="size-4" aria-hidden="true" />,
   queued: <Download className="size-4" aria-hidden="true" />,
   downloading: <Loader2 className="size-4 animate-spin" aria-hidden="true" />,
-  started: <Download className="size-4" aria-hidden="true" />,
+  started: <Check className="size-4" aria-hidden="true" />,
   error: <AlertCircle className="size-4" aria-hidden="true" />,
 }
 
