@@ -254,7 +254,7 @@ function InteractiveLectureScreen(props: React.ComponentProps<typeof LectureScre
  * 1 件ずつしか処理しない。
  *
  * NOTE: 行列のロジックを本実装から写しているため、ずれる余地がある。
- * 完了表示を畳むタイマー（`DONE_RESET_MS`）は模擬していない。
+ * 起動済み表示を畳むタイマー（`STARTED_RESET_MS`）は模擬していない。
  */
 function DownloadSimulator({
   failIds = [],
@@ -276,7 +276,7 @@ function DownloadSimulator({
         setStates((prev) => ({ ...prev, [target.id]: 'downloading' }))
         await new Promise((resolve) => setTimeout(resolve, 1200))
         const failed = failIds.includes(target.id)
-        setStates((prev) => ({ ...prev, [target.id]: failed ? 'error' : 'done' }))
+        setStates((prev) => ({ ...prev, [target.id]: failed ? 'error' : 'started' }))
         // 失敗したら理由も残す（本実装は 4xx=unavailable / 通信系=network。ここでは network 固定）
         if (failed) setErrorReasons((prev) => ({ ...prev, [target.id]: 'network' }))
         queue.current.shift()
@@ -438,6 +438,10 @@ export const WithSkippedMaterial: Story = {
  * 「一括ダウンロード」も同じ待ち行列に全件を積むだけで、ZIP にはしない。
  * だからカードのボタンを 1 つずつ押したときとまったく同じ動きになる。
  *
+ * アイコンが色付きに変わるのは「保存を起動した」ところまでで、保存が終わったことは
+ * 表さない（転送はブラウザの管轄で、完了も中止も JS からは観測できない）。
+ * 実際に保存できたかはブラウザ標準のダウンロード UI が示す。
+ *
  * @summary ダウンロードの導線（カードごと / 一括）
  */
 export const MaterialDownload: Story = {
@@ -533,7 +537,7 @@ export const MaterialDownloadFailed: Story = {
 
 /**
  * 順次ダウンロードが進行中の瞬間を固定表示したもの。
- * 進行中の資料はスピナー、順番待ちの資料は薄いアイコン、完了した資料はチェックになる。
+ * 進行中の資料はスピナー、順番待ちの資料は薄いアイコン、保存を起動できた資料は色が濃くなる。
  * カードの状態表示がすべてで、アプリ内に進捗行・中止は無い。
  *
  * @summary 順次ダウンロードの進行中表示
@@ -547,7 +551,7 @@ export const SequentialDownloadInProgress: Story = {
       chats={mockChats}
       promptSuggestions={mockPromptSuggestions}
       downloadStates={{
-        'mat-1': 'done',
+        'mat-1': 'started',
         'mat-5': 'downloading',
         'mat-3': 'queued',
         'mat-6': 'queued',

@@ -8,18 +8,29 @@ describe('MaterialDownloadButton', () => {
   it.each([
     ['順番待ち', 'queued'],
     ['準備中', 'downloading'],
-    ['完了', 'done'],
+    ['開始済み', 'started'],
     ['失敗', 'error'],
   ] as const)('%s の状態を読み上げラベルで伝える', (_label, state) => {
     const labels = {
       queued: '順番待ち',
       downloading: 'ダウンロードを準備中',
-      done: 'ダウンロード済み',
+      started: 'ダウンロードを開始しました',
       error: 'ダウンロードに失敗しました。もう一度お試しください',
     }
     render(<MaterialDownloadButton state={state} onDownload={() => {}} />)
 
     expect(screen.getByRole('button', { name: labels[state] })).toBeInTheDocument()
+  })
+
+  // 保存を起動したあと、実際にファイルが保存されたかはブラウザの管轄で観測できない。
+  // 観測できないことを「済み」と断定すると、保存されていないのに完了を伝えてしまう
+  it('保存を起動しただけの状態で「完了」を主張しない', () => {
+    render(<MaterialDownloadButton state="started" onDownload={() => {}} />)
+
+    const label = screen.getByRole('button').getAttribute('aria-label') ?? ''
+    expect(label).toContain('開始')
+    expect(label).not.toContain('済み')
+    expect(label).not.toContain('完了')
   })
 
   it('state を渡さないと idle として扱う', () => {
@@ -44,7 +55,7 @@ describe('MaterialDownloadButton', () => {
     }
   )
 
-  it.each([['idle'], ['done'], ['error']] as const)('%s のとき押せる', (state) => {
+  it.each([['idle'], ['started'], ['error']] as const)('%s のとき押せる', (state) => {
     render(<MaterialDownloadButton state={state} onDownload={() => {}} />)
 
     const button = screen.getByRole('button')

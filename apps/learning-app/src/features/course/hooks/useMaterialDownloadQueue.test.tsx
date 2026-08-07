@@ -103,13 +103,13 @@ describe('useMaterialDownloadQueue', () => {
     })
     await waitFor(() => expect(deferreds).toHaveLength(2))
     expect(requestedIds()).toEqual(['mat-a', 'mat-b'])
-    expect(result.current.downloadStates['mat-a']).toBe('done')
+    expect(result.current.downloadStates['mat-a']).toBe('started')
     expect(result.current.downloadStates['mat-b']).toBe('downloading')
 
     await act(async () => {
       deferreds[1]!.resolve(materialDetailResponse('mat-b'))
     })
-    await waitFor(() => expect(result.current.downloadStates['mat-b']).toBe('done'))
+    await waitFor(() => expect(result.current.downloadStates['mat-b']).toBe('started'))
 
     // 取得できた署名付き URL で保存が起動している
     expect(clickedHrefs).toHaveLength(2)
@@ -181,7 +181,7 @@ describe('useMaterialDownloadQueue', () => {
     await act(async () => {
       deferreds[1]!.resolve(materialDetailResponse('mat-a'))
     })
-    await waitFor(() => expect(result.current.downloadStates['mat-a']).toBe('done'))
+    await waitFor(() => expect(result.current.downloadStates['mat-a']).toBe('started'))
     expect(clickedHrefs).toHaveLength(1)
   })
 
@@ -212,7 +212,7 @@ describe('useMaterialDownloadQueue', () => {
     await act(async () => {
       deferreds[2]!.resolve(materialDetailResponse('mat-b'))
     })
-    await waitFor(() => expect(result.current.downloadStates['mat-b']).toBe('done'))
+    await waitFor(() => expect(result.current.downloadStates['mat-b']).toBe('started'))
     expect(result.current.downloadStates['mat-a']).toBe('error')
     // 失敗した分は保存が起動していない
     expect(clickedHrefs).toHaveLength(1)
@@ -241,7 +241,7 @@ describe('useMaterialDownloadQueue', () => {
     })
 
     // 2 件だけで打ち止め（重複して積まれていれば 3 件目の取得が始まる）
-    await waitFor(() => expect(result.current.downloadStates['mat-b']).toBe('done'))
+    await waitFor(() => expect(result.current.downloadStates['mat-b']).toBe('started'))
     expect(deferreds).toHaveLength(2)
     expect(clickedHrefs).toHaveLength(2)
   })
@@ -315,7 +315,7 @@ describe('useMaterialDownloadQueue', () => {
     await act(async () => {
       deferreds[0]!.resolve(materialDetailResponse('mat-a'))
     })
-    await waitFor(() => expect(result.current.downloadStates['mat-a']).toBe('done'))
+    await waitFor(() => expect(result.current.downloadStates['mat-a']).toBe('started'))
 
     expect(mockTrackEvent).toHaveBeenCalledWith('material_download', {
       screen_name: 'lecture_detail',
@@ -325,7 +325,7 @@ describe('useMaterialDownloadQueue', () => {
     })
   })
 
-  it('完了のチェック表示はしばらくすると消え、失敗は再試行導線として残る', async () => {
+  it('起動済みの表示はしばらくすると消え、失敗は再試行導線として残る', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
@@ -350,7 +350,7 @@ describe('useMaterialDownloadQueue', () => {
       await act(async () => {
         deferreds[2]!.resolve(materialDetailResponse('mat-b'))
       })
-      await waitFor(() => expect(result.current.downloadStates['mat-b']).toBe('done'))
+      await waitFor(() => expect(result.current.downloadStates['mat-b']).toBe('started'))
 
       // チェックが永遠に残らない。失敗はもう一度押せるよう残る
       act(() => {
@@ -436,7 +436,7 @@ describe('useMaterialDownloadQueue', () => {
     await act(async () => {
       deferreds[2]!.resolve(materialDetailResponse('mat-c'))
     })
-    await waitFor(() => expect(result.current.downloadStates['mat-c']).toBe('done'))
+    await waitFor(() => expect(result.current.downloadStates['mat-c']).toBe('started'))
 
     // 取得は a → b → c の順に 1 回ずつ。保存も 3 件だけ起動している
     expect(requestedIds()).toEqual(['mat-a', 'mat-b', 'mat-c'])

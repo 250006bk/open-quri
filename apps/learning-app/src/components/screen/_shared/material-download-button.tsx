@@ -1,14 +1,18 @@
-import { AlertCircle, Check, Download, Loader2 } from 'lucide-react'
+import { AlertCircle, Download, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { t } from '@/i18n/messages'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { MaterialDownloadState, MaterialDownloadErrorReason } from '@/features/course'
 
+// started にチェック（✓）を使わない理由: チェックは「保存が終わった」と読めるが、
+// 分かるのは「ブラウザに保存を渡した」までで、転送の完了は観測できない。
+// 読み上げラベルを直しても、目で見る利用者にはアイコンの意味が残ってしまうため、
+// 色だけを変えた同じダウンロードアイコンで「押下を受け付けた」ことだけを伝える
 const STATE_ICON: Record<MaterialDownloadState, React.ReactNode> = {
   idle: <Download className="size-4" aria-hidden="true" />,
   queued: <Download className="size-4" aria-hidden="true" />,
   downloading: <Loader2 className="size-4 animate-spin" aria-hidden="true" />,
-  done: <Check className="size-4" aria-hidden="true" />,
+  started: <Download className="size-4" aria-hidden="true" />,
   error: <AlertCircle className="size-4" aria-hidden="true" />,
 }
 
@@ -16,7 +20,7 @@ const STATE_LABEL_KEY = {
   idle: 'material_download_aria',
   queued: 'material_download_queued',
   downloading: 'material_download_preparing',
-  done: 'material_download_done',
+  started: 'material_download_started',
   error: 'material_download_error',
 } as const
 
@@ -69,7 +73,7 @@ export function MaterialDownloadButton({
         // hover の反応を打ち消し cursor で押せないことを伝える
         busy &&
           'text-muted-foreground cursor-not-allowed hover:bg-transparent dark:hover:bg-transparent hover:text-muted-foreground',
-        state === 'done' && 'text-primary',
+        state === 'started' && 'text-primary',
         state === 'error' && 'text-destructive hover:text-destructive'
       )}
     >

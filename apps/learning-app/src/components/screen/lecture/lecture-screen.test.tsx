@@ -233,7 +233,7 @@ describe('LectureScreen', () => {
           materials={materials}
           quizSummary={null}
           onDownloadMaterials={() => {}}
-          downloadStates={{ 'mat-1': 'done', 'mat-2': 'downloading', 'mat-3': 'queued' }}
+          downloadStates={{ 'mat-1': 'started', 'mat-2': 'downloading', 'mat-3': 'queued' }}
         />
       )
       expect(screen.queryByRole('status')).not.toBeInTheDocument()

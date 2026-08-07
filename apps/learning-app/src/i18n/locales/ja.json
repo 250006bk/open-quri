@@ -94,7 +94,7 @@
   "material_download_aria": "ダウンロード",
   "material_download_queued": "順番待ち",
   "material_download_preparing": "ダウンロードを準備中",
-  "material_download_done": "ダウンロード済み",
+  "material_download_started": "ダウンロードを開始しました",
   "material_download_error": "ダウンロードに失敗しました。もう一度お試しください",
   "material_download_error_unavailable": "この資料は現在ダウンロードできません（配布停止または削除された可能性があります）",
   "material_download_error_network": "通信に失敗しました。もう一度押すと再試行します",
