@@ -177,6 +177,36 @@ describe('LectureScreen', () => {
       fireEvent.click(screen.getByRole('button', { name: '一括ダウンロード' }))
       expect(received).toEqual([['mat-1', 'mat-3']])
     })
+
+    it('一括ダウンロードを提供できない環境ではボタンを出さない', () => {
+      render(
+        <LectureScreen
+          title="サンプル講義"
+          materials={[downloadableFile('mat-1'), downloadableFile('mat-2')]}
+          quizSummary={null}
+          onDownloadMaterials={() => {}}
+          supportsBulkDownload={false}
+        />
+      )
+      expect(screen.queryByRole('button', { name: '一括ダウンロード' })).not.toBeInTheDocument()
+    })
+
+    it('一括ダウンロードを提供できない環境でも、カードごとのダウンロードは残す', () => {
+      const received: string[][] = []
+      render(
+        <LectureScreen
+          title="サンプル講義"
+          materials={[downloadableFile('mat-1'), downloadableFile('mat-2')]}
+          quizSummary={null}
+          onDownloadMaterials={(targets) => received.push(targets.map((t) => t.id))}
+          supportsBulkDownload={false}
+        />
+      )
+      const buttons = screen.getAllByRole('button', { name: 'ダウンロード' })
+      expect(buttons).toHaveLength(2)
+      fireEvent.click(buttons[0]!)
+      expect(received).toEqual([['mat-1']])
+    })
   })
 
   describe('ダウンロード中の表示', () => {

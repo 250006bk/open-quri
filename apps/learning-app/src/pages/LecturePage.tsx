@@ -23,6 +23,7 @@ import {
   useMaterialDownloadQueue,
 } from '@/features/course'
 import { useRecommendedQuestions } from '@/features/recommendations'
+import { supportsBulkDownload } from '@/lib/bulkDownloadSupport'
 import { fileTypeLabel } from '@/lib/file-type-label'
 import { t } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
@@ -297,6 +298,7 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
       downloadStates={downloadStates}
       downloadErrorReasons={downloadErrorReasons}
       onDownloadMaterials={downloadMaterials}
+      supportsBulkDownload={supportsBulkDownload()}
       onClosePreview={() => {
         setPreviewContent(null)
         setPreviewMaterial(null)

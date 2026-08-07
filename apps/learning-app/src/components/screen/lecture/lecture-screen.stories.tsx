@@ -479,6 +479,36 @@ export const SingleDownloadableMaterial: Story = {
 }
 
 /**
+ * タッチ主体の端末（iPhone / iPad / Android）で開いたときの見え方。
+ * 一括ダウンロードのボタンだけを出さず、カードごとのダウンロードはそのまま残す。
+ *
+ * これらのブラウザは **1 回のタップにつき保存を 1 回しか認めない**ため、
+ * 「1 件ずつ順番に保存を起動する」実装では 2 件目以降が無言で捨てられる
+ * （2026-08-07 の iPhone Safari 実機検証で、4 件の一括に対し保存されたのは 1 件目のみ）。
+ * さらに保存の成否は JS から観測できないので、そのままではアプリが
+ * 全件成功したものとして完了表示を出してしまう。落ちていないのに「完了」と伝えるより、
+ * 成立しない導線を出さない方を選んでいる。
+ *
+ * 判定は `navigator.maxTouchPoints`（`lib/bulkDownloadSupport`）。UA 判定にしないのは
+ * iPadOS Safari が UA に `Macintosh` を含み、デスクトップと見分けられないため。
+ *
+ * @summary タッチ端末では一括ボタンを出さない
+ */
+export const MaterialDownloadOnTouchDevice: Story = {
+  globals: { viewport: { value: 'iphonePro' } },
+  render: () => (
+    <DownloadSimulator
+      title="第1回: 大規模言語モデルの基礎"
+      materials={mockDownloadableMaterials}
+      quizSummary={null}
+      chats={mockChats}
+      promptSuggestions={mockPromptSuggestions}
+      supportsBulkDownload={false}
+    />
+  ),
+}
+
+/**
  * ダウンロードに失敗したときの見え方。
  * 失敗した資料だけボタンが警告色になり、もう一度押して再試行できる。
  * 警告アイコンにホバーすると失敗の理由（通信失敗 / 配布停止・削除）が tooltip で出る。

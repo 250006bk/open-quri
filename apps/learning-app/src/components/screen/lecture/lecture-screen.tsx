@@ -120,6 +120,12 @@ export type LectureScreenProps = {
    * 保存開始後の進捗・取り消しはブラウザ標準のダウンロード UI に委ねる。
    */
   onDownloadMaterials?: (materials: MaterialItem[]) => void
+  /**
+   * 一括ダウンロードを提供できる環境か。`false` のとき一括ボタンだけを出さない
+   * （カードごとのダウンロードは残す）。判定の理由は `lib/bulkDownloadSupport` を参照。
+   * 既定は `true`。
+   */
+  supportsBulkDownload?: boolean
   /** 理解度チェックカードクリック時のコールバック */
   onQuizClick?: () => void
   /** 受験結果クリック時のコールバック */
@@ -172,6 +178,7 @@ export function LectureScreen({
   downloadStates = {},
   downloadErrorReasons = {},
   onDownloadMaterials,
+  supportsBulkDownload = true,
   onQuizClick,
   onSessionClick,
   onSubmit,
@@ -187,8 +194,9 @@ export function LectureScreen({
   // ダウンロードできるのは実体のあるファイル教材だけなので、種別でも絞る
   const downloadableMaterials = materials.filter((m) => m.downloadable && m.documentType === 'file')
   const canDownload = onDownloadMaterials != null && downloadableMaterials.length > 0
-  // 一括ボタンは 2 件以上ないとカード単体のボタンと変わらないので出さない
-  const showDownloadAll = canDownload && downloadableMaterials.length >= 2
+  // 一括ボタンは 2 件以上ないとカード単体のボタンと変わらないので出さない。
+  // タッチ主体の端末は 1 タップにつき 1 件しか保存できず一括が成立しないため、そこでも出さない
+  const showDownloadAll = canDownload && supportsBulkDownload && downloadableMaterials.length >= 2
 
   const bestPct =
     quizSummary != null && quizSummary.bestTotal > 0
