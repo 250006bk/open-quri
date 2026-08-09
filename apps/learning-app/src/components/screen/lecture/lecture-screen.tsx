@@ -55,11 +55,7 @@ export type MaterialItem = {
    * 「この資料に対する質問は現在サポートされていません」の補助テキストを表示する。
    */
   isIndexingSkipped: boolean
-  /**
-   * ダウンロード可否（教材の downloadable フラグ）。
-   * これは「配布を許可するか」の設定でしかなく、外部リンク教材にも立ちうる。
-   * 実際にダウンロードできるのはファイル教材だけなので、判定には documentType も併せて見る。
-   */
+  /** 配布を許可するか（外部リンク教材にも立ちうる） */
   downloadable: boolean
 }
 
@@ -106,24 +102,15 @@ export type LectureScreenProps = {
   onMaterialClick?: (material: MaterialItem) => void
   /** 外部リンク教材クリック時のコールバック（external_url が設定されている link 教材のみ） */
   onLinkMaterialClick?: (material: MaterialItem) => void
-  /**
-   * 教材 ID ごとのダウンロード進行状態。未設定の教材は idle 扱い。
-   * 単体ダウンロードも順次ダウンロードもこの Record だけで表現する。
-   */
+  /** 教材 ID ごとのダウンロード進行状態。未設定の教材は idle 扱い */
   downloadStates?: Record<string, MaterialDownloadState>
   /** 失敗した教材 ID → 理由。error 状態のボタンのホバー表示に使う */
   downloadErrorReasons?: Record<string, MaterialDownloadErrorReason>
-  /**
-   * ダウンロード開始時のコールバック。カードのボタンは 1 件、一括ボタンは全件を渡す。
-   * 受け取り側は単一の待ち行列に積み、必ず 1 件ずつ順番に処理する
-   * （同時に走らせない）。だから連打も一括も動きは同じになる。
-   * 保存開始後の進捗・取り消しはブラウザ標準のダウンロード UI に委ねる。
-   */
+  /** ダウンロード開始時のコールバック。カードのボタンは 1 件、一括ボタンは全件を渡す */
   onDownloadMaterials?: (materials: MaterialItem[]) => void
   /**
-   * 一括ダウンロードを提供できる環境か。`false` のとき一括ボタンだけを出さない
-   * （カードごとのダウンロードは残す）。判定の理由は `lib/bulkDownloadSupport` を参照。
-   * 既定は `true`。
+   * 一括ダウンロードを提供できる環境か（既定は `true`）。`false` のとき一括ボタンだけを
+   * 出さず、カードごとのダウンロードは残す。判定の理由は `lib/bulkDownloadSupport` を参照。
    */
   supportsBulkDownload?: boolean
   /** 理解度チェックカードクリック時のコールバック */
@@ -190,12 +177,10 @@ export function LectureScreen({
 }: LectureScreenProps) {
   const locale = useLocaleStore((s) => s.locale)
 
-  // downloadable は「配布を許可するか」の設定でしかなく、外部リンク教材にも立ちうる。
-  // ダウンロードできるのは実体のあるファイル教材だけなので、種別でも絞る
+  // downloadable は外部リンク教材にも立つため、実体のあるファイル教材だけに絞る
   const downloadableMaterials = materials.filter((m) => m.downloadable && m.documentType === 'file')
   const canDownload = onDownloadMaterials != null && downloadableMaterials.length > 0
-  // 一括ボタンは 2 件以上ないとカード単体のボタンと変わらないので出さない。
-  // タッチ主体の端末は 1 タップにつき 1 件しか保存できず一括が成立しないため、そこでも出さない
+  // 1 件だけならカード単体のボタンと変わらないので一括は出さない
   const showDownloadAll = canDownload && supportsBulkDownload && downloadableMaterials.length >= 2
 
   const bestPct =
@@ -263,7 +248,6 @@ export function LectureScreen({
         {/* コンテンツカード（教材 + 理解度チェック） */}
         {showContentCardGrid && (
           <div className="space-y-3">
-            {/* 一括ダウンロード（中身は 1 件ずつ順番に処理する。カードのボタンと同じ列に積むだけ） */}
             {showDownloadAll && (
               <div className="flex justify-end">
                 {/* 実行中の再押下は待ち行列側の重複除外で no-op になるため、disabled は不要 */}
@@ -293,7 +277,6 @@ export function LectureScreen({
                   <FileText className="size-4" />
                 )
 
-                // ダウンロード可能なファイル教材だけ右端にボタンを出す
                 const actions =
                   canDownload && material.downloadable ? (
                     <MaterialDownloadButton
@@ -304,7 +287,6 @@ export function LectureScreen({
                   ) : undefined
 
                 return isLink && material.externalUrl != null ? (
-                  // HTTP(S) リンク: 別タブで直接開く
                   <a
                     key={material.id}
                     href={material.externalUrl}
@@ -322,7 +304,6 @@ export function LectureScreen({
                     />
                   </a>
                 ) : isLink ? (
-                  // 非 HTTP(S) リンク: クリック不可カード
                   <div key={material.id} className="cursor-not-allowed">
                     <ContentCard
                       icon={icon}
@@ -332,7 +313,6 @@ export function LectureScreen({
                     />
                   </div>
                 ) : (
-                  // ファイル教材: プレビューダイアログを開く
                   <ContentCard
                     key={material.id}
                     icon={icon}
