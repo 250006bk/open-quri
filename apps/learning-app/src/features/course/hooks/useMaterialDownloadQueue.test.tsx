@@ -257,6 +257,65 @@ describe('useMaterialDownloadQueue', () => {
     expect(deferreds).toHaveLength(1)
   })
 
+  // 講義の切り替えは param だけの遷移で、アンマウントを伴わずに hook が再利用される
+  describe('別の講義へ移ったとき', () => {
+    function renderForLecture(lectureSlug: string) {
+      return renderHook(
+        (props: { lectureSlug: string }) =>
+          useMaterialDownloadQueue({
+            screenName: 'lecture_detail',
+            courseSlug: 'c1',
+            lectureSlug: props.lectureSlug,
+          }),
+        { wrapper, initialProps: { lectureSlug } }
+      )
+    }
+
+    it('処理中の 1 件は最後まで進み、順番待ちは捨てられる', async () => {
+      const { result, rerender } = renderForLecture('lecture-01')
+
+      act(() => {
+        result.current.downloadMaterials([target('mat-a'), target('mat-b')])
+      })
+      await waitFor(() => expect(deferreds).toHaveLength(1))
+
+      rerender({ lectureSlug: 'lecture-02' })
+
+      await act(async () => {
+        deferreds[0]!.resolve(materialDetailResponse('mat-a'))
+      })
+      await waitFor(() => expect(clickedHrefs).toHaveLength(1))
+
+      expect(requestedIds()).toEqual(['mat-a'])
+      // 捨てた資料に「順番待ち」が残ると、押せない見た目のまま再試行できなくなる
+      expect(result.current.downloadStates['mat-b']).toBeUndefined()
+    })
+
+    it('取得の完了前に移っても、投入した時点の講義で計測する', async () => {
+      const { result, rerender } = renderForLecture('lecture-01')
+
+      act(() => {
+        result.current.downloadMaterials([target('mat-a')])
+      })
+      await waitFor(() => expect(deferreds).toHaveLength(1))
+
+      rerender({ lectureSlug: 'lecture-02' })
+
+      await act(async () => {
+        deferreds[0]!.resolve(materialDetailResponse('mat-a'))
+      })
+      await waitFor(() => expect(mockTrackEvent).toHaveBeenCalled())
+
+      expect(mockTrackEvent).toHaveBeenCalledWith('material_download', {
+        screen_name: 'lecture_detail',
+        material_id: 'mat-a',
+        material_title: '教材 mat-a',
+        course_slug: 'c1',
+        lecture_slug: 'lecture-01',
+      })
+    })
+  })
+
   it('失敗の原因に HTTP status を残し、計測イベントは送らない', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     const { result } = renderHook(
