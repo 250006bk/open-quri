@@ -31,10 +31,8 @@ export function ContentCard({
     </>
   )
   return (
-    // 余白は外枠ではなく中の要素に持たせる。外枠に p-4 を置くと、その 16px が
-    // クリックできない帯になってしまう（カード高の半分近くを占める）。
-    // ホバーの highlight は本文（data-card-body）に乗ったときだけ出す。外枠の
-    // hover: にすると、右端の操作ボタンに乗ってもカード全体が押せるように見える
+    // 余白と hover highlight は外枠でなく本文（data-card-body）側に持たせる。外枠に置くと
+    // 余白がクリックできない帯になり、右端の操作要素に乗ってもカード全体が押せるように見える
     <div className="flex items-center rounded-xl border border-border bg-card/80 backdrop-blur-sm transition-colors has-[[data-card-body]:hover]:bg-muted/80">
       {onClick ? (
         // type を明示しないと submit になり、form の中に置かれたとき送信を起こしてしまう
