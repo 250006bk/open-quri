@@ -83,13 +83,11 @@ describe('useMaterialDownloadQueue', () => {
       { wrapper }
     )
 
-    // 2 件を続けて押す（カードのボタン連打に相当）
     act(() => {
       result.current.downloadMaterials([target('mat-a')])
       result.current.downloadMaterials([target('mat-b')])
     })
 
-    // 1 件目だけが取得に進み、2 件目は順番待ちで止まっている
     await waitFor(() => expect(deferreds).toHaveLength(1))
     expect(requestedIds()).toEqual(['mat-a'])
     expect(result.current.downloadStates).toEqual({
@@ -97,7 +95,6 @@ describe('useMaterialDownloadQueue', () => {
       'mat-b': 'queued',
     })
 
-    // 1 件目が終わって初めて 2 件目の取得が始まる
     await act(async () => {
       deferreds[0]!.resolve(materialDetailResponse('mat-a'))
     })
@@ -111,7 +108,6 @@ describe('useMaterialDownloadQueue', () => {
     })
     await waitFor(() => expect(result.current.downloadStates['mat-b']).toBe('started'))
 
-    // 取得できた署名付き URL で保存が起動している
     expect(clickedHrefs).toHaveLength(2)
     expect(clickedHrefs[0]).toContain('mat-a.pdf')
     expect(clickedHrefs[1]).toContain('mat-b.pdf')
@@ -131,8 +127,6 @@ describe('useMaterialDownloadQueue', () => {
       deferreds[0]!.resolve(materialDetailResponse('mat-a'))
     })
 
-    // download 属性が無いと、Content-Disposition ヘッダを持たない同一オリジンの
-    // URL（dev/モック環境）ではクリックがページ遷移になり、アプリごと破棄される
     await waitFor(() => expect(clickedDownloadFlags).toEqual([true]))
   })
 
@@ -157,7 +151,6 @@ describe('useMaterialDownloadQueue', () => {
       deferreds[0]!.resolve(materialDetailResponse('mat-a'))
     })
     await waitFor(() => expect(deferreds).toHaveLength(2))
-    // 3 件目はまだ取得に進んでいない
     expect(requestedIds()).toEqual(['mat-a', 'mat-b'])
   })
 
@@ -196,7 +189,6 @@ describe('useMaterialDownloadQueue', () => {
       result.current.downloadMaterials([target('mat-a'), target('mat-b')])
     })
 
-    // mat-a は再試行を含め 2 回とも 5xx で落ちる
     await waitFor(() => expect(deferreds).toHaveLength(1))
     await act(async () => {
       deferreds[0]!.resolve(new Response('', { status: 500 }))
@@ -214,7 +206,6 @@ describe('useMaterialDownloadQueue', () => {
     })
     await waitFor(() => expect(result.current.downloadStates['mat-b']).toBe('started'))
     expect(result.current.downloadStates['mat-a']).toBe('error')
-    // 失敗した分は保存が起動していない
     expect(clickedHrefs).toHaveLength(1)
     consoleError.mockRestore()
   })
@@ -227,7 +218,6 @@ describe('useMaterialDownloadQueue', () => {
 
     act(() => {
       result.current.downloadMaterials([target('mat-a'), target('mat-b')])
-      // 一括ボタンを続けて押した状況
       result.current.downloadMaterials([target('mat-a'), target('mat-b')])
     })
 
@@ -240,7 +230,6 @@ describe('useMaterialDownloadQueue', () => {
       deferreds[1]!.resolve(materialDetailResponse('mat-b'))
     })
 
-    // 2 件だけで打ち止め（重複して積まれていれば 3 件目の取得が始まる）
     await waitFor(() => expect(result.current.downloadStates['mat-b']).toBe('started'))
     expect(deferreds).toHaveLength(2)
     expect(clickedHrefs).toHaveLength(2)
@@ -257,7 +246,6 @@ describe('useMaterialDownloadQueue', () => {
     })
     await waitFor(() => expect(deferreds).toHaveLength(1))
 
-    // mat-a の取得中に画面を離れる（SPA 内の遷移でアンマウント）
     unmount()
 
     await act(async () => {
@@ -265,7 +253,6 @@ describe('useMaterialDownloadQueue', () => {
     })
     await waitFor(() => expect(clickedHrefs).toHaveLength(1))
 
-    // 処理中だった mat-a の保存は起動し、順番待ちの mat-b は取得に進まない
     expect(clickedHrefs[0]).toContain('mat-a.pdf')
     expect(deferreds).toHaveLength(1)
   })
@@ -298,7 +285,6 @@ describe('useMaterialDownloadQueue', () => {
     // 保存が起動していないので計測も送らない（送ると失敗が DL 数に混ざる）
     expect(mockTrackEvent).not.toHaveBeenCalled()
     expect(clickedHrefs).toHaveLength(0)
-    // 権限による失敗（4xx）は再試行しても結果が変わらないので、取得は 1 回だけ
     expect(deferreds).toHaveLength(1)
   })
 
@@ -334,7 +320,6 @@ describe('useMaterialDownloadQueue', () => {
         { wrapper }
       )
 
-      // mat-a は再試行を含め 2 回とも失敗、mat-b は成功
       act(() => {
         result.current.downloadMaterials([target('mat-a'), target('mat-b')])
       })
@@ -395,7 +380,6 @@ describe('useMaterialDownloadQueue', () => {
     await waitFor(() => expect(result.current.downloadStates['mat-b']).toBe('error'))
     expect(result.current.downloadErrorReasons['mat-b']).toBe('network')
 
-    // 失敗した資料を押し直すと、古い理由は消えて処理に戻る
     // （行列が空だと queued → downloading へ即座に進むため、error でないことを見る）
     act(() => {
       result.current.downloadMaterials([target('mat-a')])
@@ -411,13 +395,11 @@ describe('useMaterialDownloadQueue', () => {
       { wrapper }
     )
 
-    // カードのボタン（個別）の直後に一括ボタンを押した状況。一括には個別で押した資料も含まれる
     act(() => {
       result.current.downloadMaterials([target('mat-a')])
       result.current.downloadMaterials([target('mat-a'), target('mat-b'), target('mat-c')])
     })
 
-    // mat-a は二重に積まれず、残りは順番待ちに合流する
     await waitFor(() => expect(deferreds).toHaveLength(1))
     expect(result.current.downloadStates).toEqual({
       'mat-a': 'downloading',
@@ -438,7 +420,6 @@ describe('useMaterialDownloadQueue', () => {
     })
     await waitFor(() => expect(result.current.downloadStates['mat-c']).toBe('started'))
 
-    // 取得は a → b → c の順に 1 回ずつ。保存も 3 件だけ起動している
     expect(requestedIds()).toEqual(['mat-a', 'mat-b', 'mat-c'])
     expect(clickedHrefs).toHaveLength(3)
   })
