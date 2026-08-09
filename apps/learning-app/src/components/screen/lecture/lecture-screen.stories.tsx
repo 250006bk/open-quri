@@ -1,14 +1,7 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { LectureScreen } from './lecture-screen'
-import type {
-  MaterialItem,
-  MaterialDownloadState,
-  MaterialDownloadErrorReason,
-  QuizSummary,
-  ChatHistoryItem,
-  ContentPreview,
-} from './lecture-screen'
+import type { MaterialItem, QuizSummary, ChatHistoryItem, ContentPreview } from './lecture-screen'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { mockSidebarProps } from '../_shared/mock-sidebar-data'
 import { Badge } from '@/components/ui/badge'
@@ -248,72 +241,6 @@ function InteractiveLectureScreen(props: React.ComponentProps<typeof LectureScre
   )
 }
 
-/**
- * ダウンロードを模擬する wrapper。
- * 本実装（`useMaterialDownloadQueue`）と同じく単一の待ち行列で、押された順に
- * 1 件ずつしか処理しない。
- *
- * NOTE: 行列のロジックを本実装から写しているため、ずれる余地がある。
- * 起動済み表示を畳むタイマー（`STARTED_RESET_MS`）は模擬していない。
- */
-function DownloadSimulator({
-  failIds = [],
-  ...props
-}: React.ComponentProps<typeof LectureScreen> & { failIds?: string[] }) {
-  const [states, setStates] = useState<Record<string, MaterialDownloadState>>({})
-  const queue = useRef<MaterialItem[]>([])
-  const pendingIds = useRef<Set<string>>(new Set())
-  const draining = useRef(false)
-
-  const [errorReasons, setErrorReasons] = useState<Record<string, MaterialDownloadErrorReason>>({})
-
-  const drain = async () => {
-    if (draining.current) return
-    draining.current = true
-    try {
-      while (queue.current.length > 0) {
-        const target = queue.current[0]!
-        setStates((prev) => ({ ...prev, [target.id]: 'downloading' }))
-        await new Promise((resolve) => setTimeout(resolve, 1200))
-        const failed = failIds.includes(target.id)
-        setStates((prev) => ({ ...prev, [target.id]: failed ? 'error' : 'started' }))
-        // 失敗したら理由も残す（本実装は 4xx=unavailable / 通信系=network。ここでは network 固定）
-        if (failed) setErrorReasons((prev) => ({ ...prev, [target.id]: 'network' }))
-        queue.current.shift()
-        pendingIds.current.delete(target.id)
-      }
-    } finally {
-      draining.current = false
-    }
-  }
-
-  const enqueue = (targets: MaterialItem[]) => {
-    const fresh = targets.filter((m) => !pendingIds.current.has(m.id))
-    if (fresh.length === 0) return
-    fresh.forEach((m) => pendingIds.current.add(m.id))
-    queue.current.push(...fresh)
-    setStates((prev) => ({
-      ...prev,
-      ...Object.fromEntries(fresh.map((m) => [m.id, 'queued' as MaterialDownloadState])),
-    }))
-    setErrorReasons((prev) => {
-      const next = { ...prev }
-      fresh.forEach((m) => delete next[m.id])
-      return next
-    })
-    void drain()
-  }
-
-  return (
-    <InteractiveLectureScreen
-      {...props}
-      downloadStates={states}
-      downloadErrorReasons={errorReasons}
-      onDownloadMaterials={enqueue}
-    />
-  )
-}
-
 const mockPromptSuggestions = ['この講義を要約して', '重要なポイントは？', '演習問題を出して']
 
 /** 受験済み（カードクリックでプレビューが開く）。「詳細を見る」と「もう一度チェックする」が表示される */
@@ -426,108 +353,20 @@ export const WithSkippedMaterial: Story = {
 }
 
 /**
- * 資料カードからそのまま保存できる状態。ダウンロードが許可されたファイル教材だけ、
+ * 資料カードからそのまま保存できる講義。ダウンロードが許可されたファイル教材だけ、
  * カード右端にボタンが出る。カード本体を押すと従来どおりプレビューが開く。
- * 続けて押しても同時には走らず、押した順に 1 件ずつ処理される（一括ボタンも同じ）。
+ * 状態ごとの見え方は `Components/screen/lecture/LectureMaterialSection` を参照。
  *
- * @summary ダウンロードの導線（カードごと / 一括）
+ * @summary ダウンロードの導線を持つ講義画面
  */
 export const MaterialDownload: Story = {
   render: () => (
-    <DownloadSimulator
+    <InteractiveLectureScreen
       title="第1回: 大規模言語モデルの基礎"
       materials={mockDownloadableMaterials}
       quizSummary={null}
       chats={mockChats}
       promptSuggestions={mockPromptSuggestions}
-    />
-  ),
-}
-
-/**
- * ダウンロードできるファイルが 1 件しかない講義。一括ボタンは出さない。
- * `downloadable: true` のリンク教材を含むが、一括の対象には数えない。
- *
- * @summary ダウンロード対象が 1 件（一括ボタンなし）
- */
-export const SingleDownloadableMaterial: Story = {
-  render: () => (
-    <DownloadSimulator
-      title="第1回: 大規模言語モデルの基礎"
-      materials={[
-        mockDownloadableMaterials[0]!,
-        { ...mockMaterials[1]!, downloadable: true },
-        { ...mockDownloadableMaterials[4]! },
-      ]}
-      quizSummary={null}
-      chats={mockChats}
-      promptSuggestions={mockPromptSuggestions}
-    />
-  ),
-}
-
-/**
- * タッチ主体の端末（iPhone / iPad / Android）で開いたときの見え方。
- * 一括ダウンロードのボタンだけを出さず、カードごとのダウンロードはそのまま残す
- * （これらのブラウザは 1 タップにつき 1 件しか保存できず、一括が成立しないため）。
- *
- * @summary タッチ端末では一括ボタンを出さない
- */
-export const MaterialDownloadOnTouchDevice: Story = {
-  globals: { viewport: { value: 'iphonePro' } },
-  render: () => (
-    <DownloadSimulator
-      title="第1回: 大規模言語モデルの基礎"
-      materials={mockDownloadableMaterials}
-      quizSummary={null}
-      chats={mockChats}
-      promptSuggestions={mockPromptSuggestions}
-      supportsBulkDownload={false}
-    />
-  ),
-}
-
-/**
- * ダウンロードに失敗したときの見え方（「演習ノートブック」が必ず失敗する）。
- * 失敗した資料だけボタンが警告色になり、押し直しで再試行できる。
- * 警告アイコンにホバーすると理由（通信失敗 / 配布停止・削除）が tooltip で出る。
- *
- * @summary ダウンロード失敗と再試行
- */
-export const MaterialDownloadFailed: Story = {
-  render: () => (
-    <DownloadSimulator
-      title="第1回: 大規模言語モデルの基礎"
-      materials={mockDownloadableMaterials}
-      quizSummary={null}
-      chats={mockChats}
-      promptSuggestions={mockPromptSuggestions}
-      failIds={['mat-3']}
-    />
-  ),
-}
-
-/**
- * 順次ダウンロードが進行中の瞬間を固定表示したもの。
- * 進行中の資料はスピナー、順番待ちの資料は薄いアイコン、保存を起動できた資料はチェックになる。
- * カードの状態表示がすべてで、アプリ内に進捗行・中止は無い。
- *
- * @summary 順次ダウンロードの進行中表示
- */
-export const SequentialDownloadInProgress: Story = {
-  render: () => (
-    <LectureScreen
-      title="第1回: 大規模言語モデルの基礎"
-      materials={mockDownloadableMaterials}
-      quizSummary={null}
-      chats={mockChats}
-      promptSuggestions={mockPromptSuggestions}
-      downloadStates={{
-        'mat-1': 'started',
-        'mat-5': 'downloading',
-        'mat-3': 'queued',
-        'mat-6': 'queued',
-      }}
       onDownloadMaterials={() => {}}
     />
   ),
