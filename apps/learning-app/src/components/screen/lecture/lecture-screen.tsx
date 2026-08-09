@@ -1,12 +1,4 @@
-import {
-  BadgeCheck,
-  Ban,
-  CornerDownLeft,
-  Download,
-  ExternalLink,
-  FileText,
-  MessageCircle,
-} from 'lucide-react'
+import { CornerDownLeft, MessageCircle } from 'lucide-react'
 import { TopicScoreList } from '@/features/quiz'
 import type { MaterialDownloadState, MaterialDownloadErrorReason } from '@/features/course'
 import {
@@ -22,42 +14,17 @@ import { ChatSuggestions, ChatSuggestion } from '@/components/ui/chat-suggestion
 import { t } from '@/i18n/messages'
 import { useLocaleStore } from '@/stores/localeStore'
 import { formatScheduleParts } from '@/lib/date'
-import { ContentCard } from '../_shared/content-card'
 import { ContentPreviewDialog } from '../_shared/content-preview-dialog'
-import { MaterialDownloadButton } from '../_shared/material-download-button'
 import type { ChatHistoryItem, ContentPreview } from '../_shared/types'
+import { LectureMaterialSection } from './lecture-material-section'
+import type { LectureMaterialSectionProps, MaterialItem } from './lecture-material-section'
 import { Button } from '@quri/ui/button'
 
 // --- 型定義 ---
 
 export type { ChatHistoryItem, ContentPreview }
 export type { MaterialDownloadState, MaterialDownloadErrorReason }
-
-export type MaterialItem = {
-  id: string
-  title: string
-  documentType: 'file' | 'link'
-  /** 補助テキスト（例: 'PDF · 42ページ', '外部リンク'） */
-  description?: string
-  /**
-   * LinkDocument の外部 URL。HTTP(S) リンクのときに設定される。
-   * 非 HTTP(S) の LinkDocument の場合は null（クリック不可として表示）。
-   * FileDocument の場合も null。
-   */
-  externalUrl: string | null
-  /**
-   * 紐づく Google ドライブのファイル ID（Colab 連携用）。
-   * 値があれば Colab 導線を表示する。BE 側でノートブック教材にのみ設定される。
-   */
-  googleDriveFileId: string | null
-  /**
-   * インデックス処理が skipped かどうか。true の場合、受講生に
-   * 「この資料に対する質問は現在サポートされていません」の補助テキストを表示する。
-   */
-  isIndexingSkipped: boolean
-  /** 配布を許可するか（外部リンク教材にも立ちうる） */
-  downloadable: boolean
-}
+export type { MaterialItem }
 
 export type QuizSessionItem = {
   sessionId: string
@@ -73,11 +40,18 @@ export type QuizSummary = {
   topics: Array<{ slug: string; name: string; correct: number; total: number }>
 }
 
-export type LectureScreenProps = {
+export type LectureScreenProps = Pick<
+  LectureMaterialSectionProps,
+  | 'materials'
+  | 'onMaterialClick'
+  | 'onLinkMaterialClick'
+  | 'downloadStates'
+  | 'downloadErrorReasons'
+  | 'onDownloadMaterials'
+  | 'supportsBulkDownload'
+> & {
   /** 講義タイトル */
   title: string
-  /** 教材一覧 */
-  materials: MaterialItem[]
   /** 理解度テスト受験サマリ (null = 取得失敗/読み込み中) */
   quizSummary?: QuizSummary | null
   /** 受験履歴 */
@@ -98,21 +72,6 @@ export type LectureScreenProps = {
   chats?: ChatHistoryItem[]
   /** プレビューダイアログに表示する内容（設定時にダイアログが開く） */
   previewContent?: ContentPreview | null
-  /** 教材クリック時のコールバック（プレビューを開く） */
-  onMaterialClick?: (material: MaterialItem) => void
-  /** 外部リンク教材クリック時のコールバック（external_url が設定されている link 教材のみ） */
-  onLinkMaterialClick?: (material: MaterialItem) => void
-  /** 教材 ID ごとのダウンロード進行状態。未設定の教材は idle 扱い */
-  downloadStates?: Record<string, MaterialDownloadState>
-  /** 失敗した教材 ID → 理由。error 状態のボタンのホバー表示に使う */
-  downloadErrorReasons?: Record<string, MaterialDownloadErrorReason>
-  /** ダウンロード開始時のコールバック。カードのボタンは 1 件、一括ボタンは全件を渡す */
-  onDownloadMaterials?: (materials: MaterialItem[]) => void
-  /**
-   * 一括ダウンロードを提供できる環境か（既定は `true`）。`false` のとき一括ボタンだけを
-   * 出さず、カードごとのダウンロードは残す。判定の理由は `lib/bulkDownloadSupport` を参照。
-   */
-  supportsBulkDownload?: boolean
   /** 理解度チェックカードクリック時のコールバック */
   onQuizClick?: () => void
   /** 受験結果クリック時のコールバック */
@@ -162,10 +121,10 @@ export function LectureScreen({
   onDetachContext,
   onMaterialClick,
   onLinkMaterialClick,
-  downloadStates = {},
-  downloadErrorReasons = {},
+  downloadStates,
+  downloadErrorReasons,
   onDownloadMaterials,
-  supportsBulkDownload = true,
+  supportsBulkDownload,
   onQuizClick,
   onSessionClick,
   onSubmit,
@@ -177,12 +136,6 @@ export function LectureScreen({
 }: LectureScreenProps) {
   const locale = useLocaleStore((s) => s.locale)
 
-  // downloadable は外部リンク教材にも立つため、実体のあるファイル教材だけに絞る
-  const downloadableMaterials = materials.filter((m) => m.downloadable && m.documentType === 'file')
-  const canDownload = onDownloadMaterials != null && downloadableMaterials.length > 0
-  // 1 件だけならカード単体のボタンと変わらないので一括は出さない
-  const showDownloadAll = canDownload && supportsBulkDownload && downloadableMaterials.length >= 2
-
   const bestPct =
     quizSummary != null && quizSummary.bestTotal > 0
       ? Math.round((quizSummary.bestScore / quizSummary.bestTotal) * 100)
@@ -193,7 +146,6 @@ export function LectureScreen({
     !hideQuiz &&
     (quizSummary == null || quizSummary.attemptCount === 0) &&
     isQuizAvailable === false
-  const showContentCardGrid = materials.length > 0 || showQuizUnavailableCard
   return (
     <div className="relative flex h-full flex-col items-center overflow-y-auto px-6">
       {/* 上部スペーサー */}
@@ -246,94 +198,16 @@ export function LectureScreen({
         </div>
 
         {/* コンテンツカード（教材 + 理解度チェック） */}
-        {showContentCardGrid && (
-          <div className="space-y-3">
-            {showDownloadAll && (
-              <div className="flex justify-end">
-                {/* 実行中の再押下は待ち行列側の重複除外で no-op になるため、disabled は不要 */}
-                <button
-                  type="button"
-                  onClick={() => onDownloadMaterials?.(downloadableMaterials)}
-                  className="flex items-center gap-1.5 text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
-                >
-                  <Download className="size-3.5" aria-hidden="true" />
-                  {t('lecture_materials_download_all')}
-                </button>
-              </div>
-            )}
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              {materials.map((material) => {
-                const notice = material.isIndexingSkipped ? (
-                  <>
-                    <Ban className="size-3 shrink-0" aria-hidden="true" />
-                    <span>{t('material_chat_unsupported_notice')}</span>
-                  </>
-                ) : undefined
-                const isLink = material.documentType === 'link'
-                const icon = isLink ? (
-                  <ExternalLink className="size-4" />
-                ) : (
-                  <FileText className="size-4" />
-                )
-
-                const actions =
-                  canDownload && material.downloadable ? (
-                    <MaterialDownloadButton
-                      state={downloadStates[material.id] ?? 'idle'}
-                      errorReason={downloadErrorReasons[material.id]}
-                      onDownload={() => onDownloadMaterials?.([material])}
-                    />
-                  ) : undefined
-
-                return isLink && material.externalUrl != null ? (
-                  <a
-                    key={material.id}
-                    href={material.externalUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block"
-                    aria-label={material.title}
-                    onClick={() => onLinkMaterialClick?.(material)}
-                  >
-                    <ContentCard
-                      icon={icon}
-                      label={material.title}
-                      description={material.description}
-                      notice={notice}
-                    />
-                  </a>
-                ) : isLink ? (
-                  <div key={material.id} className="cursor-not-allowed">
-                    <ContentCard
-                      icon={icon}
-                      label={material.title}
-                      description={t('common_unavailable')}
-                      notice={notice}
-                    />
-                  </div>
-                ) : (
-                  <ContentCard
-                    key={material.id}
-                    icon={icon}
-                    label={material.title}
-                    description={material.description}
-                    notice={notice}
-                    actions={actions}
-                    onClick={onMaterialClick ? () => onMaterialClick(material) : undefined}
-                  />
-                )
-              })}
-              {showQuizUnavailableCard && (
-                <ContentCard
-                  icon={<BadgeCheck className="size-4" />}
-                  label={t('lecture_quiz_unavailable_label')}
-                  description={t('lecture_quiz_unavailable_description')}
-                />
-              )}
-            </div>
-          </div>
-        )}
+        <LectureMaterialSection
+          materials={materials}
+          onMaterialClick={onMaterialClick}
+          onLinkMaterialClick={onLinkMaterialClick}
+          downloadStates={downloadStates}
+          downloadErrorReasons={downloadErrorReasons}
+          onDownloadMaterials={onDownloadMaterials}
+          supportsBulkDownload={supportsBulkDownload}
+          showQuizUnavailableCard={showQuizUnavailableCard}
+        />
 
         {/* 理解度チェック（未受験 + 利用可能の場合） */}
         {!hideQuiz &&
