@@ -1,13 +1,23 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom'
 import LecturePage from './LecturePage'
 import { TestApiProvider } from '@/test/api-test-utils'
-import { useColabOpenedStore } from '@/features/course'
 
 const mockApiGet = vi.fn()
 const mockTrackEvent = vi.fn()
+
+function MaterialPageProbe() {
+  const { courseSlug, materialId } = useParams<{
+    courseSlug: string
+    materialId: string
+  }>()
+
+  return (
+    <div data-testid="material-page" data-course-slug={courseSlug} data-material-id={materialId} />
+  )
+}
 
 vi.mock('@/lib/api', () => ({
   api: {
@@ -29,43 +39,6 @@ vi.mock('@/features/chat/hooks/useChatStream', () => ({
     error: null,
   }),
 }))
-
-// MaterialPreview（実 fetch する）と ColabActions（dropdown）はスタブするが、
-// store と buildColabUrl は実物を使い、CoursePage.test と同じく「未オープン/オープン済み」
-// 両状態を実 store でテストできるようにする（ページ間のカバレッジ parity）。
-// barrel 全体ではなく実 submodule を直接 import することで、material-viewer/pdfjs を
-// 引き込まずに済む（jsdom に DOMMatrix が無く import で落ちるため）。
-vi.mock('@/features/course', async () => {
-  const { useColabOpenedStore } = await import('@/features/course/stores/colabOpenedStore')
-  const { buildColabUrl } = await import('@/features/course/colab')
-  return {
-    useColabOpenedStore,
-    buildColabUrl,
-    MaterialPreview: ({ materialId }: { materialId: string }) => (
-      <div data-testid="material-preview" data-material-id={materialId} />
-    ),
-    ColabActions: ({
-      colabUrl,
-      colabOpened,
-      onOpenColab,
-    }: {
-      colabUrl: string
-      colabOpened: boolean
-      onOpenColab?: () => void
-    }) => (
-      <a
-        href={colabUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        data-testid="colab-actions"
-        data-colab-opened={colabOpened}
-        onClick={onOpenColab}
-      >
-        {colabOpened ? 'マイドライブを開く' : 'Colab で開く'}
-      </a>
-    ),
-  }
-})
 
 function mockResponse(data: unknown, status = 200) {
   return {
@@ -161,20 +134,6 @@ const mockMaterialsWithDisabledLink = [
   },
 ]
 
-const mockMaterialDetail = {
-  id: 'mat-1',
-  title: 'スライド',
-  document_type: 'file',
-  content_url: 'https://mozilla.github.io/pdf.js/web/compressed.tracemonkey-pldi-09.pdf',
-  indexing_status: 'indexed',
-  revised_at: '2026-03-01T10:00:00+09:00',
-  course_slug: 'llm-2026s',
-  course_title: 'LLM講座 2026 Spring',
-  lecture_slug: 'lecture-01',
-  lecture_title: '第1回 大規模言語モデルの基礎',
-  source_label: null,
-}
-
 function renderLecturePage(courseSlug = 'llm-2026s', lectureSlug = 'lecture-01') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -188,7 +147,7 @@ function renderLecturePage(courseSlug = 'llm-2026s', lectureSlug = 'lecture-01')
             <Route path="/courses/:courseSlug/lectures/:lectureSlug" element={<LecturePage />} />
             <Route
               path="/courses/:courseSlug/materials/:materialId"
-              element={<div data-testid="material-page">material page</div>}
+              element={<MaterialPageProbe />}
             />
             <Route
               path="/courses/:courseSlug/lectures/:lectureSlug/quiz"
@@ -212,8 +171,6 @@ describe('LecturePage', () => {
       if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials')
         return Promise.resolve(mockResponse(mockMaterials))
       if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
-      if (url === '/v1/materials/{material_id}')
-        return Promise.resolve(mockResponse(mockMaterialDetail))
       return Promise.resolve(mockResponse(null))
     })
   })
@@ -290,7 +247,7 @@ describe('LecturePage', () => {
     expect(screen.getByText('外部リンク')).toBeInTheDocument()
   })
 
-  it('教材カードをクリックするとプレビューダイアログに PDF ビューアが表示される', async () => {
+  it('ファイル教材カードをクリックするとプレビューを経由せず教材画面へ遷移する', async () => {
     renderLecturePage()
 
     await waitFor(() => {
@@ -298,32 +255,14 @@ describe('LecturePage', () => {
     })
 
     fireEvent.click(screen.getByText('スライド'))
-
-    await waitFor(() => {
-      expect(screen.getByTestId('material-preview')).toBeInTheDocument()
-    })
-
-    expect(screen.getByTestId('material-preview')).toHaveAttribute('data-material-id', 'mat-1')
-  })
-
-  it('「全画面で見る」をクリックすると教材画面ルートに遷移する', async () => {
-    renderLecturePage()
-
-    await waitFor(() => {
-      expect(screen.getByText('スライド')).toBeInTheDocument()
-    })
-
-    fireEvent.click(screen.getByText('スライド'))
-
-    await waitFor(() => {
-      expect(screen.getByText('全画面で見る')).toBeInTheDocument()
-    })
-
-    fireEvent.click(screen.getByText('全画面で見る'))
 
     await waitFor(() => {
       expect(screen.getByTestId('material-page')).toBeInTheDocument()
     })
+
+    expect(screen.getByTestId('material-page')).toHaveAttribute('data-course-slug', 'llm-2026s')
+    expect(screen.getByTestId('material-page')).toHaveAttribute('data-material-id', 'mat-1')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('is_quiz_available が true かつ未受験のとき「チェックを受ける」ボタンが表示されクリックで quiz に遷移', async () => {
@@ -539,7 +478,7 @@ describe('LecturePage', () => {
     })
   })
 
-  it('LinkDocument クリックで PreviewDialog を開かず外部 URL へのリンクが存在する', async () => {
+  it('LinkDocument クリックでダイアログを開かず外部 URL へのリンクが存在する', async () => {
     renderLecturePage()
 
     await waitFor(() => {
@@ -553,7 +492,7 @@ describe('LecturePage', () => {
     expect(linkAnchor).toHaveAttribute('rel', 'noopener noreferrer')
   })
 
-  it('LinkDocument クリック後に PreviewDialog が表示されない', async () => {
+  it('LinkDocument クリック後にダイアログが表示されない', async () => {
     renderLecturePage()
 
     await waitFor(() => {
@@ -574,8 +513,6 @@ describe('LecturePage', () => {
       if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials')
         return Promise.resolve(mockResponse(mockMaterialsWithDisabledLink))
       if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
-      if (url === '/v1/materials/{material_id}')
-        return Promise.resolve(mockResponse(mockMaterialDetail))
       return Promise.resolve(mockResponse(null))
     })
 
@@ -604,8 +541,6 @@ describe('LecturePage', () => {
       if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials')
         return Promise.resolve(mockResponse(mockMaterialsWithSkippedLink))
       if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
-      if (url === '/v1/materials/{material_id}')
-        return Promise.resolve(mockResponse(mockMaterialDetail))
       return Promise.resolve(mockResponse(null))
     })
 
@@ -623,122 +558,6 @@ describe('LecturePage', () => {
 
     // 「チャット参照対象外」サブラベルが同時に表示される
     expect(screen.getByText('この資料に対する質問は現在サポートされていません')).toBeInTheDocument()
-  })
-
-  it('FileDocument クリックで PreviewDialog が開く', async () => {
-    renderLecturePage()
-
-    await waitFor(() => {
-      expect(screen.getByText('スライド')).toBeInTheDocument()
-    })
-
-    fireEvent.click(screen.getByText('スライド'))
-
-    await waitFor(() => {
-      expect(screen.getByRole('dialog')).toBeInTheDocument()
-    })
-  })
-
-  describe('Colab 導線', () => {
-    const notebookMaterials = [
-      {
-        id: 'mat-nb',
-        title: '演習ノートブック',
-        document_type: 'file',
-        file_type: 'ipynb',
-        external_url: null,
-        content_url: 'https://example.com/notebook.ipynb',
-        google_drive_file_id: '1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU',
-        indexing_status: 'indexed',
-        revised_at: '2026-03-01T10:00:00+09:00',
-      },
-    ]
-
-    // localStorage 由来の「Colab 開いた」記録を実 store でテスト間リセットする
-    beforeEach(() => {
-      useColabOpenedStore.setState({ openedMaterialIds: {} })
-    })
-
-    const mockNotebook = () => {
-      mockApiGet.mockImplementation((url: string) => {
-        if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
-        if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}')
-          return Promise.resolve(mockResponse(mockLecture))
-        if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials')
-          return Promise.resolve(mockResponse(notebookMaterials))
-        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
-        if (url === '/v1/materials/{material_id}')
-          return Promise.resolve(mockResponse(mockMaterialDetail))
-        return Promise.resolve(mockResponse(null))
-      })
-    }
-
-    it('google_drive_file_id を持つノートブック教材のプレビューで「Colab で開く」が表示される', async () => {
-      mockNotebook()
-
-      renderLecturePage()
-
-      await waitFor(() => {
-        expect(screen.getByText('演習ノートブック')).toBeInTheDocument()
-      })
-
-      fireEvent.click(screen.getByText('演習ノートブック'))
-
-      await waitFor(() => {
-        expect(screen.getByRole('dialog')).toBeInTheDocument()
-      })
-
-      expect(screen.getByTestId('colab-actions')).toHaveAttribute(
-        'href',
-        'https://colab.research.google.com/drive/1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU'
-      )
-    })
-
-    it('google_drive_file_id を持たない教材のプレビューには「Colab で開く」が表示されない', async () => {
-      renderLecturePage()
-
-      await waitFor(() => {
-        expect(screen.getByText('スライド')).toBeInTheDocument()
-      })
-
-      fireEvent.click(screen.getByText('スライド'))
-
-      await waitFor(() => {
-        expect(screen.getByRole('dialog')).toBeInTheDocument()
-      })
-
-      expect(screen.queryByTestId('colab-actions')).not.toBeInTheDocument()
-    })
-
-    it('Colab を開いたことがある教材のプレビューでは colabOpened=true で導線が出る', async () => {
-      useColabOpenedStore.setState({ openedMaterialIds: { 'mat-nb': true } })
-      mockNotebook()
-
-      renderLecturePage()
-      await waitFor(() => expect(screen.getByText('演習ノートブック')).toBeInTheDocument())
-      fireEvent.click(screen.getByText('演習ノートブック'))
-      await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument())
-
-      expect(screen.getByTestId('colab-actions')).toHaveAttribute('data-colab-opened', 'true')
-    })
-
-    it('「Colab で開く」クリックで遷移を記録し colabOpened=true に切り替わる', async () => {
-      mockNotebook()
-
-      renderLecturePage()
-      await waitFor(() => expect(screen.getByText('演習ノートブック')).toBeInTheDocument())
-      fireEvent.click(screen.getByText('演習ノートブック'))
-      await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument())
-
-      const action = screen.getByTestId('colab-actions')
-      expect(action).toHaveAttribute('data-colab-opened', 'false')
-      fireEvent.click(action)
-
-      await waitFor(() =>
-        expect(screen.getByTestId('colab-actions')).toHaveAttribute('data-colab-opened', 'true')
-      )
-      expect(useColabOpenedStore.getState().openedMaterialIds['mat-nb']).toBe(true)
-    })
   })
 
   describe('アナリティクス: chat_message_send', () => {

@@ -212,34 +212,6 @@ describe('trackEvent()', () => {
     })
   })
 
-  describe('material_preview パラメータ', () => {
-    it('プレビューモードでは material_preview イベントを送信する', () => {
-      vi.stubEnv('PROD', true)
-      vi.stubEnv('VITE_GA_MEASUREMENT_ID', 'G-TESTID')
-      const mockGtag = vi.fn()
-      window.gtag = mockGtag
-
-      trackEvent('material_preview', {
-        screen_name: 'lecture_detail',
-        material_id: 'mat-1',
-        material_title: 'スライド',
-        course_slug: 'llm-2026s',
-        document_type: 'file',
-      })
-
-      expect(mockGtag).toHaveBeenCalledOnce()
-      const [, eventName, params] = mockGtag.mock.calls[0] as [
-        string,
-        string,
-        Record<string, unknown>,
-      ]
-      expect(eventName).toBe('material_preview')
-      expect(params.screen_name).toBe('lecture_detail')
-      expect(params.material_id).toBe('mat-1')
-      expect(params.document_type).toBe('file')
-    })
-  })
-
   describe('chat_message_send パラメータ', () => {
     it('新規スレッド送信時は thread_correlation_id のみ送信し thread_id は含まれない', () => {
       vi.stubEnv('PROD', true)

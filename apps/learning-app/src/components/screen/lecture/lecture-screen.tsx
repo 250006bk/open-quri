@@ -21,13 +21,12 @@ import { t } from '@/i18n/messages'
 import { useLocaleStore } from '@/stores/localeStore'
 import { formatScheduleParts } from '@/lib/date'
 import { ContentCard } from '../_shared/content-card'
-import { ContentPreviewDialog } from '../_shared/content-preview-dialog'
-import type { ChatHistoryItem, ContentPreview } from '../_shared/types'
+import type { ChatHistoryItem } from '../_shared/types'
 import { Button } from '@quri/ui/button'
 
 // --- 型定義 ---
 
-export type { ChatHistoryItem, ContentPreview }
+export type { ChatHistoryItem }
 
 export type MaterialItem = {
   id: string
@@ -41,11 +40,6 @@ export type MaterialItem = {
    * FileDocument の場合も null。
    */
   externalUrl: string | null
-  /**
-   * 紐づく Google ドライブのファイル ID（Colab 連携用）。
-   * 値があれば Colab 導線を表示する。BE 側でノートブック教材にのみ設定される。
-   */
-  googleDriveFileId: string | null
   /**
    * インデックス処理が skipped かどうか。true の場合、受講生に
    * 「この資料に対する質問は現在サポートされていません」の補助テキストを表示する。
@@ -90,9 +84,7 @@ export type LectureScreenProps = {
   promptSuggestions?: string[]
   /** このスコープのチャット履歴 */
   chats?: ChatHistoryItem[]
-  /** プレビューダイアログに表示する内容（設定時にダイアログが開く） */
-  previewContent?: ContentPreview | null
-  /** 教材クリック時のコールバック（プレビューを開く） */
+  /** ファイル教材クリック時のコールバック */
   onMaterialClick?: (material: MaterialItem) => void
   /** 外部リンク教材クリック時のコールバック（external_url が設定されている link 教材のみ） */
   onLinkMaterialClick?: (material: MaterialItem) => void
@@ -114,12 +106,6 @@ export type LectureScreenProps = {
   onPromptSuggestionClick?: (text: string) => void
   /** チャット履歴クリック時のコールバック */
   onChatClick?: (chat: ChatHistoryItem) => void
-  /** プレビューダイアログを閉じる */
-  onClosePreview?: () => void
-  /** プレビューからチャットに追加 */
-  onAddToContext?: () => void
-  /** プレビューから全画面で開く / 別タブで開く */
-  onOpen?: () => void
 }
 
 // --- メインコンポーネント ---
@@ -140,7 +126,6 @@ export function LectureScreen({
   attachedContexts = [],
   availableContexts = [],
   chats = [],
-  previewContent,
   onAttachContext,
   onDetachContext,
   onMaterialClick,
@@ -150,9 +135,6 @@ export function LectureScreen({
   onSubmit,
   onPromptSuggestionClick,
   onChatClick,
-  onClosePreview,
-  onAddToContext,
-  onOpen,
 }: LectureScreenProps) {
   const locale = useLocaleStore((s) => s.locale)
   const bestPct =
@@ -256,7 +238,7 @@ export function LectureScreen({
                   />
                 </div>
               ) : (
-                // ファイル教材: プレビューダイアログを開く
+                // ファイル教材: 教材閲覧ページへの遷移を通知する
                 <ContentCard
                   key={material.id}
                   icon={<FileText className="size-4" />}
@@ -387,22 +369,6 @@ export function LectureScreen({
 
       {/* 下部スペーサー */}
       <div className="shrink-0 basis-8" />
-
-      {/* コンテンツプレビューダイアログ */}
-      <ContentPreviewDialog
-        open={previewContent != null}
-        onOpenChange={(open) => {
-          if (!open) onClosePreview?.()
-        }}
-        title={previewContent?.title ?? ''}
-        description={previewContent?.description}
-        preview={previewContent?.preview}
-        openAction={previewContent?.openAction}
-        actions={previewContent?.actions}
-        secondaryAction={previewContent?.secondaryAction}
-        onAddToContext={onAddToContext}
-        onOpen={onOpen}
-      />
     </div>
   )
 }

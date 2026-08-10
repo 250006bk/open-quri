@@ -1,13 +1,23 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom'
 import CoursePage from './CoursePage'
 import { TestApiProvider } from '@/test/api-test-utils'
-import { useColabOpenedStore } from '@/features/course'
 
 const mockApiGet = vi.fn()
 const mockTrackEvent = vi.fn()
+
+function MaterialPageProbe() {
+  const { courseSlug, materialId } = useParams<{
+    courseSlug: string
+    materialId: string
+  }>()
+
+  return (
+    <div data-testid="material-page" data-course-slug={courseSlug} data-material-id={materialId} />
+  )
+}
 
 vi.mock('@/lib/api', () => ({
   api: {
@@ -17,12 +27,6 @@ vi.mock('@/lib/api', () => ({
 
 vi.mock('@/lib/analytics', () => ({
   trackEvent: (...args: unknown[]) => mockTrackEvent(...args),
-}))
-
-vi.mock('@quri/material-viewer', () => ({
-  MaterialPreviewViewer: (props: { url: string; className: string }) => (
-    <div data-testid="material-viewer" data-url={props.url} />
-  ),
 }))
 
 vi.mock('@/features/chat/hooks/useChatStream', () => ({
@@ -113,6 +117,10 @@ function renderCoursePage(courseSlug = 'llm-2026s') {
         <MemoryRouter initialEntries={[`/courses/${courseSlug}`]}>
           <Routes>
             <Route path="/courses/:courseSlug" element={<CoursePage />} />
+            <Route
+              path="/courses/:courseSlug/materials/:materialId"
+              element={<MaterialPageProbe />}
+            />
           </Routes>
         </MemoryRouter>
       </TestApiProvider>
@@ -179,7 +187,7 @@ describe('CoursePage', () => {
     })
   })
 
-  it('LinkDocument クリックで PreviewDialog を開かず外部 URL へのリンクが存在する', async () => {
+  it('LinkDocument クリックでダイアログを開かず外部 URL へのリンクが存在する', async () => {
     mockApiGet.mockImplementation((url: string) => {
       if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
       if (url === '/v1/courses/{course_slug}/materials')
@@ -201,7 +209,7 @@ describe('CoursePage', () => {
     expect(linkAnchor).toHaveAttribute('rel', 'noopener noreferrer')
   })
 
-  it('LinkDocument クリック後に PreviewDialog が表示されない', async () => {
+  it('LinkDocument クリック後にダイアログが表示されない', async () => {
     mockApiGet.mockImplementation((url: string) => {
       if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
       if (url === '/v1/courses/{course_slug}/materials')
@@ -270,7 +278,7 @@ describe('CoursePage', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('FileDocument クリックで PreviewDialog が開く', async () => {
+  it('ファイル教材カードをクリックするとプレビューを経由せず教材画面へ遷移する', async () => {
     mockApiGet.mockImplementation((url: string) => {
       if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
       if (url === '/v1/courses/{course_slug}/materials')
@@ -288,80 +296,12 @@ describe('CoursePage', () => {
     fireEvent.click(screen.getByText('PDF教材'))
 
     await waitFor(() => {
-      expect(screen.getByRole('dialog')).toBeInTheDocument()
-    })
-  })
-
-  describe('Colab 導線', () => {
-    beforeEach(() => {
-      useColabOpenedStore.setState({ openedMaterialIds: {} })
+      expect(screen.getByTestId('material-page')).toBeInTheDocument()
     })
 
-    const notebookMaterials = [
-      {
-        id: 'course-mat-nb',
-        title: '演習ノートブック',
-        document_type: 'file',
-        file_type: 'ipynb',
-        external_url: null,
-        google_drive_file_id: '1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU',
-        indexing_status: 'indexed',
-        revised_at: '2026-03-01T10:00:00+09:00',
-      },
-    ]
-
-    it('google_drive_file_id を持つコースのノートブック教材プレビューに「Colab で開く」が表示される', async () => {
-      mockApiGet.mockImplementation((url: string) => {
-        if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
-        if (url === '/v1/courses/{course_slug}/materials')
-          return Promise.resolve(mockResponse(notebookMaterials))
-        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
-        return Promise.resolve(mockResponse(null))
-      })
-
-      renderCoursePage()
-
-      await waitFor(() => {
-        expect(screen.getByText('演習ノートブック')).toBeInTheDocument()
-      })
-
-      fireEvent.click(screen.getByText('演習ノートブック'))
-
-      await waitFor(() => {
-        expect(screen.getByRole('dialog')).toBeInTheDocument()
-      })
-
-      const colabLink = screen.getByRole('link', { name: 'Colab で開く' })
-      expect(colabLink).toHaveAttribute(
-        'href',
-        'https://colab.research.google.com/drive/1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU'
-      )
-      expect(colabLink).toHaveAttribute('target', '_blank')
-    })
-
-    it('google_drive_file_id を持たないコース教材プレビューには「Colab で開く」が表示されない', async () => {
-      mockApiGet.mockImplementation((url: string) => {
-        if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
-        if (url === '/v1/courses/{course_slug}/materials')
-          return Promise.resolve(mockResponse(mockMaterialsWithLink))
-        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
-        return Promise.resolve(mockResponse(null))
-      })
-
-      renderCoursePage()
-
-      await waitFor(() => {
-        expect(screen.getByText('PDF教材')).toBeInTheDocument()
-      })
-
-      fireEvent.click(screen.getByText('PDF教材'))
-
-      await waitFor(() => {
-        expect(screen.getByRole('dialog')).toBeInTheDocument()
-      })
-
-      expect(screen.queryByRole('link', { name: 'Colab で開く' })).not.toBeInTheDocument()
-    })
+    expect(screen.getByTestId('material-page')).toHaveAttribute('data-course-slug', 'llm-2026s')
+    expect(screen.getByTestId('material-page')).toHaveAttribute('data-material-id', 'mat-pdf')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   describe('アナリティクス: chat_message_send', () => {

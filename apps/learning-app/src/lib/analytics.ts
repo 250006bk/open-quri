@@ -152,15 +152,6 @@ interface MaterialViewParams {
   document_type: DocumentType
 }
 
-interface MaterialPreviewParams {
-  screen_name: ScreenName
-  material_id: string
-  material_title: string
-  course_slug: string
-  lecture_slug?: string
-  document_type: DocumentType
-}
-
 interface MaterialLinkOpenParams {
   screen_name: ScreenName
   material_id: string
@@ -225,7 +216,6 @@ interface QuizSubmitParams {
 /** 送信可能なイベント名とパラメータの対応 */
 type EventMap = {
   material_view: MaterialViewParams
-  material_preview: MaterialPreviewParams
   material_link_open: MaterialLinkOpenParams
   chat_message_send: ChatMessageSendParams
   quiz_start: QuizStartParams

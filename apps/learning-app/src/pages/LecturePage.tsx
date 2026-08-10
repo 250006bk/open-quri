@@ -3,11 +3,9 @@ import { useSuspenseQueries } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { useViewTransitionNavigate as useNavigate } from '@/lib/useViewTransitionNavigate'
 import { ErrorBoundary } from 'react-error-boundary'
-import { Loader2 } from 'lucide-react'
 import {
   LectureScreen,
   type MaterialItem,
-  type ContentPreview,
   type QuizSummary,
 } from '@/components/screen/lecture/lecture-screen'
 import ErrorFallback from '@/components/ErrorFallback'
@@ -15,12 +13,6 @@ import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { useApi } from '@/lib/api-context'
 import { useChatStream } from '@/features/chat'
 import type { ContextReference } from '@/features/context'
-import {
-  buildColabUrl,
-  ColabActions,
-  MaterialPreview,
-  useColabOpenedStore,
-} from '@/features/course'
 import { useRecommendedQuestions } from '@/features/recommendations'
 import { fileTypeLabel } from '@/lib/file-type-label'
 import { t } from '@/i18n/messages'
@@ -33,9 +25,7 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
   const $api = useApi()
   const { sendMessage } = useChatStream()
   const locale = useLocaleStore((s) => s.locale)
-  const [previewContent, setPreviewContent] = useState<ContentPreview | null>(null)
   const [attachedContexts, setAttachedContexts] = useState<PromptInputContextItem[]>([])
-  const [previewMaterial, setPreviewMaterial] = useState<MaterialItem | null>(null)
 
   const { questions: recommendedQuestions } = useRecommendedQuestions({ courseSlug, lectureSlug })
 
@@ -87,7 +77,6 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
         documentType: m.document_type as 'file' | 'link',
         description: fileTypeLabel(m.document_type, m.file_type),
         externalUrl: m.external_url ?? null,
-        googleDriveFileId: m.google_drive_file_id ?? null,
         isIndexingSkipped: m.indexing_status === 'skipped',
       })),
     [materialsData]
@@ -203,64 +192,8 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
     })
   }
 
-  // LinkDocument は LectureScreen 内で anchor として描画されるため、
-  // ここに到達する material は documentType='file' のみ
   const handleMaterialClick = (material: MaterialItem) => {
-    setPreviewMaterial(material)
-    setPreviewContent({
-      title: material.title,
-      description: material.description,
-      openAction: 'fullscreen',
-    })
-  }
-
-  const previewNode =
-    previewMaterial?.documentType === 'file' ? (
-      <Suspense
-        fallback={
-          <div className="flex h-64 items-center justify-center">
-            <Loader2 className="size-6 animate-spin text-muted-foreground" />
-          </div>
-        }
-      >
-        <MaterialPreview materialId={previewMaterial.id} screenName="lecture_detail" />
-      </Suspense>
-    ) : undefined
-
-  // Colab 連携済みノートブック教材は「全画面で見る」の左に Colab 導線を足す。
-  // google_drive_file_id は BE 側でノートブックにのみ設定されるため、存在判定だけで足りる。
-  const openedMaterialIds = useColabOpenedStore((s) => s.openedMaterialIds)
-  const markColabOpened = useColabOpenedStore((s) => s.markColabOpened)
-  const colabSecondaryAction =
-    previewMaterial?.googleDriveFileId != null ? (
-      <ColabActions
-        colabUrl={buildColabUrl(previewMaterial.googleDriveFileId)}
-        colabOpened={openedMaterialIds[previewMaterial.id] === true}
-        onOpenColab={() => markColabOpened(previewMaterial.id)}
-      />
-    ) : undefined
-
-  const currentPreviewContent =
-    previewContent != null
-      ? {
-          ...previewContent,
-          ...(previewNode != null ? { preview: previewNode } : {}),
-          ...(colabSecondaryAction != null ? { secondaryAction: colabSecondaryAction } : {}),
-        }
-      : null
-
-  const handleAddToContext = () => {
-    if (previewMaterial) {
-      const already = attachedContexts.some((c) => c.id === previewMaterial.id)
-      if (!already) {
-        setAttachedContexts((prev) => [
-          ...prev,
-          { id: previewMaterial.id, title: previewMaterial.title },
-        ])
-      }
-    }
-    setPreviewContent(null)
-    setPreviewMaterial(null)
+    navigate(`/courses/${courseSlug}/materials/${material.id}`)
   }
 
   return (
@@ -277,7 +210,6 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
       availableContexts={availableContexts}
       onAttachContext={(item) => setAttachedContexts((prev) => [...prev, item])}
       onDetachContext={(id) => setAttachedContexts((prev) => prev.filter((c) => c.id !== id))}
-      previewContent={currentPreviewContent}
       onSubmit={handleSubmit}
       onPromptSuggestionClick={handleSubmit}
       onChatClick={(chat) => navigate(`/chat/${chat.id}`)}
@@ -287,16 +219,6 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
       }
       onMaterialClick={handleMaterialClick}
       onLinkMaterialClick={handleLinkMaterialClick}
-      onClosePreview={() => {
-        setPreviewContent(null)
-        setPreviewMaterial(null)
-      }}
-      onAddToContext={handleAddToContext}
-      onOpen={() => {
-        if (previewMaterial) {
-          navigate(`/courses/${courseSlug}/materials/${previewMaterial.id}`)
-        }
-      }}
     />
   )
 }
