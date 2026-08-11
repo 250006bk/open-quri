@@ -338,7 +338,7 @@ export interface paths {
         /**
          * 指定した sequence の枝を表示中のバージョンにする
          * @description path で指定した sequence が属する枝を、スレッドの表示中バージョンに切り替える。
-         *     切替先 sequence の ID は Sequence.sibling_ids から得る。冪等。
+         *     切替先 sequence の ID は ChatMessage.sibling_ids から得る。冪等。
          *     切替は永続化され、リロード後も同じ枝・同じページ位置が復元される。
          */
         put: operations["setActiveSequence"];
@@ -2105,6 +2105,7 @@ export interface operations {
              * @description リクエストエラー:
              *     - 既存スレッド（thread_id指定）にscopeを同時指定した場合
              *     - scopeに指定された講義が存在しない、または不正な形式の場合
+             *     - 新規スレッド作成時（thread_id が null）に parent `{type: sequence}` を指定した場合
              */
             400: {
                 headers: {
@@ -2136,6 +2137,8 @@ export interface operations {
              * @description リソースが存在しない、またはアクセス権がない:
              *     - 指定された thread_id が存在しない、または所有者でない
              *     - 新規スレッドで所属していない、または不正な形式の course_slug を scope に指定した (course[member] フィルタによる隠蔽)
+             *     - parent `{type: sequence}` の sequence_id が存在しない、または thread_id のスレッドに属さない（存在隠蔽のため区別しない）
+             *     - レガシースレッド（既存 sequence があり current_leaf が null）に parent `{type: root}` を指定した場合
              */
             404: {
                 headers: {
@@ -2265,7 +2268,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description スレッドが存在しない、もしくは sequence がそのスレッドに属さない */
+            /** @description スレッドが存在しない、もしくは sequence がそのスレッドのツリーに属さない（バージョン管理外のレガシースレッドを含む・存在隠蔽） */
             404: {
                 headers: {
                     [name: string]: unknown;
