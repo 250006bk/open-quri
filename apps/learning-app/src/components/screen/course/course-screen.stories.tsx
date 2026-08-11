@@ -1,21 +1,19 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect, fn, userEvent } from 'storybook/test'
 import { CourseScreen } from './course-screen'
-import type {
-  ChatHistoryItem,
-  CourseMaterialItem,
-  CourseLectureItem,
-  ContentPreview,
-} from './course-screen'
+import type { ChatHistoryItem, CourseMaterialItem, CourseLectureItem } from './course-screen'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { mockSidebarProps } from '../_shared/mock-sidebar-data'
-import { FileText } from 'lucide-react'
 
 const meta = {
   title: 'Screen/CourseScreen',
   component: CourseScreen,
   tags: ['autodocs'],
   parameters: { layout: 'fullscreen' },
+  // ファイル教材カードは onMaterialClick の有無で button / div が切り替わるため、
+  // 本番同様のクリック可能な見た目・セマンティクスを再現する
+  args: { onMaterialClick: fn() },
   decorators: [
     (Story) => {
       const [sidebarOpen, setSidebarOpen] = useState(true)
@@ -72,7 +70,6 @@ const mockMaterials: CourseMaterialItem[] = [
     documentType: 'file',
     description: 'PDF · 3ページ',
     externalUrl: null,
-    googleDriveFileId: null,
     isIndexingSkipped: false,
   },
   {
@@ -81,7 +78,6 @@ const mockMaterials: CourseMaterialItem[] = [
     documentType: 'link',
     description: '外部リンク',
     externalUrl: 'https://example.com/references',
-    googleDriveFileId: null,
     isIndexingSkipped: false,
   },
   {
@@ -90,7 +86,6 @@ const mockMaterials: CourseMaterialItem[] = [
     documentType: 'file',
     description: 'PDF · 8ページ',
     externalUrl: null,
-    googleDriveFileId: null,
     isIndexingSkipped: false,
   },
 ]
@@ -103,38 +98,9 @@ const mockMaterialsWithSkipped: CourseMaterialItem[] = [
     documentType: 'link',
     description: '外部リンク',
     externalUrl: 'https://www.youtube.com/watch?v=example',
-    googleDriveFileId: null,
     isIndexingSkipped: true,
   },
 ]
-
-function mockPreview(mat: CourseMaterialItem): ContentPreview {
-  return {
-    title: mat.title,
-    description: mat.documentType === 'link' ? '外部リンク' : 'PDF · 3ページ',
-    openAction: mat.documentType === 'link' ? 'external' : 'fullscreen',
-    preview: (
-      <div className="flex h-48 items-center justify-center text-muted-foreground">
-        <FileText className="mr-2 size-5" />
-        {mat.title} プレビュー
-      </div>
-    ),
-  }
-}
-
-function InteractiveCourseScreen(props: React.ComponentProps<typeof CourseScreen>) {
-  const [preview, setPreview] = useState<ContentPreview | null>(null)
-  return (
-    <CourseScreen
-      {...props}
-      previewContent={preview}
-      onMaterialClick={(mat) => setPreview(mockPreview(mat))}
-      onClosePreview={() => setPreview(null)}
-      onAddToContext={() => setPreview(null)}
-      onOpen={() => setPreview(null)}
-    />
-  )
-}
 
 const mockPromptSuggestions = [
   'このコースの概要を教えて',
@@ -144,16 +110,21 @@ const mockPromptSuggestions = [
 
 /** 標準表示（講義スケジュール + 資料 + チャット履歴） */
 export const Default: Story = {
-  render: () => (
-    <InteractiveCourseScreen
-      title="LLM講座 2026 Spring"
-      lectures={mockLectures}
-      nextLectureSlug="lecture-03"
-      chats={mockChats}
-      materials={mockMaterials}
-      promptSuggestions={mockPromptSuggestions}
-    />
-  ),
+  args: {
+    title: 'LLM講座 2026 Spring',
+    lectures: mockLectures,
+    nextLectureSlug: 'lecture-03',
+    chats: mockChats,
+    materials: mockMaterials,
+    promptSuggestions: mockPromptSuggestions,
+  },
+  play: async ({ args, canvas }) => {
+    // ファイル教材カードが button として描画され、クリックで教材ごと親へ通知される
+    await userEvent.click(canvas.getByRole('button', { name: /コースシラバス/ }))
+    await expect(args.onMaterialClick).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'cmat-1', documentType: 'file' })
+    )
+  },
 }
 
 /** 講義スケジュールのみ（資料・チャットなし） */
@@ -181,14 +152,12 @@ export const Empty: Story = {
  * @summary skipped 教材を含むコース
  */
 export const WithSkippedMaterial: Story = {
-  render: () => (
-    <InteractiveCourseScreen
-      title="LLM講座 2026 Spring"
-      lectures={mockLectures}
-      nextLectureSlug="lecture-03"
-      chats={mockChats}
-      materials={mockMaterialsWithSkipped}
-      promptSuggestions={mockPromptSuggestions}
-    />
-  ),
+  args: {
+    title: 'LLM講座 2026 Spring',
+    lectures: mockLectures,
+    nextLectureSlug: 'lecture-03',
+    chats: mockChats,
+    materials: mockMaterialsWithSkipped,
+    promptSuggestions: mockPromptSuggestions,
+  },
 }

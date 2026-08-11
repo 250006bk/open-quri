@@ -1,9 +1,17 @@
+import { useEffect } from 'react'
 import { useAuth0 } from '@auth0/auth0-react'
 import { BookOpen, LogIn } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { sendInitialPageView } from '@/lib/analytics'
 
 export default function LoginPage() {
   const { loginWithRedirect } = useAuth0()
+
+  useEffect(() => {
+    // 未認証訪問者は AuthApiProvider を経由しないため、ここで初回 page_view を送る
+    // (user_id は付かない。ログイン完了後の初回 page_view は AuthApiProvider が送る)
+    sendInitialPageView()
+  }, [])
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center bg-background px-4">

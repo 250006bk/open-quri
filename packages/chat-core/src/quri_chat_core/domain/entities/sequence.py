@@ -31,3 +31,24 @@ class Sequence:
     trace: Trace | None = None  # 基本1:1だがオプショナル
     share_visibility: ShareVisibility = ShareVisibility.PRIVATE
     created_by: UUID | None = None  # 作成者のユーザーID
+
+    # ── メッセージ編集バージョン分岐（ツリー構造）の永続 state ──
+    # 親 sequence（直前のやりとり）。同じ親を持つ sequence 同士が「編集で生まれた
+    # 兄弟バージョン」の関係になる。第一階層（親が仮想 root ノード）では None
+    # （tree は仮想 root を頂点とする単一の木。value_objects/parent_ref.py 参照）。
+    # read 経路（get_thread_by_external_id）で各 sequence に付与し、契約 ChatMessage の
+    # parent_sequence_id へ写す。なお「最後に開いた子（active_child_sequence_id）」は
+    # ページ位置保持のための永続ポインタだが、read view にも API 契約にも露出しないため
+    # エンティティには持たせず、永続層（sequences カラム）と set_active_sequence のみで扱う。
+    parent_sequence_id: SequenceId | None = None
+
+    # ── read 時にのみ算出される派生 view メタデータ（永続フィールドではない）──
+    # `get_thread_by_external_id` がアクティブパスを返すときだけ populate する。
+    # 生成直後（add_sequence の戻り値）やバージョン管理が未設定のスレッドでは None。
+    # 兄弟内での 0 始まりの位置（created_at, id の昇順で安定）。
+    sibling_index: int | None = None
+    # 同じ親を持つ兄弟バージョンの総数（1 なら未編集）。
+    sibling_count: int | None = None
+    # 同じ親を持つ兄弟 sequence の id 一覧（経路外の兄弟も含む・created_at, id 昇順）。
+    # 要素数は sibling_count に一致し、sibling_ids[sibling_index] は自分自身に一致する。
+    sibling_ids: tuple[SequenceId, ...] | None = None

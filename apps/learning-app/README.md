@@ -90,7 +90,6 @@ trackEvent('material_view', {
 | イベント名 | 用途 |
 |---|---|
 | `material_view` | 教材詳細画面 (`MaterialPage`) で教材を内部ビューアで閲覧した時 |
-| `material_preview` | コース/講義詳細でプレビューモーダルから教材を閲覧した時 |
 | `material_link_open` | 外部リンク教材をクリックして開こうとした時 |
 | `chat_message_send` | AI チャットでメッセージを送信した時 |
 | `quiz_start` | 理解度チェックを開始した時 |

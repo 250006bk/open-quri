@@ -68,7 +68,12 @@ beforeAll(() => {
 // --- react-pdf mock ---
 
 type MockDocumentProps = {
-  onLoadSuccess?: (result: { numPages: number }) => void
+  onLoadSuccess?: (pdf: {
+    numPages: number
+    getPage: (pageNumber: number) => Promise<{
+      getViewport: (opts: { scale: number }) => { width: number; height: number }
+    }>
+  }) => void
   onLoadError?: (error: Error) => void
   children?: React.ReactNode
   [key: string]: unknown
@@ -78,6 +83,7 @@ type MockPageProps = {
   pageNumber?: number
   onLoadSuccess?: (page: {
     getViewport: (opts: { scale: number }) => { width: number; height: number }
+    cleanup: () => boolean
   }) => void
   [key: string]: unknown
 }
@@ -89,8 +95,19 @@ const mockPdfConfig = {
   numPages: 5,
   loadError: null as Error | null,
   pageLoadSuccessSpy: vi.fn(),
-  // Page に渡された props を記録する（renderAnnotationLayer の検証に使う）
-  pageProps: [] as Array<{ renderAnnotationLayer?: boolean; renderTextLayer?: boolean }>,
+  // load 副作用（onLoadSuccess/onLoadError の発火 or trigger 登録）を処理し終えたページ番号。
+  // size が総ページ数に達したら全ページの load 処理が終わった合図。ラッパ DOM 出現より後に走る
+  // 副作用をテスト側が確実に待つための同期点で、beforeEach で空に戻す。回数ではなく集合なので、
+  // StrictMode の二重実行でも値が動かない。
+  pageEffectDonePages: new Set<number>(),
+  // Page に渡された props を記録する（仮想化ウィンドウ / AnnotationLayer の検証に使う）
+  pageProps: [] as Array<{
+    pageNumber?: number
+    renderMode?: string
+    renderAnnotationLayer?: boolean
+    renderTextLayer?: boolean
+    className?: string
+  }>,
   lastOptions: undefined as Record<string, unknown> | undefined,
   // true にすると Document の onLoadSuccess/onLoadError を即時に呼ばず、
   // triggerLoad の手動呼び出しまで保留する（ロード完了前の挙動を検証するため）。
@@ -98,14 +115,34 @@ const mockPdfConfig = {
   // 「PDF 差し替えによる document 再ロード」（onLoadSuccess の再発火）を再現できる
   deferLoad: false,
   triggerLoad: null as (() => void) | null,
-  // 指定ページ番号の Page onLoadSuccess を保留し、pageLoadTriggers 経由で手動発火する
-  // （「上のページの寸法が未確定の間は復元しない」を検証するため）
-  deferPageLoadFor: [] as number[],
-  pageLoadTriggers: new Map<number, () => void>(),
-  // 指定ページ番号の Page を onLoadSuccess の代わりに onLoadError で失敗させる
-  pageLoadErrorFor: [] as number[],
+  // ページ番号ごとの scale=1 寸法。未指定ページは 800x1200（プレースホルダ高の検証用）
+  pageDimsFor: new Map<number, { width: number; height: number }>(),
+  // Page が保持する PDFPageProxy.cleanup の呼び出しをページ番号ごとに記録する
+  pageCleanupSpies: new Map<number, ReturnType<typeof vi.fn>>(),
+  // 指定ページ番号の document.getPage() を reject させる（寸法フォールバックの検証用）
+  getPageErrorFor: [] as number[],
   // ResizeObserver が配信するコンテナサイズ。null にすると配信せず pageWidth を未確定のままにする
   resizeContentRect: { width: 800, height: 1200 } as { width: number; height: number } | null,
+}
+
+// react-pdf Document の onLoadSuccess が渡す PDFDocumentProxy の構造的サブセットを作る。
+// getPage → getViewport が per-page 寸法の取得経路（PdfViewer の仮想化が高さ確定に使う）
+function makeDocumentProxy() {
+  return {
+    numPages: mockPdfConfig.numPages,
+    getPage: (pageNumber: number) => {
+      if (mockPdfConfig.getPageErrorFor.includes(pageNumber)) {
+        return Promise.reject(new Error('getPage failed'))
+      }
+      const dims = mockPdfConfig.pageDimsFor.get(pageNumber) ?? { width: 800, height: 1200 }
+      return Promise.resolve({
+        getViewport: ({ scale }: { scale: number }) => ({
+          width: dims.width * scale,
+          height: dims.height * scale,
+        }),
+      })
+    },
+  }
 }
 
 vi.mock('react-pdf', () => ({
@@ -116,7 +153,7 @@ vi.mock('react-pdf', () => ({
         if (mockPdfConfig.loadError) {
           onLoadError?.(mockPdfConfig.loadError)
         } else {
-          onLoadSuccess?.({ numPages: mockPdfConfig.numPages })
+          onLoadSuccess?.(makeDocumentProxy())
         }
       }
       mockPdfConfig.triggerLoad = fire
@@ -130,38 +167,53 @@ vi.mock('react-pdf', () => ({
       </div>
     )
   },
-  Page: ({ pageNumber, onLoadSuccess, onLoadError, ...props }: MockPageProps) => {
+  Page: ({ pageNumber, onLoadSuccess, ...props }: MockPageProps) => {
+    const cleanupSpyRef = React.useRef(vi.fn(() => true))
+    if (typeof pageNumber === 'number') {
+      mockPdfConfig.pageCleanupSpies.set(pageNumber, cleanupSpyRef.current)
+    }
     React.useEffect(() => {
-      const fire = () => {
-        if (typeof pageNumber === 'number' && mockPdfConfig.pageLoadErrorFor.includes(pageNumber)) {
-          ;(onLoadError as ((error: Error) => void) | undefined)?.(new Error('page load failed'))
-          return
-        }
-        if (onLoadSuccess) {
-          mockPdfConfig.pageLoadSuccessSpy()
-          onLoadSuccess({
-            getViewport: ({ scale }: { scale: number }) => ({
-              width: 800 * scale,
-              height: 1200 * scale,
-            }),
-          })
-        }
+      if (onLoadSuccess) {
+        mockPdfConfig.pageLoadSuccessSpy()
+        onLoadSuccess({
+          getViewport: ({ scale }: { scale: number }) => ({
+            width: 800 * scale,
+            height: 1200 * scale,
+          }),
+          cleanup: cleanupSpyRef.current,
+        })
       }
-      if (typeof pageNumber === 'number' && mockPdfConfig.deferPageLoadFor.includes(pageNumber)) {
-        mockPdfConfig.pageLoadTriggers.set(pageNumber, fire)
-      } else {
-        fire()
+      // このページの load 副作用（onLoadSuccess/onLoadError の発火 or trigger 登録）を処理し終えた記録。
+      // Page の副作用は passive effect なので data-page-number ラッパの DOM 出現より後の tick で走る。
+      // 各テストは「ラッパ数」ではなくこの集合が総ページ数に達するのを待つことで、spy・trigger 登録・
+      // ガード解除・復元スクロールが確定してから検証でき、実行順序に依存しなくなる（実測・CI で flaky を確認）。
+      if (typeof pageNumber === 'number') {
+        mockPdfConfig.pageEffectDonePages.add(pageNumber)
       }
     }, []) // eslint-disable-line react-hooks/exhaustive-deps
-    // Page に渡された props を記録（renderAnnotationLayer の検証に使う）
+    // Page に渡された props を記録（仮想化ウィンドウ / AnnotationLayer の検証に使う）
     mockPdfConfig.pageProps.push({
+      pageNumber,
+      renderMode: props.renderMode as string | undefined,
       renderAnnotationLayer: props.renderAnnotationLayer as boolean | undefined,
       renderTextLayer: props.renderTextLayer as boolean | undefined,
+      className: props.className as string | undefined,
     })
     return <div data-testid="pdf-page" data-page={pageNumber} />
   },
   pdfjs: { GlobalWorkerOptions: { workerSrc: '' } },
 }))
+
+// 再レンダーのたびに pageProps へ追記されるため、検証は「ページ番号ごとの最新の記録」で行う
+function latestPagePropsByNumber() {
+  const latest = new Map<number, (typeof mockPdfConfig.pageProps)[number]>()
+  for (const props of mockPdfConfig.pageProps) {
+    if (typeof props.pageNumber === 'number') {
+      latest.set(props.pageNumber, props)
+    }
+  }
+  return latest
+}
 
 // --- Wrapper ---
 
@@ -185,6 +237,17 @@ const defaultProps = {
   onPageChange: vi.fn(),
 }
 
+// 全ページの描画と load 副作用の完了を待つ共通ゲート。
+// ラッパの DOM commit（querySelectorAll）だけでは、その後の tick で走る Page の passive effect
+// （spy・trigger 登録・ガード解除・復元スクロール）が未確定のまま検証に進む race が残るため、
+// pageEffectDonePages の充足も同時に待つ。
+async function waitForPagesReady(expected: number) {
+  await waitFor(() => {
+    expect(document.querySelectorAll('[data-page-number]').length).toBe(expected)
+    expect(mockPdfConfig.pageEffectDonePages.size).toBe(expected)
+  })
+}
+
 // ================================================================
 // PdfViewer テスト
 // ================================================================
@@ -198,13 +261,14 @@ describe('PdfViewer', () => {
     mockPdfConfig.numPages = 5
     mockPdfConfig.loadError = null
     mockPdfConfig.pageLoadSuccessSpy.mockClear()
+    mockPdfConfig.pageEffectDonePages = new Set()
     mockPdfConfig.pageProps = []
     mockPdfConfig.lastOptions = undefined
     mockPdfConfig.deferLoad = false
     mockPdfConfig.triggerLoad = null
-    mockPdfConfig.deferPageLoadFor = []
-    mockPdfConfig.pageLoadTriggers = new Map()
-    mockPdfConfig.pageLoadErrorFor = []
+    mockPdfConfig.pageDimsFor = new Map()
+    mockPdfConfig.pageCleanupSpies = new Map()
+    mockPdfConfig.getPageErrorFor = []
     mockPdfConfig.resizeContentRect = { width: 800, height: 1200 }
     scrollIntoViewCalls = []
     // 毎テスト IntersectionObserver をリセット（beforeAll の assign が
@@ -524,6 +588,7 @@ describe('PdfViewer', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('pdf-page')).toBeInTheDocument()
+      expect(mockPdfConfig.pageEffectDonePages.size).toBe(1)
     })
 
     // Page の onLoadSuccess が呼ばれ、アスペクト比が取得されている
@@ -532,18 +597,21 @@ describe('PdfViewer', () => {
 
   // --- AnnotationLayer（PDF内のリンクアノテーションをクリック可能にするレイヤー） ---
 
-  it('フルモードでは AnnotationLayer が有効（renderAnnotationLayer が false でない）', async () => {
+  it('フルモードでは表示ウィンドウ内のページで AnnotationLayer が有効になる', async () => {
     render(<PdfViewer {...defaultProps} mode="full" totalPages={5} />, { wrapper: Wrapper })
 
     await waitFor(() => {
       expect(screen.getAllByTestId('pdf-page')).toHaveLength(5)
     })
 
-    // Page の mock が記録した renderAnnotationLayer の値を検証する。
-    // 全ページで renderAnnotationLayer が true（false でない）ことを確認。
-    expect(mockPdfConfig.pageProps.length).toBeGreaterThanOrEqual(5)
-    for (const props of mockPdfConfig.pageProps) {
-      expect(props.renderAnnotationLayer).toBe(true)
+    // 初期アンカーはページ 1 ＝ ウィンドウ（±2）は 1〜3。範囲外（4〜5）は
+    // リンクも見えないため AnnotationLayer を持たない（issue #1227）
+    const latest = latestPagePropsByNumber()
+    for (const page of [1, 2, 3]) {
+      expect(latest.get(page)?.renderAnnotationLayer).toBe(true)
+    }
+    for (const page of [4, 5]) {
+      expect(latest.get(page)?.renderAnnotationLayer).toBe(false)
     }
   })
 
@@ -559,6 +627,199 @@ describe('PdfViewer', () => {
     for (const props of mockPdfConfig.pageProps) {
       expect(props.renderAnnotationLayer).toBe(false)
     }
+  })
+
+  // --- ページ仮想化（issue #1227: 表示ウィンドウのみ canvas 描画しメモリを定数化する） ---
+
+  describe('フルモードのページ仮想化', () => {
+    const ioEntry = (target: Element, ratio: number) =>
+      ({
+        target,
+        isIntersecting: ratio > 0,
+        intersectionRatio: ratio,
+        boundingClientRect: {} as DOMRectReadOnly,
+        intersectionRect: {} as DOMRectReadOnly,
+        rootBounds: null,
+        time: 0,
+      }) as IntersectionObserverEntry
+
+    it('IO 初回配信前は初期アンカー±2だけ canvas 描画し、範囲外は renderMode="none" にする', async () => {
+      render(<PdfViewer {...defaultProps} mode="full" totalPages={5} />, { wrapper: Wrapper })
+
+      await waitFor(() => {
+        expect(document.querySelectorAll('[data-page-number]').length).toBe(5)
+      })
+
+      const latest = latestPagePropsByNumber()
+      // 初期アンカー＝ページ 1。ウィンドウは 1〜3
+      for (const page of [1, 2, 3]) {
+        expect(latest.get(page)?.renderMode).toBeUndefined()
+      }
+      // 範囲外は canvas を持たない（renderMode="none"）
+      for (const page of [4, 5]) {
+        expect(latest.get(page)?.renderMode).toBe('none')
+      }
+    })
+
+    it('IO が複数ページを同時に可視と報告した場合は全可視ページと前後を canvas 描画する', async () => {
+      mockPdfConfig.numPages = 8
+      render(<PdfViewer {...defaultProps} mode="full" totalPages={8} />, {
+        wrapper: Wrapper,
+      })
+
+      await waitFor(() => {
+        expect(document.querySelectorAll('[data-page-number]').length).toBe(8)
+      })
+
+      // 低倍率などで複数ページが同時に交差しても、先頭ページ±2だけに縮退せず、
+      // IntersectionObserver が可視と報告したページ1〜5をすべて描画する。
+      const visiblePages = [1, 2, 3, 4, 5].map(
+        (page) => document.querySelector(`[data-page-number="${page}"]`)!
+      )
+      act(() => {
+        ioCallback!(
+          visiblePages.map((page) => ioEntry(page, 1)),
+          {} as IntersectionObserver
+        )
+      })
+
+      await waitFor(() => {
+        const latest = latestPagePropsByNumber()
+        // 可視ページ1〜5に加え、後方overscanの6〜7も先読みする
+        for (const page of [1, 2, 3, 4, 5, 6, 7]) {
+          expect(latest.get(page)?.renderMode).toBeUndefined()
+        }
+        expect(latest.get(8)?.renderMode).toBe('none')
+      })
+    })
+
+    it('範囲外のページも textLayer を維持する（ブラウザ内検索が資料全体に効くため）', async () => {
+      render(<PdfViewer {...defaultProps} mode="full" totalPages={5} />, { wrapper: Wrapper })
+
+      await waitFor(() => {
+        expect(document.querySelectorAll('[data-page-number]').length).toBe(5)
+      })
+
+      const latest = latestPagePropsByNumber()
+      for (const page of [1, 2, 3, 4, 5]) {
+        expect(latest.get(page)?.renderTextLayer).toBe(true)
+      }
+    })
+
+    it('全ページの Page ルートへラッパ実寸に追随する寸法クラスを渡す（canvas なしでも textLayer の土台を保つ）', async () => {
+      // react-pdf の Page ルート div は明示寸法を持たず実高さを canvas が作るため、
+      // renderMode="none" のページでは高さ 0 に潰れる（issue #1227 の実測）。
+      // ラッパ実寸へ追随させるクラスを Page に渡し、textLayer の座標系の土台を保証する。
+      // jsdom はレイアウトを計算しないため、ここでは寸法クラスが黙って外されないことだけを固定する
+      // （実レイアウトは実ブラウザで検証済み）。
+      render(<PdfViewer {...defaultProps} mode="full" totalPages={5} />, { wrapper: Wrapper })
+
+      await waitFor(() => {
+        expect(document.querySelectorAll('[data-page-number]').length).toBe(5)
+      })
+
+      const latest = latestPagePropsByNumber()
+      for (const page of [1, 2, 3, 4, 5]) {
+        expect(latest.get(page)?.className).toContain('h-full')
+        expect(latest.get(page)?.className).toContain('w-full')
+      }
+    })
+
+    it('全ラッパに事前確定した高さを与える（範囲外ページの領域とスクロールバー長の維持）', async () => {
+      // ページ 2 だけ横長（800x400）＝ページごとに寸法が異なる資料を模擬。
+      // 単一の pageAspect でなく各ページの getViewport から高さを出すことを固定する
+      mockPdfConfig.pageDimsFor = new Map([[2, { width: 800, height: 400 }]])
+      render(<PdfViewer {...defaultProps} mode="full" totalPages={5} />, { wrapper: Wrapper })
+
+      await waitFor(() => {
+        expect(document.querySelectorAll('[data-page-number]').length).toBe(5)
+      })
+
+      // pageWidth=800（コンテナ幅 800 × zoom 1.0）に対し height = width * (h/w)
+      const wrapper2 = document.querySelector('[data-page-number="2"]') as HTMLElement
+      expect(wrapper2.style.height).toBe('400px')
+      const wrapper3 = document.querySelector('[data-page-number="3"]') as HTMLElement
+      expect(wrapper3.style.height).toBe('1200px')
+    })
+
+    it('IO の観測で現在ページが動くと canvas ウィンドウが追随する', async () => {
+      render(<PdfViewer {...defaultProps} mode="full" totalPages={5} />, { wrapper: Wrapper })
+
+      await waitFor(() => {
+        expect(document.querySelectorAll('[data-page-number]').length).toBe(5)
+      })
+
+      // ページ 5 が最も見えている観測を配信 → アンカーが 5 に移動
+      const page5 = document.querySelector('[data-page-number="5"]')!
+      act(() => {
+        ioCallback!([ioEntry(page5, 0.9)], {} as IntersectionObserver)
+      })
+
+      await waitFor(() => {
+        const latest = latestPagePropsByNumber()
+        // 新ウィンドウは 3〜5。ページ 1〜2 は canvas を落とす
+        for (const page of [3, 4, 5]) {
+          expect(latest.get(page)?.renderMode).toBeUndefined()
+        }
+        for (const page of [1, 2]) {
+          expect(latest.get(page)?.renderMode).toBe('none')
+        }
+      })
+    })
+
+    it('canvas ウィンドウから外れたページの PDF.js 描画資源を解放する', async () => {
+      render(<PdfViewer {...defaultProps} mode="full" totalPages={5} />, { wrapper: Wrapper })
+
+      await waitFor(() => {
+        expect(mockPdfConfig.pageCleanupSpies.size).toBe(5)
+      })
+
+      const page5 = document.querySelector('[data-page-number="5"]')!
+      act(() => {
+        ioCallback!([ioEntry(page5, 0.9)], {} as IntersectionObserver)
+      })
+
+      await waitFor(() => {
+        expect(latestPagePropsByNumber().get(1)?.renderMode).toBe('none')
+      })
+      // 新ウィンドウ3〜5から外れたページ1〜2だけを解放し、表示中のページ3は維持する
+      expect(mockPdfConfig.pageCleanupSpies.get(1)).toHaveBeenCalledTimes(1)
+      expect(mockPdfConfig.pageCleanupSpies.get(2)).toHaveBeenCalledTimes(1)
+      expect(mockPdfConfig.pageCleanupSpies.get(3)).not.toHaveBeenCalled()
+    })
+
+    it('zoom を変えるとラッパ高さが追随する', async () => {
+      const { rerender } = render(
+        <PdfViewer {...defaultProps} mode="full" totalPages={5} zoom={1.0} />,
+        { wrapper: Wrapper }
+      )
+
+      await waitFor(() => {
+        expect(document.querySelectorAll('[data-page-number]').length).toBe(5)
+      })
+      const wrapper1 = document.querySelector('[data-page-number="1"]') as HTMLElement
+      expect(wrapper1.style.height).toBe('1200px')
+
+      rerender(<PdfViewer {...defaultProps} mode="full" totalPages={5} zoom={2.0} />)
+      await waitFor(() => {
+        const el = document.querySelector('[data-page-number="1"]') as HTMLElement
+        // pageWidth 1600 × (1200/800) = 2400
+        expect(el.style.height).toBe('2400px')
+      })
+    })
+
+    it('getPage が失敗したページは成功ページの寸法で高さを与える（高さ 0 の穴を作らない）', async () => {
+      mockPdfConfig.getPageErrorFor = [2]
+      render(<PdfViewer {...defaultProps} mode="full" totalPages={5} />, { wrapper: Wrapper })
+
+      await waitFor(() => {
+        expect(document.querySelectorAll('[data-page-number]').length).toBe(5)
+      })
+
+      // ページ 2 の寸法は取れないが、成功ページ（800x1200）の寸法で代替される
+      const wrapper2 = document.querySelector('[data-page-number="2"]') as HTMLElement
+      expect(wrapper2.style.height).toBe('1200px')
+    })
   })
 
   // --- initialPage による復元（issue #1211: リロード後も閲覧していたページを保持） ---
@@ -580,9 +841,7 @@ describe('PdfViewer', () => {
         wrapper: Wrapper,
       })
 
-      await waitFor(() => {
-        expect(document.querySelectorAll('[data-page-number]').length).toBe(5)
-      })
+      await waitForPagesReady(5)
 
       const target = document.querySelector('[data-page-number="3"]')
       expect(scrollIntoViewCalls).toHaveLength(1)
@@ -596,9 +855,7 @@ describe('PdfViewer', () => {
         wrapper: Wrapper,
       })
 
-      await waitFor(() => {
-        expect(document.querySelectorAll('[data-page-number]').length).toBe(5)
-      })
+      await waitForPagesReady(5)
 
       expect(scrollIntoViewCalls).toHaveLength(1)
       expect(scrollIntoViewCalls[0].target).toBe(document.querySelector('[data-page-number="5"]'))
@@ -611,9 +868,7 @@ describe('PdfViewer', () => {
         { wrapper: Wrapper }
       )
 
-      await waitFor(() => {
-        expect(document.querySelectorAll('[data-page-number]').length).toBe(5)
-      })
+      await waitForPagesReady(5)
 
       expect(scrollIntoViewCalls).toHaveLength(0)
       const page1 = document.querySelector('[data-page-number="1"]')!
@@ -636,9 +891,7 @@ describe('PdfViewer', () => {
         { wrapper: Wrapper }
       )
 
-      await waitFor(() => {
-        expect(document.querySelectorAll('[data-page-number]').length).toBe(5)
-      })
+      await waitForPagesReady(5)
 
       expect(scrollIntoViewCalls).toHaveLength(0)
       const page1 = document.querySelector('[data-page-number="1"]')!
@@ -667,6 +920,9 @@ describe('PdfViewer', () => {
 
       await waitFor(() => {
         expect(ioCallback).not.toBeNull()
+        // triggerLoad は Document マウント（ioCallback より 1 コミット遅い）の effect で設定される。
+        // ioCallback だけを待つと triggerLoad 未設定のまま呼ぶ race になるため両方の確定を待つ。
+        expect(typeof mockPdfConfig.triggerLoad).toBe('function')
       })
 
       const detached = document.createElement('div')
@@ -679,13 +935,11 @@ describe('PdfViewer', () => {
       act(() => {
         mockPdfConfig.triggerLoad!()
       })
-      await waitFor(() => {
-        expect(document.querySelectorAll('[data-page-number]').length).toBe(5)
-      })
+      await waitForPagesReady(5)
       expect(scrollIntoViewCalls).toHaveLength(0)
     })
 
-    it('復元完了前の IO 発火は onPageChange に流れず、復元完了後は流れる', async () => {
+    it('復元先の可視を IO が観測するまで onPageChange に流さず、観測後は流れる', async () => {
       mockPdfConfig.deferLoad = true
       const onPageChange = vi.fn()
       render(
@@ -702,6 +956,9 @@ describe('PdfViewer', () => {
       // IO は Document ロード前から生成されている（ページラッパはまだ無い）
       await waitFor(() => {
         expect(ioCallback).not.toBeNull()
+        // triggerLoad は Document マウント（ioCallback より 1 コミット遅い）の effect で設定される。
+        // ioCallback だけを待つと triggerLoad 未設定のまま呼ぶ race になるため両方の確定を待つ。
+        expect(typeof mockPdfConfig.triggerLoad).toBe('function')
       })
 
       // ロード前（復元前）に「1 ページ目が最も見えている」観測が届いても通知しない。
@@ -722,178 +979,48 @@ describe('PdfViewer', () => {
       })
       expect(onPageChange).not.toHaveBeenCalled()
 
-      // 復元後の観測は通常どおり通知される（ガードが解除されず保存が止まったままにならない）
+      // スクロール実行後でも、復元先（3）の可視を含まないバッチは通知しない。
+      // 実ブラウザではスクロール前に記録された観測（1 ページ目可視）がスクロール後に
+      // 配信されることがあり、これを通すと保存済みページが一瞬 1 で上書きされる（実測）。
       const page1 = document.querySelector('[data-page-number="1"]')!
+      act(() => {
+        ioCallback!([ioEntry(page1, 1)], {} as IntersectionObserver)
+      })
+      expect(onPageChange).not.toHaveBeenCalled()
+
+      // 復元先の可視を含むバッチでガードが解除され、そのバッチから通知される
+      const page3 = document.querySelector('[data-page-number="3"]')!
+      act(() => {
+        ioCallback!([ioEntry(page1, 0), ioEntry(page3, 0.9)], {} as IntersectionObserver)
+      })
+      expect(onPageChange).toHaveBeenCalledWith(3)
+
+      // 以降の観測は通常どおり通知される（保存が止まったままにならない）
       const page4 = document.querySelector('[data-page-number="4"]')!
       act(() => {
-        ioCallback!([ioEntry(page1, 0), ioEntry(page4, 0.9)], {} as IntersectionObserver)
+        ioCallback!([ioEntry(page3, 0), ioEntry(page4, 0.9)], {} as IntersectionObserver)
       })
       expect(onPageChange).toHaveBeenCalledWith(4)
     })
 
-    it('復元先より上のページの寸法が確定するまで復元スクロールせず、確定後に実行する', async () => {
-      // numPages 確定直後のラッパはロード中プレースホルダの高さしか持たない。
-      // 上のページの高さが後から伸びると先にスクロールしても着地がズレるため、
-      // 復元先以前の全ページの Page onLoadSuccess（寸法確定）を待ってからスクロールする。
-      mockPdfConfig.deferPageLoadFor = [2]
-      const onPageChange = vi.fn()
-      render(
-        <PdfViewer
-          {...defaultProps}
-          mode="full"
-          totalPages={5}
-          initialPage={3}
-          onPageChange={onPageChange}
-        />,
-        { wrapper: Wrapper }
-      )
-
-      await waitFor(() => {
-        expect(document.querySelectorAll('[data-page-number]').length).toBe(5)
-      })
-
-      // ページ 2 の寸法が未確定の間はスクロールせず、ガードも維持される
-      expect(scrollIntoViewCalls).toHaveLength(0)
-      const page1 = document.querySelector('[data-page-number="1"]')!
-      act(() => {
-        ioCallback!([ioEntry(page1, 1)], {} as IntersectionObserver)
-      })
-      expect(onPageChange).not.toHaveBeenCalled()
-
-      // ページ 2 の寸法確定 → 復元スクロールが走り、ガードが解除される
-      act(() => {
-        mockPdfConfig.pageLoadTriggers.get(2)!()
-      })
-      expect(scrollIntoViewCalls).toHaveLength(1)
-      expect(scrollIntoViewCalls[0].target).toBe(document.querySelector('[data-page-number="3"]'))
-      act(() => {
-        ioCallback!([ioEntry(page1, 1)], {} as IntersectionObserver)
-      })
-      expect(onPageChange).toHaveBeenCalledWith(1)
-    })
-
-    it('復元先より下のページのロード失敗では復元を諦めない（着地に影響しないため）', async () => {
-      // 復元先ページの offsetTop はそれより上のページの高さだけで決まる。下のページの
-      // 失敗でガードを解除してしまうと、以降に揃う寸法確定でも復元が実行されず、
-      // さらに早期の IO 観測が 1 ページ目を保存して復元が自壊する。
-      // ページ 2 の確定を保留したままページ 5 を失敗させ、ガードが早期解除されない
-      // （＝IO 抑止が続き、ページ 2 の確定で復元が完遂する）ことを固定する。
-      mockPdfConfig.deferPageLoadFor = [2]
-      mockPdfConfig.pageLoadErrorFor = [5]
-      const onPageChange = vi.fn()
-      render(
-        <PdfViewer
-          {...defaultProps}
-          mode="full"
-          totalPages={5}
-          initialPage={3}
-          onPageChange={onPageChange}
-        />,
-        { wrapper: Wrapper }
-      )
-
-      await waitFor(() => {
-        expect(document.querySelectorAll('[data-page-number]').length).toBe(5)
-      })
-
-      // ページ 5（復元先より下）の失敗ではガードは解除されない
-      expect(scrollIntoViewCalls).toHaveLength(0)
-      const page1 = document.querySelector('[data-page-number="1"]')!
-      act(() => {
-        ioCallback!([ioEntry(page1, 1)], {} as IntersectionObserver)
-      })
-      expect(onPageChange).not.toHaveBeenCalled()
-
-      // ページ 2 の寸法確定で復元が完遂する
-      act(() => {
-        mockPdfConfig.pageLoadTriggers.get(2)!()
-      })
-      expect(scrollIntoViewCalls).toHaveLength(1)
-      expect(scrollIntoViewCalls[0].target).toBe(document.querySelector('[data-page-number="3"]'))
-    })
-
-    it('復元先ページ自身のロード失敗でも復元を諦め、ガードを解除して保存を止めない', async () => {
-      // 解除条件は「復元先以前（クランプ後の復元先ページを含む）」。境界の復元先自身が
-      // 失敗した場合も寸法が確定せず復元は成立しないため、ガードを解除する。
-      mockPdfConfig.pageLoadErrorFor = [3]
-      const onPageChange = vi.fn()
-      render(
-        <PdfViewer
-          {...defaultProps}
-          mode="full"
-          totalPages={5}
-          initialPage={3}
-          onPageChange={onPageChange}
-        />,
-        { wrapper: Wrapper }
-      )
-
-      await waitFor(() => {
-        expect(document.querySelectorAll('[data-page-number]').length).toBe(5)
-      })
-
-      expect(scrollIntoViewCalls).toHaveLength(0)
-      const page1 = document.querySelector('[data-page-number="1"]')!
-      act(() => {
-        ioCallback!([ioEntry(page1, 1)], {} as IntersectionObserver)
-      })
-      expect(onPageChange).toHaveBeenCalledWith(1)
-    })
-
-    it('document 再ロード（PDF 差し替え）で寸法確定の記録がリセットされる', async () => {
-      // 差し替え後のラッパは再びプレースホルダ高から始まるため、旧 document の
-      // 寸法確定記録を持ち越すと、復元ゲートが「確定済み」と誤判定して
-      // プレースホルダ高のままスクロールする（初版で実測した自壊と同型）。
-      mockPdfConfig.deferPageLoadFor = [2]
-      render(<PdfViewer {...defaultProps} mode="full" totalPages={5} initialPage={3} />, {
+    it('復元先ページは初期描画から canvas ウィンドウの中心になる（復元先の内容が即座に描かれる）', async () => {
+      // アンカーの初期値が 1 のままだと、復元スクロール直後に復元先が canvas 無しの
+      // 空白で表示され、IO の観測が届いてからようやく描画される（一瞬白紙が見える）。
+      // アンカーを復元先で初期化することでこのフラッシュを防ぐ。
+      render(<PdfViewer {...defaultProps} mode="full" totalPages={5} initialPage={4} />, {
         wrapper: Wrapper,
       })
 
       await waitFor(() => {
         expect(document.querySelectorAll('[data-page-number]').length).toBe(5)
       })
-      // ページ 1,3,4,5 は確定済み・2 のみ未確定＝復元は保留中
-      expect(scrollIntoViewCalls).toHaveLength(0)
 
-      // document 再ロード → 確定記録がクリアされる
-      act(() => {
-        mockPdfConfig.triggerLoad!()
-      })
-
-      // 旧記録が残っていればページ 2 の確定だけでゲートが満たされてしまうが、
-      // クリア後は 1,3 が未確定のため復元は実行されない
-      act(() => {
-        mockPdfConfig.pageLoadTriggers.get(2)!()
-      })
-      expect(scrollIntoViewCalls).toHaveLength(0)
-    })
-
-    it('復元先より上のページのロードが失敗したら復元を諦め、ガードを解除して保存を止めない', async () => {
-      mockPdfConfig.pageLoadErrorFor = [2]
-      const onPageChange = vi.fn()
-      render(
-        <PdfViewer
-          {...defaultProps}
-          mode="full"
-          totalPages={5}
-          initialPage={3}
-          onPageChange={onPageChange}
-        />,
-        { wrapper: Wrapper }
-      )
-
-      await waitFor(() => {
-        expect(document.querySelectorAll('[data-page-number]').length).toBe(5)
-      })
-
-      // 復元は実行されない（ページ 2 の寸法が確定できない）が、ガードは解除され
-      // IO 観測は通常どおり通知される（保存が永久に止まる方が復元失敗より深刻）
-      expect(scrollIntoViewCalls).toHaveLength(0)
-      const page1 = document.querySelector('[data-page-number="1"]')!
-      act(() => {
-        ioCallback!([ioEntry(page1, 1)], {} as IntersectionObserver)
-      })
-      expect(onPageChange).toHaveBeenCalledWith(1)
+      const latest = latestPagePropsByNumber()
+      // アンカー＝4。ウィンドウは 2〜5（±2 を 1..numPages にクランプ）
+      for (const page of [2, 3, 4, 5]) {
+        expect(latest.get(page)?.renderMode).toBeUndefined()
+      }
+      expect(latest.get(1)?.renderMode).toBe('none')
     })
 
     it('復元中も onLoadSuccess（総ページ数の通知）は抑止されない', async () => {
@@ -915,20 +1042,17 @@ describe('PdfViewer', () => {
     })
 
     it('pageWidth（コンテナ幅）が未確定の間は復元スクロールしない', async () => {
-      // width 未指定だと react-pdf はデフォルト幅で寸法を確定させ onLoadSuccess を撃つ。その確定を
-      // 数えてスクロールすると、最終幅が入った時点で上のページ高さが変わり着地がズレる。pageWidth
-      // 確定後の確定（width→scale 変化で再発火する）だけを数えることでこの race を閉じる。
+      // pageWidth が未確定だとラッパの高さも未確定＝復元先の offsetTop が最終値でない。
+      // その状態でスクロールすると幅確定後に上のページが伸びて着地がズレるため、
+      // 復元は「numPages・全ページ寸法・pageWidth」の 3 点が揃うまで保留する。
       mockPdfConfig.resizeContentRect = null // ResizeObserver が幅を配信しない＝pageWidth 未確定
       render(<PdfViewer {...defaultProps} mode="full" totalPages={5} initialPage={3} />, {
         wrapper: Wrapper,
       })
 
-      await waitFor(() => {
-        expect(document.querySelectorAll('[data-page-number]').length).toBe(5)
-      })
+      await waitForPagesReady(5)
 
-      // 全ページの onLoadSuccess は届いているが、pageWidth 未確定なので復元は保留される
-      expect(mockPdfConfig.pageLoadSuccessSpy).toHaveBeenCalled()
+      // ラッパは描画されるが、pageWidth 未確定なので復元は保留される
       expect(scrollIntoViewCalls).toHaveLength(0)
     })
   })
@@ -937,9 +1061,7 @@ describe('PdfViewer', () => {
     it('再フォーカスで PDF を再フェッチしない（document 再ロードでスクロールが先頭へ戻るのを防ぐ）', async () => {
       render(<PdfViewer {...defaultProps} mode="full" totalPages={5} />, { wrapper: Wrapper })
 
-      await waitFor(() => {
-        expect(document.querySelectorAll('[data-page-number]').length).toBe(5)
-      })
+      await waitForPagesReady(5)
       expect(globalThis.fetch).toHaveBeenCalledTimes(1)
 
       // TanStack Query はタブ復帰（focusManager の focused 遷移）で stale なクエリを再フェッチ

@@ -24,7 +24,6 @@ const slide: MaterialItem = {
   documentType: 'file',
   description: 'PDF · 42ページ',
   externalUrl: null,
-  googleDriveFileId: null,
   isIndexingSkipped: false,
   downloadable: true,
 }
@@ -65,7 +64,6 @@ const paperLink: MaterialItem = {
   documentType: 'link',
   description: '外部リンク · 論文',
   externalUrl: 'https://arxiv.org/abs/1706.03762',
-  googleDriveFileId: null,
   isIndexingSkipped: false,
   downloadable: false,
 }
@@ -83,7 +81,7 @@ const downloadableSet = [slide, handout, notebook, supplement, restricted, paper
 
 /**
  * ファイル教材と外部リンク教材が並ぶ基本の状態。
- * ダウンロード導線を持たない講義ではカードを押してプレビューを開くだけになる。
+ * ダウンロード導線を持たない講義では、カードを押すと教材閲覧ページへ移動するだけになる。
  *
  * @summary 教材カードの基本形（リンク混在）
  */

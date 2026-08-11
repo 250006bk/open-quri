@@ -11,14 +11,13 @@ import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { ChatSuggestions, ChatSuggestion } from '@/components/ui/chat-suggestion'
 import { t } from '@/i18n/messages'
 import { ContentCard } from '../_shared/content-card'
-import { ContentPreviewDialog } from '../_shared/content-preview-dialog'
 import { LectureScheduleList } from '../_shared/lecture-schedule-list'
 import type { LectureScheduleItem } from '../_shared/lecture-schedule-list'
-import type { ChatHistoryItem, ContentPreview } from '../_shared/types'
+import type { ChatHistoryItem } from '../_shared/types'
 
 // --- 型定義 ---
 
-export type { ChatHistoryItem, ContentPreview }
+export type { ChatHistoryItem }
 
 export type CourseMaterialItem = {
   id: string
@@ -32,11 +31,6 @@ export type CourseMaterialItem = {
    * FileDocument の場合も null。
    */
   externalUrl: string | null
-  /**
-   * 紐づく Google ドライブのファイル ID（Colab 連携用）。
-   * 値があれば Colab 導線を表示する。BE 側でノートブック教材にのみ設定される。
-   */
-  googleDriveFileId: string | null
   /**
    * インデックス処理が skipped かどうか。true の場合、受講生に
    * 「この資料に対する質問は現在サポートされていません」の補助テキストを表示する。
@@ -61,8 +55,6 @@ export type CourseScreenProps = {
   chats?: ChatHistoryItem[]
   /** コースに直接紐づく資料 */
   materials?: CourseMaterialItem[]
-  /** プレビューダイアログに表示する内容（設定時にダイアログが開く） */
-  previewContent?: ContentPreview | null
   /** 追加済みコンテキスト */
   attachedContexts?: PromptInputContextItem[]
   /** 追加可能なコンテキスト */
@@ -79,16 +71,10 @@ export type CourseScreenProps = {
   onChatClick?: (chat: ChatHistoryItem) => void
   /** 講義クリック時のコールバック */
   onLectureClick?: (lecture: CourseLectureItem) => void
-  /** 資料クリック時のコールバック（プレビューを開く） */
+  /** ファイル教材クリック時のコールバック */
   onMaterialClick?: (material: CourseMaterialItem) => void
   /** 外部リンク教材クリック時のコールバック（external_url が設定されている link 教材のみ） */
   onLinkMaterialClick?: (material: CourseMaterialItem) => void
-  /** プレビューダイアログを閉じる */
-  onClosePreview?: () => void
-  /** プレビューからチャットに追加 */
-  onAddToContext?: () => void
-  /** プレビューから全画面で開く / 別タブで開く */
-  onOpen?: () => void
 }
 
 // --- メインコンポーネント ---
@@ -107,7 +93,6 @@ export function CourseScreen({
   nextLectureSlug,
   chats = [],
   materials = [],
-  previewContent,
   onAttachContext,
   onDetachContext,
   onSubmit,
@@ -116,9 +101,6 @@ export function CourseScreen({
   onLectureClick,
   onMaterialClick,
   onLinkMaterialClick,
-  onClosePreview,
-  onAddToContext,
-  onOpen,
 }: CourseScreenProps) {
   return (
     <div className="relative flex h-full flex-col overflow-y-auto px-6">
@@ -228,7 +210,7 @@ export function CourseScreen({
                     />
                   </div>
                 ) : (
-                  // ファイル教材: プレビューダイアログを開く
+                  // ファイル教材: 教材閲覧ページへの遷移を通知する
                   <ContentCard
                     key={material.id}
                     icon={<FileText className="size-4" />}
@@ -267,22 +249,6 @@ export function CourseScreen({
 
       {/* 下部スペーサー */}
       <div className="shrink-0 basis-8" />
-
-      {/* コンテンツプレビューダイアログ */}
-      <ContentPreviewDialog
-        open={previewContent != null}
-        onOpenChange={(open) => {
-          if (!open) onClosePreview?.()
-        }}
-        title={previewContent?.title ?? ''}
-        description={previewContent?.description}
-        preview={previewContent?.preview}
-        openAction={previewContent?.openAction}
-        actions={previewContent?.actions}
-        secondaryAction={previewContent?.secondaryAction}
-        onAddToContext={onAddToContext}
-        onOpen={onOpen}
-      />
     </div>
   )
 }

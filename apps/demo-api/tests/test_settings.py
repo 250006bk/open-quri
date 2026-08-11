@@ -36,12 +36,14 @@ class TestPatchUserSettings:
 class TestPutUsersMe:
     """PUT /v1/users/me"""
 
-    async def test_204が返る(self, client: AsyncClient) -> None:
+    async def test_200とexternal_idが返る(self, client: AsyncClient) -> None:
         response = await client.put("/v1/users/me")
-        assert response.status_code == 204
+        assert response.status_code == 200
+        assert response.json() == {"external_id": "00000000-0000-0000-0000-000000000001"}
 
     async def test_冪等である(self, client: AsyncClient) -> None:
         r1 = await client.put("/v1/users/me")
         r2 = await client.put("/v1/users/me")
-        assert r1.status_code == 204
-        assert r2.status_code == 204
+        assert r1.status_code == 200
+        assert r2.status_code == 200
+        assert r1.json() == r2.json()

@@ -14,15 +14,14 @@ import { ChatSuggestions, ChatSuggestion } from '@/components/ui/chat-suggestion
 import { t } from '@/i18n/messages'
 import { useLocaleStore } from '@/stores/localeStore'
 import { formatScheduleParts } from '@/lib/date'
-import { ContentPreviewDialog } from '../_shared/content-preview-dialog'
-import type { ChatHistoryItem, ContentPreview } from '../_shared/types'
+import type { ChatHistoryItem } from '../_shared/types'
 import { LectureMaterialSection } from './lecture-material-section'
 import type { LectureMaterialSectionProps, MaterialItem } from './lecture-material-section'
 import { Button } from '@quri/ui/button'
 
 // --- 型定義 ---
 
-export type { ChatHistoryItem, ContentPreview }
+export type { ChatHistoryItem }
 export type { MaterialDownloadState, MaterialDownloadErrorReason }
 export type { MaterialItem }
 
@@ -70,8 +69,6 @@ export type LectureScreenProps = Pick<
   promptSuggestions?: string[]
   /** このスコープのチャット履歴 */
   chats?: ChatHistoryItem[]
-  /** プレビューダイアログに表示する内容（設定時にダイアログが開く） */
-  previewContent?: ContentPreview | null
   /** 理解度チェックカードクリック時のコールバック */
   onQuizClick?: () => void
   /** 受験結果クリック時のコールバック */
@@ -90,12 +87,6 @@ export type LectureScreenProps = Pick<
   onPromptSuggestionClick?: (text: string) => void
   /** チャット履歴クリック時のコールバック */
   onChatClick?: (chat: ChatHistoryItem) => void
-  /** プレビューダイアログを閉じる */
-  onClosePreview?: () => void
-  /** プレビューからチャットに追加 */
-  onAddToContext?: () => void
-  /** プレビューから全画面で開く / 別タブで開く */
-  onOpen?: () => void
 }
 
 // --- メインコンポーネント ---
@@ -116,7 +107,6 @@ export function LectureScreen({
   attachedContexts = [],
   availableContexts = [],
   chats = [],
-  previewContent,
   onAttachContext,
   onDetachContext,
   onMaterialClick,
@@ -130,9 +120,6 @@ export function LectureScreen({
   onSubmit,
   onPromptSuggestionClick,
   onChatClick,
-  onClosePreview,
-  onAddToContext,
-  onOpen,
 }: LectureScreenProps) {
   const locale = useLocaleStore((s) => s.locale)
 
@@ -319,22 +306,6 @@ export function LectureScreen({
 
       {/* 下部スペーサー */}
       <div className="shrink-0 basis-8" />
-
-      {/* コンテンツプレビューダイアログ */}
-      <ContentPreviewDialog
-        open={previewContent != null}
-        onOpenChange={(open) => {
-          if (!open) onClosePreview?.()
-        }}
-        title={previewContent?.title ?? ''}
-        description={previewContent?.description}
-        preview={previewContent?.preview}
-        openAction={previewContent?.openAction}
-        actions={previewContent?.actions}
-        secondaryAction={previewContent?.secondaryAction}
-        onAddToContext={onAddToContext}
-        onOpen={onOpen}
-      />
     </div>
   )
 }

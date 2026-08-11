@@ -4,8 +4,12 @@ import { useAuth0 } from '@auth0/auth0-react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createAuthenticatedClient } from '@/lib/api'
 import { useApi } from '@/lib/api-context'
+import { useAuthUser } from '@/lib/auth-context'
 import { createMockAuth0State } from '@/test/auth-helpers'
+import { setAnalyticsUserId, clearAnalyticsUserId, sendInitialPageView } from '@/lib/analytics'
 import AuthApiProvider from './AuthApiProvider'
+
+const mockExternalId = vi.hoisted(() => '11111111-1111-4111-8111-111111111111')
 
 vi.mock('@auth0/auth0-react')
 vi.mock('@/lib/api', async (importOriginal) => {
@@ -14,10 +18,16 @@ vi.mock('@/lib/api', async (importOriginal) => {
     ...actual,
     createAuthenticatedClient: vi.fn().mockReturnValue({
       GET: vi.fn(),
-      PUT: vi.fn().mockResolvedValue({ data: undefined, error: undefined }),
+      PUT: vi.fn().mockResolvedValue({ data: { external_id: mockExternalId }, error: undefined }),
     }),
   }
 })
+
+vi.mock('@/lib/analytics', () => ({
+  setAnalyticsUserId: vi.fn(),
+  clearAnalyticsUserId: vi.fn(),
+  sendInitialPageView: vi.fn(),
+}))
 
 const mockUseAuth0 = useAuth0 as unknown as Mock
 const mockCreateAuthenticatedClient = createAuthenticatedClient as unknown as Mock
@@ -38,8 +48,77 @@ describe('AuthApiProvider', () => {
     mockCreateAuthenticatedClient.mockClear()
     mockCreateAuthenticatedClient.mockReturnValue({
       GET: vi.fn(),
-      PUT: vi.fn().mockResolvedValue({ data: undefined, error: undefined }),
+      PUT: vi.fn().mockResolvedValue({ data: { external_id: mockExternalId }, error: undefined }),
     })
+    vi.mocked(setAnalyticsUserId).mockClear()
+    vi.mocked(clearAnalyticsUserId).mockClear()
+    vi.mocked(sendInitialPageView).mockClear()
+  })
+
+  it('PUT /v1/users/me 成功後に external_id で GA4 の user_id を設定する', async () => {
+    mockUseAuth0.mockReturnValue(createMockAuth0State({ isAuthenticated: true }))
+
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <AuthApiProvider>
+          <div>テストコンテンツ</div>
+        </AuthApiProvider>
+      </QueryClientProvider>
+    )
+
+    await waitFor(() => {
+      expect(setAnalyticsUserId).toHaveBeenCalledExactlyOnceWith(mockExternalId)
+    })
+  })
+
+  it('PUT /v1/users/me 成功後に user_id 設定の後で初回 page_view を送信する', async () => {
+    mockUseAuth0.mockReturnValue(createMockAuth0State({ isAuthenticated: true }))
+
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <AuthApiProvider>
+          <div>テストコンテンツ</div>
+        </AuthApiProvider>
+      </QueryClientProvider>
+    )
+
+    await waitFor(() => {
+      expect(sendInitialPageView).toHaveBeenCalledOnce()
+    })
+    const userIdCallOrder = vi.mocked(setAnalyticsUserId).mock.invocationCallOrder[0]
+    const pageViewCallOrder = vi.mocked(sendInitialPageView).mock.invocationCallOrder[0]
+    expect(userIdCallOrder).toBeLessThan(pageViewCallOrder)
+  })
+
+  it('ログアウト時に GA4 の user_id をクリアする', async () => {
+    const mockState = createMockAuth0State({ isAuthenticated: true })
+    mockUseAuth0.mockReturnValue(mockState)
+
+    function LogoutTrigger() {
+      const { onLogout } = useAuthUser()
+      return (
+        <button type="button" onClick={onLogout}>
+          logout
+        </button>
+      )
+    }
+
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <AuthApiProvider>
+          <LogoutTrigger />
+        </AuthApiProvider>
+      </QueryClientProvider>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText('logout')).toBeInTheDocument()
+    })
+
+    fireEvent.click(screen.getByText('logout'))
+
+    expect(clearAnalyticsUserId).toHaveBeenCalledOnce()
+    expect(mockState.logout).toHaveBeenCalledOnce()
   })
 
   it('createAuthenticatedClient を呼んで認証付きクライアントを生成する', async () => {
@@ -219,7 +298,7 @@ describe('AuthApiProvider', () => {
           error: { detail: 'Internal Server Error', status: 500 },
         })
       }
-      return Promise.resolve({ data: undefined, error: undefined })
+      return Promise.resolve({ data: { external_id: mockExternalId }, error: undefined })
     })
     mockCreateAuthenticatedClient.mockReturnValue({ GET: vi.fn(), PUT: putMock })
     mockUseAuth0.mockReturnValue(createMockAuth0State({ isAuthenticated: true }))

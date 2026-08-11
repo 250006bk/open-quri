@@ -17,11 +17,6 @@ export type MaterialItem = {
    */
   externalUrl: string | null
   /**
-   * 紐づく Google ドライブのファイル ID（Colab 連携用）。
-   * 値があれば Colab 導線を表示する。BE 側でノートブック教材にのみ設定される。
-   */
-  googleDriveFileId: string | null
-  /**
    * インデックス処理が skipped かどうか。true の場合、受講生に
    * 「この資料に対する質問は現在サポートされていません」の補助テキストを表示する。
    */

@@ -3,6 +3,7 @@
 from .context_reference import ContextReference, MaterialReference, ProbingResultReference
 from .message_id import MessageId
 from .message_role import MessageRole
+from .parent_ref import ParentRef, RootParent, SequenceParent
 from .participant import Participant
 from .scope import CourseScope, LectureScope, Scope
 from .sequence_id import SequenceId
@@ -26,4 +27,7 @@ __all__ = [
     "ContextReference",
     "MaterialReference",
     "ProbingResultReference",
+    "ParentRef",
+    "RootParent",
+    "SequenceParent",
 ]

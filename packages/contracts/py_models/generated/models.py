@@ -327,6 +327,34 @@ class LocationSegment(BaseModel):
     ] = None
 
 
+class Type5(StrEnum):
+    root = "root"
+
+
+class RootParent(BaseModel):
+    type: Annotated[
+        Literal["root"],
+        Field(
+            description="第一階層に新しい sequence を作成する（最初のやりとりの編集）。\n新規スレッドの初回送信と同一の操作であり、thread_id が null でも指定可。\n"
+        ),
+    ]
+
+
+class Type6(StrEnum):
+    sequence = "sequence"
+
+
+class SequenceParent(BaseModel):
+    type: Literal["sequence"]
+    sequence_id: Annotated[
+        UUID,
+        Field(
+            description="親として指定する既存 sequence の ID（external_id）",
+            examples=["770e8400-e29b-41d4-a716-446655440000"],
+        ),
+    ]
+
+
 class ThreadListItem(BaseModel):
     id: Annotated[
         UUID,
@@ -395,7 +423,7 @@ class CitationDocumentType(StrEnum):
     link = "link"
 
 
-class Type5(StrEnum):
+class Type7(StrEnum):
     thought = "thought"
 
 
@@ -404,7 +432,7 @@ class ThoughtTraceStep(BaseModel):
     content: Annotated[str, Field(description="推論テキスト（LLM の内部思考）")]
 
 
-class Type6(StrEnum):
+class Type8(StrEnum):
     tool_call = "tool_call"
 
 
@@ -479,6 +507,16 @@ class DisplayLocale(StrEnum):
 
 class UpdateUserSettingsRequest(BaseModel):
     display_locale: DisplayLocale
+
+
+class EnsureCurrentUserResponse(BaseModel):
+    external_id: Annotated[
+        UUID,
+        Field(
+            description="外部公開用ユーザーID（GA4 等の外部連携で使用）",
+            examples=["550e8400-e29b-41d4-a716-446655440000"],
+        ),
+    ]
 
 
 class CourseWithLectures(BaseModel):
@@ -564,9 +602,9 @@ class MaterialDetail(BaseModel):
     content_url: Annotated[
         AnyUrl | None,
         Field(
-            description="教材コンテンツの閲覧用URL。\n- FileDocument: S3 Pre-signed Download URL\n- LinkDocument: source_uriと同値\n- 閲覧不可（status≠ready）の場合: null\n",
+            description="教材コンテンツの閲覧用URL。\n- FileDocument: CloudFront signed URL（CloudFront 未設定環境では S3 Pre-signed Download URL にフォールバック）\n- LinkDocument: source_uriと同値\n- 閲覧不可（status≠ready）の場合: null\n",
             examples=[
-                "https://example-bucket.s3.amazonaws.com/materials/550e8400/doc.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256"
+                "https://materials.example.com/materials/550e8400/doc.pdf?Expires=1700000000&Signature=xxx&Key-Pair-Id=xxx"
             ],
         ),
     ] = None
@@ -612,6 +650,10 @@ class Location(BaseModel):
     segments: Annotated[
         list[LocationSegment], Field(description="ユーザーの現在地を表すセグメント配列")
     ]
+
+
+class Parent(RootModel[RootParent | SequenceParent]):
+    root: Annotated[RootParent | SequenceParent, Field(discriminator="type")]
 
 
 class ThreadListResponse(BaseModel):
@@ -791,11 +833,10 @@ class ChatRequest(BaseModel):
             examples=["550e8400-e29b-41d4-a716-446655440000"],
         ),
     ] = None
-    parent_sequence_id: Annotated[
-        UUID | None,
+    parent: Annotated[
+        Parent | None,
         Field(
-            description="新しく作る sequence をどの親 sequence の下にぶら下げるかを指定する（external_id）。\nnull（既定）はアクティブパス末端を親とする通常の新規送信。\n値を指定すると、その親の下に新しい子 sequence を作成する。メッセージ編集は\n「編集対象 sequence の親」を指定することで、編集対象と同じ親を持つ兄弟バージョンとして\n表現する（元のやりとりは削除されず、バージョン分岐として保持される）。\n新規スレッド作成時（thread_id が null）に指定した場合は 400 Bad Request。\n指定 sequence が存在しない、もしくは thread_id のスレッドに属さない場合は 404 Not Found。\n",
-            examples=["770e8400-e29b-41d4-a716-446655440000"],
+            description="新しく作る sequence をどの親の下にぶら下げるかの位置指定。\n省略時はアクティブパス末端を親とする通常の新規送信\n（バージョン分岐未設定のレガシースレッドではフラット追記）。\nメッセージ編集は「編集対象 sequence の親」を指定することで、編集対象と\n同じ親を持つ兄弟バージョンとして表現する（元のやりとりは削除されず、\nバージョン分岐として保持される）。\n- `{type: sequence, sequence_id}`: その sequence を親として新しい子 sequence を\n  作成する（第二階層以降の編集）。新規スレッド作成時（thread_id が null）に\n  指定した場合は 400 Bad Request。指定 sequence が存在しない、もしくは\n  thread_id のスレッドに属さない場合は 404 Not Found。\n- `{type: root}`: 第一階層に新しい sequence を作成する（詳細は RootParent を\n  参照）。レガシースレッド（既存 sequence があり current_leaf が null）に\n  指定した場合は 404 Not Found。\n"
         ),
     ] = None
     request_token: Annotated[
@@ -815,7 +856,7 @@ class ChatRequest(BaseModel):
         list[ContextReference] | None,
         Field(
             default_factory=list,
-            description="このメッセージに添付するコンテキスト参照。クライアントが送る最終集合をそのまま採用する。\nメッセージ編集（parent_sequence_id 指定）時も、引き継ぎたい参照はクライアントが明示的に\nここへ含めて送る（サーバは元 sequence の参照を自動でコピーしない）。\n",
+            description="このメッセージに添付するコンテキスト参照。クライアントが送る最終集合をそのまま採用する。\nメッセージ編集（parent 指定）時も、引き継ぎたい参照はクライアントが明示的に\nここへ含めて送る（サーバは元 sequence の参照を自動でコピーしない）。\n",
         ),
     ]
     location: Annotated[
@@ -874,21 +915,21 @@ class ChatMessage(BaseModel):
     sequence_id: Annotated[
         UUID | None,
         Field(
-            description="このメッセージが属する sequence（1往復＝user 1件 + assistant 1件）の ID（external_id）。\nバージョン分岐の単位であり、同一 sequence の user / assistant メッセージは同じ値を持つ。\nバージョン管理が未設定の既存スレッドでは null。\n",
+            description="このメッセージが属する sequence（1往復＝user 1件 + assistant 1件）の ID（external_id）。\nバージョン分岐の単位であり、同一 sequence の user / assistant メッセージは同じ値を持つ。\n",
             examples=["770e8400-e29b-41d4-a716-446655440001"],
         ),
     ] = None
     parent_sequence_id: Annotated[
         UUID | None,
         Field(
-            description="この sequence の親 sequence（直前のやりとり）の ID（external_id）。\nツリーのルート（最初のやりとり）では null。\n同じ parent を持つ sequence 同士が、編集で生まれた兄弟バージョンの関係になる。\n",
+            description="この sequence の親 sequence（直前のやりとり）の ID（external_id）。\n第一階層の sequence では null（``RootParent`` 参照）。\n同じ parent を持つ sequence 同士が兄弟バージョンの関係になる。\n",
             examples=["770e8400-e29b-41d4-a716-446655440000"],
         ),
     ] = None
     sibling_index: Annotated[
         int | None,
         Field(
-            description="同じ parent を持つ兄弟バージョン内での 0 始まりの位置（created_at, id の昇順で安定）。\nバージョン切替 UI では `sibling_index + 1 / sibling_count`（例: 2 / 3）と表示する。\nバージョン管理が未設定の既存スレッドでは null。\n",
+            description="同じ parent を持つ兄弟バージョン内での 0 始まりの位置（created_at, id の昇順で安定）。\nバージョン切替 UI では `sibling_index + 1 / sibling_count`（例: 2 / 3）と表示する。\n",
             examples=[1],
             ge=0,
         ),
@@ -896,7 +937,7 @@ class ChatMessage(BaseModel):
     sibling_count: Annotated[
         int | None,
         Field(
-            description="同じ parent を持つ兄弟バージョンの総数。1 の場合は未編集で、バージョン切替 UI は表示しない。\nバージョン切替 UI の「‹ n / m ›」の m に対応する。\nバージョン管理が未設定の既存スレッドでは null。\n",
+            description="同じ parent を持つ兄弟バージョンの総数。1 の場合は未編集で、バージョン切替 UI は表示しない。\nバージョン切替 UI の「‹ n / m ›」の m に対応する。\n",
             examples=[2],
             ge=1,
         ),
@@ -904,7 +945,7 @@ class ChatMessage(BaseModel):
     sibling_ids: Annotated[
         list[UUID] | None,
         Field(
-            description="この sequence と同じ parent を持つ兄弟 sequence の ID（external_id）一覧。\nsibling_index と同じ並び（created_at, id の昇順）で、要素数は sibling_count に一致する。\n`sibling_ids[sibling_index]` はこの sequence 自身の id に一致する。\n経路外（非表示）の兄弟も含む。\nバージョン管理が未設定の既存スレッドでは null。\n",
+            description="この sequence と同じ parent を持つ兄弟 sequence の ID（external_id）一覧。\nsibling_index と同じ並び（created_at, id の昇順）で、要素数は sibling_count に一致する。\n`sibling_ids[sibling_index]` はこの sequence 自身の id に一致する。\n経路外（非表示）の兄弟も含む。\n",
             examples=[
                 [
                     "770e8400-e29b-41d4-a716-446655440000",

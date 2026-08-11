@@ -9,7 +9,6 @@ const baseMaterial: MaterialItem = {
   documentType: 'file',
   description: 'PDF · 1ページ',
   externalUrl: null,
-  googleDriveFileId: null,
   isIndexingSkipped: false,
   downloadable: false,
 }
