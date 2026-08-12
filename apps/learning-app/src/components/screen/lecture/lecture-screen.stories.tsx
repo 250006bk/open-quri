@@ -7,7 +7,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { mockSidebarProps } from '../_shared/mock-sidebar-data'
 
 const meta = {
-  title: 'Screen/LectureScreen',
+  title: 'Screens/LectureScreen',
   component: LectureScreen,
   tags: ['autodocs'],
   parameters: { layout: 'fullscreen' },
@@ -48,6 +48,7 @@ const mockMaterials: MaterialItem[] = [
     description: 'PDF · 42ページ',
     externalUrl: null,
     isIndexingSkipped: false,
+    downloadable: true,
   },
   {
     id: 'mat-2',
@@ -56,6 +57,7 @@ const mockMaterials: MaterialItem[] = [
     description: '外部リンク · 論文',
     externalUrl: 'https://arxiv.org/abs/1706.03762',
     isIndexingSkipped: false,
+    downloadable: false,
   },
   {
     id: 'mat-3',
@@ -64,6 +66,7 @@ const mockMaterials: MaterialItem[] = [
     description: 'Jupyter · 12セル',
     externalUrl: null,
     isIndexingSkipped: false,
+    downloadable: true,
   },
 ]
 
@@ -76,7 +79,42 @@ const mockMaterialsWithSkipped: MaterialItem[] = [
     description: '外部リンク',
     externalUrl: 'https://example.com/references',
     isIndexingSkipped: true,
+    downloadable: false,
   },
+]
+
+/** ダウンロード導線を見るための教材セット（DL可 4 件 + DL不可のファイル 1 件 + リンク 1 件） */
+const mockDownloadableMaterials: MaterialItem[] = [
+  mockMaterials[0]!,
+  {
+    id: 'mat-5',
+    title: '事前読解テキスト',
+    documentType: 'file',
+    description: 'PDF · 8ページ',
+    externalUrl: null,
+    isIndexingSkipped: false,
+    downloadable: true,
+  },
+  mockMaterials[2]!,
+  {
+    id: 'mat-6',
+    title: '補足資料',
+    documentType: 'file',
+    description: 'PDF · 3ページ',
+    externalUrl: null,
+    isIndexingSkipped: false,
+    downloadable: true,
+  },
+  {
+    id: 'mat-7',
+    title: '配布不可の講義ノート',
+    documentType: 'file',
+    description: 'PDF · 15ページ',
+    externalUrl: null,
+    isIndexingSkipped: false,
+    downloadable: false,
+  },
+  mockMaterials[1]!,
 ]
 
 const mockQuizSummary: QuizSummary = {
@@ -194,5 +232,23 @@ export const WithSkippedMaterial: Story = {
     quizSummary: null,
     chats: mockChats,
     promptSuggestions: mockPromptSuggestions,
+  },
+}
+
+/**
+ * 資料カードからそのまま保存できる講義。ダウンロードが許可されたファイル教材だけ、
+ * カード右端にボタンが出る。カード本体を押すと従来どおり教材閲覧ページへ移動する。
+ * 状態ごとの見え方は `Components/screen/lecture/LectureMaterialSection` を参照。
+ *
+ * @summary ダウンロードの導線を持つ講義画面
+ */
+export const MaterialDownload: Story = {
+  args: {
+    title: '第1回: 大規模言語モデルの基礎',
+    materials: mockDownloadableMaterials,
+    quizSummary: null,
+    chats: mockChats,
+    promptSuggestions: mockPromptSuggestions,
+    onDownloadMaterials: () => {},
   },
 }

@@ -1,12 +1,6 @@
-import {
-  BadgeCheck,
-  Ban,
-  CornerDownLeft,
-  ExternalLink,
-  FileText,
-  MessageCircle,
-} from 'lucide-react'
+import { CornerDownLeft, MessageCircle } from 'lucide-react'
 import { TopicScoreList } from '@/features/quiz'
+import type { MaterialDownloadState, MaterialDownloadErrorReason } from '@/features/course'
 import {
   PromptInput,
   PromptInputTextarea,
@@ -20,32 +14,16 @@ import { ChatSuggestions, ChatSuggestion } from '@/components/ui/chat-suggestion
 import { t } from '@/i18n/messages'
 import { useLocaleStore } from '@/stores/localeStore'
 import { formatScheduleParts } from '@/lib/date'
-import { ContentCard } from '../_shared/content-card'
 import type { ChatHistoryItem } from '../_shared/types'
+import { LectureMaterialSection } from './lecture-material-section'
+import type { LectureMaterialSectionProps, MaterialItem } from './lecture-material-section'
 import { Button } from '@quri/ui/button'
 
 // --- 型定義 ---
 
 export type { ChatHistoryItem }
-
-export type MaterialItem = {
-  id: string
-  title: string
-  documentType: 'file' | 'link'
-  /** 補助テキスト（例: 'PDF · 42ページ', '外部リンク'） */
-  description?: string
-  /**
-   * LinkDocument の外部 URL。HTTP(S) リンクのときに設定される。
-   * 非 HTTP(S) の LinkDocument の場合は null（クリック不可として表示）。
-   * FileDocument の場合も null。
-   */
-  externalUrl: string | null
-  /**
-   * インデックス処理が skipped かどうか。true の場合、受講生に
-   * 「この資料に対する質問は現在サポートされていません」の補助テキストを表示する。
-   */
-  isIndexingSkipped: boolean
-}
+export type { MaterialDownloadState, MaterialDownloadErrorReason }
+export type { MaterialItem }
 
 export type QuizSessionItem = {
   sessionId: string
@@ -61,11 +39,18 @@ export type QuizSummary = {
   topics: Array<{ slug: string; name: string; correct: number; total: number }>
 }
 
-export type LectureScreenProps = {
+export type LectureScreenProps = Pick<
+  LectureMaterialSectionProps,
+  | 'materials'
+  | 'onMaterialClick'
+  | 'onLinkMaterialClick'
+  | 'downloadStates'
+  | 'downloadErrorReasons'
+  | 'onDownloadMaterials'
+  | 'supportsBulkDownload'
+> & {
   /** 講義タイトル */
   title: string
-  /** 教材一覧 */
-  materials: MaterialItem[]
   /** 理解度テスト受験サマリ (null = 取得失敗/読み込み中) */
   quizSummary?: QuizSummary | null
   /** 受験履歴 */
@@ -84,10 +69,6 @@ export type LectureScreenProps = {
   promptSuggestions?: string[]
   /** このスコープのチャット履歴 */
   chats?: ChatHistoryItem[]
-  /** ファイル教材クリック時のコールバック */
-  onMaterialClick?: (material: MaterialItem) => void
-  /** 外部リンク教材クリック時のコールバック（external_url が設定されている link 教材のみ） */
-  onLinkMaterialClick?: (material: MaterialItem) => void
   /** 理解度チェックカードクリック時のコールバック */
   onQuizClick?: () => void
   /** 受験結果クリック時のコールバック */
@@ -130,6 +111,10 @@ export function LectureScreen({
   onDetachContext,
   onMaterialClick,
   onLinkMaterialClick,
+  downloadStates,
+  downloadErrorReasons,
+  onDownloadMaterials,
+  supportsBulkDownload,
   onQuizClick,
   onSessionClick,
   onSubmit,
@@ -137,6 +122,7 @@ export function LectureScreen({
   onChatClick,
 }: LectureScreenProps) {
   const locale = useLocaleStore((s) => s.locale)
+
   const bestPct =
     quizSummary != null && quizSummary.bestTotal > 0
       ? Math.round((quizSummary.bestScore / quizSummary.bestTotal) * 100)
@@ -147,7 +133,6 @@ export function LectureScreen({
     !hideQuiz &&
     (quizSummary == null || quizSummary.attemptCount === 0) &&
     isQuizAvailable === false
-  const showContentCardGrid = materials.length > 0 || showQuizUnavailableCard
   return (
     <div className="relative flex h-full flex-col items-center overflow-y-auto px-6">
       {/* 上部スペーサー */}
@@ -200,64 +185,16 @@ export function LectureScreen({
         </div>
 
         {/* コンテンツカード（教材 + 理解度チェック） */}
-        {showContentCardGrid && (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {materials.map((material) => {
-              const notice = material.isIndexingSkipped ? (
-                <>
-                  <Ban className="size-3 shrink-0" aria-hidden="true" />
-                  <span>{t('material_chat_unsupported_notice')}</span>
-                </>
-              ) : undefined
-              return material.documentType === 'link' && material.externalUrl != null ? (
-                // HTTP(S) リンク: 別タブで直接開く
-                <a
-                  key={material.id}
-                  href={material.externalUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="block"
-                  aria-label={material.title}
-                  onClick={() => onLinkMaterialClick?.(material)}
-                >
-                  <ContentCard
-                    icon={<ExternalLink className="size-4" />}
-                    label={material.title}
-                    description={material.description}
-                    notice={notice}
-                  />
-                </a>
-              ) : material.documentType === 'link' ? (
-                // 非 HTTP(S) リンク: クリック不可カード
-                <div key={material.id} className="cursor-not-allowed">
-                  <ContentCard
-                    icon={<ExternalLink className="size-4" />}
-                    label={material.title}
-                    description={t('common_unavailable')}
-                    notice={notice}
-                  />
-                </div>
-              ) : (
-                // ファイル教材: 教材閲覧ページへの遷移を通知する
-                <ContentCard
-                  key={material.id}
-                  icon={<FileText className="size-4" />}
-                  label={material.title}
-                  description={material.description}
-                  notice={notice}
-                  onClick={onMaterialClick ? () => onMaterialClick(material) : undefined}
-                />
-              )
-            })}
-            {showQuizUnavailableCard && (
-              <ContentCard
-                icon={<BadgeCheck className="size-4" />}
-                label={t('lecture_quiz_unavailable_label')}
-                description={t('lecture_quiz_unavailable_description')}
-              />
-            )}
-          </div>
-        )}
+        <LectureMaterialSection
+          materials={materials}
+          onMaterialClick={onMaterialClick}
+          onLinkMaterialClick={onLinkMaterialClick}
+          downloadStates={downloadStates}
+          downloadErrorReasons={downloadErrorReasons}
+          onDownloadMaterials={onDownloadMaterials}
+          supportsBulkDownload={supportsBulkDownload}
+          showQuizUnavailableCard={showQuizUnavailableCard}
+        />
 
         {/* 理解度チェック（未受験 + 利用可能の場合） */}
         {!hideQuiz &&

@@ -13,7 +13,9 @@ import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { useApi } from '@/lib/api-context'
 import { useChatStream } from '@/features/chat'
 import type { ContextReference } from '@/features/context'
+import { useMaterialDownloadQueue } from '@/features/course'
 import { useRecommendedQuestions } from '@/features/recommendations'
+import { supportsBulkDownload } from '@/lib/bulkDownloadSupport'
 import { fileTypeLabel } from '@/lib/file-type-label'
 import { t } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
@@ -28,6 +30,11 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
   const [attachedContexts, setAttachedContexts] = useState<PromptInputContextItem[]>([])
 
   const { questions: recommendedQuestions } = useRecommendedQuestions({ courseSlug, lectureSlug })
+  const { downloadStates, downloadErrorReasons, downloadMaterials } = useMaterialDownloadQueue({
+    screenName: 'lecture_detail',
+    courseSlug,
+    lectureSlug,
+  })
 
   // 相互依存のない 3 クエリを並列 fetch する。$api.useSuspenseQuery を並べると
   // 先頭の suspend で後続の fetch が始まらず直列 waterfall になるため 1 hook に集約
@@ -78,6 +85,7 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
         description: fileTypeLabel(m.document_type, m.file_type),
         externalUrl: m.external_url ?? null,
         isIndexingSkipped: m.indexing_status === 'skipped',
+        downloadable: m.downloadable,
       })),
     [materialsData]
   )
@@ -219,6 +227,10 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
       }
       onMaterialClick={handleMaterialClick}
       onLinkMaterialClick={handleLinkMaterialClick}
+      downloadStates={downloadStates}
+      downloadErrorReasons={downloadErrorReasons}
+      onDownloadMaterials={downloadMaterials}
+      supportsBulkDownload={supportsBulkDownload()}
     />
   )
 }

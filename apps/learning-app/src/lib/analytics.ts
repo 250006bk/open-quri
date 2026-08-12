@@ -119,7 +119,7 @@ export function clearAnalyticsUserId(): void {
 // ---------------------------------------------------------------------------
 
 /** 論理画面名（URL 構造に依存しない） */
-type ScreenName =
+export type ScreenName =
   | 'login'
   | 'home'
   | 'course_detail'
@@ -159,6 +159,14 @@ interface MaterialLinkOpenParams {
   course_slug: string
   lecture_slug?: string
   document_type: 'link'
+}
+
+interface MaterialDownloadParams {
+  screen_name: ScreenName
+  material_id: string
+  material_title: string
+  course_slug?: string
+  lecture_slug?: string
 }
 
 interface ChatMessageSendParamsNew {
@@ -217,6 +225,7 @@ interface QuizSubmitParams {
 type EventMap = {
   material_view: MaterialViewParams
   material_link_open: MaterialLinkOpenParams
+  material_download: MaterialDownloadParams
   chat_message_send: ChatMessageSendParams
   quiz_start: QuizStartParams
   quiz_answer: QuizAnswerParams

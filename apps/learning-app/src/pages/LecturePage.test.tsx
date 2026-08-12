@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom'
@@ -39,6 +39,14 @@ vi.mock('@/features/chat/hooks/useChatStream', () => ({
     error: null,
   }),
 }))
+
+// barrel 全体を import すると material-viewer/pdfjs を引き込み、jsdom（DOMMatrix なし）で
+// 落ちるため、この画面が使う useMaterialDownloadQueue だけ実 submodule から通す
+vi.mock('@/features/course', async () => {
+  const { useMaterialDownloadQueue } =
+    await import('@/features/course/hooks/useMaterialDownloadQueue')
+  return { useMaterialDownloadQueue }
+})
 
 function mockResponse(data: unknown, status = 200) {
   return {
@@ -133,6 +141,20 @@ const mockMaterialsWithDisabledLink = [
     revised_at: '2026-03-01T10:00:00+09:00',
   },
 ]
+
+const mockMaterialDetail = {
+  id: 'mat-1',
+  title: 'スライド',
+  document_type: 'file',
+  content_url: 'https://mozilla.github.io/pdf.js/web/compressed.tracemonkey-pldi-09.pdf',
+  indexing_status: 'indexed',
+  revised_at: '2026-03-01T10:00:00+09:00',
+  course_slug: 'llm-2026s',
+  course_title: 'LLM講座 2026 Spring',
+  lecture_slug: 'lecture-01',
+  lecture_title: '第1回 大規模言語モデルの基礎',
+  source_label: null,
+}
 
 function renderLecturePage(courseSlug = 'llm-2026s', lectureSlug = 'lecture-01') {
   const queryClient = new QueryClient({
@@ -639,6 +661,78 @@ describe('LecturePage', () => {
       const params = callArgs![1] as Record<string, unknown>
       expect(Object.keys(params)).not.toContain('external_url')
       expect(Object.keys(params)).not.toContain('url')
+    })
+  })
+
+  describe('資料カードからのダウンロード', () => {
+    // downloadable: false の出し分けは「ファイル教材どうし」で比べないと確かめられない。
+    // リンク教材は downloadable の値に関わらずボタンを持たないため、
+    // 対照にリンクを置くと downloadable の判定を消しても件数が変わらない
+    const downloadableMaterials = [
+      { ...mockMaterials[0], downloadable: true },
+      { ...mockMaterials[0], id: 'mat-3', title: '配布不可ノート', downloadable: false },
+      { ...mockMaterials[1], downloadable: true },
+    ]
+
+    beforeEach(() => {
+      mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
+        if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}')
+          return Promise.resolve(mockResponse(mockLecture))
+        if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials')
+          return Promise.resolve(mockResponse(downloadableMaterials))
+        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        return Promise.resolve(mockResponse(null))
+      })
+    })
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    it('downloadable な教材にだけダウンロードボタンを出し、押すと取得 URL を引いて保存する', async () => {
+      // jsdom は実ナビゲーションを行わないため、保存の起動はクリックの発生で観測する
+      const clickedHrefs: string[] = []
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+        this: HTMLAnchorElement
+      ) {
+        clickedHrefs.push(this.href)
+      })
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            ...mockMaterialDetail,
+            content_url: 'https://example-bucket.s3.amazonaws.com/mat-1.pdf?sig=x',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+
+      renderLecturePage()
+      await waitFor(() => {
+        expect(screen.getByText('スライド')).toBeInTheDocument()
+      })
+
+      // 3 件のうちボタンが出るのは downloadable なファイル教材 1 件だけ。
+      // 残りは配布不可のファイル教材（downloadable: false）と、downloadable な外部リンク教材
+      expect(screen.getAllByRole('button', { name: 'ダウンロード' })).toHaveLength(1)
+
+      fireEvent.click(screen.getByRole('button', { name: 'ダウンロード' }))
+
+      await waitFor(() => {
+        expect(clickedHrefs).toHaveLength(1)
+      })
+      const fetched = fetchSpy.mock.calls[0]?.[0]
+      const fetchedUrl = fetched instanceof Request ? fetched.url : String(fetched)
+      expect(fetchedUrl).toContain('/v1/materials/mat-1')
+      expect(clickedHrefs[0]).toContain('mat-1.pdf')
+      expect(mockTrackEvent).toHaveBeenCalledWith('material_download', {
+        screen_name: 'lecture_detail',
+        material_id: 'mat-1',
+        material_title: 'スライド',
+        course_slug: 'llm-2026s',
+        lecture_slug: 'lecture-01',
+      })
     })
   })
 })
