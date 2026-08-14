@@ -14,7 +14,7 @@ Write stories as clear references for both humans and AI agents.
 - Each story demonstrates one concept or one concrete use case; avoid mixing unrelated variants.
 - Describe why the demonstrated state is used, not only what it renders. Add summaries when intent is not obvious from the name.
 - Write descriptions for Storybook viewers: explain the UI and when to use it. Implementation/process notes (e.g. "route layer not implemented yet") belong in code comments, not displayed descriptions.
-- Organize titles as `Components/<group>/<ComponentName>` (`<group>` mirrors the owning source directory, e.g. `src/components/instructor-questions/`) and `Screens/<ScreenName>` for screen-level compositions. learning-app's existing `Chat/*` / `Screen/*` / `Layout/*` groups are legacy; migrate stories to this hierarchy when adding or editing them.
+- Organize titles as `Components/<group>/<ComponentName>` (`<group>` mirrors the owning source directory, e.g. `Components/course/ColabActions` for `src/features/course/components/`) and `Screens/<ScreenName>` for screen-level compositions. learning-app's existing `Chat/*` / `Screen/*` / `Layout/*` groups are legacy; migrate stories to this hierarchy when adding or editing them.
 - Exclude instruction-only, anti-pattern, or deprecated stories from the manifest with `/** !manifest */`.
 
 ```tsx

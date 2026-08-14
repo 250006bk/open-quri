@@ -10,7 +10,7 @@ Post pending review comments via GraphQL; user submits on GitHub. Input: PR numb
 ## Phase 1: Gather context
 
 - `gh pr view <number>` + `gh pr diff <number>`; read surrounding code
-- Check `.claude/rules/` for criteria
+- Check `CLAUDE.md` and `.claude/skills/` for criteria
 
 ## Phase 2: Analyze
 

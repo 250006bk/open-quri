@@ -50,7 +50,7 @@ Analyze **all commits**, not just the latest.
 
 ### PR Description
 
-Use `.github/PULL_REQUEST_TEMPLATE.md`. Include:
+Follow the repository's pull request template when one exists. Include:
 - Summary of changes
 - Implementation details
 - Verification results

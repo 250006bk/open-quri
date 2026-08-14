@@ -11,8 +11,8 @@ paths:
 
 # Test Fidelity
 
-`testing.md` covers shape and balance. This rule covers a failure mode reviews
-keep catching: tests that exist but no longer prove anything.
+Tests that exist but no longer prove anything are a failure mode reviews keep
+catching. This Skill covers that failure mode.
 
 ## Mocks Must Match Reality
 
