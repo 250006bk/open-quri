@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import ChangelogPage from './ChangelogPage'
+import { changelogEntries } from '@/features/changelog'
 import { useLocaleStore } from '@/stores/localeStore'
 
 describe('ChangelogPage', () => {
@@ -16,9 +17,9 @@ describe('ChangelogPage', () => {
     expect(screen.getAllByText('英語対応').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('質問レコメンド')).toBeInTheDocument()
     expect(screen.getByText('学習メモ')).toBeInTheDocument()
-    expect(screen.getByText('講師にも質問')).toBeInTheDocument()
+    expect(screen.queryByText('講師にも質問')).not.toBeInTheDocument()
     expect(screen.getByText('理解度測定')).toBeInTheDocument()
-    expect(screen.getAllByText('進行中')).toHaveLength(2)
+    expect(screen.getAllByText('進行中')).toHaveLength(3)
     expect(screen.queryByText('教材や問題を選んだ言語で読めるようにする')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'リリース済み' })).not.toBeInTheDocument()
     expect(
@@ -53,6 +54,7 @@ describe('ChangelogPage', () => {
     expect(
       screen.queryByText('チャットが参照できる教材の範囲をより正確にしました')
     ).not.toBeInTheDocument()
+    expect(screen.getByText('AIチャットから講師にも質問できるようになりました')).toBeInTheDocument()
     expect(screen.getByText('Quri ベータ版をリリースしました')).toBeInTheDocument()
     expect(screen.queryByText('教材の一部が欠けにくくなりました')).not.toBeInTheDocument()
     expect(screen.queryByText(/PR #/)).not.toBeInTheDocument()
@@ -71,9 +73,9 @@ describe('ChangelogPage', () => {
     expect(screen.getAllByText('English support').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('Question recommendations')).toBeInTheDocument()
     expect(screen.getByText('Learning notes')).toBeInTheDocument()
-    expect(screen.getByText('Ask instructors')).toBeInTheDocument()
+    expect(screen.queryByText('Ask instructors')).not.toBeInTheDocument()
     expect(screen.getByText('Understanding measurement')).toBeInTheDocument()
-    expect(screen.getAllByText('In progress')).toHaveLength(2)
+    expect(screen.getAllByText('In progress')).toHaveLength(3)
     expect(screen.queryByRole('heading', { name: 'Released' })).not.toBeInTheDocument()
     expect(
       screen.getByText('You can now download materials directly from the lecture page')
@@ -109,11 +111,18 @@ describe('ChangelogPage', () => {
         'Chat now uses course materials more accurately within the right access range'
       )
     ).not.toBeInTheDocument()
+    expect(screen.getByText('You can now ask your instructor from AI chat')).toBeInTheDocument()
     expect(screen.getByText('Released the Quri beta')).toBeInTheDocument()
     expect(screen.queryByText('Materials are less likely to miss content')).not.toBeInTheDocument()
     expect(screen.queryByText(/Issue #/)).not.toBeInTheDocument()
     expect(
       screen.queryByText(/keyword_search|RAG|API|learning-app|i18n|GA4|Vite|favicon/)
     ).not.toBeInTheDocument()
+  })
+
+  it('更新履歴を日付の新しい順に並べる', () => {
+    const dates = changelogEntries.map((entry) => entry.date)
+
+    expect(dates).toEqual([...dates].sort().reverse())
   })
 })

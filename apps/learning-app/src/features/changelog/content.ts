@@ -26,9 +26,7 @@ export const roadmapItems: RoadmapItem[] = [
   },
   {
     label: { ja: '学習メモ', en: 'Learning notes' },
-  },
-  {
-    label: { ja: '講師にも質問', en: 'Ask instructors' },
+    status: 'inProgress',
   },
   {
     label: { ja: '理解度測定', en: 'Understanding measurement' },
@@ -113,6 +111,19 @@ export const changelogEntries: ChangelogEntry[] = [
       en: 'Links written inside PDF materials can now be clicked and opened directly while you are reading. Previously they could not be clicked.',
     },
     categories: [{ ja: '教材', en: 'Materials' }],
+  },
+  {
+    date: '2026-06-19',
+    type: 'feature',
+    title: {
+      ja: 'AIチャットから講師にも質問できるようになりました',
+      en: 'You can now ask your instructor from AI chat',
+    },
+    description: {
+      ja: 'AIの回答で解決しないときは、チャットの「講師にも質問する」から同じ内容を講師にも送れるようになりました。講師からの回答は未読の印をつけて届き、質問と回答をまとめて見返せます。質問はコースや講義を選んで送るしくみで、講師が受け付けている回にだけ送れます。ただし、コースによっては対応していない場合がありますのでご了承ください。',
+      en: 'When an AI answer does not resolve your question, you can now send the same question to your instructor from "Ask your instructor too" in chat. Replies arrive with an unread marker, and you can look back at your question and the reply together. Questions are sent for a specific course or lecture, and only where the instructor is accepting them.',
+    },
+    categories: [{ ja: '講師への質問', en: 'Instructor questions' }],
   },
   {
     date: '2026-06-18',
