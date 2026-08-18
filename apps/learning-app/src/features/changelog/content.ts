@@ -37,6 +37,45 @@ export const roadmapItems: RoadmapItem[] = [
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: '2026-08-17',
+    type: 'feature',
+    title: {
+      ja: '教材を開かなくても講義ページから直接ダウンロードできるようになりました',
+      en: 'You can now download materials directly from the lecture page',
+    },
+    description: {
+      ja: 'これまでは教材を1つずつ開かないとファイルをダウンロードできませんでした。講義ページの教材一覧からそのままダウンロードできるようになりました。パソコンからは、その講義の教材をまとめてダウンロードすることもできます。スマートフォンやタブレットでは、1件ずつのダウンロードになります。',
+      en: 'You used to have to open each material one by one to download its file. You can now download straight from the material list on a lecture page. On a computer you can also download all materials in that lecture at once; on phones and tablets, materials download one at a time.',
+    },
+    categories: [{ ja: '教材', en: 'Materials' }],
+  },
+  {
+    date: '2026-08-15',
+    type: 'improvement',
+    title: {
+      ja: '教材を選ぶとすぐに閲覧画面が開くようになりました',
+      en: 'Selecting a material now opens the viewer right away',
+    },
+    description: {
+      ja: 'これまでは教材を選ぶと小さなプレビューがいったん開き、「全画面で見る」を押してから閲覧画面に移る必要がありました。教材を選んだ時点で閲覧画面が開くようにして、チャットと並べて読み始めるまでの一手間をなくしました。',
+      en: 'Selecting a material used to open a small preview first, and you had to choose "View full screen" to reach the viewer. The viewer now opens as soon as you select a material, so you can start reading alongside chat in a single step.',
+    },
+    categories: [{ ja: '教材', en: 'Materials' }],
+  },
+  {
+    date: '2026-08-15',
+    type: 'fix',
+    title: {
+      ja: '画像の多いPDF教材をスマートフォンで開いても落ちにくくなりました',
+      en: 'PDF materials with many images no longer crash as easily on smartphones',
+    },
+    description: {
+      ja: 'これまではPDF教材を開くと全ページを一度に表示する準備をしていたため、画像を多く含む教材ではスマートフォンで動作が重くなり、画面が読み込み直されてログイン画面に戻ってしまうことがありました。画面に映っているページだけを表示するようにして、端末にかかる負担を減らしました。',
+      en: 'Opening a PDF material used to prepare every page for display at once, so materials with many images could slow your phone down and even reload the app, sending you back to the sign-in screen. Only the pages on your screen are prepared now, which reduces the load on your device.',
+    },
+    categories: [{ ja: '教材', en: 'Materials' }],
+  },
+  {
     date: '2026-07-28',
     type: 'improvement',
     title: {
