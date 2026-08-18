@@ -1,4 +1,5 @@
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { vi, type Mock } from 'vitest'
 import { useAuth0 } from '@auth0/auth0-react'
 import { createMockAuth0State } from '@/test/auth-helpers'
@@ -22,5 +23,21 @@ describe('LoginPage', () => {
     render(<LoginPage />)
 
     expect(sendInitialPageView).toHaveBeenCalledOnce()
+  })
+
+  it('ログインボタンをクリックすると現在の URL を appState.returnTo に載せて loginWithRedirect を呼び出す', async () => {
+    const user = userEvent.setup()
+    const loginWithRedirect = vi.fn()
+    mockUseAuth0.mockReturnValue(
+      createMockAuth0State({ isAuthenticated: false, loginWithRedirect })
+    )
+    window.history.pushState({}, '', '/courses/ml-101?tab=materials')
+
+    render(<LoginPage />)
+    await user.click(screen.getByRole('button', { name: /Sign in to start/ }))
+
+    expect(loginWithRedirect).toHaveBeenCalledWith({
+      appState: { returnTo: '/courses/ml-101?tab=materials' },
+    })
   })
 })
