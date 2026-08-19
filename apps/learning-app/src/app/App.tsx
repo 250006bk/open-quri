@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
-import { BrowserRouter } from 'react-router-dom'
-import { Auth0Provider } from '@auth0/auth0-react'
+import { useCallback, useMemo } from 'react'
+import { BrowserRouter, useNavigate } from 'react-router-dom'
+import { Auth0Provider, type AppState } from '@auth0/auth0-react'
 import createQueryClient from 'openapi-react-query'
 import AuthGuard from '@/components/AuthGuard'
 import AuthApiProvider from '@/components/AuthApiProvider'
@@ -9,6 +9,7 @@ import { api } from '@/lib/api'
 import { resolveApiMode } from '@/lib/apiMode'
 import { ApiProvider } from '@/lib/api-context'
 import { AuthUserProvider } from '@/lib/auth-context'
+import { resolveReturnTo } from '@/lib/returnTo'
 import { t } from '@/i18n/messages'
 import { useLocaleStore } from '@/stores/localeStore'
 import AppProvider from './provider'
@@ -34,32 +35,75 @@ function MswApiProvider({ children }: { children: React.ReactNode }) {
   )
 }
 
+/**
+ * Auth0Provider を BrowserRouter の内側に配置するためのラッパー。
+ *
+ * ログイン完了後 (onRedirectCallback) に appState.returnTo へ復帰させるには
+ * react-router の useNavigate が必要。Auth0Provider が BrowserRouter の外側にある
+ * と onRedirectCallback 内では router context を参照できないため、ここで
+ * BrowserRouter の内側から Auth0Provider を組み立てる。
+ */
+function Auth0ProviderWithNavigate({
+  domain,
+  clientId,
+  audience,
+  children,
+}: {
+  domain: string
+  clientId: string
+  audience: string
+  children: React.ReactNode
+}) {
+  const navigate = useNavigate()
+
+  const onRedirectCallback = useCallback(
+    (appState?: AppState) => {
+      navigate(resolveReturnTo(appState?.returnTo), { replace: true })
+    },
+    [navigate]
+  )
+
+  return (
+    <Auth0Provider
+      domain={domain}
+      clientId={clientId}
+      authorizationParams={{
+        redirect_uri: window.location.origin,
+        audience,
+      }}
+      onRedirectCallback={onRedirectCallback}
+    >
+      {children}
+    </Auth0Provider>
+  )
+}
+
 function App() {
   const mode = resolveApiMode()
 
   // MSW モード時（VITE_API_BASE_URL 未設定）は Auth0 をバイパスする
   if (mode === 'mock') {
     return (
-      <AppProvider>
-        <BrowserRouter>
+      <BrowserRouter>
+        <AppProvider>
           <MswApiProvider>
             <AppRoutes />
           </MswApiProvider>
-        </BrowserRouter>
-      </AppProvider>
+        </AppProvider>
+      </BrowserRouter>
     )
   }
 
   // ローカル demo-api モード（VITE_API_BASE_URL 設定 + Auth0 変数なし）
   if (mode === 'local') {
     return (
-      <AppProvider>
-        <BrowserRouter>
+      <BrowserRouter>
+        <AppProvider>
           <LocalApiProvider>
             <AppRoutes />
           </LocalApiProvider>
-        </BrowserRouter>
-      </AppProvider>
+        </AppProvider>
+      </BrowserRouter>
     )
   }
 
@@ -78,24 +122,17 @@ function App() {
   }
 
   return (
-    <Auth0Provider
-      domain={domain}
-      clientId={clientId}
-      authorizationParams={{
-        redirect_uri: window.location.origin,
-        audience,
-      }}
-    >
-      <AppProvider>
-        <BrowserRouter>
+    <BrowserRouter>
+      <Auth0ProviderWithNavigate domain={domain} clientId={clientId} audience={audience}>
+        <AppProvider>
           <AuthGuard>
             <AuthApiProvider>
               <AppRoutes />
             </AuthApiProvider>
           </AuthGuard>
-        </BrowserRouter>
-      </AppProvider>
-    </Auth0Provider>
+        </AppProvider>
+      </Auth0ProviderWithNavigate>
+    </BrowserRouter>
   )
 }
 

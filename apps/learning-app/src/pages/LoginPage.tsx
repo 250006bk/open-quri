@@ -24,7 +24,15 @@ export default function LoginPage() {
 
         <div className="w-full border-t border-border" />
 
-        <Button className="w-full" size="lg" onClick={() => loginWithRedirect()}>
+        <Button
+          className="w-full"
+          size="lg"
+          onClick={() =>
+            loginWithRedirect({
+              appState: { returnTo: window.location.pathname + window.location.search },
+            })
+          }
+        >
           <LogIn className="size-4" />
           Sign in to start
         </Button>
