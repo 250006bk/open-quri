@@ -823,6 +823,7 @@ class ChatRequest(BaseModel):
         Field(
             description="ユーザーメッセージ本文",
             examples=["ニューラルネットワークとは何ですか?"],
+            max_length=10000,
             min_length=1,
         ),
     ]

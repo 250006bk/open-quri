@@ -193,6 +193,20 @@ class TestChatSSEValidation:
         )
         assert response.status_code == 400
 
+    async def test_10000字ちょうどのmessageは受理される(self, client: AsyncClient) -> None:
+        response = await client.post(
+            "/v1/chat",
+            json={"message": "あ" * 10000, "request_token": _REQUEST_TOKEN},
+        )
+        assert response.status_code == 200
+
+    async def test_10000字を超えるmessageは422になる(self, client: AsyncClient) -> None:
+        response = await client.post(
+            "/v1/chat",
+            json={"message": "あ" * 10001, "request_token": _REQUEST_TOKEN},
+        )
+        assert response.status_code == 422
+
 
 class _FailingChatEngine:
     """ストリーミング途中で例外を投げるフェイクエンジン"""

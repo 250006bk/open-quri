@@ -507,6 +507,7 @@ ChatRequest:
     message:
       type: string
       minLength: 1
+      maxLength: 10000
       description: ユーザーメッセージ本文
       example: ニューラルネットワークとは何ですか?
     thread_id:
