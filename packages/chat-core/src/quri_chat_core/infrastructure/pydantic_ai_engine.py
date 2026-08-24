@@ -4,11 +4,8 @@ import asyncio
 import json
 import logging
 from collections.abc import AsyncIterator, Sequence
-from typing import TYPE_CHECKING, Any
+from typing import Any
 from uuid import UUID
-
-if TYPE_CHECKING:
-    from pydantic_ai.models.openai import OpenAIChatModel
 
 from pydantic_ai import Agent, RunContext
 from pydantic_ai.messages import (
@@ -27,6 +24,7 @@ from pydantic_ai.messages import (
     ToolReturnPart,
     UserPromptPart,
 )
+from pydantic_ai.models import Model
 from pydantic_ai.usage import UsageLimits
 
 from quri_chat_core.application.chat_engine_event import (
@@ -195,7 +193,7 @@ class PydanticAIChatEngine:
     def __init__(
         self,
         *,
-        model: "OpenAIChatModel",
+        model: Model,
         tool_factories: Sequence[RetrievalToolFactory] = (),
         usage_limits: UsageLimits | None = None,
     ):
