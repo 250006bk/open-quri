@@ -37,6 +37,8 @@ from quri_chat_core.infrastructure.agent_run_state import (
 from quri_chat_core.infrastructure.pydantic_ai_engine import (
     _ANSWER_BASIS_TOOL_NAME,
     _BASE_SYSTEM_PROMPT,
+    _CITATION_MARKER_END,
+    _CITATION_MARKER_START,
     PydanticAIChatEngine,
 )
 from tests.conftest import make_scripted_chat_model
@@ -630,4 +632,91 @@ class TestStreamResponseWithToolFactories:
 
         # 結合すると元のテキストに一致する
         full_text = "".join(d.content for d in deltas)
+        assert full_text == "".join(chunks)
+
+    async def test_citation_marker_is_stripped_from_streamed_text(self) -> None:
+        """gpt-5.6-luna 等が返す citation マーカーが TextPartDelta 経路で除去される(#1469)。
+
+        マーカーは "\\ue200cite\\ue202<uuid>\\ue201" の形式で、複数の delta にまたがって届く。
+        """
+        marker = f"{_CITATION_MARKER_START}cite4b34ec44-4049-424f-87b0-16c4633cfb66{_CITATION_MARKER_END}"
+        chunks = ["正則化について学びます。", marker, "続きの説明です。"]
+
+        async def streaming_text(
+            messages: list[ModelMessage], info: AgentInfo
+        ) -> AsyncIterator[str]:
+            for chunk in chunks:
+                yield chunk
+
+        engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+        engine._model = FunctionModel(stream_function=streaming_text)  # type: ignore[assignment]
+        engine._tool_factories = ()
+        engine._usage_limits = DEFAULT_USAGE_LIMITS
+
+        events = [event async for event in engine.stream_response("質問", (), resolved_scope=None)]
+
+        full_text = "".join(e.content for e in events if isinstance(e, TextDelta))
+        assert full_text == "正則化について学びます。続きの説明です。"
+        assert "cite" not in full_text
+        assert "4b34ec44-4049-424f-87b0-16c4633cfb66" not in full_text
+        assert _CITATION_MARKER_START not in full_text
+        assert _CITATION_MARKER_END not in full_text
+
+    async def test_citation_marker_split_across_many_deltas_is_stripped(self) -> None:
+        """citation マーカーが 1 文字ずつ別の delta として届いても除去される。"""
+        marker = (
+            f"{_CITATION_MARKER_START}cite26324dff-fd95-4417-bbd7-02cd71f014d6"
+            f"{_CITATION_MARKER_END}"
+        )
+        chunks = ["過学習対策として", *marker, "ドロップアウトを扱います。"]
+
+        async def streaming_text(
+            messages: list[ModelMessage], info: AgentInfo
+        ) -> AsyncIterator[str]:
+            for chunk in chunks:
+                yield chunk
+
+        engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+        engine._model = FunctionModel(stream_function=streaming_text)  # type: ignore[assignment]
+        engine._tool_factories = ()
+        engine._usage_limits = DEFAULT_USAGE_LIMITS
+
+        events = [event async for event in engine.stream_response("質問", (), resolved_scope=None)]
+
+        full_text = "".join(e.content for e in events if isinstance(e, TextDelta))
+        assert full_text == "過学習対策としてドロップアウトを扱います。"
+        assert "cite" not in full_text
+
+    async def test_citation_marker_is_stripped_via_fallback_path(self) -> None:
+        """TextPartDelta を発行しないモデル(TestModel)経由でもマーカーが除去される。
+
+        末尾フォールバック（emitted_text_length < len(final_text)）経路の回帰を保護する。
+        """
+        marker = f"{_CITATION_MARKER_START}citedeadbeef-dead-beef-dead-beefdeadbeef{_CITATION_MARKER_END}"
+        engine = _make_engine(result_text=f"テストの回答です{marker}。")
+
+        events = [event async for event in engine.stream_response("質問", (), resolved_scope=None)]
+
+        full_text = "".join(e.content for e in events if isinstance(e, TextDelta))
+        assert full_text == "テストの回答です。"
+        assert "cite" not in full_text
+
+    async def test_text_without_citation_marker_is_unaffected(self) -> None:
+        """マーカーを含まない通常の応答(従来モデル相当)はそのまま emit される(回帰なし)。"""
+        chunks = ["こんにちは、", "citation の話ではありません。"]
+
+        async def streaming_text(
+            messages: list[ModelMessage], info: AgentInfo
+        ) -> AsyncIterator[str]:
+            for chunk in chunks:
+                yield chunk
+
+        engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+        engine._model = FunctionModel(stream_function=streaming_text)  # type: ignore[assignment]
+        engine._tool_factories = ()
+        engine._usage_limits = DEFAULT_USAGE_LIMITS
+
+        events = [event async for event in engine.stream_response("質問", (), resolved_scope=None)]
+
+        full_text = "".join(e.content for e in events if isinstance(e, TextDelta))
         assert full_text == "".join(chunks)

@@ -64,6 +64,45 @@ _EXTENSION_TO_MEDIA_TYPE: dict[str, str] = {
 # pydantic-ai 内部の output tool（final_result 等）は自動的に除外される。
 _USER_VISIBLE_TOOLS: frozenset[str] = frozenset({"keyword_search", "vector_search"})
 
+# Responses API の一部モデル（gpt-5.6-luna 等）は、citation annotation を
+# private-use area の不可視文字で囲んだトークン（例: "cite4b34ec44-..."）を
+# テキストデルタにそのまま含めて返すことがある（#1469）。開始/終了マーカーはこの 2 文字。
+_CITATION_MARKER_START = "\ue200"
+_CITATION_MARKER_END = "\ue201"
+
+
+class _CitationMarkerFilter:
+    """テキストストリームに混入する citation annotation マーカーを除去する。
+
+    マーカーは token 単位の delta にまたがって届き得るため、開始マーカーを検出したら
+    終了マーカーが届くまでテキストを保留し、区間ごと（マーカー自体を含めて）破棄する。
+    ストリームが終了マーカーの前で終わった場合は、保留分をそのまま破棄する
+    （不可視文字を含む断片を本文へ漏らさないことを優先する）。
+    """
+
+    def __init__(self) -> None:
+        self._buffering = False
+
+    def feed(self, chunk: str) -> str:
+        output: list[str] = []
+        remaining = chunk
+        while remaining:
+            if not self._buffering:
+                start = remaining.find(_CITATION_MARKER_START)
+                if start == -1:
+                    output.append(remaining)
+                    break
+                output.append(remaining[:start])
+                remaining = remaining[start + len(_CITATION_MARKER_START) :]
+                self._buffering = True
+            else:
+                end = remaining.find(_CITATION_MARKER_END)
+                if end == -1:
+                    break
+                remaining = remaining[end + len(_CITATION_MARKER_END) :]
+                self._buffering = False
+        return "".join(output)
+
 
 async def record_answer_basis(
     ctx: RunContext[AgentRunState],
@@ -241,6 +280,7 @@ class PydanticAIChatEngine:
         pending_reasoning_id: str | None = None
         collected_reasoning: dict[str, list[str]] = {}
         emitted_text_length = 0
+        citation_marker_filter = _CitationMarkerFilter()
 
         async def _event_handler(
             _ctx: RunContext[AgentRunState],
@@ -262,11 +302,15 @@ class PydanticAIChatEngine:
                             collected_reasoning[pending_reasoning_id].append(delta.content_delta)
                     case PartStartEvent(part=TextPart() as part) if part.content:
                         emitted_text_length += len(part.content)
-                        await event_queue.put(TextDelta(content=part.content))
+                        filtered = citation_marker_filter.feed(part.content)
+                        if filtered:
+                            await event_queue.put(TextDelta(content=filtered))
                     case PartDeltaEvent(delta=TextPartDelta() as delta):
                         if delta.content_delta:
                             emitted_text_length += len(delta.content_delta)
-                            await event_queue.put(TextDelta(content=delta.content_delta))
+                            filtered = citation_marker_filter.feed(delta.content_delta)
+                            if filtered:
+                                await event_queue.put(TextDelta(content=filtered))
                     case PartStartEvent(part=ToolCallPart() as part) if (
                         part.tool_name in _USER_VISIBLE_TOOLS
                     ):
@@ -372,7 +416,9 @@ class PydanticAIChatEngine:
 
         # TextPartDelta が emit されなかった場合（TestModel等）のフォールバック
         if emitted_text_length < len(final_text):
-            yield TextDelta(content=final_text[emitted_text_length:])
+            filtered_tail = citation_marker_filter.feed(final_text[emitted_text_length:])
+            if filtered_tail:
+                yield TextDelta(content=filtered_tail)
 
         for source_doc in _build_source_documents(deps.collected_blocks, deps.used_block_ids):
             yield source_doc
