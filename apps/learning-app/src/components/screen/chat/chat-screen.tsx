@@ -11,7 +11,7 @@ import {
   ThumbsUp,
 } from 'lucide-react'
 import { ChatMarkdown } from '@/components/ui/chat-markdown'
-import { ChatMessage, ChatMessageLoading } from '@/components/ui/chat-message'
+import { ChatMessage } from '@/components/ui/chat-message'
 import { ChatMessageActions, ChatMessageAction } from '@/components/ui/chat-message-actions'
 import { CitationSources, type CitationSourceItem } from '@/components/ui/citation-sources'
 import {
@@ -587,13 +587,11 @@ export function ChatScreen({
                         ))}
                       </div>
                     )}
-                  {/* ストリーミング中のステータス表示（ツールステップの後に表示） */}
-                  {isLoading &&
-                    (streamingStatus ? (
-                      <StreamingStatus phase={streamingStatus.phase} />
-                    ) : (
-                      <ChatMessageLoading />
-                    ))}
+                  {/* ストリーミング中のステータス表示（ツールステップの後に表示）。
+                      streamingStatus 未着手（最初のトークン待ち）も phase=null として扱い、
+                      StreamingStatus に一本化する。応答ターンが完了するまで進行中表示が
+                      途切れないようにするため。 */}
+                  {isLoading && <StreamingStatus phase={streamingStatus?.phase ?? null} />}
                 </div>
                 <ScrollToBottomButton scrollContainerRef={containerRef} />
               </div>

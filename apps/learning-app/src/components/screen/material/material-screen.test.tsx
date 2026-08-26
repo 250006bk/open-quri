@@ -112,3 +112,38 @@ describe('MaterialChatPanel scroll-to-bottom', () => {
     expect(mockScrollTo).toHaveBeenCalled()
   })
 })
+
+describe('MaterialChatPanel ローディング表示', () => {
+  function getLoadingIndicator() {
+    return document.querySelector('[data-slot="chat-message-loading"]')
+  }
+
+  it('送信直後（アシスタントメッセージ未着手）はローディングインジケータを表示する', () => {
+    render(
+      <MaterialChatPanel
+        messages={[{ id: '1', role: 'user', content: '質問' }]}
+        isLoading
+        inputValue=""
+        onInputChange={() => {}}
+      />
+    )
+
+    expect(getLoadingIndicator()).not.toBeNull()
+  })
+
+  it('アシスタントメッセージのストリーミングが始まったらローディングインジケータを消し、応答表示と二重にならない', () => {
+    render(
+      <MaterialChatPanel
+        messages={[
+          { id: '1', role: 'user', content: '質問' },
+          { id: '2', role: 'assistant', content: '回答が生成中...' },
+        ]}
+        isLoading
+        inputValue=""
+        onInputChange={() => {}}
+      />
+    )
+
+    expect(getLoadingIndicator()).toBeNull()
+  })
+})

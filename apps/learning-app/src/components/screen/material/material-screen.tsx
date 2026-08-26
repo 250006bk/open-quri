@@ -240,7 +240,12 @@ export function MaterialChatPanel({
                 )}
               </ChatMessage>
             ))}
-            {isLoading && <ChatMessageLoading />}
+            {/* 最初のトークン（アシスタントメッセージ開始）が届くまでのみ表示する。
+                届いた後はアシスタントの吹き出し自体がストリーミング表示を担うため、
+                ここで出し続けると二重表示になる。 */}
+            {isLoading && messages[messages.length - 1]?.role !== 'assistant' && (
+              <ChatMessageLoading />
+            )}
             <ScrollToBottomButton scrollContainerRef={containerRef} />
           </div>
         )}

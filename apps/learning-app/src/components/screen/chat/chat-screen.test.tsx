@@ -354,3 +354,42 @@ describe('ChatScreen ツールステップの描画位置', () => {
     ).toBeTruthy()
   })
 })
+
+describe('ChatScreen 進行中表示の継続性', () => {
+  const completedToolStep: ToolStep = {
+    toolCallId: 'call_1',
+    toolName: 'search_materials',
+    status: 'completed',
+    input: { query: 'テスト' },
+    output: { results: [] },
+  }
+
+  it('ツール実行完了〜次のイベントまでの間（phase=null）も「考え中...」を表示し続ける', () => {
+    const messages: ChatMessageItem[] = [{ id: '1', role: 'user', content: '質問' }]
+    render(
+      <ChatScreen
+        messages={messages}
+        isLoading
+        streamingStatus={{ phase: null, toolSteps: [completedToolStep] }}
+        inputValue=""
+        onInputChange={() => {}}
+        onSubmit={() => {}}
+      />
+    )
+    expect(screen.getByText('考え中...')).toBeInTheDocument()
+  })
+
+  it('最初のトークン待ち（streamingStatus 未着手）も「考え中...」を表示する', () => {
+    const messages: ChatMessageItem[] = [{ id: '1', role: 'user', content: '質問' }]
+    render(
+      <ChatScreen
+        messages={messages}
+        isLoading
+        inputValue=""
+        onInputChange={() => {}}
+        onSubmit={() => {}}
+      />
+    )
+    expect(screen.getByText('考え中...')).toBeInTheDocument()
+  })
+})
