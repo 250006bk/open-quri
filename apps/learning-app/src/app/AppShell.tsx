@@ -48,7 +48,11 @@ function AppShellContent() {
 
   // データ取得（受講中コース + 講義を一括取得）
   const { data: coursesData } = $api.useSuspenseQuery('get', '/v1/users/me/courses')
-  const { data: threadsData } = $api.useQuery('get', '/v1/threads')
+  // サイドバーには最近 50 件のみ表示すれば足りるため limit を指定し、
+  // スレッド数が多いユーザーでも API のレスポンス・DB クエリを無制限に肥大させない。
+  const { data: threadsData } = $api.useQuery('get', '/v1/threads', {
+    params: { query: { limit: 50 } },
+  })
   // 講師への質問インボックス（回答が届いた質問のみ・横断一覧）
   const { data: inboxData } = $api.useQuery('get', '/v1/users/me/instructor-questions')
 
@@ -74,10 +78,8 @@ function AppShellContent() {
     lectures: c.lectures.map((l) => ({ slug: l.slug, title: l.title })),
   }))
 
-  // スレッド一覧をサイドバー形式にマッピング
-  const recentChats = (threadsData?.threads ?? [])
-    .slice(0, 10)
-    .map((t) => ({ id: t.id, title: t.title }))
+  // スレッド一覧をサイドバー形式にマッピング（API 側で limit=50 済みなので slice 不要）
+  const recentChats = (threadsData?.threads ?? []).map((t) => ({ id: t.id, title: t.title }))
 
   // URLからアクティブチャットIDを導出
   const activeChatId = params.threadId

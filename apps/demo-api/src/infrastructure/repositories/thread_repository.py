@@ -264,8 +264,10 @@ class SqliteThreadRepository:
     ) -> Thread | None:
         return await asyncio.to_thread(self._get_thread_sync, external_id.value)
 
-    async def list_threads_by_user(self, user_sub: UserId) -> tuple[ThreadSummary, ...]:
-        return await asyncio.to_thread(self._list_threads_sync)
+    async def list_threads_by_user(
+        self, user_sub: UserId, limit: int | None = None
+    ) -> tuple[ThreadSummary, ...]:
+        return await asyncio.to_thread(self._list_threads_sync, limit)
 
     async def add_sequence_with_messages(
         self,
@@ -547,9 +549,8 @@ class SqliteThreadRepository:
                 (leaf, now, thread_internal_id),
             )
 
-    def _list_threads_sync(self) -> tuple[ThreadSummary, ...]:
-        rows = self._conn.execute(
-            """
+    def _list_threads_sync(self, limit: int | None) -> tuple[ThreadSummary, ...]:
+        query = """
             SELECT t.external_id, t.title, t.scope, t.created_at,
                    COUNT(m.id) AS message_count, MAX(m.sent_at) AS last_message_at
             FROM threads t
@@ -557,8 +558,12 @@ class SqliteThreadRepository:
             LEFT JOIN messages m ON m.sequence_id = s.id
             GROUP BY t.id
             ORDER BY COALESCE(MAX(m.sent_at), t.created_at) DESC
-            """
-        ).fetchall()
+        """
+        params: tuple[int, ...] = ()
+        if limit is not None:
+            query += " LIMIT ?"
+            params = (limit,)
+        rows = self._conn.execute(query, params).fetchall()
         return tuple(
             ThreadSummary(
                 external_id=UUID(row["external_id"]),

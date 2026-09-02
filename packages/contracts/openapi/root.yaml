@@ -668,6 +668,15 @@ paths:
         - chat
       security:
         - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+          description: 返却するスレッド数の上限（未指定時は全件を返す）
       responses:
         '200':
           description: スレッド一覧
@@ -675,6 +684,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ThreadListResponse'
+        '422':
+          description: 不正な limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       x-authz-gate: exists(course[member])
       x-authz-filter: thread[owner]
   /v1/threads/{thread_id}:
