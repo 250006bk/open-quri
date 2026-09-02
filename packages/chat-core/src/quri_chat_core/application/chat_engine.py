@@ -34,6 +34,9 @@ class ChatEngine(Protocol):
             resolved_scope: 解決済みスコープ情報（コース名・講義名・slug）
 
         Yields:
-            ChatEngineEvent（TextDelta または SourceDocument）を逐次yield
+            ChatEngineEvent（TextDelta / SourceDocument / ReasoningStarted /
+            ReasoningCompleted / ToolCallStarted / ToolInputAvailable /
+            ToolOutputAvailable / TokenUsage）を逐次yield。TokenUsage は
+            ストリーム完了時に1回だけ yield される
         """
         ...

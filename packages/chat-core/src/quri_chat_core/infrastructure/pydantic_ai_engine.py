@@ -255,7 +255,8 @@ class PydanticAIChatEngine:
             resolved_scope: 解決済みスコープ情報（コース名・講義名・slug）
 
         Yields:
-            ChatEngineEvent を逐次yield（reasoning/tool/text/source-document）
+            ChatEngineEvent を逐次yield（reasoning/tool/text/source-document）。
+            最後に TokenUsage を1回だけ yield する
         """
         logger.info("AnswerAgent 起動: model=%s", self._model.model_name)
         instructions = self._build_system_prompt(resolved_scope)
