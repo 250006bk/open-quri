@@ -350,9 +350,9 @@ class PydanticAIChatEngine:
                             )
                         )
                     case FunctionToolResultEvent() as result_event if (
-                        result_event.result.tool_name in _USER_VISIBLE_TOOLS
+                        result_event.part.tool_name in _USER_VISIBLE_TOOLS
                     ):
-                        result_part = result_event.result
+                        result_part = result_event.part
                         output: dict[str, Any] = {}
                         if isinstance(result_part, ToolReturnPart):
                             tool_content: Any = result_part.content
