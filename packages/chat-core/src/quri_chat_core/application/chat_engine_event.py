@@ -24,6 +24,7 @@ __all__ = [
     "ToolCallStarted",
     "ToolInputAvailable",
     "ToolOutputAvailable",
+    "TokenUsage",
 ]
 
 # --- テキスト ---
@@ -82,6 +83,20 @@ class ToolOutputAvailable:
     output: dict[str, Any]
 
 
+# --- トークン使用量 ---
+
+
+@dataclass(frozen=True)
+class TokenUsage:
+    """LLM呼び出しのトークン使用量イベント（UI非表示。呼び出し側のレート制限・コスト集計用）
+
+    レスポンス確定後に stream_response の最後で1回だけ yield される。
+    """
+
+    input_tokens: int
+    output_tokens: int
+
+
 type ChatEngineEvent = (
     TextDelta
     | SourceDocument
@@ -90,4 +105,5 @@ type ChatEngineEvent = (
     | ToolCallStarted
     | ToolInputAvailable
     | ToolOutputAvailable
+    | TokenUsage
 )

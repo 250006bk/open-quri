@@ -32,6 +32,7 @@ from quri_chat_core.application.chat_engine_event import (
     ReasoningCompleted,
     ReasoningStarted,
     TextDelta,
+    TokenUsage,
     ToolCallStarted,
     ToolInputAvailable,
     ToolOutputAvailable,
@@ -422,6 +423,9 @@ class PydanticAIChatEngine:
 
         for source_doc in _build_source_documents(deps.collected_blocks, deps.used_block_ids):
             yield source_doc
+
+        usage = result.usage()
+        yield TokenUsage(input_tokens=usage.input_tokens, output_tokens=usage.output_tokens)
 
     @staticmethod
     def _build_system_prompt(resolved_scope: ResolvedScope | None) -> str:
