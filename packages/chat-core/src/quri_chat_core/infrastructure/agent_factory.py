@@ -32,9 +32,9 @@ def create_openai_model(
 
     if policy.enable_thinking and policy.thinking_effort is not None:
         try:
-            from pydantic_ai.models.openai import OpenAIModelSettings
+            from pydantic_ai.models.openai import OpenAIChatModelSettings
 
-            model_settings = OpenAIModelSettings(openai_reasoning_effort=policy.thinking_effort)
+            model_settings = OpenAIChatModelSettings(openai_reasoning_effort=policy.thinking_effort)
             return OpenAIChatModel(model_name, provider=provider, settings=model_settings)
         except (ImportError, TypeError):
             # pydantic-ai が openai_reasoning_effort 未対応の場合のフォールバック
