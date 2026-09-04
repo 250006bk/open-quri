@@ -62,11 +62,14 @@ class ThreadRepository(Protocol):
         """
         ...
 
-    async def list_threads_by_user(self, user_sub: UserId) -> tuple[ThreadSummary, ...]:
+    async def list_threads_by_user(
+        self, user_sub: UserId, limit: int | None = None
+    ) -> tuple[ThreadSummary, ...]:
         """ユーザーのスレッド一覧を取得する
 
         Args:
             user_sub: ユーザーの認証識別子（Auth0 sub等）
+            limit: 返却件数の上限。Noneの場合は全件返す
 
         Returns:
             ThreadSummaryのタプル（新しい順）

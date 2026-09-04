@@ -28,6 +28,25 @@ class TestListThreads:
         assert "message_count" in thread
         assert "last_message_at" in thread
 
+    async def test_limitを指定すると件数が絞られる(self, client: AsyncClient) -> None:
+        for i in range(3):
+            await client.post(
+                "/v1/chat",
+                json={
+                    "message": f"テスト{i}",
+                    "request_token": f"550e8400-e29b-41d4-a716-44665544000{i}",
+                },
+            )
+
+        response = await client.get("/v1/threads", params={"limit": 2})
+
+        assert response.status_code == 200
+        assert len(response.json()["threads"]) == 2
+
+    async def test_limit0は422を返す(self, client: AsyncClient) -> None:
+        response = await client.get("/v1/threads", params={"limit": 0})
+        assert response.status_code == 422
+
 
 class TestGetThread:
     """GET /v1/threads/{thread_id}"""

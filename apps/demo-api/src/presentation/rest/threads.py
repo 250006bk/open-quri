@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 from py_models import (
     ChatMessage,
     Citation,
@@ -88,9 +88,12 @@ class UpdateThreadRequest(BaseModel):
 
 
 @router.get("")
-async def list_threads(repo: ThreadRepoDep) -> ThreadListResponse:
+async def list_threads(
+    repo: ThreadRepoDep,
+    limit: int | None = Query(default=None, ge=1, le=50),
+) -> ThreadListResponse:
     """スレッド一覧を取得する（更新降順）"""
-    summaries = await repo.list_threads_by_user(SINGLE_USER)
+    summaries = await repo.list_threads_by_user(SINGLE_USER, limit=limit)
     return ThreadListResponse(
         threads=[
             ThreadListItem(
