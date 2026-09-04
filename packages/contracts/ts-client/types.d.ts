@@ -2161,7 +2161,10 @@ export interface operations {
     };
     listThreads: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 返却するスレッド数の上限（未指定時は全件を返す） */
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2175,6 +2178,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ThreadListResponse"];
+                };
+            };
+            /** @description 不正な limit */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

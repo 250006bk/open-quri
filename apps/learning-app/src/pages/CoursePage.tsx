@@ -34,7 +34,10 @@ function CourseContent({ courseSlug }: { courseSlug: string }) {
   const { data: lecturesData } = $api.useQuery('get', '/v1/courses/{course_slug}/lectures', {
     params: { path: { course_slug: courseSlug } },
   })
-  const { data: threadsData } = $api.useQuery('get', '/v1/threads')
+  // このコースの直近チャット履歴を出すのに全件は不要なため、API上限のlimit=50を指定する。
+  const { data: threadsData } = $api.useQuery('get', '/v1/threads', {
+    params: { query: { limit: 50 } },
+  })
 
   // 講義一覧をマッピング
   const lectures: CourseLectureItem[] = useMemo(

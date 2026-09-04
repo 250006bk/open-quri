@@ -70,8 +70,10 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
   }
   const { sendMessage, isLoading, error, selectThread } = useChatStream(threadId ?? undefined)
 
-  // スレッド一覧（同じ講義スコープでフィルタ）
-  const { data: threadsData } = $api.useQuery('get', '/v1/threads')
+  // スレッド一覧（同じ講義スコープでフィルタ）。全件は不要なため、API上限のlimit=50を指定する。
+  const { data: threadsData } = $api.useQuery('get', '/v1/threads', {
+    params: { query: { limit: 50 } },
+  })
 
   const { data: material } = $api.useSuspenseQuery(
     'get',

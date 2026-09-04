@@ -106,6 +106,26 @@ class TestListThreadsByUser:
         summaries = await repo.list_threads_by_user(USER)
         assert summaries == ()
 
+    async def test_limitを指定すると先頭N件のみ更新降順で返す(
+        self, repo: SqliteThreadRepository
+    ) -> None:
+        await repo.create_thread(USER, "スレッド1")
+        await repo.create_thread(USER, "スレッド2")
+        await repo.create_thread(USER, "スレッド3")
+
+        full = await repo.list_threads_by_user(USER)
+        limited = await repo.list_threads_by_user(USER, limit=2)
+
+        assert len(limited) == 2
+        assert limited == full[:2]
+
+    async def test_limit未指定のときは全件返す(self, repo: SqliteThreadRepository) -> None:
+        await repo.create_thread(USER, "スレッド1")
+        await repo.create_thread(USER, "スレッド2")
+
+        summaries = await repo.list_threads_by_user(USER, limit=None)
+        assert len(summaries) == 2
+
 
 class TestAddSequenceWithMessages:
     async def test_メッセージが正しく保存される(self, repo: SqliteThreadRepository) -> None:

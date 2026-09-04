@@ -61,7 +61,10 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
   // quiz_disabled は optional なので、field を返さない旧 backend は有効として扱う
   const quizDisabled = course.quiz_disabled === true
 
-  const { data: threadsData } = $api.useQuery('get', '/v1/threads')
+  // この講義回の直近チャット履歴を出すのに全件は不要なため、API上限のlimit=50を指定する。
+  const { data: threadsData } = $api.useQuery('get', '/v1/threads', {
+    params: { query: { limit: 50 } },
+  })
   const { data: summaryData } = $api.useQuery(
     'get',
     '/v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/summary',
