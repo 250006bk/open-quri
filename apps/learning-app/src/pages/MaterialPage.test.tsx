@@ -487,6 +487,122 @@ describe('MaterialPage', () => {
     })
   })
 
+  describe('教材切替時のビューア状態', () => {
+    it('PDF から notebook へ SPA 内で遷移するとページ表示と zoom 操作がヘッダから消える', async () => {
+      mockApiGet.mockImplementation(
+        (url: string, opts?: { params?: { path?: { material_id?: string } } }) => {
+          if (url === '/v1/materials/{material_id}') {
+            const id = opts?.params?.path?.material_id ?? mockMaterial.id
+            return Promise.resolve(
+              mockResponse({
+                ...mockMaterial,
+                id,
+                ...(id === 'mat-notebook'
+                  ? { content_url: 'https://example.com/notebook.ipynb' }
+                  : {}),
+              })
+            )
+          }
+          return Promise.resolve(mockResponse(null))
+        }
+      )
+
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      })
+      render(
+        <QueryClientProvider client={queryClient}>
+          <TestApiProvider>
+            <MemoryRouter initialEntries={['/courses/llm-2026s/materials/mat-pdf']}>
+              <Link to="/courses/llm-2026s/materials/mat-notebook">go-to-notebook</Link>
+              <Routes>
+                <Route
+                  path="/courses/:courseSlug/materials/:materialId"
+                  element={<MaterialPage />}
+                />
+              </Routes>
+            </MemoryRouter>
+          </TestApiProvider>
+        </QueryClientProvider>
+      )
+
+      await waitFor(() => {
+        expect(screen.getByTestId('pdf-viewer')).toBeInTheDocument()
+      })
+      fireEvent.click(screen.getByText('load'))
+      await waitFor(() => {
+        expect(screen.getByText('1 / 10')).toBeInTheDocument()
+      })
+      expect(screen.getByLabelText('拡大表示')).toBeInTheDocument()
+
+      fireEvent.click(screen.getByText('go-to-notebook'))
+
+      await waitFor(() => {
+        expect(screen.getByTestId('notebook-viewer')).toBeInTheDocument()
+      })
+      expect(screen.queryByText('1 / 10')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('拡大表示')).not.toBeInTheDocument()
+    })
+
+    it('PDF から別の PDF へ SPA 内で遷移すると現在ページと zoom が初期値へ戻る', async () => {
+      mockApiGet.mockImplementation(
+        (url: string, opts?: { params?: { path?: { material_id?: string } } }) => {
+          if (url === '/v1/materials/{material_id}') {
+            return Promise.resolve(
+              mockResponse({
+                ...mockMaterial,
+                id: opts?.params?.path?.material_id ?? mockMaterial.id,
+              })
+            )
+          }
+          return Promise.resolve(mockResponse(null))
+        }
+      )
+
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      })
+      render(
+        <QueryClientProvider client={queryClient}>
+          <TestApiProvider>
+            <MemoryRouter initialEntries={['/courses/llm-2026s/materials/mat-pdf-a']}>
+              <Link to="/courses/llm-2026s/materials/mat-pdf-b">go-to-pdf-b</Link>
+              <Routes>
+                <Route
+                  path="/courses/:courseSlug/materials/:materialId"
+                  element={<MaterialPage />}
+                />
+              </Routes>
+            </MemoryRouter>
+          </TestApiProvider>
+        </QueryClientProvider>
+      )
+
+      await waitFor(() => {
+        expect(screen.getByTestId('pdf-viewer')).toBeInTheDocument()
+      })
+      fireEvent.click(screen.getByText('load'))
+      fireEvent.click(screen.getByText('observe-page-3'))
+      fireEvent.click(screen.getByLabelText('拡大表示'))
+      fireEvent.click(screen.getByLabelText('拡大表示'))
+      await waitFor(() => {
+        expect(screen.getByText('3 / 10')).toBeInTheDocument()
+      })
+      expect(screen.getByText('150%')).toBeInTheDocument()
+
+      fireEvent.click(screen.getByText('go-to-pdf-b'))
+
+      await waitFor(() => {
+        expect(screen.queryByText('3 / 10')).not.toBeInTheDocument()
+      })
+      fireEvent.click(screen.getByText('load'))
+      await waitFor(() => {
+        expect(screen.getByText('1 / 10')).toBeInTheDocument()
+      })
+      expect(screen.getByText('100%')).toBeInTheDocument()
+    })
+  })
+
   describe('アナリティクス: material_view', () => {
     it('content_url がある教材表示時に material_view イベントを送信する', async () => {
       renderMaterialPage()

@@ -3,9 +3,9 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import type { StateStorage } from 'zustand/middleware'
 
 interface MaterialLastPageState {
-  /** materialId → 最後に見ていた 1-based ページ番号 */
+  /** materialId → 最後に見ていた 1-based の位置（PDF はページ番号 / notebook はセル番号） */
   lastPageByMaterialId: Record<string, number>
-  /** 教材の最後に見ていたページ番号を記録する（同一値の再セットは書き込みごと省略） */
+  /** 教材の最後に見ていた位置を記録する（同一値の再セットは書き込みごと省略） */
   setLastPage: (materialId: string, page: number) => void
 }
 
@@ -44,19 +44,17 @@ const safeLocalStorage: StateStorage = {
 }
 
 /**
- * 教材ごとに「最後に見ていたページ番号」を localStorage に記録するストア。
+ * 教材ごとに「最後に見ていた位置」を localStorage に記録するストア。
  *
- * PDF 教材（full モード）のリロード・再訪時に前回位置から読み再開するために使う
- * （issue #1211）。DB には保持しないため別ブラウザ・別デバイスには引き継がれない。
- * エントリは教材を開くたびに増える一方で削除しない（1 エントリ数十バイト × 現実の
- * 教材数では localStorage 上限に遠く及ばないため、上限・TTL は意図的に持たない）。
+ * 値は 1-based の位置で、その解釈と検証は読み出し先のビューアの公開契約に任せる。
+ * エントリは教材を開くたびに増える一方で削除しない（上限・TTL は意図的に持たない）。
  */
 export const useMaterialLastPageStore = create<MaterialLastPageState>()(
   persist(
     (set, get) => ({
       lastPageByMaterialId: {},
       setLastPage: (materialId, page) => {
-        // IO はスクロール中に同じページ番号を繰り返し通知する。persist は set() のたびに
+        // IO はスクロール中に同じ位置を繰り返し通知する。persist は set() のたびに
         // localStorage へ同期書き込みするため、同一値はここで止めないと描画を阻害する。
         // reducer 内で同一 state を返しても書き込みは省略されない（zustand v5 実測）。
         if (get().lastPageByMaterialId[materialId] === page) return
@@ -72,9 +70,7 @@ export const useMaterialLastPageStore = create<MaterialLastPageState>()(
       // 文字列・配列等）は、既定の浅い merge（{...current, ...persisted}）だと初期値 {} を
       // そのまま上書きし、読み出し側の全経路（selector / setLastPage の現在値比較）を
       // 実行時 TypeError で落とす。container が plain object のときだけ採用し、それ以外は
-      // 初期状態に捨てる（issue #1211 AC: 不正な保存値でもクラッシュせず 1 ページ目から。
-      // パース不能な JSON は zustand 側が catch するのでここには来ない）。
-      // 個々の値（ページ番号）の検証は読み出し先の PdfViewer（initialPage 契約）が担う。
+      // 初期状態に捨てる（パース不能な JSON は zustand 側が catch するのでここには来ない）。
       merge: (persisted, current) => {
         const container = (persisted as { lastPageByMaterialId?: unknown } | null | undefined)
           ?.lastPageByMaterialId

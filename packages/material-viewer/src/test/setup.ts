@@ -7,10 +7,26 @@ import { configure } from '@testing-library/react'
 configure({ asyncUtilTimeout: 5000 })
 
 // react-ipynb-renderer-katex は react-syntax-highlighter の ESM 解決問題により
-// jsdom 環境でインポートできないためモック化
+// jsdom 環境でインポートできないためモック化。
+// 本物と同様に空セルを省き、描画対象セルと `.ipynb-renderer-root` 直下DOMを対応させる。
+// `data-cell-index` は描画順をテストから特定するための目印（本物には無い属性）。
 vi.mock('react-ipynb-renderer-katex', async () => {
   const React = await import('react')
+  type MockCell = { source?: unknown[]; outputs?: unknown[] }
   return {
-    IpynbRenderer: () => React.createElement('div', { 'data-testid': 'ipynb-renderer' }),
+    IpynbRenderer: ({ ipynb }: { ipynb: { cells: MockCell[] } }) =>
+      React.createElement(
+        'div',
+        { 'data-testid': 'ipynb-renderer' },
+        React.createElement(
+          'div',
+          { className: 'ipynb-renderer-root' },
+          ipynb.cells
+            .filter((cell) => (cell.source?.length ?? 0) > 0 || (cell.outputs?.length ?? 0) > 0)
+            .map((_, index) =>
+              React.createElement('div', { key: index, 'data-cell-index': index + 1 })
+            )
+        )
+      ),
   }
 })

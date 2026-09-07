@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Suspense, useState, useMemo } from 'react'
+import { Fragment, Suspense, useState, useMemo } from 'react'
 import { useParams } from 'react-router-dom'
 import { useViewTransitionNavigate as useNavigate } from '@/lib/useViewTransitionNavigate'
 import { ErrorBoundary } from 'react-error-boundary'
@@ -45,29 +45,47 @@ function HeaderIconLink({ href, label, icon }: { href: string; label: string; ic
   )
 }
 
+/** ヘッダのピル内に、区切り線を挟みながらアクション群を並べる（中身の無いグループは詰める） */
+function joinHeaderActions(...groups: ReactNode[]) {
+  const present = groups.filter(Boolean)
+  if (present.length === 0) return undefined
+  return (
+    <>
+      {present.map((group, index) => (
+        <Fragment key={index}>
+          {index > 0 && <div className="mx-1 h-4 w-px bg-secondary-foreground/30" />}
+          {group}
+        </Fragment>
+      ))}
+    </>
+  )
+}
+
 function MaterialContent({ courseSlug, materialId }: { courseSlug: string; materialId: string }) {
   const navigate = useNavigate()
   const $api = useApi()
   const [inputValue, setInputValue] = useState('')
+  const [threadId, setThreadId] = useState<string | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
   const [totalPages, setTotalPages] = useState<number | null>(null)
   const [zoom, setZoom] = useState(1.0)
-  const [threadId, setThreadId] = useState<string | null>(null)
+  const [viewerMaterialId, setViewerMaterialId] = useState(materialId)
+  const setLastPage = useMaterialLastPageStore((s) => s.setLastPage)
+  // localStorage 由来のため実行時には型に反する値（0 以下・小数・文字列）も入り得るが、値の
+  // 検証はビューアの公開契約（2 以上の整数のみ復元・それ以外は先頭から）が担うため生のまま渡す。
+  const initialPage = useMaterialLastPageStore((s) => s.lastPageByMaterialId[materialId])
+
+  // 教材ごとの状態。effect でリセットすると前の教材のページ表示・zoom が 1 フレーム残る。
+  if (materialId !== viewerMaterialId) {
+    setViewerMaterialId(materialId)
+    setCurrentPage(1)
+    setTotalPages(null)
+    setZoom(1.0)
+  }
   const { chatOpen, toggleChat } = useLayoutStore()
   const theme = useThemeStore((s) => s.theme)
   const colabOpened = useColabOpenedStore((s) => s.openedMaterialIds[materialId] === true)
   const markColabOpened = useColabOpenedStore((s) => s.markColabOpened)
-  const setLastPage = useMaterialLastPageStore((s) => s.setLastPage)
-  // 前回この教材で最後に見ていたページ。localStorage 由来のため実行時には型に反する値
-  // （0 以下・小数・文字列）も入り得るが、値の検証は PdfViewer の initialPage 公開契約
-  // （2 以上の整数のみ復元・それ以外は 1 ページ目から）が担うため、ここでは生のまま渡す。
-  const initialPage = useMaterialLastPageStore((s) => s.lastPageByMaterialId[materialId])
-  // IO が観測した現在ページ: ヘッダの n/total 表示の更新と「最後に見ていたページ」の
-  // 保存を同時に行う（issue #1211）
-  const handlePageChange = (page: number) => {
-    setCurrentPage(page)
-    setLastPage(materialId, page)
-  }
   const { sendMessage, isLoading, error, selectThread } = useChatStream(threadId ?? undefined)
 
   // スレッド一覧（同じ講義スコープでフィルタ）。全件は不要なため、API上限のlimit=50を指定する。
@@ -196,40 +214,10 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
 
   const contentUrl = material?.content_url ?? null
 
-  // ヘッダアクション: n/total 表示（read-only）+ zoom + download
-  const pageIndicator =
-    totalPages != null ? (
-      <span className="whitespace-nowrap text-xs tabular-nums text-secondary-foreground">
-        {currentPage} / {totalPages}
-      </span>
-    ) : null
-
-  // zoom コントロール: 0.25〜4.0（25%〜400%）、0.25 刻み
-  const zoomControls =
-    totalPages != null ? (
-      <>
-        <div className="mx-1 h-4 w-px bg-secondary-foreground/30" />
-        <button
-          onClick={() => setZoom((z) => Math.max(0.25, z - 0.25))}
-          disabled={zoom <= 0.25}
-          className="p-2 text-secondary-foreground transition-colors hover:text-foreground disabled:opacity-30 tap-target"
-          aria-label={t('material_zoom_out')}
-        >
-          <ZoomOut className="size-4" />
-        </button>
-        <span className="text-xs tabular-nums text-secondary-foreground">
-          {Math.round(zoom * 100)}%
-        </span>
-        <button
-          onClick={() => setZoom((z) => Math.min(4, z + 0.25))}
-          disabled={zoom >= 4}
-          className="p-2 text-secondary-foreground transition-colors hover:text-foreground disabled:opacity-30 tap-target"
-          aria-label={t('material_zoom_in')}
-        >
-          <ZoomIn className="size-4" />
-        </button>
-      </>
-    ) : null
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page)
+    setLastPage(materialId, page)
+  }
 
   // 講義詳細ページのカードからの DL だけを計測すると、ここからの DL がまるごと
   // 抜け落ちて「ダウンロード率」の分母に使えなくなるため、同じイベントを送る
@@ -254,18 +242,6 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
       >
         <Download className="size-4" />
       </a>
-    ) : null
-
-  const baseHeaderActions =
-    pageIndicator || zoomControls || downloadAction ? (
-      <>
-        {pageIndicator}
-        {zoomControls}
-        {zoomControls && downloadAction && (
-          <div className="mx-1 h-4 w-px bg-secondary-foreground/30" />
-        )}
-        {downloadAction}
-      </>
     ) : null
 
   // Colab 連携済みノートブック教材の遷移導線。google_drive_file_id は BE 側でノートブックに
@@ -307,16 +283,41 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
       </>
     ) : null
 
-  const headerActions =
-    baseHeaderActions || colabHeaderLinks ? (
+  // ページ表示（read-only）と zoom は総ページ数を通知する PDF のみ。zoom は 0.25〜4.0 の 0.25 刻み。
+  const viewerActions =
+    totalPages != null ? (
       <>
-        {baseHeaderActions}
-        {baseHeaderActions && colabHeaderLinks && (
-          <div className="mx-1 h-4 w-px bg-secondary-foreground/30" />
-        )}
-        {colabHeaderLinks}
+        <span className="whitespace-nowrap text-xs tabular-nums text-secondary-foreground">
+          {currentPage} / {totalPages}
+        </span>
+        <div className="mx-1 h-4 w-px bg-secondary-foreground/30" />
+        <button
+          onClick={() => setZoom((z) => Math.max(0.25, z - 0.25))}
+          disabled={zoom <= 0.25}
+          className="p-2 text-secondary-foreground transition-colors hover:text-foreground disabled:opacity-30 tap-target"
+          aria-label={t('material_zoom_out')}
+        >
+          <ZoomOut className="size-4" />
+        </button>
+        <span className="text-xs tabular-nums text-secondary-foreground">
+          {Math.round(zoom * 100)}%
+        </span>
+        <button
+          onClick={() => setZoom((z) => Math.min(4, z + 0.25))}
+          disabled={zoom >= 4}
+          className="p-2 text-secondary-foreground transition-colors hover:text-foreground disabled:opacity-30 tap-target"
+          aria-label={t('material_zoom_in')}
+        >
+          <ZoomIn className="size-4" />
+        </button>
       </>
-    ) : undefined
+    ) : null
+
+  const unavailable = (
+    <div className="flex h-full items-center justify-center">
+      <p className="text-sm text-muted-foreground">{t('material_unavailable_content')}</p>
+    </div>
+  )
 
   // 非公開教材は受講生に 404 として表示する（ロール認証未導入のため API は 200 を返す）
   // NOTE: React hooks より後に配置すること（hooks の呼び出し順序を安定させるため）
@@ -327,7 +328,7 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
   return (
     <MaterialScreen
       onClose={() => navigate(-1)}
-      headerActions={headerActions}
+      headerActions={joinHeaderActions(viewerActions, downloadAction, colabHeaderLinks)}
       headerStandaloneActions={colabStandaloneAction}
       chatPanelOpen={chatOpen}
       onToggleChatPanel={toggleChat}
@@ -346,20 +347,12 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
       }}
     >
       {contentUrl ? (
-        <ErrorBoundary
-          fallback={
-            <div className="flex h-full items-center justify-center">
-              <p className="text-sm text-muted-foreground">{t('material_unavailable_content')}</p>
-            </div>
-          }
-        >
+        <ErrorBoundary resetKeys={[materialId]} fallback={unavailable}>
           <MaterialFullViewer
-            // viewer は mount 時点の initialPage で復元先を確定するため、SPA 内で別教材へ
-            // 遷移したとき（同一 Route・同一インスタンス）は key で remount させないと
-            // 遷移先教材の保存ページから復元されない
+            // ビューアは mount 時点の値で復元先を確定するため、教材が変われば作り直す
             key={materialId}
             url={contentUrl}
-            revisedAt={material?.revised_at}
+            revisedAt={material.revised_at}
             onPageChange={handlePageChange}
             onLoadSuccess={setTotalPages}
             theme={theme}
@@ -368,9 +361,7 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
           />
         </ErrorBoundary>
       ) : (
-        <div className="flex h-full items-center justify-center">
-          <p className="text-sm text-muted-foreground">{t('material_unavailable_content')}</p>
-        </div>
+        unavailable
       )}
     </MaterialScreen>
   )
