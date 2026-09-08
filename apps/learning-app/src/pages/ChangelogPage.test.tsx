@@ -23,6 +23,9 @@ describe('ChangelogPage', () => {
     expect(screen.queryByText('教材や問題を選んだ言語で読めるようにする')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'リリース済み' })).not.toBeInTheDocument()
     expect(
+      screen.getByText('演習ノートブックを最後に見ていた位置から読み返せるようになりました')
+    ).toBeInTheDocument()
+    expect(
       screen.getByText('教材を開かなくても講義ページから直接ダウンロードできるようになりました')
     ).toBeInTheDocument()
     expect(screen.getByText('教材を選ぶとすぐに閲覧画面が開くようになりました')).toBeInTheDocument()
@@ -77,6 +80,7 @@ describe('ChangelogPage', () => {
     expect(screen.getByText('Understanding measurement')).toBeInTheDocument()
     expect(screen.getAllByText('In progress')).toHaveLength(3)
     expect(screen.queryByRole('heading', { name: 'Released' })).not.toBeInTheDocument()
+    expect(screen.getByText('Exercise notebooks now reopen where you left off')).toBeInTheDocument()
     expect(
       screen.getByText('You can now download materials directly from the lecture page')
     ).toBeInTheDocument()

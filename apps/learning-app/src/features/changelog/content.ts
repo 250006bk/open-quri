@@ -35,6 +35,19 @@ export const roadmapItems: RoadmapItem[] = [
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: '2026-09-07',
+    type: 'improvement',
+    title: {
+      ja: '演習ノートブックを最後に見ていた位置から読み返せるようになりました',
+      en: 'Exercise notebooks now reopen where you left off',
+    },
+    description: {
+      ja: '演習ノートブック教材を閉じたり、別のタブに移動して戻ってきたりしても、最後に見ていた位置から続けて読めるようになりました。教材ごとに位置を覚えているので、長いノートブックでも毎回読んでいた場所を探し直す必要がありません。',
+      en: 'When you reopen an exercise notebook after closing it or switching to another tab and coming back, it now continues from where you were reading. Each material remembers your position, so you no longer have to search through long notebooks to find where you left off.',
+    },
+    categories: [{ ja: '教材', en: 'Materials' }],
+  },
+  {
     date: '2026-08-17',
     type: 'feature',
     title: {
