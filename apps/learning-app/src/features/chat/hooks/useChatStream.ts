@@ -13,7 +13,7 @@ import type { ChatStreamEvent } from '@quri/contracts/sse'
 import { useClient } from '@/lib/api-context'
 import type { ScopeRef, ContextReference } from '@/features/context'
 import { t } from '@/i18n/messages'
-import { generateId, mapServerTraceSteps, useChatStore } from '../stores/chatStore'
+import { generateId, useChatStore } from '../stores/chatStore'
 
 export function useChatStream(trackingThreadId?: string) {
   const client = useClient()
@@ -278,50 +278,10 @@ export function useChatStream(trackingThreadId?: string) {
     abortRef.current?.abort()
   }, [])
 
-  /** 既存スレッドを選択し、未ロードならサーバーから取得してhydrateする */
-  const selectThread = useCallback(
-    async (threadId: string) => {
-      if (!useChatStore.getState().threads.has(threadId)) {
-        const { data } = await client.GET('/v1/threads/{thread_id}', {
-          params: { path: { thread_id: threadId } },
-        })
-        if (data) {
-          const messages = data.messages.map((m) => ({
-            id: m.id,
-            role: m.role,
-            content: m.content,
-            timestamp: new Date(m.sent_at).getTime(),
-            feedback: m.feedback,
-            ...(m.citations &&
-              m.citations.length > 0 && {
-                citations: m.citations.map((c) => ({
-                  sourceType: c.source_type as 'material',
-                  mediaType: c.media_type,
-                  title: c.title,
-                  excerpt: c.excerpt,
-                  materialId: c.material_id,
-                  documentType: c.document_type,
-                  externalUrl: c.external_url,
-                  pageNumber: c.page_number ?? undefined,
-                })),
-              }),
-            ...(m.trace_steps &&
-              m.trace_steps.length > 0 && {
-                traceSteps: mapServerTraceSteps(m.trace_steps),
-              }),
-          }))
-          useChatStore.getState().setMessages(threadId, messages)
-        }
-      }
-    },
-    [client]
-  )
-
   return {
     error,
     sendMessage,
     stop,
-    selectThread,
     isLoading: threadStatus === 'streaming',
   }
 }

@@ -24,6 +24,8 @@ export type InstructorQuestionDetailPanelProps = {
   onOpenChange: (open: boolean) => void
   /** 表示する講師への質問の詳細（null なら何も表示しない）。 */
   detail: InstructorQuestionDetailItem | null
+  /** 画面幅に関わらず overlay で開く。`useIsDesktop()` はウィンドウ幅で判定するため、教材サイドバーのような狭い容器では true を渡す。 */
+  forceOverlay?: boolean
 }
 
 /** ヘッダ + 本文。インライン側パネル / overlay の両方で同じ中身を描画する。 */
@@ -100,21 +102,18 @@ function PanelBody({
 }
 
 /**
- * 講師とのやりとり（質問・回答）の詳細を出す右サイドパネル。AI チャットのタイムラインには
- * ステータス行だけを並べ、本体はこのパネルに分離することで両者を混ぜない。
- *
- * lg+ ではスレッドの右に並ぶ「インライン側パネル」（非モーダル）。スレッドを覆い隠さず、
- * 文脈（AI 対話・ステータス行）を見ながら質問・回答を読める。<lg では画面に並べる余地が
- * ないため overlay（`OverlayPanel`）として上に重ねる。
+ * 講師とのやりとりの詳細。lg+ ではスレッドの右に並べ、AI 対話とステータス行を見ながら読めるようにする。
+ * <lg は並べる余地が無いので overlay として上に重ねる。
  */
 export function InstructorQuestionDetailPanel({
   open,
   onOpenChange,
   detail,
+  forceOverlay = false,
 }: InstructorQuestionDetailPanelProps) {
   const isDesktop = useIsDesktop()
 
-  if (isDesktop) {
+  if (isDesktop && !forceOverlay) {
     // 閉じているときは描画しない＝幅を占有せず、スレッドが全幅に戻る。
     if (!open) return null
     return (

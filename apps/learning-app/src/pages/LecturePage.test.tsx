@@ -33,7 +33,6 @@ vi.mock('@/features/chat/hooks/useChatStream', () => ({
   useChatStream: () => ({
     sendMessage: vi.fn().mockReturnValue('mock-token'),
     stop: vi.fn(),
-    selectThread: vi.fn(),
     status: 'idle',
     isLoading: false,
     error: null,

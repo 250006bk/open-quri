@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 import { t } from '@/i18n/messages'
 
 export type InstructorQuestionPopoverProps = {
-  /** Popover の開閉状態。呼び出し側 (ChatPage) が保持する。 */
+  /** Popover の開閉状態。呼び出し側が保持する。 */
   open: boolean
   /** 開閉トグル。 */
   onOpenChange: (open: boolean) => void

@@ -60,6 +60,9 @@ const mockCourseList: Array<{
   },
 ]
 
+/** 起動時刻からの相対日時を ISO 文字列で返す（負値で過去） */
+const daysFromNow = (days: number) => new Date(Date.now() + days * 86400000).toISOString()
+
 const mockLectures: Record<
   string,
   Array<{
@@ -126,17 +129,18 @@ const mockLectures: Record<
       scheduled_at: '2026-05-08T15:00:00+09:00',
     },
   ],
-  // 講師質問フロー（Story 6）デモ用。各 slug で受付状態が異なる。
+  // 講師質問デモ用。各 slug で受付状態が異なる。
   // - lecture-01: 受付中（scheduled_at 3日前、window 7日 → 今日は期間内）
   // - lecture-guest: 除外（instructor_question_excluded: true）
   // - lecture-closed: 受付終了（instructor_question_closes_at が過去）
   // - lecture-future: 受付前（instructor_question_opens_at が未来）
+  // 日付経過で状態が変わらないよう、受付日時は起動時刻からの相対値にする。
   'machine-learning-101': [
     {
       slug: 'lecture-01',
       titles: { ja: '第1回 機械学習の基礎', en: 'Lecture 1: Foundations of Machine Learning' },
-      // 2026-06-21: 本日（2026-06-24）の 3 日前。window 7 日 → closes 2026-06-28 → 受付中
-      scheduled_at: '2026-06-21T10:00:00+09:00',
+      // 3 日前 → window 7 日 → closes は 4 日後 → 常に受付中
+      scheduled_at: daysFromNow(-3),
       instructor_question_excluded: false,
       instructor_question_opens_at: null,
       instructor_question_closes_at: null,
@@ -144,7 +148,7 @@ const mockLectures: Record<
     {
       slug: 'lecture-guest',
       titles: { ja: '第2回 ゲスト講義（特別回）', en: 'Lecture 2: Guest Lecture (Special)' },
-      scheduled_at: '2026-06-14T10:00:00+09:00',
+      scheduled_at: daysFromNow(-10),
       // ゲスト回など除外フラグが立っている講義。enabled であっても送信不可。
       instructor_question_excluded: true,
       instructor_question_opens_at: null,
@@ -162,10 +166,10 @@ const mockLectures: Record<
     {
       slug: 'lecture-future',
       titles: { ja: '第4回 受付前（予定回）', en: 'Lecture 4: Not Yet Open' },
-      scheduled_at: '2026-07-15T10:00:00+09:00',
+      scheduled_at: daysFromNow(7),
       instructor_question_excluded: false,
       // 講義開始日と同日に設定 → 未来なので開始前（outside_window）
-      instructor_question_opens_at: '2026-07-15T10:00:00+09:00',
+      instructor_question_opens_at: daysFromNow(7),
       instructor_question_closes_at: null,
     },
   ],

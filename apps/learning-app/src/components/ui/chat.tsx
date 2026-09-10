@@ -1,5 +1,4 @@
 import * as React from 'react'
-import { AlertCircle } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 
@@ -61,21 +60,4 @@ function ChatPanelFooter({ className, children, ...props }: React.ComponentProps
   )
 }
 
-function ChatPanelErrorBanner({ className, children, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot="chat-panel-error-banner"
-      data-testid="chat-panel-error-banner"
-      className={cn(
-        'flex items-center gap-2 px-4 py-2 text-sm text-destructive-foreground bg-destructive/10',
-        className
-      )}
-      {...props}
-    >
-      <AlertCircle className="size-4 shrink-0" />
-      {children}
-    </div>
-  )
-}
-
-export { ChatPanel, ChatPanelHeader, ChatPanelMessages, ChatPanelFooter, ChatPanelErrorBanner }
+export { ChatPanel, ChatPanelHeader, ChatPanelMessages, ChatPanelFooter }

@@ -1,0 +1,130 @@
+import { describe, it, expect } from 'vitest'
+import { toChatMessageItemFromStore, toChatMessageItemFromServer } from './messageView'
+import type { ChatMessage as StoreChatMessage } from './stores/chatStore'
+
+const baseStoreMessage: StoreChatMessage = {
+  id: 'm1',
+  role: 'assistant',
+  content: '回答',
+  timestamp: 1000,
+}
+
+describe('toChatMessageItemFromStore', () => {
+  it('feedback が未設定のストアメッセージを null に正規化する', () => {
+    expect(toChatMessageItemFromStore(baseStoreMessage)).toEqual({
+      id: 'm1',
+      role: 'assistant',
+      content: '回答',
+      feedback: null,
+    })
+  })
+
+  it('feedback が設定されていればそのまま渡す', () => {
+    expect(toChatMessageItemFromStore({ ...baseStoreMessage, feedback: 'good' }).feedback).toBe(
+      'good'
+    )
+  })
+
+  it('引用元は表示に使うフィールドだけに落とす（sourceType / mediaType は渡さない）', () => {
+    const item = toChatMessageItemFromStore({
+      ...baseStoreMessage,
+      citations: [
+        {
+          sourceType: 'material',
+          mediaType: 'application/pdf',
+          title: '資料',
+          excerpt: '抜粋',
+          materialId: 'mat-1',
+          documentType: 'file',
+          externalUrl: null,
+          pageNumber: 3,
+        },
+      ],
+    })
+
+    expect(item.citations).toEqual([
+      {
+        title: '資料',
+        excerpt: '抜粋',
+        materialId: 'mat-1',
+        documentType: 'file',
+        externalUrl: null,
+        pageNumber: 3,
+      },
+    ])
+  })
+
+  it('引用元が空配列なら citations キー自体を作らない', () => {
+    const item = toChatMessageItemFromStore({ ...baseStoreMessage, citations: [] })
+    expect('citations' in item).toBe(false)
+  })
+
+  it('トレースステップがあれば渡し、空なら traceSteps キー自体を作らない', () => {
+    const withSteps = toChatMessageItemFromStore({
+      ...baseStoreMessage,
+      traceSteps: [{ type: 'thought', content: '考え中' }],
+    })
+    expect(withSteps.traceSteps).toEqual([{ type: 'thought', content: '考え中' }])
+
+    expect(
+      'traceSteps' in toChatMessageItemFromStore({ ...baseStoreMessage, traceSteps: [] })
+    ).toBe(false)
+  })
+})
+
+describe('toChatMessageItemFromServer', () => {
+  it('snake_case のサーバーメッセージを表示用に変換する', () => {
+    const item = toChatMessageItemFromServer({
+      id: 'm2',
+      role: 'assistant',
+      content: 'サーバー回答',
+      sent_at: '2026-08-07T00:00:00Z',
+      feedback: 'bad',
+      citations: [
+        {
+          source_type: 'material',
+          media_type: 'application/pdf',
+          title: '資料',
+          excerpt: '抜粋',
+          material_id: 'mat-2',
+          document_type: 'link',
+          external_url: 'https://example.com',
+          page_number: 1,
+        },
+      ],
+      trace_steps: [{ type: 'thought', content: '考え中' }],
+    })
+
+    expect(item).toEqual({
+      id: 'm2',
+      role: 'assistant',
+      content: 'サーバー回答',
+      feedback: 'bad',
+      citations: [
+        {
+          title: '資料',
+          excerpt: '抜粋',
+          materialId: 'mat-2',
+          documentType: 'link',
+          externalUrl: 'https://example.com',
+          pageNumber: 1,
+        },
+      ],
+      traceSteps: [{ type: 'thought', content: '考え中' }],
+    })
+  })
+
+  it('引用元・トレースステップが空ならキー自体を作らない', () => {
+    const item = toChatMessageItemFromServer({
+      id: 'm3',
+      role: 'user',
+      content: '質問',
+      sent_at: '2026-08-07T00:00:00Z',
+      feedback: null,
+      citations: [],
+      trace_steps: [],
+    })
+
+    expect(item).toEqual({ id: 'm3', role: 'user', content: '質問', feedback: null })
+  })
+})

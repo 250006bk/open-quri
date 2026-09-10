@@ -1,17 +1,32 @@
 import type { ReactNode } from 'react'
-import { Fragment, Suspense, useState, useMemo } from 'react'
+import { Fragment, Suspense, useCallback, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useViewTransitionNavigate as useNavigate } from '@/lib/useViewTransitionNavigate'
 import { ErrorBoundary } from 'react-error-boundary'
 import { Download, ExternalLink, FolderOpen, ZoomIn, ZoomOut } from 'lucide-react'
 import { MaterialScreen } from '@/components/screen/material/material-screen'
+import { CitationPreviewDialog } from '@/components/screen/_shared/citation-preview-dialog'
 import { Button } from '@/components/ui/button'
+import type { CitationSourceItem } from '@/components/ui/citation-sources'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import ErrorCard from '@/components/ErrorCard'
 import ErrorFallback from '@/components/ErrorFallback'
 import { useApi } from '@/lib/api-context'
-import { useChatStream, useChatStore } from '@/features/chat'
-import type { ContextReference } from '@/features/context'
+import type { ChatMessageItem } from '@/features/chat'
+import {
+  hydrateThreadFromServer,
+  useChatStream,
+  useChatStore,
+  useInstructorQuestionFlow,
+  useMessageFeedback,
+  mergeInstructorQuestionMarkers,
+  toChatMessageItemFromServer,
+  toChatMessageItemFromStore,
+  toOperationError,
+  toStreamingStatus,
+  useScopeCourseDetail,
+} from '@/features/chat'
+import type { ContextReference, ScopeRef } from '@/features/context'
 import { useLayoutStore } from '@/stores/layoutStore'
 import { useThemeStore } from '@/stores/themeStore'
 import {
@@ -45,6 +60,11 @@ function HeaderIconLink({ href, label, icon }: { href: string; label: string; ic
   )
 }
 
+// requestToken を捨てると、SSE 確定前の送信中スレッドを再描画できない。
+type ActiveThread =
+  | { kind: 'provisional'; requestToken: string }
+  | { kind: 'confirmed'; id: string }
+
 /** ヘッダのピル内に、区切り線を挟みながらアクション群を並べる（中身の無いグループは詰める） */
 function joinHeaderActions(...groups: ReactNode[]) {
   const present = groups.filter(Boolean)
@@ -65,15 +85,20 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
   const navigate = useNavigate()
   const $api = useApi()
   const [inputValue, setInputValue] = useState('')
-  const [threadId, setThreadId] = useState<string | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
   const [totalPages, setTotalPages] = useState<number | null>(null)
   const [zoom, setZoom] = useState(1.0)
+  const [activeThread, setActiveThread] = useState<ActiveThread | null>(null)
+  // 仮 ID と実 ID を別の変数へ分けると、ストアと SSE の参照先が一致しない。
+  const threadId =
+    activeThread === null
+      ? null
+      : activeThread.kind === 'provisional'
+        ? activeThread.requestToken
+        : activeThread.id
+  const confirmedThreadId = activeThread?.kind === 'confirmed' ? activeThread.id : null
+  const [previewSource, setPreviewSource] = useState<CitationSourceItem | null>(null)
   const [viewerMaterialId, setViewerMaterialId] = useState(materialId)
-  const setLastPage = useMaterialLastPageStore((s) => s.setLastPage)
-  // localStorage 由来のため実行時には型に反する値（0 以下・小数・文字列）も入り得るが、値の
-  // 検証はビューアの公開契約（2 以上の整数のみ復元・それ以外は先頭から）が担うため生のまま渡す。
-  const initialPage = useMaterialLastPageStore((s) => s.lastPageByMaterialId[materialId])
 
   // 教材ごとの状態。effect でリセットすると前の教材のページ表示・zoom が 1 フレーム残る。
   if (materialId !== viewerMaterialId) {
@@ -86,7 +111,9 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
   const theme = useThemeStore((s) => s.theme)
   const colabOpened = useColabOpenedStore((s) => s.openedMaterialIds[materialId] === true)
   const markColabOpened = useColabOpenedStore((s) => s.markColabOpened)
-  const { sendMessage, isLoading, error, selectThread } = useChatStream(threadId ?? undefined)
+  const setLastPage = useMaterialLastPageStore((s) => s.setLastPage)
+  const initialPage = useMaterialLastPageStore((s) => s.lastPageByMaterialId[materialId])
+  const { sendMessage, isLoading, error } = useChatStream(threadId ?? undefined)
 
   // スレッド一覧（同じ講義スコープでフィルタ）。全件は不要なため、API上限のlimit=50を指定する。
   const { data: threadsData } = $api.useQuery('get', '/v1/threads', {
@@ -148,23 +175,77 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
 
   // ローカルで選択中のスレッドのメッセージを取得
   const thread = useChatStore((s) => (threadId ? s.threads.get(threadId) : undefined))
-  const messages = useMemo(
-    () =>
-      (thread?.messages ?? []).map((m) => ({
-        id: m.id,
-        role: m.role,
-        content: m.content,
-      })),
-    [thread?.messages]
+
+  // サーバー再取得を外すと、画面外で追加された講師回答が反映されない。
+  const { data: serverThread } = $api.useQuery(
+    'get',
+    '/v1/threads/{thread_id}',
+    { params: { path: { thread_id: confirmedThreadId! } } },
+    { enabled: !!confirmedThreadId, staleTime: 30_000 }
   )
 
+  // slug のままだと、講師への質問の送信先がユーザー向けのコース・講義名で表示されない。
+  const { data: courseDetail } = useScopeCourseDetail(courseSlug)
+  const { data: lectureDetail } = $api.useQuery(
+    'get',
+    '/v1/courses/{course_slug}/lectures/{lecture_slug}',
+    { params: { path: { course_slug: courseSlug, lecture_slug: lectureSlug! } } },
+    { enabled: !!lectureSlug }
+  )
+
+  // 教材の所属先以外を scope にすると、教材ページのチャットが別の履歴へ混ざる。
+  const scope = useMemo<ScopeRef>(
+    () =>
+      lectureSlug
+        ? {
+            type: 'lecture',
+            courseSlug,
+            lectureSlug,
+            label: lectureDetail?.title ?? lectureSlug,
+          }
+        : { type: 'course', courseSlug, label: courseDetail?.title ?? courseSlug },
+    [courseSlug, lectureSlug, lectureDetail?.title, courseDetail?.title]
+  )
+
+  const ensureStoreThread = useCallback(() => {
+    if (threadId && serverThread) hydrateThreadFromServer(threadId, serverThread)
+  }, [threadId, serverThread])
+
+  const { handleFeedback, pendingFeedbackMessageIds, feedbackError, dismissFeedbackError } =
+    useMessageFeedback({ threadId: threadId ?? undefined, ensureStoreThread })
+
+  const {
+    instructorQuestions,
+    instructorQuestion,
+    instructorQuestionDetail,
+    clearDetailSelection,
+    errorDialogMessage,
+    dismissErrorDialog,
+  } = useInstructorQuestionFlow({
+    threadId: threadId ?? undefined,
+    scope,
+    scopeLabel: scope.label,
+    serverInstructorQuestions: serverThread?.instructor_questions,
+    ensureStoreThread,
+  })
+
+  const messages = useMemo<ChatMessageItem[]>(() => {
+    // serverThread を使わないと、ストア復元前のメッセージが空になる。
+    const base: { ts: number; item: ChatMessageItem }[] = thread?.messages?.length
+      ? thread.messages.map((m) => ({ ts: m.timestamp, item: toChatMessageItemFromStore(m) }))
+      : (serverThread?.messages ?? []).map((m) => ({
+          ts: new Date(m.sent_at).getTime(),
+          item: toChatMessageItemFromServer(m),
+        }))
+    return mergeInstructorQuestionMarkers(base, instructorQuestions)
+  }, [thread?.messages, serverThread?.messages, instructorQuestions])
+
   const handleSubmit = (text: string) => {
-    // sendMessage に渡す scope は backend 都合で講義 or コーススコープを使うが、
-    // analytics の scope_type は「教材ページ起点」を表す 'material' を送る (spec)
+    // ストア未復元のまま送信すると既存スレッドへの追記が新規作成になる。
+    ensureStoreThread()
+    // scope.type を送ると教材ページ起点の analytics 集計が壊れる。
     const scopeType = 'material' as const
-    // sendMessage と trackEvent の両方で同じ references を参照する。
-    // 将来「閲覧中の教材を自動でコンテキスト添付」等の変更が入った時に、
-    // sendMessage 側だけ更新して analytics 側を取りこぼす事故を避ける。
+    // references を別々に作ると、送信内容と analytics の添付数がずれる。
     const references: ContextReference[] = []
     const requestToken = sendMessage(text, {
       threadId: threadId ?? undefined,
@@ -181,8 +262,7 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
             label: material?.title ?? '',
           },
       references,
-      // requestToken は仮ID。サーバーから thread_id が返ったら onThreadConfirmed で上書きされる
-      onThreadConfirmed: (realThreadId) => setThreadId(realThreadId),
+      onThreadConfirmed: (realThreadId) => setActiveThread({ kind: 'confirmed', id: realThreadId }),
     })
     // chat_message_send: クリック時即送信（SSE 確定前）
     if (threadId) {
@@ -208,7 +288,7 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
         message_length: text.length,
       })
     }
-    if (!threadId) setThreadId(requestToken)
+    if (!threadId) setActiveThread({ kind: 'provisional', requestToken })
     setInputValue('')
   }
 
@@ -326,44 +406,63 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
   }
 
   return (
-    <MaterialScreen
-      onClose={() => navigate(-1)}
-      headerActions={joinHeaderActions(viewerActions, downloadAction, colabHeaderLinks)}
-      headerStandaloneActions={colabStandaloneAction}
-      chatPanelOpen={chatOpen}
-      onToggleChatPanel={toggleChat}
-      messages={messages}
-      isLoading={isLoading}
-      error={error}
-      inputValue={inputValue}
-      onInputChange={setInputValue}
-      onSubmit={handleSubmit}
-      onNewChat={() => setThreadId(null)}
-      chats={scopedChats.slice(0, 5)}
-      allChats={scopedChats}
-      onChatClick={(chat) => {
-        selectThread(chat.id)
-        setThreadId(chat.id)
-      }}
-    >
-      {contentUrl ? (
-        <ErrorBoundary resetKeys={[materialId]} fallback={unavailable}>
-          <MaterialFullViewer
-            // ビューアは mount 時点の値で復元先を確定するため、教材が変われば作り直す
-            key={materialId}
-            url={contentUrl}
-            revisedAt={material.revised_at}
-            onPageChange={handlePageChange}
-            onLoadSuccess={setTotalPages}
-            theme={theme}
-            zoom={zoom}
-            initialPage={initialPage}
-          />
-        </ErrorBoundary>
-      ) : (
-        unavailable
-      )}
-    </MaterialScreen>
+    <>
+      <MaterialScreen
+        onClose={() => navigate(-1)}
+        headerActions={joinHeaderActions(viewerActions, downloadAction, colabHeaderLinks)}
+        headerStandaloneActions={colabStandaloneAction}
+        chatPanelOpen={chatOpen}
+        onToggleChatPanel={toggleChat}
+        messages={messages}
+        isLoading={isLoading}
+        error={error}
+        operationError={toOperationError(
+          { message: errorDialogMessage, onDismiss: dismissErrorDialog },
+          { message: feedbackError, onDismiss: dismissFeedbackError }
+        )}
+        inputValue={inputValue}
+        onInputChange={setInputValue}
+        onSubmit={handleSubmit}
+        onCitationClick={setPreviewSource}
+        onFeedback={handleFeedback}
+        pendingFeedbackMessageIds={pendingFeedbackMessageIds}
+        // 仮 ID のスレッドはサーバーに無いので、講師への質問を渡さない。
+        instructorQuestion={activeThread?.kind === 'provisional' ? undefined : instructorQuestion}
+        instructorQuestionDetail={instructorQuestionDetail}
+        streamingStatus={toStreamingStatus(thread)}
+        // 詳細選択を残すとチャット切替後も前の詳細パネルが開き続ける。
+        onNewChat={() => {
+          setActiveThread(null)
+          clearDetailSelection()
+        }}
+        chats={scopedChats.slice(0, 5)}
+        allChats={scopedChats}
+        onChatClick={(chat) => {
+          setActiveThread({ kind: 'confirmed', id: chat.id })
+          clearDetailSelection()
+        }}
+      >
+        {contentUrl ? (
+          <ErrorBoundary resetKeys={[materialId]} fallback={unavailable}>
+            <MaterialFullViewer
+              // key を外すと教材切替時に initialPage が読み直されない。
+              key={materialId}
+              url={contentUrl}
+              revisedAt={material.revised_at}
+              onPageChange={handlePageChange}
+              onLoadSuccess={setTotalPages}
+              theme={theme}
+              zoom={zoom}
+              initialPage={initialPage}
+            />
+          </ErrorBoundary>
+        ) : (
+          unavailable
+        )}
+      </MaterialScreen>
+
+      <CitationPreviewDialog source={previewSource} onClose={() => setPreviewSource(null)} />
+    </>
   )
 }
 

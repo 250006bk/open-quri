@@ -5,6 +5,8 @@ import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import MaterialPage from './MaterialPage'
 import { TestApiProvider } from '@/test/api-test-utils'
 import { useColabOpenedStore, useMaterialLastPageStore } from '@/features/course'
+import { useChatStore } from '@/features/chat'
+import { useLayoutStore } from '@/stores/layoutStore'
 
 const mockApiGet = vi.fn()
 const mockTrackEvent = vi.fn()
@@ -19,11 +21,34 @@ vi.mock('@/lib/analytics', () => ({
   trackEvent: (...args: unknown[]) => mockTrackEvent(...args),
 }))
 
+// 送信時にサーバーからスレッド ID が確定する（SSE の data-thread 相当）かどうかをテストごとに
+// 切り替える。null なら確定しないまま＝仮 ID が残る。
+const chatStream = vi.hoisted(() => ({
+  confirmedThreadId: null as string | null,
+  // 実物の sendMessage は送信時点のストアで既存 / 新規を判定するため、その時点の在否を控える。
+  storeHadThreadOnSend: null as boolean | null,
+}))
+
 vi.mock('@/features/chat/hooks/useChatStream', () => ({
   useChatStream: () => ({
-    sendMessage: vi.fn().mockReturnValue('mock-request-token'),
+    sendMessage: vi.fn(
+      (
+        _text: string,
+        options?: { threadId?: string; onThreadConfirmed?: (id: string) => void }
+      ) => {
+        chatStream.storeHadThreadOnSend = options?.threadId
+          ? useChatStore.getState().threads.has(options.threadId)
+          : null
+        // 実物は SSE の data-thread 受信時（送信呼び出しが返ったあと）に呼ぶため、
+        // 同期では呼ばない。同期にすると仮 ID の設定に上書きされ、実物と挙動が変わる。
+        if (chatStream.confirmedThreadId) {
+          const confirmed = chatStream.confirmedThreadId
+          queueMicrotask(() => options?.onThreadConfirmed?.(confirmed))
+        }
+        return 'mock-request-token'
+      }
+    ),
     stop: vi.fn(),
-    selectThread: vi.fn(),
     status: 'idle',
     isLoading: false,
     error: null,
@@ -92,7 +117,11 @@ const mockMaterial = {
   downloadable: true,
 }
 
-function renderMaterialPage(courseSlug = 'llm-2026s', materialId = 'llm-2026s-lecture-01-mat-1') {
+function renderMaterialPage(
+  courseSlug = 'llm-2026s',
+  materialId = 'llm-2026s-lecture-01-mat-1',
+  search = ''
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -100,7 +129,7 @@ function renderMaterialPage(courseSlug = 'llm-2026s', materialId = 'llm-2026s-le
   return render(
     <QueryClientProvider client={queryClient}>
       <TestApiProvider>
-        <MemoryRouter initialEntries={[`/courses/${courseSlug}/materials/${materialId}`]}>
+        <MemoryRouter initialEntries={[`/courses/${courseSlug}/materials/${materialId}${search}`]}>
           <Routes>
             <Route path="/courses/:courseSlug/materials/:materialId" element={<MaterialPage />} />
           </Routes>
@@ -771,5 +800,271 @@ describe('MaterialPage', () => {
         expect(screen.getByTestId('pdf-viewer')).toHaveAttribute('data-initial-page', '9')
       })
     })
+  })
+})
+
+describe('MaterialPage チャットのメッセージアクション結線', () => {
+  const THREAD_ID = 'thread-1'
+
+  function seedThread() {
+    useChatStore.getState().setMessages(THREAD_ID, [
+      { id: 'm1', role: 'user', content: '質問', timestamp: 1000 },
+      {
+        id: 'm2',
+        role: 'assistant',
+        content: '回答',
+        timestamp: 2000,
+        feedback: null,
+        citations: [
+          {
+            sourceType: 'material',
+            mediaType: 'application/pdf',
+            title: '引用元教材',
+            excerpt: '抜粋',
+            materialId: 'mat-cited',
+            documentType: 'file',
+            externalUrl: null,
+            pageNumber: 2,
+          },
+        ],
+      },
+    ])
+  }
+
+  /** 空状態の「最近のチャット」から既存スレッドを開いた状態にする */
+  async function openStoredThread(threadDetail: unknown = null) {
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/materials/{material_id}') return Promise.resolve(mockResponse(mockMaterial))
+      if (url === '/v1/threads')
+        return Promise.resolve(
+          mockResponse({
+            threads: [
+              {
+                id: THREAD_ID,
+                title: '前のチャット',
+                scope: { type: 'lecture', course_slug: 'llm-2026s', lecture_slug: 'lecture-01' },
+              },
+            ],
+          })
+        )
+      if (url === '/v1/threads/{thread_id}') return Promise.resolve(mockResponse(threadDetail))
+      return Promise.resolve(mockResponse(null))
+    })
+
+    renderMaterialPage()
+    await waitFor(() => expect(screen.getByTestId('pdf-viewer')).toBeInTheDocument())
+
+    fireEvent.click(await screen.findByRole('button', { name: /前のチャット/ }))
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.unstubAllGlobals()
+    chatStream.confirmedThreadId = null
+    chatStream.storeHadThreadOnSend = null
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/materials/{material_id}') return Promise.resolve(mockResponse(mockMaterial))
+      return Promise.resolve(mockResponse(null))
+    })
+    useChatStore.setState({ threads: new Map(), pendingRedirects: new Map() })
+    useLayoutStore.setState({ chatOpen: true })
+    seedThread()
+  })
+
+  it('AI 回答の下にコピー・Good/Bad のアクション行と引用元カードが出る', async () => {
+    await openStoredThread()
+
+    expect(await screen.findByRole('button', { name: 'コピー' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Good' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Bad' })).toBeInTheDocument()
+    // 引用元は既定で折りたたみ表示なので、件数トリガーの存在で確認する
+    expect(screen.getByText('1件の引用元')).toBeInTheDocument()
+  })
+
+  it('Good を押すとフィードバックが保存され、ストアにも反映される', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 204 }))
+    await openStoredThread()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Good' }))
+
+    await waitFor(() =>
+      expect(useChatStore.getState().threads.get(THREAD_ID)?.messages[1].feedback).toBe('good')
+    )
+    const feedbackCall = fetchSpy.mock.calls.find((call) => {
+      const url = typeof call[0] === 'string' ? call[0] : (call[0] as Request).url
+      return url.includes('/v1/messages/m2/feedback')
+    })
+    expect(feedbackCall).toBeDefined()
+    expect((feedbackCall![0] as Request).method).toBe('PUT')
+  })
+
+  it('サーバー表示へフォールバック中でもストアを復元して Good を反映する', async () => {
+    useChatStore.setState({ threads: new Map(), pendingRedirects: new Map() })
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 204 }))
+    await openStoredThread({
+      id: THREAD_ID,
+      title: '前のチャット',
+      messages: [
+        {
+          id: 'm2',
+          role: 'assistant',
+          content: '回答',
+          citations: [],
+          references: [],
+          trace_steps: [],
+          sent_at: '2026-08-08T00:00:00Z',
+          feedback: null,
+        },
+      ],
+      scope: { type: 'lecture', course_slug: 'llm-2026s', lecture_slug: 'lecture-01' },
+      instructor_questions: [],
+    })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Good' }))
+
+    await waitFor(() =>
+      expect(useChatStore.getState().threads.get(THREAD_ID)?.messages[0].feedback).toBe('good')
+    )
+    expect(fetchSpy).toHaveBeenCalled()
+  })
+
+  it('履歴から開いたスレッドへの送信は、ストア復元後に行う（新規スレッドが作られない）', async () => {
+    useChatStore.setState({ threads: new Map(), pendingRedirects: new Map() })
+    await openStoredThread({
+      id: THREAD_ID,
+      title: '前のチャット',
+      messages: [
+        {
+          id: 'm2',
+          role: 'assistant',
+          content: '回答',
+          citations: [],
+          references: [],
+          trace_steps: [],
+          sent_at: '2026-08-08T00:00:00Z',
+          feedback: null,
+        },
+      ],
+      scope: { type: 'lecture', course_slug: 'llm-2026s', lecture_slug: 'lecture-01' },
+      instructor_questions: [],
+    })
+    // 詳細の到着前に送ると復元自体が起きないため、表示を待ってから送信する。
+    expect(await screen.findByText('回答')).toBeInTheDocument()
+
+    const input = screen.getByPlaceholderText('質問を入力…')
+    fireEvent.change(input, { target: { value: '追加の質問' } })
+    fireEvent.submit(input.closest('form')!)
+
+    expect(chatStream.storeHadThreadOnSend).toBe(true)
+  })
+
+  it('スレッド ID が確定したらスレッド詳細を取得する', async () => {
+    chatStream.confirmedThreadId = 'thread-confirmed'
+    renderMaterialPage()
+    await waitFor(() => expect(screen.getByTestId('pdf-viewer')).toBeInTheDocument())
+
+    fireEvent.change(await screen.findByPlaceholderText('質問を入力…'), {
+      target: { value: 'こんにちは' },
+    })
+    fireEvent.submit(screen.getByPlaceholderText('質問を入力…').closest('form')!)
+
+    await waitFor(() =>
+      expect(mockApiGet.mock.calls.some((call) => call[0] === '/v1/threads/{thread_id}')).toBe(true)
+    )
+  })
+
+  it('新規スレッドの仮 ID のあいだはスレッド詳細を取得しない（サーバーに存在しないため）', async () => {
+    renderMaterialPage()
+    await waitFor(() => expect(screen.getByTestId('pdf-viewer')).toBeInTheDocument())
+
+    fireEvent.change(await screen.findByPlaceholderText('質問を入力…'), {
+      target: { value: 'こんにちは' },
+    })
+    fireEvent.submit(screen.getByPlaceholderText('質問を入力…').closest('form')!)
+
+    await waitFor(() => expect(mockApiGet).toHaveBeenCalled())
+    expect(mockApiGet.mock.calls.some((call) => call[0] === '/v1/threads/{thread_id}')).toBe(false)
+  })
+})
+
+describe('MaterialPage 講師への質問の詳細パネル', () => {
+  const THREAD_ID = 'thread-iq'
+
+  const serverThreadWithQuestion = {
+    id: THREAD_ID,
+    title: '前のチャット',
+    messages: [],
+    scope: { type: 'lecture', course_slug: 'llm-2026s', lecture_slug: 'lecture-01' },
+    instructor_questions: [
+      {
+        id: 'iq-1',
+        status: 'closed',
+        question_text: '講師への質問',
+        answer_text: 'これは講師の回答本文です',
+        asked_at: '2026-08-07T00:00:00Z',
+        answered_at: '2026-08-07T01:00:00Z',
+        answer_read_at: '2026-08-07T02:00:00Z',
+      },
+    ],
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.unstubAllGlobals()
+    useChatStore.setState({ threads: new Map(), pendingRedirects: new Map() })
+    useLayoutStore.setState({ chatOpen: true })
+    useChatStore.getState().setMessages(THREAD_ID, [
+      { id: 'm1', role: 'user', content: '質問', timestamp: 1000 },
+      { id: 'm2', role: 'assistant', content: '回答', timestamp: 2000, feedback: null },
+    ])
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/materials/{material_id}') return Promise.resolve(mockResponse(mockMaterial))
+      if (url === '/v1/threads')
+        return Promise.resolve(
+          mockResponse({
+            threads: [
+              {
+                id: THREAD_ID,
+                title: '前のチャット',
+                scope: { type: 'lecture', course_slug: 'llm-2026s', lecture_slug: 'lecture-01' },
+              },
+            ],
+          })
+        )
+      if (url === '/v1/threads/{thread_id}')
+        return Promise.resolve(mockResponse(serverThreadWithQuestion))
+      return Promise.resolve(mockResponse(null))
+    })
+  })
+
+  async function openThreadFromRecent() {
+    fireEvent.click(await screen.findByRole('button', { name: /前のチャット/ }))
+  }
+
+  it('タイムラインのステータス行をクリックすると詳細パネルが開き、講師の回答が読める', async () => {
+    renderMaterialPage()
+    await waitFor(() => expect(screen.getByTestId('pdf-viewer')).toBeInTheDocument())
+
+    await openThreadFromRecent()
+
+    fireEvent.click(await screen.findByText('講師から回答が届きました'))
+
+    expect(await screen.findByText('これは講師の回答本文です')).toBeInTheDocument()
+  })
+
+  it('新規チャットに切り替えると詳細パネルの選択が URL ごと落ち、スレッドを開き直しても勝手に開かない', async () => {
+    renderMaterialPage('llm-2026s', 'llm-2026s-lecture-01-mat-1', '?instructorQuestion=iq-1')
+    await waitFor(() => expect(screen.getByTestId('pdf-viewer')).toBeInTheDocument())
+
+    fireEvent.click(await screen.findByRole('button', { name: '新規チャット' }))
+
+    await openThreadFromRecent()
+
+    expect(await screen.findByText('講師から回答が届きました')).toBeInTheDocument()
+    expect(screen.queryByText('これは講師の回答本文です')).toBeNull()
   })
 })

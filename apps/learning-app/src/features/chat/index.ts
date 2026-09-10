@@ -1,6 +1,18 @@
 export { useChatStore, mapServerTraceSteps } from './stores/chatStore'
+export { hydrateThreadFromServer, mapServerScope } from './threadHydration'
+export { toChatMessageItemFromStore, toChatMessageItemFromServer } from './messageView'
+export { toOperationError, toStreamingStatus } from './conversationState'
+export type { ChatMessageItem, ChatInstructorQuestionConfig } from './types'
 export { useChatStream } from './hooks/useChatStream'
 export { useMarkInstructorQuestionReadOnOpen } from './hooks/useMarkInstructorQuestionReadOnOpen'
+export { useMessageFeedback } from './hooks/useMessageFeedback'
+export { useScopeCourseDetail } from './hooks/useScopeCourseDetail'
+export {
+  mergeInstructorQuestionMarkers,
+  useInstructorQuestionFlow,
+} from './hooks/useInstructorQuestionFlow'
+export { ChatConversation } from './components/ChatConversation'
+export type { ChatConversationProps } from './components/ChatConversation'
 export { useInstructorQuestionAcceptance } from './hooks/useInstructorQuestionAcceptance'
 export type { LectureAcceptanceStatus } from './hooks/useInstructorQuestionAcceptance'
 export { StreamingStatus } from './components/streaming-status'

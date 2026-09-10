@@ -689,7 +689,7 @@ describe('ChatPage', () => {
     fetchSpy.mockRestore()
   })
 
-  it('onFeedback: SSE エラーと feedback エラーが同時に立つと両方がバナーに連結表示される', async () => {
+  it('onFeedback: SSE エラーはバナー、feedback エラーはダイアログへ分ける', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = typeof input === 'string' ? input : (input as Request).url
       if (url.includes('/v1/messages/msg-2/feedback')) {
@@ -720,9 +720,10 @@ describe('ChatPage', () => {
     })
 
     await waitFor(() => {
-      const error = lastChatScreenProps.error as string | null
-      expect(error).toContain('SSE エラー')
-      expect(error).toContain('フィードバックの保存に失敗しました')
+      expect(lastChatScreenProps.error).toBe('SSE エラー')
+      expect(lastChatScreenProps.operationError).toMatchObject({
+        message: expect.stringContaining('フィードバックの保存に失敗しました'),
+      })
     })
 
     fetchSpy.mockRestore()

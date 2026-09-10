@@ -4,8 +4,8 @@ import { expect, userEvent, within } from 'storybook/test'
 import { ExternalLink, FolderOpen } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { MaterialScreen } from './material-screen'
-import type { ChatMessageItem } from './material-screen'
+import { MaterialScreen, type MaterialChatProps } from './material-screen'
+import type { ChatMessageItem } from '@/features/chat'
 
 const meta = {
   title: 'Screens/MaterialScreen',
@@ -40,6 +40,11 @@ Attentionは入力シーケンスの各要素間の関連度を計算し、重�
   },
 ]
 
+/** メッセージ付き story で本番同様にフィードバック操作を有効にする。 */
+const defaultChatActionProps = {
+  onFeedback: () => {},
+} satisfies Pick<MaterialChatProps, 'onFeedback'>
+
 function PdfPlaceholder() {
   return (
     <div className="flex h-full items-center justify-center text-muted-foreground">
@@ -72,6 +77,7 @@ function WithChatPanelStory() {
       inputValue={input}
       onInputChange={setInput}
       onSubmit={() => setInput('')}
+      {...defaultChatActionProps}
       suggestions={['この図を解説して', 'この数式の意味は？', '要約して']}
       onNewChat={() => {}}
       chats={[
@@ -207,6 +213,7 @@ function WithErrorStory() {
       inputValue={input}
       onInputChange={setInput}
       onSubmit={() => setInput('')}
+      {...defaultChatActionProps}
     >
       <PdfPlaceholder />
     </MaterialScreen>
@@ -376,4 +383,138 @@ export const NotebookWithGoogleDriveLink: Story = {
 export const Mobile: Story = {
   globals: { viewport: { value: 'iphoneSE' } },
   render: () => <WithChatPanelStory />,
+}
+
+// --- メッセージアクション（メインチャットと同じ機能一式） ---
+
+const messagesWithActions: ChatMessageItem[] = [
+  {
+    id: '1',
+    role: 'user',
+    content: 'この教材の Attention 機構について質問があります',
+  },
+  {
+    id: '2',
+    role: 'assistant',
+    content:
+      'Attention は入力シーケンスの各要素間の関連度を計算し、重要な情報に焦点を当てる仕組みです。',
+    feedback: 'good',
+    citations: [
+      {
+        title: 'attention_mechanism.pdf',
+        excerpt: 'Attention(Q, K, V) = softmax(QK^T / √d_k)V',
+        materialId: 'mat-1',
+        documentType: 'file',
+        pageNumber: 7,
+      },
+    ],
+  },
+  {
+    id: 'instructor-question-sent-iq-1',
+    role: 'instructor_question_status',
+    content: '',
+    instructorQuestionStatus: 'sent',
+    instructorQuestionId: 'iq-1',
+  },
+]
+
+/** AI 回答の下にコピー / Good・Bad / 講師にも質問するのアクション行と引用元カードが並ぶ状態。 */
+function WithMessageActionsStory() {
+  const [panelOpen, setPanelOpen] = useState(true)
+  const [input, setInput] = useState('')
+  const [feedback, setFeedback] = useState<'good' | 'bad' | null>('good')
+  const [openForMessageId, setOpenForMessageId] = useState<string | null>(null)
+
+  return (
+    <MaterialScreen
+      onClose={() => {}}
+      currentPage={7}
+      totalPages={12}
+      chatPanelOpen={panelOpen}
+      onToggleChatPanel={() => setPanelOpen(!panelOpen)}
+      messages={messagesWithActions.map((m) => (m.id === '2' ? { ...m, feedback } : m))}
+      inputValue={input}
+      onInputChange={setInput}
+      onSubmit={() => setInput('')}
+      onFeedback={(_id, next) => setFeedback(next)}
+      onCitationClick={() => {}}
+      instructorQuestion={{
+        canAskInstructor: true,
+        scopeLabel: '第3回: ニューラルネットワーク入門',
+        openForMessageId,
+        onOpenChange: (messageId, open) => setOpenForMessageId(open ? messageId : null),
+        onSubmit: () => setOpenForMessageId(null),
+      }}
+      instructorQuestionDetail={{
+        open: false,
+        onOpenChange: () => {},
+        detail: null,
+        onOpen: () => {},
+      }}
+    >
+      <PdfPlaceholder />
+    </MaterialScreen>
+  )
+}
+
+export const WithMessageActions: Story = {
+  render: () => <WithMessageActionsStory />,
+  play: async ({ canvas }) => {
+    const badButton = canvas.getByRole('button', { name: 'Bad' })
+    await userEvent.click(badButton)
+    await expect(badButton).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(canvas.getByRole('button', { name: '講師にも質問する' }))
+    await expect(within(document.body).getByText('講師に質問する')).toBeVisible()
+  },
+}
+
+/**
+ * 講師とのやりとりの詳細パネルを開いた状態。
+ * サイドバー幅ではチャット本体を潰さないよう、デスクトップでも overlay で重なる。
+ */
+function InstructorQuestionDetailStory() {
+  const [panelOpen, setPanelOpen] = useState(true)
+  const [detailOpen, setDetailOpen] = useState(true)
+  const [input, setInput] = useState('')
+
+  return (
+    <MaterialScreen
+      onClose={() => {}}
+      currentPage={7}
+      totalPages={12}
+      chatPanelOpen={panelOpen}
+      onToggleChatPanel={() => setPanelOpen(!panelOpen)}
+      messages={messagesWithActions}
+      inputValue={input}
+      onInputChange={setInput}
+      onSubmit={() => setInput('')}
+      instructorQuestionDetail={{
+        open: detailOpen,
+        onOpenChange: setDetailOpen,
+        onOpen: () => setDetailOpen(true),
+        detail: {
+          id: 'iq-1',
+          status: 'answered',
+          scopeLabel: '第3回: ニューラルネットワーク入門',
+          question: 'Attention の計算量が系列長の 2 乗になる理由が分かりません。',
+          answer:
+            'すべての要素同士の関連度を計算するため、系列長 n に対して n × n の組み合わせが必要になります。',
+        },
+      }}
+    >
+      <PdfPlaceholder />
+    </MaterialScreen>
+  )
+}
+
+export const WithInstructorQuestionDetail: Story = {
+  render: () => <InstructorQuestionDetailStory />,
+  play: async () => {
+    const body = within(document.body)
+    const dialog = body.getByRole('dialog', { name: '講師への質問' })
+    await expect(within(dialog).getByText('講師からの回答')).toBeVisible()
+    await userEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
+    await expect(body.queryByRole('dialog', { name: '講師への質問' })).not.toBeInTheDocument()
+  },
 }

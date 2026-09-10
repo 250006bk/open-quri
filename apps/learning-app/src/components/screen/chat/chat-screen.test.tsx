@@ -1,8 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ChatScreen } from './chat-screen'
-import type { ChatMessageItem } from './chat-screen'
-import type { ToolStep } from '@/features/chat'
+import type { ChatMessageItem, ToolStep } from '@/features/chat'
 
 const mockWriteText = vi.fn().mockResolvedValue(undefined)
 
@@ -352,6 +351,78 @@ describe('ChatScreen ツールステップの描画位置', () => {
     expect(
       toolLabel.compareDocumentPosition(answerText) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy()
+  })
+})
+
+describe('ChatScreen 空状態のカスタマイズ', () => {
+  it('既定では講義向けの案内文を出す', () => {
+    render(<ChatScreen messages={[]} inputValue="" onInputChange={() => {}} onSubmit={() => {}} />)
+
+    expect(screen.getByText('講義について質問してみましょう')).toBeInTheDocument()
+  })
+
+  it('emptyPrompt を渡すと案内文を差し替える', () => {
+    render(
+      <ChatScreen
+        messages={[]}
+        inputValue=""
+        onInputChange={() => {}}
+        onSubmit={() => {}}
+        emptyPrompt="この教材について質問してみましょう"
+      />
+    )
+
+    expect(screen.getByText('この教材について質問してみましょう')).toBeInTheDocument()
+    expect(screen.queryByText('講義について質問してみましょう')).toBeNull()
+  })
+
+  it('emptyStateFooter を渡すと案内文の下に追加表示する', () => {
+    render(
+      <ChatScreen
+        messages={[]}
+        inputValue=""
+        onInputChange={() => {}}
+        onSubmit={() => {}}
+        emptyStateFooter={<button>最近のチャット</button>}
+      />
+    )
+
+    expect(screen.getByRole('button', { name: '最近のチャット' })).toBeInTheDocument()
+  })
+
+  it('メッセージがあるときは空状態の追加表示を出さない', () => {
+    render(
+      <ChatScreen
+        messages={[{ id: '1', role: 'user', content: '質問' }]}
+        inputValue=""
+        onInputChange={() => {}}
+        onSubmit={() => {}}
+        emptyPrompt="この教材について質問してみましょう"
+        emptyStateFooter={<button>最近のチャット</button>}
+      />
+    )
+
+    expect(screen.queryByText('この教材について質問してみましょう')).toBeNull()
+    expect(screen.queryByRole('button', { name: '最近のチャット' })).toBeNull()
+  })
+})
+
+describe('ChatScreen 操作エラー', () => {
+  it('ダイアログを閉じるとエラー解除を通知する', () => {
+    const onDismiss = vi.fn()
+    render(
+      <ChatScreen
+        messages={mockMessages}
+        inputValue=""
+        onInputChange={() => {}}
+        onSubmit={() => {}}
+        operationError={{ message: '保存できませんでした', onDismiss }}
+      />
+    )
+
+    expect(screen.getByRole('dialog')).toHaveTextContent('保存できませんでした')
+    fireEvent.click(screen.getByRole('button', { name: '閉じる' }))
+    expect(onDismiss).toHaveBeenCalledTimes(1)
   })
 })
 

@@ -1,5 +1,6 @@
 import { render, screen, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { ChatConversation } from '@/features/chat'
 import { MaterialChatPanel } from './material-screen'
 
 describe('MaterialChatPanel close button', () => {
@@ -99,7 +100,7 @@ describe('MaterialChatPanel scroll-to-bottom', () => {
   it('ボタンクリックで最下部へスクロールする', () => {
     render(<MaterialChatPanel messages={mockMessages} inputValue="" onInputChange={() => {}} />)
 
-    const container = document.querySelector('[data-slot="chat-panel-messages"]')
+    const container = document.querySelector('[data-slot="chat-screen-messages"]')
     expect(container).not.toBeNull()
     const mockScrollTo = vi.fn()
     container!.scrollTo = mockScrollTo
@@ -113,12 +114,99 @@ describe('MaterialChatPanel scroll-to-bottom', () => {
   })
 })
 
-describe('MaterialChatPanel ローディング表示', () => {
-  function getLoadingIndicator() {
-    return document.querySelector('[data-slot="chat-message-loading"]')
-  }
+describe('MaterialChatPanel メインチャットとの機能パリティ', () => {
+  const assistantMessage = [
+    { id: '1', role: 'user' as const, content: '質問' },
+    { id: '2', role: 'assistant' as const, content: '回答', feedback: null },
+  ]
 
-  it('送信直後（アシスタントメッセージ未着手）はローディングインジケータを表示する', () => {
+  it('AI 回答の下にコピー・Good/Bad・講師に質問のアクション行を出す', () => {
+    render(
+      <MaterialChatPanel
+        messages={assistantMessage}
+        inputValue=""
+        onInputChange={() => {}}
+        onFeedback={() => {}}
+        instructorQuestion={{
+          canAskInstructor: true,
+          onOpenChange: () => {},
+          onSubmit: () => {},
+        }}
+      />
+    )
+
+    expect(screen.getByRole('button', { name: 'コピー' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Good' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Bad' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '講師にも質問する' })).toBeInTheDocument()
+  })
+
+  it('Good を押すと onFeedback に good が渡る', () => {
+    const onFeedback = vi.fn()
+    render(
+      <MaterialChatPanel
+        messages={assistantMessage}
+        inputValue=""
+        onInputChange={() => {}}
+        onFeedback={onFeedback}
+      />
+    )
+
+    screen.getByRole('button', { name: 'Good' }).click()
+
+    expect(onFeedback).toHaveBeenCalledWith('2', 'good')
+  })
+
+  it('教材ページではスコープ切替の Popover を出さない（スコープは教材で固定のため）', () => {
+    const scopeLabel = '機械学習概論'
+    // 対照。同じ描画本体でも courses を渡せばトリガーが出る＝後段の不在確認が空振りしていない。
+    const { unmount } = render(
+      <ChatConversation
+        messages={assistantMessage}
+        inputValue=""
+        onInputChange={() => {}}
+        onSubmit={() => {}}
+        scopeLabel={scopeLabel}
+        courses={[{ slug: 'ml-101', title: scopeLabel, lectures: [] }]}
+      />
+    )
+    expect(screen.getByRole('button', { name: scopeLabel })).toBeInTheDocument()
+    unmount()
+
+    render(<MaterialChatPanel messages={assistantMessage} inputValue="" onInputChange={() => {}} />)
+
+    expect(screen.queryByRole('button', { name: scopeLabel })).toBeNull()
+  })
+
+  it('空状態は教材向けの案内文と「最近のチャット」一覧を出し、クリックでスレッドを開く', () => {
+    const onChatClick = vi.fn()
+    render(
+      <MaterialChatPanel
+        messages={[]}
+        inputValue=""
+        onInputChange={() => {}}
+        chats={[{ id: 'c1', title: '前のチャット' }]}
+        onChatClick={onChatClick}
+      />
+    )
+
+    expect(screen.getByText('この教材について質問してみましょう')).toBeInTheDocument()
+    expect(screen.getByText('最近のチャット')).toBeInTheDocument()
+
+    screen.getByRole('button', { name: /前のチャット/ }).click()
+
+    expect(onChatClick).toHaveBeenCalledWith({ id: 'c1', title: '前のチャット' })
+  })
+
+  it('入力欄のプレースホルダは教材向けの文言', () => {
+    render(<MaterialChatPanel messages={[]} inputValue="" onInputChange={() => {}} />)
+
+    expect(screen.getByPlaceholderText('質問を入力…')).toBeInTheDocument()
+  })
+})
+
+describe('MaterialChatPanel ローディング表示', () => {
+  it('送信直後（アシスタントメッセージ未着手）は「考え中...」を表示する', () => {
     render(
       <MaterialChatPanel
         messages={[{ id: '1', role: 'user', content: '質問' }]}
@@ -128,10 +216,10 @@ describe('MaterialChatPanel ローディング表示', () => {
       />
     )
 
-    expect(getLoadingIndicator()).not.toBeNull()
+    expect(screen.getByText('考え中...')).toBeInTheDocument()
   })
 
-  it('アシスタントメッセージのストリーミングが始まったらローディングインジケータを消し、応答表示と二重にならない', () => {
+  it('アシスタントメッセージのストリーミング中は進行中表示を消し、応答表示と二重にならない', () => {
     render(
       <MaterialChatPanel
         messages={[
@@ -139,11 +227,12 @@ describe('MaterialChatPanel ローディング表示', () => {
           { id: '2', role: 'assistant', content: '回答が生成中...' },
         ]}
         isLoading
+        streamingStatus={{ phase: 'generating', toolSteps: [] }}
         inputValue=""
         onInputChange={() => {}}
       />
     )
 
-    expect(getLoadingIndicator()).toBeNull()
+    expect(screen.queryByText('考え中...')).toBeNull()
   })
 })

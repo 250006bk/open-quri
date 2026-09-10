@@ -1,0 +1,319 @@
+import { useCallback, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import type { components } from '@quri/contracts/types'
+import type { ScopeRef } from '@/features/context'
+import { useClient } from '@/lib/api-context'
+import { t } from '@/i18n/messages'
+import type { InstructorQuestionDetailItem } from '../components/InstructorQuestionDetailPanel'
+import { useChatStore, type InstructorQuestionEntry } from '../stores/chatStore'
+import { mapServerInstructorQuestion } from '../threadHydration'
+import type {
+  ChatInstructorQuestionConfig,
+  ChatInstructorQuestionDetailConfig,
+  ChatMessageItem,
+} from '../types'
+import { useInstructorQuestionAcceptance } from './useInstructorQuestionAcceptance'
+import { useMarkInstructorQuestionReadOnOpen } from './useMarkInstructorQuestionReadOnOpen'
+import { useScopeCourseDetail } from './useScopeCourseDetail'
+
+type ServerInstructorQuestion = components['schemas']['InstructorQuestionThreadItem']
+
+/**
+ * タイムラインに講師への質問のステータス行を差し込む。
+ *
+ * 本体（質問文・回答文）は詳細パネルに出すため、ここは「送りました」「届きました」の行だけ。
+ * 回答済みを復元すると 2 行出るのは意図どおり（送信と受信は別の出来事）。
+ */
+export function mergeInstructorQuestionMarkers(
+  base: { ts: number; item: ChatMessageItem }[],
+  questions: InstructorQuestionEntry[]
+): ChatMessageItem[] {
+  if (questions.length === 0) return base.map((b) => b.item)
+  const markers: { ts: number; item: ChatMessageItem }[] = questions.flatMap((q) => {
+    const items: { ts: number; item: ChatMessageItem }[] = [
+      {
+        ts: q.askedAt,
+        item: {
+          id: `instructor-question-sent-${q.id}`,
+          role: 'instructor_question_status',
+          content: '',
+          instructorQuestionStatus: 'sent',
+          instructorQuestionId: q.id,
+        },
+      },
+    ]
+    if (q.answeredAt != null) {
+      items.push({
+        ts: q.answeredAt,
+        item: {
+          id: `instructor-question-answered-${q.id}`,
+          role: 'instructor_question_status',
+          content: '',
+          instructorQuestionStatus: 'answered',
+          instructorQuestionId: q.id,
+        },
+      })
+    }
+    return items
+  })
+  return [...base, ...markers].sort((a, b) => a.ts - b.ts).map((x) => x.item)
+}
+
+export type UseInstructorQuestionFlowOptions = {
+  /** 対象スレッド。未確定（undefined）のあいだは送信しない。 */
+  threadId: string | undefined
+  /** チャットのスコープ。null は「未設定」で、送信させずスコープ選択を促す。 */
+  scope: ScopeRef | null
+  /** 送信先スコープの表示名（Popover と詳細パネルに出す）。 */
+  scopeLabel: string
+  /**
+   * サーバーのスレッド詳細に含まれる講師への質問。講師の回答はこのスレッドの外
+   * （lecture-console）で付くため、サーバーを真実として扱う。
+   */
+  serverInstructorQuestions?: ServerInstructorQuestion[]
+  /** 送信成功時にストアへ追加する前にスレッドを投入する（useMessageFeedback と同じ役割）。 */
+  ensureStoreThread?: () => void
+}
+
+export type UseInstructorQuestionFlowResult = {
+  /** サーバーとストアを合成した講師への質問一覧（タイムラインの合成に使う）。 */
+  instructorQuestions: InstructorQuestionEntry[]
+  /** 講師への質問ボタンを出さないときは undefined。 */
+  instructorQuestion: ChatInstructorQuestionConfig | undefined
+  /** 講師への質問の詳細表示。 */
+  instructorQuestionDetail: ChatInstructorQuestionDetailConfig
+  errorDialogMessage: string | null
+  dismissErrorDialog: () => void
+  /** URL に保持した詳細パネルの選択を解除する。 */
+  clearDetailSelection: () => void
+}
+
+/** 講師への質問の送信可否・送信・詳細表示を管理する。 */
+export function useInstructorQuestionFlow({
+  threadId,
+  scope,
+  scopeLabel,
+  serverInstructorQuestions,
+  ensureStoreThread,
+}: UseInstructorQuestionFlowOptions): UseInstructorQuestionFlowResult {
+  const client = useClient()
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  const [openForMessageId, setOpenForMessageId] = useState<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
+  const [validationError, setValidationError] = useState<string | null>(null)
+  const [errorDialogMessage, setErrorDialogMessage] = useState<string | null>(null)
+
+  const storeInstructorQuestions = useChatStore((s) =>
+    threadId ? s.threads.get(threadId)?.instructorQuestions : undefined
+  )
+
+  // スレッド切替時はローカル state を持ち越さない。effect で消すと切替後の 1 描画に
+  // 前スレッドの送信状態が残るため、描画中に捨てる。
+  const [resetThreadId, setResetThreadId] = useState(threadId)
+  if (resetThreadId !== threadId) {
+    setResetThreadId(threadId)
+    setOpenForMessageId(null)
+    setIsSubmitting(false)
+    setSubmitted(false)
+    setValidationError(null)
+    setErrorDialogMessage(null)
+  }
+
+  const courseSlug = scope?.type === 'course' || scope?.type === 'lecture' ? scope.courseSlug : null
+  const lectureSlug = scope?.type === 'lecture' ? scope.lectureSlug : null
+
+  // 講師への質問: サーバーを真実とする（回答・既読はスレッド外で更新されるため）。
+  // 送信直後でまだサーバ取得に載っていない楽観追加分（store のみ）だけを id で補完する。
+  const instructorQuestions = useMemo<InstructorQuestionEntry[]>(() => {
+    const serverList = serverInstructorQuestions?.map(mapServerInstructorQuestion) ?? []
+    const storeList = storeInstructorQuestions ?? []
+    if (serverList.length === 0) return storeList
+    const serverIds = new Set(serverList.map((q) => q.id))
+    const storeOnly = storeList.filter((q) => !serverIds.has(q.id))
+    return [...serverList, ...storeOnly]
+  }, [storeInstructorQuestions, serverInstructorQuestions])
+
+  // スコープのコースが講師への質問を許可しているか。新規コースの既定は false（opt-in）で、
+  // サーバも無効コースは 403 で弾く。取得前（undefined）は「未確認」として送信させない
+  // （コース詳細を取得する前に開いて送れてしまう穴を塞ぐ）。
+  const { data: scopeCourseDetail } = useScopeCourseDetail(courseSlug)
+  const courseAllowsInstructorQuestion = scopeCourseDetail?.instructor_question_enabled === true
+
+  // 講義スコープ固有の受付可否（コーススコープは 'not_lecture_scope'、取得前は 'loading'）。
+  // 境界時刻跨ぎの自動再評価も hook 内で完結する。
+  const lectureAcceptanceStatus = useInstructorQuestionAcceptance({
+    courseSlug,
+    lectureSlug,
+    windowDays: scopeCourseDetail?.instructor_question_window_days ?? null,
+  })
+
+  const hasOpenInstructorQuestion = useMemo(
+    () => instructorQuestions.some((q) => q.status === 'open'),
+    [instructorQuestions]
+  )
+
+  // 送信可否: スコープ有 かつ コースが許可と確認済み かつ オープンな講師への質問が無い
+  // かつ 講義スコープ固有の受付チェックを通過しているとき
+  const canAskInstructor =
+    scope !== null &&
+    courseAllowsInstructorQuestion &&
+    !hasOpenInstructorQuestion &&
+    (lectureAcceptanceStatus === 'not_lecture_scope' || lectureAcceptanceStatus === 'within_window')
+  const disabledReason = !scope
+    ? t('chat_ask_instructor_scope_required')
+    : hasOpenInstructorQuestion
+      ? t('chat_ask_instructor_pending_reason')
+      : lectureAcceptanceStatus === 'excluded'
+        ? t('chat_ask_instructor_excluded_reason')
+        : lectureAcceptanceStatus === 'outside_window'
+          ? t('chat_ask_instructor_window_closed_reason')
+          : undefined
+  // ボタン表示: スコープ未設定（scope 選択を促す無効ボタン）か、コース許可を確認できたときだけ。
+  // スコープ有 ×（コース詳細の取得前 or 無効）では出さない。
+  const showInstructorQuestion = scope === null || courseAllowsInstructorQuestion
+
+  // Popover の開閉。開き直したら前回の送信済み表示・エラーをリセットする。
+  const handleOpenChange = useCallback((messageId: string, open: boolean) => {
+    setOpenForMessageId(open ? messageId : null)
+    if (open) {
+      setSubmitted(false)
+      setValidationError(null)
+    }
+  }, [])
+
+  const handleSubmit = useCallback(
+    async (messageId: string, questionText: string) => {
+      if (!threadId) return
+      setOpenForMessageId(messageId)
+      setIsSubmitting(true)
+      setValidationError(null)
+      setErrorDialogMessage(null)
+
+      // try で囲むのは送信そのものだけに限る。成功後の処理まで含めると、ストア更新や
+      // 再描画で投げられた例外まで「送信に失敗しました」に化け、サーバーには質問が
+      // 作成済みなのにユーザーが再送し、今度は 409 で弾かれる（永久に成功が確認できない）。
+      let created: Awaited<ReturnType<typeof client.POST>>['data']
+      try {
+        // 成否は response.ok で判定する。openapi-fetch の error は「読み取ったエラー本文」で、
+        // 本文が空の 4xx/5xx では空文字（falsy）になり、error だけを見ると失敗を取りこぼす。
+        const { data, response } = await client.POST(
+          '/v1/threads/{thread_id}/instructor-questions',
+          { params: { path: { thread_id: threadId } }, body: { question_text: questionText } }
+        )
+        if (!response.ok || !data) {
+          setIsSubmitting(false)
+          if (response.status === 422) {
+            setValidationError(t('chat_ask_instructor_validation_error'))
+          } else if (response.status === 409) {
+            setErrorDialogMessage(t('chat_ask_instructor_pending_reason'))
+          } else if (response.status === 403) {
+            setErrorDialogMessage(t('chat_ask_instructor_not_allowed_error'))
+          } else if (response.status === 404) {
+            setErrorDialogMessage(t('chat_thread_not_found_error'))
+          } else {
+            setErrorDialogMessage(t('chat_ask_instructor_submit_error'))
+          }
+          return
+        }
+        created = data
+      } catch (err) {
+        console.error('講師への質問の送信に失敗しました', err)
+        setIsSubmitting(false)
+        setErrorDialogMessage(t('chat_ask_instructor_submit_error'))
+        return
+      }
+
+      setIsSubmitting(false)
+      // 質問はサーバーに作成済みなので、以降が throw しても画面は「送信済み」のまま止める。
+      setSubmitted(true)
+      // ここから先で投げられる例外は「送信の失敗」ではなくアプリ側のバグなので握り潰さない。
+      // 送信後も同スレッドで AI 対話を継続できるよう、チャット系の状態には触れない。
+      ensureStoreThread?.()
+      useChatStore
+        .getState()
+        .addInstructorQuestion(threadId, mapServerInstructorQuestion(created.instructor_question))
+    },
+    [threadId, client, ensureStoreThread]
+  )
+
+  // 詳細パネルで開く質問 ID は URL（?instructorQuestion=<id>）が single source of truth。
+  const detailQuestionId = searchParams.get('instructorQuestion')
+
+  // 詳細パネルの選択 ID を URL に一元管理する（id 指定で開く / null で閉じる）。
+  const setDetailQuestionId = useCallback(
+    (questionId: string | null) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          if (questionId === null) next.delete('instructorQuestion')
+          else next.set('instructorQuestion', questionId)
+          return next
+        },
+        { replace: true }
+      )
+    },
+    [setSearchParams]
+  )
+
+  // 開いている質問エントリを先に派生させ、表示 DTO と既読化フックの入力を一本化する。
+  const detailQuestion = useMemo<InstructorQuestionEntry | null>(
+    () =>
+      detailQuestionId
+        ? (instructorQuestions.find((q) => q.id === detailQuestionId) ?? null)
+        : null,
+    [detailQuestionId, instructorQuestions]
+  )
+
+  // 詳細パネルに渡す表示用 DTO（store 状態 'closed' は表示語 'answered' に対応づける）
+  const detail = useMemo<InstructorQuestionDetailItem | null>(() => {
+    if (!detailQuestion) return null
+    return {
+      id: detailQuestion.id,
+      status: detailQuestion.status === 'closed' ? 'answered' : 'open',
+      scopeLabel,
+      question: detailQuestion.questionText,
+      ...(detailQuestion.answerText != null && { answer: detailQuestion.answerText }),
+    }
+  }, [detailQuestion, scopeLabel])
+
+  // 回答済み・未読の質問の詳細パネルを開いた時にサーバへ既読化する（外部同期フック）。
+  useMarkInstructorQuestionReadOnOpen(detailQuestion)
+
+  const handleDetailOpenChange = useCallback(
+    (open: boolean) => {
+      if (!open) setDetailQuestionId(null)
+    },
+    [setDetailQuestionId]
+  )
+
+  const clearDetailSelection = useCallback(() => setDetailQuestionId(null), [setDetailQuestionId])
+  const dismissErrorDialog = useCallback(() => setErrorDialogMessage(null), [])
+
+  return {
+    instructorQuestions,
+    instructorQuestion: showInstructorQuestion
+      ? {
+          canAskInstructor,
+          disabledReason,
+          scopeLabel,
+          openForMessageId,
+          onOpenChange: handleOpenChange,
+          onSubmit: handleSubmit,
+          isSubmitting,
+          submitted,
+          validationError,
+        }
+      : undefined,
+    instructorQuestionDetail: {
+      open: detail !== null,
+      onOpenChange: handleDetailOpenChange,
+      detail,
+      onOpen: setDetailQuestionId,
+    },
+    errorDialogMessage,
+    dismissErrorDialog,
+    clearDetailSelection,
+  }
+}

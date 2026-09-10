@@ -1,8 +1,12 @@
 import { useState, type ReactNode } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect, userEvent, within } from 'storybook/test'
 import { ChatScreen } from './chat-screen'
-import type { ChatMessageItem, ChatInstructorQuestionConfig } from './chat-screen'
-import type { InstructorQuestionDetailItem } from '@/features/chat'
+import type {
+  ChatInstructorQuestionConfig,
+  ChatMessageItem,
+  InstructorQuestionDetailItem,
+} from '@/features/chat'
 import { AppLayout, type SidebarInstructorQuestion } from '@/components/layout/AppLayout'
 import { mockSidebarProps } from '../_shared/mock-sidebar-data'
 
@@ -270,6 +274,39 @@ function WithErrorStory() {
 
 export const WithError: Story = {
   render: () => <WithErrorStory />,
+}
+
+function WithOperationErrorStory() {
+  const [open, setOpen] = useState(true)
+  return (
+    <ChatLayout>
+      <ChatScreen
+        messages={mockMessages.slice(0, 2)}
+        operationError={
+          open
+            ? {
+                message: 'フィードバックを保存できませんでした。',
+                onDismiss: () => setOpen(false),
+              }
+            : null
+        }
+        inputValue=""
+        onInputChange={() => {}}
+        onSubmit={() => {}}
+      />
+    </ChatLayout>
+  )
+}
+
+export const WithOperationError: Story = {
+  render: () => <WithOperationErrorStory />,
+  play: async () => {
+    const body = within(document.body)
+    const dialog = body.getByRole('dialog')
+    await expect(dialog).toHaveTextContent('フィードバックを保存できませんでした。')
+    await userEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
+    await expect(body.queryByRole('dialog')).not.toBeInTheDocument()
+  },
 }
 
 // --- 講師への質問 ---
