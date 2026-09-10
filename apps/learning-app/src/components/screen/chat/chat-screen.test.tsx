@@ -407,6 +407,13 @@ describe('ChatScreen 空状態のカスタマイズ', () => {
   })
 })
 
+describe('ChatScreen 送信ボタン', () => {
+  it('アイコンだけの送信ボタンに「送信」のアクセシブルネームがある', () => {
+    render(<ChatScreen messages={[]} inputValue="" onInputChange={() => {}} onSubmit={() => {}} />)
+
+    expect(screen.getByRole('button', { name: '送信' })).toBeInTheDocument()
+  })
+})
 describe('ChatScreen 操作エラー', () => {
   it('ダイアログを閉じるとエラー解除を通知する', () => {
     const onDismiss = vi.fn()

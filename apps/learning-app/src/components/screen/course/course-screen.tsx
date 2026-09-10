@@ -1,4 +1,4 @@
-import { Ban, CornerDownLeft, ExternalLink, FileText, MessageCircle } from 'lucide-react'
+import { ArrowUp, Ban, ExternalLink, FileText, MessageCircle } from 'lucide-react'
 import {
   PromptInput,
   PromptInputTextarea,
@@ -138,7 +138,7 @@ export function CourseScreen({
           >
             <PromptInputContextChips items={attachedContexts} onRemove={onDetachContext} />
             <PromptInputTextarea placeholder={placeholder} />
-            <PromptInputActions className="justify-between">
+            <PromptInputActions>
               <PromptInputContextPicker
                 attached={attachedContexts}
                 available={availableContexts}
@@ -146,7 +146,7 @@ export function CourseScreen({
                 onDetach={onDetachContext}
               />
               <PromptInputSubmit>
-                <CornerDownLeft className="size-4" />
+                <ArrowUp className="size-4" />
                 <span className="sr-only">{t('common_send')}</span>
               </PromptInputSubmit>
             </PromptInputActions>

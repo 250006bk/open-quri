@@ -10,7 +10,8 @@ import { t } from '@/i18n/messages'
 
 const PromptInputContext = React.createContext<{
   disabled: boolean
-}>({ disabled: false })
+  syncHardBreak: () => void
+}>({ disabled: false, syncHardBreak: () => {} })
 
 // --- Types ---
 
@@ -22,22 +23,47 @@ export type PromptInputContextItem = {
 
 // --- PromptInput ---
 
+/** 入力欄。1 行に収まる間はアクションと横一列、収まらなくなるとアクション行が下段へ落ちる。 */
 function PromptInput({
   className,
   disabled = false,
   onSubmit,
+  onReset,
   children,
   ...props
 }: React.ComponentProps<'form'> & {
   disabled?: boolean
 }) {
+  const formRef = React.useRef<HTMLFormElement>(null)
+  const [hardBreak, setHardBreak] = React.useState(false)
+
+  // textarea 内の明示改行では flex item が折り返されないため、アクションを下段へ送る
+  const syncHardBreak = React.useCallback(() => {
+    const textarea = formRef.current?.querySelector('textarea')
+    setHardBreak(textarea?.value.includes('\n') ?? false)
+  }, [])
+
+  React.useLayoutEffect(syncHardBreak)
+
+  // アプリ内に呼び出し元は無いが、onReset を消すと呼び出し元が form.reset() したとき data-hard-break が残ったままになる
+  const handleReset = (e: React.FormEvent<HTMLFormElement>) => {
+    onReset?.(e)
+    // reset イベント中は復元後の値を読めないので、読み取りを遅らせる
+    queueMicrotask(syncHardBreak)
+  }
+
   return (
-    <PromptInputContext.Provider value={{ disabled }}>
+    <PromptInputContext.Provider value={{ disabled, syncHardBreak }}>
       <form
+        ref={formRef}
         data-slot="prompt-input"
+        data-hard-break={hardBreak || undefined}
         onSubmit={onSubmit}
+        onReset={handleReset}
         className={cn(
-          'glass relative rounded-xl border border-input transition-[box-shadow] has-[:focus-visible]:border-ring has-[:focus-visible]:ring-ring/50 has-[:focus-visible]:ring-[3px]',
+          // 折返しの判定を JS の幅計測に戻すと、展開後の幅が次の判定に混ざり振動する
+          // 角丸を状態で切り替えると、高さと角丸の変形タイミングがずれて見た目が壊れる
+          'glass group/prompt flex flex-wrap items-center gap-2 rounded-3xl border border-input p-2 transition-[box-shadow] has-[:focus-visible]:border-ring has-[:focus-visible]:ring-ring/50 has-[:focus-visible]:ring-[3px]',
           className
         )}
         {...props}
@@ -48,8 +74,13 @@ function PromptInput({
   )
 }
 
-function PromptInputTextarea({ className, onKeyDown, ...props }: React.ComponentProps<'textarea'>) {
-  const { disabled } = React.useContext(PromptInputContext)
+function PromptInputTextarea({
+  className,
+  onKeyDown,
+  onInput,
+  ...props
+}: React.ComponentProps<'textarea'>) {
+  const { disabled, syncHardBreak } = React.useContext(PromptInputContext)
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
@@ -59,13 +90,26 @@ function PromptInputTextarea({ className, onKeyDown, ...props }: React.Component
     onKeyDown?.(e)
   }
 
+  // DOM に直接 listener を付けると React 本体より先に走り、onChange を落とす（改行が消える）
+  const handleInput = (e: React.InputEvent<HTMLTextAreaElement>) => {
+    onInput?.(e)
+    syncHardBreak()
+  }
+
   return (
     <textarea
       data-slot="prompt-input-textarea"
       disabled={disabled}
       onKeyDown={handleKeyDown}
+      onInput={handleInput}
       className={cn(
-        'placeholder:text-muted-foreground flex field-sizing-content min-h-24 w-full resize-none bg-transparent px-4 py-3 pb-14 text-base outline-none disabled:cursor-not-allowed md:text-sm',
+        'placeholder:text-muted-foreground field-sizing-content min-w-0 resize-none bg-transparent px-2 py-1.5 text-base outline-none disabled:cursor-not-allowed md:text-sm',
+        // grow を 1 にするとアクションにも余白が分配され、入力欄の幅が壊れる
+        'flex-[999_1_auto]',
+        // 固定 px だけにすると、縦が短い画面で入力欄が画面を占領する
+        'max-h-[min(40dvh,240px)]',
+        // field-sizing 非対応ブラウザでは textarea が伸びず本文が切れるので、常に展開した形へ倒す
+        'not-supports-[field-sizing:content]:min-h-16 not-supports-[field-sizing:content]:basis-full',
         className
       )}
       {...props}
@@ -77,7 +121,11 @@ function PromptInputActions({ className, children, ...props }: React.ComponentPr
   return (
     <div
       data-slot="prompt-input-actions"
-      className={cn('absolute bottom-0 right-0 flex items-center justify-end gap-2 p-3', className)}
+      className={cn(
+        'flex flex-[1_0_auto] items-center justify-end gap-2',
+        'group-data-[hard-break]/prompt:basis-full',
+        className
+      )}
       {...props}
     >
       {children}
@@ -94,7 +142,7 @@ function PromptInputSubmit({ className, children, ...props }: React.ComponentPro
       type="submit"
       size="icon-sm"
       disabled={disabled}
-      className={cn(className)}
+      className={cn('flex-none', className)}
       {...props}
     >
       {children}
@@ -142,6 +190,7 @@ function PromptInputContextPicker({
           type="button"
           className={cn(
             'rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground tap-target',
+            'flex-none',
             className
           )}
         >
@@ -252,7 +301,7 @@ function PromptInputContextChips({
   return (
     <div
       data-slot="prompt-input-context-chips"
-      className={cn('flex gap-1.5 overflow-x-auto px-4 pt-3', className)}
+      className={cn('flex basis-full gap-1.5 overflow-x-auto px-2 pb-1', className)}
     >
       {items.map((item) => (
         <span

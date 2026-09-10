@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/prompt-input'
 import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { ChatMessage } from '@/components/ui/chat-message'
-import { CornerDownLeft, Paperclip } from 'lucide-react'
+import { ArrowUp, Paperclip } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 const meta = {
@@ -38,7 +38,7 @@ export const Default: Story = {
       <PromptInputTextarea placeholder="質問を入力..." />
       <PromptInputActions>
         <PromptInputSubmit>
-          <CornerDownLeft className="size-4" />
+          <ArrowUp className="size-4" />
           <span className="sr-only">送信</span>
         </PromptInputSubmit>
       </PromptInputActions>
@@ -57,7 +57,7 @@ export const WithText: Story = {
       />
       <PromptInputActions>
         <PromptInputSubmit>
-          <CornerDownLeft className="size-4" />
+          <ArrowUp className="size-4" />
           <span className="sr-only">送信</span>
         </PromptInputSubmit>
       </PromptInputActions>
@@ -76,7 +76,7 @@ export const WithActions: Story = {
           <Paperclip className="size-4" />
         </Button>
         <PromptInputSubmit>
-          <CornerDownLeft className="size-4" />
+          <ArrowUp className="size-4" />
           <span className="sr-only">送信</span>
         </PromptInputSubmit>
       </PromptInputActions>
@@ -124,7 +124,7 @@ function InteractiveContextPicker() {
         onRemove={(id) => setAttached((prev) => prev.filter((i) => i.id !== id))}
       />
       <PromptInputTextarea placeholder="質問を入力..." />
-      <PromptInputActions className="justify-between">
+      <PromptInputActions>
         <PromptInputContextPicker
           attached={attached}
           available={mockAvailableContexts}
@@ -132,7 +132,7 @@ function InteractiveContextPicker() {
           onDetach={(id) => setAttached((prev) => prev.filter((i) => i.id !== id))}
         />
         <PromptInputSubmit>
-          <CornerDownLeft className="size-4" />
+          <ArrowUp className="size-4" />
           <span className="sr-only">送信</span>
         </PromptInputSubmit>
       </PromptInputActions>
@@ -152,11 +152,99 @@ export const Disabled: Story = {
       <PromptInputTextarea placeholder="応答を待っています..." />
       <PromptInputActions>
         <PromptInputSubmit>
-          <CornerDownLeft className="size-4" />
+          <ArrowUp className="size-4" />
           <span className="sr-only">送信</span>
         </PromptInputSubmit>
       </PromptInputActions>
     </PromptInput>
+  ),
+}
+
+function MorphPlayground({
+  width,
+  label,
+  initialValue = '',
+}: {
+  width: number
+  label: string
+  initialValue?: string
+}) {
+  const [value, setValue] = useState(initialValue)
+  const [attached, setAttached] = useState<PromptInputContextItem[]>([])
+
+  return (
+    <div style={{ width }}>
+      <p className="mb-2 text-xs text-muted-foreground">
+        {label}（{width}px）
+      </p>
+      <PromptInput onSubmit={(e) => e.preventDefault()}>
+        <PromptInputTextarea
+          placeholder="質問を入力..."
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+        <PromptInputActions>
+          <PromptInputContextPicker
+            attached={attached}
+            available={mockAvailableContexts}
+            onAttach={(item) => setAttached((prev) => [...prev, item])}
+            onDetach={(id) => setAttached((prev) => prev.filter((i) => i.id !== id))}
+          />
+          <PromptInputSubmit>
+            <ArrowUp className="size-4" />
+            <span className="sr-only">送信</span>
+          </PromptInputSubmit>
+        </PromptInputActions>
+      </PromptInput>
+    </div>
+  )
+}
+
+/**
+ * 幅が狭いほど早く切り替わるため、想定する 3 つの幅を並べています。
+ *
+ * @summary 1 行 ⇄ 複数行の切り替わりを幅ごとに見る
+ */
+export const OneLineToMultiLine: Story = {
+  decorators: [
+    (Story) => (
+      <div className="flex flex-wrap items-start gap-8">
+        <Story />
+      </div>
+    ),
+  ],
+  render: () => (
+    <>
+      <MorphPlayground width={288} label="教材サイドバー 最小" />
+      <MorphPlayground width={336} label="教材サイドバー 既定" />
+      <MorphPlayground width={640} label="チャット画面" />
+    </>
+  ),
+}
+
+const longQuestion =
+  'この講義の第 3 章で説明されていた勾配消失問題について、具体例を交えてもう少し詳しく教えてください。'.repeat(
+    12
+  )
+
+/**
+ * 上限に達したあとは textarea 内のスクロールに切り替わり、アクション行は隠れません。
+ *
+ * @summary 高さの上限に達した状態
+ */
+export const ReachesMaxHeight: Story = {
+  decorators: [
+    (Story) => (
+      <div className="flex flex-wrap items-start gap-8">
+        <Story />
+      </div>
+    ),
+  ],
+  render: () => (
+    <>
+      <MorphPlayground width={336} label="教材サイドバー 既定" initialValue={longQuestion} />
+      <MorphPlayground width={640} label="チャット画面" initialValue={longQuestion} />
+    </>
   ),
 }
 
@@ -227,7 +315,7 @@ export const OverlayOnChat: Story = {
           <PromptInputTextarea placeholder="質問を入力..." />
           <PromptInputActions>
             <PromptInputSubmit>
-              <CornerDownLeft className="size-4" />
+              <ArrowUp className="size-4" />
               <span className="sr-only">送信</span>
             </PromptInputSubmit>
           </PromptInputActions>

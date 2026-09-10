@@ -5,7 +5,7 @@ import {
   PromptInputSubmit,
 } from '@/components/ui/prompt-input'
 import { ChatSuggestions, ChatSuggestion } from '@/components/ui/chat-suggestion'
-import { CornerDownLeft } from 'lucide-react'
+import { ArrowUp } from 'lucide-react'
 import { t } from '@/i18n/messages'
 import type { LectureScheduleItem } from '../_shared/lecture-schedule-list'
 import { ScheduleTimeline, type TimelineEntry } from '../_shared/schedule-timeline'
@@ -116,9 +116,9 @@ export function HomeScreen({
             }}
           >
             <PromptInputTextarea placeholder={placeholder} />
-            <PromptInputActions className="justify-end">
+            <PromptInputActions>
               <PromptInputSubmit>
-                <CornerDownLeft className="size-4" />
+                <ArrowUp className="size-4" />
                 <span className="sr-only">{t('common_send')}</span>
               </PromptInputSubmit>
             </PromptInputActions>

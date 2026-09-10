@@ -598,7 +598,7 @@ export function ChatConversation({
                 value={inputValue}
                 onChange={(e) => onInputChange(e.target.value)}
               />
-              <PromptInputActions className="justify-between">
+              <PromptInputActions>
                 <PromptInputContextPicker
                   attached={attachedContexts}
                   available={availableContexts}
@@ -607,6 +607,7 @@ export function ChatConversation({
                 />
                 <PromptInputSubmit>
                   <ArrowUp className="size-4" />
+                  <span className="sr-only">{t('common_send')}</span>
                 </PromptInputSubmit>
               </PromptInputActions>
             </PromptInput>
