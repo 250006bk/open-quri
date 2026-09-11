@@ -38,6 +38,19 @@ export const changelogEntries: ChangelogEntry[] = [
     date: '2026-09-10',
     type: 'improvement',
     title: {
+      ja: 'AIチャットの入力欄を1行でコンパクトに表示するようにしました',
+      en: 'The AI chat input now stays compact on one line',
+    },
+    description: {
+      ja: 'これまでは短いメッセージでも入力欄が大きく表示されていました。短いメッセージでは1行でコンパクトに表示し、チャットのやりとりをより広く見られるようにしました。特に、教材閲覧ページのチャットが見やすくなりました。長い文章や改行では、これまでどおり入力欄が上方向へ広がります。送信ボタンは上向き矢印に統一しました。',
+      en: 'The input used to take up extra space even for short messages. It now stays compact on one line, leaving more room to view the conversation and making chat easier to read, especially on the material viewing page. For longer text and line breaks, the input continues to expand upward as before. The send button now uses a consistent upward arrow.',
+    },
+    categories: [{ ja: 'AIチャット', en: 'AI chat' }],
+  },
+  {
+    date: '2026-09-10',
+    type: 'improvement',
+    title: {
       ja: '教材を見ながらのAIチャットでも、回答への操作を使えるようになりました',
       en: 'AI chat actions are now available while viewing materials',
     },

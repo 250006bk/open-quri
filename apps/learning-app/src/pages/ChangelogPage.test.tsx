@@ -23,6 +23,9 @@ describe('ChangelogPage', () => {
     expect(screen.queryByText('教材や問題を選んだ言語で読めるようにする')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'リリース済み' })).not.toBeInTheDocument()
     expect(
+      screen.getByText('AIチャットの入力欄を1行でコンパクトに表示するようにしました')
+    ).toBeInTheDocument()
+    expect(
       screen.getByText('教材を見ながらのAIチャットでも、回答への操作を使えるようになりました')
     ).toBeInTheDocument()
     expect(
@@ -83,6 +86,7 @@ describe('ChangelogPage', () => {
     expect(screen.getByText('Understanding measurement')).toBeInTheDocument()
     expect(screen.getAllByText('In progress')).toHaveLength(3)
     expect(screen.queryByRole('heading', { name: 'Released' })).not.toBeInTheDocument()
+    expect(screen.getByText('The AI chat input now stays compact on one line')).toBeInTheDocument()
     expect(
       screen.getByText('AI chat actions are now available while viewing materials')
     ).toBeInTheDocument()
