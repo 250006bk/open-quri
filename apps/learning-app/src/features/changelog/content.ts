@@ -35,6 +35,23 @@ export const roadmapItems: RoadmapItem[] = [
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: '2026-09-10',
+    type: 'improvement',
+    title: {
+      ja: '教材を見ながらのAIチャットでも、回答への操作を使えるようになりました',
+      en: 'AI chat actions are now available while viewing materials',
+    },
+    description: {
+      ja: '教材を読みながら使うチャットにも、回答のコピー、Good・Bad、引用元の確認を追加しました。対応しているコースでは、AIだけで解決しない内容をそのまま講師へ送り、届いた回答も同じ画面で確認できます。',
+      en: 'While reading materials, you can now copy AI responses, rate them with Good or Bad, and check their sources. In supported courses, you can also send unresolved questions to your instructor and read the reply on the same screen.',
+    },
+    categories: [
+      { ja: 'AIチャット', en: 'AI chat' },
+      { ja: '教材', en: 'Materials' },
+      { ja: '講師への質問', en: 'Instructor questions' },
+    ],
+  },
+  {
     date: '2026-09-07',
     type: 'improvement',
     title: {
