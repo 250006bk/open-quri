@@ -1,8 +1,9 @@
 """ChatStreamReducer - ChatEngineEvent → ChatEvent の再構成と永続化アーティファクトの集約
 
 ChatEngine が yield する生イベント（ChatEngineEvent）を、UI 向けの ChatEvent へ
-リアルタイム変換しつつ、ストリーミング完了後の永続化に必要なアーティファクト
-（応答テキスト・citations・Trace）を集約する純粋な reducer。
+リアルタイム変換しつつ、ストリーミング完了後に必要なアーティファクト
+（永続化用の応答テキスト・citations・Trace、呼び出し側のレート制限・コスト集計用の
+トークン使用量）を集約する純粋な reducer。
 
 infra 非依存・契約非依存（py_models を知らない）。learning-app に接続する複数サーバが
 同一の再構成ロジックを重複実装してドリフトするのを防ぐため chat-core に集約する。
@@ -14,7 +15,7 @@ infra 非依存・契約非依存（py_models を知らない）。learning-app 
     yield ThreadConfirmed(...)
     async for event in reducer.reduce(engine.stream_response(...)):
         yield event
-    # reducer.full_response / .citations / .build_trace() で永続化
+    # reducer.full_response / .citations / .build_trace() で永続化、.usage でトークン集計
     yield StreamCompleted(...)
 """
 
@@ -28,6 +29,7 @@ from quri_chat_core.application.chat_engine_event import (
     ReasoningCompleted,
     ReasoningStarted,
     TextDelta,
+    TokenUsage,
     ToolCallStarted,
     ToolInputAvailable,
     ToolOutputAvailable,
@@ -65,6 +67,7 @@ class ChatStreamReducer:
         self._citations: list[SourceDocument] = []
         self._trace_steps: list[DomainTraceStep] = []
         self._tool_step_index: dict[str, int] = {}
+        self._usage: TokenUsage | None = None
 
     async def reduce(self, events: AsyncIterator[ChatEngineEvent]) -> AsyncIterator[ChatEvent]:
         """エンジンイベントを UI 向け ChatEvent へ変換しつつ集約する。
@@ -80,6 +83,8 @@ class ChatStreamReducer:
                     yield TextDeltaEvent(content=delta)
                 case SourceDocument() as src_doc:
                     self._citations.append(src_doc)
+                case TokenUsage() as usage:
+                    self._usage = usage
                 case ReasoningStarted(id=reasoning_id):
                     yield ReasoningStartEvent(id=reasoning_id)
                 case ReasoningCompleted(id=reasoning_id, content=content):
@@ -139,6 +144,11 @@ class ChatStreamReducer:
     def citations(self) -> tuple[SourceDocument, ...]:
         """収集した参照元教材（出現順）"""
         return tuple(self._citations)
+
+    @property
+    def usage(self) -> TokenUsage | None:
+        """このターンのトークン使用量（TokenUsage イベントを受け取っていなければ None）"""
+        return self._usage
 
     def build_trace(self) -> Trace | None:
         """集約した trace ステップから Trace を構築する（ステップが無ければ None）"""

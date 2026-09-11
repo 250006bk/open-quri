@@ -32,6 +32,7 @@ from quri_chat_core.application.chat_engine_event import (
     ReasoningCompleted,
     ReasoningStarted,
     TextDelta,
+    TokenUsage,
     ToolCallStarted,
     ToolInputAvailable,
     ToolOutputAvailable,
@@ -254,7 +255,8 @@ class PydanticAIChatEngine:
             resolved_scope: 解決済みスコープ情報（コース名・講義名・slug）
 
         Yields:
-            ChatEngineEvent を逐次yield（reasoning/tool/text/source-document）
+            ChatEngineEvent を逐次yield（reasoning/tool/text/source-document）。
+            最後に TokenUsage を1回だけ yield する
         """
         logger.info("AnswerAgent 起動: model=%s", self._model.model_name)
         instructions = self._build_system_prompt(resolved_scope)
@@ -422,6 +424,9 @@ class PydanticAIChatEngine:
 
         for source_doc in _build_source_documents(deps.collected_blocks, deps.used_block_ids):
             yield source_doc
+
+        usage = result.usage
+        yield TokenUsage(input_tokens=usage.input_tokens, output_tokens=usage.output_tokens)
 
     @staticmethod
     def _build_system_prompt(resolved_scope: ResolvedScope | None) -> str:

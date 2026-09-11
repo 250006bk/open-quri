@@ -18,6 +18,7 @@ from pydantic_ai.models.test import TestModel
 
 from quri_chat_core.application.chat_engine_event import (
     TextDelta,
+    TokenUsage,
     ToolCallStarted,
     ToolInputAvailable,
     ToolOutputAvailable,
@@ -720,3 +721,37 @@ class TestStreamResponseWithToolFactories:
 
         full_text = "".join(e.content for e in events if isinstance(e, TextDelta))
         assert full_text == "".join(chunks)
+
+
+@pytest.mark.asyncio
+class TestTokenUsage:
+    """トークン使用量イベントのテスト（呼び出し側のレート制限・コスト集計用）"""
+
+    async def test_usage_yielded_once_after_all_other_events(self) -> None:
+        """TokenUsage が1回だけ、他の全イベントの後に yield される"""
+        block_id = uuid4()
+        blocks = [_make_block(block_id=block_id)]
+        tool_factories = _make_tool_factories(blocks, ["keyword_search"])
+        engine = _make_engine(
+            tool_factories=tool_factories,
+            call_tools=["keyword_search"],
+        )
+
+        events = [e async for e in engine.stream_response("NNとは？", (), resolved_scope=None)]
+
+        usage_events = [e for e in events if isinstance(e, TokenUsage)]
+        assert len(usage_events) == 1
+        assert usage_events[0] is events[-1]
+        assert usage_events[0].input_tokens > 0
+        assert usage_events[0].output_tokens > 0
+
+    async def test_usage_yielded_without_tool_factories(self) -> None:
+        """tool_factories が空でも TokenUsage は yield される"""
+        engine = _make_engine(result_text="テストの回答です")
+
+        events = [e async for e in engine.stream_response("質問", (), resolved_scope=None)]
+
+        usage_events = [e for e in events if isinstance(e, TokenUsage)]
+        assert len(usage_events) == 1
+        assert usage_events[0].input_tokens > 0
+        assert usage_events[0].output_tokens > 0

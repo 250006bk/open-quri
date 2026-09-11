@@ -12,6 +12,7 @@ from quri_chat_core.application.chat_engine_event import (
     ReasoningCompleted,
     ReasoningStarted,
     TextDelta,
+    TokenUsage,
     ToolCallStarted,
     ToolInputAvailable,
     ToolOutputAvailable,
@@ -108,6 +109,13 @@ class TestEventReconstruction:
         assert step.input == {"q": "rag"}
         assert step.output == {"hits": 3}
 
+    async def test_token_usage_は_yield_されず_usage_プロパティに集約される(self) -> None:
+        reducer, emitted = await _run(
+            [TextDelta(content="a"), TokenUsage(input_tokens=100, output_tokens=20)]
+        )
+        assert emitted == [TextDeltaEvent(content="a")]
+        assert reducer.usage == TokenUsage(input_tokens=100, output_tokens=20)
+
 
 class TestToolOutputFallback:
     async def test_先行_ToolCallStarted_なしの_output_は_unknown_step_を補完する(self) -> None:
@@ -129,3 +137,4 @@ class TestEmptyStream:
         assert reducer.full_response == ""
         assert reducer.citations == ()
         assert reducer.build_trace() is None
+        assert reducer.usage is None
