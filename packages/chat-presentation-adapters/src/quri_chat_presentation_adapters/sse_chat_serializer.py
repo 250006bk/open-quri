@@ -196,17 +196,31 @@ async def serialize_chat_stream(
             yield chunk
         return
     except UsageLimitExceeded as e:
-        # 会話履歴が肥大化し1リクエストのinput tokensが上限（per_request_input_tokens_limit等）
-        # を超えた場合。同じスレッドでの継続は次ターン以降も必ず再発するため、リトライではなく
-        # 新しいチャットの開始を促す（#1451）。
-        logger.warning("Usage limit exceeded: %s", e)
+        # UsageLimitExceededはUsageLimitsの全項目（request_limit・input_tokens_limit(累積)・
+        # tool_calls_limit等）共通の例外型のため、メッセージで区別する。会話履歴が肥大化し
+        # 1リクエストのinput tokensがper_request_input_tokens_limitを超えた場合のみ、次ターン
+        # 以降も必ず再発するため、リトライではなく新しいチャットの開始を促す（#1451）。
+        # それ以外（暴走ループ抑止のrequest_limit等）は一時的な失敗として扱う。
+        if "per_request_input_tokens_limit" in str(e):
+            logger.warning("Per-request input tokens limit exceeded: %s", e)
+            for chunk in _emit_error_and_close(
+                started,
+                text_started,
+                message_id,
+                text_part_id,
+                StreamErrorCode.usage_limit_exceeded,
+                "This conversation has grown too long to continue in a single request.",
+            ):
+                yield chunk
+            return
+        logger.exception("Usage limit exceeded: %s", e)
         for chunk in _emit_error_and_close(
             started,
             text_started,
             message_id,
             text_part_id,
-            StreamErrorCode.usage_limit_exceeded,
-            "This conversation has grown too long to continue in a single request.",
+            StreamErrorCode.internal_error,
+            "An unexpected error occurred.",
         ):
             yield chunk
         return

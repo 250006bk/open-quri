@@ -262,6 +262,20 @@ class TestErrorSequence:
         finish = next(e for e in events if e["type"] == "finish")
         assert finish["reason"] == "error"
 
+    async def test_per_request以外のUsageLimitExceededはinternal_errorとして扱う(self) -> None:
+        """request_limit等、per_request_input_tokens_limit以外が原因のUsageLimitExceededは
+        「会話が長すぎる」という誤った案内をせず、既存のinternal_errorとして扱う（#1451）。
+        """
+        chunks = await _collect(
+            _raising_aiter(
+                [ThreadConfirmed(thread_id=ThreadId(value=uuid4()))],
+                UsageLimitExceeded("The next request would exceed the request_limit of 10"),
+            )
+        )
+        events = _parse(chunks)
+        error = next(e for e in events if e["type"] == "error")
+        assert error["errorCode"] == "internal_error"
+
     async def test_start前の例外でも契約を補完して閉じる(self) -> None:
         """ThreadConfirmed 到達前に例外が起きても start 以降を補完する"""
         chunks = await _collect(_raising_aiter([], RuntimeError("early boom")))
