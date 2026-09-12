@@ -248,7 +248,9 @@ class TestErrorSequence:
         assert finish["reason"] == "error"
         assert chunks[-1] == "data: [DONE]\n\n"
 
-    async def test_UsageLimitExceeded時はusage_limit_exceededのerrorイベントで閉じる(self) -> None:
+    async def test_usage_limit_exceeded_closes_stream_with_usage_limit_exceeded_error(
+        self,
+    ) -> None:
         """1リクエストのinput tokens上限超過時、新しいチャットの開始を促すコードで通知する（#1451）"""
         chunks = await _collect(
             _raising_aiter(
@@ -262,7 +264,9 @@ class TestErrorSequence:
         finish = next(e for e in events if e["type"] == "finish")
         assert finish["reason"] == "error"
 
-    async def test_per_request以外のUsageLimitExceededはinternal_errorとして扱う(self) -> None:
+    async def test_non_per_request_usage_limit_exceeded_falls_back_to_internal_error(
+        self,
+    ) -> None:
         """request_limit等、per_request_input_tokens_limit以外が原因のUsageLimitExceededは
         「会話が長すぎる」という誤った案内をせず、既存のinternal_errorとして扱う（#1451）。
         """
