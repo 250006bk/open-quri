@@ -514,6 +514,43 @@ describe('useChatStream', () => {
     expect(entry.error).toContain('予期しないエラーが発生しました')
   })
 
+  it('SSE error イベント(usage_limit_exceeded)で新しいチャットの開始を促すメッセージが設定される', async () => {
+    const requestId = 'req-usage-limit'
+    vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      createSSEResponse([
+        sseEvent({ type: 'start', messageId: 'm-1' }),
+        sseEvent({
+          type: 'data-thread',
+          data: { threadId: 'srv-usage-limit', requestToken: requestId },
+        }),
+        sseEvent({ type: 'start-step' }),
+        sseEvent({ type: 'text-start', id: 'tp-1' }),
+        sseEvent({ type: 'text-end', id: 'tp-1' }),
+        sseEvent({ type: 'finish-step' }),
+        sseEvent({
+          type: 'error',
+          errorCode: 'usage_limit_exceeded',
+          errorText: 'This conversation has grown too long to continue in a single request.',
+        }),
+        sseEvent({ type: 'finish', reason: 'error' }),
+        'data: [DONE]\n\n',
+      ])
+    )
+
+    const { result } = renderHook(() => useChatStream(), { wrapper: TestWrapper })
+
+    act(() => {
+      result.current.sendMessage('テスト')
+    })
+
+    await waitForStreamComplete('srv-usage-limit')
+
+    const entry = useChatStore.getState().threads.get('srv-usage-limit')!
+    expect(entry.error).toContain('新しいチャットを開始してください')
+  })
+
   it('途中まで生成されたテキストはエラー時も保持される', async () => {
     const requestId = 'req-partial'
     vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)

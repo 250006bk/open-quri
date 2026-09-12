@@ -179,6 +179,7 @@ class ChatStreamFinishStep(BaseModel):
 class StreamErrorCode(StrEnum):
     generation_failed = "generation_failed"
     internal_error = "internal_error"
+    usage_limit_exceeded = "usage_limit_exceeded"
 
 
 class ChatStreamError(BaseModel):

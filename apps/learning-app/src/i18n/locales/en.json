@@ -163,6 +163,7 @@
   "chat_tool_default_completed": "Tool finished",
   "chat_stream_unexpected_error": "An unexpected error occurred. Please try again later.",
   "chat_stream_generation_error": "Could not generate an AI response. Please try again later.",
+  "chat_stream_usage_limit_exceeded": "This conversation has grown too long to continue. Please start a new chat.",
   "chat_scroll_to_bottom": "Scroll to bottom",
 
   "prompt_input_search_placeholder": "Search sources…",

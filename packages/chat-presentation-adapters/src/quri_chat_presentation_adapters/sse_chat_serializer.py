@@ -16,7 +16,7 @@ import logging
 from collections.abc import AsyncIterator, Iterator
 
 from pydantic import AnyUrl, BaseModel
-from pydantic_ai.exceptions import ModelHTTPError
+from pydantic_ai.exceptions import ModelHTTPError, UsageLimitExceeded
 from quri_chat_core.application.chat_stream_event import (
     ChatEvent,
     ReasoningEndEvent,
@@ -192,6 +192,21 @@ async def serialize_chat_stream(
             text_part_id,
             StreamErrorCode.generation_failed,
             "Failed to generate response from the language model.",
+        ):
+            yield chunk
+        return
+    except UsageLimitExceeded as e:
+        # 会話履歴が肥大化し1リクエストのinput tokensが上限（per_request_input_tokens_limit等）
+        # を超えた場合。同じスレッドでの継続は次ターン以降も必ず再発するため、リトライではなく
+        # 新しいチャットの開始を促す（#1451）。
+        logger.warning("Usage limit exceeded: %s", e)
+        for chunk in _emit_error_and_close(
+            started,
+            text_started,
+            message_id,
+            text_part_id,
+            StreamErrorCode.usage_limit_exceeded,
+            "This conversation has grown too long to continue in a single request.",
         ):
             yield chunk
         return

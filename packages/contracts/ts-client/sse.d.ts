@@ -31,7 +31,7 @@ export type SourceType = "material";
 /**
  * フロントエンドがユーザー向けメッセージを決定するための機械可読エラーコード
  */
-export type StreamErrorCode = "generation_failed" | "internal_error";
+export type StreamErrorCode = "generation_failed" | "internal_error" | "usage_limit_exceeded";
 /**
  * 終了理由。Vercel Protocol にはないカスタム拡張フィールド。abort イベントと命名統一。
  */

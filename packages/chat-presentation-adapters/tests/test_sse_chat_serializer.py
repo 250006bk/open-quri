@@ -9,6 +9,7 @@ import json
 from collections.abc import AsyncIterator
 from uuid import uuid4
 
+from pydantic_ai.exceptions import UsageLimitExceeded
 from quri_chat_core.application.chat_stream_event import (
     ChatEvent,
     StreamCompleted,
@@ -246,6 +247,20 @@ class TestErrorSequence:
         finish = next(e for e in events if e["type"] == "finish")
         assert finish["reason"] == "error"
         assert chunks[-1] == "data: [DONE]\n\n"
+
+    async def test_UsageLimitExceeded時はusage_limit_exceededのerrorイベントで閉じる(self) -> None:
+        """1リクエストのinput tokens上限超過時、新しいチャットの開始を促すコードで通知する（#1451）"""
+        chunks = await _collect(
+            _raising_aiter(
+                [ThreadConfirmed(thread_id=ThreadId(value=uuid4()))],
+                UsageLimitExceeded("Exceeded the per_request_input_tokens_limit of 250000"),
+            )
+        )
+        events = _parse(chunks)
+        error = next(e for e in events if e["type"] == "error")
+        assert error["errorCode"] == "usage_limit_exceeded"
+        finish = next(e for e in events if e["type"] == "finish")
+        assert finish["reason"] == "error"
 
     async def test_start前の例外でも契約を補完して閉じる(self) -> None:
         """ThreadConfirmed 到達前に例外が起きても start 以降を補完する"""
