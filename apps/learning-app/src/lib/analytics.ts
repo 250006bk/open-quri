@@ -193,6 +193,15 @@ interface ChatMessageSendParamsExisting {
 
 type ChatMessageSendParams = ChatMessageSendParamsNew | ChatMessageSendParamsExisting
 
+interface ChatMessageEditSubmitParams {
+  screen_name: 'chat_thread'
+  thread_id: string
+  message_id: string
+  sequence_id: string
+  message_length: number
+  attached_material_count: number
+}
+
 interface QuizStartParams {
   screen_name: 'quiz_start'
   quiz_session_correlation_id: string
@@ -227,6 +236,7 @@ type EventMap = {
   material_link_open: MaterialLinkOpenParams
   material_download: MaterialDownloadParams
   chat_message_send: ChatMessageSendParams
+  chat_message_edit_submit: ChatMessageEditSubmitParams
   quiz_start: QuizStartParams
   quiz_answer: QuizAnswerParams
   quiz_submit: QuizSubmitParams

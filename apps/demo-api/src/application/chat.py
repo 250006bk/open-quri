@@ -13,12 +13,18 @@ from quri_chat_core.application.chat_stream_event import (
 )
 from quri_chat_core.application.chat_stream_reducer import ChatStreamReducer
 from quri_chat_core.domain.entities.message import Message
+from quri_chat_core.domain.entities.sequence import Sequence
 from quri_chat_core.domain.entities.thread import Thread
 from quri_chat_core.domain.errors import ThreadNotFoundError
 from quri_chat_core.domain.thread_repository import ThreadRepository
 from quri_chat_core.domain.value_objects.context_reference import ContextReference
 from quri_chat_core.domain.value_objects.message_id import MessageId
 from quri_chat_core.domain.value_objects.message_role import MessageRole
+from quri_chat_core.domain.value_objects.parent_ref import (
+    ParentRef,
+    RootParent,
+    SequenceParent,
+)
 from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
 from quri_chat_core.domain.value_objects.scope import Scope
 from quri_chat_core.domain.value_objects.thread_id import ThreadId
@@ -36,6 +42,10 @@ class ChatInput:
     message: str
     resolved_scope: ResolvedScope | None = None
     references: tuple[ContextReference, ...] = ()
+    # メッセージ編集時に、新バージョンをどの親の下に付けるか（編集対象の親）。
+    # None=アクティブパス末端を親とする通常送信。SequenceParent はその親→root を文脈に
+    # 再生成（第二階層以降の編集）、RootParent は文脈なしで第一階層に作成（第一階層の編集）。
+    parent: ParentRef | None = None
 
 
 class ChatUseCase:
@@ -77,6 +87,13 @@ class ChatUseCase:
 
         Yields:
             ChatEvent: ThreadConfirmed → delta* → StreamCompleted
+
+        Raises:
+            ThreadNotFoundError: thread_id が存在しない場合。``SequenceParent`` の親
+                sequence が不在・他スレッド、``RootParent`` をレガシースレッド
+                （current_leaf 未設定かつ既存 sequence あり）に指定した場合も同様
+                （存在隠蔽のため区別しない）。HTTP 404 は presentation の事前検証が返し、
+                ここは非 HTTP 呼び出し元への防御（永続化前に送出するため部分失敗はない）。
         """
         # 1. スレッド取得または新規作成
         thread: Thread
@@ -96,7 +113,7 @@ class ChatUseCase:
             if found is None:
                 raise ThreadNotFoundError(input_data.thread_id)
             thread = found
-            history = self._extract_message_history(thread)
+            history = await self._build_history(thread, input_data)
 
         # 2. ThreadConfirmed イベントを先行配信
         yield ThreadConfirmed(thread_id=thread.id)
@@ -131,13 +148,17 @@ class ChatUseCase:
             thread_external_id=thread.id,
             messages=(user_message, assistant_message),
             trace=reducer.build_trace(),
+            parent=input_data.parent,
         )
 
-        # 5. 完了イベント
+        # 5. 完了イベント。作成した sequence の分岐メタデータを載せ、クライアントが
+        # スレッド詳細を取り直さずに編集・バージョン切替を始められるようにする。
         yield StreamCompleted(
             message_id=sequence.messages[1].id,
             sequence_id=sequence.id,
             citations=reducer.citations,
+            parent_sequence_id=sequence.parent_sequence_id,
+            sibling_sequence_ids=sequence.sibling_ids,
         )
 
     def _generate_title(self, message: str, max_length: int = 50) -> str:
@@ -146,9 +167,33 @@ class ChatUseCase:
             return message
         return message[:max_length] + "..."
 
-    def _extract_message_history(self, thread: Thread) -> tuple[Message, ...]:
-        """スレッドから全メッセージを時系列順に抽出する"""
+    async def _build_history(self, thread: Thread, input_data: ChatInput) -> tuple[Message, ...]:
+        """今回の応答生成に使う履歴を組み立てる。
+
+        通常送信は表示中のアクティブパス。編集（parent 指定）は「編集対象の親→root」で組む。
+        アクティブパスで組むと、編集で置き換えるはずの往復まで文脈に含めてしまう。
+        """
+        if isinstance(input_data.parent, SequenceParent):
+            ancestors = await self._repository.get_ancestor_path(
+                thread.id, input_data.parent.sequence_id, input_data.user_sub
+            )
+            if ancestors is None:
+                raise ThreadNotFoundError(thread.id)
+            return self._extract_history_from_sequences(ancestors)
+        if isinstance(input_data.parent, RootParent):
+            # 親は仮想 root なので祖先は無い。レガシースレッド（ツリー未設定かつ既存
+            # sequence あり）に第一階層のツリーは存在しないため拒否する（repository の
+            # 同条件ガードと対称。存在隠蔽のため ThreadNotFoundError）。
+            if thread.current_leaf_sequence_id is None and thread.sequences:
+                raise ThreadNotFoundError(thread.id)
+            return ()
+        return self._extract_history_from_sequences(thread.sequences)
+
+    def _extract_history_from_sequences(
+        self, sequences: tuple[Sequence, ...]
+    ) -> tuple[Message, ...]:
+        """sequence 列の全メッセージを sent_at 昇順で1本の履歴に平坦化する"""
         messages: list[Message] = []
-        for sequence in thread.sequences:
+        for sequence in sequences:
             messages.extend(sequence.messages)
         return tuple(sorted(messages, key=lambda m: m.sent_at))

@@ -13,6 +13,7 @@ export type ChatStreamEvent =
   | ChatStreamDataThread
   | ChatStreamStartStep
   | ChatStreamReasoningStart
+  | ChatStreamReasoningDelta
   | ChatStreamReasoningEnd
   | ChatStreamToolInputStart
   | ChatStreamToolInputAvailable
@@ -21,6 +22,7 @@ export type ChatStreamEvent =
   | ChatStreamTextDelta
   | ChatStreamTextEnd
   | ChatStreamSourceDocument
+  | ChatStreamDataSequence
   | ChatStreamFinishStep
   | ChatStreamError
   | ChatStreamFinish;
@@ -79,6 +81,20 @@ export interface ChatStreamReasoningStart {
    * 推論ブロックID
    */
   id: string;
+}
+/**
+ * 推論本文の差分。GET /v1/threads/{thread_id} が trace_steps の thought として返す本文と同じものを配信するため、クライアントは送信直後から思考を表示でき、再読込後の表示と一致する。
+ */
+export interface ChatStreamReasoningDelta {
+  type: "reasoning-delta";
+  /**
+   * 推論ブロックID（reasoning-start の id と一致）
+   */
+  id: string;
+  /**
+   * 推論本文の差分チャンク
+   */
+  delta: string;
 }
 /**
  * 推論ブロック終了。
@@ -208,6 +224,35 @@ export interface ChatStreamSourceDocument {
    * 引用元のページ番号
    */
   pageNumber?: number;
+}
+/**
+ * 今回の往復で作成された sequence のバージョン分岐メタデータ。GET /v1/threads/{thread_id} を再取得しなくても、送信直後のメッセージを編集・バージョン切替の対象にできるようにする。ツリー管理下にない書き込み（バージョン分岐が未設定のレガシースレッドへの追記）では配信されない。
+ */
+export interface ChatStreamDataSequence {
+  type: "data-sequence";
+  data: DataSequencePayload;
+}
+export interface DataSequencePayload {
+  /**
+   * 作成された sequence の ID（external_id）。ChatMessage.sequence_id と同じ値。
+   */
+  sequenceId: string;
+  /**
+   * 親 sequence の ID。第一階層では null。ChatMessage.parent_sequence_id と同じ値。
+   */
+  parentSequenceId: string | null;
+  /**
+   * 同じ親を持つ兄弟バージョン内での 0 始まりの位置（created_at, id の昇順）。
+   */
+  siblingIndex: number;
+  /**
+   * 同じ親を持つ兄弟バージョンの総数。1 なら未編集でバージョン切替 UI は出さない。
+   */
+  siblingCount: number;
+  /**
+   * 同じ親を持つ兄弟 sequence の ID 一覧（経路外の兄弟も含む・created_at, id 昇順）。要素数は siblingCount に一致し、siblingIds[siblingIndex] は sequenceId に一致する。
+   */
+  siblingIds: string[];
 }
 /**
  * ステップ完了。1つのLLM API呼び出し単位の完了を示す。

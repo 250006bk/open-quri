@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, Navigate } from 'react-router-dom'
 import { ChatScreen } from '@/components/screen/chat/chat-screen'
 import type { CitationSourceItem } from '@/components/ui/citation-sources'
@@ -14,6 +14,9 @@ import {
   toChatMessageItemFromStore,
   toOperationError,
   toStreamingStatus,
+  collectKnownReferenceLabels,
+  restoreReferenceLabels,
+  serverMessageToStore,
   useInstructorQuestionFlow,
   useMessageFeedback,
 } from '@/features/chat'
@@ -29,6 +32,11 @@ export default function ChatPage() {
   const [inputValue, setInputValue] = useState('')
   const [isScopePending, setIsScopePending] = useState(false)
   const [previewSource, setPreviewSource] = useState<CitationSourceItem | null>(null)
+  const [editDraft, setEditDraft] = useState('')
+  const [isSwitchingVersion, setIsSwitchingVersion] = useState(false)
+  const [localActionError, setLocalActionError] = useState<string | null>(null)
+  const switchingVersionRef = useRef(false)
+  const referenceLabelCacheRef = useRef<ReadonlyMap<string, string>>(new Map())
   const $api = useApi()
   const client = useClient()
 
@@ -161,6 +169,28 @@ export default function ChatPage() {
     return mergeInstructorQuestionMarkers(base, instructorQuestions)
   }, [thread?.messages, serverThread?.messages, instructorQuestions])
 
+  useEffect(() => {
+    setEditDraft('')
+    setLocalActionError(null)
+    switchingVersionRef.current = false
+    referenceLabelCacheRef.current = new Map()
+    setIsSwitchingVersion(false)
+  }, [threadId])
+
+  useEffect(() => {
+    const editingMessageId = thread?.editingMessageId
+    if (!threadId || !editingMessageId) return
+    setEditDraft((current) => {
+      if (current !== '') return current
+      return (
+        useChatStore
+          .getState()
+          .threads.get(threadId)
+          ?.messages.find((message) => message.id === editingMessageId)?.content ?? current
+      )
+    })
+  }, [thread?.editingMessageId, threadId])
+
   // --- Hook 集約ここまで ---
 
   // confirmThread 後のリダイレクト（宣言的ナビゲーション）
@@ -189,7 +219,7 @@ export default function ChatPage() {
   }
 
   const handleSubmit = (text: string) => {
-    if (isScopePending) return
+    if (isScopePending || switchingVersionRef.current) return
     ensureStoreThread()
     const references = thread?.references ?? []
     sendMessage(text, { threadId, references })
@@ -207,6 +237,106 @@ export default function ChatPage() {
       message_length: text.length,
     })
     setInputValue('')
+  }
+
+  const handleEditStart = (messageId: string) => {
+    if (!threadId) return
+    ensureStoreThread()
+    const target = useChatStore
+      .getState()
+      .threads.get(threadId)
+      ?.messages.find((message) => message.id === messageId)
+    setEditDraft(target?.content ?? '')
+    setLocalActionError(null)
+    useChatStore.getState().startEditing(threadId, messageId)
+  }
+
+  const handleEditCancel = () => {
+    if (!threadId) return
+    useChatStore.getState().cancelEditing(threadId)
+    setEditDraft('')
+  }
+
+  const handleEditSubmit = () => {
+    if (!threadId || useChatStore.getState().threads.get(threadId)?.status === 'streaming') return
+    ensureStoreThread()
+    const entry = useChatStore.getState().threads.get(threadId)
+    const editingMessageId = entry?.editingMessageId
+    const text = editDraft.trim()
+    if (!entry || !editingMessageId || !text) return
+    const target = entry.messages.find((message) => message.id === editingMessageId)
+    if (!target?.sequenceId) {
+      setLocalActionError(t('chat_edit_missing_sequence_error'))
+      return
+    }
+    setLocalActionError(null)
+    sendMessage(text, {
+      threadId,
+      references: target.references ?? [],
+      parent:
+        target.parentSequenceId != null
+          ? { type: 'sequence', sequence_id: target.parentSequenceId }
+          : { type: 'root' },
+      editMessageId: editingMessageId,
+    })
+    trackEvent('chat_message_edit_submit', {
+      screen_name: 'chat_thread',
+      thread_id: threadId,
+      message_id: editingMessageId,
+      sequence_id: target.sequenceId,
+      message_length: text.length,
+      attached_material_count: target.references?.length ?? 0,
+    })
+  }
+
+  const handleVersionSwitch = async (messageId: string, direction: 'prev' | 'next') => {
+    if (!threadId || switchingVersionRef.current) return
+    if (useChatStore.getState().threads.get(threadId)?.status === 'streaming') return
+    ensureStoreThread()
+    const entry = useChatStore.getState().threads.get(threadId)
+    const target = entry?.messages.find((message) => message.id === messageId)
+    if (!target?.siblingSequenceIds || target.siblingIndex == null) return
+    const targetSequenceId =
+      target.siblingSequenceIds[target.siblingIndex + (direction === 'prev' ? -1 : 1)]
+    if (!targetSequenceId) return
+
+    setLocalActionError(null)
+    switchingVersionRef.current = true
+    setIsSwitchingVersion(true)
+    try {
+      const { error: putError } = await client.PUT(
+        '/v1/threads/{thread_id}/sequences/{sequence_id}/active',
+        { params: { path: { thread_id: threadId, sequence_id: targetSequenceId } } }
+      )
+      if (putError) throw new Error('PUT setActiveSequence failed')
+
+      const { data, error: getError } = await client.GET('/v1/threads/{thread_id}', {
+        params: { path: { thread_id: threadId } },
+      })
+      if (getError || !data) throw new Error('GET thread after setActiveSequence failed')
+
+      const previousMessages = useChatStore.getState().threads.get(threadId)?.messages ?? []
+      referenceLabelCacheRef.current = collectKnownReferenceLabels(
+        previousMessages,
+        referenceLabelCacheRef.current
+      )
+      useChatStore
+        .getState()
+        .setMessages(
+          threadId,
+          restoreReferenceLabels(
+            data.messages.map(serverMessageToStore),
+            referenceLabelCacheRef.current
+          ),
+          data.current_leaf_sequence_id ?? targetSequenceId
+        )
+    } catch (err) {
+      console.error('チャットメッセージのバージョン切り替えに失敗しました', err)
+      setLocalActionError(t('chat_version_switch_error'))
+    } finally {
+      switchingVersionRef.current = false
+      setIsSwitchingVersion(false)
+    }
   }
 
   /** スコープをローカルストアとサーバーの両方に反映する（PATCH完了まで送信をブロック） */
@@ -273,11 +403,16 @@ export default function ChatPage() {
         messages={messages}
         onCitationClick={setPreviewSource}
         isLoading={isLoading}
+        isSwitchingVersion={isSwitchingVersion}
         error={error}
-        operationError={toOperationError(
-          { message: errorDialogMessage, onDismiss: dismissErrorDialog },
-          { message: feedbackError, onDismiss: dismissFeedbackError }
-        )}
+        operationError={
+          localActionError
+            ? { message: localActionError, onDismiss: () => setLocalActionError(null) }
+            : toOperationError(
+                { message: errorDialogMessage, onDismiss: dismissErrorDialog },
+                { message: feedbackError, onDismiss: dismissFeedbackError }
+              )
+        }
         inputValue={inputValue}
         onInputChange={setInputValue}
         onSubmit={handleSubmit}
@@ -294,6 +429,13 @@ export default function ChatPage() {
         onDetachContext={handleDetachContext}
         onFeedback={handleFeedback}
         pendingFeedbackMessageIds={pendingFeedbackMessageIds}
+        editingMessageId={thread?.editingMessageId ?? null}
+        editDraft={editDraft}
+        onStartEditMessage={handleEditStart}
+        onEditDraftChange={setEditDraft}
+        onCancelEdit={handleEditCancel}
+        onSubmitEdit={handleEditSubmit}
+        onSwitchVersion={handleVersionSwitch}
         instructorQuestion={instructorQuestion}
         instructorQuestionDetail={instructorQuestionDetail}
         streamingStatus={toStreamingStatus(thread)}

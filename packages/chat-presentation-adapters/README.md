@@ -41,4 +41,7 @@ uv run --extra dev datamodel-codegen \
   --output-model-type pydantic_v2.BaseModel \
   --use-annotated --use-double-quotes --use-title-as-name \
   --target-python-version 3.13 --disable-timestamp
+
+# 生成物は black の既定行長で整形されるため、リポジトリの行長（100）へ揃え直す
+uv run --extra dev ruff format src/quri_chat_presentation_adapters/sse_models.py
 ```

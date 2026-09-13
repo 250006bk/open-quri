@@ -2,11 +2,13 @@ import { useState, useRef, useCallback, type ReactNode } from 'react'
 import {
   ArrowUp,
   Check,
+  ChevronLeft,
   ChevronRight,
   CircleCheck,
   Copy,
   MapPin,
   Send,
+  SquarePen,
   ThumbsDown,
   ThumbsUp,
 } from 'lucide-react'
@@ -15,6 +17,7 @@ import { ChatMessage } from '@/components/ui/chat-message'
 import { ChatMessageActions, ChatMessageAction } from '@/components/ui/chat-message-actions'
 import { CitationSources, type CitationSourceItem } from '@/components/ui/citation-sources'
 import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   Dialog,
   DialogClose,
@@ -70,6 +73,8 @@ export type ChatConversationProps = {
   onCitationClick?: (source: CitationSourceItem) => void
   /** ストリーミング中かどうか */
   isLoading?: boolean
+  /** バージョン切替の通信中かどうか */
+  isSwitchingVersion?: boolean
   /** エラーメッセージ */
   error?: string | null
   /** 操作失敗を通知するダイアログ */
@@ -118,6 +123,13 @@ export type ChatConversationProps = {
   pendingFeedbackMessageIds?: ReadonlySet<string>
   /** ストリーミング中の処理ステータス */
   streamingStatus?: StreamingState | null
+  editingMessageId?: string | null
+  editDraft?: string
+  onStartEditMessage?: (messageId: string) => void
+  onEditDraftChange?: (value: string) => void
+  onCancelEdit?: () => void
+  onSubmitEdit?: () => void
+  onSwitchVersion?: (messageId: string, direction: 'prev' | 'next') => void
   /** 「講師にも質問する」機能。未指定なら AI 回答下にボタンを出さない。 */
   instructorQuestion?: ChatInstructorQuestionConfig
   /** 講師とのやりとり詳細パネル。タイムラインのステータス行クリックで開く。未指定なら出さない。 */
@@ -360,6 +372,124 @@ function FeedbackButtons({
   )
 }
 
+function UserMessage({
+  message,
+  isEditing,
+  editDraft,
+  actionsDisabled,
+  onStartEdit,
+  onEditDraftChange,
+  onCancelEdit,
+  onSubmitEdit,
+  onSwitchVersion,
+}: {
+  message: ChatMessageItem
+  isEditing: boolean
+  editDraft: string
+  actionsDisabled: boolean
+  onStartEdit?: (messageId: string) => void
+  onEditDraftChange?: (value: string) => void
+  onCancelEdit?: () => void
+  onSubmitEdit?: () => void
+  onSwitchVersion?: (messageId: string, direction: 'prev' | 'next') => void
+}) {
+  const siblingCount = message.siblingCount ?? 1
+  const siblingIndex = message.siblingIndex ?? 0
+  const hasVersions = siblingCount > 1
+
+  if (isEditing) {
+    return (
+      <div className="flex w-full justify-end">
+        <div className="w-full max-w-[85%] rounded-xl bg-secondary px-3 py-2">
+          <textarea
+            aria-label={t('chat_edit_input_label')}
+            value={editDraft}
+            onChange={(event) => onEditDraftChange?.(event.target.value)}
+            rows={3}
+            autoFocus
+            className="w-full resize-none bg-transparent text-base text-foreground outline-none"
+          />
+          <div className="mt-2 flex justify-end gap-2">
+            <Button type="button" variant="ghost" size="sm" onClick={() => onCancelEdit?.()}>
+              {t('chat_edit_cancel')}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={actionsDisabled || editDraft.trim().length === 0}
+              onClick={() => onSubmitEdit?.()}
+            >
+              {t('chat_edit_submit')}
+            </Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="group flex w-full flex-col items-end">
+      <div className="flex w-full justify-end">
+        <div className="max-w-[85%] break-words rounded-xl bg-secondary px-4 py-3 text-base text-foreground">
+          {message.content}
+        </div>
+      </div>
+      {(onStartEdit || hasVersions) && (
+        <div
+          className={cn(
+            'mt-1 flex items-center gap-2 opacity-100 transition-opacity',
+            '[@media(hover:hover)]:opacity-0',
+            '[@media(hover:hover)]:group-hover:opacity-100',
+            '[@media(hover:hover)]:group-focus-within:opacity-100'
+          )}
+        >
+          {onStartEdit && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={t('chat_edit_message')}
+                  disabled={actionsDisabled}
+                  onClick={() => onStartEdit(message.id)}
+                  className="tap-target rounded-md p-1 text-muted-foreground hover:text-foreground disabled:opacity-40"
+                >
+                  <SquarePen className="size-4" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">{t('chat_edit_message')}</TooltipContent>
+            </Tooltip>
+          )}
+          {hasVersions && (
+            <div className="flex items-center gap-1 text-xs text-muted-foreground">
+              <button
+                type="button"
+                aria-label={t('chat_version_previous')}
+                disabled={actionsDisabled || siblingIndex <= 0}
+                onClick={() => onSwitchVersion?.(message.id, 'prev')}
+                className="tap-target rounded p-0.5 transition-colors hover:text-foreground disabled:opacity-40"
+              >
+                <ChevronLeft className="size-3.5" />
+              </button>
+              <span>
+                {t('chat_version_position', { current: siblingIndex + 1, total: siblingCount })}
+              </span>
+              <button
+                type="button"
+                aria-label={t('chat_version_next')}
+                disabled={actionsDisabled || siblingIndex >= siblingCount - 1}
+                onClick={() => onSwitchVersion?.(message.id, 'next')}
+                className="tap-target rounded p-0.5 transition-colors hover:text-foreground disabled:opacity-40"
+              >
+                <ChevronRight className="size-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // --- メインコンポーネント ---
 
 /** メインチャットと教材チャットで共有する会話 UI。 */
@@ -367,6 +497,7 @@ export function ChatConversation({
   messages,
   onCitationClick,
   isLoading = false,
+  isSwitchingVersion = false,
   error,
   operationError,
   inputValue,
@@ -391,6 +522,13 @@ export function ChatConversation({
   onFeedback,
   pendingFeedbackMessageIds,
   streamingStatus,
+  editingMessageId,
+  editDraft = '',
+  onStartEditMessage,
+  onEditDraftChange,
+  onCancelEdit,
+  onSubmitEdit,
+  onSwitchVersion,
   instructorQuestion,
   instructorQuestionDetail,
 }: ChatConversationProps) {
@@ -400,7 +538,7 @@ export function ChatConversation({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     const trimmed = inputValue.trim()
-    if (trimmed) onSubmit(trimmed)
+    if (trimmed && !isLoading && !isSwitchingVersion) onSubmit(trimmed)
   }
 
   return (
@@ -472,6 +610,22 @@ export function ChatConversation({
                               ? () => instructorQuestionDetail.onOpen(instructorQuestionId)
                               : undefined
                           }
+                        />
+                      )
+                    }
+                    if (msg.role === 'user') {
+                      return (
+                        <UserMessage
+                          key={msg.id}
+                          message={msg}
+                          isEditing={editingMessageId === msg.id}
+                          editDraft={editDraft}
+                          actionsDisabled={isLoading || isSwitchingVersion}
+                          onStartEdit={msg.sequenceId != null ? onStartEditMessage : undefined}
+                          onEditDraftChange={onEditDraftChange}
+                          onCancelEdit={onCancelEdit}
+                          onSubmitEdit={onSubmitEdit}
+                          onSwitchVersion={onSwitchVersion}
                         />
                       )
                     }
@@ -591,7 +745,7 @@ export function ChatConversation({
         >
           <div className="mx-auto max-w-2xl">
             {inputPrefix}
-            <PromptInput onSubmit={handleSubmit} disabled={isLoading}>
+            <PromptInput onSubmit={handleSubmit} disabled={isLoading || isSwitchingVersion}>
               <PromptInputContextChips items={attachedContexts} onRemove={onDetachContext} />
               <PromptInputTextarea
                 placeholder={placeholder}

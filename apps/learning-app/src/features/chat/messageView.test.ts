@@ -25,6 +25,25 @@ describe('toChatMessageItemFromStore', () => {
     )
   })
 
+  it('sequence メタデータを表示用モデルへ渡す', () => {
+    expect(
+      toChatMessageItemFromStore({
+        ...baseStoreMessage,
+        sequenceId: 'seq-2',
+        parentSequenceId: 'seq-1',
+        siblingIndex: 1,
+        siblingCount: 2,
+        siblingSequenceIds: ['seq-1a', 'seq-2'],
+      })
+    ).toMatchObject({
+      sequenceId: 'seq-2',
+      parentSequenceId: 'seq-1',
+      siblingIndex: 1,
+      siblingCount: 2,
+      siblingSequenceIds: ['seq-1a', 'seq-2'],
+    })
+  })
+
   it('引用元は表示に使うフィールドだけに落とす（sourceType / mediaType は渡さない）', () => {
     const item = toChatMessageItemFromStore({
       ...baseStoreMessage,
@@ -126,5 +145,30 @@ describe('toChatMessageItemFromServer', () => {
     })
 
     expect(item).toEqual({ id: 'm3', role: 'user', content: '質問', feedback: null })
+  })
+
+  it('snake_case の sequence メタデータを表示用モデルへ変換する', () => {
+    expect(
+      toChatMessageItemFromServer({
+        id: 'm4',
+        role: 'user',
+        content: '編集後の質問',
+        sent_at: '2026-08-07T00:00:00Z',
+        feedback: null,
+        citations: [],
+        trace_steps: [],
+        sequence_id: 'seq-2',
+        parent_sequence_id: 'seq-1',
+        sibling_index: 1,
+        sibling_count: 2,
+        sibling_ids: ['seq-1a', 'seq-2'],
+      })
+    ).toMatchObject({
+      sequenceId: 'seq-2',
+      parentSequenceId: 'seq-1',
+      siblingIndex: 1,
+      siblingCount: 2,
+      siblingSequenceIds: ['seq-1a', 'seq-2'],
+    })
   })
 })

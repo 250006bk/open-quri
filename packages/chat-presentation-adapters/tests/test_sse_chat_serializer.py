@@ -11,6 +11,9 @@ from uuid import uuid4
 
 from quri_chat_core.application.chat_stream_event import (
     ChatEvent,
+    ReasoningDeltaEvent,
+    ReasoningEndEvent,
+    ReasoningStartEvent,
     StreamCompleted,
     TextDeltaEvent,
     ThreadConfirmed,
@@ -61,11 +64,19 @@ async def _collect(events_iter: AsyncIterator[ChatEvent]) -> list[str]:
     ]
 
 
-def _completed(citations: tuple[SourceDocument, ...] = ()) -> StreamCompleted:
+def _completed(
+    citations: tuple[SourceDocument, ...] = (),
+    *,
+    sequence_id: SequenceId | None = None,
+    parent_sequence_id: SequenceId | None = None,
+    sibling_sequence_ids: tuple[SequenceId, ...] | None = None,
+) -> StreamCompleted:
     return StreamCompleted(
         message_id=MessageId(value=uuid4()),
-        sequence_id=SequenceId(value=uuid4()),
+        sequence_id=sequence_id or SequenceId(value=uuid4()),
         citations=citations,
+        parent_sequence_id=parent_sequence_id,
+        sibling_sequence_ids=sibling_sequence_ids,
     )
 
 
@@ -218,6 +229,31 @@ class TestNormalSequence:
         assert "text-end" in types
 
 
+class TestReasoning:
+    """推論イベント（思考本文の配信）"""
+
+    async def test_推論の開始_本文_終了が契約イベントへ変換される(self) -> None:
+        chunks = await _collect(
+            _aiter(
+                [
+                    ThreadConfirmed(thread_id=ThreadId(value=uuid4())),
+                    ReasoningStartEvent(id="r1"),
+                    ReasoningDeltaEvent(id="r1", delta="考えた内容"),
+                    ReasoningEndEvent(id="r1"),
+                    _completed(),
+                ]
+            )
+        )
+
+        events = _parse(chunks)
+        reasoning = [e for e in events if str(e["type"]).startswith("reasoning-")]
+        assert reasoning == [
+            {"type": "reasoning-start", "id": "r1"},
+            {"type": "reasoning-delta", "id": "r1", "delta": "考えた内容"},
+            {"type": "reasoning-end", "id": "r1"},
+        ]
+
+
 class TestErrorSequence:
     async def test_エンジン例外時はエラーイベント列で閉じる(self) -> None:
         chunks = await _collect(
@@ -275,3 +311,108 @@ class TestSafetyFallback:
             "finish",
         ]
         assert chunks[-1] == "data: [DONE]\n\n"
+
+
+class TestDataSequence:
+    """バージョン分岐メタデータの配信（issue #113）
+
+    送信直後のメッセージを編集・バージョン切替の対象にするために必要な値を、
+    GET /v1/threads/{thread_id} の再取得なしでストリーム経路から返せることを検証する。
+    """
+
+    async def test_ツリー管理下の完了では_finish_step_の直前に_data_sequence_が_1_回流れる(
+        self,
+    ) -> None:
+        me = SequenceId(value=uuid4())
+        chunks = await _collect(
+            _aiter(
+                [
+                    ThreadConfirmed(thread_id=ThreadId(value=uuid4())),
+                    TextDeltaEvent(content="こんにちは"),
+                    _completed(sequence_id=me, sibling_sequence_ids=(me,)),
+                ]
+            )
+        )
+
+        types = [e["type"] for e in _parse(chunks)]
+        assert types.count("data-sequence") == 1
+        assert types[types.index("data-sequence") + 1] == "finish-step"
+
+    async def test_siblingIndex_と_siblingCount_は兄弟列から導出される(self) -> None:
+        me = SequenceId(value=uuid4())
+        parent = SequenceId(value=uuid4())
+        older = SequenceId(value=uuid4())
+        chunks = await _collect(
+            _aiter(
+                [
+                    ThreadConfirmed(thread_id=ThreadId(value=uuid4())),
+                    _completed(
+                        sequence_id=me,
+                        parent_sequence_id=parent,
+                        sibling_sequence_ids=(older, me),
+                    ),
+                ]
+            )
+        )
+
+        ds = next(e for e in _parse(chunks) if e["type"] == "data-sequence")
+        assert ds["data"] == {
+            "sequenceId": str(me.value),
+            "parentSequenceId": str(parent.value),
+            "siblingIndex": 1,
+            "siblingCount": 2,
+            "siblingIds": [str(older.value), str(me.value)],
+        }
+
+    async def test_第一階層は_parentSequenceId_が_null(self) -> None:
+        me = SequenceId(value=uuid4())
+        chunks = await _collect(
+            _aiter(
+                [
+                    ThreadConfirmed(thread_id=ThreadId(value=uuid4())),
+                    _completed(sequence_id=me, sibling_sequence_ids=(me,)),
+                ]
+            )
+        )
+
+        ds = next(e for e in _parse(chunks) if e["type"] == "data-sequence")
+        assert ds["data"]["parentSequenceId"] is None
+
+    async def test_自分を含まない兄弟列は誤った位置を配信せずエラーで閉じる(self) -> None:
+        chunks = await _collect(
+            _aiter(
+                [
+                    ThreadConfirmed(thread_id=ThreadId(value=uuid4())),
+                    _completed(
+                        sequence_id=SequenceId(value=uuid4()),
+                        sibling_sequence_ids=(SequenceId(value=uuid4()),),
+                    ),
+                ]
+            )
+        )
+
+        events = _parse(chunks)
+        assert all(e["type"] != "data-sequence" for e in events)
+        assert next(e for e in events if e["type"] == "error")["errorCode"] == "internal_error"
+        assert next(e for e in events if e["type"] == "finish")["reason"] == "error"
+
+    async def test_ツリー管理下でない完了では_data_sequence_を配信しない(self) -> None:
+        # レガシースレッドへのフラット追記。sequenceId だけ配信するとクライアントが
+        # 編集アフォーダンスを出し、親指定の書き込みがサーバーで拒否される。
+        chunks = await _collect(
+            _aiter([ThreadConfirmed(thread_id=ThreadId(value=uuid4())), _completed()])
+        )
+
+        assert all(e["type"] != "data-sequence" for e in _parse(chunks))
+
+    async def test_エラー終了では_data_sequence_を配信しない(self) -> None:
+        chunks = await _collect(
+            _raising_aiter(
+                [ThreadConfirmed(thread_id=ThreadId(value=uuid4()))],
+                RuntimeError("boom"),
+            )
+        )
+
+        events = _parse(chunks)
+        assert all(e["type"] != "data-sequence" for e in events)
+        assert next(e for e in events if e["type"] == "finish")["reason"] == "error"

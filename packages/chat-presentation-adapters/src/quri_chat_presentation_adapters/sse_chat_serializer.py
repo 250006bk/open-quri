@@ -8,8 +8,8 @@ outbound presentation adapter。auth・storage・ルート配線は各アプリ�
 （learning-app に接続する複数サーバ間でのドリフトを防ぐため）。
 
 イベント順序（契約）:
-    start → data-thread → start-step → (reasoning/tool/text-delta)* →
-    text-end → finish-step → finish → [DONE]
+    start → data-thread → start-step → (reasoning-start/delta/end・tool・text-delta)* →
+    text-end → source-document* → data-sequence? → finish-step → finish → [DONE]
 """
 
 import logging
@@ -19,6 +19,7 @@ from pydantic import AnyUrl, BaseModel
 from pydantic_ai.exceptions import ModelHTTPError
 from quri_chat_core.application.chat_stream_event import (
     ChatEvent,
+    ReasoningDeltaEvent,
     ReasoningEndEvent,
     ReasoningStartEvent,
     StreamCompleted,
@@ -30,10 +31,12 @@ from quri_chat_core.application.chat_stream_event import (
 )
 
 from quri_chat_presentation_adapters.sse_models import (
+    ChatStreamDataSequence,
     ChatStreamDataThread,
     ChatStreamError,
     ChatStreamFinish,
     ChatStreamFinishStep,
+    ChatStreamReasoningDelta,
     ChatStreamReasoningEnd,
     ChatStreamReasoningStart,
     ChatStreamSourceDocument,
@@ -45,6 +48,7 @@ from quri_chat_presentation_adapters.sse_models import (
     ChatStreamToolInputAvailable,
     ChatStreamToolInputStart,
     ChatStreamToolOutputAvailable,
+    DataSequencePayload,
     DataThreadPayload,
     DocumentType,
     FinishReason,
@@ -120,6 +124,10 @@ async def serialize_chat_stream(
                     started = True
                 case ReasoningStartEvent(id=rid):
                     yield _sse_event(ChatStreamReasoningStart(type="reasoning-start", id=rid))
+                case ReasoningDeltaEvent(id=rid, delta=delta):
+                    yield _sse_event(
+                        ChatStreamReasoningDelta(type="reasoning-delta", id=rid, delta=delta)
+                    )
                 case ReasoningEndEvent(id=rid):
                     yield _sse_event(ChatStreamReasoningEnd(type="reasoning-end", id=rid))
                 case ToolInputStartEvent(tool_call_id=tc_id, tool_name=name):
@@ -154,7 +162,12 @@ async def serialize_chat_stream(
                     yield _sse_event(
                         ChatStreamTextDelta(type="text-delta", id=text_part_id, delta=delta)
                     )
-                case StreamCompleted(citations=citations):
+                case StreamCompleted(
+                    sequence_id=sequence_id,
+                    citations=citations,
+                    parent_sequence_id=parent_sequence_id,
+                    sibling_sequence_ids=sibling_sequence_ids,
+                ):
                     if not text_started:
                         yield _sse_event(ChatStreamTextStart(type="text-start", id=text_part_id))
                     yield _sse_event(ChatStreamTextEnd(type="text-end", id=text_part_id))
@@ -178,6 +191,26 @@ async def serialize_chat_stream(
                                 documentType=DocumentType(src_doc.document_type),
                                 externalUrl=AnyUrl(external_url) if external_url else None,
                                 pageNumber=src_doc.page_number,
+                            )
+                        )
+                    # ツリー管理下でない書き込みでは兄弟が確定せず、sequenceId だけ返すと
+                    # クライアントが編集アフォーダンスを出して親指定の書き込みが 404 になる。
+                    if sibling_sequence_ids is not None:
+                        yield _sse_event(
+                            ChatStreamDataSequence(
+                                type="data-sequence",
+                                data=DataSequencePayload(
+                                    sequenceId=sequence_id.value,
+                                    parentSequenceId=(
+                                        parent_sequence_id.value
+                                        if parent_sequence_id is not None
+                                        else None
+                                    ),
+                                    # 自分を含まない兄弟列をガードして配信見送りにはしない（誤った n / m より検知を優先）
+                                    siblingIndex=sibling_sequence_ids.index(sequence_id),
+                                    siblingCount=len(sibling_sequence_ids),
+                                    siblingIds=[sibling.value for sibling in sibling_sequence_ids],
+                                ),
                             )
                         )
                     yield _sse_event(ChatStreamFinishStep(type="finish-step"))

@@ -45,6 +45,11 @@ export function hydrateThreadFromServer(threadId: string, thread: ServerThread):
       content: message.content,
       timestamp: new Date(message.sent_at).getTime(),
       feedback: message.feedback,
+      sequenceId: message.sequence_id ?? null,
+      parentSequenceId: message.parent_sequence_id ?? null,
+      siblingIndex: message.sibling_index ?? null,
+      siblingCount: message.sibling_count ?? null,
+      siblingSequenceIds: message.sibling_ids ?? [],
       ...(message.citations?.length > 0 && {
         citations: message.citations.map((citation) => ({
           ...serverCitationToItem(citation),
@@ -57,6 +62,7 @@ export function hydrateThreadFromServer(threadId: string, thread: ServerThread):
       }),
     })),
     thread.scope ? mapServerScope(thread.scope) : null,
-    (thread.instructor_questions ?? []).map(mapServerInstructorQuestion)
+    (thread.instructor_questions ?? []).map(mapServerInstructorQuestion),
+    thread.current_leaf_sequence_id ?? null
   )
 }

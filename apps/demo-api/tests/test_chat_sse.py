@@ -37,6 +37,7 @@ class TestChatSSEEventSequence:
             "text-start",
             "text-delta",
             "text-end",
+            "data-sequence",
             "finish-step",
             "finish",
         ]
@@ -264,3 +265,54 @@ class TestChatSSEErrorSequence:
         finish_event = next(e for e in events if e["type"] == "finish")
         assert finish_event["reason"] == "error"
         assert response.text.rstrip().endswith("[DONE]")
+
+
+class TestChatSSEDataSequence:
+    """data-sequence によるバージョン分岐メタデータの配信（issue #113）
+
+    送信直後のメッセージを編集・バージョン切替の対象にするために、
+    クライアントが GET /v1/threads/{thread_id} を再取得せずに済むことを支える。
+    """
+
+    async def test_新規スレッドの初回送信は親なしの単独兄弟として返る(
+        self, client: AsyncClient
+    ) -> None:
+        response = await client.post(
+            "/v1/chat",
+            json={"message": "初回", "request_token": _REQUEST_TOKEN},
+        )
+        events = parse_sse_events(response.text)
+        payload = next(e for e in events if e.get("type") == "data-sequence")["data"]
+
+        UUID(payload["sequenceId"])
+        assert payload["parentSequenceId"] is None
+        assert payload["siblingIndex"] == 0
+        assert payload["siblingCount"] == 1
+        assert payload["siblingIds"] == [payload["sequenceId"]]
+
+    async def test_続けての送信は直前の_sequence_を親として返る(self, client: AsyncClient) -> None:
+        r1 = await client.post(
+            "/v1/chat",
+            json={"message": "1回目", "request_token": _REQUEST_TOKEN},
+        )
+        events1 = parse_sse_events(r1.text)
+        thread_id = next(e for e in events1 if e.get("type") == "data-thread")["data"]["threadId"]
+        first = next(e for e in events1 if e.get("type") == "data-sequence")["data"]
+
+        r2 = await client.post(
+            "/v1/chat",
+            json={
+                "message": "2回目",
+                "thread_id": thread_id,
+                "request_token": _REQUEST_TOKEN,
+            },
+        )
+        second = next(e for e in parse_sse_events(r2.text) if e.get("type") == "data-sequence")[
+            "data"
+        ]
+
+        assert second["parentSequenceId"] == first["sequenceId"]
+        assert second["sequenceId"] != first["sequenceId"]
+        # 兄弟はまだ自分だけ（未編集なのでバージョン切替 UI は出ない）
+        assert second["siblingCount"] == 1
+        assert second["siblingIds"] == [second["sequenceId"]]

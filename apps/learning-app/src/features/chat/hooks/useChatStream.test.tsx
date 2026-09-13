@@ -21,21 +21,31 @@ function sseEvent(event: ChatStreamEvent): string {
   return `data: ${JSON.stringify(event)}\n\n`
 }
 
-/** ReadableStreamでSSEレスポンスを生成する */
-function createSSEResponse(events: string[], status = 200): Response {
+function createOpenSSEResponse(events: string[], status = 200) {
   const encoder = new TextEncoder()
-  const stream = new ReadableStream({
-    start(controller) {
+  let controller: ReadableStreamDefaultController<Uint8Array> | undefined
+  const stream = new ReadableStream<Uint8Array>({
+    start(c) {
+      controller = c
       for (const event of events) {
-        controller.enqueue(encoder.encode(event))
+        c.enqueue(encoder.encode(event))
       }
-      controller.close()
     },
   })
-  return new Response(stream, {
-    status,
-    headers: { 'Content-Type': 'text/event-stream' },
-  })
+  return {
+    response: new Response(stream, {
+      status,
+      headers: { 'Content-Type': 'text/event-stream' },
+    }),
+    close: () => controller?.close(),
+  }
+}
+
+/** ReadableStreamでSSEレスポンスを生成する */
+function createSSEResponse(events: string[], status = 200): Response {
+  const { response, close } = createOpenSSEResponse(events, status)
+  close()
+  return response
 }
 
 /** fetchモックからリクエストボディを取得する */
@@ -53,9 +63,25 @@ async function waitForStreamComplete(threadKey: string) {
   })
 }
 
-function mockSSEFetch(requestToken: string, threadId: string, delta = 'Hello') {
-  return vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+/**
+ * happy path 用の fetch モック。
+ *
+ * 本体実装は `text-start` より前に `start` イベントが無い場合を契約違反として扱い、
+ * assistant message を追加せず `chat_stream_unexpected_error` を設定する。よって成功系の
+ * 検証には `start` の配信が必須。送信後にスレッド詳細を取り直さないので、モックする
+ * リクエストは POST /v1/chat だけでよい。
+ *
+ * 契約違反シナリオ（start 欠落）はこの helper に混ぜず、専用テストがインライン mock を持つ。
+ */
+function mockSSEFetch(
+  requestToken: string,
+  threadId: string,
+  delta = 'Hello',
+  assistantMessageId = 'assistant-msg'
+) {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
     createSSEResponse([
+      sseEvent({ type: 'start', messageId: assistantMessageId }),
       sseEvent({
         type: 'data-thread',
         data: { threadId: threadId, requestToken: requestToken },
@@ -126,6 +152,10 @@ describe('useChatStream', () => {
     await waitForStreamComplete('server-thread-1')
     // confirmThread でスレッドがリネームされていること
     expect(useChatStore.getState().threads.has('server-thread-1')).toBe(true)
+    // 成功系 helper は start を配信するため、assistant message が追加され error は残らない
+    const completed = useChatStore.getState().threads.get('server-thread-1')!
+    expect(completed.error).toBeNull()
+    expect(completed.messages.some((m) => m.role === 'assistant')).toBe(true)
   })
 
   it('SSEストリームでassistantメッセージがthreads Mapに蓄積される', async () => {
@@ -198,6 +228,8 @@ describe('useChatStream', () => {
     const body = await getRequestBody(fetchSpy)
     expect(body.message).toBe('test')
     expect(body.request_token).toBe(requestId)
+    // 通常送信で parent に {type: root} を送ると、末端への追記ではなく分岐になってしまう。
+    expect(body).not.toHaveProperty('parent')
 
     await waitForStreamComplete('srv-1')
   })
@@ -288,7 +320,8 @@ describe('useChatStream', () => {
     })
 
     const body = await getRequestBody(fetchSpy)
-    expect(body.references).toEqual([{ type: 'material', material_id: 'mat-1', label: 'スライド' }])
+    // label は表示用のクライアント状態で、契約（ContextReference）に無いため送らない
+    expect(body.references).toEqual([{ type: 'material', material_id: 'mat-1' }])
 
     await waitForStreamComplete('srv-1')
   })
@@ -300,32 +333,35 @@ describe('useChatStream', () => {
       return `id-${callCount}`
     })
 
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(
-        createSSEResponse([
+    const chatBodies: Array<Promise<Record<string, unknown>>> = []
+    let chatPostCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const request = input as Request
+      if (request.url.includes('/v1/chat')) {
+        chatPostCount += 1
+        chatBodies.push(request.clone().json() as Promise<Record<string, unknown>>)
+        return createSSEResponse([
           sseEvent({
             type: 'data-thread',
-            data: { threadId: 'server-thread-1', requestToken: 'id-1' },
+            data: { threadId: 'server-thread-1', requestToken: `id-${chatPostCount}` },
           }),
-          sseEvent({ type: 'text-start', id: 'tp-1' }),
-          sseEvent({ type: 'text-end', id: 'tp-1' }),
+          sseEvent({ type: 'text-start', id: `tp-${chatPostCount}` }),
+          sseEvent({ type: 'text-end', id: `tp-${chatPostCount}` }),
           sseEvent({ type: 'finish', reason: 'stop' }),
           'data: [DONE]\n\n',
         ])
+      }
+
+      return new Response(
+        JSON.stringify({
+          id: 'server-thread-1',
+          title: 'server-thread-1',
+          current_leaf_sequence_id: null,
+          messages: [],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
       )
-      .mockResolvedValueOnce(
-        createSSEResponse([
-          sseEvent({
-            type: 'data-thread',
-            data: { threadId: 'server-thread-1', requestToken: 'id-5' },
-          }),
-          sseEvent({ type: 'text-start', id: 'tp-2' }),
-          sseEvent({ type: 'text-end', id: 'tp-2' }),
-          sseEvent({ type: 'finish', reason: 'stop' }),
-          'data: [DONE]\n\n',
-        ])
-      )
+    })
 
     const { result } = renderHook(() => useChatStream(), { wrapper: TestWrapper })
 
@@ -340,7 +376,10 @@ describe('useChatStream', () => {
       result.current.sendMessage('second', { threadId: 'server-thread-1' })
     })
 
-    const secondBody = await getRequestBody(fetchSpy, 1)
+    await waitFor(() => {
+      expect(chatBodies).toHaveLength(2)
+    })
+    const secondBody = await chatBodies[1]
     expect(secondBody.thread_id).toBe('server-thread-1')
   })
 
@@ -360,6 +399,8 @@ describe('useChatStream', () => {
 
     await waitForStreamComplete('srv-1')
     expect(result.current.isLoading).toBe(false)
+    // 成功系では error が残らない
+    expect(useChatStore.getState().threads.get('srv-1')!.error).toBeNull()
   })
 
   it('isLoadingはtrackingThreadIdのstatusに基づく', () => {
@@ -584,23 +625,852 @@ describe('useChatStream', () => {
     expect(() => result.current.stop()).not.toThrow()
   })
 
+  it('selectThreadで feedback フィールドが取り込まれる', async () => {
+    const threadDetail = {
+      id: 'thread-fb',
+      title: 'feedback test',
+      messages: [
+        {
+          id: 'msg-1',
+          role: 'user',
+          content: 'hello',
+          sent_at: '2025-01-01T00:00:00Z',
+          feedback: null,
+        },
+        {
+          id: 'msg-2',
+          role: 'assistant',
+          content: 'hi',
+          sent_at: '2025-01-01T00:00:01Z',
+          feedback: 'good',
+        },
+      ],
+    }
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify(threadDetail), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    )
+
+    const { result } = renderHook(() => useChatStream(), { wrapper: TestWrapper })
+
+    await act(async () => {
+      await result.current.selectThread('thread-fb')
+    })
+
+    const entry = useChatStore.getState().threads.get('thread-fb')!
+    expect(entry.messages[1].feedback).toBe('good')
+    expect(entry.messages[0].feedback).toBeNull()
+  })
+
+  it('selectThreadで未ロードのスレッドをサーバーから取得してhydrateする', async () => {
+    const threadDetail = {
+      id: 'thread-abc',
+      title: 'テスト',
+      messages: [
+        { id: 'msg-1', role: 'user', content: 'hello', sent_at: '2025-01-01T00:00:00Z' },
+        { id: 'msg-2', role: 'assistant', content: 'hi', sent_at: '2025-01-01T00:00:01Z' },
+      ],
+    }
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify(threadDetail), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    )
+
+    const { result } = renderHook(() => useChatStream(), { wrapper: TestWrapper })
+
+    await act(async () => {
+      await result.current.selectThread('thread-abc')
+    })
+
+    const entry = useChatStore.getState().threads.get('thread-abc')!
+    expect(entry.messages).toHaveLength(2)
+    expect(entry.messages[0].content).toBe('hello')
+    expect(entry.messages[1].content).toBe('hi')
+  })
+
+  it('selectThreadで既にhydrate済みのスレッドはfetchしない', async () => {
+    useChatStore
+      .getState()
+      .setMessages('thread-abc', [
+        { id: 'msg-1', role: 'user', content: 'cached', timestamp: 1000 },
+      ])
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+
+    const { result } = renderHook(() => useChatStream(), { wrapper: TestWrapper })
+
+    await act(async () => {
+      await result.current.selectThread('thread-abc')
+    })
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('sendMessage sends parent {type: sequence} and optimistically replaces the edited branch', async () => {
+    let callCount = 0
+    vi.spyOn(await import('../stores/chatStore'), 'generateId').mockImplementation(() => {
+      callCount += 1
+      return callCount === 1 ? 'req-edit' : `local-${callCount}`
+    })
+
+    useChatStore.getState().setMessages('thread-edit', [
+      {
+        id: 'u-old',
+        role: 'user',
+        content: 'old question',
+        timestamp: 1000,
+        sequenceId: 'seq-old',
+        parentSequenceId: null,
+      },
+      {
+        id: 'a-old',
+        role: 'assistant',
+        content: 'old answer',
+        timestamp: 2000,
+        sequenceId: 'seq-old',
+        parentSequenceId: null,
+      },
+      {
+        id: 'u-follow',
+        role: 'user',
+        content: 'follow up',
+        timestamp: 3000,
+        sequenceId: 'seq-follow',
+        parentSequenceId: 'seq-old',
+        references: [{ type: 'material', materialId: 'mat-1', label: 'Material 1' }],
+      },
+    ])
+
+    let resolveFetch!: (response: Response) => void
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
+      return new Promise<Response>((resolve) => {
+        resolveFetch = resolve
+      })
+    })
+
+    const { result } = renderHook(() => useChatStream('thread-edit'), { wrapper: TestWrapper })
+
+    act(() => {
+      result.current.sendMessage('edited question', {
+        threadId: 'thread-edit',
+        parent: { type: 'sequence', sequence_id: 'seq-old' },
+        editMessageId: 'u-follow',
+        references: [{ type: 'material', materialId: 'mat-1', label: 'Material 1' }],
+      })
+    })
+
+    const optimistic = useChatStore.getState().threads.get('thread-edit')!
+    expect(optimistic.messages.map((m) => m.content)).toEqual([
+      'old question',
+      'old answer',
+      'edited question',
+    ])
+
+    const body = await getRequestBody(fetchSpy)
+    expect(body.thread_id).toBe('thread-edit')
+    expect(body.parent).toEqual({ type: 'sequence', sequence_id: 'seq-old' })
+    // label は表示用のクライアント状態で、契約（ContextReference）に無いため送らない
+    expect(body.references).toEqual([{ type: 'material', material_id: 'mat-1' }])
+
+    resolveFetch(
+      createSSEResponse([
+        sseEvent({ type: 'start', messageId: 'assistant-new' }),
+        sseEvent({
+          type: 'data-thread',
+          data: { threadId: 'thread-edit', requestToken: 'req-edit' },
+        }),
+        sseEvent({ type: 'text-start', id: 'tp-1' }),
+        sseEvent({ type: 'text-delta', id: 'tp-1', delta: 'new answer' }),
+        sseEvent({ type: 'text-end', id: 'tp-1' }),
+        sseEvent({ type: 'finish', reason: 'stop' }),
+        'data: [DONE]\n\n',
+      ])
+    )
+
+    await waitForStreamComplete('thread-edit')
+    const entry = useChatStore.getState().threads.get('thread-edit')!
+    expect(entry.messages.map((m) => m.content)).toEqual([
+      'old question',
+      'old answer',
+      'edited question',
+      'new answer',
+    ])
+  })
+
+  it('編集送信が SSE error で失敗したら置換前の枝へロールバックする', async () => {
+    // 編集は applyOptimisticEdit で対象 sequence 以降を即時置換する。SSE error 時に
+    // 置換前へ戻さないと、サーバーには新 sequence が無いのにクライアントは編集後のまま
+    // 残る（リロードで元に戻る不整合）。error 時は置換前の枝へ戻しつつエラーを表示する。
+    vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue('req-edit-err')
+
+    useChatStore.getState().setMessages('thread-edit-err', [
+      {
+        id: 'u-old',
+        role: 'user',
+        content: 'old question',
+        timestamp: 1000,
+        sequenceId: 'seq-old',
+        parentSequenceId: null,
+      },
+      {
+        id: 'a-old',
+        role: 'assistant',
+        content: 'old answer',
+        timestamp: 2000,
+        sequenceId: 'seq-old',
+        parentSequenceId: null,
+      },
+      {
+        id: 'u-follow',
+        role: 'user',
+        content: 'follow up',
+        timestamp: 3000,
+        sequenceId: 'seq-follow',
+        parentSequenceId: 'seq-old',
+      },
+    ])
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      createSSEResponse([
+        sseEvent({ type: 'start', messageId: 'a-new' }),
+        sseEvent({
+          type: 'data-thread',
+          data: { threadId: 'thread-edit-err', requestToken: 'req-edit-err' },
+        }),
+        sseEvent({ type: 'text-start', id: 'tp-1' }),
+        sseEvent({ type: 'error', errorCode: 'generation_failed', errorText: 'failed' }),
+        sseEvent({ type: 'finish', reason: 'error' }),
+        'data: [DONE]\n\n',
+      ])
+    )
+
+    const { result } = renderHook(() => useChatStream('thread-edit-err'), { wrapper: TestWrapper })
+
+    act(() => {
+      result.current.sendMessage('edited question', {
+        threadId: 'thread-edit-err',
+        parent: { type: 'sequence', sequence_id: 'seq-old' },
+        editMessageId: 'u-follow',
+      })
+    })
+
+    // 送信直後は楽観置換されている
+    expect(
+      useChatStore
+        .getState()
+        .threads.get('thread-edit-err')!
+        .messages.map((m) => m.content)
+    ).toEqual(['old question', 'old answer', 'edited question'])
+
+    await waitForStreamComplete('thread-edit-err')
+
+    const entry = useChatStore.getState().threads.get('thread-edit-err')!
+    // 置換前の枝へ戻る（編集後 message は消え、元の follow up が復活する）
+    expect(entry.messages.map((m) => m.content)).toEqual([
+      'old question',
+      'old answer',
+      'follow up',
+    ])
+    // 無音で戻さず、失敗をエラー表示で知らせる
+    expect(entry.error).toContain('AIの応答を生成できませんでした')
+    // 編集モードを復帰させる。applyOptimisticEdit が editingMessageId を null にしたまま
+    // だと、編集欄が閉じたうえに入力中の編集文がどこにも残らず、書き直しを強いられる。
+    expect(entry.editingMessageId).toBe('u-follow')
+  })
+
+  it('編集送信が HTTP エラーで失敗したら置換前の枝へロールバックする', async () => {
+    vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue('req-edit-500')
+
+    useChatStore.getState().setMessages('thread-edit-500', [
+      {
+        id: 'u-old',
+        role: 'user',
+        content: 'old question',
+        timestamp: 1000,
+        sequenceId: 'seq-old',
+        parentSequenceId: null,
+      },
+      {
+        id: 'a-old',
+        role: 'assistant',
+        content: 'old answer',
+        timestamp: 2000,
+        sequenceId: 'seq-old',
+        parentSequenceId: null,
+      },
+      {
+        id: 'u-follow',
+        role: 'user',
+        content: 'follow up',
+        timestamp: 3000,
+        sequenceId: 'seq-follow',
+        parentSequenceId: 'seq-old',
+      },
+    ])
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('Internal Server Error', { status: 500 })
+    )
+
+    const { result } = renderHook(() => useChatStream('thread-edit-500'), { wrapper: TestWrapper })
+
+    act(() => {
+      result.current.sendMessage('edited question', {
+        threadId: 'thread-edit-500',
+        parent: { type: 'sequence', sequence_id: 'seq-old' },
+        editMessageId: 'u-follow',
+      })
+    })
+
+    await waitForStreamComplete('thread-edit-500')
+
+    const entry = useChatStore.getState().threads.get('thread-edit-500')!
+    // HTTP エラーでも置換前の枝へ戻る
+    expect(entry.messages.map((m) => m.content)).toEqual([
+      'old question',
+      'old answer',
+      'follow up',
+    ])
+    expect(entry.error).toBe('Chat API error: 500')
+    // HTTP エラーでも編集モードを復帰させる（SSE error と同じ扱い）
+    expect(entry.editingMessageId).toBe('u-follow')
+  })
+
+  it('sendMessage sends parent {type: root} and replaces the branch when editing a first-tier message', async () => {
+    const requestId = 'req-editmessage-only'
+    vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
+
+    useChatStore
+      .getState()
+      .setMessages('thread-editmessage-only', [
+        { id: 'u-root', role: 'user', content: 'root question', timestamp: 1000 },
+      ])
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
+      return new Promise<Response>(() => {
+        // ストリームは解決しない（楽観状態だけ検証）
+      })
+    })
+
+    const { result } = renderHook(() => useChatStream('thread-editmessage-only'), {
+      wrapper: TestWrapper,
+    })
+
+    act(() => {
+      result.current.sendMessage('edited', {
+        threadId: 'thread-editmessage-only',
+        parent: { type: 'root' },
+        editMessageId: 'u-root',
+      })
+    })
+
+    expect((await getRequestBody(fetchSpy)).parent).toEqual({ type: 'root' })
+
+    const optimistic = useChatStore.getState().threads.get('thread-editmessage-only')!
+    // 置換なら 'root question' は消え 'edited' だけ残る。追記なら両方残る。
+    expect(optimistic.messages.map((m) => m.content)).toEqual(['edited'])
+  })
+
+  it('sendMessage is a no-op while the thread is streaming', async () => {
+    // ストリーミング中の再送信を許すと、appendDelta が「最後の assistant メッセージ」へ
+    // 盲目に追記するため直前の楽観メッセージが壊れ、abortRef も上書きされて
+    // 先行ストリームを中断できなくなる。streaming 中は送信自体を拒否する。
+    useChatStore
+      .getState()
+      .setMessages('thread-streaming-guard', [
+        { id: 'u-1', role: 'user', content: 'first', timestamp: 1000 },
+      ])
+    useChatStore.getState().setThreadStatus('thread-streaming-guard', 'streaming')
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+
+    const { result } = renderHook(() => useChatStream('thread-streaming-guard'), {
+      wrapper: TestWrapper,
+    })
+
+    act(() => {
+      result.current.sendMessage('second', { threadId: 'thread-streaming-guard' })
+    })
+
+    // 送信は発生せず、楽観追加・置換もされない
+    expect(fetchSpy).not.toHaveBeenCalled()
+    const entry = useChatStore.getState().threads.get('thread-streaming-guard')!
+    expect(entry.messages.map((m) => m.content)).toEqual(['first'])
+
+    // 編集送信（editMessageId 付き）も同様に拒否される
+    act(() => {
+      result.current.sendMessage('edited', {
+        threadId: 'thread-streaming-guard',
+        editMessageId: 'u-1',
+      })
+    })
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(useChatStore.getState().threads.get('thread-streaming-guard')!.messages).toHaveLength(1)
+  })
+
+  it('selectThread maps version metadata and references into the chat store', async () => {
+    const threadDetail = {
+      id: 'thread-versioned',
+      title: 'versioned thread',
+      current_leaf_sequence_id: 'seq-2',
+      messages: [
+        {
+          id: 'u-2',
+          role: 'user',
+          content: 'edited question',
+          sent_at: '2025-01-01T00:00:00Z',
+          feedback: null,
+          citations: [],
+          references: [{ type: 'material', material_id: 'mat-1' }],
+          trace_steps: [],
+          sequence_id: 'seq-2',
+          parent_sequence_id: null,
+          sibling_index: 1,
+          sibling_count: 2,
+          sibling_ids: ['seq-1', 'seq-2'],
+        },
+        {
+          id: 'a-2',
+          role: 'assistant',
+          content: 'new answer',
+          sent_at: '2025-01-01T00:00:01Z',
+          feedback: null,
+          citations: [],
+          references: [],
+          trace_steps: [],
+          sequence_id: 'seq-2',
+          parent_sequence_id: null,
+          sibling_index: 1,
+          sibling_count: 2,
+          sibling_ids: ['seq-1', 'seq-2'],
+        },
+      ],
+    }
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify(threadDetail), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    )
+
+    const { result } = renderHook(() => useChatStream(), { wrapper: TestWrapper })
+
+    await act(async () => {
+      await result.current.selectThread('thread-versioned')
+    })
+
+    const entry = useChatStore.getState().threads.get('thread-versioned')!
+    expect(entry.currentLeafSequenceId).toBe('seq-2')
+    expect(entry.messages[0]).toMatchObject({
+      sequenceId: 'seq-2',
+      parentSequenceId: null,
+      siblingIndex: 1,
+      siblingCount: 2,
+      siblingSequenceIds: ['seq-1', 'seq-2'],
+      references: [{ type: 'material', materialId: 'mat-1' }],
+    })
+  })
+
+  describe('reasoning によるトレース確定', () => {
+    it('ストリームで受けた思考本文を、再取得なしで assistant メッセージへ確定する', async () => {
+      const requestId = 'req-reasoning'
+      vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
+
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        createSSEResponse([
+          sseEvent({ type: 'start', messageId: 'a-1' }),
+          sseEvent({
+            type: 'data-thread',
+            data: { threadId: 'thread-r', requestToken: requestId },
+          }),
+          sseEvent({ type: 'start-step' }),
+          sseEvent({ type: 'reasoning-start', id: 'r1' }),
+          sseEvent({ type: 'reasoning-delta', id: 'r1', delta: '教材を確認しよう' }),
+          sseEvent({ type: 'reasoning-end', id: 'r1' }),
+          sseEvent({ type: 'text-start', id: 'tp-1' }),
+          sseEvent({ type: 'text-delta', id: 'tp-1', delta: '回答' }),
+          sseEvent({ type: 'text-end', id: 'tp-1' }),
+          sseEvent({ type: 'finish', reason: 'stop' }),
+          'data: [DONE]\n\n',
+        ])
+      )
+
+      const { result } = renderHook(() => useChatStream(), { wrapper: TestWrapper })
+      act(() => {
+        result.current.sendMessage('質問')
+      })
+
+      await waitForStreamComplete('thread-r')
+
+      const entry = useChatStore.getState().threads.get('thread-r')!
+      const last = entry.messages[entry.messages.length - 1]
+      // 完了後のスレッド詳細再取得をやめたので、思考本文はストリームから確定する
+      expect(last.traceSteps).toEqual([{ type: 'thought', content: '教材を確認しよう' }])
+      expect(fetchSpy).toHaveBeenCalledTimes(1)
+    })
+
+    it('finish が来ずに終わったストリームの下書きは破棄され、次ターンの traceSteps に混入しない', async () => {
+      const requestId = 'req-interrupted'
+      vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
+      useChatStore.getState().setMessages('thread-int', [
+        { id: 'u-1', role: 'user', content: 'q1', timestamp: 1 },
+        { id: 'a-1', role: 'assistant', content: 'a1', timestamp: 2 },
+      ])
+
+      vi.spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(
+          createSSEResponse([
+            sseEvent({ type: 'start', messageId: 'a-2' }),
+            sseEvent({
+              type: 'data-thread',
+              data: { threadId: 'thread-int', requestToken: requestId },
+            }),
+            sseEvent({ type: 'reasoning-start', id: 'r1' }),
+            sseEvent({ type: 'reasoning-delta', id: 'r1', delta: '中断された思考' }),
+          ])
+        )
+        .mockResolvedValueOnce(
+          createSSEResponse([
+            sseEvent({ type: 'start', messageId: 'a-3' }),
+            sseEvent({
+              type: 'data-thread',
+              data: { threadId: 'thread-int', requestToken: requestId },
+            }),
+            sseEvent({ type: 'reasoning-start', id: 'r2' }),
+            sseEvent({ type: 'reasoning-delta', id: 'r2', delta: '新しい思考' }),
+            sseEvent({ type: 'reasoning-end', id: 'r2' }),
+            sseEvent({ type: 'text-start', id: 'tp-1' }),
+            sseEvent({ type: 'text-delta', id: 'tp-1', delta: 'a2' }),
+            sseEvent({ type: 'text-end', id: 'tp-1' }),
+            sseEvent({ type: 'finish', reason: 'stop' }),
+            'data: [DONE]\n\n',
+          ])
+        )
+
+      const { result } = renderHook(() => useChatStream('thread-int'), { wrapper: TestWrapper })
+      act(() => {
+        result.current.sendMessage('q2', { threadId: 'thread-int' })
+      })
+      await waitForStreamComplete('thread-int')
+
+      const interrupted = useChatStore.getState().threads.get('thread-int')!
+      expect(interrupted.traceDraft).toEqual([])
+      expect(interrupted.toolSteps).toEqual([])
+      expect(interrupted.streamingPhase).toBeNull()
+
+      act(() => {
+        result.current.sendMessage('q3', { threadId: 'thread-int' })
+      })
+      await waitForStreamComplete('thread-int')
+
+      const entry = useChatStore.getState().threads.get('thread-int')!
+      const last = entry.messages[entry.messages.length - 1]
+      expect(last.traceSteps).toEqual([{ type: 'thought', content: '新しい思考' }])
+    })
+
+    it('受信中に stop() で中断したストリームの下書きも破棄される', async () => {
+      const requestId = 'req-stop'
+      vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
+      useChatStore
+        .getState()
+        .setMessages('thread-stop', [{ id: 'u-1', role: 'user', content: 'q1', timestamp: 1 }])
+
+      const encoder = new TextEncoder()
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const signal = (input as Request).signal
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            for (const event of [
+              sseEvent({ type: 'start', messageId: 'a-2' }),
+              sseEvent({
+                type: 'data-thread',
+                data: { threadId: 'thread-stop', requestToken: requestId },
+              }),
+              sseEvent({ type: 'reasoning-start', id: 'r1' }),
+              sseEvent({ type: 'reasoning-delta', id: 'r1', delta: '中断された思考' }),
+            ]) {
+              controller.enqueue(encoder.encode(event))
+            }
+            signal.addEventListener('abort', () =>
+              controller.error(new DOMException('aborted', 'AbortError'))
+            )
+          },
+        })
+        return new Response(stream, {
+          status: 200,
+          headers: { 'Content-Type': 'text/event-stream' },
+        })
+      })
+
+      const { result } = renderHook(() => useChatStream('thread-stop'), { wrapper: TestWrapper })
+      act(() => {
+        result.current.sendMessage('q2', { threadId: 'thread-stop' })
+      })
+      await waitFor(() => {
+        expect(useChatStore.getState().threads.get('thread-stop')?.traceDraft).toHaveLength(1)
+      })
+
+      act(() => {
+        result.current.stop()
+      })
+      await waitForStreamComplete('thread-stop')
+
+      const entry = useChatStore.getState().threads.get('thread-stop')!
+      expect(entry.traceDraft).toEqual([])
+      expect(entry.streamingPhase).toBeNull()
+      expect(entry.error).toBeNull()
+    })
+
+    it('受信中にネットワークエラーで落ちたストリームの下書きも破棄される', async () => {
+      const requestId = 'req-neterr'
+      vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
+      useChatStore
+        .getState()
+        .setMessages('thread-neterr', [{ id: 'u-1', role: 'user', content: 'q1', timestamp: 1 }])
+
+      const encoder = new TextEncoder()
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          for (const event of [
+            sseEvent({ type: 'start', messageId: 'a-2' }),
+            sseEvent({
+              type: 'data-thread',
+              data: { threadId: 'thread-neterr', requestToken: requestId },
+            }),
+            sseEvent({ type: 'reasoning-start', id: 'r1' }),
+            sseEvent({ type: 'reasoning-delta', id: 'r1', delta: '中断された思考' }),
+          ]) {
+            controller.enqueue(encoder.encode(event))
+          }
+        },
+        // 積んだイベントを読み切った直後に回線断させる（start 内で error すると queue ごと消える）
+        pull(controller) {
+          controller.error(new TypeError('network error'))
+        },
+      })
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } })
+      )
+
+      const { result } = renderHook(() => useChatStream('thread-neterr'), { wrapper: TestWrapper })
+      act(() => {
+        result.current.sendMessage('q2', { threadId: 'thread-neterr' })
+      })
+      await waitForStreamComplete('thread-neterr')
+
+      const entry = useChatStore.getState().threads.get('thread-neterr')!
+      expect(entry.error).toBe('network error')
+      expect(entry.traceDraft).toEqual([])
+      expect(entry.streamingPhase).toBeNull()
+    })
+  })
+
+  describe('data-sequence による sequence メタデータ付与', () => {
+    const priorTurn = [
+      {
+        id: 'u-1',
+        role: 'user' as const,
+        content: 'question',
+        timestamp: 1000,
+        sequenceId: 'seq-1',
+        parentSequenceId: null,
+        siblingIndex: 0,
+        siblingCount: 1,
+        siblingSequenceIds: ['seq-1'],
+      },
+      {
+        id: 'a-1',
+        role: 'assistant' as const,
+        content: 'answer',
+        timestamp: 1001,
+        sequenceId: 'seq-1',
+        parentSequenceId: null,
+        siblingIndex: 0,
+        siblingCount: 1,
+        siblingSequenceIds: ['seq-1'],
+      },
+    ]
+
+    /** data-sequence 以外は同じ正常系ストリームにして、差分だけをテストごとに変える */
+    const streamWith = (threadId: string, requestToken: string, tail: Record<string, unknown>[]) =>
+      createSSEResponse([
+        sseEvent({ type: 'start', messageId: 'a-new' }),
+        sseEvent({ type: 'data-thread', data: { threadId, requestToken } }),
+        sseEvent({ type: 'text-start', id: 'tp-1' }),
+        sseEvent({ type: 'text-delta', id: 'tp-1', delta: 'answer 2' }),
+        sseEvent({ type: 'text-end', id: 'tp-1' }),
+        ...tail.map(sseEvent),
+        sseEvent({ type: 'finish', reason: 'stop' }),
+        'data: [DONE]\n\n',
+      ])
+
+    it('送信したターンだけに sequence メタデータが付き、末端が更新される', async () => {
+      const requestId = 'req-seq'
+      vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
+      useChatStore.getState().setMessages('thread-seq', priorTurn, 'seq-1')
+
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        streamWith('thread-seq', requestId, [
+          {
+            type: 'data-sequence',
+            data: {
+              sequenceId: 'seq-2',
+              parentSequenceId: 'seq-1',
+              siblingIndex: 0,
+              siblingCount: 1,
+              siblingIds: ['seq-2'],
+            },
+          },
+        ])
+      )
+
+      const { result } = renderHook(() => useChatStream('thread-seq'), { wrapper: TestWrapper })
+      act(() => {
+        result.current.sendMessage('question 2', { threadId: 'thread-seq' })
+      })
+
+      await waitFor(() => {
+        const entry = useChatStore.getState().threads.get('thread-seq')!
+        expect(entry.status).toBe('idle')
+        // 送信した user + assistant にだけ新しい sequence が付く
+        expect(entry.messages.map((m) => m.sequenceId)).toEqual([
+          'seq-1',
+          'seq-1',
+          'seq-2',
+          'seq-2',
+        ])
+        expect(entry.messages[2].parentSequenceId).toBe('seq-1')
+        expect(entry.currentLeafSequenceId).toBe('seq-2')
+      })
+    })
+
+    it('編集で作られた兄弟バージョンの位置と総数が反映される', async () => {
+      const requestId = 'req-seq-sibling'
+      vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
+      useChatStore.getState().setMessages('thread-sibling', priorTurn, 'seq-1')
+
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        streamWith('thread-sibling', requestId, [
+          {
+            type: 'data-sequence',
+            data: {
+              sequenceId: 'seq-1b',
+              parentSequenceId: null,
+              siblingIndex: 1,
+              siblingCount: 2,
+              siblingIds: ['seq-1', 'seq-1b'],
+            },
+          },
+        ])
+      )
+
+      const { result } = renderHook(() => useChatStream('thread-sibling'), {
+        wrapper: TestWrapper,
+      })
+      act(() => {
+        result.current.sendMessage('edited', {
+          threadId: 'thread-sibling',
+          parent: { type: 'root' },
+          editMessageId: 'u-1',
+        })
+      })
+
+      await waitFor(() => {
+        const entry = useChatStore.getState().threads.get('thread-sibling')!
+        expect(entry.status).toBe('idle')
+        // 楽観置換で残るのは編集後の1往復だけ。バージョン切替 UI の n / m をそのまま出せる
+        const edited = entry.messages[entry.messages.length - 1]
+        expect(edited.siblingIndex).toBe(1)
+        expect(edited.siblingCount).toBe(2)
+        expect(edited.siblingSequenceIds).toEqual(['seq-1', 'seq-1b'])
+      })
+    })
+
+    it('ストリーム完了後にスレッド詳細を取得しない', async () => {
+      const requestId = 'req-no-get'
+      vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
+      useChatStore.getState().setMessages('thread-no-get', priorTurn, 'seq-1')
+
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        streamWith('thread-no-get', requestId, [
+          {
+            type: 'data-sequence',
+            data: {
+              sequenceId: 'seq-2',
+              parentSequenceId: 'seq-1',
+              siblingIndex: 0,
+              siblingCount: 1,
+              siblingIds: ['seq-2'],
+            },
+          },
+        ])
+      )
+
+      const { result } = renderHook(() => useChatStream('thread-no-get'), { wrapper: TestWrapper })
+      act(() => {
+        result.current.sendMessage('question 2', { threadId: 'thread-no-get' })
+      })
+
+      await waitFor(() => {
+        expect(useChatStore.getState().threads.get('thread-no-get')!.status).toBe('idle')
+      })
+
+      // 1 通送るたびに会話全体を取り直さない（issue #113 の目的）
+      const threadDetailGet = fetchSpy.mock.calls.find((call) =>
+        (call[0] as Request).url.includes('/v1/threads/')
+      )
+      expect(threadDetailGet).toBeUndefined()
+    })
+
+    it('data-sequence が来なくてもエラーにせず、編集対象にもしない', async () => {
+      // レガシースレッド（バージョン分岐が未設定）では BE が data-sequence を配信しない
+      const requestId = 'req-legacy'
+      vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
+      useChatStore
+        .getState()
+        .setMessages('thread-legacy', [
+          { id: 'u-1', role: 'user', content: 'question', timestamp: 1000 },
+        ])
+
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(streamWith('thread-legacy', requestId, []))
+
+      const { result } = renderHook(() => useChatStream('thread-legacy'), { wrapper: TestWrapper })
+      act(() => {
+        result.current.sendMessage('question 2', { threadId: 'thread-legacy' })
+      })
+
+      await waitFor(() => {
+        const entry = useChatStore.getState().threads.get('thread-legacy')!
+        expect(entry.status).toBe('idle')
+        expect(entry.error).toBeNull()
+        expect(entry.messages.map((m) => m.content)).toEqual(['question', 'question 2', 'answer 2'])
+        // sequenceId が付かないので編集アフォーダンスの条件を満たさない
+        expect(entry.messages.every((m) => m.sequenceId == null)).toBe(true)
+      })
+    })
+  })
+
   describe('start-step による考え中フォールバック', () => {
     it('start-step 受信時に streamingPhase が reasoning にセットされる（reasoning event 不発のモデル向けフォールバック）', async () => {
       const requestId = 'req-startstep'
       vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
 
-      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-        createSSEResponse([
-          sseEvent({ type: 'start', messageId: 'm-1' }),
-          sseEvent({
-            type: 'data-thread',
-            data: { threadId: 'srv-1', requestToken: requestId },
-          }),
-          sseEvent({ type: 'start-step' }),
-          // text-start も finish も来ずに終了するシミュレーション
-          'data: [DONE]\n\n',
-        ])
-      )
+      const { response, close } = createOpenSSEResponse([
+        sseEvent({ type: 'start', messageId: 'm-1' }),
+        sseEvent({
+          type: 'data-thread',
+          data: { threadId: 'srv-1', requestToken: requestId },
+        }),
+        sseEvent({ type: 'start-step' }),
+      ])
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(response)
 
       const { result } = renderHook(() => useChatStream(), { wrapper: TestWrapper })
 
@@ -608,32 +1478,32 @@ describe('useChatStream', () => {
         result.current.sendMessage('test')
       })
 
+      await waitFor(() => {
+        expect(useChatStore.getState().threads.get('srv-1')?.streamingPhase).toBe('reasoning')
+      })
+
+      close()
       await waitForStreamComplete('srv-1')
 
-      const entry = useChatStore.getState().threads.get('srv-1')!
-      // text-start も finish も来ていないので reasoning のまま残るはず
-      expect(entry.streamingPhase).toBe('reasoning')
+      expect(useChatStore.getState().threads.get('srv-1')!.streamingPhase).toBeNull()
     })
 
     it('text-start 受信で streamingPhase が generating に上書きされる', async () => {
       const requestId = 'req-textstart'
       vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
 
-      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-        createSSEResponse([
-          sseEvent({ type: 'start', messageId: 'm-1' }),
-          sseEvent({
-            type: 'data-thread',
-            data: { threadId: 'srv-1', requestToken: requestId },
-          }),
-          sseEvent({ type: 'start-step' }),
-          sseEvent({ type: 'text-start', id: 'tp-1' }),
-          sseEvent({ type: 'text-delta', id: 'tp-1', delta: 'a' }),
-          sseEvent({ type: 'text-end', id: 'tp-1' }),
-          // finish なし: finalizeToolSteps が走らないので generating のまま残る
-          'data: [DONE]\n\n',
-        ])
-      )
+      const { response, close } = createOpenSSEResponse([
+        sseEvent({ type: 'start', messageId: 'm-1' }),
+        sseEvent({
+          type: 'data-thread',
+          data: { threadId: 'srv-1', requestToken: requestId },
+        }),
+        sseEvent({ type: 'start-step' }),
+        sseEvent({ type: 'text-start', id: 'tp-1' }),
+        sseEvent({ type: 'text-delta', id: 'tp-1', delta: 'a' }),
+        sseEvent({ type: 'text-end', id: 'tp-1' }),
+      ])
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(response)
 
       const { result } = renderHook(() => useChatStream(), { wrapper: TestWrapper })
 
@@ -641,10 +1511,12 @@ describe('useChatStream', () => {
         result.current.sendMessage('test')
       })
 
-      await waitForStreamComplete('srv-1')
+      await waitFor(() => {
+        expect(useChatStore.getState().threads.get('srv-1')?.streamingPhase).toBe('generating')
+      })
 
-      const entry = useChatStore.getState().threads.get('srv-1')!
-      expect(entry.streamingPhase).toBe('generating')
+      close()
+      await waitForStreamComplete('srv-1')
     })
   })
 })

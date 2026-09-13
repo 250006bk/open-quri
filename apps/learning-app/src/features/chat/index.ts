@@ -4,6 +4,13 @@ export { toChatMessageItemFromStore, toChatMessageItemFromServer } from './messa
 export { toOperationError, toStreamingStatus } from './conversationState'
 export type { ChatMessageItem, ChatInstructorQuestionConfig } from './types'
 export { useChatStream } from './hooks/useChatStream'
+export {
+  serverMessageToStore,
+  serverReferenceToStore,
+  serverCitationToStore,
+  collectKnownReferenceLabels,
+  restoreReferenceLabels,
+} from './lib/server-mappers'
 export { useMarkInstructorQuestionReadOnOpen } from './hooks/useMarkInstructorQuestionReadOnOpen'
 export { useMessageFeedback } from './hooks/useMessageFeedback'
 export { useScopeCourseDetail } from './hooks/useScopeCourseDetail'

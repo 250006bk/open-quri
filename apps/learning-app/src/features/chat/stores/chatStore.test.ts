@@ -168,6 +168,76 @@ describe('chatStore', () => {
     })
   })
 
+  describe('chat message editing', () => {
+    it('tracks one active editor per thread', () => {
+      useChatStore.getState().setMessages('thread-1', [
+        { id: 'msg-1', role: 'user', content: 'first', timestamp: 1000 },
+        { id: 'msg-2', role: 'assistant', content: 'answer', timestamp: 2000 },
+      ])
+
+      useChatStore.getState().startEditing('thread-1', 'msg-1')
+      expect(useChatStore.getState().threads.get('thread-1')!.editingMessageId).toBe('msg-1')
+
+      useChatStore.getState().startEditing('thread-1', 'msg-2')
+      expect(useChatStore.getState().threads.get('thread-1')!.editingMessageId).toBe('msg-2')
+
+      useChatStore.getState().cancelEditing('thread-1')
+      expect(useChatStore.getState().threads.get('thread-1')!.editingMessageId).toBeNull()
+    })
+
+    it('applyOptimisticEdit removes the edited sequence tail and appends the replacement user message', () => {
+      useChatStore.getState().setMessages('thread-1', [
+        {
+          id: 'u-1',
+          role: 'user',
+          content: 'old question',
+          timestamp: 1000,
+          sequenceId: 'seq-1',
+          siblingIndex: 0,
+          siblingCount: 2,
+        },
+        {
+          id: 'a-1',
+          role: 'assistant',
+          content: 'old answer',
+          timestamp: 2000,
+          sequenceId: 'seq-1',
+        },
+        {
+          id: 'u-2',
+          role: 'user',
+          content: 'follow up',
+          timestamp: 3000,
+          sequenceId: 'seq-2',
+        },
+      ])
+      useChatStore.getState().startEditing('thread-1', 'u-1')
+
+      useChatStore.getState().applyOptimisticEdit('thread-1', 'u-1', {
+        id: 'u-new',
+        role: 'user',
+        content: 'edited question',
+        timestamp: 4000,
+        references: [{ type: 'material', materialId: 'mat-1', label: 'Material 1' }],
+      })
+
+      const entry = useChatStore.getState().threads.get('thread-1')!
+      expect(entry.editingMessageId).toBeNull()
+      expect(entry.error).toBeNull()
+      expect(entry.streamingPhase).toBeNull()
+      expect(entry.toolSteps).toEqual([])
+      expect(entry.messages).toEqual([
+        {
+          id: 'u-new',
+          role: 'user',
+          content: 'edited question',
+          timestamp: 4000,
+          references: [{ type: 'material', materialId: 'mat-1', label: 'Material 1' }],
+        },
+      ])
+    })
+  })
+
   describe('scope management', () => {
     it('setMessages で初期化されたスレッドは scope: null, references: [] を持つ', () => {
       useChatStore
@@ -588,7 +658,7 @@ describe('chatStore', () => {
     })
   })
 
-  describe('finalizeToolSteps', () => {
+  describe('finalizeTraceSteps', () => {
     it('toolSteps を最後の assistant メッセージの traceSteps に確定し、streaming 状態をリセットする', () => {
       const userMsg = { id: 'u-1', role: 'user' as const, content: '質問', timestamp: 1 }
       const assistantMsg = {
@@ -607,7 +677,7 @@ describe('chatStore', () => {
         output: { results: [] },
       })
 
-      useChatStore.getState().finalizeToolSteps('thread-1')
+      useChatStore.getState().finalizeTraceSteps('thread-1')
 
       const entry = useChatStore.getState().threads.get('thread-1')!
       expect(entry.toolSteps).toEqual([])
@@ -625,6 +695,53 @@ describe('chatStore', () => {
       ])
     })
 
+    it('thought と tool を到着順のまま traceSteps に確定する', () => {
+      useChatStore.getState().setMessages('thread-1', [
+        { id: 'u-1', role: 'user' as const, content: 'q', timestamp: 1 },
+        { id: 'a-1', role: 'assistant' as const, content: 'a', timestamp: 2 },
+      ])
+      useChatStore.getState().appendReasoningDelta('thread-1', 'r1', '検索しよう')
+      useChatStore.getState().addToolStep('thread-1', {
+        toolCallId: 'call_1',
+        toolName: 'search_materials',
+        status: 'completed',
+      })
+      useChatStore.getState().appendReasoningDelta('thread-1', 'r2', 'まとめよう')
+
+      useChatStore.getState().finalizeTraceSteps('thread-1')
+
+      const entry = useChatStore.getState().threads.get('thread-1')!
+      const last = entry.messages[entry.messages.length - 1]
+      // GET /v1/threads/{id} が返す trace_steps と同じ並び（サーバのイベント順）
+      expect(last.traceSteps).toEqual([
+        { type: 'thought', content: '検索しよう' },
+        {
+          type: 'tool_call',
+          toolCallId: 'call_1',
+          toolName: 'search_materials',
+          status: 'completed',
+          input: undefined,
+          output: undefined,
+        },
+        { type: 'thought', content: 'まとめよう' },
+      ])
+    })
+
+    it('同一 reasoning ブロックの delta は 1 件の thought に連結する', () => {
+      useChatStore.getState().setMessages('thread-1', [
+        { id: 'u-1', role: 'user' as const, content: 'q', timestamp: 1 },
+        { id: 'a-1', role: 'assistant' as const, content: 'a', timestamp: 2 },
+      ])
+      useChatStore.getState().appendReasoningDelta('thread-1', 'r1', '前半')
+      useChatStore.getState().appendReasoningDelta('thread-1', 'r1', '後半')
+
+      useChatStore.getState().finalizeTraceSteps('thread-1')
+
+      const entry = useChatStore.getState().threads.get('thread-1')!
+      const last = entry.messages[entry.messages.length - 1]
+      expect(last.traceSteps).toEqual([{ type: 'thought', content: '前半後半' }])
+    })
+
     it('toolSteps が空でも streamingPhase を null にする（ツール呼び出しなしの完了パス）', () => {
       useChatStore.getState().setMessages('thread-1', [
         { id: 'u-1', role: 'user' as const, content: 'q', timestamp: 1 },
@@ -632,7 +749,7 @@ describe('chatStore', () => {
       ])
       useChatStore.getState().setStreamingPhase('thread-1', 'generating')
 
-      useChatStore.getState().finalizeToolSteps('thread-1')
+      useChatStore.getState().finalizeTraceSteps('thread-1')
 
       const entry = useChatStore.getState().threads.get('thread-1')!
       expect(entry.streamingPhase).toBeNull()
@@ -658,7 +775,7 @@ describe('chatStore', () => {
         status: 'completed',
       })
 
-      useChatStore.getState().finalizeToolSteps('thread-1')
+      useChatStore.getState().finalizeTraceSteps('thread-1')
 
       const entry = useChatStore.getState().threads.get('thread-1')!
       const last = entry.messages[entry.messages.length - 1]
@@ -669,6 +786,43 @@ describe('chatStore', () => {
         toolCallId: 'call_1',
         toolName: 'search_materials',
       })
+    })
+  })
+
+  describe('discardStreamingTrace', () => {
+    it('traceDraft / toolSteps / streamingPhase を破棄し、確定済み traceSteps とメッセージは変更しない', () => {
+      const existingTrace = [{ type: 'thought' as const, content: '確定済みの思考' }]
+      useChatStore.getState().setMessages('thread-1', [
+        { id: 'u-1', role: 'user' as const, content: 'q', timestamp: 1 },
+        {
+          id: 'a-1',
+          role: 'assistant' as const,
+          content: 'a',
+          timestamp: 2,
+          traceSteps: existingTrace,
+        },
+      ])
+      useChatStore.getState().setStreamingPhase('thread-1', 'reasoning')
+      useChatStore.getState().appendReasoningDelta('thread-1', 'r1', '中断された思考')
+      useChatStore.getState().addToolStep('thread-1', {
+        toolCallId: 'call_1',
+        toolName: 'search_materials',
+        status: 'running',
+      })
+
+      useChatStore.getState().discardStreamingTrace('thread-1')
+
+      const entry = useChatStore.getState().threads.get('thread-1')!
+      expect(entry.traceDraft).toEqual([])
+      expect(entry.toolSteps).toEqual([])
+      expect(entry.streamingPhase).toBeNull()
+      const last = entry.messages[entry.messages.length - 1]
+      expect(last.traceSteps).toEqual(existingTrace)
+    })
+
+    it('存在しないスレッドでは何もしない', () => {
+      useChatStore.getState().discardStreamingTrace('missing')
+      expect(useChatStore.getState().threads.has('missing')).toBe(false)
     })
   })
 })

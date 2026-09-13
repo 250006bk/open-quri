@@ -1,0 +1,318 @@
+import { describe, it, expect, beforeAll, afterEach, afterAll } from 'vitest'
+import { setupServer } from 'msw/node'
+import { chatHandlers, resetChatState } from './chat'
+
+const server = setupServer(...chatHandlers)
+
+type ThreadMessage = {
+  id: string
+  role: 'user' | 'assistant'
+  content: string
+  sequence_id: string
+  parent_sequence_id: string | null
+  sibling_index: number
+  sibling_count: number
+  sibling_ids: string[]
+  references?: Array<{ type: string; material_id?: string }>
+}
+
+type ThreadDetail = {
+  id: string
+  messages: ThreadMessage[]
+  current_leaf_sequence_id: string | null
+}
+
+async function postChat(body: Record<string, unknown>) {
+  const response = await fetch('/v1/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      request_token: crypto.randomUUID(),
+      ...body,
+    }),
+  })
+  return response
+}
+
+async function getThread(threadId: string): Promise<ThreadDetail> {
+  const response = await fetch(`/v1/threads/${threadId}`)
+  expect(response.status).toBe(200)
+  return (await response.json()) as ThreadDetail
+}
+
+type DataSequencePayload = {
+  sequenceId: string
+  parentSequenceId: string | null
+  siblingIndex: number
+  siblingCount: number
+  siblingIds: string[]
+}
+
+/** SSE レスポンスから data-sequence イベントの payload を取り出す */
+async function readDataSequence(response: Response): Promise<DataSequencePayload> {
+  expect(response.status).toBe(200)
+  const body = await response.text()
+  const events = body
+    .split('\n\n')
+    .filter((chunk) => chunk.startsWith('data: '))
+    .map((chunk) => chunk.slice('data: '.length))
+    .filter((payload) => payload !== '[DONE]')
+    .map((payload) => JSON.parse(payload) as { type: string; data?: DataSequencePayload })
+  const dataSequences = events.filter((event) => event.type === 'data-sequence')
+  expect(dataSequences).toHaveLength(1)
+  return dataSequences[0].data!
+}
+
+describe('Chat API Handler', () => {
+  beforeAll(() => server.listen())
+  afterEach(() => {
+    server.resetHandlers()
+    resetChatState()
+  })
+  afterAll(() => server.close())
+
+  it('stores sequence metadata and current leaf for a new message', async () => {
+    const response = await postChat({
+      thread_id: 'thread-sequence',
+      message: 'What is retrieval augmented generation?',
+    })
+    expect(response.status).toBe(200)
+
+    const thread = await getThread('thread-sequence')
+
+    expect(thread.messages).toHaveLength(2)
+    expect(thread.current_leaf_sequence_id).toBe(thread.messages[0].sequence_id)
+    expect(thread.messages[0]).toMatchObject({
+      role: 'user',
+      parent_sequence_id: null,
+      sibling_index: 0,
+      sibling_count: 1,
+    })
+    expect(thread.messages[0].sibling_ids).toEqual([thread.messages[0].sequence_id])
+    expect(thread.messages[1].sequence_id).toBe(thread.messages[0].sequence_id)
+  })
+
+  it('streams data-sequence carrying the same metadata the thread detail returns', async () => {
+    // クライアントはこの SSE イベントだけで編集・バージョン切替ができる必要があるため、
+    // GET /v1/threads/{thread_id} が返す値と一致していることまで確かめる。
+    const response = await postChat({
+      thread_id: 'thread-data-sequence',
+      message: 'First prompt',
+    })
+    const payload = await readDataSequence(response)
+
+    const thread = await getThread('thread-data-sequence')
+    const userMessage = thread.messages[0]
+    expect(payload).toEqual({
+      sequenceId: userMessage.sequence_id,
+      parentSequenceId: userMessage.parent_sequence_id,
+      siblingIndex: userMessage.sibling_index,
+      siblingCount: userMessage.sibling_count,
+      siblingIds: userMessage.sibling_ids,
+    })
+  })
+
+  it('streams data-sequence with the sibling position after an edit', async () => {
+    await postChat({ thread_id: 'thread-data-sequence-edit', message: 'Original prompt' })
+    const first = await getThread('thread-data-sequence-edit')
+    const rootSequenceId = first.messages[0].sequence_id
+
+    const response = await postChat({
+      thread_id: 'thread-data-sequence-edit',
+      message: 'Edited prompt',
+      parent: { type: 'root' },
+    })
+    const payload = await readDataSequence(response)
+
+    // 第一階層の編集なので、元の sequence と並ぶ 2 件目の兄弟になる
+    expect(payload.parentSequenceId).toBeNull()
+    expect(payload.siblingIndex).toBe(1)
+    expect(payload.siblingCount).toBe(2)
+    expect(payload.siblingIds).toEqual([rootSequenceId, payload.sequenceId])
+  })
+
+  it('creates a sibling sequence when parent {type: sequence} points at an existing parent', async () => {
+    // 1往復目: sequence A (第一階層, parent_sequence_id=null)
+    await postChat({
+      thread_id: 'thread-edit',
+      message: 'Original prompt',
+    })
+    const first = await getThread('thread-edit')
+    const rootSequenceId = first.messages[0].sequence_id
+
+    // 2往復目: sequence B (parent=A, 通常送信で current_leaf=A の下に追加), current_leaf=B
+    await postChat({
+      thread_id: 'thread-edit',
+      message: 'Follow up prompt',
+    })
+    const second = await getThread('thread-edit')
+    const followUpSequenceId = second.messages.find(
+      (m) => m.role === 'user' && m.content === 'Follow up prompt'
+    )!.sequence_id
+
+    // 編集: B の親（=A）を parent に指定 → A の下に B と同じ親を持つ兄弟 sequence C を作る
+    const response = await postChat({
+      thread_id: 'thread-edit',
+      message: 'Edited prompt',
+      parent: { type: 'sequence', sequence_id: rootSequenceId },
+      references: [{ type: 'material', material_id: 'mat-1' }],
+    })
+    expect(response.status).toBe(200)
+
+    const edited = await getThread('thread-edit')
+    const editedUserMessage = edited.messages.find(
+      (m) => m.role === 'user' && m.content === 'Edited prompt'
+    )!
+
+    expect(editedUserMessage.sequence_id).not.toBe(followUpSequenceId)
+    expect(edited.current_leaf_sequence_id).toBe(editedUserMessage.sequence_id)
+    expect(editedUserMessage.parent_sequence_id).toBe(rootSequenceId)
+    expect(editedUserMessage.sibling_index).toBe(1)
+    expect(editedUserMessage.sibling_count).toBe(2)
+    expect(editedUserMessage.sibling_ids).toEqual([
+      followUpSequenceId,
+      editedUserMessage.sequence_id,
+    ])
+    // 契約（ContextReference）どおり label なしの識別子のみが保存・返却される
+    expect(editedUserMessage.references).toEqual([{ type: 'material', material_id: 'mat-1' }])
+  })
+
+  it('creates a first-tier sibling when parent is {type: root}', async () => {
+    await postChat({ thread_id: 'thread-edit-root', message: 'Original prompt' })
+    const first = await getThread('thread-edit-root')
+    const rootSequenceId = first.messages[0].sequence_id
+
+    const response = await postChat({
+      thread_id: 'thread-edit-root',
+      message: 'Edited first prompt',
+      parent: { type: 'root' },
+    })
+    expect(response.status).toBe(200)
+
+    const edited = await getThread('thread-edit-root')
+    const editedUserMessage = edited.messages.find(
+      (m) => m.role === 'user' && m.content === 'Edited first prompt'
+    )!
+    expect(editedUserMessage.parent_sequence_id).toBeNull()
+    expect(editedUserMessage.sibling_ids).toEqual([rootSequenceId, editedUserMessage.sequence_id])
+    expect(edited.messages.map((m) => m.content)).not.toContain('Original prompt')
+  })
+
+  it('switches the visible path through sequences/{sequence_id}/active', async () => {
+    // 1往復目: A, 2往復目: B (parent=A), 編集で C (parent=A, B の兄弟)
+    await postChat({ thread_id: 'thread-version-switch', message: 'Original prompt' })
+    const first = await getThread('thread-version-switch')
+    const rootSequenceId = first.messages[0].sequence_id
+
+    await postChat({ thread_id: 'thread-version-switch', message: 'Follow up prompt' })
+    const second = await getThread('thread-version-switch')
+    const followUpSequenceId = second.messages.find(
+      (m) => m.role === 'user' && m.content === 'Follow up prompt'
+    )!.sequence_id
+
+    await postChat({
+      thread_id: 'thread-version-switch',
+      message: 'Edited prompt',
+      parent: { type: 'sequence', sequence_id: rootSequenceId },
+    })
+    // この時点で current_leaf=C。アクティブパスは A→C（B は経路外）
+
+    // PUT で B に切り替える（body なし、sequence_id は path）
+    const response = await fetch(
+      `/v1/threads/thread-version-switch/sequences/${followUpSequenceId}/active`,
+      { method: 'PUT' }
+    )
+    expect(response.status).toBe(204)
+
+    const thread = await getThread('thread-version-switch')
+    expect(thread.current_leaf_sequence_id).toBe(followUpSequenceId)
+    // アクティブパス = A→B。'Follow up' が見え、'Edited' は経路外
+    const visibleContents = thread.messages.map((m) => m.content)
+    expect(visibleContents).toContain('Follow up prompt')
+    expect(visibleContents).not.toContain('Edited prompt')
+    const followUp = thread.messages.find((m) => m.content === 'Follow up prompt')!
+    expect(followUp.sibling_count).toBe(2)
+  })
+
+  it('descends the active_child chain to the leaf when a non-leaf sequence is activated', async () => {
+    // 直線チェーン A→B→C を作る（各送信は current_leaf の下に伸びる）
+    await postChat({ thread_id: 'thread-chain', message: 'A prompt' })
+    const afterA = await getThread('thread-chain')
+    const seqA = afterA.messages[0].sequence_id
+
+    await postChat({ thread_id: 'thread-chain', message: 'B prompt' })
+    await postChat({ thread_id: 'thread-chain', message: 'C prompt' })
+    const afterC = await getThread('thread-chain')
+    const seqC = afterC.messages.find((m) => m.content === 'C prompt')!.sequence_id
+    expect(afterC.current_leaf_sequence_id).toBe(seqC)
+
+    // 非葉の A を activate → active_child を辿って葉 C まで降り、current_leaf=C になる
+    const response = await fetch(`/v1/threads/thread-chain/sequences/${seqA}/active`, {
+      method: 'PUT',
+    })
+    expect(response.status).toBe(204)
+
+    const thread = await getThread('thread-chain')
+    expect(thread.current_leaf_sequence_id).toBe(seqC)
+    expect(thread.messages.map((m) => m.content)).toEqual([
+      'A prompt',
+      expect.any(String),
+      'B prompt',
+      expect.any(String),
+      'C prompt',
+      expect.any(String),
+    ])
+  })
+
+  it('drops descendants of the edited sequence from the active path', async () => {
+    // A→B→D を作り、B の親 A を指定して編集（B の兄弟 E を作成）。
+    // 編集後のアクティブパスは A→E で、B と その子孫 D は経路外になる。
+    await postChat({ thread_id: 'thread-edit-drop', message: 'A prompt' })
+    const afterA = await getThread('thread-edit-drop')
+    const seqA = afterA.messages[0].sequence_id
+
+    await postChat({ thread_id: 'thread-edit-drop', message: 'B prompt' })
+    const afterB = await getThread('thread-edit-drop')
+    const seqB = afterB.messages.find((m) => m.content === 'B prompt')!.sequence_id
+
+    await postChat({ thread_id: 'thread-edit-drop', message: 'D prompt' })
+
+    // B を編集: B の親 A を parent に指定して E を作る
+    await postChat({
+      thread_id: 'thread-edit-drop',
+      message: 'E prompt',
+      parent: { type: 'sequence', sequence_id: seqA },
+    })
+
+    const thread = await getThread('thread-edit-drop')
+    const visible = thread.messages.map((m) => m.content)
+    expect(visible).toContain('E prompt')
+    // B とその子孫 D はアクティブパスから外れる
+    expect(visible).not.toContain('B prompt')
+    expect(visible).not.toContain('D prompt')
+    // E は B の兄弟（同じ親 A）として 2 件目
+    const editedE = thread.messages.find((m) => m.content === 'E prompt')!
+    expect(editedE.sibling_ids).toEqual([seqB, editedE.sequence_id])
+  })
+
+  it('returns 404 when the parent sequence does not exist', async () => {
+    const response = await postChat({
+      thread_id: 'thread-missing-parent',
+      message: 'Edited prompt',
+      parent: { type: 'sequence', sequence_id: crypto.randomUUID() },
+    })
+    expect(response.status).toBe(404)
+  })
+
+  it('returns 400 when a sequence parent is given while creating a new thread', async () => {
+    // 契約: 新規スレッド作成時（thread_id が null）に parent {type: sequence} を指定したら 400。
+    // 新規スレッドには親にできる sequence が存在しないため、404（存在隠蔽）ではなく
+    // リクエスト自体の誤りとして返す。
+    const response = await postChat({
+      thread_id: null,
+      message: 'New thread prompt',
+      parent: { type: 'sequence', sequence_id: crypto.randomUUID() },
+    })
+    expect(response.status).toBe(400)
+  })
+})

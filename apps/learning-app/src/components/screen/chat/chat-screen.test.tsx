@@ -21,6 +21,22 @@ describe('ChatScreen コピーボタン', () => {
     mockWriteText.mockClear()
   })
 
+  it('renders a short user message through the user bubble path', () => {
+    // 短い user メッセージでも吹き出しが潰れないことのレイアウト検証は
+    // jsdom では不能（CSS 未計算）なため Storybook 目視に委ね、ここでは
+    // user メッセージが右寄せ吹き出し経路で表示される振る舞いのみ検証する。
+    render(
+      <ChatScreen
+        messages={[{ id: 'short-user', role: 'user', content: 'abc' }]}
+        inputValue=""
+        onInputChange={() => {}}
+        onSubmit={() => {}}
+      />
+    )
+
+    expect(screen.getByText('abc')).toBeInTheDocument()
+  })
+
   it('アシスタントメッセージにコピーボタンが表示される', () => {
     render(
       <ChatScreen
@@ -267,6 +283,301 @@ describe('ChatScreen フィードバックボタン', () => {
     )
     expect(screen.getByRole('button', { name: 'Good' })).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByRole('button', { name: 'Bad' })).toHaveAttribute('aria-pressed', 'true')
+  })
+})
+
+describe('ChatScreen message editing', () => {
+  it('shows an edit action for user messages that have a sequence and calls onEditStart', () => {
+    const onEditStart = vi.fn()
+
+    render(
+      <ChatScreen
+        messages={[
+          {
+            id: 'u-1',
+            role: 'user',
+            content: 'original question',
+            sequenceId: 'seq-1',
+            parentSequenceId: 'seq-parent',
+          },
+        ]}
+        inputValue=""
+        onInputChange={() => {}}
+        onSubmit={() => {}}
+        onStartEditMessage={onEditStart}
+      />
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'メッセージを編集' }))
+
+    expect(onEditStart).toHaveBeenCalledWith('u-1')
+  })
+
+  it('shows an edit action for first-tier user messages (no parent sequence)', () => {
+    const onEditStart = vi.fn()
+
+    render(
+      <ChatScreen
+        messages={[
+          {
+            id: 'u-root',
+            role: 'user',
+            content: 'first message',
+            sequenceId: 'seq-root',
+            parentSequenceId: null,
+          },
+        ]}
+        inputValue=""
+        onInputChange={() => {}}
+        onSubmit={() => {}}
+        onStartEditMessage={onEditStart}
+      />
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'メッセージを編集' }))
+
+    expect(onEditStart).toHaveBeenCalledWith('u-root')
+  })
+
+  it('hides the edit action for legacy messages that have no sequence', () => {
+    render(
+      <ChatScreen
+        messages={[{ id: 'u-legacy', role: 'user', content: 'first message' }]}
+        inputValue=""
+        onInputChange={() => {}}
+        onSubmit={() => {}}
+        onStartEditMessage={vi.fn()}
+      />
+    )
+
+    expect(screen.queryByRole('button', { name: 'メッセージを編集' })).not.toBeInTheDocument()
+  })
+
+  it('renders an edit textarea and submits the edited text', () => {
+    const onEditSubmit = vi.fn()
+    const onEditCancel = vi.fn()
+    const onEditDraftChange = vi.fn()
+
+    render(
+      <ChatScreen
+        messages={[
+          {
+            id: 'u-1',
+            role: 'user',
+            content: 'original question',
+            sequenceId: 'seq-1',
+            parentSequenceId: 'seq-parent',
+          },
+        ]}
+        inputValue=""
+        onInputChange={() => {}}
+        onSubmit={() => {}}
+        editingMessageId="u-1"
+        editDraft="original question"
+        onEditDraftChange={onEditDraftChange}
+        onSubmitEdit={onEditSubmit}
+        onCancelEdit={onEditCancel}
+      />
+    )
+
+    const textarea = screen.getByRole('textbox', { name: '編集内容' })
+    expect(textarea).toHaveValue('original question')
+    fireEvent.change(textarea, { target: { value: 'edited question' } })
+    expect(onEditDraftChange).toHaveBeenCalledWith('edited question')
+    fireEvent.click(screen.getByRole('button', { name: '編集を送信' }))
+
+    expect(onEditSubmit).toHaveBeenCalledWith()
+
+    fireEvent.click(screen.getByRole('button', { name: '編集をキャンセル' }))
+    expect(onEditCancel).toHaveBeenCalled()
+  })
+
+  it('renders version navigation at the end of a versioned sequence', () => {
+    const onVersionSwitch = vi.fn()
+    const messages: ChatMessageItem[] = [
+      {
+        id: 'u-2',
+        role: 'user',
+        content: 'edited question',
+        sequenceId: 'seq-2',
+        siblingIndex: 1,
+        siblingCount: 3,
+        siblingSequenceIds: ['seq-1', 'seq-2', 'seq-3'],
+      },
+      {
+        id: 'a-2',
+        role: 'assistant',
+        content: 'edited answer',
+        sequenceId: 'seq-2',
+        siblingIndex: 1,
+        siblingCount: 3,
+        siblingSequenceIds: ['seq-1', 'seq-2', 'seq-3'],
+      },
+    ]
+
+    render(
+      <ChatScreen
+        messages={messages}
+        inputValue=""
+        onInputChange={() => {}}
+        onSubmit={() => {}}
+        onSwitchVersion={onVersionSwitch}
+      />
+    )
+
+    expect(screen.getByText('2 / 3')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '前のバージョン' }))
+    fireEvent.click(screen.getByRole('button', { name: '次のバージョン' }))
+
+    expect(onVersionSwitch).toHaveBeenNthCalledWith(1, 'u-2', 'prev')
+    expect(onVersionSwitch).toHaveBeenNthCalledWith(2, 'u-2', 'next')
+  })
+
+  it('disables the previous button on the first version and the next button on the last', () => {
+    const renderAt = (siblingIndex: number) =>
+      render(
+        <ChatScreen
+          messages={[
+            {
+              id: 'u-1',
+              role: 'user',
+              content: 'question',
+              sequenceId: `seq-${siblingIndex}`,
+              siblingIndex,
+              siblingCount: 2,
+              siblingSequenceIds: ['seq-0', 'seq-1'],
+            },
+          ]}
+          inputValue=""
+          onInputChange={() => {}}
+          onSubmit={() => {}}
+          onSwitchVersion={() => {}}
+        />
+      )
+
+    const first = renderAt(0)
+    expect(screen.getByRole('button', { name: '前のバージョン' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '次のバージョン' })).toBeEnabled()
+    first.unmount()
+
+    renderAt(1)
+    expect(screen.getByRole('button', { name: '前のバージョン' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '次のバージョン' })).toBeDisabled()
+  })
+
+  it('disables edit and version actions while the assistant is streaming (isLoading)', () => {
+    // ストリーミング中の編集・切替を許すと、応答途中のスレッド差し替えで
+    // text-delta が別バージョンの吹き出しへ追記される（appendDelta は
+    // 「最後の assistant メッセージ」に盲目に追記するため）。入力欄と同様に
+    // isLoading 中はアクションを無効化する。
+    const onEditStart = vi.fn()
+    const onVersionSwitch = vi.fn()
+
+    render(
+      <ChatScreen
+        messages={[
+          {
+            id: 'u-1',
+            role: 'user',
+            content: 'question',
+            parentSequenceId: 'seq-parent',
+            sequenceId: 'seq-1',
+            siblingIndex: 1,
+            siblingCount: 2,
+            siblingSequenceIds: ['seq-0', 'seq-1'],
+          },
+          { id: 'a-1', role: 'assistant', content: 'streaming…' },
+        ]}
+        inputValue=""
+        onInputChange={() => {}}
+        onSubmit={() => {}}
+        isLoading
+        onStartEditMessage={onEditStart}
+        onSwitchVersion={onVersionSwitch}
+      />
+    )
+
+    const editButton = screen.getByRole('button', { name: 'メッセージを編集' })
+    const prevButton = screen.getByRole('button', { name: '前のバージョン' })
+    expect(editButton).toBeDisabled()
+    expect(prevButton).toBeDisabled()
+
+    fireEvent.click(editButton)
+    fireEvent.click(prevButton)
+    expect(onEditStart).not.toHaveBeenCalled()
+    expect(onVersionSwitch).not.toHaveBeenCalled()
+  })
+
+  it('disables the actions while a version switch request is in flight', () => {
+    const onEditStart = vi.fn()
+    const onVersionSwitch = vi.fn()
+
+    render(
+      <ChatScreen
+        messages={[
+          {
+            id: 'u-1',
+            role: 'user',
+            content: 'question',
+            sequenceId: 'seq-1',
+            parentSequenceId: 'seq-parent',
+            siblingIndex: 1,
+            siblingCount: 2,
+            siblingSequenceIds: ['seq-0', 'seq-1'],
+          },
+        ]}
+        inputValue="切替中の下書き"
+        onInputChange={() => {}}
+        onSubmit={() => {}}
+        isSwitchingVersion
+        onStartEditMessage={onEditStart}
+        onSwitchVersion={onVersionSwitch}
+      />
+    )
+
+    const prevButton = screen.getByRole('button', { name: '前のバージョン' })
+    expect(prevButton).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'メッセージを編集' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '送信' })).toBeDisabled()
+
+    fireEvent.click(prevButton)
+    expect(onVersionSwitch).not.toHaveBeenCalled()
+  })
+
+  it('disables the edit submit button while the assistant is streaming (isLoading)', () => {
+    // 編集フォームを開いたまま streaming に入ると、送信ボタンが押せると
+    // sendMessage は no-op なのに trackEvent と editDraft クリアだけ進み、
+    // 「API は送られないのに編集欄が空になる」不整合が起きる。isLoading 中は
+    // 送信ボタンも無効化する（キャンセルは破棄のみで害が無いため無効化しない）。
+    const onEditSubmit = vi.fn()
+
+    render(
+      <ChatScreen
+        messages={[
+          {
+            id: 'u-1',
+            role: 'user',
+            content: 'original question',
+            parentSequenceId: 'seq-parent',
+          },
+        ]}
+        inputValue=""
+        onInputChange={() => {}}
+        onSubmit={() => {}}
+        isLoading
+        editingMessageId="u-1"
+        editDraft="edited question"
+        onSubmitEdit={onEditSubmit}
+      />
+    )
+
+    const submitButton = screen.getByRole('button', { name: '編集を送信' })
+    expect(submitButton).toBeDisabled()
+    // キャンセルは streaming 中も押せる（編集破棄は破壊が無い）
+    expect(screen.getByRole('button', { name: '編集をキャンセル' })).toBeEnabled()
+
+    fireEvent.click(submitButton)
+    expect(onEditSubmit).not.toHaveBeenCalled()
   })
 })
 

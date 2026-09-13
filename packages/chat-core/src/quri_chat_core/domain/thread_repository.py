@@ -109,7 +109,11 @@ class ThreadRepository(Protocol):
 
         Returns:
             作成されたSequence（external_id含む）。``parent_sequence_id`` を反映する
-            （root 直下の場合は None）。
+            （root 直下の場合は None）。ツリー管理下の作成では、同じ親を持つ全兄弟
+            （経路外含む・``created_at, id`` 昇順）から導出した ``sibling_index`` /
+            ``sibling_count`` / ``sibling_ids`` も同一トランザクション内で付与する
+            （``get_thread_by_external_id`` が同じ sequence について返す値と一致する）。
+            レガシースレッドへのフラット追記ではツリーに属さないため ``None`` のままとする。
 
         Raises:
             ThreadNotFoundError: スレッドが存在しない場合。
