@@ -65,6 +65,13 @@
   "changelog_type_feature": "Feature",
   "changelog_type_improvement": "Improvement",
   "changelog_type_fix": "Fix",
+  "changelog_showcase_banner_heading": "What's new",
+  "changelog_showcase_banner_open": "See what's new",
+  "changelog_showcase_banner_dismiss": "Dismiss this notice",
+  "changelog_showcase_replay": "View the walkthrough",
+  "changelog_showcase_back": "Back",
+  "changelog_showcase_next": "Next",
+  "changelog_showcase_done": "Done",
 
   "course_label": "Course",
   "course_prompt_placeholder": "Ask about this course...",

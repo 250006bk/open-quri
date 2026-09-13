@@ -12,7 +12,7 @@ import { useAuthUser } from '@/lib/auth-context'
 import { useLayoutStore } from '@/stores/layoutStore'
 import { useLocaleStore } from '@/stores/localeStore'
 import { useThemeStore } from '@/stores/themeStore'
-import { CHANGELOG_PATH, useChangelogNotification } from '@/features/changelog'
+import { CHANGELOG_PATH, UpdateShowcase, useChangelogNotification } from '@/features/changelog'
 import { SettingsDialog, useLocaleBootstrap } from '@/features/settings'
 
 function AppShellContent() {
@@ -132,6 +132,7 @@ function AppShellContent() {
         </div>
       </AppLayout>
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
+      <UpdateShowcase />
     </>
   )
 }

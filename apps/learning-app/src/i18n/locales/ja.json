@@ -65,6 +65,13 @@
   "changelog_type_feature": "機能追加",
   "changelog_type_improvement": "改善",
   "changelog_type_fix": "修正",
+  "changelog_showcase_banner_heading": "アップデート情報",
+  "changelog_showcase_banner_open": "アップデート情報を見る",
+  "changelog_showcase_banner_dismiss": "この案内を閉じる",
+  "changelog_showcase_replay": "紹介を見る",
+  "changelog_showcase_back": "戻る",
+  "changelog_showcase_next": "次へ",
+  "changelog_showcase_done": "完了",
 
   "course_label": "コース",
   "course_prompt_placeholder": "このコースについて質問...",

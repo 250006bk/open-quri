@@ -1,17 +1,17 @@
-import { Rocket, Sparkles, Wrench } from 'lucide-react'
+import { PlayCircle, Rocket, Sparkles, Wrench } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { changelogEntries, roadmapItems, type ChangelogEntry } from '@/features/changelog'
+import { Button } from '@/components/ui/button'
+import {
+  changelogEntries,
+  formatChangelogDate,
+  roadmapItems,
+  UpdateShowcaseDialog,
+  useChangelogShowcaseReplay,
+  type ChangelogEntry,
+  type ShowcaseEntry,
+} from '@/features/changelog'
 import { t } from '@/i18n/messages'
-import { useLocaleStore, type Locale } from '@/stores/localeStore'
-
-function formatDate(value: string, locale: Locale) {
-  const date = new Date(`${value}T00:00:00`)
-  return new Intl.DateTimeFormat(locale === 'ja' ? 'ja-JP' : 'en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  }).format(date)
-}
+import { useLocaleStore } from '@/stores/localeStore'
 
 function getTypeIcon(type: ChangelogEntry['type']) {
   if (type === 'feature') return Rocket
@@ -29,8 +29,13 @@ const chipClassName = 'border-border bg-card/80 text-foreground backdrop-blur-sm
 const roadmapChipClassName = 'rounded-sm border-border bg-card/80 text-foreground backdrop-blur-sm'
 const surfaceClassName = 'border-border bg-card/80 backdrop-blur-sm'
 
+function hasShowcase(entry: ChangelogEntry): entry is ShowcaseEntry {
+  return entry.showcase !== undefined
+}
+
 export default function ChangelogPage() {
   const locale = useLocaleStore((s) => s.locale)
+  const replay = useChangelogShowcaseReplay()
 
   return (
     <div className="h-full overflow-y-auto px-5 py-16 sm:px-8 lg:px-12">
@@ -99,7 +104,7 @@ export default function ChangelogPage() {
                       dateTime={entry.date}
                       className="text-sm font-medium text-secondary-foreground sm:text-base"
                     >
-                      {formatDate(entry.date, locale)}
+                      {formatChangelogDate(entry.date, locale)}
                     </time>
                   </div>
 
@@ -112,6 +117,14 @@ export default function ChangelogPage() {
                         {entry.description[locale]}
                       </p>
                     </div>
+                    {hasShowcase(entry) && (
+                      <div className="mt-4 border-t border-border pt-4">
+                        <Button variant="outline" size="sm" onClick={() => replay.start(entry)}>
+                          <PlayCircle className="size-4" />
+                          {t('changelog_showcase_replay')}
+                        </Button>
+                      </div>
+                    )}
                     <div className="mt-4 flex flex-wrap gap-2">
                       {entry.categories.map((category) => (
                         <Badge key={category.en} variant="outline" className={chipClassName}>
@@ -126,6 +139,15 @@ export default function ChangelogPage() {
           </div>
         </section>
       </div>
+      {replay.entry && (
+        <UpdateShowcaseDialog
+          entry={replay.entry}
+          open={true}
+          onOpenChange={(open) => {
+            if (!open) replay.end()
+          }}
+        />
+      )}
     </div>
   )
 }
