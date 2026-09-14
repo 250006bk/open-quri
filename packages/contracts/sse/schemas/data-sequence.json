@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "data-sequence",
+  "$comment": "Vercel AI SDK Data Stream Protocol: Custom Data Part (data-* pattern)",
+  "title": "ChatStreamDataSequence",
+  "description": "今回の往復で作成された sequence のバージョン分岐メタデータ。GET /v1/threads/{thread_id} を再取得しなくても、送信直後のメッセージを編集・バージョン切替の対象にできるようにする。ツリー管理下にない書き込み（バージョン分岐が未設定のレガシースレッドへの追記）では配信されない。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "data"],
+  "properties": {
+    "type": { "const": "data-sequence" },
+    "data": {
+      "title": "DataSequencePayload",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sequenceId",
+        "parentSequenceId",
+        "siblingIndex",
+        "siblingCount",
+        "siblingIds"
+      ],
+      "properties": {
+        "sequenceId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "作成された sequence の ID（external_id）。ChatMessage.sequence_id と同じ値。"
+        },
+        "parentSequenceId": {
+          "type": ["string", "null"],
+          "format": "uuid",
+          "description": "親 sequence の ID。第一階層では null。ChatMessage.parent_sequence_id と同じ値。"
+        },
+        "siblingIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "同じ親を持つ兄弟バージョン内での 0 始まりの位置（created_at, id の昇順）。"
+        },
+        "siblingCount": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "同じ親を持つ兄弟バージョンの総数。1 なら未編集でバージョン切替 UI は出さない。"
+        },
+        "siblingIds": {
+          "type": "array",
+          "items": { "type": "string", "format": "uuid" },
+          "description": "同じ親を持つ兄弟 sequence の ID 一覧（経路外の兄弟も含む・created_at, id 昇順）。要素数は siblingCount に一致し、siblingIds[siblingIndex] は sequenceId に一致する。"
+        }
+      }
+    }
+  }
+}

@@ -722,6 +722,26 @@ class SqliteThreadRepository:
                     (last_at, thread_internal_id),
                 )
 
+            # 兄弟（同じ親を持つ sequence）を同一トランザクション内で数え、read 経路と
+            # 同じ並び（created_at, id 昇順）で戻り値に載せる。ストリーム完了時にこれを
+            # SSE で配信し、クライアントが再取得なしでバージョン切替 UI を出せるようにする。
+            # フラット追記（set_current_leaf=False）では導出しない——ツリーに属さないため
+            # 親 NULL の既存フラット履歴を兄弟バージョンとして数えてしまう
+            # （read 経路のレガシーフォールバックと対称）。
+            sibling_ids: tuple[SequenceId, ...] | None = None
+            sibling_index: int | None = None
+            if set_current_leaf:
+                sibling_rows = self._conn.execute(
+                    "SELECT id, external_id FROM sequences "
+                    "WHERE thread_id = ? AND parent_sequence_id IS ? "
+                    "ORDER BY created_at ASC, id ASC",
+                    (thread_internal_id, parent_internal_id),
+                ).fetchall()
+                sibling_ids = tuple(
+                    SequenceId(value=UUID(row["external_id"])) for row in sibling_rows
+                )
+                sibling_index = [row["id"] for row in sibling_rows].index(seq_internal_id)
+
         return Sequence(
             id=SequenceId(value=UUID(seq_eid)),
             type=SequenceType.LEARNER_QUESTION,
@@ -730,6 +750,9 @@ class SqliteThreadRepository:
             parent_sequence_id=SequenceId(value=parent_external)
             if parent_external is not None
             else None,
+            sibling_index=sibling_index,
+            sibling_count=len(sibling_ids) if sibling_ids is not None else None,
+            sibling_ids=sibling_ids,
         )
 
     def _external_id_of_sequence(self, internal_id: int | None) -> UUID | None:

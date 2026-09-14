@@ -36,6 +36,7 @@ from quri_chat_core.domain.value_objects.message_feedback_type import (
 from quri_chat_core.domain.value_objects.message_role import MessageRole as DomainMessageRole
 from quri_chat_core.domain.value_objects.scope import CourseScope, LectureScope
 from quri_chat_core.domain.value_objects.scope import Scope as DomainScope
+from quri_chat_core.domain.value_objects.sequence_id import SequenceId
 from quri_chat_core.domain.value_objects.thread_id import ThreadId
 
 from src.presentation.rest.dependencies import SINGLE_USER, ThreadRepoDep
@@ -140,6 +141,11 @@ async def get_thread(thread_id: UUID, repo: ThreadRepoDep) -> ThreadDetail:
                             )
                         )
                     )
+        sibling_ids = (
+            [sibling.value for sibling in sequence.sibling_ids]
+            if sequence.sibling_ids is not None
+            else None
+        )
         for message in sequence.messages:
             msg_trace_steps = (
                 seq_trace_steps
@@ -168,6 +174,15 @@ async def get_thread(thread_id: UUID, repo: ThreadRepoDep) -> ThreadDetail:
                     trace_steps=msg_trace_steps,
                     sent_at=message.sent_at,
                     feedback=_domain_feedback_to_contract(message.feedback),
+                    sequence_id=sequence.id.value,
+                    parent_sequence_id=(
+                        sequence.parent_sequence_id.value
+                        if sequence.parent_sequence_id is not None
+                        else None
+                    ),
+                    sibling_index=sequence.sibling_index,
+                    sibling_count=sequence.sibling_count,
+                    sibling_ids=sibling_ids,
                 )
             )
 
@@ -177,8 +192,32 @@ async def get_thread(thread_id: UUID, repo: ThreadRepoDep) -> ThreadDetail:
         id=thread.id.value,
         title=thread.title,
         messages=messages,
+        current_leaf_sequence_id=(
+            thread.current_leaf_sequence_id.value
+            if thread.current_leaf_sequence_id is not None
+            else None
+        ),
         scope=_domain_scope_to_contract(thread.scope),
     )
+
+
+@router.put(
+    "/{thread_id}/sequences/{sequence_id}/active",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def set_active_sequence(
+    thread_id: UUID,
+    sequence_id: UUID,
+    repo: ThreadRepoDep,
+) -> None:
+    """指定した sequence の枝を表示中のバージョンにする（冪等）"""
+    try:
+        await repo.set_active_sequence(
+            ThreadId(value=thread_id), SequenceId(value=sequence_id), SINGLE_USER
+        )
+    except ThreadNotFoundError as e:
+        # スレッド不在・sequence 不在・他スレッドの sequence を区別しない（存在隠蔽）
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
 
 
 @router.patch("/{thread_id}", status_code=status.HTTP_204_NO_CONTENT)

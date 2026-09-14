@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "reasoning-delta",
+  "$comment": "Vercel AI SDK Data Stream Protocol: Reasoning Delta Part",
+  "title": "ChatStreamReasoningDelta",
+  "description": "推論本文の差分。GET /v1/threads/{thread_id} が trace_steps の thought として返す本文と同じものを配信するため、クライアントは送信直後から思考を表示でき、再読込後の表示と一致する。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "id", "delta"],
+  "properties": {
+    "type": { "const": "reasoning-delta" },
+    "id": {
+      "type": "string",
+      "description": "推論ブロックID（reasoning-start の id と一致）"
+    },
+    "delta": {
+      "type": "string",
+      "description": "推論本文の差分チャンク"
+    }
+  }
+}

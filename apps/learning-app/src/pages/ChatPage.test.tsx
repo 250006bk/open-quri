@@ -222,6 +222,875 @@ describe('ChatPage', () => {
     expect(attached[0]).toEqual({ id: 'mat-1', title: 'スライド' })
   })
 
+  it('chat edit props are wired to the store and message metadata', async () => {
+    useChatStore.getState().setMessages('thread-edit-props', [
+      {
+        id: 'u-1',
+        role: 'user',
+        content: 'original question',
+        timestamp: 1000,
+        sequenceId: 'seq-1',
+        siblingIndex: 0,
+        siblingCount: 2,
+        siblingSequenceIds: ['seq-1', 'seq-2'],
+      },
+    ])
+
+    renderChatPage('thread-edit-props')
+
+    await waitFor(() => {
+      expect(screen.getByText('original question')).toBeInTheDocument()
+    })
+
+    const messages = lastChatScreenProps.messages as Array<{
+      sequenceId?: string | null
+      siblingCount?: number | null
+      siblingSequenceIds?: string[]
+    }>
+    expect(messages[0]).toMatchObject({
+      sequenceId: 'seq-1',
+      siblingCount: 2,
+      siblingSequenceIds: ['seq-1', 'seq-2'],
+    })
+
+    const onEditStart = lastChatScreenProps.onStartEditMessage as (messageId: string) => void
+    act(() => {
+      onEditStart('u-1')
+    })
+
+    await waitFor(() => {
+      expect(useChatStore.getState().threads.get('thread-edit-props')!.editingMessageId).toBe('u-1')
+    })
+    expect(lastChatScreenProps.editDraft).toBe('original question')
+
+    const onEditCancel = lastChatScreenProps.onCancelEdit as () => void
+    act(() => {
+      onEditCancel()
+    })
+
+    expect(useChatStore.getState().threads.get('thread-edit-props')!.editingMessageId).toBeNull()
+  })
+
+  it('onEditSubmit sends parent {type: sequence} with the edited message references', async () => {
+    useChatStore.getState().setMessages('thread-edit-submit', [
+      {
+        id: 'u-1',
+        role: 'user',
+        content: 'original question',
+        timestamp: 1000,
+        sequenceId: 'seq-1',
+        parentSequenceId: 'seq-parent',
+        references: [{ type: 'material', materialId: 'mat-1', label: 'Material 1' }],
+      },
+      {
+        id: 'a-1',
+        role: 'assistant',
+        content: 'original answer',
+        timestamp: 2000,
+        sequenceId: 'seq-1',
+        parentSequenceId: 'seq-parent',
+      },
+    ])
+
+    let resolveChat!: (response: Response) => void
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
+      return new Promise<Response>((resolve) => {
+        resolveChat = resolve
+      })
+    })
+
+    renderChatPage('thread-edit-submit')
+
+    await waitFor(() => {
+      expect(screen.getByText('original question')).toBeInTheDocument()
+    })
+
+    const onEditStart = lastChatScreenProps.onStartEditMessage as (messageId: string) => void
+    act(() => {
+      onEditStart('u-1')
+    })
+    await waitFor(() => {
+      expect(lastChatScreenProps.editingMessageId).toBe('u-1')
+      expect(lastChatScreenProps.editDraft).toBe('original question')
+    })
+
+    const onEditDraftChange = lastChatScreenProps.onEditDraftChange as (value: string) => void
+    act(() => {
+      onEditDraftChange('edited question')
+    })
+    await waitFor(() => {
+      expect(lastChatScreenProps.editDraft).toBe('edited question')
+    })
+
+    const onEditSubmit = lastChatScreenProps.onSubmitEdit as () => void
+    act(() => {
+      onEditSubmit()
+    })
+
+    const chatCall = fetchSpy.mock.calls.find((call) => {
+      const request = call[0] as Request
+      return request.url.includes('/v1/chat')
+    })
+    expect(chatCall).toBeDefined()
+    const body = JSON.parse(await (chatCall![0] as Request).text()) as Record<string, unknown>
+    expect(body.thread_id).toBe('thread-edit-submit')
+    expect(body.parent).toEqual({ type: 'sequence', sequence_id: 'seq-parent' })
+    // label は表示用のクライアント状態で、契約（ContextReference）に無いため送らない
+    expect(body.references).toEqual([{ type: 'material', material_id: 'mat-1' }])
+
+    const encoder = new TextEncoder()
+    resolveChat(
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(
+              encoder.encode(`data: ${JSON.stringify({ type: 'start', messageId: 'a-new' })}\n\n`)
+            )
+            controller.enqueue(
+              encoder.encode(
+                `data: ${JSON.stringify({
+                  type: 'data-thread',
+                  data: { threadId: 'thread-edit-submit', requestToken: 'req-edit' },
+                })}\n\n`
+              )
+            )
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'finish' })}\n\n`))
+            controller.enqueue(encoder.encode('data: [DONE]\n\n'))
+            controller.close()
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'text/event-stream' } }
+      )
+    )
+
+    await waitFor(() => {
+      expect(useChatStore.getState().threads.get('thread-edit-submit')!.status).toBe('idle')
+    })
+
+    // 編集送信の計測イベント。sequence_id / message_length / 添付数を送る。
+    const editEvent = mockTrackEvent.mock.calls.find(
+      (call) => call[0] === 'chat_message_edit_submit'
+    )
+    expect(editEvent).toBeDefined()
+    expect(editEvent![1]).toMatchObject({
+      screen_name: 'chat_thread',
+      thread_id: 'thread-edit-submit',
+      message_id: 'u-1',
+      sequence_id: 'seq-1',
+      message_length: 'edited question'.length,
+      attached_material_count: 1,
+    })
+  })
+
+  it('onEditSubmit sends parent {type: root} when editing a first-tier message', async () => {
+    useChatStore.getState().setMessages('thread-edit-root', [
+      {
+        id: 'u-1',
+        role: 'user',
+        content: 'first question',
+        timestamp: 1000,
+        sequenceId: 'seq-root',
+        parentSequenceId: null,
+      },
+    ])
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
+      return new Promise<Response>(() => {
+        // ストリームは解決しない（送信ボディだけ検証）
+      })
+    })
+
+    renderChatPage('thread-edit-root')
+
+    await waitFor(() => {
+      expect(screen.getByText('first question')).toBeInTheDocument()
+    })
+
+    expect(lastChatScreenProps.onStartEditMessage).toBeDefined()
+
+    const onEditStart = lastChatScreenProps.onStartEditMessage as (messageId: string) => void
+    act(() => {
+      onEditStart('u-1')
+    })
+    await waitFor(() => {
+      expect(lastChatScreenProps.editingMessageId).toBe('u-1')
+    })
+
+    const onEditDraftChange = lastChatScreenProps.onEditDraftChange as (value: string) => void
+    act(() => {
+      onEditDraftChange('edited first question')
+    })
+    const onEditSubmit = lastChatScreenProps.onSubmitEdit as () => void
+    act(() => {
+      onEditSubmit()
+    })
+
+    const chatCall = fetchSpy.mock.calls.find((call) => {
+      const request = call[0] as Request
+      return request.url.includes('/v1/chat')
+    })
+    expect(chatCall).toBeDefined()
+    const body = JSON.parse(await (chatCall![0] as Request).text()) as Record<string, unknown>
+    expect(body.parent).toEqual({ type: 'root' })
+  })
+
+  it('onEditSubmit is a no-op while the thread is streaming', async () => {
+    // 編集フォームを開いたまま streaming に入ると、sendMessage は no-op になる一方で
+    // trackEvent だけ進み「API は送られないのに計測が飛ぶ」不整合が起きる。streaming 中は
+    // handleEditSubmit 自体を早期 return する。下書きが残ることも併せて固定し、
+    // 送信時クリアが再導入されて編集欄が空になる退行を検出する。
+    useChatStore.getState().setMessages('thread-edit-streaming', [
+      {
+        id: 'u-1',
+        role: 'user',
+        content: 'original question',
+        timestamp: 1000,
+        sequenceId: 'seq-1',
+        parentSequenceId: 'seq-parent',
+      },
+    ])
+    useChatStore.getState().setThreadStatus('thread-edit-streaming', 'streaming')
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+
+    renderChatPage('thread-edit-streaming')
+
+    await waitFor(() => {
+      expect(screen.getByText('original question')).toBeInTheDocument()
+    })
+
+    const onEditStart = lastChatScreenProps.onStartEditMessage as (messageId: string) => void
+    act(() => {
+      onEditStart('u-1')
+    })
+    const onEditDraftChange = lastChatScreenProps.onEditDraftChange as (value: string) => void
+    act(() => {
+      onEditDraftChange('edited question')
+    })
+    await waitFor(() => {
+      expect(lastChatScreenProps.editDraft).toBe('edited question')
+    })
+
+    const onEditSubmit = lastChatScreenProps.onSubmitEdit as () => void
+    act(() => {
+      onEditSubmit()
+    })
+
+    // /v1/chat は発行されない
+    const chatCall = fetchSpy.mock.calls.find((call) => {
+      const request = call[0] as Request
+      return request.url.includes('/v1/chat')
+    })
+    expect(chatCall).toBeUndefined()
+    // 編集計測イベントも発火しない
+    expect(
+      mockTrackEvent.mock.calls.find((call) => call[0] === 'chat_message_edit_submit')
+    ).toBeUndefined()
+    // 下書きはクリアされない（編集欄が空にならない）
+    expect(lastChatScreenProps.editDraft).toBe('edited question')
+  })
+
+  it('編集送信が失敗したら編集モードと入力中の編集文が戻る', async () => {
+    // 送信失敗時、ストア側は置換前の枝へロールバックする。しかし編集欄が閉じたまま
+    // 下書きも消えていると、ユーザーは書いた編集文を丸ごと失って書き直しになる。
+    // 枝を戻すのと同時に編集モードを開き直し、入力中の編集文を残す。
+    useChatStore.getState().setMessages('thread-edit-rollback', [
+      {
+        id: 'u-1',
+        role: 'user',
+        content: 'original question',
+        timestamp: 1000,
+        sequenceId: 'seq-1',
+        parentSequenceId: 'seq-parent',
+      },
+      {
+        id: 'a-1',
+        role: 'assistant',
+        content: 'original answer',
+        timestamp: 2000,
+        sequenceId: 'seq-1',
+        parentSequenceId: 'seq-parent',
+      },
+    ])
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = input instanceof Request ? input.url : String(input)
+      if (url.includes('/v1/chat')) return Promise.reject(new Error('network down'))
+      return Promise.resolve(
+        new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } })
+      )
+    })
+
+    renderChatPage('thread-edit-rollback')
+
+    await waitFor(() => {
+      expect(screen.getByText('original question')).toBeInTheDocument()
+    })
+
+    const onEditStart = lastChatScreenProps.onStartEditMessage as (messageId: string) => void
+    act(() => {
+      onEditStart('u-1')
+    })
+    const onEditDraftChange = lastChatScreenProps.onEditDraftChange as (value: string) => void
+    act(() => {
+      onEditDraftChange('edited question')
+    })
+    await waitFor(() => {
+      expect(lastChatScreenProps.editDraft).toBe('edited question')
+    })
+
+    const onEditSubmit = lastChatScreenProps.onSubmitEdit as () => void
+    act(() => {
+      onEditSubmit()
+    })
+
+    await waitFor(() => {
+      expect(useChatStore.getState().threads.get('thread-edit-rollback')!.status).toBe('idle')
+    })
+
+    // 枝は置換前へ戻る
+    expect(
+      useChatStore
+        .getState()
+        .threads.get('thread-edit-rollback')!
+        .messages.map((m) => m.content)
+    ).toEqual(['original question', 'original answer'])
+    // 編集モードが復帰し、書いた編集文がそのまま編集欄に残る（書き直しを強いない）
+    await waitFor(() => {
+      expect(lastChatScreenProps.editingMessageId).toBe('u-1')
+    })
+    expect(lastChatScreenProps.editDraft).toBe('edited question')
+  })
+
+  it('編集モードが開いたままのスレッドを開き直すと編集欄に本文が入る', async () => {
+    // 編集モードはストア（editingMessageId）が持ち、下書きは ChatPage のローカル state。
+    // 送信失敗のロールバックが編集モードを開き直したあとにスレッドを移動して戻ると、
+    // ローカルの下書きだけ捨てられて編集欄が空で開く。空のときは対象メッセージの本文で補う。
+    useChatStore.getState().setMessages('thread-edit-reopen', [
+      {
+        id: 'u-1',
+        role: 'user',
+        content: 'original question',
+        timestamp: 1000,
+        sequenceId: 'seq-1',
+        parentSequenceId: 'seq-parent',
+      },
+    ])
+    useChatStore.getState().startEditing('thread-edit-reopen', 'u-1')
+
+    renderChatPage('thread-edit-reopen')
+
+    await waitFor(() => {
+      expect(lastChatScreenProps.editingMessageId).toBe('u-1')
+      expect(lastChatScreenProps.editDraft).toBe('original question')
+    })
+  })
+
+  it('onVersionSwitch puts sequences/{id}/active and replaces the visible thread path', async () => {
+    useChatStore.getState().setMessages('thread-version', [
+      {
+        id: 'u-1',
+        role: 'user',
+        content: 'old question',
+        timestamp: 1000,
+        sequenceId: 'seq-1',
+        siblingIndex: 0,
+        siblingCount: 2,
+        siblingSequenceIds: ['seq-1', 'seq-2'],
+      },
+      {
+        id: 'a-1',
+        role: 'assistant',
+        content: 'old answer',
+        timestamp: 2000,
+        sequenceId: 'seq-1',
+        siblingIndex: 0,
+        siblingCount: 2,
+        siblingSequenceIds: ['seq-1', 'seq-2'],
+      },
+    ])
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const request = input as Request
+      if (request.url.includes('/sequences/') && request.url.includes('/active')) {
+        return new Response(null, { status: 204 })
+      }
+      if (request.url.includes('/v1/threads/thread-version')) {
+        return new Response(
+          JSON.stringify({
+            id: 'thread-version',
+            title: 'versioned',
+            current_leaf_sequence_id: 'seq-2',
+            messages: [
+              {
+                id: 'u-2',
+                role: 'user',
+                content: 'new question',
+                citations: [],
+                references: [],
+                trace_steps: [],
+                sent_at: '2026-01-01T00:00:00Z',
+                feedback: null,
+                sequence_id: 'seq-2',
+                parent_sequence_id: null,
+                sibling_index: 1,
+                sibling_count: 2,
+                sibling_ids: ['seq-1', 'seq-2'],
+              },
+              {
+                id: 'a-2',
+                role: 'assistant',
+                content: 'new answer',
+                citations: [],
+                references: [],
+                trace_steps: [],
+                sent_at: '2026-01-01T00:00:01Z',
+                feedback: null,
+                sequence_id: 'seq-2',
+                parent_sequence_id: null,
+                sibling_index: 1,
+                sibling_count: 2,
+                sibling_ids: ['seq-1', 'seq-2'],
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      }
+      return new Response(JSON.stringify(null), { status: 200 })
+    })
+
+    renderChatPage('thread-version')
+
+    await waitFor(() => {
+      expect(screen.getByText('old question')).toBeInTheDocument()
+    })
+
+    const onVersionSwitch = lastChatScreenProps.onSwitchVersion as (
+      messageId: string,
+      direction: 'prev' | 'next'
+    ) => Promise<void>
+    await act(async () => {
+      await onVersionSwitch('u-1', 'next')
+    })
+
+    const setActiveCall = fetchSpy.mock.calls.find((call) => {
+      const request = call[0] as Request
+      return request.url.includes('/sequences/') && request.url.includes('/active')
+    })
+    expect(setActiveCall).toBeDefined()
+    const setActiveRequest = setActiveCall![0] as Request
+    expect(setActiveRequest.method).toBe('PUT')
+    // 切替先 sequence ID は body ではなく path に載る
+    expect(setActiveRequest.url).toContain('/v1/threads/thread-version/sequences/seq-2/active')
+
+    await waitFor(() => {
+      const entry = useChatStore.getState().threads.get('thread-version')!
+      expect(entry.currentLeafSequenceId).toBe('seq-2')
+      expect(entry.messages.map((m) => m.content)).toEqual(['new question', 'new answer'])
+    })
+  })
+
+  it('onVersionSwitch ignores repeat clicks while a switch is in flight', async () => {
+    useChatStore.getState().setMessages('thread-version-burst', [
+      {
+        id: 'u-1',
+        role: 'user',
+        content: 'old question',
+        timestamp: 1000,
+        sequenceId: 'seq-1',
+        siblingIndex: 0,
+        siblingCount: 3,
+        siblingSequenceIds: ['seq-1', 'seq-2', 'seq-3'],
+      },
+    ])
+
+    let releasePut!: () => void
+    const putReleased = new Promise<void>((resolve) => {
+      releasePut = resolve
+    })
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const request = input as Request
+      if (request.url.includes('/sequences/') && request.url.includes('/active')) {
+        await putReleased
+        return new Response(null, { status: 204 })
+      }
+      return new Response(JSON.stringify(null), { status: 200 })
+    })
+
+    renderChatPage('thread-version-burst')
+
+    await waitFor(() => {
+      expect(screen.getByText('old question')).toBeInTheDocument()
+    })
+
+    const onVersionSwitch = lastChatScreenProps.onSwitchVersion as (
+      messageId: string,
+      direction: 'prev' | 'next'
+    ) => Promise<void>
+
+    let switches!: Promise<void[]>
+    act(() => {
+      switches = Promise.all([onVersionSwitch('u-1', 'next'), onVersionSwitch('u-1', 'next')])
+    })
+
+    await waitFor(() => {
+      expect(lastChatScreenProps.isSwitchingVersion).toBe(true)
+    })
+
+    await act(async () => {
+      releasePut()
+      await switches
+    })
+
+    const putCalls = fetchSpy.mock.calls.filter((call) => {
+      const request = call[0] as Request
+      return request.url.includes('/sequences/') && request.url.includes('/active')
+    })
+    expect(putCalls).toHaveLength(1)
+    expect(lastChatScreenProps.isSwitchingVersion).toBe(false)
+  })
+
+  it('バージョン切替中は通常メッセージを送信しない', async () => {
+    useChatStore.getState().setMessages('thread-version-send', [
+      {
+        id: 'u-1',
+        role: 'user',
+        content: 'old question',
+        timestamp: 1000,
+        sequenceId: 'seq-1',
+        siblingIndex: 0,
+        siblingCount: 2,
+        siblingSequenceIds: ['seq-1', 'seq-2'],
+      },
+    ])
+
+    let releasePut!: () => void
+    const putReleased = new Promise<void>((resolve) => {
+      releasePut = resolve
+    })
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const request = input as Request
+      if (request.url.includes('/sequences/') && request.url.includes('/active')) {
+        await putReleased
+        return new Response(null, { status: 204 })
+      }
+      return new Response(
+        JSON.stringify({
+          id: 'thread-version-send',
+          title: 'thread',
+          current_leaf_sequence_id: 'seq-2',
+          messages: [],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    })
+
+    renderChatPage('thread-version-send')
+    await waitFor(() => expect(screen.getByText('old question')).toBeInTheDocument())
+
+    const onVersionSwitch = lastChatScreenProps.onSwitchVersion as (
+      messageId: string,
+      direction: 'prev' | 'next'
+    ) => Promise<void>
+    let switching!: Promise<void>
+    act(() => {
+      switching = onVersionSwitch('u-1', 'next')
+    })
+    await waitFor(() => expect(lastChatScreenProps.isSwitchingVersion).toBe(true))
+
+    act(() => {
+      ;(lastChatScreenProps.onInputChange as (value: string) => void)('送信しない下書き')
+    })
+    act(() => {
+      ;(lastChatScreenProps.onSubmit as (text: string) => void)('送信しない下書き')
+    })
+
+    expect(fetchSpy.mock.calls.some((call) => (call[0] as Request).url.endsWith('/v1/chat'))).toBe(
+      false
+    )
+    expect(mockTrackEvent).not.toHaveBeenCalledWith('chat_message_send', expect.anything())
+    expect(lastChatScreenProps.inputValue).toBe('送信しない下書き')
+
+    await act(async () => {
+      releasePut()
+      await switching
+    })
+  })
+
+  it('onVersionSwitch works on the first click even when only serverThread has hydrated the UI', async () => {
+    // 既存スレッドの初回表示は serverThread（GET /v1/threads/{id}）由来の messages で
+    // 描画され chatStore はまだ hydrate されていない。この状態でも n/m 切替 UI は出るが、
+    // resolveSiblingSequenceId が store しか見ないため、ensureStoreThread より前に呼ぶと
+    // sibling を解決できず初回クリックが無反応（PUT もエラーも出ない）になっていた。
+    // store を事前投入せず GET 応答のみで sibling を供給し、初回切替が PUT を撃つことを固定する。
+    const threadDetail = (idx: number) => ({
+      id: 'thread-server-only',
+      title: 'server only',
+      current_leaf_sequence_id: idx === 0 ? 'seq-1' : 'seq-2',
+      messages: [
+        {
+          id: 'u-1',
+          role: 'user',
+          content: idx === 0 ? 'first version' : 'second version',
+          citations: [],
+          references: [],
+          trace_steps: [],
+          sent_at: '2026-01-01T00:00:00Z',
+          feedback: null,
+          sequence_id: idx === 0 ? 'seq-1' : 'seq-2',
+          parent_sequence_id: null,
+          sibling_index: idx,
+          sibling_count: 2,
+          sibling_ids: ['seq-1', 'seq-2'],
+        },
+        {
+          id: 'a-1',
+          role: 'assistant',
+          content: idx === 0 ? 'first answer' : 'second answer',
+          citations: [],
+          references: [],
+          trace_steps: [],
+          sent_at: '2026-01-01T00:00:01Z',
+          feedback: null,
+          sequence_id: idx === 0 ? 'seq-1' : 'seq-2',
+          parent_sequence_id: null,
+          sibling_index: idx,
+          sibling_count: 2,
+          sibling_ids: ['seq-1', 'seq-2'],
+        },
+      ],
+    })
+
+    // 初回表示の serverThread は $api.useQuery（= @/lib/api モック mockApiGet・
+    // ルートテンプレートキー）経由。index 0（現在バージョン）を返す。
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/threads/{thread_id}') return Promise.resolve(mockResponse(threadDetail(0)))
+      if (url === '/v1/users/me/courses') return Promise.resolve(mockResponse([]))
+      if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+      return Promise.resolve(mockResponse(null))
+    })
+
+    // バージョン切替の PUT と、切替後の詳細再取得（client.GET）は globalThis.fetch 経由。
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const request = input as Request
+      if (request.url.includes('/sequences/') && request.url.includes('/active')) {
+        return new Response(null, { status: 204 })
+      }
+      if (request.url.includes('/v1/threads/thread-server-only')) {
+        // 切替後の枝（index 1）を返す
+        return new Response(JSON.stringify(threadDetail(1)), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      return new Response(JSON.stringify(null), { status: 200 })
+    })
+
+    // store は事前投入しない（serverThread のみで UI が描画される状態を作る）
+    expect(useChatStore.getState().threads.has('thread-server-only')).toBe(false)
+
+    renderChatPage('thread-server-only')
+
+    await waitFor(() => {
+      expect(screen.getByText('first version')).toBeInTheDocument()
+    })
+
+    const onVersionSwitch = lastChatScreenProps.onSwitchVersion as (
+      messageId: string,
+      direction: 'prev' | 'next'
+    ) => Promise<void>
+    await act(async () => {
+      await onVersionSwitch('u-1', 'next')
+    })
+
+    // 初回クリックで PUT /sequences/seq-2/active が発行される（no-op にならない）
+    const setActiveCall = fetchSpy.mock.calls.find((call) => {
+      const request = call[0] as Request
+      return request.url.includes('/sequences/') && request.url.includes('/active')
+    })
+    expect(setActiveCall).toBeDefined()
+    expect((setActiveCall![0] as Request).url).toContain(
+      '/v1/threads/thread-server-only/sequences/seq-2/active'
+    )
+
+    // 切替後の枝に差し替わる
+    await waitFor(() => {
+      const entry = useChatStore.getState().threads.get('thread-server-only')!
+      expect(entry.messages.map((m) => m.content)).toEqual(['second version', 'second answer'])
+      expect(entry.currentLeafSequenceId).toBe('seq-2')
+    })
+  })
+
+  it('onVersionSwitch is rejected while the thread is streaming', async () => {
+    // 応答生成中に表示パスを差し替えると text-delta が別バージョンへ追記され
+    // 内容が壊れるため、streaming 中は PUT 自体を発行しない。
+    useChatStore.getState().setMessages('thread-version-streaming', [
+      {
+        id: 'u-1',
+        role: 'user',
+        content: 'question',
+        timestamp: 1000,
+        sequenceId: 'seq-1',
+        siblingIndex: 0,
+        siblingCount: 2,
+        siblingSequenceIds: ['seq-1', 'seq-2'],
+      },
+    ])
+    useChatStore.getState().setThreadStatus('thread-version-streaming', 'streaming')
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+
+    renderChatPage('thread-version-streaming')
+
+    await waitFor(() => {
+      expect(screen.getByText('question')).toBeInTheDocument()
+    })
+
+    const onVersionSwitch = lastChatScreenProps.onSwitchVersion as (
+      messageId: string,
+      direction: 'prev' | 'next'
+    ) => Promise<void>
+    await act(async () => {
+      await onVersionSwitch('u-1', 'next')
+    })
+
+    const setActiveCall = fetchSpy.mock.calls.find((call) => {
+      const request = call[0] as Request
+      return request.url.includes('/sequences/') && request.url.includes('/active')
+    })
+    expect(setActiveCall).toBeUndefined()
+  })
+
+  it('onVersionSwitch does not call the API when the target index is out of range', async () => {
+    // 末尾バージョン（siblingIndex=最後）で next を押しても切替先が無いため PUT を撃たない。
+    useChatStore.getState().setMessages('thread-version-boundary', [
+      {
+        id: 'u-1',
+        role: 'user',
+        content: 'last version',
+        timestamp: 1000,
+        sequenceId: 'seq-2',
+        siblingIndex: 1,
+        siblingCount: 2,
+        siblingSequenceIds: ['seq-1', 'seq-2'],
+      },
+    ])
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+
+    renderChatPage('thread-version-boundary')
+
+    await waitFor(() => {
+      expect(screen.getByText('last version')).toBeInTheDocument()
+    })
+
+    const onVersionSwitch = lastChatScreenProps.onSwitchVersion as (
+      messageId: string,
+      direction: 'prev' | 'next'
+    ) => Promise<void>
+    await act(async () => {
+      await onVersionSwitch('u-1', 'next')
+    })
+
+    const setActiveCall = fetchSpy.mock.calls.find((call) => {
+      const request = call[0] as Request
+      return request.url.includes('/sequences/') && request.url.includes('/active')
+    })
+    expect(setActiveCall).toBeUndefined()
+  })
+
+  it('onVersionSwitch shows an error and keeps the current path when the PUT fails', async () => {
+    useChatStore.getState().setMessages('thread-version-fail', [
+      {
+        id: 'u-1',
+        role: 'user',
+        content: 'old question',
+        timestamp: 1000,
+        sequenceId: 'seq-1',
+        siblingIndex: 0,
+        siblingCount: 2,
+        siblingSequenceIds: ['seq-1', 'seq-2'],
+      },
+    ])
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const request = input as Request
+      if (request.url.includes('/sequences/') && request.url.includes('/active')) {
+        return new Response(JSON.stringify({ detail: 'error' }), { status: 500 })
+      }
+      return new Response(JSON.stringify(null), { status: 200 })
+    })
+
+    renderChatPage('thread-version-fail')
+
+    await waitFor(() => {
+      expect(screen.getByText('old question')).toBeInTheDocument()
+    })
+
+    const onVersionSwitch = lastChatScreenProps.onSwitchVersion as (
+      messageId: string,
+      direction: 'prev' | 'next'
+    ) => Promise<void>
+    await act(async () => {
+      await onVersionSwitch('u-1', 'next')
+    })
+
+    await waitFor(() => {
+      const operationError = lastChatScreenProps.operationError as { message: string } | null
+      expect(operationError?.message).toContain('バージョンの切り替えに失敗しました')
+    })
+    // 表示中のメッセージは切替前のまま保持される
+    const entry = useChatStore.getState().threads.get('thread-version-fail')!
+    expect(entry.messages.map((m) => m.content)).toEqual(['old question'])
+  })
+
+  it('onEditSubmit shows an error and does not send when the target has no sequenceId', async () => {
+    // sequenceId 未確定（例: ストリーム後の再取得失敗）のメッセージは編集できない。
+    // 送信せずに chat_edit_missing_sequence_error を表示する。
+    useChatStore
+      .getState()
+      .setMessages('thread-edit-no-seq', [
+        { id: 'u-1', role: 'user', content: 'question', timestamp: 1000 },
+      ])
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+
+    renderChatPage('thread-edit-no-seq')
+
+    await waitFor(() => {
+      expect(screen.getByText('question')).toBeInTheDocument()
+    })
+
+    const onEditStart = lastChatScreenProps.onStartEditMessage as (messageId: string) => void
+    act(() => {
+      onEditStart('u-1')
+    })
+    await waitFor(() => {
+      expect(lastChatScreenProps.editingMessageId).toBe('u-1')
+    })
+
+    const onEditDraftChange = lastChatScreenProps.onEditDraftChange as (value: string) => void
+    act(() => {
+      onEditDraftChange('edited')
+    })
+
+    const onEditSubmit = lastChatScreenProps.onSubmitEdit as () => void
+    act(() => {
+      onEditSubmit()
+    })
+
+    const chatCall = fetchSpy.mock.calls.find((call) => {
+      const request = call[0] as Request
+      return request.url.includes('/v1/chat')
+    })
+    expect(chatCall).toBeUndefined()
+    await waitFor(() => {
+      const operationError = lastChatScreenProps.operationError as { message: string } | null
+      expect(operationError?.message).toContain('このメッセージは編集できません')
+    })
+  })
+
   it('スコープなしの場合「すべてのコース」が表示される', async () => {
     useChatStore
       .getState()

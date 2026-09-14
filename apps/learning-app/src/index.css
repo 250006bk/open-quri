@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import 'tw-animate-css';
 @import '@quri/ui/tailwind-sources';
 @import '@quri/material-viewer/tailwind-sources';
 @import 'katex/dist/katex.min.css' layer(components);
@@ -31,6 +32,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-unread: var(--unread);
   --color-unread-foreground: var(--unread-foreground);
+  --color-showcase-surface: var(--showcase-surface);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
@@ -63,6 +65,9 @@
   --accent-foreground: oklch(0.985 0 0);
   --unread: oklch(0.68 0.14 235);
   --unread-foreground: oklch(0.985 0 0);
+  /* --background のままだと画像と地の境目が消える */
+  /* 半透明にすると背後のアプリが透けるため不透明で持つ */
+  --showcase-surface: oklch(0.965 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.985 0 0);
   --border: oklch(0 0 0 / 8%);
@@ -94,6 +99,7 @@
   --accent-foreground: oklch(0.985 0 0);
   --unread: oklch(0.74 0.13 235);
   --unread-foreground: oklch(0.985 0 0);
+  --showcase-surface: oklch(0.205 0 0);
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.985 0 0);
   --border: oklch(1 0 0 / 10%);
@@ -159,6 +165,22 @@
   background-color: var(--glass-clear);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
+}
+
+@keyframes pulse-accent-border {
+  50% {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent) 14%, transparent);
+  }
+}
+
+/* tw-animate-css は枠色と影を明滅させるアニメーションを持たないので自前で持つ */
+@utility pulse-accent-border {
+  animation: pulse-accent-border 2.4s ease-in-out 1.2s infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 }
 
 @layer base {

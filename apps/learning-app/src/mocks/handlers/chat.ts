@@ -1,17 +1,18 @@
-import { http, HttpResponse, delay } from 'msw'
+import { http, HttpResponse, delay as mswDelay } from 'msw'
 import type { ChatStreamEvent } from '@quri/contracts/sse'
 import { getMockResponse } from '../data/sample-responses'
 
 interface ChatRequestBody {
   message: string
   thread_id: string | null
+  parent?: { type: 'root' } | { type: 'sequence'; sequence_id: string }
   request_token: string
   scope?: { type: string; course_slug?: string; lecture_slug?: string; label?: string } | null
+  // 契約（context.yaml の ContextReference）に合わせ label は受け取らない
   references?: Array<{
     type: string
     material_id?: string
     probing_result_id?: string
-    label?: string
   }>
 }
 
@@ -21,6 +22,18 @@ interface StoredMessage {
   id: string
   role: 'user' | 'assistant'
   content: string
+  sequence_id: string
+  parent_sequence_id: string | null
+  sibling_index?: number | null
+  sibling_count?: number | null
+  sibling_ids?: string[]
+  // 契約（context.yaml の ContextReference）に合わせ label は保存しない
+  references: Array<{
+    type: string
+    material_id?: string
+    probing_result_id?: string
+  }>
+  trace_steps: []
   citations: Array<{
     source_type: string
     media_type: string
@@ -33,6 +46,15 @@ interface StoredMessage {
   }>
   sent_at: string
   feedback: 'good' | 'bad' | null
+}
+
+interface StoredSequence {
+  id: string
+  parent_sequence_id: string | null
+  active_child_sequence_id: string | null
+  created_at: string
+  user_message: StoredMessage
+  assistant_message: StoredMessage
 }
 
 interface StoredInstructorQuestion {
@@ -49,14 +71,16 @@ interface StoredInstructorQuestion {
 interface StoredThread {
   id: string
   title: string
-  messages: StoredMessage[]
+  sequences: StoredSequence[]
   created_at: string
   last_message_at: string
+  current_leaf_sequence_id: string | null
   scope: { type: string; course_slug?: string; lecture_slug?: string; label?: string } | null
   instructor_questions: StoredInstructorQuestion[]
 }
 
 const threads: Map<string, StoredThread> = new Map()
+const streamDelay: typeof mswDelay = import.meta.env.MODE === 'test' ? async () => {} : mswDelay
 
 /** テスト用: インメモリ state をリセット */
 export function resetChatState() {
@@ -67,6 +91,59 @@ function generateThreadTitle(content: string): string {
   const maxLen = 30
   if (content.length <= maxLen) return content
   return content.slice(0, maxLen) + '...'
+}
+
+function findSequence(thread: StoredThread, sequenceId: string): StoredSequence | undefined {
+  return thread.sequences.find((sequence) => sequence.id === sequenceId)
+}
+
+function sequenceSiblings(thread: StoredThread, sequence: StoredSequence): StoredSequence[] {
+  return thread.sequences
+    .filter((candidate) => candidate.parent_sequence_id === sequence.parent_sequence_id)
+    .sort((a, b) => {
+      const diff = new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+      return diff !== 0 ? diff : a.id.localeCompare(b.id)
+    })
+}
+
+function withSiblingMetadata(thread: StoredThread, message: StoredMessage): StoredMessage {
+  const sequence = findSequence(thread, message.sequence_id)
+  if (!sequence) return message
+  const siblings = sequenceSiblings(thread, sequence)
+  const siblingSequenceIds = siblings.map((sibling) => sibling.id)
+  return {
+    ...message,
+    sibling_index: siblingSequenceIds.indexOf(sequence.id),
+    sibling_count: siblingSequenceIds.length,
+    sibling_ids: siblingSequenceIds,
+  }
+}
+
+function resolveActiveLeaf(thread: StoredThread, selectedSequenceId: string): string {
+  let current = findSequence(thread, selectedSequenceId)
+  if (!current) return selectedSequenceId
+  while (current.active_child_sequence_id) {
+    const next = findSequence(thread, current.active_child_sequence_id)
+    if (!next) break
+    current = next
+  }
+  return current.id
+}
+
+function activePathMessages(thread: StoredThread): StoredMessage[] {
+  if (!thread.current_leaf_sequence_id) return []
+  const path: StoredSequence[] = []
+  let current = findSequence(thread, thread.current_leaf_sequence_id)
+  while (current) {
+    path.unshift(current)
+    current = current.parent_sequence_id
+      ? findSequence(thread, current.parent_sequence_id)
+      : undefined
+  }
+  return path.flatMap((sequence) => [
+    withSiblingMetadata(thread, sequence.user_message),
+    withSiblingMetadata(thread, sequence.assistant_message),
+  ])
 }
 
 /**
@@ -82,7 +159,7 @@ export const chatHandlers = [
       .map((t) => ({
         id: t.id,
         title: t.title,
-        message_count: t.messages.length,
+        message_count: activePathMessages(t).length,
         last_message_at: t.last_message_at,
         created_at: t.created_at,
         scope: t.scope,
@@ -100,7 +177,8 @@ export const chatHandlers = [
     return HttpResponse.json({
       id: thread.id,
       title: thread.title,
-      messages: thread.messages,
+      messages: activePathMessages(thread),
+      current_leaf_sequence_id: thread.current_leaf_sequence_id,
       scope: thread.scope,
       instructor_questions: thread.instructor_questions,
     })
@@ -121,7 +199,20 @@ export const chatHandlers = [
     return new HttpResponse(null, { status: 204 })
   }),
 
-  // 講師への質問を作成
+  // 表示中のバージョン（アクティブパスの末端）を切り替える
+  http.put('/v1/threads/:thread_id/sequences/:sequence_id/active', ({ params }) => {
+    const thread = threads.get(params.thread_id as string)
+    if (!thread) {
+      return HttpResponse.json({ detail: 'Thread not found' }, { status: 404 })
+    }
+    const sequenceId = params.sequence_id as string
+    if (!findSequence(thread, sequenceId)) {
+      return HttpResponse.json({ detail: 'Sequence not found' }, { status: 404 })
+    }
+    thread.current_leaf_sequence_id = resolveActiveLeaf(thread, sequenceId)
+    return new HttpResponse(null, { status: 204 })
+  }),
+
   http.post('/v1/threads/:thread_id/instructor-questions', async ({ params, request }) => {
     const thread = threads.get(params.thread_id as string)
     if (!thread) {
@@ -208,6 +299,14 @@ export const chatHandlers = [
   // チャットストリーミング
   http.post('/v1/chat', async ({ request }) => {
     const body = (await request.json()) as ChatRequestBody
+    // 契約: 新規スレッド作成時（thread_id が null）の parent {type: sequence} 指定は 400。
+    // スレッド生成より前に弾く（生成してから親を探すと 404 になり契約とずれる）。
+    if (body.thread_id == null && body.parent?.type === 'sequence') {
+      return HttpResponse.json(
+        { detail: 'parent {type: sequence} requires an existing thread_id' },
+        { status: 400 }
+      )
+    }
     const threadId = body.thread_id ?? crypto.randomUUID()
     const messageId = crypto.randomUUID()
     const textPartId = crypto.randomUUID()
@@ -219,34 +318,52 @@ export const chatHandlers = [
       thread = {
         id: threadId,
         title: generateThreadTitle(body.message),
-        messages: [],
+        sequences: [],
         created_at: now,
         last_message_at: now,
+        current_leaf_sequence_id: null,
         scope: body.scope ?? null,
         instructor_questions: [],
       }
       threads.set(threadId, thread)
     }
 
-    // ユーザーメッセージ保存
-    thread.messages.push({
+    // メッセージ内容に基づいてモック回答を取得
+    const mockResponse = getMockResponse(body.message)
+    const sequenceId = crypto.randomUUID()
+    if (body.parent?.type === 'sequence' && !findSequence(thread, body.parent.sequence_id)) {
+      return HttpResponse.json({ detail: 'Sequence not found' }, { status: 404 })
+    }
+    const parentSequenceId =
+      body.parent == null
+        ? thread.current_leaf_sequence_id
+        : body.parent.type === 'sequence'
+          ? body.parent.sequence_id
+          : null
+    const references = body.references ?? []
+
+    // アシスタントメッセージ保存（SSE の messageId と同じ ID を使うことで feedback API と整合）
+    const userMessage: StoredMessage = {
       id: crypto.randomUUID(),
       role: 'user',
       content: body.message,
+      sequence_id: sequenceId,
+      parent_sequence_id: parentSequenceId,
+      references,
+      trace_steps: [],
       citations: [],
       sent_at: now,
       feedback: null,
-    })
-    thread.last_message_at = now
+    }
 
-    // メッセージ内容に基づいてモック回答を取得
-    const mockResponse = getMockResponse(body.message)
-
-    // アシスタントメッセージ保存（SSE の messageId と同じ ID を使うことで feedback API と整合）
-    thread.messages.push({
+    const assistantMessage: StoredMessage = {
       id: messageId,
       role: 'assistant',
       content: mockResponse.response,
+      sequence_id: sequenceId,
+      parent_sequence_id: parentSequenceId,
+      references: [],
+      trace_steps: [],
       citations: (mockResponse.citations ?? []).map((c) => ({
         source_type: c.sourceType,
         media_type: c.mediaType,
@@ -259,7 +376,23 @@ export const chatHandlers = [
       })),
       sent_at: new Date().toISOString(),
       feedback: null,
-    })
+    }
+
+    const sequence: StoredSequence = {
+      id: sequenceId,
+      parent_sequence_id: parentSequenceId,
+      active_child_sequence_id: null,
+      created_at: now,
+      user_message: userMessage,
+      assistant_message: assistantMessage,
+    }
+
+    thread.sequences.push(sequence)
+    if (parentSequenceId) {
+      const parent = findSequence(thread, parentSequenceId)
+      if (parent) parent.active_child_sequence_id = sequenceId
+    }
+    thread.current_leaf_sequence_id = sequenceId
     thread.last_message_at = new Date().toISOString()
 
     // SSEストリーミングレスポンスを構築
@@ -286,7 +419,7 @@ export const chatHandlers = [
         send({ type: 'text-start', id: textPartId })
 
         // ストリーミングレイテンシをシミュレーション
-        await delay(100)
+        await streamDelay(100)
 
         // テキスト差分（適度なチャンクサイズで）
         const text = mockResponse.response
@@ -294,7 +427,7 @@ export const chatHandlers = [
         for (let i = 0; i < text.length; i += chunkSize) {
           const chunk = text.slice(i, i + chunkSize)
           send({ type: 'text-delta', id: textPartId, delta: chunk })
-          await delay(50)
+          await streamDelay(50)
         }
 
         // テキスト部品終了
@@ -316,6 +449,20 @@ export const chatHandlers = [
             })
           }
         }
+
+        // 今回の往復の sequence メタデータ。クライアントはこれを受け取ることで、
+        // ストリーム完了後にスレッド詳細を取り直さずに編集・バージョン切替ができる。
+        const siblingSequenceIds = sequenceSiblings(thread, sequence).map((s) => s.id)
+        send({
+          type: 'data-sequence',
+          data: {
+            sequenceId,
+            parentSequenceId,
+            siblingIndex: siblingSequenceIds.indexOf(sequenceId),
+            siblingCount: siblingSequenceIds.length,
+            siblingIds: siblingSequenceIds,
+          },
+        })
 
         // ステップ完了
         send({ type: 'finish-step' })
@@ -380,8 +527,11 @@ export const chatHandlers = [
 
 function findMessage(messageId: string): { message: StoredMessage } | null {
   for (const thread of threads.values()) {
-    const message = thread.messages.find((m) => m.id === messageId)
-    if (message) return { message }
+    for (const sequence of thread.sequences) {
+      if (sequence.user_message.id === messageId) return { message: sequence.user_message }
+      if (sequence.assistant_message.id === messageId)
+        return { message: sequence.assistant_message }
+    }
   }
   return null
 }

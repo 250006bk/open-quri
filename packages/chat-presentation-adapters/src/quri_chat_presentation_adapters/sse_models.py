@@ -57,6 +57,15 @@ class ChatStreamReasoningStart(BaseModel):
     id: Annotated[str, Field(description="推論ブロックID")]
 
 
+class ChatStreamReasoningDelta(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    type: Literal["reasoning-delta"]
+    id: Annotated[str, Field(description="推論ブロックID（reasoning-start の id と一致）")]
+    delta: Annotated[str, Field(description="推論本文の差分チャンク")]
+
+
 class ChatStreamReasoningEnd(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -169,6 +178,52 @@ class ChatStreamSourceDocument(BaseModel):
     pageNumber: Annotated[int | None, Field(description="引用元のページ番号", ge=1)] = None
 
 
+class DataSequencePayload(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    sequenceId: Annotated[
+        UUID,
+        Field(
+            description="作成された sequence の ID（external_id）。ChatMessage.sequence_id と同じ値。"
+        ),
+    ]
+    parentSequenceId: Annotated[
+        UUID | None,
+        Field(
+            description="親 sequence の ID。第一階層では null。ChatMessage.parent_sequence_id と同じ値。"
+        ),
+    ]
+    siblingIndex: Annotated[
+        int,
+        Field(
+            description="同じ親を持つ兄弟バージョン内での 0 始まりの位置（created_at, id の昇順）。",
+            ge=0,
+        ),
+    ]
+    siblingCount: Annotated[
+        int,
+        Field(
+            description="同じ親を持つ兄弟バージョンの総数。1 なら未編集でバージョン切替 UI は出さない。",
+            ge=1,
+        ),
+    ]
+    siblingIds: Annotated[
+        list[UUID],
+        Field(
+            description="同じ親を持つ兄弟 sequence の ID 一覧（経路外の兄弟も含む・created_at, id 昇順）。要素数は siblingCount に一致し、siblingIds[siblingIndex] は sequenceId に一致する。"
+        ),
+    ]
+
+
+class ChatStreamDataSequence(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    type: Literal["data-sequence"]
+    data: Annotated[DataSequencePayload, Field(title="DataSequencePayload")]
+
+
 class ChatStreamFinishStep(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -227,6 +282,7 @@ class ChatStreamEvent(
         | ChatStreamDataThread
         | ChatStreamStartStep
         | ChatStreamReasoningStart
+        | ChatStreamReasoningDelta
         | ChatStreamReasoningEnd
         | ChatStreamToolInputStart
         | ChatStreamToolInputAvailable
@@ -235,6 +291,7 @@ class ChatStreamEvent(
         | ChatStreamTextDelta
         | ChatStreamTextEnd
         | ChatStreamSourceDocument
+        | ChatStreamDataSequence
         | ChatStreamFinishStep
         | ChatStreamError
         | ChatStreamFinish
@@ -245,6 +302,7 @@ class ChatStreamEvent(
         | ChatStreamDataThread
         | ChatStreamStartStep
         | ChatStreamReasoningStart
+        | ChatStreamReasoningDelta
         | ChatStreamReasoningEnd
         | ChatStreamToolInputStart
         | ChatStreamToolInputAvailable
@@ -253,6 +311,7 @@ class ChatStreamEvent(
         | ChatStreamTextDelta
         | ChatStreamTextEnd
         | ChatStreamSourceDocument
+        | ChatStreamDataSequence
         | ChatStreamFinishStep
         | ChatStreamError
         | ChatStreamFinish,

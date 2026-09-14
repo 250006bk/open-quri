@@ -66,6 +66,12 @@ const preview: Preview = {
         iphoneSE: { name: 'iPhone SE (375×667)', styles: { width: '375px', height: '667px' } },
         iphonePro: { name: 'iPhone Pro (390×844)', styles: { width: '390px', height: '844px' } },
         tablet: { name: 'タブレット (768×1024)', styles: { width: '768px', height: '1024px' } },
+        // canvas 幅を固定しないと、デスクトップ用 Story がモバイル配置になる
+        desktop: { name: 'デスクトップ (1280×800)', styles: { width: '1280px', height: '800px' } },
+        desktopShort: {
+          name: 'デスクトップ・低い window (1280×560)',
+          styles: { width: '1280px', height: '560px' },
+        },
       },
     },
   },

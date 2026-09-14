@@ -620,7 +620,10 @@ export function AppLayout({
         </div>
 
         {/* コンテンツ */}
-        <main className="flex-1 overflow-y-auto">{children}</main>
+        {/* tabIndex を外すと、閉じたダイアログがフォーカスの戻り先を失って body へ落ちる */}
+        <main tabIndex={-1} className="flex-1 overflow-y-auto outline-none">
+          {children}
+        </main>
       </div>
 
       {/* モバイルオーバーレイサイドバー（<lg のみ。Radix で scroll lock / focus trap / aria-modal を満たす） */}

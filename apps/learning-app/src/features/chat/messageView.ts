@@ -39,6 +39,13 @@ export function toChatMessageItemFromStore(m: StoreChatMessage): ChatMessageItem
     role: m.role,
     content: m.content,
     feedback: m.feedback ?? null,
+    ...(m.sequenceId != null && {
+      sequenceId: m.sequenceId,
+      parentSequenceId: m.parentSequenceId ?? null,
+      siblingIndex: m.siblingIndex ?? 0,
+      siblingCount: m.siblingCount ?? 1,
+      siblingSequenceIds: m.siblingSequenceIds ?? [],
+    }),
     ...(m.citations &&
       m.citations.length > 0 && { citations: m.citations.map(storeCitationToItem) }),
     ...(m.traceSteps?.length && { traceSteps: m.traceSteps }),
@@ -52,6 +59,13 @@ export function toChatMessageItemFromServer(m: ServerChatMessage): ChatMessageIt
     role: m.role,
     content: m.content,
     feedback: m.feedback,
+    ...(m.sequence_id != null && {
+      sequenceId: m.sequence_id,
+      parentSequenceId: m.parent_sequence_id ?? null,
+      siblingIndex: m.sibling_index ?? 0,
+      siblingCount: m.sibling_count ?? 1,
+      siblingSequenceIds: m.sibling_ids ?? [],
+    }),
     ...(m.citations.length > 0 && { citations: m.citations.map(serverCitationToItem) }),
     ...(m.trace_steps?.length && { traceSteps: mapServerTraceSteps(m.trace_steps) }),
   }

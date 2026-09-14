@@ -57,6 +57,14 @@ export interface ToolCallStep {
 /** DB から復元されたトレースステップ（discriminated union） */
 export type TraceStepItem = ThoughtStep | ToolCallStep
 
+/**
+ * ストリーミング中に組み立てるトレースの下書き（到着順）。
+ * tool の中身は toolSteps 側が持ち続けるので、ここでは並び順だけを記録する。
+ */
+export type TraceDraftStep =
+  | { kind: 'thought'; reasoningId: string; content: string }
+  | { kind: 'tool'; toolCallId: string }
+
 /** ストリーミング中の処理ステータス */
 export type StreamingPhase = 'reasoning' | 'tool' | 'generating' | null
 
@@ -111,6 +119,12 @@ export interface ChatMessage {
   role: 'user' | 'assistant'
   content: string
   timestamp: number
+  sequenceId?: string | null
+  parentSequenceId?: string | null
+  siblingIndex?: number | null
+  siblingCount?: number | null
+  siblingSequenceIds?: string[]
+  references?: ContextReference[]
   feedback?: 'good' | 'bad' | null
   bookmarked?: boolean
   citations?: Citation[]
@@ -133,6 +147,18 @@ export interface InstructorQuestionEntry {
   answerReadAt: number | null
 }
 
+/**
+ * 1 往復（sequence）のバージョン分岐メタデータ。
+ * SSE の `data-sequence` と GET /v1/threads/{thread_id} の ChatMessage で同じ意味を持つ。
+ */
+export interface SequenceMetadata {
+  sequenceId: string
+  parentSequenceId: string | null
+  siblingIndex: number
+  siblingCount: number
+  siblingSequenceIds: string[]
+}
+
 /** スレッドごとの状態 */
 export interface ThreadEntry {
   status: 'idle' | 'streaming'
@@ -144,6 +170,10 @@ export interface ThreadEntry {
   streamingPhase: StreamingPhase
   /** ストリーミング中のツール呼び出しステップ（時系列順） */
   toolSteps: ToolStep[]
+  /** ストリーミング中に届いたトレースステップの並び（thought 本文 + tool の位置） */
+  traceDraft: TraceDraftStep[]
+  currentLeafSequenceId?: string | null
+  editingMessageId: string | null
   /** 講師への質問（時系列のステータス行と送信可否の導出に使う） */
   instructorQuestions: InstructorQuestionEntry[]
 }
@@ -151,10 +181,14 @@ export interface ThreadEntry {
 interface ChatState {
   // スレッドごとの状態（key = threadId | requestToken）
   threads: Map<string, ThreadEntry>
-  setMessages: (key: string, messages: ChatMessage[]) => void
+  setMessages: (key: string, messages: ChatMessage[], currentLeafSequenceId?: string | null) => void
   setThreadStatus: (key: string, status: 'idle' | 'streaming') => void
   confirmThread: (requestToken: string, threadId: string) => void
   appendMessage: (key: string, message: ChatMessage) => void
+  startEditing: (key: string, messageId: string) => void
+  cancelEditing: (key: string) => void
+  applyOptimisticEdit: (key: string, messageId: string, message: ChatMessage) => void
+  applySequenceMetadata: (key: string, metadata: SequenceMetadata) => void
   /**
    * 空のアシスタントメッセージを追加し、渡された messageId をそのまま採用する。
    *
@@ -177,7 +211,8 @@ interface ChatState {
     key: string,
     messages: ChatMessage[],
     scope: ScopeRef | null,
-    instructorQuestions?: InstructorQuestionEntry[]
+    instructorQuestions?: InstructorQuestionEntry[],
+    currentLeafSequenceId?: string | null
   ) => void
   /** 講師への質問を追加する（送信成功時）。スレッド未登録なら no-op。 */
   addInstructorQuestion: (threadId: string, question: InstructorQuestionEntry) => void
@@ -195,17 +230,23 @@ interface ChatState {
   addToolStep: (key: string, step: ToolStep) => void
   updateToolStep: (key: string, toolCallId: string, update: Partial<ToolStep>) => void
   /**
-   * ストリーミング完了時に呼び出す。toolSteps を最後の assistant メッセージの
-   * traceSteps に確定（追記）し、ストリーミング状態をリセットする。
-   * これにより DB から再取得しなくても tool 折りたたみが表示され続ける。
+   * 推論本文（SSE `reasoning-delta`）を積む。同じ reasoning ブロックの delta は連結する。
    */
-  finalizeToolSteps: (key: string) => void
+  appendReasoningDelta: (key: string, reasoningId: string, delta: string) => void
+  /**
+   * ストリーミング完了時に呼び出す。届いた thought と tool を到着順のまま最後の
+   * assistant メッセージの traceSteps に確定（追記）し、ストリーミング状態をリセットする。
+   * これにより DB から再取得しなくても、思考・ツールの折りたたみが再読込後と同じ形で残る。
+   */
+  finalizeTraceSteps: (key: string) => void
+  /** finish を受けずに終わったストリームの下書きを破棄する（残すと次ターンの finalizeTraceSteps が前ターンの思考を別メッセージへ混入させる）。 */
+  discardStreamingTrace: (key: string) => void
 }
 
 export const useChatStore = create<ChatState>()((set) => ({
   threads: new Map(),
   pendingRedirects: new Map(),
-  setMessages: (key: string, messages: ChatMessage[]) => {
+  setMessages: (key: string, messages: ChatMessage[], currentLeafSequenceId?: string | null) => {
     set((state) => {
       const next = new Map(state.threads)
       const existing = state.threads.get(key)
@@ -217,6 +258,9 @@ export const useChatStore = create<ChatState>()((set) => ({
         error: null,
         streamingPhase: null,
         toolSteps: [],
+        traceDraft: [],
+        currentLeafSequenceId: currentLeafSequenceId ?? existing?.currentLeafSequenceId ?? null,
+        editingMessageId: existing?.editingMessageId ?? null,
         instructorQuestions: existing?.instructorQuestions ?? [],
       })
       return { threads: next }
@@ -265,7 +309,92 @@ export const useChatStore = create<ChatState>()((set) => ({
         error: entry?.error ?? null,
         streamingPhase: entry?.streamingPhase ?? null,
         toolSteps: entry?.toolSteps ?? [],
+        traceDraft: entry?.traceDraft ?? [],
+        currentLeafSequenceId: entry?.currentLeafSequenceId ?? null,
+        editingMessageId: entry?.editingMessageId ?? null,
         instructorQuestions: entry?.instructorQuestions ?? [],
+      })
+      return { threads: next }
+    })
+  },
+
+  startEditing: (key: string, messageId: string) => {
+    set((state) => {
+      const entry = state.threads.get(key)
+      if (!entry) return state
+      const next = new Map(state.threads)
+      next.set(key, { ...entry, editingMessageId: messageId })
+      return { threads: next }
+    })
+  },
+
+  cancelEditing: (key: string) => {
+    set((state) => {
+      const entry = state.threads.get(key)
+      if (!entry) return state
+      const next = new Map(state.threads)
+      next.set(key, { ...entry, editingMessageId: null })
+      return { threads: next }
+    })
+  },
+
+  applyOptimisticEdit: (key: string, messageId: string, message: ChatMessage) => {
+    set((state) => {
+      const entry = state.threads.get(key)
+      if (!entry) return state
+      const targetIndex = entry.messages.findIndex((m) => m.id === messageId)
+      if (targetIndex === -1) return state
+      const targetSequenceId = entry.messages[targetIndex].sequenceId
+      const removeFrom =
+        targetSequenceId == null
+          ? targetIndex
+          : entry.messages.findIndex((m) => m.sequenceId === targetSequenceId)
+      const nextMessages = [...entry.messages.slice(0, removeFrom), message]
+      const next = new Map(state.threads)
+      next.set(key, {
+        ...entry,
+        messages: nextMessages,
+        error: null,
+        streamingPhase: null,
+        toolSteps: [],
+        traceDraft: [],
+        editingMessageId: null,
+      })
+      return { threads: next }
+    })
+  },
+
+  applySequenceMetadata: (key: string, metadata: SequenceMetadata) => {
+    set((state) => {
+      const entry = state.threads.get(key)
+      if (!entry) return state
+      // 今回の往復（最後の user メッセージ以降）にだけ付ける。ローカル追加された
+      // user / assistant は sequenceId を持たないが、レガシースレッドの既存メッセージも
+      // 同じく持たないため「sequenceId が無い末尾」では区別できない。
+      let lastUserIndex = -1
+      for (let i = entry.messages.length - 1; i >= 0; i--) {
+        if (entry.messages[i].role === 'user') {
+          lastUserIndex = i
+          break
+        }
+      }
+      if (lastUserIndex === -1) return state
+      const next = new Map(state.threads)
+      next.set(key, {
+        ...entry,
+        messages: entry.messages.map((message, index) =>
+          index < lastUserIndex
+            ? message
+            : {
+                ...message,
+                sequenceId: metadata.sequenceId,
+                parentSequenceId: metadata.parentSequenceId,
+                siblingIndex: metadata.siblingIndex,
+                siblingCount: metadata.siblingCount,
+                siblingSequenceIds: metadata.siblingSequenceIds,
+              }
+        ),
+        currentLeafSequenceId: metadata.sequenceId,
       })
       return { threads: next }
     })
@@ -370,7 +499,8 @@ export const useChatStore = create<ChatState>()((set) => ({
     key: string,
     messages: ChatMessage[],
     scope: ScopeRef | null,
-    instructorQuestions: InstructorQuestionEntry[] = []
+    instructorQuestions: InstructorQuestionEntry[] = [],
+    currentLeafSequenceId: string | null = null
   ) => {
     set((state) => {
       // 既にストアにあれば何もしない（二重hydrate防止）
@@ -384,6 +514,9 @@ export const useChatStore = create<ChatState>()((set) => ({
         error: null,
         streamingPhase: null,
         toolSteps: [],
+        traceDraft: [],
+        currentLeafSequenceId,
+        editingMessageId: null,
         instructorQuestions,
       })
       return { threads: next }
@@ -454,7 +587,11 @@ export const useChatStore = create<ChatState>()((set) => ({
       const entry = state.threads.get(key)
       if (!entry) return state
       const next = new Map(state.threads)
-      next.set(key, { ...entry, toolSteps: [...entry.toolSteps, step] })
+      next.set(key, {
+        ...entry,
+        toolSteps: [...entry.toolSteps, step],
+        traceDraft: [...entry.traceDraft, { kind: 'tool', toolCallId: step.toolCallId }],
+      })
       return { threads: next }
     })
   },
@@ -474,24 +611,50 @@ export const useChatStore = create<ChatState>()((set) => ({
     })
   },
 
-  finalizeToolSteps: (key: string) => {
+  appendReasoningDelta: (key: string, reasoningId: string, delta: string) => {
     set((state) => {
       const entry = state.threads.get(key)
       if (!entry) return state
-      // toolSteps を ToolCallStep 形式に変換して最後の assistant メッセージに追記
+      const lastDraft = entry.traceDraft[entry.traceDraft.length - 1]
+      // 同一ブロックの delta は連続して届くため、末尾が同じ reasoningId なら連結する
+      const traceDraft =
+        lastDraft?.kind === 'thought' && lastDraft.reasoningId === reasoningId
+          ? [...entry.traceDraft.slice(0, -1), { ...lastDraft, content: lastDraft.content + delta }]
+          : [...entry.traceDraft, { kind: 'thought' as const, reasoningId, content: delta }]
+      const next = new Map(state.threads)
+      next.set(key, { ...entry, traceDraft })
+      return { threads: next }
+    })
+  },
+
+  finalizeTraceSteps: (key: string) => {
+    set((state) => {
+      const entry = state.threads.get(key)
+      if (!entry) return state
+      // 下書きを表示用の TraceStepItem へ変換して最後の assistant メッセージに追記する。
+      // 並びは到着順のままで、GET /v1/threads/{id} が返す trace_steps と一致する。
       let messages = entry.messages
-      if (entry.toolSteps.length > 0) {
+      if (entry.traceDraft.length > 0) {
         const lastIdx = entry.messages.length - 1
         const last = lastIdx >= 0 ? entry.messages[lastIdx] : undefined
         if (last && last.role === 'assistant') {
-          const newSteps: ToolCallStep[] = entry.toolSteps.map((s) => ({
-            type: 'tool_call',
-            toolCallId: s.toolCallId,
-            toolName: s.toolName,
-            status: s.status,
-            input: s.input,
-            output: s.output,
-          }))
+          const newSteps = entry.traceDraft.flatMap((draft): TraceStepItem[] => {
+            if (draft.kind === 'thought') {
+              return [{ type: 'thought', content: draft.content }]
+            }
+            const tool = entry.toolSteps.find((s) => s.toolCallId === draft.toolCallId)
+            if (!tool) return []
+            return [
+              {
+                type: 'tool_call',
+                toolCallId: tool.toolCallId,
+                toolName: tool.toolName,
+                status: tool.status,
+                input: tool.input,
+                output: tool.output,
+              },
+            ]
+          })
           messages = [
             ...entry.messages.slice(0, -1),
             { ...last, traceSteps: [...(last.traceSteps ?? []), ...newSteps] },
@@ -499,7 +662,25 @@ export const useChatStore = create<ChatState>()((set) => ({
         }
       }
       const next = new Map(state.threads)
-      next.set(key, { ...entry, messages, toolSteps: [], streamingPhase: null })
+      next.set(key, { ...entry, messages, toolSteps: [], traceDraft: [], streamingPhase: null })
+      return { threads: next }
+    })
+  },
+
+  discardStreamingTrace: (key: string) => {
+    set((state) => {
+      const entry = state.threads.get(key)
+      if (!entry) return state
+      // 正常完了後は finalizeTraceSteps がリセット済み。無駄な再レンダーを避けて no-op にする
+      if (
+        entry.toolSteps.length === 0 &&
+        entry.traceDraft.length === 0 &&
+        entry.streamingPhase === null
+      ) {
+        return state
+      }
+      const next = new Map(state.threads)
+      next.set(key, { ...entry, toolSteps: [], traceDraft: [], streamingPhase: null })
       return { threads: next }
     })
   },

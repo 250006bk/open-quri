@@ -442,3 +442,151 @@ QK^T を √d_k で割るのは、次元 d_k が大きいほど内積の分散�
 export const InstructorQuestionAnswered: Story = {
   render: () => <InstructorQuestionAnsweredStory />,
 }
+
+// --- メッセージ編集とバージョン分岐 ---
+
+/**
+ * 同じ質問を編集して作った兄弟バージョン（往復）を ‹ n/m › で切り替える状態。
+ * 編集 = 元の往復を書き換えるのではなく、同じ親を持つ新バージョンを足す方式のため、
+ * 1つの往復に複数バージョンが並ぶ。吹き出し下のページネーションで前後の版に移動でき、
+ * 移動すると質問と AI 応答の両方がその版のものに入れ替わる。
+ *
+ * @summary 編集で生まれた複数バージョンを ‹ n/m › で切り替える
+ */
+const seqVersions = [
+  {
+    user: 'Reactとは何ですか？',
+    assistant: 'React は、ユーザーインターフェースを構築するための JavaScript ライブラリです。',
+  },
+  {
+    user: 'Vueとは何ですか？',
+    assistant: 'Vue は、UI を構築するためのプログレッシブな JavaScript フレームワークです。',
+  },
+  {
+    user: 'Svelteとは何ですか？',
+    assistant: 'Svelte は、ビルド時に最適化を行うコンパイラ型の UI フレームワークです。',
+  },
+]
+
+function MessageVersionsStory() {
+  const [input, setInput] = useState('')
+  const [versionIndex, setVersionIndex] = useState(seqVersions.length - 1)
+  const current = seqVersions[versionIndex]
+
+  const messages: ChatMessageItem[] = [
+    { id: 'ctx-user', role: 'user', content: 'プログラミングについて教えてください' },
+    {
+      id: 'ctx-assistant',
+      role: 'assistant',
+      content: 'もちろんです。どんなことが知りたいですか？',
+    },
+    {
+      id: 'versioned-user',
+      role: 'user',
+      content: current.user,
+      sequenceId: `seq-v${versionIndex}`,
+      siblingCount: seqVersions.length,
+      siblingIndex: versionIndex,
+    },
+    { id: 'versioned-assistant', role: 'assistant', content: current.assistant },
+  ]
+
+  return (
+    <ChatLayout>
+      <ChatScreen
+        messages={messages}
+        scopeLabel="LLM講座 2026 Spring"
+        courses={mockSidebarProps.courses}
+        activeCourseSlug="llm-2026s"
+        inputValue={input}
+        onInputChange={setInput}
+        onSubmit={() => setInput('')}
+        onSwitchVersion={(_messageId, direction) =>
+          setVersionIndex((i) =>
+            direction === 'prev' ? Math.max(0, i - 1) : Math.min(seqVersions.length - 1, i + 1)
+          )
+        }
+      />
+    </ChatLayout>
+  )
+}
+
+export const MessageVersions: Story = {
+  render: () => <MessageVersionsStory />,
+}
+
+/**
+ * ユーザーメッセージの編集フロー。質問の吹き出しにホバー（PC）すると鉛筆アイコンが出て、
+ * クリックすると吹き出しが編集用 textarea（キャンセル / 送信）に変わる。送信すると元の往復は
+ * 残したまま編集後の内容で新バージョンが足され、‹ n/m › で元の版に戻れるようになる。
+ * （ホバーできないタッチ端末では鉛筆アイコンを常時表示する。編集 UI 自体は PC と共用。）
+ *
+ * @summary 鉛筆 → textarea → 送信で新バージョンが生まれる編集フロー
+ */
+function MessageEditingStory() {
+  const [input, setInput] = useState('')
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [draft, setDraft] = useState('')
+  // 編集対象の往復の各バージョン（質問文）。送信のたびに末尾へ追加される。
+  const [versions, setVersions] = useState<string[]>(['Attention機構について教えてください'])
+  const [versionIndex, setVersionIndex] = useState(0)
+
+  const editableUserId = 'editable-user'
+  const messages: ChatMessageItem[] = [
+    {
+      id: editableUserId,
+      role: 'user',
+      content: versions[versionIndex],
+      sequenceId: 'seq-edit',
+      parentSequenceId: 'seq-edit-parent',
+      siblingCount: versions.length,
+      siblingIndex: versionIndex,
+    },
+    {
+      id: 'editable-assistant',
+      role: 'assistant',
+      content:
+        '「' +
+        versions[versionIndex] +
+        '」という質問ですね。要点をかいつまんで説明します。（デモ用の固定応答）',
+    },
+  ]
+
+  return (
+    <ChatLayout>
+      <ChatScreen
+        messages={messages}
+        scopeLabel="LLM講座 2026 Spring / 第2回"
+        courses={mockSidebarProps.courses}
+        activeCourseSlug="llm-2026s"
+        activeLectureSlug="lecture-02"
+        inputValue={input}
+        onInputChange={setInput}
+        onSubmit={() => setInput('')}
+        editingMessageId={editingId}
+        editDraft={draft}
+        onStartEditMessage={(id) => {
+          setDraft(versions[versionIndex])
+          setEditingId(id)
+        }}
+        onEditDraftChange={setDraft}
+        onCancelEdit={() => setEditingId(null)}
+        onSubmitEdit={() => {
+          // 編集 = CREATE: 既存の版は残したまま新しい版を足し、その版を表示する。
+          setVersions((prev) => [...prev, draft])
+          setVersionIndex(versions.length)
+          setEditingId(null)
+        }}
+        onSwitchVersion={(_messageId, direction) =>
+          setVersionIndex((i) =>
+            direction === 'prev' ? Math.max(0, i - 1) : Math.min(versions.length - 1, i + 1)
+          )
+        }
+      />
+    </ChatLayout>
+  )
+}
+
+export const MessageEditing: Story = {
+  render: () => <MessageEditingStory />,
+}

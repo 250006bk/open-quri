@@ -10,6 +10,11 @@ export type ChatMessageItem = {
   citations?: CitationSourceItem[]
   /** 当該ユーザーが付けたフィードバック。null/未定義は未選択。 */
   feedback?: 'good' | 'bad' | null
+  sequenceId?: string | null
+  parentSequenceId?: string | null
+  siblingIndex?: number | null
+  siblingCount?: number | null
+  siblingSequenceIds?: string[]
   traceSteps?: TraceStepItem[]
   /** role='instructor_question_status' のとき: ステータス種別と、開く対象の講師への質問の ID。 */
   instructorQuestionStatus?: 'sent' | 'answered'

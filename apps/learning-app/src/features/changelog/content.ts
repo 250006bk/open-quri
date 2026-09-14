@@ -7,12 +7,27 @@ export type RoadmapItem = {
   status?: 'inProgress'
 }
 
+export type ShowcaseStep = {
+  // object-fit: cover で表示するので、16:10 以外を渡すと端が欠ける
+  image: string
+  title: LocalizedText
+  description: LocalizedText
+}
+
+export type ChangelogShowcase = {
+  // 過去に使った値を再利用すると、その告知を見た人に新しい告知が出ない
+  id: string
+  // 0 枚だと開いても何も出ないので、型で 1 枚以上を要求する
+  steps: [ShowcaseStep, ...ShowcaseStep[]]
+}
+
 export type ChangelogEntry = {
   date: string
   type: 'feature' | 'improvement' | 'fix'
   title: LocalizedText
   description: LocalizedText
   categories: LocalizedText[]
+  showcase?: ChangelogShowcase
 }
 
 export const roadmapItems: RoadmapItem[] = [
@@ -34,6 +49,51 @@ export const roadmapItems: RoadmapItem[] = [
 ]
 
 export const changelogEntries: ChangelogEntry[] = [
+  {
+    date: '2026-09-13',
+    type: 'feature',
+    title: {
+      ja: 'チャットで送った質問をあとから書き直せるようになりました',
+      en: 'You can now rewrite a question you already sent in chat',
+    },
+    description: {
+      ja: '一度送った質問を、同じチャットの中でそのまま書き直して聞き直せるようになりました。聞き方を変えれば、答えもその場で出し直されます。書き直す前の質問と答えも残るので、矢印で行き来して見比べられます。',
+      en: 'A question you already sent can now be rewritten in place, without starting the chat over. Change how you asked and the answer is produced again. The earlier question and its answer are kept, so you can move between them with the arrows and compare.',
+    },
+    categories: [{ ja: 'AIチャット', en: 'AI chat' }],
+    showcase: {
+      id: 'chat-message-edit-2026-09-13',
+      steps: [
+        {
+          image: '/showcase/chat-edit-01.webp',
+          title: {
+            ja: '質問を編集できるようになりました',
+            en: 'You can now edit a question',
+          },
+          description: {
+            ja: '送った質問をあとから編集できます。聞き方を変えれば答えも出し直されます。',
+            en: 'You can now edit a question after sending it and get a new answer.',
+          },
+        },
+        {
+          image: '/showcase/chat-edit-02.webp',
+          title: { ja: 'その場で書き直す', en: 'Rewrite it in place' },
+          description: {
+            ja: '質問の下にある鉛筆マークを押すと、その場で書き直して送り直せます。',
+            en: 'Press the pencil under your question to rewrite it and send it again.',
+          },
+        },
+        {
+          image: '/showcase/chat-edit-03.webp',
+          title: { ja: '前の質問にも戻れる', en: 'Go back to earlier ones' },
+          description: {
+            ja: '書き直す前の質問と答えも残ります。矢印で行き来して見比べられます。',
+            en: 'The earlier question and its answer stay — move between them with the arrows.',
+          },
+        },
+      ],
+    },
+  },
   {
     date: '2026-09-10',
     type: 'improvement',

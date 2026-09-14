@@ -18,6 +18,7 @@ from quri_chat_core.application.chat_engine_event import (
     ToolOutputAvailable,
 )
 from quri_chat_core.application.chat_stream_event import (
+    ReasoningDeltaEvent,
     ReasoningEndEvent,
     ReasoningStartEvent,
     TextDeltaEvent,
@@ -61,14 +62,20 @@ class TestEventReconstruction:
         assert emitted == [TextDeltaEvent(content="a")]
         assert reducer.citations == (citation,)
 
-    async def test_reasoning_は_start_end_を_yield_し_content_を_ThoughtStep_に集約(self) -> None:
+    async def test_reasoning_は_思考本文を_delta_で配信し_ThoughtStep_にも集約する(self) -> None:
         reducer, emitted = await _run(
             [
                 ReasoningStarted(id="r1"),
                 ReasoningCompleted(id="r1", content="考えた内容"),
             ]
         )
-        assert emitted == [ReasoningStartEvent(id="r1"), ReasoningEndEvent(id="r1")]
+        # 永続化した ThoughtStep と同じ本文をクライアントへも配信する
+        # （送信直後と再読込後で思考の表示を一致させるため）
+        assert emitted == [
+            ReasoningStartEvent(id="r1"),
+            ReasoningDeltaEvent(id="r1", delta="考えた内容"),
+            ReasoningEndEvent(id="r1"),
+        ]
         trace = reducer.build_trace()
         assert trace is not None
         assert len(trace.steps) == 1
@@ -76,7 +83,7 @@ class TestEventReconstruction:
         assert isinstance(step, ThoughtStep)
         assert step.content == "考えた内容"
 
-    async def test_content_が空の_reasoning_は_ThoughtStep_を作らない(self) -> None:
+    async def test_content_が空の_reasoning_は_delta_も_ThoughtStep_も作らない(self) -> None:
         reducer, emitted = await _run(
             [ReasoningStarted(id="r1"), ReasoningCompleted(id="r1", content="")]
         )

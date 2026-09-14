@@ -36,6 +36,7 @@ from quri_chat_core.application.chat_engine_event import (
 )
 from quri_chat_core.application.chat_stream_event import (
     ChatEvent,
+    ReasoningDeltaEvent,
     ReasoningEndEvent,
     ReasoningStartEvent,
     TextDeltaEvent,
@@ -73,7 +74,7 @@ class ChatStreamReducer:
         """エンジンイベントを UI 向け ChatEvent へ変換しつつ集約する。
 
         Yields:
-            ChatEvent: TextDeltaEvent / ReasoningStart/End / ToolInput*・ToolOutput*。
+            ChatEvent: TextDeltaEvent / ReasoningStart/Delta/End / ToolInput*・ToolOutput*。
             citations（SourceDocument）は集約のみで yield しない。
         """
         async for event in events:
@@ -92,6 +93,9 @@ class ChatStreamReducer:
                         self._trace_steps.append(
                             ThoughtStep(id=TraceStepId(value=uuid4()), content=content)
                         )
+                        # 永続化と同じ本文を配信する。エンジンは推論終了時に本文を
+                        # まとめて渡すため delta は 1 件になる。
+                        yield ReasoningDeltaEvent(id=reasoning_id, delta=content)
                     yield ReasoningEndEvent(id=reasoning_id)
                 case ToolCallStarted(tool_call_id=tc_id, tool_name=name):
                     self._tool_step_index[tc_id] = len(self._trace_steps)

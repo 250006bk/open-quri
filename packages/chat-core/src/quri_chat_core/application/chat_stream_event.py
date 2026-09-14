@@ -18,6 +18,7 @@ from quri_chat_core.domain.value_objects.thread_id import ThreadId
 
 __all__ = [
     "ChatEvent",
+    "ReasoningDeltaEvent",
     "ReasoningEndEvent",
     "ReasoningStartEvent",
     "StreamCompleted",
@@ -48,6 +49,18 @@ class ReasoningStartEvent:
     """推論開始イベント"""
 
     id: str
+
+
+@dataclass(frozen=True)
+class ReasoningDeltaEvent:
+    """推論本文イベント
+
+    永続化する ``ThoughtStep`` と同じ本文をクライアントへも運ぶ。これが無いと、
+    送信直後は思考が表示されず、スレッド再取得後にだけ現れる不一致になる。
+    """
+
+    id: str
+    delta: str
 
 
 @dataclass(frozen=True)
@@ -89,12 +102,15 @@ class StreamCompleted:
     message_id: MessageId
     sequence_id: SequenceId
     citations: tuple[SourceDocument, ...]
+    parent_sequence_id: SequenceId | None = None
+    sibling_sequence_ids: tuple[SequenceId, ...] | None = None
 
 
 type ChatEvent = (
     ThreadConfirmed
     | TextDeltaEvent
     | ReasoningStartEvent
+    | ReasoningDeltaEvent
     | ReasoningEndEvent
     | ToolInputStartEvent
     | ToolInputAvailableEvent
