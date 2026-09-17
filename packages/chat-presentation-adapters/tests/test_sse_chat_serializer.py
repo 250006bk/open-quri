@@ -16,6 +16,7 @@ from quri_chat_core.application.chat_stream_event import (
     ReasoningEndEvent,
     ReasoningStartEvent,
     StreamCompleted,
+    StreamStopReason,
     TextDeltaEvent,
     ThreadConfirmed,
 )
@@ -71,6 +72,7 @@ def _completed(
     sequence_id: SequenceId | None = None,
     parent_sequence_id: SequenceId | None = None,
     sibling_sequence_ids: tuple[SequenceId, ...] | None = None,
+    stop_reason: StreamStopReason = StreamStopReason.completed,
 ) -> StreamCompleted:
     return StreamCompleted(
         message_id=MessageId(value=uuid4()),
@@ -78,6 +80,7 @@ def _completed(
         citations=citations,
         parent_sequence_id=parent_sequence_id,
         sibling_sequence_ids=sibling_sequence_ids,
+        stop_reason=stop_reason,
     )
 
 
@@ -449,3 +452,65 @@ class TestDataSequence:
         events = _parse(chunks)
         assert all(e["type"] != "data-sequence" for e in events)
         assert next(e for e in events if e["type"] == "finish")["reason"] == "error"
+
+
+class TestWeeklyUsageLimitStop:
+    """週次利用上限のターン内停止(StreamCompleted.stop_reason)のSSE表現(quri#1639)"""
+
+    async def test_生成済み内容は保持しつつerrorイベントとfinish_reason_errorで閉じる(
+        self,
+    ) -> None:
+        """実行中の呼び出しを打ち切ったのではなく次の呼び出しを開始しなかった結果のため、
+        通常完了と同じ経路(StreamCompleted)を辿りつつ、finishの直前にerrorを挟む。"""
+        thread_id = ThreadId(value=uuid4())
+        chunks = await _collect(
+            _aiter(
+                [
+                    ThreadConfirmed(thread_id=thread_id),
+                    TextDeltaEvent(content="途中まで生成した回答"),
+                    _completed(stop_reason=StreamStopReason.weekly_usage_limit_exceeded),
+                ]
+            )
+        )
+
+        events = _parse(chunks)
+        assert [e["type"] for e in events] == [
+            "start",
+            "data-thread",
+            "start-step",
+            "text-start",
+            "text-delta",
+            "text-end",
+            "finish-step",
+            "error",
+            "finish",
+        ]
+        error = next(e for e in events if e["type"] == "error")
+        assert error["errorCode"] == "weekly_usage_limit_exceeded"
+        finish = next(e for e in events if e["type"] == "finish")
+        assert finish["reason"] == "error"
+        assert chunks[-1] == "data: [DONE]\n\n"
+
+    async def test_data_sequenceが確定していれば配信する(self) -> None:
+        """バージョン管理下の完了なら、途中停止でもsequenceIdをそのまま配信する。"""
+        sequence_id = SequenceId(value=uuid4())
+        chunks = await _collect(
+            _aiter(
+                [
+                    ThreadConfirmed(thread_id=ThreadId(value=uuid4())),
+                    _completed(
+                        sequence_id=sequence_id,
+                        sibling_sequence_ids=(sequence_id,),
+                        stop_reason=StreamStopReason.weekly_usage_limit_exceeded,
+                    ),
+                ]
+            )
+        )
+
+        events = _parse(chunks)
+        data_sequence = next(e for e in events if e["type"] == "data-sequence")
+        assert data_sequence["data"]["sequenceId"] == str(sequence_id.value)
+        # data-sequence は finish-step より前、error/finish より前に配信される
+        types = [e["type"] for e in events]
+        assert types.index("data-sequence") < types.index("finish-step")
+        assert types.index("finish-step") < types.index("error")

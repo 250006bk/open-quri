@@ -180,6 +180,8 @@
   "chat_stream_unexpected_error": "An unexpected error occurred. Please try again later.",
   "chat_stream_generation_error": "Could not generate an AI response. Please try again later.",
   "chat_stream_usage_limit_exceeded": "This conversation has grown too long to continue. Please start a new chat.",
+  "chat_stream_weekly_usage_limit_exceeded": "You've reached this week's usage limit, so the rest of the response couldn't be generated. Resets at: {resetTime}",
+  "chat_send_weekly_usage_limit_exceeded": "You've reached this week's usage limit, so this message can't be sent. Resets at: {resetTime}",
   "chat_scroll_to_bottom": "Scroll to bottom",
 
   "prompt_input_search_placeholder": "Search sources…",

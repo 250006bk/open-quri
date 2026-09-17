@@ -23,6 +23,7 @@ from quri_chat_core.application.chat_stream_event import (
     ReasoningEndEvent,
     ReasoningStartEvent,
     StreamCompleted,
+    StreamStopReason,
     TextDeltaEvent,
     ThreadConfirmed,
     ToolInputAvailableEvent,
@@ -167,6 +168,7 @@ async def serialize_chat_stream(
                     citations=citations,
                     parent_sequence_id=parent_sequence_id,
                     sibling_sequence_ids=sibling_sequence_ids,
+                    stop_reason=stop_reason,
                 ):
                     if not text_started:
                         yield _sse_event(ChatStreamTextStart(type="text-start", id=text_part_id))
@@ -214,7 +216,23 @@ async def serialize_chat_stream(
                             )
                         )
                     yield _sse_event(ChatStreamFinishStep(type="finish-step"))
-                    yield _sse_event(ChatStreamFinish(type="finish", reason=FinishReason.stop))
+                    if stop_reason is StreamStopReason.weekly_usage_limit_exceeded:
+                        # 週次利用上限のターン内停止（quri#1639）。既に生成・永続化済みの
+                        # 内容（citations/data-sequence）はそのまま配信したうえで、
+                        # 続きを生成しなかったことをエラーとして知らせる。実行中の呼び出しを
+                        # 打ち切ったのではなく、次の呼び出しを開始しなかった結果であり、
+                        # 契約上は通常完了(StreamCompleted)と同じ経路を辿る点が
+                        # ModelHTTPError 等の例外系エラーと異なる。
+                        yield _sse_event(
+                            ChatStreamError(
+                                type="error",
+                                errorCode=StreamErrorCode.weekly_usage_limit_exceeded,
+                                errorText="Weekly usage limit reached before the next model call.",
+                            )
+                        )
+                        yield _sse_event(ChatStreamFinish(type="finish", reason=FinishReason.error))
+                    else:
+                        yield _sse_event(ChatStreamFinish(type="finish", reason=FinishReason.stop))
                     yield "data: [DONE]\n\n"
     except ModelHTTPError as e:
         logger.exception("LLM API エラー: status_code=%s, body=%s", e.status_code, e.body)

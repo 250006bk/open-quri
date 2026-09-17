@@ -180,6 +180,8 @@
   "chat_stream_unexpected_error": "予期しないエラーが発生しました。しばらくしてからもう一度お試しください。",
   "chat_stream_generation_error": "AIの応答を生成できませんでした。しばらくしてからもう一度お試しください。",
   "chat_stream_usage_limit_exceeded": "この会話は長くなりすぎたため、続けることができません。新しいチャットを開始してください。",
+  "chat_stream_weekly_usage_limit_exceeded": "今週の利用上限に達したため、回答の続きを生成できませんでした。次のリセット時刻: {resetTime}",
+  "chat_send_weekly_usage_limit_exceeded": "今週の利用上限に達したため、このメッセージを送信できません。次のリセット時刻: {resetTime}",
   "chat_scroll_to_bottom": "一番下までスクロール",
 
   "prompt_input_search_placeholder": "情報源を検索…",

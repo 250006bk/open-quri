@@ -9,6 +9,7 @@ quri_chat_presentation_adapters.sse_chat_serializer が担う（core を契約�
 """
 
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Any
 
 from quri_chat_core.domain.value_objects.message_id import MessageId
@@ -22,12 +23,26 @@ __all__ = [
     "ReasoningEndEvent",
     "ReasoningStartEvent",
     "StreamCompleted",
+    "StreamStopReason",
     "TextDeltaEvent",
     "ThreadConfirmed",
     "ToolInputAvailableEvent",
     "ToolInputStartEvent",
     "ToolOutputAvailableEvent",
 ]
+
+
+class StreamStopReason(StrEnum):
+    """StreamCompleted の終了理由
+
+    ``completed`` は通常完了（最終応答が完成した場合を含む）。それ以外は、既に
+    生成済みの内容を保持したまま呼び出し元の都合でターンを終えたことを表す。
+    SSE 契約 `StreamErrorCode` へは presentation adapter がマッピングする
+    （core は契約に依存しないため、ここでは文字列値を一致させるだけに留める）。
+    """
+
+    completed = "completed"
+    weekly_usage_limit_exceeded = "weekly_usage_limit_exceeded"
 
 
 @dataclass(frozen=True)
@@ -104,6 +119,7 @@ class StreamCompleted:
     citations: tuple[SourceDocument, ...]
     parent_sequence_id: SequenceId | None = None
     sibling_sequence_ids: tuple[SequenceId, ...] | None = None
+    stop_reason: StreamStopReason = StreamStopReason.completed
 
 
 type ChatEvent = (
