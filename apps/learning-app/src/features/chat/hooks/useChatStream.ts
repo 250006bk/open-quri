@@ -217,7 +217,9 @@ export function useChatStream(trackingThreadId?: string) {
                   const message =
                     event.errorCode === 'generation_failed'
                       ? t('chat_stream_generation_error')
-                      : t('chat_stream_unexpected_error')
+                      : event.errorCode === 'usage_limit_exceeded'
+                        ? t('chat_stream_usage_limit_exceeded')
+                        : t('chat_stream_unexpected_error')
                   console.error(`[SSE error] code=${event.errorCode} text=${event.errorText}`)
                   store.setThreadError(key, message)
                   hadError = true

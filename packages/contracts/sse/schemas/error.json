@@ -11,7 +11,7 @@
     "errorCode": {
       "title": "StreamErrorCode",
       "type": "string",
-      "enum": ["generation_failed", "internal_error"],
+      "enum": ["generation_failed", "internal_error", "usage_limit_exceeded"],
       "description": "フロントエンドがユーザー向けメッセージを決定するための機械可読エラーコード"
     },
     "errorText": {
