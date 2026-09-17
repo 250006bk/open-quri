@@ -14,12 +14,17 @@ import type { components } from '@quri/contracts/types'
 import { useClient } from '@/lib/api-context'
 import type { ScopeRef, ContextReference } from '@/features/context'
 import { t } from '@/i18n/messages'
+import { useLocaleStore } from '@/stores/localeStore'
 import { generateId, useChatStore, type ChatMessage } from '../stores/chatStore'
 import {
   collectKnownReferenceLabels,
   restoreReferenceLabels,
   serverMessageToStore,
 } from '../lib/server-mappers'
+import {
+  formatWeeklyUsageLimitResetTime,
+  nextWeeklyUsageLimitResetAt,
+} from '../utils/weeklyUsageLimitReset'
 
 export function useChatStream(trackingThreadId?: string) {
   const client = useClient()
@@ -98,7 +103,7 @@ export function useChatStream(trackingThreadId?: string) {
       // ストリーム内でエラーが起きたら、編集送信の楽観置換を戻すために記録する。
       let hadError = false
       try {
-        const { response } = await client.POST('/v1/chat', {
+        const { response, error } = await client.POST('/v1/chat', {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           body: body as any,
           parseAs: 'stream',
@@ -106,6 +111,18 @@ export function useChatStream(trackingThreadId?: string) {
         })
 
         if (!response.ok) {
+          // weekly_usage_limit_exceeded（quri#1639）のみ理由・リセット時刻を含む文言に
+          // する。それ以外の error_code は既存どおり汎用メッセージのまま（対象を広げない）。
+          // openapi-fetch は非 ok 応答のボディを内部で読み切って `error` に積むため
+          // （parseAs 指定に関わらず）、response.body を読み直さずここから使う。
+          const errorBody = error as components['schemas']['ErrorResponse'] | undefined
+          if (errorBody?.error_code === 'weekly_usage_limit_exceeded') {
+            const resetTime = formatWeeklyUsageLimitResetTime(
+              nextWeeklyUsageLimitResetAt(new Date()),
+              useLocaleStore.getState().locale
+            )
+            throw new Error(t('chat_send_weekly_usage_limit_exceeded', { resetTime }))
+          }
           throw new Error(`Chat API error: ${response.status}`)
         }
 
@@ -219,7 +236,14 @@ export function useChatStream(trackingThreadId?: string) {
                       ? t('chat_stream_generation_error')
                       : event.errorCode === 'usage_limit_exceeded'
                         ? t('chat_stream_usage_limit_exceeded')
-                        : t('chat_stream_unexpected_error')
+                        : event.errorCode === 'weekly_usage_limit_exceeded'
+                          ? t('chat_stream_weekly_usage_limit_exceeded', {
+                              resetTime: formatWeeklyUsageLimitResetTime(
+                                nextWeeklyUsageLimitResetAt(new Date()),
+                                useLocaleStore.getState().locale
+                              ),
+                            })
+                          : t('chat_stream_unexpected_error')
                   console.error(`[SSE error] code=${event.errorCode} text=${event.errorText}`)
                   store.setThreadError(key, message)
                   hadError = true

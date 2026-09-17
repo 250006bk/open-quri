@@ -636,6 +636,83 @@ describe('useChatStream', () => {
     expect(entry.messages[1].content).toBe('途中まで生成された')
   })
 
+  it('SSE error イベント(weekly_usage_limit_exceeded)で理由とリセット時刻を表示し生成済みテキストを保持する(quri#1639)', async () => {
+    const requestId = 'req-weekly-limit'
+    vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      createSSEResponse([
+        sseEvent({ type: 'start', messageId: 'm-1' }),
+        sseEvent({
+          type: 'data-thread',
+          data: { threadId: 'srv-weekly-limit', requestToken: requestId },
+        }),
+        sseEvent({ type: 'start-step' }),
+        sseEvent({ type: 'text-start', id: 'tp-1' }),
+        sseEvent({ type: 'text-delta', id: 'tp-1', delta: '途中まで生成した回答' }),
+        sseEvent({ type: 'text-end', id: 'tp-1' }),
+        sseEvent({ type: 'finish-step' }),
+        sseEvent({
+          type: 'error',
+          errorCode: 'weekly_usage_limit_exceeded',
+          errorText: 'Weekly usage limit reached before the next model call.',
+        }),
+        sseEvent({ type: 'finish', reason: 'error' }),
+        'data: [DONE]\n\n',
+      ])
+    )
+
+    const { result } = renderHook(() => useChatStream(), { wrapper: TestWrapper })
+
+    act(() => {
+      result.current.sendMessage('テスト')
+    })
+
+    await waitForStreamComplete('srv-weekly-limit')
+
+    const entry = useChatStore.getState().threads.get('srv-weekly-limit')!
+    expect(entry.error).toContain('今週の利用上限に達したため、回答の続きを生成できませんでした')
+    // 金額・残り通数は含めない
+    expect(entry.error).not.toMatch(/[$¥]|USD|円/)
+
+    // 途中まで生成された内容は保持される（打ち切りではなく次の呼び出しを開始しなかった結果）
+    expect(entry.messages).toHaveLength(2)
+    expect(entry.messages[1].role).toBe('assistant')
+    expect(entry.messages[1].content).toBe('途中まで生成した回答')
+  })
+
+  it('送信前の429(weekly_usage_limit_exceeded)で理由とリセット時刻を表示し入力文を失わない(quri#1639)', async () => {
+    const requestId = 'req-weekly-limit-presend'
+    vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          detail: 'Weekly usage limit reached. Please wait until the weekly reset.',
+          error_code: 'weekly_usage_limit_exceeded',
+        }),
+        { status: 429, headers: { 'Content-Type': 'application/json' } }
+      )
+    )
+
+    const { result } = renderHook(() => useChatStream(requestId), { wrapper: TestWrapper })
+
+    act(() => {
+      result.current.sendMessage('テスト送信文')
+    })
+
+    await waitFor(() => {
+      const entry = useChatStore.getState().threads.get(requestId)
+      expect(entry?.error).toContain('今週の利用上限に達したため、このメッセージを送信できません')
+    })
+    const entry = useChatStore.getState().threads.get(requestId)!
+    expect(entry.error).not.toMatch(/[$¥]|USD|円/)
+    // 送信文はどこにも失われない（楽観的に追加したuser messageはエラーでもロールバックしない、
+    // 既存の全送信エラー共通の挙動）。
+    expect(entry.messages).toHaveLength(1)
+    expect(entry.messages[0].content).toBe('テスト送信文')
+  })
+
   it('APIエラー時にerrorがストアに設定される', async () => {
     const requestId = 'req-500'
     vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
