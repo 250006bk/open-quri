@@ -16,7 +16,7 @@ export function UpdateShowcaseBanner({ title, onOpen, onDismiss }: UpdateShowcas
         type="button"
         onClick={onOpen}
         aria-label={`${t('changelog_showcase_banner_open')}: ${title}`}
-        className="flex w-full items-center gap-2.5 rounded-xl border border-border bg-background py-2.5 pl-3 pr-2.5 text-left shadow-md transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="flex w-full items-center gap-2.5 rounded-xl border border-border bg-background py-2.5 pl-3 pr-2.5 text-left shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {/* 地の色の線を外すと、翼が胴体と繋がって塊になる */}
         <Rocket
@@ -39,7 +39,7 @@ export function UpdateShowcaseBanner({ title, onOpen, onDismiss }: UpdateShowcas
           </span>
           {/* line-clamp を外すと、見出しが長い回だけバナーが上へ伸びる */}
           {/* block を足すと line-clamp の display 指定が上書きされて効かなくなる */}
-          <span className="line-clamp-2 text-[10px] leading-normal text-muted-foreground">
+          <span className="line-clamp-2 text-xs leading-normal text-secondary-foreground">
             {title}
           </span>
         </span>
