@@ -139,7 +139,7 @@ export function LectureScreen({
       <div className="shrink-0 basis-[8vh] lg:basis-[20vh]" />
 
       {/* コンテンツ */}
-      <div className="relative z-10 mx-auto w-full max-w-2xl space-y-8">
+      <div className="relative z-10 mx-auto w-full max-w-2xl space-y-8 sm:max-w-3xl">
         {/* タイトル */}
         <div className="space-y-1 text-center">
           <p className="text-xs font-medium text-muted-foreground">{t('lecture_label')}</p>
