@@ -21,6 +21,22 @@ function sseEvent(event: ChatStreamEvent): string {
   return `data: ${JSON.stringify(event)}\n\n`
 }
 
+function dataSequenceEvent(
+  sequenceId = 'seq-new',
+  parentSequenceId: string | null = null
+): ChatStreamEvent {
+  return {
+    type: 'data-sequence',
+    data: {
+      sequenceId,
+      parentSequenceId,
+      siblingIndex: 0,
+      siblingCount: 1,
+      siblingIds: [sequenceId],
+    },
+  }
+}
+
 function createOpenSSEResponse(events: string[], status = 200) {
   const encoder = new TextEncoder()
   let controller: ReadableStreamDefaultController<Uint8Array> | undefined
@@ -89,6 +105,7 @@ function mockSSEFetch(
       sseEvent({ type: 'text-start', id: 'tp-1' }),
       sseEvent({ type: 'text-delta', id: 'tp-1', delta }),
       sseEvent({ type: 'text-end', id: 'tp-1' }),
+      sseEvent(dataSequenceEvent()),
       sseEvent({ type: 'finish', reason: 'stop' }),
       'data: [DONE]\n\n',
     ])
@@ -176,6 +193,7 @@ describe('useChatStream', () => {
         sseEvent({ type: 'text-delta', id: 'tp-1', delta: 'こんにちは' }),
         sseEvent({ type: 'text-delta', id: 'tp-1', delta: '、質問です' }),
         sseEvent({ type: 'text-end', id: 'tp-1' }),
+        sseEvent(dataSequenceEvent()),
         sseEvent({ type: 'finish', reason: 'stop' }),
         'data: [DONE]\n\n',
       ])
@@ -341,12 +359,14 @@ describe('useChatStream', () => {
         chatPostCount += 1
         chatBodies.push(request.clone().json() as Promise<Record<string, unknown>>)
         return createSSEResponse([
+          sseEvent({ type: 'start', messageId: `assistant-${chatPostCount}` }),
           sseEvent({
             type: 'data-thread',
             data: { threadId: 'server-thread-1', requestToken: `id-${chatPostCount}` },
           }),
           sseEvent({ type: 'text-start', id: `tp-${chatPostCount}` }),
           sseEvent({ type: 'text-end', id: `tp-${chatPostCount}` }),
+          sseEvent(dataSequenceEvent(`seq-${chatPostCount}`)),
           sseEvent({ type: 'finish', reason: 'stop' }),
           'data: [DONE]\n\n',
         ])
@@ -555,6 +575,37 @@ describe('useChatStream', () => {
     expect(entry.error).toContain('予期しないエラーが発生しました')
   })
 
+  it('保存後のserializer失敗では再読み込みまで操作を禁止する', async () => {
+    const requestId = 'req-save-unconfirmed'
+    vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      createSSEResponse([
+        sseEvent({ type: 'start', messageId: 'm-1' }),
+        sseEvent({
+          type: 'data-thread',
+          data: { threadId: 'srv-save-unconfirmed', requestToken: requestId },
+        }),
+        sseEvent({
+          type: 'error',
+          errorCode: 'save_result_unconfirmed',
+          errorText: 'Persistence completed but serialization failed.',
+        }),
+        sseEvent({ type: 'finish', reason: 'error' }),
+        'data: [DONE]\n\n',
+      ])
+    )
+
+    const { result } = renderHook(() => useChatStream(), { wrapper: TestWrapper })
+    act(() => {
+      result.current.sendMessage('テスト')
+    })
+    await waitForStreamComplete('srv-save-unconfirmed')
+
+    const entry = useChatStore.getState().threads.get('srv-save-unconfirmed')!
+    expect(entry.error).toContain('保存結果を確認できませんでした')
+    expect(entry.versionStateIsStale).toBe(true)
+  })
+
   it('SSE error イベント(usage_limit_exceeded)で新しいチャットの開始を促すメッセージが設定される', async () => {
     const requestId = 'req-usage-limit'
     vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
@@ -651,6 +702,7 @@ describe('useChatStream', () => {
         sseEvent({ type: 'text-start', id: 'tp-1' }),
         sseEvent({ type: 'text-delta', id: 'tp-1', delta: '途中まで生成した回答' }),
         sseEvent({ type: 'text-end', id: 'tp-1' }),
+        sseEvent(dataSequenceEvent('seq-weekly')),
         sseEvent({ type: 'finish-step' }),
         sseEvent({
           type: 'error',
@@ -713,13 +765,11 @@ describe('useChatStream', () => {
     expect(entry.messages[0].content).toBe('テスト送信文')
   })
 
-  it('APIエラー時にerrorがストアに設定される', async () => {
-    const requestId = 'req-500'
+  it('API 4xxエラー時にerrorがストアに設定される', async () => {
+    const requestId = 'req-400'
     vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
 
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response('Internal Server Error', { status: 500 })
-    )
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('Bad Request', { status: 400 }))
 
     const { result } = renderHook(() => useChatStream(requestId), { wrapper: TestWrapper })
 
@@ -729,7 +779,7 @@ describe('useChatStream', () => {
 
     await waitFor(() => {
       const entry = useChatStore.getState().threads.get(requestId)
-      expect(entry?.error).toBe('Chat API error: 500')
+      expect(entry?.error).toBe('Chat API error: 400')
     })
   })
 
@@ -902,6 +952,7 @@ describe('useChatStream', () => {
         sseEvent({ type: 'text-start', id: 'tp-1' }),
         sseEvent({ type: 'text-delta', id: 'tp-1', delta: 'new answer' }),
         sseEvent({ type: 'text-end', id: 'tp-1' }),
+        sseEvent(dataSequenceEvent('seq-edited', 'seq-old')),
         sseEvent({ type: 'finish', reason: 'stop' }),
         'data: [DONE]\n\n',
       ])
@@ -998,10 +1049,9 @@ describe('useChatStream', () => {
     expect(entry.editingMessageId).toBe('u-follow')
   })
 
-  it('編集送信が HTTP エラーで失敗したら置換前の枝へロールバックする', async () => {
-    vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue('req-edit-500')
-
-    useChatStore.getState().setMessages('thread-edit-500', [
+  it('編集送信を保存前に中断したら置換前の枝へロールバックする', async () => {
+    vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue('req-edit-abort')
+    useChatStore.getState().setMessages('thread-edit-abort', [
       {
         id: 'u-old',
         role: 'user',
@@ -1028,32 +1078,277 @@ describe('useChatStream', () => {
       },
     ])
 
+    const encoder = new TextEncoder()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const signal = (input as Request).signal
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(encoder.encode(sseEvent({ type: 'start', messageId: 'a-new' })))
+          signal.addEventListener('abort', () =>
+            controller.error(new DOMException('aborted', 'AbortError'))
+          )
+        },
+      })
+      return new Response(stream, {
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream' },
+      })
+    })
+
+    const { result } = renderHook(() => useChatStream('thread-edit-abort'), {
+      wrapper: TestWrapper,
+    })
+    act(() => {
+      result.current.sendMessage('edited question', {
+        threadId: 'thread-edit-abort',
+        parent: { type: 'sequence', sequence_id: 'seq-old' },
+        editMessageId: 'u-follow',
+      })
+    })
+    await waitFor(() => {
+      expect(useChatStore.getState().threads.get('thread-edit-abort')?.status).toBe('streaming')
+    })
+
+    act(() => {
+      result.current.stop()
+    })
+    await waitForStreamComplete('thread-edit-abort')
+
+    const entry = useChatStore.getState().threads.get('thread-edit-abort')!
+    expect(entry.messages.map((message) => message.content)).toEqual([
+      'old question',
+      'old answer',
+      'follow up',
+    ])
+    expect(entry.editingMessageId).toBe('u-follow')
+    expect(entry.versionStateIsStale).toBe(true)
+    expect(entry.error).toContain('保存結果を確認できませんでした')
+  })
+
+  it('保存完了後に回線断した編集は置換前の枝へロールバックしない', async () => {
+    vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue('req-edit-saved')
+    useChatStore.getState().setMessages('thread-edit-saved', [
+      {
+        id: 'u-old',
+        role: 'user',
+        content: 'old question',
+        timestamp: 1000,
+        sequenceId: 'seq-old',
+        parentSequenceId: null,
+      },
+      {
+        id: 'a-old',
+        role: 'assistant',
+        content: 'old answer',
+        timestamp: 2000,
+        sequenceId: 'seq-old',
+        parentSequenceId: null,
+      },
+      {
+        id: 'u-follow',
+        role: 'user',
+        content: 'follow up',
+        timestamp: 3000,
+        sequenceId: 'seq-follow',
+        parentSequenceId: 'seq-old',
+      },
+    ])
+
+    const encoder = new TextEncoder()
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const event of [
+          sseEvent({ type: 'start', messageId: 'a-new' }),
+          sseEvent({ type: 'text-start', id: 'tp-1' }),
+          sseEvent({ type: 'text-delta', id: 'tp-1', delta: 'new answer' }),
+          sseEvent(dataSequenceEvent('seq-edited', 'seq-old')),
+        ]) {
+          controller.enqueue(encoder.encode(event))
+        }
+      },
+      pull(controller) {
+        controller.error(new TypeError('network error after save'))
+      },
+    })
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response('Internal Server Error', { status: 500 })
+      new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } })
     )
 
-    const { result } = renderHook(() => useChatStream('thread-edit-500'), { wrapper: TestWrapper })
+    const { result } = renderHook(() => useChatStream('thread-edit-saved'), {
+      wrapper: TestWrapper,
+    })
+    act(() => {
+      result.current.sendMessage('edited question', {
+        threadId: 'thread-edit-saved',
+        parent: { type: 'sequence', sequence_id: 'seq-old' },
+        editMessageId: 'u-follow',
+      })
+    })
+    await waitForStreamComplete('thread-edit-saved')
+
+    const entry = useChatStore.getState().threads.get('thread-edit-saved')!
+    expect(entry.messages.map((message) => message.content)).toEqual([
+      'old question',
+      'old answer',
+      'edited question',
+      'new answer',
+    ])
+    expect(entry.messages.at(-1)?.sequenceId).toBe('seq-edited')
+    expect(entry.versionStateIsStale).toBe(false)
+  })
+
+  it('保存済みの週次上限終了では編集後の枝をロールバックしない', async () => {
+    vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue('req-edit-weekly')
+    useChatStore.getState().setMessages('thread-edit-weekly', [
+      {
+        id: 'u-old',
+        role: 'user',
+        content: 'old question',
+        timestamp: 1000,
+        sequenceId: 'seq-old',
+        parentSequenceId: null,
+      },
+      {
+        id: 'a-old',
+        role: 'assistant',
+        content: 'old answer',
+        timestamp: 2000,
+        sequenceId: 'seq-old',
+        parentSequenceId: null,
+      },
+    ])
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      createSSEResponse([
+        sseEvent({ type: 'start', messageId: 'a-new' }),
+        sseEvent({
+          type: 'data-thread',
+          data: { threadId: 'thread-edit-weekly', requestToken: 'req-edit-weekly' },
+        }),
+        sseEvent({ type: 'text-start', id: 'tp-1' }),
+        sseEvent({ type: 'text-delta', id: 'tp-1', delta: 'saved partial answer' }),
+        sseEvent({ type: 'text-end', id: 'tp-1' }),
+        sseEvent(dataSequenceEvent('seq-new')),
+        sseEvent({
+          type: 'error',
+          errorCode: 'weekly_usage_limit_exceeded',
+          errorText: 'Weekly usage limit reached before the next model call.',
+        }),
+        sseEvent({ type: 'finish', reason: 'error' }),
+        'data: [DONE]\n\n',
+      ])
+    )
+
+    const { result } = renderHook(() => useChatStream('thread-edit-weekly'), {
+      wrapper: TestWrapper,
+    })
+    act(() => {
+      result.current.sendMessage('edited question', {
+        threadId: 'thread-edit-weekly',
+        parent: { type: 'root' },
+        editMessageId: 'u-old',
+      })
+    })
+    await waitForStreamComplete('thread-edit-weekly')
+
+    const entry = useChatStore.getState().threads.get('thread-edit-weekly')!
+    expect(entry.messages.map((message) => message.content)).toEqual([
+      'edited question',
+      'saved partial answer',
+    ])
+    expect(entry.messages.map((message) => message.sequenceId)).toEqual(['seq-new', 'seq-new'])
+    expect(entry.editingMessageId).toBeNull()
+  })
+
+  it('編集送信が HTTP 4xx で失敗したら置換前の枝へロールバックする', async () => {
+    vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue('req-edit-400')
+
+    useChatStore.getState().setMessages('thread-edit-400', [
+      {
+        id: 'u-old',
+        role: 'user',
+        content: 'old question',
+        timestamp: 1000,
+        sequenceId: 'seq-old',
+        parentSequenceId: null,
+      },
+      {
+        id: 'a-old',
+        role: 'assistant',
+        content: 'old answer',
+        timestamp: 2000,
+        sequenceId: 'seq-old',
+        parentSequenceId: null,
+      },
+      {
+        id: 'u-follow',
+        role: 'user',
+        content: 'follow up',
+        timestamp: 3000,
+        sequenceId: 'seq-follow',
+        parentSequenceId: 'seq-old',
+      },
+    ])
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('Bad Request', { status: 400 }))
+
+    const { result } = renderHook(() => useChatStream('thread-edit-400'), { wrapper: TestWrapper })
 
     act(() => {
       result.current.sendMessage('edited question', {
-        threadId: 'thread-edit-500',
+        threadId: 'thread-edit-400',
         parent: { type: 'sequence', sequence_id: 'seq-old' },
         editMessageId: 'u-follow',
       })
     })
 
-    await waitForStreamComplete('thread-edit-500')
+    await waitForStreamComplete('thread-edit-400')
 
-    const entry = useChatStore.getState().threads.get('thread-edit-500')!
+    const entry = useChatStore.getState().threads.get('thread-edit-400')!
     // HTTP エラーでも置換前の枝へ戻る
     expect(entry.messages.map((m) => m.content)).toEqual([
       'old question',
       'old answer',
       'follow up',
     ])
-    expect(entry.error).toBe('Chat API error: 500')
+    expect(entry.error).toBe('Chat API error: 400')
     // HTTP エラーでも編集モードを復帰させる（SSE error と同じ扱い）
     expect(entry.editingMessageId).toBe('u-follow')
+  })
+
+  it('編集送信の HTTP 5xx は保存結果不明として操作を禁止する', async () => {
+    vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue('req-edit-504')
+    useChatStore.getState().setMessages('thread-edit-504', [
+      {
+        id: 'u-old',
+        role: 'user',
+        content: 'old question',
+        timestamp: 1000,
+        sequenceId: 'seq-old',
+        parentSequenceId: null,
+      },
+    ])
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('Gateway Timeout', { status: 504 })
+    )
+
+    const { result } = renderHook(() => useChatStream('thread-edit-504'), {
+      wrapper: TestWrapper,
+    })
+    act(() => {
+      result.current.sendMessage('edited question', {
+        threadId: 'thread-edit-504',
+        parent: { type: 'root' },
+        editMessageId: 'u-old',
+      })
+    })
+    await waitForStreamComplete('thread-edit-504')
+
+    const entry = useChatStore.getState().threads.get('thread-edit-504')!
+    expect(entry.messages.map((message) => message.content)).toEqual(['old question'])
+    expect(entry.editingMessageId).toBe('u-old')
+    expect(entry.error).toContain('保存結果を確認できませんでした')
+    expect(entry.versionStateIsStale).toBe(true)
   })
 
   it('sendMessage sends parent {type: root} and replaces the branch when editing a first-tier message', async () => {
@@ -1211,6 +1506,7 @@ describe('useChatStream', () => {
           sseEvent({ type: 'text-start', id: 'tp-1' }),
           sseEvent({ type: 'text-delta', id: 'tp-1', delta: '回答' }),
           sseEvent({ type: 'text-end', id: 'tp-1' }),
+          sseEvent(dataSequenceEvent('seq-reasoning')),
           sseEvent({ type: 'finish', reason: 'stop' }),
           'data: [DONE]\n\n',
         ])
@@ -1230,7 +1526,7 @@ describe('useChatStream', () => {
       expect(fetchSpy).toHaveBeenCalledTimes(1)
     })
 
-    it('finish が来ずに終わったストリームの下書きは破棄され、次ターンの traceSteps に混入しない', async () => {
+    it('finish が来ずに終わったストリームは下書きを破棄して操作を禁止する', async () => {
       const requestId = 'req-interrupted'
       vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
       useChatStore.getState().setMessages('thread-int', [
@@ -1238,35 +1534,17 @@ describe('useChatStream', () => {
         { id: 'a-1', role: 'assistant', content: 'a1', timestamp: 2 },
       ])
 
-      vi.spyOn(globalThis, 'fetch')
-        .mockResolvedValueOnce(
-          createSSEResponse([
-            sseEvent({ type: 'start', messageId: 'a-2' }),
-            sseEvent({
-              type: 'data-thread',
-              data: { threadId: 'thread-int', requestToken: requestId },
-            }),
-            sseEvent({ type: 'reasoning-start', id: 'r1' }),
-            sseEvent({ type: 'reasoning-delta', id: 'r1', delta: '中断された思考' }),
-          ])
-        )
-        .mockResolvedValueOnce(
-          createSSEResponse([
-            sseEvent({ type: 'start', messageId: 'a-3' }),
-            sseEvent({
-              type: 'data-thread',
-              data: { threadId: 'thread-int', requestToken: requestId },
-            }),
-            sseEvent({ type: 'reasoning-start', id: 'r2' }),
-            sseEvent({ type: 'reasoning-delta', id: 'r2', delta: '新しい思考' }),
-            sseEvent({ type: 'reasoning-end', id: 'r2' }),
-            sseEvent({ type: 'text-start', id: 'tp-1' }),
-            sseEvent({ type: 'text-delta', id: 'tp-1', delta: 'a2' }),
-            sseEvent({ type: 'text-end', id: 'tp-1' }),
-            sseEvent({ type: 'finish', reason: 'stop' }),
-            'data: [DONE]\n\n',
-          ])
-        )
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        createSSEResponse([
+          sseEvent({ type: 'start', messageId: 'a-2' }),
+          sseEvent({
+            type: 'data-thread',
+            data: { threadId: 'thread-int', requestToken: requestId },
+          }),
+          sseEvent({ type: 'reasoning-start', id: 'r1' }),
+          sseEvent({ type: 'reasoning-delta', id: 'r1', delta: '中断された思考' }),
+        ])
+      )
 
       const { result } = renderHook(() => useChatStream('thread-int'), { wrapper: TestWrapper })
       act(() => {
@@ -1278,15 +1556,13 @@ describe('useChatStream', () => {
       expect(interrupted.traceDraft).toEqual([])
       expect(interrupted.toolSteps).toEqual([])
       expect(interrupted.streamingPhase).toBeNull()
+      expect(interrupted.versionStateIsStale).toBe(true)
+      expect(interrupted.error).toContain('保存結果を確認できませんでした')
 
       act(() => {
         result.current.sendMessage('q3', { threadId: 'thread-int' })
       })
-      await waitForStreamComplete('thread-int')
-
-      const entry = useChatStore.getState().threads.get('thread-int')!
-      const last = entry.messages[entry.messages.length - 1]
-      expect(last.traceSteps).toEqual([{ type: 'thought', content: '新しい思考' }])
+      expect(fetchSpy).toHaveBeenCalledTimes(1)
     })
 
     it('受信中に stop() で中断したストリームの下書きも破棄される', async () => {
@@ -1339,7 +1615,8 @@ describe('useChatStream', () => {
       const entry = useChatStore.getState().threads.get('thread-stop')!
       expect(entry.traceDraft).toEqual([])
       expect(entry.streamingPhase).toBeNull()
-      expect(entry.error).toBeNull()
+      expect(entry.versionStateIsStale).toBe(true)
+      expect(entry.error).toContain('保存結果を確認できませんでした')
     })
 
     it('受信中にネットワークエラーで落ちたストリームの下書きも破棄される', async () => {
@@ -1380,7 +1657,8 @@ describe('useChatStream', () => {
       await waitForStreamComplete('thread-neterr')
 
       const entry = useChatStore.getState().threads.get('thread-neterr')!
-      expect(entry.error).toBe('network error')
+      expect(entry.error).toContain('保存結果を確認できませんでした')
+      expect(entry.versionStateIsStale).toBe(true)
       expect(entry.traceDraft).toEqual([])
       expect(entry.streamingPhase).toBeNull()
     })
@@ -1543,30 +1821,35 @@ describe('useChatStream', () => {
       expect(threadDetailGet).toBeUndefined()
     })
 
-    it('data-sequence が来なくてもエラーにせず、編集対象にもしない', async () => {
-      // レガシースレッド（バージョン分岐が未設定）では BE が data-sequence を配信しない
-      const requestId = 'req-legacy'
+    it('正常 finish に data-sequence が欠落していたらプロトコル異常として表示する', async () => {
+      const requestId = 'req-without-sequence'
       vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
       useChatStore
         .getState()
-        .setMessages('thread-legacy', [
+        .setMessages('thread-without-sequence', [
           { id: 'u-1', role: 'user', content: 'question', timestamp: 1000 },
         ])
 
-      vi.spyOn(globalThis, 'fetch').mockResolvedValue(streamWith('thread-legacy', requestId, []))
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        streamWith('thread-without-sequence', requestId, [])
+      )
 
-      const { result } = renderHook(() => useChatStream('thread-legacy'), { wrapper: TestWrapper })
+      const { result } = renderHook(() => useChatStream('thread-without-sequence'), {
+        wrapper: TestWrapper,
+      })
       act(() => {
-        result.current.sendMessage('question 2', { threadId: 'thread-legacy' })
+        result.current.sendMessage('question 2', { threadId: 'thread-without-sequence' })
       })
 
       await waitFor(() => {
-        const entry = useChatStore.getState().threads.get('thread-legacy')!
+        const entry = useChatStore.getState().threads.get('thread-without-sequence')!
         expect(entry.status).toBe('idle')
-        expect(entry.error).toBeNull()
+        expect(entry.error).toBe(
+          'メッセージの保存結果を確認できませんでした。正しい状態を表示するため、ページを再読み込みしてください。'
+        )
         expect(entry.messages.map((m) => m.content)).toEqual(['question', 'question 2', 'answer 2'])
-        // sequenceId が付かないので編集アフォーダンスの条件を満たさない
         expect(entry.messages.every((m) => m.sequenceId == null)).toBe(true)
+        expect(entry.versionStateIsStale).toBe(true)
       })
     })
   })

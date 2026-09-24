@@ -262,17 +262,33 @@ export interface paths {
          *     JSON ペイロード内の `type` フィールドでイベント種類を区別する。
          *     イベントの JSON Schema 定義: packages/contracts/sse/
          *
-         *     SSEイベントタイプ（送信順）:
+         *     SSEイベントタイプ（正常系の送信順。エラー時は一部省略）:
          *     1. `start`: メッセージ開始（messageId）
-         *     2. `data-thread`: スレッド確定（threadId, requestToken）
+         *     2. `data-thread`: ThreadConfirmed 受信時にスレッド確定（threadId, requestToken）
          *     3. `start-step`: ステップ開始
-         *     4. `text-start`: テキストブロック開始（id）
-         *     5. `text-delta`: テキスト差分（id, delta）— 複数回送信
-         *     6. `text-end`: テキストブロック終了（id）
-         *     7. `source-document`: 引用元ドキュメント（sourceType, title, excerpt等）— 0回以上送信
+         *     4. 生成イベント（生成順）:
+         *        - reasoning: `reasoning-start` → `reasoning-delta`（0回以上）→ `reasoning-end`
+         *        - tool: `tool-input-start` → `tool-input-available` → `tool-output-available`
+         *        - text: `text-start` → `text-delta`（0回以上）
+         *        reasoning / tool の組は生成内容に応じて0回以上現れ、互いに前後しうる。
+         *        `text-start` は最初の `text-delta` より前に1回だけ送信する。
+         *     5. `text-end`: テキストブロック終了（id、`text-start` と同じID）
+         *     6. `source-document`: 引用元ドキュメント（sourceType, title, excerpt等）— 0回以上送信
+         *     7. `data-sequence`: 保存された今回の往復の分岐メタデータ。正常な保存完了では必ず1回送信
          *     8. `finish-step`: ステップ完了
-         *     9. `finish`: メッセージ完了（reason）
-         *     10. `[DONE]`: ストリーム終了シグナル（JSONではない）
+         *     9. `error`: エラー終了時のみ送信
+         *     10. `finish`: メッセージ完了（reason）
+         *     11. `[DONE]`: ストリーム終了シグナル（JSONではない）
+         *
+         *     ThreadConfirmed より前の例外では `data-thread` を送らず、
+         *     `start` → `start-step` → `text-start` → `text-end` → `finish-step` → `error` →
+         *     `finish(reason: error)` → `[DONE]` で閉じる。
+         *     生成失敗・リクエスト単位の利用上限・保存前の予期しない例外では今回の往復を保存せず、
+         *     `data-sequence` を送らずに `error` と `finish(reason: error)` で閉じる。
+         *     DB 保存後に完了メタデータを確定できない場合は、保存済みでも `data-sequence` を送らず、
+         *     `error(errorCode: save_result_unconfirmed)` と `finish(reason: error)` で閉じる。
+         *     週次利用上限によるターン内停止は生成済み内容を保存するため、`data-sequence` の後に
+         *     `error` と `finish(reason: error)` を送る。
          *
          *     scope 指定時のみ course[member]、thread_id 指定時のみ thread[owner] を適用。
          */
@@ -924,8 +940,7 @@ export interface components {
             thread_id?: string | null;
             /**
              * @description 新しく作る sequence をどの親の下にぶら下げるかの位置指定。
-             *     省略時はアクティブパス末端を親とする通常の新規送信
-             *     （バージョン分岐未設定のレガシースレッドではフラット追記）。
+             *     省略時はアクティブパス末端を親とする通常の新規送信。
              *     メッセージ編集は「編集対象 sequence の親」を指定することで、編集対象と
              *     同じ親を持つ兄弟バージョンとして表現する（元のやりとりは削除されず、
              *     バージョン分岐として保持される）。
@@ -933,9 +948,7 @@ export interface components {
              *       作成する（第二階層以降の編集）。新規スレッド作成時（thread_id が null）に
              *       指定した場合は 400 Bad Request。指定 sequence が存在しない、もしくは
              *       thread_id のスレッドに属さない場合は 404 Not Found。
-             *     - `{type: root}`: 第一階層に新しい sequence を作成する（詳細は RootParent を
-             *       参照）。レガシースレッド（既存 sequence があり current_leaf が null）に
-             *       指定した場合は 404 Not Found。
+             *     - `{type: root}`: 第一階層に新しい sequence を作成する（詳細は RootParent を参照）。
              */
             parent?: components["schemas"]["Parent"];
             /**
@@ -982,12 +995,11 @@ export interface components {
              */
             messages: components["schemas"]["ChatMessage"][];
             /**
-             * Format: uuid
              * @description 現在表示中の枝の末端 sequence の ID（external_id）。アクティブパス（current_leaf → root）の起点。
-             *     バージョン分岐を持たない既存スレッドや未設定の場合は null。
+             *     sequence を持たない空スレッドでは null。
              * @example 770e8400-e29b-41d4-a716-446655440005
              */
-            current_leaf_sequence_id?: string | null;
+            current_leaf_sequence_id: string | null;
             /** @description スレッドの現在のスコープ */
             scope?: components["schemas"]["Scope"];
             /**
@@ -1278,11 +1290,7 @@ export interface components {
          * @enum {string}
          */
         MessageFeedbackType: "good" | "bad";
-        /**
-         * @description チャットメッセージ。
-         *     バージョン分岐が未設定の既存スレッド（レガシースレッド）では
-         *     sequence_id / parent_sequence_id / sibling_index / sibling_count / sibling_ids は null。
-         */
+        /** @description チャットメッセージ。 */
         ChatMessage: {
             /**
              * Format: uuid
@@ -1325,27 +1333,26 @@ export interface components {
              *     バージョン分岐の単位であり、同一 sequence の user / assistant メッセージは同じ値を持つ。
              * @example 770e8400-e29b-41d4-a716-446655440001
              */
-            sequence_id?: string | null;
+            sequence_id: string;
             /**
-             * Format: uuid
              * @description この sequence の親 sequence（直前のやりとり）の ID（external_id）。
              *     第一階層の sequence では null（``RootParent`` 参照）。
              *     同じ parent を持つ sequence 同士が兄弟バージョンの関係になる。
              * @example 770e8400-e29b-41d4-a716-446655440000
              */
-            parent_sequence_id?: string | null;
+            parent_sequence_id: string | null;
             /**
              * @description 同じ parent を持つ兄弟バージョン内での 0 始まりの位置（created_at, id の昇順で安定）。
              *     バージョン切替 UI では `sibling_index + 1 / sibling_count`（例: 2 / 3）と表示する。
              * @example 1
              */
-            sibling_index?: number | null;
+            sibling_index: number;
             /**
              * @description 同じ parent を持つ兄弟バージョンの総数。1 の場合は未編集で、バージョン切替 UI は表示しない。
              *     バージョン切替 UI の「‹ n / m ›」の m に対応する。
              * @example 2
              */
-            sibling_count?: number | null;
+            sibling_count: number;
             /**
              * @description この sequence と同じ parent を持つ兄弟 sequence の ID（external_id）一覧。
              *     sibling_index と同じ並び（created_at, id の昇順）で、要素数は sibling_count に一致する。
@@ -1356,7 +1363,7 @@ export interface components {
              *       "770e8400-e29b-41d4-a716-446655440001"
              *     ]
              */
-            sibling_ids?: string[] | null;
+            sibling_ids: string[];
         };
         /**
          * @description 講師への質問ステータス:
@@ -2145,7 +2152,6 @@ export interface operations {
              *     - 指定された thread_id が存在しない、または所有者でない
              *     - 新規スレッドで所属していない、または不正な形式の course_slug を scope に指定した (course[member] フィルタによる隠蔽)
              *     - parent `{type: sequence}` の sequence_id が存在しない、または thread_id のスレッドに属さない（存在隠蔽のため区別しない）
-             *     - レガシースレッド（既存 sequence があり current_leaf が null）に parent `{type: root}` を指定した場合
              */
             404: {
                 headers: {
@@ -2287,7 +2293,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description スレッドが存在しない、もしくは sequence がそのスレッドのツリーに属さない（バージョン管理外のレガシースレッドを含む・存在隠蔽） */
+            /** @description スレッドが存在しない、もしくは sequence がそのスレッドのツリーに属さない（存在隠蔽） */
             404: {
                 headers: {
                     [name: string]: unknown;

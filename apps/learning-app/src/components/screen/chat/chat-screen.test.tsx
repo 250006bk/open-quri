@@ -339,14 +339,14 @@ describe('ChatScreen message editing', () => {
     expect(onEditStart).toHaveBeenCalledWith('u-root')
   })
 
-  it('hides the edit action for legacy messages that have no sequence', () => {
+  it('sequence ID がない未保存メッセージには編集操作を表示しない', () => {
     render(
       <ChatScreen
-        messages={[{ id: 'u-legacy', role: 'user', content: 'first message' }]}
+        messages={[{ id: 'u-without-sequence', role: 'user', content: 'first message' }]}
         inputValue=""
         onInputChange={() => {}}
         onSubmit={() => {}}
-        onStartEditMessage={vi.fn()}
+        onStartEditMessage={() => {}}
       />
     )
 

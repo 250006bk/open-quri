@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { useEffect } from 'react'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import ChatPage from './ChatPage'
 import { TestApiProvider } from '@/test/api-test-utils'
 import { useChatStore } from '@/features/chat'
@@ -26,6 +27,18 @@ vi.mock('@/features/course', () => ({
 
 // ChatScreen をモック — props を検証可能に
 let lastChatScreenProps: Record<string, unknown> = {}
+let navigateChatPage: ReturnType<typeof useNavigate> | null = null
+
+function NavigationCapture() {
+  const navigate = useNavigate()
+  useEffect(() => {
+    navigateChatPage = navigate
+    return () => {
+      navigateChatPage = null
+    }
+  }, [navigate])
+  return null
+}
 vi.mock('@/components/screen/chat/chat-screen', () => ({
   ChatScreen: (props: Record<string, unknown>) => {
     lastChatScreenProps = props
@@ -60,6 +73,7 @@ function renderChatPage(threadId: string) {
     <QueryClientProvider client={queryClient}>
       <TestApiProvider>
         <MemoryRouter initialEntries={[`/chat/${threadId}`]}>
+          <NavigationCapture />
           <Routes>
             <Route path="/chat/:threadId" element={<ChatPage />} />
           </Routes>
@@ -69,12 +83,50 @@ function renderChatPage(threadId: string) {
   )
 }
 
+function setupThreadVersionSwitches() {
+  const threadIds = ['thread-version-a', 'thread-version-b']
+  for (const threadId of threadIds) {
+    useChatStore.getState().setMessages(threadId, [
+      {
+        id: `${threadId}-u-1`,
+        role: 'user',
+        content: `${threadId} question`,
+        timestamp: 1000,
+        sequenceId: `${threadId}-seq-1`,
+        siblingIndex: 0,
+        siblingCount: 2,
+        siblingSequenceIds: [`${threadId}-seq-1`, `${threadId}-seq-2`],
+      },
+    ])
+  }
+
+  const pendingResponses = new Map<string, (response: Response) => void>()
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const request = input as Request
+    const threadId = threadIds.find((id) => request.url.includes(`/${id}/sequences/`))
+    if (threadId) {
+      return new Promise<Response>((resolve) => {
+        pendingResponses.set(threadId, resolve)
+      })
+    }
+    return new Response(JSON.stringify(null), { status: 200 })
+  })
+
+  return (threadId: string, response: Response) => {
+    const resolve = pendingResponses.get(threadId)
+    if (!resolve) throw new Error(`No pending switch for ${threadId}`)
+    pendingResponses.delete(threadId)
+    resolve(response)
+  }
+}
+
 describe('ChatPage', () => {
   beforeEach(() => {
     useChatStore.setState({
       threads: new Map(),
     })
     lastChatScreenProps = {}
+    navigateChatPage = null
     vi.clearAllMocks()
     mockApiGet.mockImplementation((url: string) => {
       if (url === '/v1/users/me/courses') {
@@ -715,7 +767,15 @@ describe('ChatPage', () => {
         await putReleased
         return new Response(null, { status: 204 })
       }
-      return new Response(JSON.stringify(null), { status: 200 })
+      return new Response(
+        JSON.stringify({
+          id: 'thread-version-burst',
+          title: 'thread',
+          current_leaf_sequence_id: 'seq-2',
+          messages: [],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
     })
 
     renderChatPage('thread-version-burst')
@@ -1017,7 +1077,7 @@ describe('ChatPage', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const request = input as Request
       if (request.url.includes('/sequences/') && request.url.includes('/active')) {
-        return new Response(JSON.stringify({ detail: 'error' }), { status: 500 })
+        return new Response(JSON.stringify({ detail: 'error' }), { status: 400 })
       }
       return new Response(JSON.stringify(null), { status: 200 })
     })
@@ -1043,11 +1103,361 @@ describe('ChatPage', () => {
     // 表示中のメッセージは切替前のまま保持される
     const entry = useChatStore.getState().threads.get('thread-version-fail')!
     expect(entry.messages.map((m) => m.content)).toEqual(['old question'])
+    expect(entry.versionStateIsStale).toBe(false)
+    expect(lastChatScreenProps.isSwitchingVersion).toBe(false)
   })
 
-  it('onEditSubmit shows an error and does not send when the target has no sequenceId', async () => {
-    // sequenceId 未確定（例: ストリーム後の再取得失敗）のメッセージは編集できない。
-    // 送信せずに chat_edit_missing_sequence_error を表示する。
+  it('onVersionSwitch blocks stale-branch actions when the PUT result is unknown', async () => {
+    useChatStore.getState().setMessages('thread-version-put-unknown', [
+      {
+        id: 'u-1',
+        role: 'user',
+        content: 'old question',
+        timestamp: 1000,
+        sequenceId: 'seq-1',
+        siblingIndex: 0,
+        siblingCount: 2,
+        siblingSequenceIds: ['seq-1', 'seq-2'],
+      },
+    ])
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const request = input as Request
+      if (request.url.includes('/sequences/') && request.url.includes('/active')) {
+        throw new TypeError('connection lost after PUT')
+      }
+      return new Response(JSON.stringify(null), { status: 200 })
+    })
+
+    renderChatPage('thread-version-put-unknown')
+    await waitFor(() => {
+      expect(screen.getByText('old question')).toBeInTheDocument()
+    })
+
+    const onVersionSwitch = lastChatScreenProps.onSwitchVersion as (
+      messageId: string,
+      direction: 'prev' | 'next'
+    ) => Promise<void>
+    await act(async () => {
+      await onVersionSwitch('u-1', 'next')
+    })
+
+    await waitFor(() => {
+      const operationError = lastChatScreenProps.operationError as { message: string } | null
+      expect(operationError?.message).toContain('ページを再読み込みしてください')
+      expect(lastChatScreenProps.isSwitchingVersion).toBe(true)
+    })
+    expect(
+      useChatStore.getState().threads.get('thread-version-put-unknown')?.versionStateIsStale
+    ).toBe(true)
+  })
+
+  it('onVersionSwitch treats a PUT 5xx response as an unknown result', async () => {
+    useChatStore.getState().setMessages('thread-version-put-5xx', [
+      {
+        id: 'u-1',
+        role: 'user',
+        content: 'old question',
+        timestamp: 1000,
+        sequenceId: 'seq-1',
+        siblingIndex: 0,
+        siblingCount: 2,
+        siblingSequenceIds: ['seq-1', 'seq-2'],
+      },
+    ])
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const request = input as Request
+      if (request.url.includes('/sequences/') && request.url.includes('/active')) {
+        return new Response(JSON.stringify({ detail: 'gateway timeout' }), { status: 504 })
+      }
+      return new Response(JSON.stringify(null), { status: 200 })
+    })
+
+    renderChatPage('thread-version-put-5xx')
+    await waitFor(() => {
+      expect(screen.getByText('old question')).toBeInTheDocument()
+    })
+
+    const onVersionSwitch = lastChatScreenProps.onSwitchVersion as (
+      messageId: string,
+      direction: 'prev' | 'next'
+    ) => Promise<void>
+    await act(async () => {
+      await onVersionSwitch('u-1', 'next')
+    })
+
+    await waitFor(() => {
+      expect(lastChatScreenProps.isSwitchingVersion).toBe(true)
+    })
+    expect(useChatStore.getState().threads.get('thread-version-put-5xx')?.versionStateIsStale).toBe(
+      true
+    )
+  })
+
+  it('an older thread switch cannot unlock the current thread switch', async () => {
+    const resolveSwitch = setupThreadVersionSwitches()
+
+    renderChatPage('thread-version-a')
+    await waitFor(() => {
+      expect(screen.getByText('thread-version-a question')).toBeInTheDocument()
+    })
+    const switchA = lastChatScreenProps.onSwitchVersion as (
+      messageId: string,
+      direction: 'prev' | 'next'
+    ) => Promise<void>
+    act(() => {
+      void switchA('thread-version-a-u-1', 'next')
+    })
+
+    act(() => {
+      navigateChatPage?.('/chat/thread-version-b')
+    })
+    await waitFor(() => {
+      expect(screen.getByText('thread-version-b question')).toBeInTheDocument()
+    })
+    const switchB = lastChatScreenProps.onSwitchVersion as (
+      messageId: string,
+      direction: 'prev' | 'next'
+    ) => Promise<void>
+    act(() => {
+      void switchB('thread-version-b-u-1', 'next')
+    })
+    await waitFor(() => {
+      expect(useChatStore.getState().threads.get('thread-version-b')?.versionSwitchIsPending).toBe(
+        true
+      )
+    })
+
+    await act(async () => {
+      resolveSwitch(
+        'thread-version-a',
+        new Response(JSON.stringify({ detail: 'error' }), { status: 500 })
+      )
+    })
+
+    expect(useChatStore.getState().threads.get('thread-version-a')?.versionSwitchIsPending).toBe(
+      false
+    )
+    expect(useChatStore.getState().threads.get('thread-version-b')?.versionSwitchIsPending).toBe(
+      true
+    )
+    expect(lastChatScreenProps.isSwitchingVersion).toBe(true)
+    expect(lastChatScreenProps.operationError).toBeNull()
+
+    await act(async () => {
+      resolveSwitch(
+        'thread-version-b',
+        new Response(JSON.stringify({ detail: 'error' }), { status: 500 })
+      )
+    })
+    await waitFor(() => {
+      expect(useChatStore.getState().threads.get('thread-version-b')?.versionSwitchIsPending).toBe(
+        false
+      )
+    })
+  })
+
+  it('releases the current thread lock when its switch finishes after navigating away and back', async () => {
+    const resolveSwitch = setupThreadVersionSwitches()
+
+    renderChatPage('thread-version-a')
+    await waitFor(() => {
+      expect(screen.getByText('thread-version-a question')).toBeInTheDocument()
+    })
+    const switchA = lastChatScreenProps.onSwitchVersion as (
+      messageId: string,
+      direction: 'prev' | 'next'
+    ) => Promise<void>
+    act(() => {
+      void switchA('thread-version-a-u-1', 'next')
+    })
+
+    act(() => {
+      navigateChatPage?.('/chat/thread-version-b')
+    })
+    await waitFor(() => {
+      expect(screen.getByText('thread-version-b question')).toBeInTheDocument()
+    })
+    act(() => {
+      navigateChatPage?.('/chat/thread-version-a')
+    })
+    await waitFor(() => {
+      expect(lastChatScreenProps.isSwitchingVersion).toBe(true)
+    })
+
+    await act(async () => {
+      resolveSwitch(
+        'thread-version-a',
+        new Response(JSON.stringify({ detail: 'not found' }), { status: 404 })
+      )
+    })
+
+    await waitFor(() => {
+      expect(useChatStore.getState().threads.get('thread-version-a')?.versionSwitchIsPending).toBe(
+        false
+      )
+      expect(lastChatScreenProps.isSwitchingVersion).toBe(false)
+      const operationError = lastChatScreenProps.operationError as { message: string } | null
+      expect(operationError?.message).toContain('バージョンの切り替えに失敗しました')
+    })
+
+    const switchAAfterReturn = lastChatScreenProps.onSwitchVersion as (
+      messageId: string,
+      direction: 'prev' | 'next'
+    ) => Promise<void>
+    act(() => {
+      void switchAAfterReturn('thread-version-a-u-1', 'next')
+    })
+    act(() => {
+      navigateChatPage?.('/chat/thread-version-b')
+    })
+    await waitFor(() => {
+      expect(screen.getByText('thread-version-b question')).toBeInTheDocument()
+    })
+    act(() => {
+      navigateChatPage?.('/chat/thread-version-a')
+    })
+    await waitFor(() => {
+      expect(lastChatScreenProps.isSwitchingVersion).toBe(true)
+    })
+
+    await act(async () => {
+      resolveSwitch(
+        'thread-version-a',
+        new Response(JSON.stringify({ detail: 'gateway timeout' }), { status: 504 })
+      )
+    })
+
+    await waitFor(() => {
+      expect(useChatStore.getState().threads.get('thread-version-a')?.versionStateIsStale).toBe(
+        true
+      )
+      const operationError = lastChatScreenProps.operationError as { message: string } | null
+      expect(operationError?.message).toContain('ページを再読み込みしてください')
+    })
+
+    act(() => {
+      const operationError = lastChatScreenProps.operationError as {
+        onDismiss: () => void
+      }
+      operationError.onDismiss()
+    })
+    await waitFor(() => {
+      expect(lastChatScreenProps.operationError).toBeNull()
+      expect(useChatStore.getState().threads.get('thread-version-a')?.versionStateIsStale).toBe(
+        true
+      )
+      expect(lastChatScreenProps.isSwitchingVersion).toBe(true)
+    })
+  })
+
+  it('onVersionSwitch explains partial success and blocks stale-branch actions when GET fails after PUT succeeds', async () => {
+    useChatStore.getState().setMessages('thread-version-refetch-fail', [
+      {
+        id: 'u-1',
+        role: 'user',
+        content: 'old question',
+        timestamp: 1000,
+        sequenceId: 'seq-1',
+        siblingIndex: 0,
+        siblingCount: 2,
+        siblingSequenceIds: ['seq-1', 'seq-2'],
+      },
+    ])
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const request = input as Request
+      if (request.url.includes('/sequences/') && request.url.includes('/active')) {
+        return new Response(null, { status: 204 })
+      }
+      if (request.url.includes('/v1/threads/thread-version-refetch-fail')) {
+        return new Response(JSON.stringify({ detail: 'error' }), { status: 500 })
+      }
+      return new Response(JSON.stringify(null), { status: 200 })
+    })
+
+    const firstView = renderChatPage('thread-version-refetch-fail')
+
+    await waitFor(() => {
+      expect(screen.getByText('old question')).toBeInTheDocument()
+    })
+
+    const onVersionSwitch = lastChatScreenProps.onSwitchVersion as (
+      messageId: string,
+      direction: 'prev' | 'next'
+    ) => Promise<void>
+    await act(async () => {
+      await onVersionSwitch('u-1', 'next')
+    })
+
+    await waitFor(() => {
+      const operationError = lastChatScreenProps.operationError as { message: string } | null
+      expect(operationError?.message).toContain('サーバー上のバージョンは切り替わりました')
+      expect(operationError?.message).toContain('ページを再読み込みしてください')
+      expect(operationError?.message).toContain('再読み込みするまでチャットを操作できません')
+    })
+    const entry = useChatStore.getState().threads.get('thread-version-refetch-fail')!
+    expect(entry.messages.map((m) => m.content)).toEqual(['old question'])
+    expect(lastChatScreenProps.isSwitchingVersion).toBe(true)
+
+    act(() => {
+      ;(lastChatScreenProps.onSubmit as (text: string) => void)('must not send')
+      ;(lastChatScreenProps.onStartEditMessage as (messageId: string) => void)('u-1')
+    })
+    await act(async () => {
+      await onVersionSwitch('u-1', 'next')
+    })
+
+    const requests = vi.mocked(globalThis.fetch).mock.calls.map((call) => call[0] as Request)
+    expect(requests.filter((request) => request.url.endsWith('/v1/chat'))).toHaveLength(0)
+    expect(
+      requests.filter(
+        (request) => request.url.includes('/sequences/') && request.url.includes('/active')
+      )
+    ).toHaveLength(1)
+    expect(
+      useChatStore.getState().threads.get('thread-version-refetch-fail')?.editingMessageId
+    ).toBeNull()
+
+    firstView.unmount()
+    lastChatScreenProps = {}
+    renderChatPage('thread-version-refetch-fail')
+
+    await waitFor(() => {
+      expect(screen.getByText('old question')).toBeInTheDocument()
+      expect(lastChatScreenProps.isSwitchingVersion).toBe(true)
+    })
+
+    const onVersionSwitchAfterRemount = lastChatScreenProps.onSwitchVersion as (
+      messageId: string,
+      direction: 'prev' | 'next'
+    ) => Promise<void>
+    act(() => {
+      ;(lastChatScreenProps.onSubmit as (text: string) => void)('still must not send')
+      ;(lastChatScreenProps.onStartEditMessage as (messageId: string) => void)('u-1')
+    })
+    await act(async () => {
+      await onVersionSwitchAfterRemount('u-1', 'next')
+    })
+
+    const requestsAfterRemount = vi
+      .mocked(globalThis.fetch)
+      .mock.calls.map((call) => call[0] as Request)
+    expect(requestsAfterRemount.filter((request) => request.url.endsWith('/v1/chat'))).toHaveLength(
+      0
+    )
+    expect(
+      requestsAfterRemount.filter(
+        (request) => request.url.includes('/sequences/') && request.url.includes('/active')
+      )
+    ).toHaveLength(1)
+    expect(
+      useChatStore.getState().threads.get('thread-version-refetch-fail')?.editingMessageId
+    ).toBeNull()
+  })
+
+  it('sequenceId がない編集対象ではエラーを表示して送信しない', async () => {
     useChatStore
       .getState()
       .setMessages('thread-edit-no-seq', [

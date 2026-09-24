@@ -234,6 +234,7 @@ class ChatStreamFinishStep(BaseModel):
 class StreamErrorCode(StrEnum):
     generation_failed = "generation_failed"
     internal_error = "internal_error"
+    save_result_unconfirmed = "save_result_unconfirmed"
     usage_limit_exceeded = "usage_limit_exceeded"
     weekly_usage_limit_exceeded = "weekly_usage_limit_exceeded"
 

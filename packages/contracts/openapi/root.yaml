@@ -584,17 +584,33 @@ paths:
         JSON ペイロード内の `type` フィールドでイベント種類を区別する。
         イベントの JSON Schema 定義: packages/contracts/sse/
 
-        SSEイベントタイプ（送信順）:
+        SSEイベントタイプ（正常系の送信順。エラー時は一部省略）:
         1. `start`: メッセージ開始（messageId）
-        2. `data-thread`: スレッド確定（threadId, requestToken）
+        2. `data-thread`: ThreadConfirmed 受信時にスレッド確定（threadId, requestToken）
         3. `start-step`: ステップ開始
-        4. `text-start`: テキストブロック開始（id）
-        5. `text-delta`: テキスト差分（id, delta）— 複数回送信
-        6. `text-end`: テキストブロック終了（id）
-        7. `source-document`: 引用元ドキュメント（sourceType, title, excerpt等）— 0回以上送信
+        4. 生成イベント（生成順）:
+           - reasoning: `reasoning-start` → `reasoning-delta`（0回以上）→ `reasoning-end`
+           - tool: `tool-input-start` → `tool-input-available` → `tool-output-available`
+           - text: `text-start` → `text-delta`（0回以上）
+           reasoning / tool の組は生成内容に応じて0回以上現れ、互いに前後しうる。
+           `text-start` は最初の `text-delta` より前に1回だけ送信する。
+        5. `text-end`: テキストブロック終了（id、`text-start` と同じID）
+        6. `source-document`: 引用元ドキュメント（sourceType, title, excerpt等）— 0回以上送信
+        7. `data-sequence`: 保存された今回の往復の分岐メタデータ。正常な保存完了では必ず1回送信
         8. `finish-step`: ステップ完了
-        9. `finish`: メッセージ完了（reason）
-        10. `[DONE]`: ストリーム終了シグナル（JSONではない）
+        9. `error`: エラー終了時のみ送信
+        10. `finish`: メッセージ完了（reason）
+        11. `[DONE]`: ストリーム終了シグナル（JSONではない）
+
+        ThreadConfirmed より前の例外では `data-thread` を送らず、
+        `start` → `start-step` → `text-start` → `text-end` → `finish-step` → `error` →
+        `finish(reason: error)` → `[DONE]` で閉じる。
+        生成失敗・リクエスト単位の利用上限・保存前の予期しない例外では今回の往復を保存せず、
+        `data-sequence` を送らずに `error` と `finish(reason: error)` で閉じる。
+        DB 保存後に完了メタデータを確定できない場合は、保存済みでも `data-sequence` を送らず、
+        `error(errorCode: save_result_unconfirmed)` と `finish(reason: error)` で閉じる。
+        週次利用上限によるターン内停止は生成済み内容を保存するため、`data-sequence` の後に
+        `error` と `finish(reason: error)` を送る。
 
         scope 指定時のみ course[member]、thread_id 指定時のみ thread[owner] を適用。
       tags:
@@ -645,7 +661,6 @@ paths:
             - 指定された thread_id が存在しない、または所有者でない
             - 新規スレッドで所属していない、または不正な形式の course_slug を scope に指定した (course[member] フィルタによる隠蔽)
             - parent `{type: sequence}` の sequence_id が存在しない、または thread_id のスレッドに属さない（存在隠蔽のため区別しない）
-            - レガシースレッド（既存 sequence があり current_leaf が null）に parent `{type: root}` を指定した場合
           content:
             application/json:
               schema:
@@ -794,7 +809,7 @@ paths:
         '204':
           description: 表示中のバージョンが正常に更新された
         '404':
-          description: スレッドが存在しない、もしくは sequence がそのスレッドのツリーに属さない（バージョン管理外のレガシースレッドを含む・存在隠蔽）
+          description: スレッドが存在しない、もしくは sequence がそのスレッドのツリーに属さない（存在隠蔽）
           content:
             application/json:
               schema:

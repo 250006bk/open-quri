@@ -116,9 +116,7 @@ async def stream_chat(
             )
         scope_to_resolve = thread.scope
 
-        # StreamingResponse を返した後に親の不正を検知しても HTTP ステータスは変えられない
-        # ため、ストリーミング開始前にここで検証する（契約どおり不在・他スレッド・レガシー
-        # スレッドを区別しない存在隠蔽の 404）。
+        # StreamingResponse 返却後は HTTP 404 に変えられないため、親を事前検証する。
         if isinstance(domain_parent, SequenceParent):
             ancestors = await thread_repo.get_ancestor_path(
                 thread.id, domain_parent.sequence_id, SINGLE_USER
@@ -128,16 +126,6 @@ async def stream_chat(
                     status_code=status.HTTP_404_NOT_FOUND,
                     detail=f"Sequence not found: {domain_parent.sequence_id.value}",
                 )
-        elif isinstance(domain_parent, RootParent) and (
-            thread.current_leaf_sequence_id is None and thread.sequences
-        ):
-            # レガシースレッド（バージョン分岐未設定・既存 sequence あり）に第一階層の
-            # ツリーは存在しない（UseCase / repository の同条件ガードと対称で、ここは
-            # ストリーミング開始前に HTTP へ反映する層）。
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Thread not found: {request.thread_id}",
-            )
 
     # スコープ解決（ストリーミング開始前）
     try:

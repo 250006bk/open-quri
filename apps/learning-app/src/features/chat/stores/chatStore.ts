@@ -173,6 +173,9 @@ export interface ThreadEntry {
   /** ストリーミング中に届いたトレースステップの並び（thought 本文 + tool の位置） */
   traceDraft: TraceDraftStep[]
   currentLeafSequenceId?: string | null
+  /** active sequence 更新後の再取得失敗により、表示中の枝がサーバー状態と一致しない。 */
+  versionStateIsStale?: boolean
+  versionSwitchIsPending?: boolean
   editingMessageId: string | null
   /** 講師への質問（時系列のステータス行と送信可否の導出に使う） */
   instructorQuestions: InstructorQuestionEntry[]
@@ -206,6 +209,8 @@ interface ChatState {
   /** 指定メッセージのフィードバックを更新する。存在しない場合は no-op。 */
   setMessageFeedback: (key: string, messageId: string, feedback: 'good' | 'bad' | null) => void
   setThreadError: (key: string, error: string | null) => void
+  setVersionStateIsStale: (key: string, isStale: boolean) => void
+  setVersionSwitchIsPending: (key: string, isPending: boolean) => void
   // サーバーデータからストアをhydrate（1回のsetで完結）
   hydrateThread: (
     key: string,
@@ -260,6 +265,8 @@ export const useChatStore = create<ChatState>()((set) => ({
         toolSteps: [],
         traceDraft: [],
         currentLeafSequenceId: currentLeafSequenceId ?? existing?.currentLeafSequenceId ?? null,
+        versionStateIsStale: existing?.versionStateIsStale ?? false,
+        versionSwitchIsPending: existing?.versionSwitchIsPending ?? false,
         editingMessageId: existing?.editingMessageId ?? null,
         instructorQuestions: existing?.instructorQuestions ?? [],
       })
@@ -311,6 +318,8 @@ export const useChatStore = create<ChatState>()((set) => ({
         toolSteps: entry?.toolSteps ?? [],
         traceDraft: entry?.traceDraft ?? [],
         currentLeafSequenceId: entry?.currentLeafSequenceId ?? null,
+        versionStateIsStale: entry?.versionStateIsStale ?? false,
+        versionSwitchIsPending: entry?.versionSwitchIsPending ?? false,
         editingMessageId: entry?.editingMessageId ?? null,
         instructorQuestions: entry?.instructorQuestions ?? [],
       })
@@ -368,9 +377,8 @@ export const useChatStore = create<ChatState>()((set) => ({
     set((state) => {
       const entry = state.threads.get(key)
       if (!entry) return state
-      // 今回の往復（最後の user メッセージ以降）にだけ付ける。ローカル追加された
-      // user / assistant は sequenceId を持たないが、レガシースレッドの既存メッセージも
-      // 同じく持たないため「sequenceId が無い末尾」では区別できない。
+      // data-sequence は今回送信した1往復に対応するため、最後の user と
+      // それ以降の assistant にだけ反映する。
       let lastUserIndex = -1
       for (let i = entry.messages.length - 1; i >= 0; i--) {
         if (entry.messages[i].role === 'user') {
@@ -495,6 +503,26 @@ export const useChatStore = create<ChatState>()((set) => ({
     })
   },
 
+  setVersionStateIsStale: (key: string, isStale: boolean) => {
+    set((state) => {
+      const entry = state.threads.get(key)
+      if (!entry) return state
+      const next = new Map(state.threads)
+      next.set(key, { ...entry, versionStateIsStale: isStale })
+      return { threads: next }
+    })
+  },
+
+  setVersionSwitchIsPending: (key: string, isPending: boolean) => {
+    set((state) => {
+      const entry = state.threads.get(key)
+      if (!entry) return state
+      const next = new Map(state.threads)
+      next.set(key, { ...entry, versionSwitchIsPending: isPending })
+      return { threads: next }
+    })
+  },
+
   hydrateThread: (
     key: string,
     messages: ChatMessage[],
@@ -516,6 +544,8 @@ export const useChatStore = create<ChatState>()((set) => ({
         toolSteps: [],
         traceDraft: [],
         currentLeafSequenceId,
+        versionStateIsStale: false,
+        versionSwitchIsPending: false,
         editingMessageId: null,
         instructorQuestions,
       })

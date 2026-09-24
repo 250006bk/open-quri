@@ -14,6 +14,7 @@
       "enum": [
         "generation_failed",
         "internal_error",
+        "save_result_unconfirmed",
         "usage_limit_exceeded",
         "weekly_usage_limit_exceeded"
       ],

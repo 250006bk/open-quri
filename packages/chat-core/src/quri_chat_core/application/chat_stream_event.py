@@ -112,14 +112,22 @@ class ToolOutputAvailableEvent:
 
 @dataclass(frozen=True)
 class StreamCompleted:
-    """ストリーム完了イベント"""
+    """永続化に成功したストリームの完了イベント。
+
+    ``sibling_sequence_ids`` は作成した ``sequence_id`` 自身を必ず含み、
+    SSE ``data-sequence`` の位置・件数を確定できる状態で渡す。
+    """
 
     message_id: MessageId
     sequence_id: SequenceId
     citations: tuple[SourceDocument, ...]
+    sibling_sequence_ids: tuple[SequenceId, ...]
     parent_sequence_id: SequenceId | None = None
-    sibling_sequence_ids: tuple[SequenceId, ...] | None = None
     stop_reason: StreamStopReason = StreamStopReason.completed
+
+
+class PersistenceResultUnconfirmedError(RuntimeError):
+    """永続化成功後に完了metadataを確定できなかったことを表す。"""
 
 
 type ChatEvent = (

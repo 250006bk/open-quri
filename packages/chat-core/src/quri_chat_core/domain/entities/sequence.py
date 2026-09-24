@@ -45,7 +45,6 @@ class Sequence:
     # ── 兄弟から算出される派生 view メタデータ（永続フィールドではない）──
     # `get_thread_by_external_id` がアクティブパスを返すときと、
     # `add_sequence_with_messages` が作成した sequence を返すときに populate する。
-    # どのツリーにも属さない sequence（バージョン管理が未設定のレガシースレッド）では None。
     # 兄弟内での 0 始まりの位置（created_at, id の昇順で安定）。
     sibling_index: int | None = None
     # 同じ親を持つ兄弟バージョンの総数（1 なら未編集）。

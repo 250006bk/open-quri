@@ -60,23 +60,6 @@ describe('serverMessageToStore', () => {
 
     expect(result.references).toEqual([{ type: 'material', materialId: 'mat-1', label: 'mat-1' }])
   })
-
-  it('sequence 系フィールドが欠けた既存スレッドのメッセージは null / [] に正規化する', () => {
-    const result = serverMessageToStore(
-      serverMessage({
-        sequence_id: null,
-        parent_sequence_id: null,
-        sibling_index: null,
-        sibling_count: null,
-        sibling_ids: null,
-      })
-    )
-
-    expect(result.sequenceId).toBeNull()
-    expect(result.siblingIndex).toBeNull()
-    expect(result.siblingCount).toBeNull()
-    expect(result.siblingSequenceIds).toEqual([])
-  })
 })
 
 describe('restoreReferenceLabels', () => {

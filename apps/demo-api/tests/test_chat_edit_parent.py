@@ -1,14 +1,10 @@
-"""POST /v1/chat の parent 指定（メッセージ編集のバージョン分岐）の統合テスト
+"""POST /v1/chatのparent指定（メッセージ編集のバージョン分岐）の統合テスト。
 
-repository 単体（test_thread_repository_versioning.py）ではなく、HTTP → UseCase →
-SQLite → SSE / GET を通した経路を検証する。SSE の `data-sequence` が編集アフォーダンスを
-解禁する以上、同じサーバーが `parent` を受けて兄弟バージョンとして書き込めることを
-端から端まで固定する。
+HTTP → UseCase → SQLite → SSE / GETを通し、``data-sequence``で公開するmetadataと
+parent指定による兄弟バージョン書き込みが端から端まで対応することを検証する。
 """
 
-import sqlite3
 from collections.abc import AsyncIterator
-from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -217,32 +213,6 @@ class TestParentValidation:
         )
         assert response.status_code == 404
 
-    async def test_レガシースレッドにroot指定すると404(
-        self, client: AsyncClient, chat_db_path: Path
-    ) -> None:
-        _, first = await _send(client, "レガシー化する質問")
-        thread_id = _thread_id(first)
-
-        # バージョン分岐未設定の既存スレッドを再現する（ツリー列を NULL に戻す）
-        conn = sqlite3.connect(chat_db_path)
-        with conn:
-            conn.execute("UPDATE threads SET current_leaf_sequence_id = NULL")
-            conn.execute(
-                "UPDATE sequences SET parent_sequence_id = NULL, active_child_sequence_id = NULL"
-            )
-        conn.close()
-
-        response = await client.post(
-            "/v1/chat",
-            json={
-                "message": "レガシーへの root 指定",
-                "request_token": _token(),
-                "thread_id": thread_id,
-                "parent": {"type": "root"},
-            },
-        )
-        assert response.status_code == 404
-
 
 class TestThreadDetailVersionMetadata:
     """GET /v1/threads/{id} が SSE と同じバージョン分岐メタデータを返す
@@ -288,28 +258,6 @@ class TestThreadDetailVersionMetadata:
                 first_seq["sequenceId"],
                 edited_seq["sequenceId"],
             }
-
-    async def test_レガシースレッドではsequenceメタデータをnullで返す(
-        self, client: AsyncClient, chat_db_path: Path
-    ) -> None:
-        _, first = await _send(client, "レガシー化する質問")
-        thread_id = _thread_id(first)
-
-        conn = sqlite3.connect(chat_db_path)
-        with conn:
-            conn.execute("UPDATE threads SET current_leaf_sequence_id = NULL")
-            conn.execute(
-                "UPDATE sequences SET parent_sequence_id = NULL, active_child_sequence_id = NULL"
-            )
-        conn.close()
-
-        detail = (await client.get(f"/v1/threads/{thread_id}")).json()
-
-        assert detail["current_leaf_sequence_id"] is None
-        for message in detail["messages"]:
-            assert message["sibling_index"] is None
-            assert message["sibling_count"] is None
-            assert message["sibling_ids"] is None
 
 
 class TestSetActiveSequence:

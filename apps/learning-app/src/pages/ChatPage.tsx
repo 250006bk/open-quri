@@ -33,9 +33,10 @@ export default function ChatPage() {
   const [isScopePending, setIsScopePending] = useState(false)
   const [previewSource, setPreviewSource] = useState<CitationSourceItem | null>(null)
   const [editDraft, setEditDraft] = useState('')
-  const [isSwitchingVersion, setIsSwitchingVersion] = useState(false)
   const [localActionError, setLocalActionError] = useState<string | null>(null)
-  const switchingVersionRef = useRef(false)
+  const versionSwitchOperationRef = useRef(new Map<string, number>())
+  const currentThreadIdRef = useRef(threadId)
+  currentThreadIdRef.current = threadId
   const referenceLabelCacheRef = useRef<ReadonlyMap<string, string>>(new Map())
   const $api = useApi()
   const client = useClient()
@@ -169,13 +170,24 @@ export default function ChatPage() {
     return mergeInstructorQuestionMarkers(base, instructorQuestions)
   }, [thread?.messages, serverThread?.messages, instructorQuestions])
 
+  const versionActionsAreBlocked = () =>
+    threadId != null &&
+    (useChatStore.getState().threads.get(threadId)?.versionStateIsStale === true ||
+      useChatStore.getState().threads.get(threadId)?.versionSwitchIsPending === true)
+
   useEffect(() => {
+    const entry = threadId != null ? useChatStore.getState().threads.get(threadId) : undefined
+    const versionStateIsStale = entry?.versionStateIsStale === true
     setEditDraft('')
-    setLocalActionError(null)
-    switchingVersionRef.current = false
+    setLocalActionError(versionStateIsStale ? t('chat_version_switch_reload_error') : null)
     referenceLabelCacheRef.current = new Map()
-    setIsSwitchingVersion(false)
   }, [threadId])
+
+  useEffect(() => {
+    if (thread?.versionStateIsStale === true) {
+      setLocalActionError(t('chat_version_switch_reload_error'))
+    }
+  }, [thread?.versionStateIsStale])
 
   useEffect(() => {
     const editingMessageId = thread?.editingMessageId
@@ -219,7 +231,7 @@ export default function ChatPage() {
   }
 
   const handleSubmit = (text: string) => {
-    if (isScopePending || switchingVersionRef.current) return
+    if (isScopePending || versionActionsAreBlocked()) return
     ensureStoreThread()
     const references = thread?.references ?? []
     sendMessage(text, { threadId, references })
@@ -240,7 +252,7 @@ export default function ChatPage() {
   }
 
   const handleEditStart = (messageId: string) => {
-    if (!threadId) return
+    if (!threadId || versionActionsAreBlocked()) return
     ensureStoreThread()
     const target = useChatStore
       .getState()
@@ -258,7 +270,12 @@ export default function ChatPage() {
   }
 
   const handleEditSubmit = () => {
-    if (!threadId || useChatStore.getState().threads.get(threadId)?.status === 'streaming') return
+    if (
+      !threadId ||
+      versionActionsAreBlocked() ||
+      useChatStore.getState().threads.get(threadId)?.status === 'streaming'
+    )
+      return
     ensureStoreThread()
     const entry = useChatStore.getState().threads.get(threadId)
     const editingMessageId = entry?.editingMessageId
@@ -290,7 +307,7 @@ export default function ChatPage() {
   }
 
   const handleVersionSwitch = async (messageId: string, direction: 'prev' | 'next') => {
-    if (!threadId || switchingVersionRef.current) return
+    if (!threadId || versionActionsAreBlocked()) return
     if (useChatStore.getState().threads.get(threadId)?.status === 'streaming') return
     ensureStoreThread()
     const entry = useChatStore.getState().threads.get(threadId)
@@ -301,14 +318,21 @@ export default function ChatPage() {
     if (!targetSequenceId) return
 
     setLocalActionError(null)
-    switchingVersionRef.current = true
-    setIsSwitchingVersion(true)
+    useChatStore.getState().setVersionSwitchIsPending(threadId, true)
+    const operationId = (versionSwitchOperationRef.current.get(threadId) ?? 0) + 1
+    versionSwitchOperationRef.current.set(threadId, operationId)
+    const isCurrentOperation = () => versionSwitchOperationRef.current.get(threadId) === operationId
+    let activeSequenceUpdated = false
+    let putResultIsKnown = false
+    let versionStateIsStale = false
     try {
-      const { error: putError } = await client.PUT(
+      const { error: putError, response: putResponse } = await client.PUT(
         '/v1/threads/{thread_id}/sequences/{sequence_id}/active',
         { params: { path: { thread_id: threadId, sequence_id: targetSequenceId } } }
       )
+      putResultIsKnown = putError == null || (putResponse.status >= 400 && putResponse.status < 500)
       if (putError) throw new Error('PUT setActiveSequence failed')
+      activeSequenceUpdated = true
 
       const { data, error: getError } = await client.GET('/v1/threads/{thread_id}', {
         params: { path: { thread_id: threadId } },
@@ -316,26 +340,29 @@ export default function ChatPage() {
       if (getError || !data) throw new Error('GET thread after setActiveSequence failed')
 
       const previousMessages = useChatStore.getState().threads.get(threadId)?.messages ?? []
-      referenceLabelCacheRef.current = collectKnownReferenceLabels(
-        previousMessages,
-        referenceLabelCacheRef.current
-      )
+      const referenceLabels = collectKnownReferenceLabels(previousMessages)
+      if (isCurrentOperation()) referenceLabelCacheRef.current = referenceLabels
       useChatStore
         .getState()
         .setMessages(
           threadId,
-          restoreReferenceLabels(
-            data.messages.map(serverMessageToStore),
-            referenceLabelCacheRef.current
-          ),
+          restoreReferenceLabels(data.messages.map(serverMessageToStore), referenceLabels),
           data.current_leaf_sequence_id ?? targetSequenceId
         )
+      useChatStore.getState().setVersionStateIsStale(threadId, false)
+      useChatStore.getState().setVersionSwitchIsPending(threadId, false)
     } catch (err) {
       console.error('チャットメッセージのバージョン切り替えに失敗しました', err)
-      setLocalActionError(t('chat_version_switch_error'))
-    } finally {
-      switchingVersionRef.current = false
-      setIsSwitchingVersion(false)
+      versionStateIsStale = activeSequenceUpdated || !putResultIsKnown
+      if (versionStateIsStale) {
+        useChatStore.getState().setVersionStateIsStale(threadId, true)
+      }
+      useChatStore.getState().setVersionSwitchIsPending(threadId, false)
+      if (isCurrentOperation() && currentThreadIdRef.current === threadId) {
+        setLocalActionError(
+          t(versionStateIsStale ? 'chat_version_switch_reload_error' : 'chat_version_switch_error')
+        )
+      }
     }
   }
 
@@ -403,7 +430,9 @@ export default function ChatPage() {
         messages={messages}
         onCitationClick={setPreviewSource}
         isLoading={isLoading}
-        isSwitchingVersion={isSwitchingVersion}
+        isSwitchingVersion={
+          thread?.versionStateIsStale === true || thread?.versionSwitchIsPending === true
+        }
         error={error}
         operationError={
           localActionError

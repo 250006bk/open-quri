@@ -92,7 +92,7 @@ export function useChatStream(trackingThreadId?: string) {
       controller: AbortController,
       onThreadConfirmed?: (realThreadId: string) => void,
       // 編集送信時のみ非 null。applyOptimisticEdit で置換する前の枝を保持し、
-      // エラー時（SSE error / HTTP / network）に置換前へロールバックするために使う。
+      // 保存前の失敗（SSE error / HTTP / network）時に置換前へロールバックするために使う。
       // editMessageId は編集モードを開き直す対象（＝編集していたメッセージ）。
       editRollback?: {
         messages: ChatMessage[]
@@ -100,8 +100,11 @@ export function useChatStream(trackingThreadId?: string) {
         editMessageId: string
       } | null
     ) => {
-      // ストリーム内でエラーが起きたら、編集送信の楽観置換を戻すために記録する。
-      let hadError = false
+      // 保存前に失敗した場合だけ、編集送信の楽観置換を戻す。
+      // data-sequence 受信後はサーバー保存済みなので、後続の週次上限エラー等で戻さない。
+      let shouldRollbackEdit = false
+      let receivedSequenceMetadata = false
+      let saveResultIsKnownUnsaved = false
       try {
         const { response, error } = await client.POST('/v1/chat', {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -111,6 +114,7 @@ export function useChatStream(trackingThreadId?: string) {
         })
 
         if (!response.ok) {
+          saveResultIsKnownUnsaved = response.status >= 400 && response.status < 500
           // weekly_usage_limit_exceeded（quri#1639）のみ理由・リセット時刻を含む文言に
           // する。それ以外の error_code は既存どおり汎用メッセージのまま（対象を広げない）。
           // openapi-fetch は非 ok 応答のボディを内部で読み切って `error` に積むため
@@ -137,6 +141,8 @@ export function useChatStream(trackingThreadId?: string) {
           // `text-start` 時点で assistant メッセージの id として採用し、
           // DB の messages.external_id と一致させる（feedback API 404 対策）。
           let pendingAssistantMessageId: string | null = null
+          let receivedError = false
+          let receivedFinish = false
 
           while (true) {
             const { done, value } = await reader.read()
@@ -169,10 +175,9 @@ export function useChatStream(trackingThreadId?: string) {
                   currentKey = key
                   onThreadConfirmed?.(event.data.threadId)
                 } else if (event.type === 'data-sequence') {
-                  // 今回の往復の sequence メタデータ。これがあるので、送信直後の
-                  // メッセージを編集・バージョン切替の対象にするためのスレッド詳細
-                  // 再取得が要らない。ツリー管理外（レガシースレッド）では BE が
-                  // 配信せず、sequenceId が付かないので編集アフォーダンスも出ない。
+                  receivedSequenceMetadata = true
+                  // 今回の往復のsequence metadataを反映し、スレッド詳細を再取得せずに
+                  // 送信直後の編集・バージョン切替を可能にする。
                   store.applySequenceMetadata(key, {
                     sequenceId: event.data.sequenceId,
                     parentSequenceId: event.data.parentSequenceId,
@@ -221,7 +226,7 @@ export function useChatStream(trackingThreadId?: string) {
                       '[SSE protocol] text-start received without preceding start event'
                     )
                     store.setThreadError(key, t('chat_stream_unexpected_error'))
-                    hadError = true
+                    shouldRollbackEdit = true
                     continue
                   }
                   store.setStreamingPhase(key, 'generating')
@@ -229,6 +234,7 @@ export function useChatStream(trackingThreadId?: string) {
                 } else if (event.type === 'text-delta') {
                   store.appendDelta(key, event.delta)
                 } else if (event.type === 'error') {
+                  receivedError = true
                   // エラー時は text-start で追加された空の assistant メッセージを除去
                   store.removeLastEmptyAssistantMessage(key)
                   const message =
@@ -243,10 +249,15 @@ export function useChatStream(trackingThreadId?: string) {
                                 useLocaleStore.getState().locale
                               ),
                             })
-                          : t('chat_stream_unexpected_error')
+                          : event.errorCode === 'save_result_unconfirmed'
+                            ? t('chat_stream_save_result_unconfirmed')
+                            : t('chat_stream_unexpected_error')
                   console.error(`[SSE error] code=${event.errorCode} text=${event.errorText}`)
                   store.setThreadError(key, message)
-                  hadError = true
+                  if (event.errorCode === 'save_result_unconfirmed') {
+                    store.setVersionStateIsStale(key, true)
+                  }
+                  shouldRollbackEdit = !receivedSequenceMetadata
                 } else if (event.type === 'source-document') {
                   store.addCitation(key, {
                     sourceType: event.sourceType,
@@ -259,6 +270,14 @@ export function useChatStream(trackingThreadId?: string) {
                     pageNumber: event.pageNumber,
                   })
                 } else if (event.type === 'finish') {
+                  receivedFinish = true
+                  if (event.reason === 'stop' && !receivedSequenceMetadata) {
+                    console.error('[SSE protocol] successful finish received without data-sequence')
+                    store.setVersionStateIsStale(key, true)
+                    if (!store.threads.get(key)?.error) {
+                      store.setThreadError(key, t('chat_stream_save_result_unconfirmed'))
+                    }
+                  }
                   store.finalizeTraceSteps(key)
                 }
               } catch (e) {
@@ -266,18 +285,40 @@ export function useChatStream(trackingThreadId?: string) {
               }
             }
           }
+          if (!receivedFinish && !controller.signal.aborted) {
+            console.error('[SSE protocol] stream ended without finish event')
+            if (!receivedError) {
+              const store = useChatStore.getState()
+              if (!receivedSequenceMetadata) {
+                store.setVersionStateIsStale(key, true)
+                store.setThreadError(key, t('chat_stream_save_result_unconfirmed'))
+              } else {
+                store.setThreadError(key, t('chat_stream_unexpected_error'))
+              }
+            }
+            shouldRollbackEdit = !receivedSequenceMetadata
+          }
         } finally {
           reader.cancel().catch(() => {})
         }
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') {
-          // ユーザーによる中断
+          shouldRollbackEdit = !receivedSequenceMetadata
+          if (!receivedSequenceMetadata) {
+            const store = useChatStore.getState()
+            store.setVersionStateIsStale(currentKey, true)
+            store.setThreadError(currentKey, t('chat_stream_save_result_unconfirmed'))
+          }
         } else {
           const message = err instanceof Error ? err.message : String(err)
-          useChatStore.getState().setThreadError(currentKey, message)
-          // HTTP/network エラーも「エラー発生」として扱い、編集ロールバックを発火させる
-          // （in-loop の error イベントと同じ扱いに揃える）。
-          hadError = true
+          const store = useChatStore.getState()
+          if (!receivedSequenceMetadata && !saveResultIsKnownUnsaved) {
+            store.setVersionStateIsStale(currentKey, true)
+            store.setThreadError(currentKey, t('chat_stream_save_result_unconfirmed'))
+          } else {
+            store.setThreadError(currentKey, message)
+          }
+          shouldRollbackEdit = !receivedSequenceMetadata
         }
       } finally {
         useChatStore.getState().discardStreamingTrace(currentKey)
@@ -287,11 +328,11 @@ export function useChatStream(trackingThreadId?: string) {
         // スレッド一覧をinvalidate
         await queryClient.invalidateQueries({ queryKey: ['get', '/v1/threads'] })
 
-        // 編集送信がエラーで終わったら、applyOptimisticEdit による置換を置換前の枝へ戻す。
+        // 編集送信が保存前に失敗したら、applyOptimisticEdit による置換を置換前の枝へ戻す。
         // サーバー側では新 sequence が作られないため、戻さないとクライアントだけ編集後に
         // 残る（リロードで元に戻る不整合）。setMessages は error を null に落とすので、
         // 現在のエラー文言を退避して復元後に再設定し、失敗表示を保つ。
-        if (editRollback && hadError) {
+        if (editRollback && shouldRollbackEdit) {
           const rollbackError = useChatStore.getState().threads.get(currentKey)?.error ?? null
           useChatStore
             .getState()
@@ -332,7 +373,8 @@ export function useChatStream(trackingThreadId?: string) {
       // 楽観メッセージを壊し、abortRef も上書きされ先行ストリームを中断できなくなる。
       if (
         options?.threadId != null &&
-        store.threads.get(options.threadId)?.status === 'streaming'
+        (store.threads.get(options.threadId)?.status === 'streaming' ||
+          store.threads.get(options.threadId)?.versionStateIsStale === true)
       ) {
         return requestToken
       }

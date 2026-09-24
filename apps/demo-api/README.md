@@ -38,6 +38,8 @@ uv run uvicorn "src.main:create_app" --factory --reload --port 8001
 
 - 必須設定や索引が欠けている場合は、設定方法を案内するエラーで起動に失敗します
 - 会話履歴は `chat.sqlite` に保存されます。壊れた場合は削除すれば空の状態で再生成されます
+- バージョン分岐導入前など、現行スキーマと互換性のない `chat.sqlite` は自動移行されません。
+  エラーの案内に従って旧DBを削除し、demo-apiを再起動して空のDBを再生成してください
 
 ## learning-app との接続
 

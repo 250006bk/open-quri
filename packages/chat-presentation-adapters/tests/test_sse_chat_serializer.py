@@ -12,6 +12,7 @@ from uuid import uuid4
 from pydantic_ai.exceptions import UsageLimitExceeded
 from quri_chat_core.application.chat_stream_event import (
     ChatEvent,
+    PersistenceResultUnconfirmedError,
     ReasoningDeltaEvent,
     ReasoningEndEvent,
     ReasoningStartEvent,
@@ -74,12 +75,13 @@ def _completed(
     sibling_sequence_ids: tuple[SequenceId, ...] | None = None,
     stop_reason: StreamStopReason = StreamStopReason.completed,
 ) -> StreamCompleted:
+    resolved_sequence_id = sequence_id or SequenceId(value=uuid4())
     return StreamCompleted(
         message_id=MessageId(value=uuid4()),
-        sequence_id=sequence_id or SequenceId(value=uuid4()),
+        sequence_id=resolved_sequence_id,
         citations=citations,
         parent_sequence_id=parent_sequence_id,
-        sibling_sequence_ids=sibling_sequence_ids,
+        sibling_sequence_ids=sibling_sequence_ids or (resolved_sequence_id,),
         stop_reason=stop_reason,
     )
 
@@ -105,6 +107,7 @@ class TestNormalSequence:
             "text-start",
             "text-delta",
             "text-end",
+            "data-sequence",
             "finish-step",
             "finish",
         ]
@@ -335,7 +338,7 @@ class TestErrorSequence:
 
 
 class TestSafetyFallback:
-    async def test_ThreadConfirmed_が来なくても契約を補完して閉じる(self) -> None:
+    async def test_StreamCompleted_なしで終了したら正常完了にせずエラーで閉じる(self) -> None:
         chunks = await _collect(_aiter([]))
         types = [e["type"] for e in _parse(chunks)]
         assert types == [
@@ -344,9 +347,27 @@ class TestSafetyFallback:
             "text-start",
             "text-end",
             "finish-step",
+            "error",
             "finish",
         ]
+        events = _parse(chunks)
+        assert next(e for e in events if e["type"] == "error")["errorCode"] == "internal_error"
+        assert next(e for e in events if e["type"] == "finish")["reason"] == "error"
         assert chunks[-1] == "data: [DONE]\n\n"
+
+    async def test_永続化後に完了metadataを確定できなければ結果不明として閉じる(self) -> None:
+        chunks = await _collect(
+            _raising_aiter(
+                [ThreadConfirmed(thread_id=ThreadId(value=uuid4()))],
+                PersistenceResultUnconfirmedError("saved without completion metadata"),
+            )
+        )
+        events = _parse(chunks)
+        assert all(event["type"] != "data-sequence" for event in events)
+        assert next(event for event in events if event["type"] == "error")["errorCode"] == (
+            "save_result_unconfirmed"
+        )
+        assert next(event for event in events if event["type"] == "finish")["reason"] == "error"
 
 
 class TestDataSequence:
@@ -429,17 +450,13 @@ class TestDataSequence:
 
         events = _parse(chunks)
         assert all(e["type"] != "data-sequence" for e in events)
-        assert next(e for e in events if e["type"] == "error")["errorCode"] == "internal_error"
-        assert next(e for e in events if e["type"] == "finish")["reason"] == "error"
-
-    async def test_ツリー管理下でない完了では_data_sequence_を配信しない(self) -> None:
-        # レガシースレッドへのフラット追記。sequenceId だけ配信するとクライアントが
-        # 編集アフォーダンスを出し、親指定の書き込みがサーバーで拒否される。
-        chunks = await _collect(
-            _aiter([ThreadConfirmed(thread_id=ThreadId(value=uuid4())), _completed()])
+        assert [e["type"] for e in events].count("text-start") == 1
+        assert [e["type"] for e in events].count("text-end") == 1
+        assert (
+            next(e for e in events if e["type"] == "error")["errorCode"]
+            == "save_result_unconfirmed"
         )
-
-        assert all(e["type"] != "data-sequence" for e in _parse(chunks))
+        assert next(e for e in events if e["type"] == "finish")["reason"] == "error"
 
     async def test_エラー終了では_data_sequence_を配信しない(self) -> None:
         chunks = await _collect(
@@ -481,6 +498,7 @@ class TestWeeklyUsageLimitStop:
             "text-start",
             "text-delta",
             "text-end",
+            "data-sequence",
             "finish-step",
             "error",
             "finish",

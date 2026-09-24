@@ -5,10 +5,12 @@ read 時派生 view メタデータの扱いを検証する。
 """
 
 import dataclasses
+import inspect
 from uuid import uuid4
 
 import pytest
 
+from quri_chat_core.application.chat_stream_event import StreamCompleted
 from quri_chat_core.domain.entities.sequence import Sequence
 from quri_chat_core.domain.entities.thread import Thread
 from quri_chat_core.domain.value_objects.parent_ref import (
@@ -23,6 +25,11 @@ from quri_chat_core.domain.value_objects.thread_id import ThreadId
 
 def _seq_id() -> SequenceId:
     return SequenceId(value=uuid4())
+
+
+def test_StreamCompletedは兄弟sequence一覧を必須とする() -> None:
+    parameter = inspect.signature(StreamCompleted).parameters["sibling_sequence_ids"]
+    assert parameter.default is inspect.Parameter.empty
 
 
 class TestSequenceVersioningFields:

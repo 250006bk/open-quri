@@ -8,6 +8,7 @@ from uuid import uuid4
 from quri_chat_core.application.chat_engine import ChatEngine
 from quri_chat_core.application.chat_stream_event import (
     ChatEvent,
+    PersistenceResultUnconfirmedError,
     StreamCompleted,
     ThreadConfirmed,
 )
@@ -76,24 +77,22 @@ class ChatUseCase:
         *,
         assistant_message_id: MessageId,
     ) -> AsyncIterator[ChatEvent]:
-        """チャットストリーミングを実行する
+        """チャットストリーミングを実行する。
 
-        イベント順序: ThreadConfirmed → delta* → StreamCompleted
-        delta はリアルタイム配信、DB 保存はストリーミング完了後。
+        イベント順序は ThreadConfirmed → delta* → StreamCompleted。
+        delta はリアルタイム配信し、DB保存はストリーミング完了後に行う。
 
         Args:
-            input_data: チャット入力データ（resolved_scope を含む）
-            assistant_message_id: SSE start.messageId と DB に貫通させる assistant UUID
+            input_data: チャット入力データ（resolved_scopeを含む）
+            assistant_message_id: SSE start.messageIdからDBまで貫通させるassistant UUID
 
         Yields:
             ChatEvent: ThreadConfirmed → delta* → StreamCompleted
 
         Raises:
-            ThreadNotFoundError: thread_id が存在しない場合。``SequenceParent`` の親
-                sequence が不在・他スレッド、``RootParent`` をレガシースレッド
-                （current_leaf 未設定かつ既存 sequence あり）に指定した場合も同様
-                （存在隠蔽のため区別しない）。HTTP 404 は presentation の事前検証が返し、
-                ここは非 HTTP 呼び出し元への防御（永続化前に送出するため部分失敗はない）。
+            ThreadNotFoundError: thread_idが存在しない、または``SequenceParent``の親が
+                不在・別スレッドの場合。HTTP 404はpresentationの事前検証が返し、
+                ここは非HTTP呼び出し元への防御となる。永続化前なので部分保存は起きない。
         """
         # 1. スレッド取得または新規作成
         thread: Thread
@@ -150,16 +149,24 @@ class ChatUseCase:
             trace=reducer.build_trace(),
             parent=input_data.parent,
         )
+        try:
+            if sequence.sibling_ids is None:
+                raise ValueError("Saved sequence is missing sibling metadata")
 
-        # 5. 完了イベント。作成した sequence の分岐メタデータを載せ、クライアントが
-        # スレッド詳細を取り直さずに編集・バージョン切替を始められるようにする。
-        yield StreamCompleted(
-            message_id=sequence.messages[1].id,
-            sequence_id=sequence.id,
-            citations=reducer.citations,
-            parent_sequence_id=sequence.parent_sequence_id,
-            sibling_sequence_ids=sequence.sibling_ids,
-        )
+            # 5. 完了イベント。作成した sequence の分岐メタデータを載せ、クライアントが
+            # スレッド詳細を取り直さずに編集・バージョン切替を始められるようにする。
+            completed = StreamCompleted(
+                message_id=sequence.messages[1].id,
+                sequence_id=sequence.id,
+                citations=reducer.citations,
+                parent_sequence_id=sequence.parent_sequence_id,
+                sibling_sequence_ids=sequence.sibling_ids,
+            )
+        except Exception as exc:
+            raise PersistenceResultUnconfirmedError(
+                "Saved chat sequence could not be represented as a completion event"
+            ) from exc
+        yield completed
 
     def _generate_title(self, message: str, max_length: int = 50) -> str:
         """メッセージからスレッドタイトルを生成する"""
@@ -181,11 +188,6 @@ class ChatUseCase:
                 raise ThreadNotFoundError(thread.id)
             return self._extract_history_from_sequences(ancestors)
         if isinstance(input_data.parent, RootParent):
-            # 親は仮想 root なので祖先は無い。レガシースレッド（ツリー未設定かつ既存
-            # sequence あり）に第一階層のツリーは存在しないため拒否する（repository の
-            # 同条件ガードと対称。存在隠蔽のため ThreadNotFoundError）。
-            if thread.current_leaf_sequence_id is None and thread.sequences:
-                raise ThreadNotFoundError(thread.id)
             return ()
         return self._extract_history_from_sequences(thread.sequences)
 

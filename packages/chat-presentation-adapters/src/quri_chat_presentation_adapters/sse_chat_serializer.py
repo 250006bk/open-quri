@@ -9,7 +9,7 @@ outbound presentation adapter。auth・storage・ルート配線は各アプリ�
 
 イベント順序（契約）:
     start → data-thread → start-step → (reasoning-start/delta/end・tool・text-delta)* →
-    text-end → source-document* → data-sequence? → finish-step → finish → [DONE]
+    text-end → source-document* → data-sequence → finish-step → finish → [DONE]
 """
 
 import logging
@@ -19,6 +19,7 @@ from pydantic import AnyUrl, BaseModel
 from pydantic_ai.exceptions import ModelHTTPError, UsageLimitExceeded
 from quri_chat_core.application.chat_stream_event import (
     ChatEvent,
+    PersistenceResultUnconfirmedError,
     ReasoningDeltaEvent,
     ReasoningEndEvent,
     ReasoningStartEvent,
@@ -69,6 +70,7 @@ def _sse_event(event: BaseModel) -> str:
 def _emit_error_and_close(
     started: bool,
     text_started: bool,
+    text_ended: bool,
     message_id: str,
     text_part_id: str,
     error_code: StreamErrorCode,
@@ -80,7 +82,8 @@ def _emit_error_and_close(
         yield _sse_event(ChatStreamStartStep(type="start-step"))
     if not text_started:
         yield _sse_event(ChatStreamTextStart(type="text-start", id=text_part_id))
-    yield _sse_event(ChatStreamTextEnd(type="text-end", id=text_part_id))
+    if not text_ended:
+        yield _sse_event(ChatStreamTextEnd(type="text-end", id=text_part_id))
     yield _sse_event(ChatStreamFinishStep(type="finish-step"))
     yield _sse_event(ChatStreamError(type="error", errorCode=error_code, errorText=error_text))
     yield _sse_event(ChatStreamFinish(type="finish", reason=FinishReason.error))
@@ -107,6 +110,9 @@ async def serialize_chat_stream(
     """
     started = False
     text_started = False
+    text_ended = False
+    completed = False
+    persistence_completed = False
     try:
         async for event in events:
             match event:
@@ -170,8 +176,11 @@ async def serialize_chat_stream(
                     sibling_sequence_ids=sibling_sequence_ids,
                     stop_reason=stop_reason,
                 ):
+                    persistence_completed = True
                     if not text_started:
+                        text_started = True
                         yield _sse_event(ChatStreamTextStart(type="text-start", id=text_part_id))
+                    text_ended = True
                     yield _sse_event(ChatStreamTextEnd(type="text-end", id=text_part_id))
                     for src_doc in citations:
                         # 防御的ガード: document_type=link かつ非 HTTP(S) の不整合な SourceDocument は
@@ -195,26 +204,23 @@ async def serialize_chat_stream(
                                 pageNumber=src_doc.page_number,
                             )
                         )
-                    # ツリー管理下でない書き込みでは兄弟が確定せず、sequenceId だけ返すと
-                    # クライアントが編集アフォーダンスを出して親指定の書き込みが 404 になる。
-                    if sibling_sequence_ids is not None:
-                        yield _sse_event(
-                            ChatStreamDataSequence(
-                                type="data-sequence",
-                                data=DataSequencePayload(
-                                    sequenceId=sequence_id.value,
-                                    parentSequenceId=(
-                                        parent_sequence_id.value
-                                        if parent_sequence_id is not None
-                                        else None
-                                    ),
-                                    # 自分を含まない兄弟列をガードして配信見送りにはしない（誤った n / m より検知を優先）
-                                    siblingIndex=sibling_sequence_ids.index(sequence_id),
-                                    siblingCount=len(sibling_sequence_ids),
-                                    siblingIds=[sibling.value for sibling in sibling_sequence_ids],
+                    yield _sse_event(
+                        ChatStreamDataSequence(
+                            type="data-sequence",
+                            data=DataSequencePayload(
+                                sequenceId=sequence_id.value,
+                                parentSequenceId=(
+                                    parent_sequence_id.value
+                                    if parent_sequence_id is not None
+                                    else None
                                 ),
-                            )
+                                # 自分を含まない兄弟列をガードして配信見送りにはしない（誤った n / m より検知を優先）
+                                siblingIndex=sibling_sequence_ids.index(sequence_id),
+                                siblingCount=len(sibling_sequence_ids),
+                                siblingIds=[sibling.value for sibling in sibling_sequence_ids],
+                            ),
                         )
+                    )
                     yield _sse_event(ChatStreamFinishStep(type="finish-step"))
                     if stop_reason is StreamStopReason.weekly_usage_limit_exceeded:
                         # 週次利用上限のターン内停止（quri#1639）。既に生成・永続化済みの
@@ -233,12 +239,27 @@ async def serialize_chat_stream(
                         yield _sse_event(ChatStreamFinish(type="finish", reason=FinishReason.error))
                     else:
                         yield _sse_event(ChatStreamFinish(type="finish", reason=FinishReason.stop))
+                    completed = True
                     yield "data: [DONE]\n\n"
+    except PersistenceResultUnconfirmedError:
+        logger.exception("永続化後の完了metadata確定に失敗しました")
+        for chunk in _emit_error_and_close(
+            started,
+            text_started,
+            text_ended,
+            message_id,
+            text_part_id,
+            StreamErrorCode.save_result_unconfirmed,
+            "The chat was saved, but its completion metadata could not be confirmed.",
+        ):
+            yield chunk
+        return
     except ModelHTTPError as e:
         logger.exception("LLM API エラー: status_code=%s, body=%s", e.status_code, e.body)
         for chunk in _emit_error_and_close(
             started,
             text_started,
+            text_ended,
             message_id,
             text_part_id,
             StreamErrorCode.generation_failed,
@@ -257,6 +278,7 @@ async def serialize_chat_stream(
             for chunk in _emit_error_and_close(
                 started,
                 text_started,
+                text_ended,
                 message_id,
                 text_part_id,
                 StreamErrorCode.usage_limit_exceeded,
@@ -268,6 +290,7 @@ async def serialize_chat_stream(
         for chunk in _emit_error_and_close(
             started,
             text_started,
+            text_ended,
             message_id,
             text_part_id,
             StreamErrorCode.internal_error,
@@ -280,20 +303,28 @@ async def serialize_chat_stream(
         for chunk in _emit_error_and_close(
             started,
             text_started,
+            text_ended,
             message_id,
             text_part_id,
-            StreamErrorCode.internal_error,
+            (
+                StreamErrorCode.save_result_unconfirmed
+                if persistence_completed
+                else StreamErrorCode.internal_error
+            ),
             "An unexpected error occurred.",
         ):
             yield chunk
         return
 
-    # ThreadConfirmed が来なかった場合の安全策
-    if not started:
-        yield _sse_event(ChatStreamStart(type="start", messageId=message_id))
-        yield _sse_event(ChatStreamStartStep(type="start-step"))
-        yield _sse_event(ChatStreamTextStart(type="text-start", id=text_part_id))
-        yield _sse_event(ChatStreamTextEnd(type="text-end", id=text_part_id))
-        yield _sse_event(ChatStreamFinishStep(type="finish-step"))
-        yield _sse_event(ChatStreamFinish(type="finish", reason=FinishReason.stop))
-        yield "data: [DONE]\n\n"
+    # StreamCompleted なしの終了は永続化成功を確認できないため、正常完了に補完しない。
+    if not completed:
+        for chunk in _emit_error_and_close(
+            started,
+            text_started,
+            text_ended,
+            message_id,
+            text_part_id,
+            StreamErrorCode.internal_error,
+            "The chat stream ended before persistence completed.",
+        ):
+            yield chunk

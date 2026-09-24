@@ -36,6 +36,7 @@ export type SourceType = "material";
 export type StreamErrorCode =
   | "generation_failed"
   | "internal_error"
+  | "save_result_unconfirmed"
   | "usage_limit_exceeded"
   | "weekly_usage_limit_exceeded";
 /**
@@ -230,7 +231,7 @@ export interface ChatStreamSourceDocument {
   pageNumber?: number;
 }
 /**
- * 今回の往復で作成された sequence のバージョン分岐メタデータ。GET /v1/threads/{thread_id} を再取得しなくても、送信直後のメッセージを編集・バージョン切替の対象にできるようにする。ツリー管理下にない書き込み（バージョン分岐が未設定のレガシースレッドへの追記）では配信されない。
+ * 今回の往復で作成・保存された sequence のバージョン分岐メタデータ。正常な保存完了では finish-step の直前に必ず1回送信する。GET /v1/threads/{thread_id} を再取得せず、送信直後の編集・バージョン切替に使う。
  */
 export interface ChatStreamDataSequence {
   type: "data-sequence";

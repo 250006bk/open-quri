@@ -80,7 +80,17 @@ interface StoredThread {
 }
 
 const threads: Map<string, StoredThread> = new Map()
-const streamDelay: typeof mswDelay = import.meta.env.MODE === 'test' ? async () => {} : mswDelay
+
+function createStreamDelay(): typeof mswDelay {
+  if (import.meta.env.MODE !== 'test') return mswDelay
+  let yielded = false
+  return async () => {
+    if (yielded) return
+    yielded = true
+    // MSWがResponseを呼び出し側へ渡し、完了前のcancelを観測できる機会を1回だけ作る。
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+}
 
 /** テスト用: インメモリ state をリセット */
 export function resetChatState() {
@@ -128,6 +138,16 @@ function resolveActiveLeaf(thread: StoredThread, selectedSequenceId: string): st
     current = next
   }
   return current.id
+}
+
+function updateActivePathToSequence(thread: StoredThread, selectedSequenceId: string): void {
+  let child = findSequence(thread, selectedSequenceId)
+  while (child?.parent_sequence_id) {
+    const parent = findSequence(thread, child.parent_sequence_id)
+    if (!parent) break
+    parent.active_child_sequence_id = child.id
+    child = parent
+  }
 }
 
 function activePathMessages(thread: StoredThread): StoredMessage[] {
@@ -209,6 +229,7 @@ export const chatHandlers = [
     if (!findSequence(thread, sequenceId)) {
       return HttpResponse.json({ detail: 'Sequence not found' }, { status: 404 })
     }
+    updateActivePathToSequence(thread, sequenceId)
     thread.current_leaf_sequence_id = resolveActiveLeaf(thread, sequenceId)
     return new HttpResponse(null, { status: 204 })
   }),
@@ -387,93 +408,105 @@ export const chatHandlers = [
       assistant_message: assistantMessage,
     }
 
-    thread.sequences.push(sequence)
-    if (parentSequenceId) {
-      const parent = findSequence(thread, parentSequenceId)
-      if (parent) parent.active_child_sequence_id = sequenceId
-    }
-    thread.current_leaf_sequence_id = sequenceId
-    thread.last_message_at = new Date().toISOString()
-
     // SSEストリーミングレスポンスを構築
     const encoder = new TextEncoder()
+    const streamDelay = createStreamDelay()
+    let cancelled = false
     const stream = new ReadableStream({
-      async start(controller) {
-        const send = (event: ChatStreamEvent) => {
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`))
-        }
-
-        // メッセージ開始
-        send({ type: 'start', messageId })
-
-        // カスタムデータ: threadId + requestToken通知
-        send({
-          type: 'data-thread',
-          data: { threadId: threadId, requestToken: body.request_token },
-        })
-
-        // ステップ開始
-        send({ type: 'start-step' })
-
-        // テキスト部品開始
-        send({ type: 'text-start', id: textPartId })
-
-        // ストリーミングレイテンシをシミュレーション
-        await streamDelay(100)
-
-        // テキスト差分（適度なチャンクサイズで）
-        const text = mockResponse.response
-        const chunkSize = 15
-        for (let i = 0; i < text.length; i += chunkSize) {
-          const chunk = text.slice(i, i + chunkSize)
-          send({ type: 'text-delta', id: textPartId, delta: chunk })
-          await streamDelay(50)
-        }
-
-        // テキスト部品終了
-        send({ type: 'text-end', id: textPartId })
-
-        // 引用元ドキュメント
-        if (mockResponse.citations) {
-          for (const c of mockResponse.citations) {
-            send({
-              type: 'source-document',
-              sourceType: c.sourceType,
-              mediaType: c.mediaType,
-              title: c.title,
-              excerpt: c.excerpt,
-              materialId: c.materialId,
-              documentType: c.documentType,
-              ...(c.pageNumber != null && { pageNumber: c.pageNumber }),
-              ...(c.externalUrl != null && { externalUrl: c.externalUrl }),
-            })
+      start(controller) {
+        void (async () => {
+          const send = (event: ChatStreamEvent) => {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`))
           }
-        }
 
-        // 今回の往復の sequence メタデータ。クライアントはこれを受け取ることで、
-        // ストリーム完了後にスレッド詳細を取り直さずに編集・バージョン切替ができる。
-        const siblingSequenceIds = sequenceSiblings(thread, sequence).map((s) => s.id)
-        send({
-          type: 'data-sequence',
-          data: {
-            sequenceId,
-            parentSequenceId,
-            siblingIndex: siblingSequenceIds.indexOf(sequenceId),
-            siblingCount: siblingSequenceIds.length,
-            siblingIds: siblingSequenceIds,
-          },
+          // メッセージ開始
+          send({ type: 'start', messageId })
+
+          // カスタムデータ: threadId + requestToken通知
+          send({
+            type: 'data-thread',
+            data: { threadId: threadId, requestToken: body.request_token },
+          })
+
+          // ステップ開始
+          send({ type: 'start-step' })
+
+          // テキスト部品開始
+          send({ type: 'text-start', id: textPartId })
+
+          // ストリーミングレイテンシをシミュレーション
+          await streamDelay(100)
+
+          // テキスト差分（適度なチャンクサイズで）
+          const text = mockResponse.response
+          const chunkSize = 15
+          for (let i = 0; i < text.length; i += chunkSize) {
+            const chunk = text.slice(i, i + chunkSize)
+            send({ type: 'text-delta', id: textPartId, delta: chunk })
+            await streamDelay(50)
+          }
+
+          // テキスト部品終了
+          send({ type: 'text-end', id: textPartId })
+
+          // 引用元ドキュメント
+          if (mockResponse.citations) {
+            for (const c of mockResponse.citations) {
+              send({
+                type: 'source-document',
+                sourceType: c.sourceType,
+                mediaType: c.mediaType,
+                title: c.title,
+                excerpt: c.excerpt,
+                materialId: c.materialId,
+                documentType: c.documentType,
+                ...(c.pageNumber != null && { pageNumber: c.pageNumber }),
+                ...(c.externalUrl != null && { externalUrl: c.externalUrl }),
+              })
+            }
+          }
+
+          if (cancelled) return
+
+          // 実APIと同じく、生成完了後にだけ今回の往復とactive leafを保存する。
+          thread.sequences.push(sequence)
+          if (parentSequenceId) {
+            const parent = findSequence(thread, parentSequenceId)
+            if (parent) parent.active_child_sequence_id = sequenceId
+          }
+          thread.current_leaf_sequence_id = sequenceId
+          thread.last_message_at = new Date().toISOString()
+
+          // 今回の往復の sequence メタデータ。クライアントはこれを受け取ることで、
+          // ストリーム完了後にスレッド詳細を取り直さずに編集・バージョン切替ができる。
+          const siblingSequenceIds = sequenceSiblings(thread, sequence).map((s) => s.id)
+          send({
+            type: 'data-sequence',
+            data: {
+              sequenceId,
+              parentSequenceId,
+              siblingIndex: siblingSequenceIds.indexOf(sequenceId),
+              siblingCount: siblingSequenceIds.length,
+              siblingIds: siblingSequenceIds,
+            },
+          })
+
+          // ステップ完了
+          send({ type: 'finish-step' })
+
+          // メッセージ完了
+          send({ type: 'finish', reason: 'stop' })
+
+          // SSE終了シグナル
+          controller.enqueue(encoder.encode('data: [DONE]\n\n'))
+
+          controller.close()
+        })().catch((error: unknown) => {
+          if (!cancelled) controller.error(error)
         })
-
-        // ステップ完了
-        send({ type: 'finish-step' })
-
-        // メッセージ完了
-        send({ type: 'finish', reason: 'stop' })
-
-        // SSE終了シグナル
-        controller.enqueue(encoder.encode('data: [DONE]\n\n'))
-
-        controller.close()
+      },
+      cancel() {
+        cancelled = true
       },
     })
 

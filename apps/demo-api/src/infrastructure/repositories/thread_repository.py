@@ -33,7 +33,6 @@ from quri_chat_core.domain.value_objects.message_id import MessageId
 from quri_chat_core.domain.value_objects.message_role import MessageRole
 from quri_chat_core.domain.value_objects.parent_ref import (
     ParentRef,
-    RootParent,
     SequenceParent,
 )
 from quri_chat_core.domain.value_objects.scope import CourseScope, LectureScope, Scope
@@ -356,6 +355,17 @@ class SqliteThreadRepository:
         thread_internal_id = thread_row["id"]
         current_leaf_internal = thread_row["current_leaf_sequence_id"]
 
+        if current_leaf_internal is None:
+            return Thread(
+                id=ThreadId(value=UUID(thread_row["external_id"])),
+                title=thread_row["title"],
+                scope=_json_to_scope(thread_row["scope"]),
+                started_at=_parse_dt(thread_row["created_at"]),
+                last_message_at=None,
+                sequences=(),
+                current_leaf_sequence_id=None,
+            )
+
         # スレッド内の全 sequence を created_at, id 昇順で取得（兄弟順の安定基準）
         seq_rows = self._conn.execute(
             "SELECT id, external_id, parent_sequence_id, trace_steps "
@@ -377,58 +387,40 @@ class SqliteThreadRepository:
                 seq_by_internal[internal_id]["trace_steps"], ext_by_internal[internal_id]
             )
 
-        if current_leaf_internal is None:
-            # フォールバック: バージョン分岐が未設定の既存スレッドは全 sequence をフラットに返す。
-            # parent / sibling_* は付与しない（None のまま）。
-            sequences = tuple(
-                Sequence(
-                    id=SequenceId(value=ext_by_internal[row["id"]]),
-                    type=SequenceType.LEARNER_QUESTION,
-                    messages=tuple(messages_by_seq.get(row["id"], [])),
-                    trace=_trace(row["id"]),
-                )
-                for row in seq_rows
+        path_internal: list[int] = []
+        node: int | None = current_leaf_internal
+        while node is not None and node in seq_by_internal:
+            path_internal.append(node)
+            node = seq_by_internal[node]["parent_sequence_id"]
+        path_internal.reverse()
+
+        sibling_groups: dict[int | None, list[int]] = {}
+        for row in seq_rows:
+            sibling_groups.setdefault(row["parent_sequence_id"], []).append(row["id"])
+
+        path_sequences: list[Sequence] = []
+        for internal_id in path_internal:
+            parent_internal = seq_by_internal[internal_id]["parent_sequence_id"]
+            group = sibling_groups[parent_internal]
+            parent_external = (
+                ext_by_internal[parent_internal] if parent_internal is not None else None
             )
-            current_leaf_external = None
-        else:
-            # アクティブパス: current_leaf から parent を上向きに辿る一意の1本道（root 先頭へ反転）
-            path_internal: list[int] = []
-            node: int | None = current_leaf_internal
-            while node is not None and node in seq_by_internal:
-                path_internal.append(node)
-                node = seq_by_internal[node]["parent_sequence_id"]
-            path_internal.reverse()
-
-            # 兄弟グループ: 同じ親（None=root 群）ごとに created_at, id 昇順で並べる
-            sibling_groups: dict[int | None, list[int]] = {}
-            for row in seq_rows:
-                sibling_groups.setdefault(row["parent_sequence_id"], []).append(row["id"])
-
-            path_sequences: list[Sequence] = []
-            for internal_id in path_internal:
-                parent_internal = seq_by_internal[internal_id]["parent_sequence_id"]
-                group = sibling_groups[parent_internal]
-                parent_external = (
-                    ext_by_internal[parent_internal] if parent_internal is not None else None
+            path_sequences.append(
+                Sequence(
+                    id=SequenceId(value=ext_by_internal[internal_id]),
+                    type=SequenceType.LEARNER_QUESTION,
+                    messages=tuple(messages_by_seq.get(internal_id, [])),
+                    trace=_trace(internal_id),
+                    parent_sequence_id=(
+                        SequenceId(value=parent_external) if parent_external is not None else None
+                    ),
+                    sibling_index=group.index(internal_id),
+                    sibling_count=len(group),
+                    sibling_ids=tuple(SequenceId(value=ext_by_internal[g]) for g in group),
                 )
-                path_sequences.append(
-                    Sequence(
-                        id=SequenceId(value=ext_by_internal[internal_id]),
-                        type=SequenceType.LEARNER_QUESTION,
-                        messages=tuple(messages_by_seq.get(internal_id, [])),
-                        trace=_trace(internal_id),
-                        parent_sequence_id=(
-                            SequenceId(value=parent_external)
-                            if parent_external is not None
-                            else None
-                        ),
-                        sibling_index=group.index(internal_id),
-                        sibling_count=len(group),
-                        sibling_ids=tuple(SequenceId(value=ext_by_internal[g]) for g in group),
-                    )
-                )
-            sequences = tuple(path_sequences)
-            current_leaf_external = ext_by_internal.get(current_leaf_internal)
+            )
+        sequences = tuple(path_sequences)
+        current_leaf_external = ext_by_internal.get(current_leaf_internal)
 
         return Thread(
             id=ThreadId(value=UUID(thread_row["external_id"])),
@@ -498,16 +490,10 @@ class SqliteThreadRepository:
     def _set_active_sequence_sync(self, thread_external_id: UUID, sequence_id: UUID) -> None:
         with self._conn:  # BEGIN / COMMIT / ROLLBACK
             thread_row = self._conn.execute(
-                "SELECT id, current_leaf_sequence_id FROM threads WHERE external_id = ?",
+                "SELECT id FROM threads WHERE external_id = ?",
                 (str(thread_external_id),),
             ).fetchone()
             if thread_row is None:
-                raise ThreadNotFoundError(ThreadId(value=thread_external_id))
-            if thread_row["current_leaf_sequence_id"] is None:
-                # レガシースレッド（current_leaf=NULL）の sequence はどのツリーにも属さない。
-                # 切替を許すと current_leaf が立って tree モードへ反転し、親リンクの無い
-                # 既存履歴がアクティブパスから消えるため、「ツリーに属さない」existence
-                # 隠蔽として拒否する（通常送信のフラット追記保護と対称の読み書き保護）。
                 raise ThreadNotFoundError(ThreadId(value=thread_external_id))
             thread_internal_id = thread_row["id"]
 
@@ -594,25 +580,9 @@ class SqliteThreadRepository:
                 raise ThreadNotFoundError(ThreadId(value=thread_external_id))
             thread_internal_id = thread_row["id"]
 
-            # 親の解決と「tree モードにするか」の判定（quri 側実装と同じ意味論）:
-            #  - SequenceParent: その親の下に子を作成（第二階層以降の編集）→ tree 化
-            #  - RootParent: 仮想 root 直下に第一階層 sequence を作成（第一階層の編集＝
-            #    既存第一階層の兄弟バージョン。新規スレッド初回送信と同一の操作）→ tree 化。
-            #    ただしレガシースレッド（current_leaf なし & 既存 sequence あり）は拒否——
-            #    許すと既存のフラット履歴が全てアクティブパスから外れ、かつ NULL 親の既存
-            #    sequence 全体が新 sequence の「兄弟バージョン」として誤表示される
-            #    （set_active_sequence のレガシー拒否と対称の書き込み保護）。
-            #  - None & current_leaf あり: tree-native の通常送信 → current_leaf の子
-            #  - None & current_leaf なし: 新規スレッドの初回なら tree 開始、既存
-            #    sequence を持つレガシースレッドなら履歴保護のためフラット追記
-            #    （tree 化すると親リンクの無い既存履歴がアクティブパスから消えるため、
-            #    current_leaf を設定せず据え置く）。
-            # SequenceParent の親が存在しない・当該スレッドに属さない場合は、黙って
-            # ルート化せず ThreadNotFoundError を送出する（存在隠蔽の 404。
-            # トランザクションごと巻き戻す）。
+            # 親がスレッドに属さない場合は存在隠蔽のため拒否する。
             parent_internal_id: int | None
             parent_external: UUID | None
-            set_current_leaf: bool
             if isinstance(parent, SequenceParent):
                 parent_row = self._conn.execute(
                     "SELECT id, external_id FROM sequences WHERE external_id = ? AND thread_id = ?",
@@ -622,31 +592,12 @@ class SqliteThreadRepository:
                     raise ThreadNotFoundError(ThreadId(value=thread_external_id))
                 parent_internal_id = parent_row["id"]
                 parent_external = UUID(parent_row["external_id"])
-                set_current_leaf = True
-            elif isinstance(parent, RootParent):
-                parent_internal_id = None
-                parent_external = None
-                if thread_row["current_leaf_sequence_id"] is None:
-                    existing = self._conn.execute(
-                        "SELECT 1 FROM sequences WHERE thread_id = ? LIMIT 1",
-                        (thread_internal_id,),
-                    ).fetchone()
-                    if existing is not None:
-                        # レガシースレッドに第一階層のツリーは存在しない（存在隠蔽）
-                        raise ThreadNotFoundError(ThreadId(value=thread_external_id))
-                set_current_leaf = True
-            elif thread_row["current_leaf_sequence_id"] is not None:
+            elif parent is None:
                 parent_internal_id = thread_row["current_leaf_sequence_id"]
                 parent_external = self._external_id_of_sequence(parent_internal_id)
-                set_current_leaf = True
             else:
                 parent_internal_id = None
                 parent_external = None
-                existing = self._conn.execute(
-                    "SELECT 1 FROM sequences WHERE thread_id = ? LIMIT 1",
-                    (thread_internal_id,),
-                ).fetchone()
-                set_current_leaf = existing is None  # 既存なし=新規スレッド初回のみ tree 開始
 
             # sequence 挿入（解決した親を parent_sequence_id に設定）
             seq_eid = str(uuid4())
@@ -698,49 +649,29 @@ class SqliteThreadRepository:
                 )
 
             # 表示中の枝の末端（current_leaf）を新 sequence へ進める。
-            # レガシースレッドへのフラット追記（set_current_leaf=False）では current_leaf を
-            # 据え置き、スレッドの updated_at のみ最終メッセージ時刻へ進める。
-            # messages が空（実運用では起きないが防御的に）のときは last_at=None とし、
-            # quri 側と同じく tree モードでは now にフォールバック、フラット追記では
-            # updated_at を触らない。
             last_at = saved_messages[-1].sent_at.isoformat() if saved_messages else None
-            if set_current_leaf:
+            self._conn.execute(
+                "UPDATE threads SET current_leaf_sequence_id = ?, updated_at = ? WHERE id = ?",
+                (seq_internal_id, last_at if last_at is not None else now, thread_internal_id),
+            )
+            if parent_internal_id is not None:
                 self._conn.execute(
-                    "UPDATE threads SET current_leaf_sequence_id = ?, updated_at = ? WHERE id = ?",
-                    (seq_internal_id, last_at if last_at is not None else now, thread_internal_id),
-                )
-                # 親があれば、その分岐点で最後に開いた子（active_child）を新 sequence に記録する
-                if parent_internal_id is not None:
-                    self._conn.execute(
-                        "UPDATE sequences SET active_child_sequence_id = ?, updated_at = ? "
-                        "WHERE id = ?",
-                        (seq_internal_id, now, parent_internal_id),
-                    )
-            elif last_at is not None:
-                self._conn.execute(
-                    "UPDATE threads SET updated_at = ? WHERE id = ?",
-                    (last_at, thread_internal_id),
+                    "UPDATE sequences SET active_child_sequence_id = ?, updated_at = ? "
+                    "WHERE id = ?",
+                    (seq_internal_id, now, parent_internal_id),
                 )
 
             # 兄弟（同じ親を持つ sequence）を同一トランザクション内で数え、read 経路と
             # 同じ並び（created_at, id 昇順）で戻り値に載せる。ストリーム完了時にこれを
             # SSE で配信し、クライアントが再取得なしでバージョン切替 UI を出せるようにする。
-            # フラット追記（set_current_leaf=False）では導出しない——ツリーに属さないため
-            # 親 NULL の既存フラット履歴を兄弟バージョンとして数えてしまう
-            # （read 経路のレガシーフォールバックと対称）。
-            sibling_ids: tuple[SequenceId, ...] | None = None
-            sibling_index: int | None = None
-            if set_current_leaf:
-                sibling_rows = self._conn.execute(
-                    "SELECT id, external_id FROM sequences "
-                    "WHERE thread_id = ? AND parent_sequence_id IS ? "
-                    "ORDER BY created_at ASC, id ASC",
-                    (thread_internal_id, parent_internal_id),
-                ).fetchall()
-                sibling_ids = tuple(
-                    SequenceId(value=UUID(row["external_id"])) for row in sibling_rows
-                )
-                sibling_index = [row["id"] for row in sibling_rows].index(seq_internal_id)
+            sibling_rows = self._conn.execute(
+                "SELECT id, external_id FROM sequences "
+                "WHERE thread_id = ? AND parent_sequence_id IS ? "
+                "ORDER BY created_at ASC, id ASC",
+                (thread_internal_id, parent_internal_id),
+            ).fetchall()
+            sibling_ids = tuple(SequenceId(value=UUID(row["external_id"])) for row in sibling_rows)
+            sibling_index = [row["id"] for row in sibling_rows].index(seq_internal_id)
 
         return Sequence(
             id=SequenceId(value=UUID(seq_eid)),
@@ -751,7 +682,7 @@ class SqliteThreadRepository:
             if parent_external is not None
             else None,
             sibling_index=sibling_index,
-            sibling_count=len(sibling_ids) if sibling_ids is not None else None,
+            sibling_count=len(sibling_ids),
             sibling_ids=sibling_ids,
         )
 

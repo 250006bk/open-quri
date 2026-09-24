@@ -3,7 +3,7 @@
   "$id": "data-sequence",
   "$comment": "Vercel AI SDK Data Stream Protocol: Custom Data Part (data-* pattern)",
   "title": "ChatStreamDataSequence",
-  "description": "今回の往復で作成された sequence のバージョン分岐メタデータ。GET /v1/threads/{thread_id} を再取得しなくても、送信直後のメッセージを編集・バージョン切替の対象にできるようにする。ツリー管理下にない書き込み（バージョン分岐が未設定のレガシースレッドへの追記）では配信されない。",
+  "description": "今回の往復で作成・保存された sequence のバージョン分岐メタデータ。正常な保存完了では finish-step の直前に必ず1回送信する。GET /v1/threads/{thread_id} を再取得せず、送信直後の編集・バージョン切替に使う。",
   "type": "object",
   "additionalProperties": false,
   "required": ["type", "data"],

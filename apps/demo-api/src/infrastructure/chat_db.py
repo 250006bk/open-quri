@@ -1,9 +1,7 @@
-"""chat.sqlite - チャット永続化データベース
+"""chat.sqlite - チャット永続化データベース。
 
-スレッド、シーケンス、メッセージ、ユーザー設定を格納する読み書き可能な DB。
-単一ユーザー向けの軽量設計。スキーマ進化は CREATE TABLE IF NOT EXISTS と
-不足カラムの ALTER TABLE 追加（_ensure_columns）だけで既存 DB を追い付かせる
-（それでも壊れたら削除して再生成する運用）。
+スレッド、シーケンス、メッセージ、ユーザー設定を格納する単一ユーザー向けの軽量DB。
+使い捨てのdemo用DBなので、スキーマ移行は行わず削除・再生成で更新する。
 """
 
 import sqlite3
@@ -24,8 +22,7 @@ CREATE TABLE IF NOT EXISTS threads (
     scope TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
-    -- メッセージ編集バージョン分岐: 現在表示中の枝の末端 sequence（内部 id）。
-    -- NULL の既存スレッドはフラット表示にフォールバックする。
+    -- 現在表示中の枝の末端 sequence（内部 id）。空スレッドだけが NULL。
     current_leaf_sequence_id INTEGER REFERENCES sequences(id)
 );
 
@@ -56,56 +53,64 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 """
 
+_INCOMPATIBLE_SCHEMA_ERROR = (
+    "既存のchat.sqliteは現行スキーマと互換性がありません。"
+    "chat.sqliteを削除してdemo-apiを再起動してください。"
+)
 
-def _ensure_columns(conn: sqlite3.Connection) -> None:
-    """バージョン分岐導入で追加された4カラムを既存 DB に素朴に追い付かせる。
 
-    バージョン分岐カラム導入前に作られた chat.sqlite でも、repository が
-    no such column で落ちずにそのまま使い続けられるようにする。
-    冪等（不足がなければ何もしない）。
+def _validate_existing_schema(conn: sqlite3.Connection) -> None:
+    """バージョン分岐導入前のDBには、移行せず再生成を案内する。"""
+    thread_columns = {row["name"] for row in conn.execute("PRAGMA table_info(threads)")}
+    sequence_columns = {row["name"] for row in conn.execute("PRAGMA table_info(sequences)")}
+    if not thread_columns and not sequence_columns:
+        return
 
-    汎用マイグレーション機構ではない: chat.sqlite はデモ用でスキーマ不一致時は
-    削除・再生成すればよく、将来のスキーマ変更に備えた枠組みへの投資はしない。
-    型定義は _CHAT_SCHEMA_DDL と完全一致させること（新規 DB と移行済み DB を同型に
-    保つ）。SQLite の制約上、REFERENCES 付きの後付けカラムはデフォルト NULL のみ可。
-    """
-    threads_cols = {row["name"] for row in conn.execute("PRAGMA table_info(threads)")}
-    if "current_leaf_sequence_id" not in threads_cols:
-        conn.execute(
-            "ALTER TABLE threads ADD COLUMN current_leaf_sequence_id INTEGER REFERENCES sequences(id)"
-        )
-    seq_cols = {row["name"] for row in conn.execute("PRAGMA table_info(sequences)")}
-    if "parent_sequence_id" not in seq_cols:
-        conn.execute(
-            "ALTER TABLE sequences ADD COLUMN parent_sequence_id INTEGER REFERENCES sequences(id)"
-        )
-    if "active_child_sequence_id" not in seq_cols:
-        conn.execute(
-            "ALTER TABLE sequences ADD COLUMN active_child_sequence_id INTEGER "
-            "REFERENCES sequences(id)"
-        )
-    if "updated_at" not in seq_cols:
-        conn.execute("ALTER TABLE sequences ADD COLUMN updated_at TEXT")
+    if (
+        "current_leaf_sequence_id" not in thread_columns
+        or not {
+            "parent_sequence_id",
+            "active_child_sequence_id",
+            "updated_at",
+        }
+        <= sequence_columns
+    ):
+        raise RuntimeError(_INCOMPATIBLE_SCHEMA_ERROR)
+
+    legacy_thread = conn.execute(
+        """
+        SELECT 1
+        FROM threads
+        WHERE current_leaf_sequence_id IS NULL
+          AND EXISTS (
+              SELECT 1
+              FROM sequences
+              WHERE sequences.thread_id = threads.id
+          )
+        LIMIT 1
+        """
+    ).fetchone()
+    if legacy_thread is not None:
+        raise RuntimeError(_INCOMPATIBLE_SCHEMA_ERROR)
 
 
 def init_chat_db(path: Path) -> sqlite3.Connection:
-    """chat.sqlite を初期化して接続を返す。
+    """chat.sqliteを初期化して接続を返す。
 
-    テーブルが存在しない場合は CREATE TABLE IF NOT EXISTS で作成する。
-    ファイルが存在しない場合は新規作成する。
-    既存 DB に対しては、後のバージョンで追加されたカラム（バージョン分岐関連）を
-    _ensure_columns が ALTER TABLE で補う。
+    既存DBのスキーマが現行定義と異なる場合は移行せず、削除・再生成を案内する。
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(path), check_same_thread=False)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    conn.execute("PRAGMA journal_mode = WAL")
-    conn.executescript(_CHAT_SCHEMA_DDL)
-    # 旧スキーマの既存 DB は CREATE TABLE IF NOT EXISTS では更新されないため、
-    # 不足カラムをここで追い付かせる
-    _ensure_columns(conn)
-    # 単一ユーザー向けのデフォルト設定行を確保
-    conn.execute("INSERT OR IGNORE INTO user_settings (id, display_locale) VALUES (1, 'ja')")
-    conn.commit()
+    try:
+        conn.execute("PRAGMA foreign_keys = ON")
+        _validate_existing_schema(conn)
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.executescript(_CHAT_SCHEMA_DDL)
+        conn.execute("INSERT OR IGNORE INTO user_settings (id, display_locale) VALUES (1, 'ja')")
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        conn.close()
+        raise
     return conn

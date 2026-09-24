@@ -34,6 +34,12 @@ async function postChat(body: Record<string, unknown>) {
   return response
 }
 
+async function completeChat(body: Record<string, unknown>) {
+  const response = await postChat(body)
+  await response.text()
+  return response
+}
+
 async function getThread(threadId: string): Promise<ThreadDetail> {
   const response = await fetch(`/v1/threads/${threadId}`)
   expect(response.status).toBe(200)
@@ -72,7 +78,7 @@ describe('Chat API Handler', () => {
   afterAll(() => server.close())
 
   it('stores sequence metadata and current leaf for a new message', async () => {
-    const response = await postChat({
+    const response = await completeChat({
       thread_id: 'thread-sequence',
       message: 'What is retrieval augmented generation?',
     })
@@ -90,6 +96,21 @@ describe('Chat API Handler', () => {
     })
     expect(thread.messages[0].sibling_ids).toEqual([thread.messages[0].sequence_id])
     expect(thread.messages[1].sequence_id).toBe(thread.messages[0].sequence_id)
+  })
+
+  it('does not save the turn when the stream is cancelled before completion', async () => {
+    const response = await postChat({
+      thread_id: 'thread-cancelled-stream',
+      message: 'This turn must remain unsaved',
+    })
+    expect(response.body).not.toBeNull()
+
+    void response.body!.cancel()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    const thread = await getThread('thread-cancelled-stream')
+    expect(thread.messages).toEqual([])
+    expect(thread.current_leaf_sequence_id).toBeNull()
   })
 
   it('streams data-sequence carrying the same metadata the thread detail returns', async () => {
@@ -113,7 +134,7 @@ describe('Chat API Handler', () => {
   })
 
   it('streams data-sequence with the sibling position after an edit', async () => {
-    await postChat({ thread_id: 'thread-data-sequence-edit', message: 'Original prompt' })
+    await completeChat({ thread_id: 'thread-data-sequence-edit', message: 'Original prompt' })
     const first = await getThread('thread-data-sequence-edit')
     const rootSequenceId = first.messages[0].sequence_id
 
@@ -133,7 +154,7 @@ describe('Chat API Handler', () => {
 
   it('creates a sibling sequence when parent {type: sequence} points at an existing parent', async () => {
     // 1往復目: sequence A (第一階層, parent_sequence_id=null)
-    await postChat({
+    await completeChat({
       thread_id: 'thread-edit',
       message: 'Original prompt',
     })
@@ -141,7 +162,7 @@ describe('Chat API Handler', () => {
     const rootSequenceId = first.messages[0].sequence_id
 
     // 2往復目: sequence B (parent=A, 通常送信で current_leaf=A の下に追加), current_leaf=B
-    await postChat({
+    await completeChat({
       thread_id: 'thread-edit',
       message: 'Follow up prompt',
     })
@@ -151,7 +172,7 @@ describe('Chat API Handler', () => {
     )!.sequence_id
 
     // 編集: B の親（=A）を parent に指定 → A の下に B と同じ親を持つ兄弟 sequence C を作る
-    const response = await postChat({
+    const response = await completeChat({
       thread_id: 'thread-edit',
       message: 'Edited prompt',
       parent: { type: 'sequence', sequence_id: rootSequenceId },
@@ -178,11 +199,11 @@ describe('Chat API Handler', () => {
   })
 
   it('creates a first-tier sibling when parent is {type: root}', async () => {
-    await postChat({ thread_id: 'thread-edit-root', message: 'Original prompt' })
+    await completeChat({ thread_id: 'thread-edit-root', message: 'Original prompt' })
     const first = await getThread('thread-edit-root')
     const rootSequenceId = first.messages[0].sequence_id
 
-    const response = await postChat({
+    const response = await completeChat({
       thread_id: 'thread-edit-root',
       message: 'Edited first prompt',
       parent: { type: 'root' },
@@ -200,17 +221,17 @@ describe('Chat API Handler', () => {
 
   it('switches the visible path through sequences/{sequence_id}/active', async () => {
     // 1往復目: A, 2往復目: B (parent=A), 編集で C (parent=A, B の兄弟)
-    await postChat({ thread_id: 'thread-version-switch', message: 'Original prompt' })
+    await completeChat({ thread_id: 'thread-version-switch', message: 'Original prompt' })
     const first = await getThread('thread-version-switch')
     const rootSequenceId = first.messages[0].sequence_id
 
-    await postChat({ thread_id: 'thread-version-switch', message: 'Follow up prompt' })
+    await completeChat({ thread_id: 'thread-version-switch', message: 'Follow up prompt' })
     const second = await getThread('thread-version-switch')
     const followUpSequenceId = second.messages.find(
       (m) => m.role === 'user' && m.content === 'Follow up prompt'
     )!.sequence_id
 
-    await postChat({
+    await completeChat({
       thread_id: 'thread-version-switch',
       message: 'Edited prompt',
       parent: { type: 'sequence', sequence_id: rootSequenceId },
@@ -232,16 +253,26 @@ describe('Chat API Handler', () => {
     expect(visibleContents).not.toContain('Edited prompt')
     const followUp = thread.messages.find((m) => m.content === 'Follow up prompt')!
     expect(followUp.sibling_count).toBe(2)
+
+    const rootResponse = await fetch(
+      `/v1/threads/thread-version-switch/sequences/${rootSequenceId}/active`,
+      { method: 'PUT' }
+    )
+    expect(rootResponse.status).toBe(204)
+    const restored = await getThread('thread-version-switch')
+    expect(restored.current_leaf_sequence_id).toBe(followUpSequenceId)
+    expect(restored.messages.map((m) => m.content)).toContain('Follow up prompt')
+    expect(restored.messages.map((m) => m.content)).not.toContain('Edited prompt')
   })
 
   it('descends the active_child chain to the leaf when a non-leaf sequence is activated', async () => {
     // 直線チェーン A→B→C を作る（各送信は current_leaf の下に伸びる）
-    await postChat({ thread_id: 'thread-chain', message: 'A prompt' })
+    await completeChat({ thread_id: 'thread-chain', message: 'A prompt' })
     const afterA = await getThread('thread-chain')
     const seqA = afterA.messages[0].sequence_id
 
-    await postChat({ thread_id: 'thread-chain', message: 'B prompt' })
-    await postChat({ thread_id: 'thread-chain', message: 'C prompt' })
+    await completeChat({ thread_id: 'thread-chain', message: 'B prompt' })
+    await completeChat({ thread_id: 'thread-chain', message: 'C prompt' })
     const afterC = await getThread('thread-chain')
     const seqC = afterC.messages.find((m) => m.content === 'C prompt')!.sequence_id
     expect(afterC.current_leaf_sequence_id).toBe(seqC)
@@ -267,18 +298,18 @@ describe('Chat API Handler', () => {
   it('drops descendants of the edited sequence from the active path', async () => {
     // A→B→D を作り、B の親 A を指定して編集（B の兄弟 E を作成）。
     // 編集後のアクティブパスは A→E で、B と その子孫 D は経路外になる。
-    await postChat({ thread_id: 'thread-edit-drop', message: 'A prompt' })
+    await completeChat({ thread_id: 'thread-edit-drop', message: 'A prompt' })
     const afterA = await getThread('thread-edit-drop')
     const seqA = afterA.messages[0].sequence_id
 
-    await postChat({ thread_id: 'thread-edit-drop', message: 'B prompt' })
+    await completeChat({ thread_id: 'thread-edit-drop', message: 'B prompt' })
     const afterB = await getThread('thread-edit-drop')
     const seqB = afterB.messages.find((m) => m.content === 'B prompt')!.sequence_id
 
-    await postChat({ thread_id: 'thread-edit-drop', message: 'D prompt' })
+    await completeChat({ thread_id: 'thread-edit-drop', message: 'D prompt' })
 
     // B を編集: B の親 A を parent に指定して E を作る
-    await postChat({
+    await completeChat({
       thread_id: 'thread-edit-drop',
       message: 'E prompt',
       parent: { type: 'sequence', sequence_id: seqA },
