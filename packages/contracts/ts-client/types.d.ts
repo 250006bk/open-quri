@@ -807,6 +807,13 @@ export interface components {
             external_url?: string | null;
             file_type?: components["schemas"]["FileType"];
             /**
+             * Format: uri
+             * @description PDF教材の表紙画像を閲覧するためのURL。
+             *     表紙が未生成の場合、またはPDF以外の教材の場合はnull。
+             * @example https://materials.example.com/material-covers/550e8400/source-object-sha256.webp?X-Amz-Expires=3600
+             */
+            thumbnail_url?: string | null;
+            /**
              * @description ノートブック（.ipynb）教材に紐づく Google ドライブのファイル ID。
              *     受講生はこの ID から Colab URL を組み立てて開く（URL の組み立てはフロントエンド）。
              *     ノートブック以外・未紐づけの場合は null。

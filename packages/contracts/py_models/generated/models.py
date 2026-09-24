@@ -135,6 +135,15 @@ class MaterialListItem(BaseModel):
         ),
     ] = None
     file_type: FileType | None = None
+    thumbnail_url: Annotated[
+        AnyUrl | None,
+        Field(
+            description="PDF教材の表紙画像を閲覧するためのURL。\n表紙が未生成の場合、またはPDF以外の教材の場合はnull。\n",
+            examples=[
+                "https://materials.example.com/material-covers/550e8400/source-object-sha256.webp?X-Amz-Expires=3600"
+            ],
+        ),
+    ] = None
     google_drive_file_id: Annotated[
         str | None,
         Field(

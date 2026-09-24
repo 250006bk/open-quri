@@ -141,6 +141,14 @@ MaterialListItem:
       example: https://www.notion.so/page-id
     file_type:
       $ref: '#/FileType'
+    thumbnail_url:
+      type: string
+      format: uri
+      nullable: true
+      description: |
+        PDF教材の表紙画像を閲覧するためのURL。
+        表紙が未生成の場合、またはPDF以外の教材の場合はnull。
+      example: https://materials.example.com/material-covers/550e8400/source-object-sha256.webp?X-Amz-Expires=3600
     google_drive_file_id:
       type: string
       nullable: true
