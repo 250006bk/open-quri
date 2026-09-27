@@ -21,7 +21,7 @@ DEMO_USER_EXTERNAL_ID = "00000000-0000-0000-0000-000000000001"
 # open-quri の demo-api はコース登録を持たない単一ユーザーのため、
 # quri 本体のようなコース対応言語の和集合ではなく、demo が持つ教材言語
 # (ja/en。learning-app の辞書も ja/en のみ) を固定の対応言語集合とする
-DEMO_AVAILABLE_LOCALES: tuple[DisplayLocale, ...] = (DisplayLocale("en"), DisplayLocale("ja"))
+DEMO_AVAILABLE_LOCALES: frozenset[str] = frozenset({"en", "ja"})
 
 
 @router.put("/me", response_model=EnsureCurrentUserResponse)
@@ -43,7 +43,7 @@ async def update_my_user_settings(
     thread_repo: ThreadRepoDep,
 ) -> Response:
     """ユーザー設定を更新する"""
-    if request.display_locale not in DEMO_AVAILABLE_LOCALES:
+    if request.display_locale.root not in DEMO_AVAILABLE_LOCALES:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"Unsupported display_locale: {request.display_locale.root}",
@@ -55,7 +55,9 @@ async def update_my_user_settings(
 @router.get("/me/available-locales", response_model=AvailableLocalesResponse)
 async def list_my_available_locales() -> AvailableLocalesResponse:
     """対応言語一覧を取得する（open-quri: demo が持つ教材言語の固定集合）"""
-    return AvailableLocalesResponse(locales=list(DEMO_AVAILABLE_LOCALES))
+    return AvailableLocalesResponse(
+        locales=[DisplayLocale(locale) for locale in sorted(DEMO_AVAILABLE_LOCALES)]
+    )
 
 
 @router.get("/me/courses")
