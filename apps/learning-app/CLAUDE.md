@@ -44,6 +44,7 @@ Current app-wide stores:
 Feature-local stores:
 - `materialStore`
 - `chatStore`
+- `instructorQuestionCoachmarkStore`
 
 ## UI
 

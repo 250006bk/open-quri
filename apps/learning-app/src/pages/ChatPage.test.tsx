@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import ChatPage from './ChatPage'
 import { TestApiProvider } from '@/test/api-test-utils'
-import { useChatStore } from '@/features/chat'
+import { useChatStore, useInstructorQuestionCoachmarkStore } from '@/features/chat'
 
 const mockTrackEvent = vi.fn()
 vi.mock('@/lib/analytics', () => ({
@@ -2419,6 +2419,74 @@ describe('ChatPage', () => {
         expect(iq).toBeDefined()
         expect(iq!.canAskInstructor).toBe(true)
       })
+    })
+  })
+
+  describe('講師への質問の初回案内（コーチマーク）', () => {
+    type CoachmarkConfig = {
+      canAskInstructor: boolean
+      coachmark?: { onDismiss: () => void }
+      onOpenChange: (messageId: string, open: boolean) => void
+    }
+
+    const renderWithAnsweredThread = async (threadId: string) => {
+      useChatStore.getState().setMessages(threadId, [
+        { id: 'msg-1', role: 'user', content: '質問', timestamp: 1000 },
+        { id: 'msg-2', role: 'assistant', content: '回答', timestamp: 2000, feedback: null },
+      ])
+      useChatStore
+        .getState()
+        .setScope(threadId, { type: 'course', courseSlug: 'llm-2026s', label: 'LLM講座' })
+      renderChatPage(threadId)
+      await waitFor(() => expect(lastChatScreenProps.instructorQuestion).toBeDefined())
+      return () => lastChatScreenProps.instructorQuestion as CoachmarkConfig
+    }
+
+    beforeEach(() => {
+      useInstructorQuestionCoachmarkStore.setState({ dismissed: false })
+    })
+
+    it('まだ一度も閉じていなければ案内を出す', async () => {
+      const iq = await renderWithAnsweredThread('thread-cm-1')
+      await waitFor(() => expect(iq().canAskInstructor).toBe(true))
+      expect(iq().coachmark).toBeDefined()
+    })
+
+    it('表示しただけでは閉じた状態にせず、再読み込み相当でも案内を残す', async () => {
+      const iq = await renderWithAnsweredThread('thread-cm-revisit')
+      await waitFor(() => expect(iq().coachmark).toBeDefined())
+
+      await act(() => useInstructorQuestionCoachmarkStore.persist.rehydrate())
+
+      expect(useInstructorQuestionCoachmarkStore.getState().dismissed).toBe(false)
+      expect(iq().coachmark).toBeDefined()
+    })
+
+    it('閉じると案内が出なくなる', async () => {
+      const iq = await renderWithAnsweredThread('thread-cm-2')
+      await waitFor(() => expect(iq().coachmark).toBeDefined())
+
+      act(() => iq().coachmark!.onDismiss())
+
+      await waitFor(() => expect(iq().coachmark).toBeUndefined())
+      expect(useInstructorQuestionCoachmarkStore.getState().dismissed).toBe(true)
+    })
+
+    it('ボタンを押して送信フォームを開くと案内が出なくなる', async () => {
+      const iq = await renderWithAnsweredThread('thread-cm-3')
+      await waitFor(() => expect(iq().coachmark).toBeDefined())
+
+      act(() => iq().onOpenChange('msg-2', true))
+
+      await waitFor(() => expect(iq().coachmark).toBeUndefined())
+      expect(useInstructorQuestionCoachmarkStore.getState().dismissed).toBe(true)
+    })
+
+    it('すでに閉じたことがあるブラウザでは最初から案内を出さない', async () => {
+      useInstructorQuestionCoachmarkStore.setState({ dismissed: true })
+      const iq = await renderWithAnsweredThread('thread-cm-4')
+      await waitFor(() => expect(iq().canAskInstructor).toBe(true))
+      expect(iq().coachmark).toBeUndefined()
     })
   })
 

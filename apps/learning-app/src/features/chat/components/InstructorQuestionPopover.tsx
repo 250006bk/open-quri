@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { CircleCheck, Hand, Info, Loader2, MapPin, Send } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
+import { ChatMessageAction } from '@/components/ui/chat-message-actions'
 import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { t } from '@/i18n/messages'
+import { INSTRUCTOR_QUESTION_COACHMARK_TITLE_ID } from './InstructorQuestionCoachmark'
 
 export type InstructorQuestionPopoverProps = {
   /** Popover の開閉状態。呼び出し側が保持する。 */
@@ -37,6 +39,7 @@ export type InstructorQuestionPopoverProps = {
    * open になり canAskInstructor=false に転じても、確認ビューは閉じるまで表示し続ける。
    */
   submitted?: boolean
+  highlighted?: boolean
 }
 
 /**
@@ -61,6 +64,7 @@ export function InstructorQuestionPopover({
   isSubmitting = false,
   validationError,
   submitted = false,
+  highlighted = false,
 }: InstructorQuestionPopoverProps) {
   const [questionText, setQuestionText] = useState(initialQuestion)
 
@@ -79,19 +83,20 @@ export function InstructorQuestionPopover({
   // アイコンのみのボタン（copy/feedback と同じ icon-sm ghost）。AI 回答ごとにラベルが並ぶ冗長さを
   // 避けるため、ラベルは aria-label + tooltip（有効時=「講師にも質問する」/ 無効時=理由）で出す。
   const triggerButton = (
-    <Button
+    <ChatMessageAction
       type="button"
-      variant="ghost"
-      size="icon-sm"
-      aria-label={t('chat_ask_instructor_button')}
+      label={t('chat_ask_instructor_button')}
       aria-disabled={showDisabled ? true : undefined}
+      // 色だけでは案内対象を読み上げられないので、見出しを aria-describedby で結ぶ。
+      aria-describedby={highlighted ? INSTRUCTOR_QUESTION_COACHMARK_TITLE_ID : undefined}
       className={cn(
         'text-secondary-foreground hover:text-foreground',
-        showDisabled && 'cursor-not-allowed opacity-50 hover:text-secondary-foreground'
+        showDisabled && 'cursor-not-allowed opacity-50 hover:text-secondary-foreground',
+        highlighted && 'text-accent hover:text-accent'
       )}
     >
       <Hand className="size-4" aria-hidden="true" />
-    </Button>
+    </ChatMessageAction>
   )
 
   // 押せず、かつ閉じているとき: popover は開かず、理由を tooltip で表示する。

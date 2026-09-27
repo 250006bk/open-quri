@@ -42,6 +42,7 @@ import { cn } from '@/lib/utils'
 import { t } from '@/i18n/messages'
 import { ScrollToBottomButton } from '@/components/ui/scroll-to-bottom-button'
 import { InstructorQuestionDetailPanel } from './InstructorQuestionDetailPanel'
+import { InstructorQuestionCoachmark } from './InstructorQuestionCoachmark'
 import { InstructorQuestionPopover } from './InstructorQuestionPopover'
 import { StreamingStatus } from './streaming-status'
 import { ThoughtStepCollapsible } from './thought-step-collapsible'
@@ -534,6 +535,10 @@ export function ChatConversation({
 }: ChatConversationProps) {
   const hasMessages = messages.length > 0
   const containerRef = useRef<HTMLDivElement>(null)
+  const latestConversationMessageIndex = messages.reduce(
+    (latest, message, index) => (message.role === 'instructor_question_status' ? latest : index),
+    -1
+  )
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -592,6 +597,14 @@ export function ChatConversation({
                   {messages.map((msg, idx) => {
                     const isLastMessage = idx === messages.length - 1
                     const isStreaming = isLoading && isLastMessage
+                    const coachmark =
+                      !isLoading &&
+                      idx === latestConversationMessageIndex &&
+                      msg.role === 'assistant' &&
+                      msg.content.trim().length > 0 &&
+                      instructorQuestion?.canAskInstructor
+                        ? instructorQuestion.coachmark
+                        : undefined
                     // text-start 後の in-flight assistant メッセージには、ストリーミング中の
                     // ツールステップを本文の前にインライン配置して、復元時と同じ順序にそろえる。
                     const liveToolSteps =
@@ -695,9 +708,13 @@ export function ChatConversation({
                                         ? instructorQuestion.validationError
                                         : null
                                     }
+                                    highlighted={coachmark !== undefined}
                                   />
                                 )}
                               </ChatMessageActions>
+                            )}
+                            {coachmark && (
+                              <InstructorQuestionCoachmark onDismiss={coachmark.onDismiss} />
                             )}
                           </>
                         ) : (

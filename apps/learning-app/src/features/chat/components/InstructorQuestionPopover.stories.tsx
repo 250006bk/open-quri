@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
 import { t } from '@/i18n/messages'
+import { InstructorQuestionCoachmark } from './InstructorQuestionCoachmark'
 import {
   InstructorQuestionPopover,
   type InstructorQuestionPopoverProps,
@@ -39,6 +40,30 @@ function Harness({
   )
 }
 
+function HighlightedHarness(props: InstructorQuestionPopoverProps) {
+  const [open, setOpen] = useState(false)
+  const [coachmarkVisible, setCoachmarkVisible] = useState(true)
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen)
+    if (nextOpen) setCoachmarkVisible(false)
+  }
+
+  return (
+    <div className="flex flex-col items-start gap-2 p-10">
+      <InstructorQuestionPopover
+        {...props}
+        open={open}
+        onOpenChange={handleOpenChange}
+        highlighted={coachmarkVisible}
+      />
+      {coachmarkVisible && (
+        <InstructorQuestionCoachmark onDismiss={() => setCoachmarkVisible(false)} />
+      )}
+    </div>
+  )
+}
+
 /** 送信可能・閉じた状態 (アクション行に出る入口)。クリックで Popover が開く。 */
 export const Default: Story = {
   render: (args) => <Harness {...args} />,
@@ -47,6 +72,25 @@ export const Default: Story = {
     scopeLabel: SAMPLE_SCOPE,
     initialQuestion: SAMPLE_QUESTION,
     onSubmit: () => {},
+  },
+}
+
+export const Highlighted: Story = {
+  // カードを外すと ✋ の aria-describedby が参照先を失う。
+  render: (args) => <HighlightedHarness {...args} />,
+  args: {
+    canAskInstructor: true,
+    scopeLabel: SAMPLE_SCOPE,
+    initialQuestion: SAMPLE_QUESTION,
+    highlighted: true,
+    onSubmit: () => {},
+  },
+  parameters: {
+    docs: {
+      description: {
+        story: '初回案内の表示中は✋をアクセント色にし、案内カードとの関係を示す。',
+      },
+    },
   },
 }
 

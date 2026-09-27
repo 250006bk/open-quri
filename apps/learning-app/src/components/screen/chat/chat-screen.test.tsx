@@ -1,7 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ChatScreen } from './chat-screen'
-import type { ChatMessageItem, ToolStep } from '@/features/chat'
+import type { ChatInstructorQuestionConfig, ChatMessageItem, ToolStep } from '@/features/chat'
 
 const mockWriteText = vi.fn().mockResolvedValue(undefined)
 
@@ -612,7 +612,6 @@ describe('ChatScreen ツールステップの描画位置', () => {
     )
     const toolLabel = screen.getByText('教材を検索しました')
     const answerText = screen.getByText('回答テキスト')
-    // DOM 順で「教材を検索しました」が回答テキストよりも先に出現していること
     expect(
       toolLabel.compareDocumentPosition(answerText) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy()
@@ -630,8 +629,6 @@ describe('ChatScreen ツールステップの描画位置', () => {
         onSubmit={() => {}}
       />
     )
-    // StreamingStatus は phase==='reasoning' 専用なので tool フェーズでは null を返す。
-    // 「教材を検索中...」は ToolStepCollapsible の running 表示のみが描画する。
     expect(screen.getAllByText('教材を検索中...')).toHaveLength(1)
   })
 
@@ -662,6 +659,143 @@ describe('ChatScreen ツールステップの描画位置', () => {
     expect(
       toolLabel.compareDocumentPosition(answerText) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy()
+  })
+})
+
+describe('ChatScreen 講師への質問の初回案内', () => {
+  const createInstructorQuestion = (
+    overrides: Partial<ChatInstructorQuestionConfig> = {}
+  ): ChatInstructorQuestionConfig => ({
+    canAskInstructor: true,
+    onOpenChange: vi.fn(),
+    onSubmit: vi.fn(),
+    coachmark: { onDismiss: vi.fn() },
+    ...overrides,
+  })
+
+  it('後続のステータス行があっても最新のAI回答にだけ表示する', () => {
+    const messages: ChatMessageItem[] = [
+      { id: 'assistant-old', role: 'assistant', content: '以前の回答' },
+      { id: 'user-latest', role: 'user', content: '追加の質問' },
+      { id: 'assistant-latest', role: 'assistant', content: '最新の回答' },
+      {
+        id: 'status-answered',
+        role: 'instructor_question_status',
+        content: '',
+        instructorQuestionStatus: 'answered',
+        instructorQuestionId: 'iq-1',
+      },
+    ]
+
+    render(
+      <ChatScreen
+        messages={messages}
+        inputValue=""
+        onInputChange={() => {}}
+        onSubmit={() => {}}
+        instructorQuestion={createInstructorQuestion()}
+      />
+    )
+
+    const note = screen.getByRole('note')
+    expect(note.closest('[data-role="assistant"]')).toHaveTextContent('最新の回答')
+    expect(screen.getAllByRole('note')).toHaveLength(1)
+  })
+
+  it('最新のユーザーメッセージにAI回答がない間は以前の回答へ表示しない', () => {
+    const messages: ChatMessageItem[] = [
+      { id: 'assistant-old', role: 'assistant', content: '以前の回答' },
+      { id: 'user-unanswered', role: 'user', content: 'まだ回答されていない質問' },
+    ]
+
+    render(
+      <ChatScreen
+        messages={messages}
+        inputValue=""
+        onInputChange={() => {}}
+        onSubmit={() => {}}
+        instructorQuestion={createInstructorQuestion()}
+      />
+    )
+
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+  })
+
+  it('通信例外で空のAI回答だけが残っても表示しない', () => {
+    const messages: ChatMessageItem[] = [
+      { id: 'user-latest', role: 'user', content: '質問' },
+      { id: 'assistant-empty', role: 'assistant', content: '' },
+    ]
+
+    render(
+      <ChatScreen
+        messages={messages}
+        inputValue=""
+        onInputChange={() => {}}
+        onSubmit={() => {}}
+        instructorQuestion={createInstructorQuestion()}
+      />
+    )
+
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+  })
+
+  it('回答の生成中は非表示にし、完了すると表示する', () => {
+    const instructorQuestion = createInstructorQuestion()
+    const { rerender } = render(
+      <ChatScreen
+        messages={mockMessages}
+        isLoading
+        inputValue=""
+        onInputChange={() => {}}
+        onSubmit={() => {}}
+        instructorQuestion={instructorQuestion}
+      />
+    )
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+
+    rerender(
+      <ChatScreen
+        messages={mockMessages}
+        inputValue=""
+        onInputChange={() => {}}
+        onSubmit={() => {}}
+        instructorQuestion={instructorQuestion}
+      />
+    )
+
+    expect(screen.getByRole('note')).toBeInTheDocument()
+  })
+
+  it('×を押すと非表示の永続化を呼び出す', () => {
+    const onDismiss = vi.fn()
+    render(
+      <ChatScreen
+        messages={mockMessages}
+        inputValue=""
+        onInputChange={() => {}}
+        onSubmit={() => {}}
+        instructorQuestion={createInstructorQuestion({ coachmark: { onDismiss } })}
+      />
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'この案内を閉じる' }))
+
+    expect(onDismiss).toHaveBeenCalledTimes(1)
+  })
+
+  it('送信できない状態では案内を表示しない', () => {
+    render(
+      <ChatScreen
+        messages={mockMessages}
+        inputValue=""
+        onInputChange={() => {}}
+        onSubmit={() => {}}
+        instructorQuestion={createInstructorQuestion({ canAskInstructor: false })}
+      />
+    )
+
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
   })
 })
 

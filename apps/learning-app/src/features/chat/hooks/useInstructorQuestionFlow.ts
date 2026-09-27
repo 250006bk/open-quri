@@ -6,6 +6,7 @@ import { useClient } from '@/lib/api-context'
 import { t } from '@/i18n/messages'
 import type { InstructorQuestionDetailItem } from '../components/InstructorQuestionDetailPanel'
 import { useChatStore, type InstructorQuestionEntry } from '../stores/chatStore'
+import { useInstructorQuestionCoachmarkStore } from '../stores/instructorQuestionCoachmarkStore'
 import { mapServerInstructorQuestion } from '../threadHydration'
 import type {
   ChatInstructorQuestionConfig,
@@ -104,6 +105,8 @@ export function useInstructorQuestionFlow({
   const [submitted, setSubmitted] = useState(false)
   const [validationError, setValidationError] = useState<string | null>(null)
   const [errorDialogMessage, setErrorDialogMessage] = useState<string | null>(null)
+  const coachmarkDismissed = useInstructorQuestionCoachmarkStore((state) => state.dismissed)
+  const dismissCoachmark = useInstructorQuestionCoachmarkStore((state) => state.dismiss)
 
   const storeInstructorQuestions = useChatStore((s) =>
     threadId ? s.threads.get(threadId)?.instructorQuestions : undefined
@@ -175,13 +178,17 @@ export function useInstructorQuestionFlow({
   const showInstructorQuestion = scope === null || courseAllowsInstructorQuestion
 
   // Popover の開閉。開き直したら前回の送信済み表示・エラーをリセットする。
-  const handleOpenChange = useCallback((messageId: string, open: boolean) => {
-    setOpenForMessageId(open ? messageId : null)
-    if (open) {
-      setSubmitted(false)
-      setValidationError(null)
-    }
-  }, [])
+  const handleOpenChange = useCallback(
+    (messageId: string, open: boolean) => {
+      setOpenForMessageId(open ? messageId : null)
+      if (open) {
+        dismissCoachmark()
+        setSubmitted(false)
+        setValidationError(null)
+      }
+    },
+    [dismissCoachmark]
+  )
 
   const handleSubmit = useCallback(
     async (messageId: string, questionText: string) => {
@@ -304,6 +311,7 @@ export function useInstructorQuestionFlow({
           isSubmitting,
           submitted,
           validationError,
+          coachmark: coachmarkDismissed ? undefined : { onDismiss: dismissCoachmark },
         }
       : undefined,
     instructorQuestionDetail: {

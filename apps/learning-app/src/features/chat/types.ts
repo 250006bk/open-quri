@@ -41,6 +41,7 @@ export type ChatInstructorQuestionConfig = {
   submitted?: boolean
   /** バリデーションエラー（422）。 */
   validationError?: string | null
+  coachmark?: { onDismiss: () => void }
 }
 
 /** 講師とのやりとり詳細パネルの状態とハンドラ。未指定ならパネルを出さない。 */

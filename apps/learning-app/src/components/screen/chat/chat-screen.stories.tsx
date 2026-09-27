@@ -26,16 +26,18 @@ type Story = StoryObj<typeof meta>
  */
 function ChatLayout({
   children,
+  defaultSidebarOpen = true,
   instructorQuestions,
   activeInstructorQuestionId,
   onInstructorQuestionClick,
 }: {
   children: ReactNode
+  defaultSidebarOpen?: boolean
   instructorQuestions?: SidebarInstructorQuestion[]
   activeInstructorQuestionId?: string
   onInstructorQuestionClick?: (id: string) => void
 }) {
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [sidebarOpen, setSidebarOpen] = useState(defaultSidebarOpen)
   return (
     <AppLayout
       sidebarOpen={sidebarOpen}
@@ -57,19 +59,25 @@ function ChatLayout({
  * ボタンが押せない状態（スコープ未設定 / 回答待ち）のバリエーションは
  * screen ではなく UI/ChatMessage 側の story で表現する。
  */
-function useAskInstructor(scopeLabel?: string): ChatInstructorQuestionConfig {
+function useAskInstructor(
+  scopeLabel?: string,
+  withCoachmark = false
+): ChatInstructorQuestionConfig {
   const [openId, setOpenId] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
+  const [coachmark, setCoachmark] = useState(withCoachmark)
   return {
     canAskInstructor: true,
     scopeLabel,
     openForMessageId: openId,
     isSubmitting: submitting,
     submitted,
+    coachmark: coachmark ? { onDismiss: () => setCoachmark(false) } : undefined,
     onOpenChange: (id, open) => {
       setOpenId(open ? id : null)
       if (!open) setSubmitted(false)
+      if (open) setCoachmark(false)
     },
     onSubmit: () => {
       // ストーリー上は送信成功をシミュレートする（少し待ってから確認ビューへ）。
@@ -145,6 +153,20 @@ Transformerでは、エンコーダ層でSelf-Attentionを使い、デコーダ�
   },
 ]
 
+const coachmarkMessages: ChatMessageItem[] = [
+  {
+    id: 'coachmark-user',
+    role: 'user',
+    content: 'Self-Attentionとの違いは何ですか？',
+  },
+  {
+    id: 'coachmark-assistant',
+    role: 'assistant',
+    content:
+      'Self-Attentionは、同じシーケンス内の要素間で注意を計算します。さらに確認したい点は、担当の講師にも質問できます。',
+  },
+]
+
 /** 会話中（講義スコープ） */
 function WithMessagesStory() {
   const [input, setInput] = useState('')
@@ -167,6 +189,36 @@ function WithMessagesStory() {
 
 export const WithMessages: Story = {
   render: () => <WithMessagesStory />,
+}
+
+function InstructorQuestionCoachmarkStory() {
+  const [input, setInput] = useState('')
+  return (
+    <ChatLayout defaultSidebarOpen={false}>
+      <ChatScreen
+        messages={coachmarkMessages}
+        scopeLabel="第2回: Transformer アーキテクチャ"
+        courses={mockSidebarProps.courses}
+        activeCourseSlug="llm-2026s"
+        activeLectureSlug="lecture-02"
+        inputValue={input}
+        onInputChange={setInput}
+        onSubmit={() => setInput('')}
+        instructorQuestion={useAskInstructor('LLM講座 2026 Spring / 第2回', true)}
+      />
+    </ChatLayout>
+  )
+}
+
+export const InstructorQuestionCoachmark: Story = {
+  render: () => <InstructorQuestionCoachmarkStory />,
+  parameters: {
+    docs: {
+      description: {
+        story: '講師に質問できる最新のAI回答へ初回案内を表示する。×または✋を押すと案内は消える。',
+      },
+    },
+  },
 }
 
 /** 会話中（コーススコープ） */
