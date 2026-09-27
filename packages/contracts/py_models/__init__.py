@@ -7,6 +7,7 @@
 
 from .generated import (
     Answer,
+    AvailableLocalesResponse,
     ChatMessage,
     ChatRequest,
     Citation,
@@ -58,6 +59,7 @@ from .generated import (
 
 __all__ = [
     "Answer",
+    "AvailableLocalesResponse",
     "ChatMessage",
     "ChatRequest",
     "Citation",

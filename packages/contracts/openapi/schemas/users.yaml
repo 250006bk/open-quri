@@ -1,9 +1,8 @@
 DisplayLocale:
   type: string
-  enum:
-    - ja
-    - en
-  description: 受講生の UI 表示言語
+  pattern: ^[a-z]{2}$
+  description: '受講生の UI 表示言語。ISO 639-1 の 2 文字の言語コード（例: `ja` / `en` / `fr`）'
+  example: ja
 UserSettings:
   type: object
   required:
@@ -18,6 +17,21 @@ UpdateUserSettingsRequest:
   properties:
     display_locale:
       $ref: '#/DisplayLocale'
+AvailableLocalesResponse:
+  type: object
+  required:
+    - locales
+  properties:
+    locales:
+      type: array
+      items:
+        $ref: '#/DisplayLocale'
+      description: |
+        受講中コースの対応言語の和集合。重複なし、言語コードの昇順。
+        受講中のコースがない場合は空配列。
+      example:
+        - en
+        - ja
 EnsureCurrentUserResponse:
   type: object
   required:

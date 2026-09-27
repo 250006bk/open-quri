@@ -3,6 +3,7 @@
 
 from .models import (
     Answer,
+    AvailableLocalesResponse,
     ChatMessage,
     ChatRequest,
     Citation,
@@ -54,6 +55,7 @@ from .models import (
 
 __all__ = [
     "Answer",
+    "AvailableLocalesResponse",
     "ChatMessage",
     "ChatRequest",
     "Citation",
