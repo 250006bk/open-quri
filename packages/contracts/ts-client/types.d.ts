@@ -74,6 +74,7 @@ export interface paths {
          * @description 認証ユーザー本人のユーザー設定を更新する。
          *     `display_locale` が 2 文字の小文字でない値（例: `"EN"` / `"ja-JP"`）や、
          *     ISO 639-1 に含まれない値（例: `"zz"`）の場合は 422 を返す。
+         *     サーバーが対応していない言語の場合も 422 を返すことがある。
          */
         patch: operations["updateMyUserSettings"];
         trace?: never;
