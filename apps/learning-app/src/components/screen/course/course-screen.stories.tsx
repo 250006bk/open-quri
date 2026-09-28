@@ -4,10 +4,11 @@ import { expect, fn, userEvent } from 'storybook/test'
 import { CourseScreen } from './course-screen'
 import type { ChatHistoryItem, CourseMaterialItem, CourseLectureItem } from './course-screen'
 import { AppLayout } from '@/components/layout/AppLayout'
+import { mockPdfCoverUrl } from '../_shared/material-card-story-data'
 import { mockSidebarProps } from '../_shared/mock-sidebar-data'
 
 const meta = {
-  title: 'Screen/CourseScreen',
+  title: 'Screens/CourseScreen',
   component: CourseScreen,
   tags: ['autodocs'],
   parameters: { layout: 'fullscreen' },
@@ -68,6 +69,8 @@ const mockMaterials: CourseMaterialItem[] = [
     id: 'cmat-1',
     title: 'コースシラバス',
     documentType: 'file',
+    fileType: 'pdf',
+    thumbnailUrl: mockPdfCoverUrl,
     description: 'PDF · 3ページ',
     externalUrl: null,
     isIndexingSkipped: false,
@@ -76,6 +79,8 @@ const mockMaterials: CourseMaterialItem[] = [
     id: 'cmat-2',
     title: '参考文献リスト',
     documentType: 'link',
+    fileType: null,
+    thumbnailUrl: null,
     description: '外部リンク',
     externalUrl: 'https://example.com/references',
     isIndexingSkipped: false,
@@ -84,6 +89,8 @@ const mockMaterials: CourseMaterialItem[] = [
     id: 'cmat-3',
     title: '環境構築ガイド',
     documentType: 'file',
+    fileType: 'pdf',
+    thumbnailUrl: null,
     description: 'PDF · 8ページ',
     externalUrl: null,
     isIndexingSkipped: false,
@@ -96,6 +103,8 @@ const mockMaterialsWithSkipped: CourseMaterialItem[] = [
     id: 'cmat-4',
     title: '関連 YouTube 動画',
     documentType: 'link',
+    fileType: null,
+    thumbnailUrl: null,
     description: '外部リンク',
     externalUrl: 'https://www.youtube.com/watch?v=example',
     isIndexingSkipped: true,

@@ -1,4 +1,4 @@
-import { ArrowUp, Ban, ExternalLink, FileText, MessageCircle } from 'lucide-react'
+import { ArrowUp, Ban, MessageCircle } from 'lucide-react'
 import {
   PromptInput,
   PromptInputTextarea,
@@ -10,9 +10,10 @@ import {
 import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { ChatSuggestions, ChatSuggestion } from '@/components/ui/chat-suggestion'
 import { t } from '@/i18n/messages'
-import { ContentCard } from '../_shared/content-card'
 import { LectureScheduleList } from '../_shared/lecture-schedule-list'
 import type { LectureScheduleItem } from '../_shared/lecture-schedule-list'
+import { MaterialCard } from '../_shared/material-card'
+import type { MaterialFileType } from '../_shared/material-card'
 import type { ChatHistoryItem } from '../_shared/types'
 
 // --- 型定義 ---
@@ -23,6 +24,8 @@ export type CourseMaterialItem = {
   id: string
   title: string
   documentType: 'file' | 'link'
+  fileType: MaterialFileType
+  thumbnailUrl: string | null
   /** 補助テキスト（例: 'PDF · 3ページ', '外部リンク'） */
   description?: string
   /**
@@ -75,6 +78,7 @@ export type CourseScreenProps = {
   onMaterialClick?: (material: CourseMaterialItem) => void
   /** 外部リンク教材クリック時のコールバック（external_url が設定されている link 教材のみ） */
   onLinkMaterialClick?: (material: CourseMaterialItem) => void
+  onThumbnailError?: () => void
 }
 
 // --- メインコンポーネント ---
@@ -101,6 +105,7 @@ export function CourseScreen({
   onLectureClick,
   onMaterialClick,
   onLinkMaterialClick,
+  onThumbnailError,
 }: CourseScreenProps) {
   return (
     <div className="relative flex h-full flex-col overflow-y-auto px-6">
@@ -173,7 +178,7 @@ export function CourseScreen({
             <p className="mb-2 text-xs font-medium text-muted-foreground">
               {t('course_materials_heading')}
             </p>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-3">
               {materials.map((material) => {
                 const notice = material.isIndexingSkipped ? (
                   <>
@@ -192,9 +197,11 @@ export function CourseScreen({
                     aria-label={material.title}
                     onClick={() => onLinkMaterialClick?.(material)}
                   >
-                    <ContentCard
-                      icon={<ExternalLink className="size-4" />}
-                      label={material.title}
+                    <MaterialCard
+                      title={material.title}
+                      documentType={material.documentType}
+                      fileType={material.fileType}
+                      thumbnailUrl={material.thumbnailUrl}
                       description={material.description}
                       notice={notice}
                     />
@@ -202,22 +209,27 @@ export function CourseScreen({
                 ) : material.documentType === 'link' ? (
                   // 非 HTTP(S) リンク: クリック不可カード
                   <div key={material.id} className="cursor-not-allowed">
-                    <ContentCard
-                      icon={<ExternalLink className="size-4" />}
-                      label={material.title}
+                    <MaterialCard
+                      title={material.title}
+                      documentType={material.documentType}
+                      fileType={material.fileType}
+                      thumbnailUrl={material.thumbnailUrl}
                       description={t('common_unavailable')}
                       notice={notice}
                     />
                   </div>
                 ) : (
                   // ファイル教材: 教材閲覧ページへの遷移を通知する
-                  <ContentCard
+                  <MaterialCard
                     key={material.id}
-                    icon={<FileText className="size-4" />}
-                    label={material.title}
+                    title={material.title}
+                    documentType={material.documentType}
+                    fileType={material.fileType}
+                    thumbnailUrl={material.thumbnailUrl}
                     description={material.description}
                     notice={notice}
                     onClick={onMaterialClick ? () => onMaterialClick(material) : undefined}
+                    onThumbnailError={onThumbnailError}
                   />
                 )
               })}

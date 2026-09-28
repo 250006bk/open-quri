@@ -1,4 +1,4 @@
-import { Suspense, useState, useMemo } from 'react'
+import { Suspense, useMemo, useState } from 'react'
 import { useSuspenseQueries } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { useViewTransitionNavigate as useNavigate } from '@/lib/useViewTransitionNavigate'
@@ -21,6 +21,11 @@ import { t } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
 import { resolveTopicName } from '@/lib/i18n'
 import { useLocaleStore } from '@/stores/localeStore'
+import {
+  MATERIAL_COVER_POLL_INTERVAL_MS,
+  shouldPollMaterialCovers,
+  useRefreshMaterialCoversOnError,
+} from '@/lib/material-cover-refresh'
 
 function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectureSlug: string }) {
   const navigate = useNavigate()
@@ -38,22 +43,35 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
 
   // 相互依存のない 3 クエリを並列 fetch する。$api.useSuspenseQuery を並べると
   // 先頭の suspend で後続の fetch が始まらず直列 waterfall になるため 1 hook に集約
-  const [{ data: course }, { data: lecture }, { data: materialsData }] = useSuspenseQueries({
-    queries: [
-      $api.queryOptions('get', '/v1/courses/{course_slug}', {
-        params: { path: { course_slug: courseSlug } },
-      }),
-      $api.queryOptions('get', '/v1/courses/{course_slug}/lectures/{lecture_slug}', {
-        params: { path: { course_slug: courseSlug, lecture_slug: lectureSlug } },
-      }),
-      $api.queryOptions('get', '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials', {
-        params: {
-          path: { course_slug: courseSlug, lecture_slug: lectureSlug },
-          query: { visible: true },
-        },
-      }),
-    ],
-  })
+  const [{ data: course }, { data: lecture }, { data: materialsData, refetch: refetchMaterials }] =
+    useSuspenseQueries({
+      queries: [
+        $api.queryOptions('get', '/v1/courses/{course_slug}', {
+          params: { path: { course_slug: courseSlug } },
+        }),
+        $api.queryOptions('get', '/v1/courses/{course_slug}/lectures/{lecture_slug}', {
+          params: { path: { course_slug: courseSlug, lecture_slug: lectureSlug } },
+        }),
+        $api.queryOptions(
+          'get',
+          '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials',
+          {
+            params: {
+              path: { course_slug: courseSlug, lecture_slug: lectureSlug },
+              query: { visible: true },
+            },
+          },
+          {
+            refetchInterval: (query) =>
+              shouldPollMaterialCovers(query.state.data) ? MATERIAL_COVER_POLL_INTERVAL_MS : false,
+          }
+        ),
+      ],
+    })
+  const refreshMaterialCoversOnError = useRefreshMaterialCoversOnError(
+    refetchMaterials,
+    `lecture:${courseSlug}/${lectureSlug}`
+  )
 
   // コース単位で理解度チェックが無効なら quiz 系 API を呼ばない。backend が拒否するのは
   // 受験系（問題取得・回答送信）だけで、下の summary / my-sessions は過去の受験結果の
@@ -85,6 +103,8 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
         id: m.id,
         title: m.title,
         documentType: m.document_type as 'file' | 'link',
+        fileType: m.file_type ?? null,
+        thumbnailUrl: m.thumbnail_url ?? null,
         description: fileTypeLabel(m.document_type, m.file_type),
         externalUrl: m.external_url ?? null,
         isIndexingSkipped: m.indexing_status === 'skipped',
@@ -234,6 +254,7 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
       downloadErrorReasons={downloadErrorReasons}
       onDownloadMaterials={downloadMaterials}
       supportsBulkDownload={supportsBulkDownload()}
+      onThumbnailError={refreshMaterialCoversOnError}
     />
   )
 }

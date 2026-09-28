@@ -29,6 +29,11 @@ vi.mock('@/lib/analytics', () => ({
   trackEvent: (...args: unknown[]) => mockTrackEvent(...args),
 }))
 
+vi.mock('@/lib/material-cover-refresh', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/material-cover-refresh')>()),
+  MATERIAL_COVER_POLL_INTERVAL_MS: 20,
+}))
+
 vi.mock('@/features/chat/hooks/useChatStream', () => ({
   useChatStream: () => ({
     sendMessage: vi.fn().mockReturnValue('mock-token'),
@@ -55,6 +60,7 @@ const mockMaterialsWithLink = [
     title: 'PDF教材',
     document_type: 'file',
     file_type: 'pdf',
+    thumbnail_url: 'https://example.com/course-cover.webp',
     external_url: null,
     indexing_status: 'indexed',
     revised_at: '2026-03-01T10:00:00+09:00',
@@ -174,8 +180,8 @@ describe('CoursePage', () => {
       expect(screen.getByText('PDF教材')).toBeInTheDocument()
     })
 
-    expect(screen.getByText('PDF')).toBeInTheDocument()
-    expect(screen.getByText('外部リンク')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'PDF' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '外部リンク' })).toBeInTheDocument()
   })
 
   it('コースタイトルを表示する', async () => {
@@ -184,6 +190,99 @@ describe('CoursePage', () => {
     await waitFor(() => {
       expect(screen.getByText('LLM講座 2026 Spring')).toBeInTheDocument()
     })
+  })
+
+  it('PDF教材のthumbnail_urlを表紙画像として表示する', async () => {
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
+      if (url === '/v1/courses/{course_slug}/materials')
+        return Promise.resolve(mockResponse(mockMaterialsWithLink))
+      if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+      return Promise.resolve(mockResponse(null))
+    })
+
+    renderCoursePage()
+
+    await waitFor(() => {
+      expect(
+        document.querySelector('img[src="https://example.com/course-cover.webp"]')
+      ).toBeInTheDocument()
+    })
+  })
+
+  it('表紙生成中だけ教材一覧を再取得し、生成完了後の表紙を自動反映する', async () => {
+    let materialRequestCount = 0
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
+      if (url === '/v1/courses/{course_slug}/materials') {
+        materialRequestCount += 1
+        return Promise.resolve(
+          mockResponse([
+            {
+              ...mockMaterialsWithLink[0],
+              indexing_status: materialRequestCount === 1 ? 'processing' : 'indexed',
+              thumbnail_url:
+                materialRequestCount === 1 ? null : 'https://example.com/generated-cover.webp',
+            },
+          ])
+        )
+      }
+      if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+      return Promise.resolve(mockResponse(null))
+    })
+
+    renderCoursePage()
+
+    await waitFor(() => {
+      expect(
+        document.querySelector('img[src="https://example.com/generated-cover.webp"]')
+      ).toBeInTheDocument()
+    })
+    expect(materialRequestCount).toBe(2)
+  })
+
+  it('表示時に表紙URLが失効していたら教材一覧を1回だけ再取得する', async () => {
+    let materialRequestCount = 0
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
+      if (url === '/v1/courses/{course_slug}/materials') {
+        materialRequestCount += 1
+        const coverVersion = materialRequestCount === 1 ? 'expired' : 'refreshed'
+        return Promise.resolve(
+          mockResponse(
+            ['first', 'second'].map((coverName, index) => ({
+              ...mockMaterialsWithLink[0],
+              id: `mat-pdf-${index}`,
+              title: `PDF教材${index}`,
+              thumbnail_url: `https://example.com/${coverVersion}-${coverName}.webp`,
+            }))
+          )
+        )
+      }
+      if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+      return Promise.resolve(mockResponse(null))
+    })
+
+    renderCoursePage()
+    await waitFor(() => {
+      expect(
+        document.querySelector('img[src="https://example.com/expired-first.webp"]')
+      ).toBeInTheDocument()
+    })
+    const expired = document.querySelector('img[src="https://example.com/expired-first.webp"]')
+
+    fireEvent.error(expired!)
+
+    await waitFor(() => {
+      expect(
+        document.querySelector('img[src="https://example.com/refreshed-first.webp"]')
+      ).toBeInTheDocument()
+    })
+    const refreshed = document.querySelector('img[src="https://example.com/refreshed-second.webp"]')
+    expect(materialRequestCount).toBe(2)
+
+    fireEvent.error(refreshed!)
+    expect(materialRequestCount).toBe(2)
   })
 
   it('LinkDocument クリックでダイアログを開かず外部 URL へのリンクが存在する', async () => {

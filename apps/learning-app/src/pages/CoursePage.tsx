@@ -1,4 +1,4 @@
-import { Suspense, useState, useMemo } from 'react'
+import { Suspense, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useViewTransitionNavigate as useNavigate } from '@/lib/useViewTransitionNavigate'
 import { ErrorBoundary } from 'react-error-boundary'
@@ -16,6 +16,11 @@ import { useRecommendedQuestions } from '@/features/recommendations'
 import { fileTypeLabel } from '@/lib/file-type-label'
 import { t } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
+import {
+  MATERIAL_COVER_POLL_INTERVAL_MS,
+  shouldPollMaterialCovers,
+  useRefreshMaterialCoversOnError,
+} from '@/lib/material-cover-refresh'
 
 function CourseContent({ courseSlug }: { courseSlug: string }) {
   const navigate = useNavigate()
@@ -28,9 +33,19 @@ function CourseContent({ courseSlug }: { courseSlug: string }) {
   const { data: course } = $api.useSuspenseQuery('get', '/v1/courses/{course_slug}', {
     params: { path: { course_slug: courseSlug } },
   })
-  const { data: materialsData } = $api.useQuery('get', '/v1/courses/{course_slug}/materials', {
-    params: { path: { course_slug: courseSlug }, query: { visible: true } },
-  })
+  const { data: materialsData, refetch: refetchMaterials } = $api.useQuery(
+    'get',
+    '/v1/courses/{course_slug}/materials',
+    { params: { path: { course_slug: courseSlug }, query: { visible: true } } },
+    {
+      refetchInterval: (query) =>
+        shouldPollMaterialCovers(query.state.data) ? MATERIAL_COVER_POLL_INTERVAL_MS : false,
+    }
+  )
+  const refreshMaterialCoversOnError = useRefreshMaterialCoversOnError(
+    refetchMaterials,
+    `course:${courseSlug}`
+  )
   const { data: lecturesData } = $api.useQuery('get', '/v1/courses/{course_slug}/lectures', {
     params: { path: { course_slug: courseSlug } },
   })
@@ -67,6 +82,8 @@ function CourseContent({ courseSlug }: { courseSlug: string }) {
         id: m.id,
         title: m.title,
         documentType: m.document_type as 'file' | 'link',
+        fileType: m.file_type ?? null,
+        thumbnailUrl: m.thumbnail_url ?? null,
         description: fileTypeLabel(m.document_type, m.file_type),
         externalUrl: m.external_url ?? null,
         isIndexingSkipped: m.indexing_status === 'skipped',
@@ -155,6 +172,7 @@ function CourseContent({ courseSlug }: { courseSlug: string }) {
       onLectureClick={(lecture) => navigate(`/courses/${courseSlug}/lectures/${lecture.slug}`)}
       onMaterialClick={handleMaterialClick}
       onLinkMaterialClick={handleLinkMaterialClick}
+      onThumbnailError={refreshMaterialCoversOnError}
     />
   )
 }

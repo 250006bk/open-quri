@@ -4,6 +4,7 @@ import { expect, fn, userEvent } from 'storybook/test'
 import { LectureScreen } from './lecture-screen'
 import type { MaterialItem, QuizSummary, ChatHistoryItem } from './lecture-screen'
 import { AppLayout } from '@/components/layout/AppLayout'
+import { mockPdfCoverUrl } from '../_shared/material-card-story-data'
 import { mockSidebarProps } from '../_shared/mock-sidebar-data'
 
 const meta = {
@@ -45,6 +46,8 @@ const mockMaterials: MaterialItem[] = [
     id: 'mat-1',
     title: '講義スライド',
     documentType: 'file',
+    fileType: 'pdf',
+    thumbnailUrl: mockPdfCoverUrl,
     description: 'PDF · 42ページ',
     externalUrl: null,
     isIndexingSkipped: false,
@@ -54,6 +57,8 @@ const mockMaterials: MaterialItem[] = [
     id: 'mat-2',
     title: 'Attention Is All You Need',
     documentType: 'link',
+    fileType: null,
+    thumbnailUrl: null,
     description: '外部リンク · 論文',
     externalUrl: 'https://arxiv.org/abs/1706.03762',
     isIndexingSkipped: false,
@@ -63,6 +68,8 @@ const mockMaterials: MaterialItem[] = [
     id: 'mat-3',
     title: '演習ノートブック',
     documentType: 'file',
+    fileType: 'ipynb',
+    thumbnailUrl: null,
     description: 'Jupyter · 12セル',
     externalUrl: null,
     isIndexingSkipped: false,
@@ -76,6 +83,8 @@ const mockMaterialsWithSkipped: MaterialItem[] = [
     id: 'mat-4',
     title: '参考文献リスト',
     documentType: 'link',
+    fileType: null,
+    thumbnailUrl: null,
     description: '外部リンク',
     externalUrl: 'https://example.com/references',
     isIndexingSkipped: true,
@@ -90,6 +99,8 @@ const mockDownloadableMaterials: MaterialItem[] = [
     id: 'mat-5',
     title: '事前読解テキスト',
     documentType: 'file',
+    fileType: 'pdf',
+    thumbnailUrl: null,
     description: 'PDF · 8ページ',
     externalUrl: null,
     isIndexingSkipped: false,
@@ -100,6 +111,8 @@ const mockDownloadableMaterials: MaterialItem[] = [
     id: 'mat-6',
     title: '補足資料',
     documentType: 'file',
+    fileType: 'pdf',
+    thumbnailUrl: null,
     description: 'PDF · 3ページ',
     externalUrl: null,
     isIndexingSkipped: false,
@@ -109,6 +122,8 @@ const mockDownloadableMaterials: MaterialItem[] = [
     id: 'mat-7',
     title: '配布不可の講義ノート',
     documentType: 'file',
+    fileType: 'pdf',
+    thumbnailUrl: null,
     description: 'PDF · 15ページ',
     externalUrl: null,
     isIndexingSkipped: false,

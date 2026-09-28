@@ -123,6 +123,12 @@
   "material_filetype_notebook": "Notebook",
   "material_filetype_text": "テキスト",
   "material_filetype_external_link": "外部リンク",
+  "material_filetype_file": "ファイル",
+  "material_filetype_short_pdf": "PDF",
+  "material_filetype_short_notebook": "NOTEBOOK",
+  "material_filetype_short_text": "TXT",
+  "material_filetype_short_external_link": "LINK",
+  "material_filetype_short_file": "FILE",
 
   "chat_input_placeholder": "質問を入力…",
   "chat_empty_prompt": "講義について質問してみましょう",

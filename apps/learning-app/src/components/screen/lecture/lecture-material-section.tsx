@@ -1,13 +1,17 @@
-import { BadgeCheck, Ban, Download, ExternalLink, FileText } from 'lucide-react'
+import { BadgeCheck, Ban, Download } from 'lucide-react'
 import type { MaterialDownloadState, MaterialDownloadErrorReason } from '@/features/course'
 import { t } from '@/i18n/messages'
 import { ContentCard } from '../_shared/content-card'
+import { MaterialCard } from '../_shared/material-card'
+import type { MaterialFileType } from '../_shared/material-card'
 import { MaterialDownloadButton } from '../_shared/material-download-button'
 
 export type MaterialItem = {
   id: string
   title: string
   documentType: 'file' | 'link'
+  fileType: MaterialFileType
+  thumbnailUrl: string | null
   /** 補助テキスト（例: 'PDF · 42ページ', '外部リンク'） */
   description?: string
   /**
@@ -32,6 +36,7 @@ export type LectureMaterialSectionProps = {
   onMaterialClick?: (material: MaterialItem) => void
   /** 外部リンク教材クリック時のコールバック（external_url が設定されている link 教材のみ） */
   onLinkMaterialClick?: (material: MaterialItem) => void
+  onThumbnailError?: () => void
   /** 教材 ID ごとのダウンロード進行状態。未設定の教材は idle 扱い */
   downloadStates?: Record<string, MaterialDownloadState>
   /** 失敗した教材 ID → 理由。error 状態のボタンのホバー表示に使う */
@@ -55,6 +60,7 @@ export function LectureMaterialSection({
   materials,
   onMaterialClick,
   onLinkMaterialClick,
+  onThumbnailError,
   downloadStates = {},
   downloadErrorReasons = {},
   onDownloadMaterials,
@@ -85,7 +91,7 @@ export function LectureMaterialSection({
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         {materials.map((material) => {
           const notice = material.isIndexingSkipped ? (
             <>
@@ -94,12 +100,6 @@ export function LectureMaterialSection({
             </>
           ) : undefined
           const isLink = material.documentType === 'link'
-          const icon = isLink ? (
-            <ExternalLink className="size-4" />
-          ) : (
-            <FileText className="size-4" />
-          )
-
           const actions =
             canDownload && material.downloadable ? (
               <MaterialDownloadButton
@@ -119,31 +119,38 @@ export function LectureMaterialSection({
               aria-label={material.title}
               onClick={() => onLinkMaterialClick?.(material)}
             >
-              <ContentCard
-                icon={icon}
-                label={material.title}
+              <MaterialCard
+                title={material.title}
+                documentType={material.documentType}
+                fileType={material.fileType}
+                thumbnailUrl={material.thumbnailUrl}
                 description={material.description}
                 notice={notice}
               />
             </a>
           ) : isLink ? (
             <div key={material.id} className="cursor-not-allowed">
-              <ContentCard
-                icon={icon}
-                label={material.title}
+              <MaterialCard
+                title={material.title}
+                documentType={material.documentType}
+                fileType={material.fileType}
+                thumbnailUrl={material.thumbnailUrl}
                 description={t('common_unavailable')}
                 notice={notice}
               />
             </div>
           ) : (
-            <ContentCard
+            <MaterialCard
               key={material.id}
-              icon={icon}
-              label={material.title}
+              title={material.title}
+              documentType={material.documentType}
+              fileType={material.fileType}
+              thumbnailUrl={material.thumbnailUrl}
               description={material.description}
               notice={notice}
               actions={actions}
               onClick={onMaterialClick ? () => onMaterialClick(material) : undefined}
+              onThumbnailError={onThumbnailError}
             />
           )
         })}

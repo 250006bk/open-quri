@@ -7,6 +7,8 @@ const baseMaterial: MaterialItem = {
   id: 'mat-1',
   title: 'サンプル教材',
   documentType: 'file',
+  fileType: 'pdf',
+  thumbnailUrl: null,
   description: 'PDF · 1ページ',
   externalUrl: null,
   isIndexingSkipped: false,
@@ -14,6 +16,13 @@ const baseMaterial: MaterialItem = {
 }
 
 describe('LectureScreen', () => {
+  it('資料カードを入力欄と同じ幅の3列で表示する', () => {
+    render(<LectureScreen title="サンプル講義" materials={[baseMaterial]} />)
+
+    const grid = screen.getByText('サンプル教材').closest('.grid')
+    expect(grid).toHaveClass('sm:grid-cols-3')
+  })
+
   describe('material notice (チャット参照対象外サブラベル)', () => {
     it('isIndexingSkipped=true の教材に「チャット参照対象外」のサブラベルを表示する', () => {
       render(
@@ -131,6 +140,8 @@ describe('LectureScreen', () => {
       id,
       title: `リンク ${id}`,
       documentType: 'link',
+      fileType: null,
+      thumbnailUrl: null,
       externalUrl: 'https://example.com/ref',
       downloadable: true,
     })

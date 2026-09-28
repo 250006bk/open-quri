@@ -78,6 +78,15 @@ describe('Materials API Handler', () => {
     expect(data).toHaveProperty('is_quiz_available', true)
   })
 
+  it('教材一覧はPDF表紙URLを返し、詳細用content_urlを含めない', async () => {
+    const response = await fetch('/v1/courses/llm-2026s/materials')
+    const data = (await response.json()) as Array<Record<string, unknown>>
+
+    expect(data[0]?.thumbnail_url).toMatch(/^data:image\/svg\+xml/)
+    expect(data[0]).not.toHaveProperty('content_url')
+    expect(data.find((material) => material.file_type === 'ipynb')?.thumbnail_url).toBeNull()
+  })
+
   it('存在しない講義に404を返す', async () => {
     const response = await fetch('/v1/courses/llm-2026s/lectures/non-existent')
     const data = await response.json()

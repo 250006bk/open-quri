@@ -44,6 +44,7 @@ export type LectureScreenProps = Pick<
   | 'materials'
   | 'onMaterialClick'
   | 'onLinkMaterialClick'
+  | 'onThumbnailError'
   | 'downloadStates'
   | 'downloadErrorReasons'
   | 'onDownloadMaterials'
@@ -111,6 +112,7 @@ export function LectureScreen({
   onDetachContext,
   onMaterialClick,
   onLinkMaterialClick,
+  onThumbnailError,
   downloadStates,
   downloadErrorReasons,
   onDownloadMaterials,
@@ -189,6 +191,7 @@ export function LectureScreen({
           materials={materials}
           onMaterialClick={onMaterialClick}
           onLinkMaterialClick={onLinkMaterialClick}
+          onThumbnailError={onThumbnailError}
           downloadStates={downloadStates}
           downloadErrorReasons={downloadErrorReasons}
           onDownloadMaterials={onDownloadMaterials}

@@ -123,6 +123,12 @@
   "material_filetype_notebook": "Notebook",
   "material_filetype_text": "Text",
   "material_filetype_external_link": "External link",
+  "material_filetype_file": "File",
+  "material_filetype_short_pdf": "PDF",
+  "material_filetype_short_notebook": "NOTEBOOK",
+  "material_filetype_short_text": "TXT",
+  "material_filetype_short_external_link": "LINK",
+  "material_filetype_short_file": "FILE",
 
   "chat_input_placeholder": "Type your question…",
   "chat_empty_prompt": "Ask a question about the lecture",

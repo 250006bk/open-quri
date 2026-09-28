@@ -29,6 +29,11 @@ vi.mock('@/lib/analytics', () => ({
   trackEvent: (...args: unknown[]) => mockTrackEvent(...args),
 }))
 
+vi.mock('@/lib/material-cover-refresh', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/material-cover-refresh')>()),
+  MATERIAL_COVER_POLL_INTERVAL_MS: 20,
+}))
+
 vi.mock('@/features/chat/hooks/useChatStream', () => ({
   useChatStream: () => ({
     sendMessage: vi.fn().mockReturnValue('mock-token'),
@@ -76,6 +81,7 @@ const mockMaterials = [
     title: 'スライド',
     document_type: 'file',
     file_type: 'pdf',
+    thumbnail_url: 'https://example.com/lecture-cover.webp',
     external_url: null,
     content_url: 'https://mozilla.github.io/pdf.js/web/compressed.tracemonkey-pldi-09.pdf',
     indexing_status: 'indexed',
@@ -207,6 +213,95 @@ describe('LecturePage', () => {
     expect(screen.getByText('参考資料')).toBeInTheDocument()
   })
 
+  it('PDF教材のthumbnail_urlを表紙画像として表示する', async () => {
+    renderLecturePage()
+
+    await waitFor(() => {
+      expect(
+        document.querySelector('img[src="https://example.com/lecture-cover.webp"]')
+      ).toBeInTheDocument()
+    })
+  })
+
+  it('表紙生成中だけ教材一覧を再取得し、生成完了後の表紙を自動反映する', async () => {
+    let materialRequestCount = 0
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
+      if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}')
+        return Promise.resolve(mockResponse(mockLecture))
+      if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials') {
+        materialRequestCount += 1
+        return Promise.resolve(
+          mockResponse([
+            {
+              ...mockMaterials[0],
+              indexing_status: materialRequestCount === 1 ? 'pending' : 'indexed',
+              thumbnail_url:
+                materialRequestCount === 1 ? null : 'https://example.com/generated-cover.webp',
+            },
+          ])
+        )
+      }
+      if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+      return Promise.resolve(mockResponse(null))
+    })
+
+    renderLecturePage()
+
+    await waitFor(() => {
+      expect(
+        document.querySelector('img[src="https://example.com/generated-cover.webp"]')
+      ).toBeInTheDocument()
+    })
+    expect(materialRequestCount).toBe(2)
+  })
+
+  it('表示時に表紙URLが失効していたら教材一覧を1回だけ再取得する', async () => {
+    let materialRequestCount = 0
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
+      if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}')
+        return Promise.resolve(mockResponse(mockLecture))
+      if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials') {
+        materialRequestCount += 1
+        const coverVersion = materialRequestCount === 1 ? 'expired' : 'refreshed'
+        return Promise.resolve(
+          mockResponse(
+            ['first', 'second'].map((coverName, index) => ({
+              ...mockMaterials[0],
+              id: `mat-pdf-${index}`,
+              title: `PDF教材${index}`,
+              thumbnail_url: `https://example.com/${coverVersion}-${coverName}.webp`,
+            }))
+          )
+        )
+      }
+      if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+      return Promise.resolve(mockResponse(null))
+    })
+
+    renderLecturePage()
+    await waitFor(() => {
+      expect(
+        document.querySelector('img[src="https://example.com/expired-first.webp"]')
+      ).toBeInTheDocument()
+    })
+    const expired = document.querySelector('img[src="https://example.com/expired-first.webp"]')
+
+    fireEvent.error(expired!)
+
+    await waitFor(() => {
+      expect(
+        document.querySelector('img[src="https://example.com/refreshed-first.webp"]')
+      ).toBeInTheDocument()
+    })
+    const refreshed = document.querySelector('img[src="https://example.com/refreshed-second.webp"]')
+    expect(materialRequestCount).toBe(2)
+
+    fireEvent.error(refreshed!)
+    expect(materialRequestCount).toBe(2)
+  })
+
   it('ファイル教材のdescriptionにファイル種別ラベルが表示される', async () => {
     const materialsWithTypes = [
       {
@@ -262,10 +357,10 @@ describe('LecturePage', () => {
       expect(screen.getByText('PDF教材')).toBeInTheDocument()
     })
 
-    expect(screen.getByText('PDF')).toBeInTheDocument()
-    expect(screen.getByText('Notebook')).toBeInTheDocument()
-    expect(screen.getByText('テキスト')).toBeInTheDocument()
-    expect(screen.getByText('外部リンク')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'PDF' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Notebook' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'テキスト' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '外部リンク' })).toBeInTheDocument()
   })
 
   it('ファイル教材カードをクリックするとプレビューを経由せず教材画面へ遷移する', async () => {

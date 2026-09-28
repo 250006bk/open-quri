@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { mockPdfCoverUrl } from '../_shared/material-card-story-data'
 import { LectureMaterialSection } from './lecture-material-section'
 import type { MaterialItem } from './lecture-material-section'
 
@@ -22,6 +23,8 @@ const slide: MaterialItem = {
   id: 'mat-1',
   title: '講義スライド',
   documentType: 'file',
+  fileType: 'pdf',
+  thumbnailUrl: mockPdfCoverUrl,
   description: 'PDF · 42ページ',
   externalUrl: null,
   isIndexingSkipped: false,
@@ -32,6 +35,7 @@ const notebook: MaterialItem = {
   ...slide,
   id: 'mat-3',
   title: '演習ノートブック',
+  fileType: 'ipynb',
   description: 'Jupyter · 12セル',
 }
 
@@ -62,6 +66,8 @@ const paperLink: MaterialItem = {
   id: 'mat-2',
   title: 'Attention Is All You Need',
   documentType: 'link',
+  fileType: null,
+  thumbnailUrl: null,
   description: '外部リンク · 論文',
   externalUrl: 'https://arxiv.org/abs/1706.03762',
   isIndexingSkipped: false,
