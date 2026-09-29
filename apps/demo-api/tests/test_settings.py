@@ -32,6 +32,29 @@ class TestPatchUserSettings:
         response = await client.get("/v1/users/me/settings")
         assert response.json()["display_locale"] == "ja"
 
+    async def test_demo_apiが対応していない言語コードは422になる(self, client: AsyncClient) -> None:
+        # demo-api は ja/en のみ対応（available-locales が返す集合の外）
+        response = await client.patch("/v1/users/me/settings", json={"display_locale": "fr"})
+        assert response.status_code == 422
+
+    async def test_未対応の言語コードでは設定が変更されない(self, client: AsyncClient) -> None:
+        await client.patch("/v1/users/me/settings", json={"display_locale": "fr"})
+        response = await client.get("/v1/users/me/settings")
+        assert response.json()["display_locale"] == "ja"
+
+    async def test_パターンに違反する言語コードは422になる(self, client: AsyncClient) -> None:
+        response = await client.patch("/v1/users/me/settings", json={"display_locale": "EN"})
+        assert response.status_code == 422
+
+
+class TestListMyAvailableLocales:
+    """GET /v1/users/me/available-locales"""
+
+    async def test_対応言語一覧が昇順で返る(self, client: AsyncClient) -> None:
+        response = await client.get("/v1/users/me/available-locales")
+        assert response.status_code == 200
+        assert response.json() == {"locales": ["en", "ja"]}
+
 
 class TestPutUsersMe:
     """PUT /v1/users/me"""

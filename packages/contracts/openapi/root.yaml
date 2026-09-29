@@ -134,7 +134,9 @@ paths:
       summary: 自分のユーザー設定を更新する
       description: |
         認証ユーザー本人のユーザー設定を更新する。
-        `display_locale` に未対応の値（例: `"fr"`）を指定した場合は 422 を返す。
+        `display_locale` が 2 文字の小文字でない値（例: `"EN"` / `"ja-JP"`）や、
+        ISO 639-1 に含まれない値（例: `"zz"`）の場合は 422 を返す。
+        サーバーが対応していない言語の場合も 422 を返すことがある。
       tags:
         - users
       security:
@@ -168,6 +170,38 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       x-authz-gate: none
       x-authz-filter: none
+  /v1/users/me/available-locales:
+    get:
+      operationId: listMyAvailableLocales
+      summary: 選択できる表示言語の一覧を取得する
+      description: |
+        受講生が表示言語として選べる言語の一覧を返す。値は受講中コースの対応言語の和集合。
+        受講中のコースがない場合は空配列を返す（403 にしない）。
+      tags:
+        - users
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 選択できる表示言語の一覧
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvailableLocalesResponse'
+        '401':
+          description: 認証エラー（トークンが無効または期限切れ）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Omnicampus API 一時利用不可
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: none
+      x-authz-filter: course[member]
   /v1/users/me/courses:
     get:
       operationId: listMyCourses
@@ -1386,6 +1420,8 @@ components:
       $ref: schemas/users.yaml#/UserSettings
     UpdateUserSettingsRequest:
       $ref: schemas/users.yaml#/UpdateUserSettingsRequest
+    AvailableLocalesResponse:
+      $ref: schemas/users.yaml#/AvailableLocalesResponse
     EnsureCurrentUserResponse:
       $ref: schemas/users.yaml#/EnsureCurrentUserResponse
   securitySchemes:

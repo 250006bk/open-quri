@@ -509,13 +509,29 @@ class MessageFeedbackRequest(BaseModel):
     type: MessageFeedbackType
 
 
-class DisplayLocale(StrEnum):
-    ja = "ja"
-    en = "en"
+class DisplayLocale(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="受講生の UI 表示言語。ISO 639-1 の 2 文字の言語コード（例: `ja` / `en` / `fr`）",
+            examples=["ja"],
+            pattern="^[a-z]{2}$",
+        ),
+    ]
 
 
 class UpdateUserSettingsRequest(BaseModel):
     display_locale: DisplayLocale
+
+
+class AvailableLocalesResponse(BaseModel):
+    locales: Annotated[
+        list[DisplayLocale],
+        Field(
+            description="受講中コースの対応言語の和集合。重複なし、言語コードの昇順。\n受講中のコースがない場合は空配列。\n",
+            examples=[["en", "ja"]],
+        ),
+    ]
 
 
 class EnsureCurrentUserResponse(BaseModel):

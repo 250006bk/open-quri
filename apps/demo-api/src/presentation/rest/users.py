@@ -1,7 +1,8 @@
 """ユーザー管理 API ルート"""
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, HTTPException, Response, status
 from py_models import (
+    AvailableLocalesResponse,
     CourseWithLectures,
     DisplayLocale,
     EnsureCurrentUserResponse,
@@ -16,6 +17,11 @@ router = APIRouter(prefix="/v1/users", tags=["users"])
 # open-quri のローカル demo-api は認証なしの単一ユーザーのため、固定 UUID を返す
 # (quri 本体の users.external_id に相当する概念が存在しないための demo 用ダミー値)
 DEMO_USER_EXTERNAL_ID = "00000000-0000-0000-0000-000000000001"
+
+# open-quri の demo-api はコース登録を持たない単一ユーザーのため、
+# quri 本体のようなコース対応言語の和集合ではなく、demo が持つ教材言語
+# (ja/en。learning-app の辞書も ja/en のみ) を固定の対応言語集合とする
+DEMO_AVAILABLE_LOCALES: frozenset[str] = frozenset({"en", "ja"})
 
 
 @router.put("/me", response_model=EnsureCurrentUserResponse)
@@ -37,8 +43,21 @@ async def update_my_user_settings(
     thread_repo: ThreadRepoDep,
 ) -> Response:
     """ユーザー設定を更新する"""
-    await thread_repo.set_display_locale(request.display_locale.value)
+    if request.display_locale.root not in DEMO_AVAILABLE_LOCALES:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"Unsupported display_locale: {request.display_locale.root}",
+        )
+    await thread_repo.set_display_locale(request.display_locale.root)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/me/available-locales", response_model=AvailableLocalesResponse)
+async def list_my_available_locales() -> AvailableLocalesResponse:
+    """対応言語一覧を取得する（open-quri: demo が持つ教材言語の固定集合）"""
+    return AvailableLocalesResponse(
+        locales=[DisplayLocale(locale) for locale in sorted(DEMO_AVAILABLE_LOCALES)]
+    )
 
 
 @router.get("/me/courses")

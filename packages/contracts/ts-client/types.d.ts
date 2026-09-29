@@ -72,9 +72,32 @@ export interface paths {
         /**
          * 自分のユーザー設定を更新する
          * @description 認証ユーザー本人のユーザー設定を更新する。
-         *     `display_locale` に未対応の値（例: `"fr"`）を指定した場合は 422 を返す。
+         *     `display_locale` が 2 文字の小文字でない値（例: `"EN"` / `"ja-JP"`）や、
+         *     ISO 639-1 に含まれない値（例: `"zz"`）の場合は 422 を返す。
+         *     サーバーが対応していない言語の場合も 422 を返すことがある。
          */
         patch: operations["updateMyUserSettings"];
+        trace?: never;
+    };
+    "/v1/users/me/available-locales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 選択できる表示言語の一覧を取得する
+         * @description 受講生が表示言語として選べる言語の一覧を返す。値は受講中コースの対応言語の和集合。
+         *     受講中のコースがない場合は空配列を返す（403 にしない）。
+         */
+        get: operations["listMyAvailableLocales"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/users/me/courses": {
@@ -1054,6 +1077,17 @@ export interface components {
         UpdateUserSettingsRequest: {
             display_locale: components["schemas"]["DisplayLocale"];
         };
+        AvailableLocalesResponse: {
+            /**
+             * @description 受講中コースの対応言語の和集合。重複なし、言語コードの昇順。
+             *     受講中のコースがない場合は空配列。
+             * @example [
+             *       "en",
+             *       "ja"
+             *     ]
+             */
+            locales: components["schemas"]["DisplayLocale"][];
+        };
         EnsureCurrentUserResponse: {
             /**
              * Format: uuid
@@ -1063,10 +1097,10 @@ export interface components {
             external_id: string;
         };
         /**
-         * @description 受講生の UI 表示言語
-         * @enum {string}
+         * @description 受講生の UI 表示言語。ISO 639-1 の 2 文字の言語コード（例: `ja` / `en` / `fr`）
+         * @example ja
          */
-        DisplayLocale: "ja" | "en";
+        DisplayLocale: string;
         TopicName: {
             /** @enum {string} */
             locale: "ja" | "en";
@@ -1671,6 +1705,44 @@ export interface operations {
                 };
             };
             /** @description 認証サービス一時利用不可 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listMyAvailableLocales: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 選択できる表示言語の一覧 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailableLocalesResponse"];
+                };
+            };
+            /** @description 認証エラー（トークンが無効または期限切れ） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Omnicampus API 一時利用不可 */
             503: {
                 headers: {
                     [name: string]: unknown;
