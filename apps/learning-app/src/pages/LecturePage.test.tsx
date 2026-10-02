@@ -188,6 +188,10 @@ function renderLecturePage(courseSlug = 'llm-2026s', lectureSlug = 'lecture-01')
 }
 
 describe('LecturePage', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
     mockTrackEvent.mockReset()
@@ -213,7 +217,18 @@ describe('LecturePage', () => {
     expect(screen.getByText('参考資料')).toBeInTheDocument()
   })
 
+  it('新レイアウトのフラグが未設定なら表紙も種別アイコンも出さない', async () => {
+    renderLecturePage()
+
+    await waitFor(() => {
+      expect(screen.getByText('スライド')).toBeInTheDocument()
+    })
+    expect(document.querySelector('img')).toBeNull()
+    expect(screen.queryByRole('img')).toBeNull()
+  })
+
   it('PDF教材のthumbnail_urlを表紙画像として表示する', async () => {
+    vi.stubEnv('VITE_MATERIAL_CARD_LAYOUT_ENABLED', 'true')
     renderLecturePage()
 
     await waitFor(() => {
@@ -224,6 +239,7 @@ describe('LecturePage', () => {
   })
 
   it('表紙生成中だけ教材一覧を再取得し、生成完了後の表紙を自動反映する', async () => {
+    vi.stubEnv('VITE_MATERIAL_CARD_LAYOUT_ENABLED', 'true')
     let materialRequestCount = 0
     mockApiGet.mockImplementation((url: string) => {
       if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
@@ -257,6 +273,7 @@ describe('LecturePage', () => {
   })
 
   it('表示時に表紙URLが失効していたら教材一覧を1回だけ再取得する', async () => {
+    vi.stubEnv('VITE_MATERIAL_CARD_LAYOUT_ENABLED', 'true')
     let materialRequestCount = 0
     mockApiGet.mockImplementation((url: string) => {
       if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
@@ -303,6 +320,7 @@ describe('LecturePage', () => {
   })
 
   it('ファイル教材のdescriptionにファイル種別ラベルが表示される', async () => {
+    vi.stubEnv('VITE_MATERIAL_CARD_LAYOUT_ENABLED', 'true')
     const materialsWithTypes = [
       {
         id: 'mat-pdf',

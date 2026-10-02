@@ -12,8 +12,8 @@ import { ChatSuggestions, ChatSuggestion } from '@/components/ui/chat-suggestion
 import { t } from '@/i18n/messages'
 import { LectureScheduleList } from '../_shared/lecture-schedule-list'
 import type { LectureScheduleItem } from '../_shared/lecture-schedule-list'
-import { MaterialCard } from '../_shared/material-card'
 import type { MaterialFileType } from '../_shared/material-card'
+import { MaterialGrid, MaterialListCard } from '../_shared/material-list-card'
 import type { ChatHistoryItem } from '../_shared/types'
 
 // --- 型定義 ---
@@ -79,6 +79,8 @@ export type CourseScreenProps = {
   /** 外部リンク教材クリック時のコールバック（external_url が設定されている link 教材のみ） */
   onLinkMaterialClick?: (material: CourseMaterialItem) => void
   onThumbnailError?: () => void
+  /** 教材一覧を新レイアウト（MaterialCard + 3 列）で表示するか。既定は旧レイアウト */
+  materialCardLayout?: boolean
 }
 
 // --- メインコンポーネント ---
@@ -106,6 +108,7 @@ export function CourseScreen({
   onMaterialClick,
   onLinkMaterialClick,
   onThumbnailError,
+  materialCardLayout = false,
 }: CourseScreenProps) {
   return (
     <div className="relative flex h-full flex-col overflow-y-auto px-6">
@@ -178,7 +181,7 @@ export function CourseScreen({
             <p className="mb-2 text-xs font-medium text-muted-foreground">
               {t('course_materials_heading')}
             </p>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <MaterialGrid materialCardLayout={materialCardLayout}>
               {materials.map((material) => {
                 const notice = material.isIndexingSkipped ? (
                   <>
@@ -197,7 +200,8 @@ export function CourseScreen({
                     aria-label={material.title}
                     onClick={() => onLinkMaterialClick?.(material)}
                   >
-                    <MaterialCard
+                    <MaterialListCard
+                      materialCardLayout={materialCardLayout}
                       title={material.title}
                       documentType={material.documentType}
                       fileType={material.fileType}
@@ -209,7 +213,8 @@ export function CourseScreen({
                 ) : material.documentType === 'link' ? (
                   // 非 HTTP(S) リンク: クリック不可カード
                   <div key={material.id} className="cursor-not-allowed">
-                    <MaterialCard
+                    <MaterialListCard
+                      materialCardLayout={materialCardLayout}
                       title={material.title}
                       documentType={material.documentType}
                       fileType={material.fileType}
@@ -220,7 +225,8 @@ export function CourseScreen({
                   </div>
                 ) : (
                   // ファイル教材: 教材閲覧ページへの遷移を通知する
-                  <MaterialCard
+                  <MaterialListCard
+                    materialCardLayout={materialCardLayout}
                     key={material.id}
                     title={material.title}
                     documentType={material.documentType}
@@ -233,7 +239,7 @@ export function CourseScreen({
                   />
                 )
               })}
-            </div>
+            </MaterialGrid>
           </div>
         )}
 

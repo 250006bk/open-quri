@@ -183,3 +183,37 @@ export const WithQuizUnavailableCard: Story = {
     showQuizUnavailableCard: true,
   },
 }
+
+const longTitleMaterials: MaterialItem[] = [
+  {
+    ...slide,
+    id: 'long-1',
+    title: '第3回 Transformer とアテンション機構の数理的な導入と実装演習（2026年度春学期 改訂版）',
+  },
+  {
+    ...slide,
+    id: 'long-2',
+    title: 'Lecture 03 - Scaling Laws for Neural Language Models and Compute-Optimal Training',
+    fileType: 'ipynb',
+  },
+  {
+    ...paperLink,
+    id: 'long-3',
+    title: 'Attention Is All You Need（Vaswani et al., 2017）原論文と日本語解説スライド集',
+    isIndexingSkipped: true,
+  },
+]
+
+/**
+ * 新レイアウト（MaterialCard + 3 列）での長い教材名の確認用。
+ * 日本語・英語混在や非常に長い題名でも、カード内で省略されてはみ出さないことを見る。
+ *
+ * @summary 新レイアウトで長い教材名を表示
+ */
+export const MaterialCardLayoutLongTitles: Story = {
+  args: {
+    materials: longTitleMaterials,
+    materialCardLayout: true,
+    onDownloadMaterials: () => {},
+  },
+}

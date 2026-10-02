@@ -16,11 +16,20 @@ const baseMaterial: MaterialItem = {
 }
 
 describe('LectureScreen', () => {
-  it('資料カードを入力欄と同じ幅の3列で表示する', () => {
+  it('新レイアウト未指定なら資料カードを2列で表示し、種別アイコンを出さない', () => {
     render(<LectureScreen title="サンプル講義" materials={[baseMaterial]} />)
 
     const grid = screen.getByText('サンプル教材').closest('.grid')
+    expect(grid).toHaveClass('sm:grid-cols-2')
+    expect(screen.queryByRole('img')).toBeNull()
+  })
+
+  it('新レイアウトなら資料カードを入力欄と同じ幅の3列で表示し、種別アイコンを出す', () => {
+    render(<LectureScreen title="サンプル講義" materials={[baseMaterial]} materialCardLayout />)
+
+    const grid = screen.getByText('サンプル教材').closest('.grid')
     expect(grid).toHaveClass('sm:grid-cols-3')
+    expect(screen.getByRole('img')).toBeInTheDocument()
   })
 
   describe('material notice (チャット参照対象外サブラベル)', () => {

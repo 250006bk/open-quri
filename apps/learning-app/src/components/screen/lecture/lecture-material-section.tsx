@@ -2,8 +2,8 @@ import { BadgeCheck, Ban, Download } from 'lucide-react'
 import type { MaterialDownloadState, MaterialDownloadErrorReason } from '@/features/course'
 import { t } from '@/i18n/messages'
 import { ContentCard } from '../_shared/content-card'
-import { MaterialCard } from '../_shared/material-card'
 import type { MaterialFileType } from '../_shared/material-card'
+import { MaterialGrid, MaterialListCard } from '../_shared/material-list-card'
 import { MaterialDownloadButton } from '../_shared/material-download-button'
 
 export type MaterialItem = {
@@ -37,6 +37,8 @@ export type LectureMaterialSectionProps = {
   /** 外部リンク教材クリック時のコールバック（external_url が設定されている link 教材のみ） */
   onLinkMaterialClick?: (material: MaterialItem) => void
   onThumbnailError?: () => void
+  /** 教材一覧を新レイアウト（MaterialCard + 3 列）で表示するか。既定は旧レイアウト */
+  materialCardLayout?: boolean
   /** 教材 ID ごとのダウンロード進行状態。未設定の教材は idle 扱い */
   downloadStates?: Record<string, MaterialDownloadState>
   /** 失敗した教材 ID → 理由。error 状態のボタンのホバー表示に使う */
@@ -61,6 +63,7 @@ export function LectureMaterialSection({
   onMaterialClick,
   onLinkMaterialClick,
   onThumbnailError,
+  materialCardLayout = false,
   downloadStates = {},
   downloadErrorReasons = {},
   onDownloadMaterials,
@@ -91,7 +94,7 @@ export function LectureMaterialSection({
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <MaterialGrid materialCardLayout={materialCardLayout}>
         {materials.map((material) => {
           const notice = material.isIndexingSkipped ? (
             <>
@@ -119,7 +122,8 @@ export function LectureMaterialSection({
               aria-label={material.title}
               onClick={() => onLinkMaterialClick?.(material)}
             >
-              <MaterialCard
+              <MaterialListCard
+                materialCardLayout={materialCardLayout}
                 title={material.title}
                 documentType={material.documentType}
                 fileType={material.fileType}
@@ -130,7 +134,8 @@ export function LectureMaterialSection({
             </a>
           ) : isLink ? (
             <div key={material.id} className="cursor-not-allowed">
-              <MaterialCard
+              <MaterialListCard
+                materialCardLayout={materialCardLayout}
                 title={material.title}
                 documentType={material.documentType}
                 fileType={material.fileType}
@@ -140,7 +145,8 @@ export function LectureMaterialSection({
               />
             </div>
           ) : (
-            <MaterialCard
+            <MaterialListCard
+              materialCardLayout={materialCardLayout}
               key={material.id}
               title={material.title}
               documentType={material.documentType}
@@ -161,7 +167,7 @@ export function LectureMaterialSection({
             description={t('lecture_quiz_unavailable_description')}
           />
         )}
-      </div>
+      </MaterialGrid>
     </div>
   )
 }
