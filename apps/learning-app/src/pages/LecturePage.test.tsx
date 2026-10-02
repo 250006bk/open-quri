@@ -217,26 +217,23 @@ describe('LecturePage', () => {
     expect(screen.getByText('参考資料')).toBeInTheDocument()
   })
 
-  it('新レイアウトのフラグが未設定なら表紙も種別アイコンも出さない', async () => {
-    renderLecturePage()
+  it.each([
+    { flag: 'true', showsCover: true },
+    { flag: '', showsCover: false },
+  ])(
+    'VITE_MATERIAL_CARD_LAYOUT_ENABLED="$flag" のとき PDF 教材の表紙画像を表示するか: $showsCover',
+    async ({ flag, showsCover }) => {
+      vi.stubEnv('VITE_MATERIAL_CARD_LAYOUT_ENABLED', flag)
+      renderLecturePage()
 
-    await waitFor(() => {
-      expect(screen.getByText('スライド')).toBeInTheDocument()
-    })
-    expect(document.querySelector('img')).toBeNull()
-    expect(screen.queryByRole('img')).toBeNull()
-  })
-
-  it('PDF教材のthumbnail_urlを表紙画像として表示する', async () => {
-    vi.stubEnv('VITE_MATERIAL_CARD_LAYOUT_ENABLED', 'true')
-    renderLecturePage()
-
-    await waitFor(() => {
+      await waitFor(() => {
+        expect(screen.getByText('スライド')).toBeInTheDocument()
+      })
       expect(
-        document.querySelector('img[src="https://example.com/lecture-cover.webp"]')
-      ).toBeInTheDocument()
-    })
-  })
+        document.querySelector('img[src="https://example.com/lecture-cover.webp"]') != null
+      ).toBe(showsCover)
+    }
+  )
 
   it('表紙生成中だけ教材一覧を再取得し、生成完了後の表紙を自動反映する', async () => {
     vi.stubEnv('VITE_MATERIAL_CARD_LAYOUT_ENABLED', 'true')

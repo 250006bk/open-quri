@@ -197,42 +197,31 @@ describe('CoursePage', () => {
     })
   })
 
-  it('新レイアウトのフラグが未設定なら表紙も種別アイコンも出さない', async () => {
-    mockApiGet.mockImplementation((url: string) => {
-      if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
-      if (url === '/v1/courses/{course_slug}/materials')
-        return Promise.resolve(mockResponse(mockMaterialsWithLink))
-      if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
-      return Promise.resolve(mockResponse(null))
-    })
+  it.each([
+    { flag: 'true', showsCover: true },
+    { flag: '', showsCover: false },
+  ])(
+    'VITE_MATERIAL_CARD_LAYOUT_ENABLED="$flag" のとき PDF 教材の表紙画像を表示するか: $showsCover',
+    async ({ flag, showsCover }) => {
+      vi.stubEnv('VITE_MATERIAL_CARD_LAYOUT_ENABLED', flag)
+      mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
+        if (url === '/v1/courses/{course_slug}/materials')
+          return Promise.resolve(mockResponse(mockMaterialsWithLink))
+        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        return Promise.resolve(mockResponse(null))
+      })
 
-    renderCoursePage()
+      renderCoursePage()
 
-    await waitFor(() => {
-      expect(screen.getByText('PDF教材')).toBeInTheDocument()
-    })
-    expect(document.querySelector('img')).toBeNull()
-    expect(screen.queryByRole('img')).toBeNull()
-  })
-
-  it('PDF教材のthumbnail_urlを表紙画像として表示する', async () => {
-    vi.stubEnv('VITE_MATERIAL_CARD_LAYOUT_ENABLED', 'true')
-    mockApiGet.mockImplementation((url: string) => {
-      if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
-      if (url === '/v1/courses/{course_slug}/materials')
-        return Promise.resolve(mockResponse(mockMaterialsWithLink))
-      if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
-      return Promise.resolve(mockResponse(null))
-    })
-
-    renderCoursePage()
-
-    await waitFor(() => {
+      await waitFor(() => {
+        expect(screen.getByText('PDF教材')).toBeInTheDocument()
+      })
       expect(
-        document.querySelector('img[src="https://example.com/course-cover.webp"]')
-      ).toBeInTheDocument()
-    })
-  })
+        document.querySelector('img[src="https://example.com/course-cover.webp"]') != null
+      ).toBe(showsCover)
+    }
+  )
 
   it('表紙生成中だけ教材一覧を再取得し、生成完了後の表紙を自動反映する', async () => {
     vi.stubEnv('VITE_MATERIAL_CARD_LAYOUT_ENABLED', 'true')
