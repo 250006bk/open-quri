@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom'
@@ -134,6 +134,10 @@ function renderCoursePage(courseSlug = 'llm-2026s') {
 }
 
 describe('CoursePage', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
     mockTrackEvent.mockReset()
@@ -146,6 +150,7 @@ describe('CoursePage', () => {
   })
 
   it('ファイル教材のdescriptionにファイル種別ラベルが表示される', async () => {
+    vi.stubEnv('VITE_MATERIAL_CARD_LAYOUT_ENABLED', 'true')
     const materialsWithTypes = [
       {
         id: 'mat-pdf',
@@ -192,25 +197,34 @@ describe('CoursePage', () => {
     })
   })
 
-  it('PDF教材のthumbnail_urlを表紙画像として表示する', async () => {
-    mockApiGet.mockImplementation((url: string) => {
-      if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
-      if (url === '/v1/courses/{course_slug}/materials')
-        return Promise.resolve(mockResponse(mockMaterialsWithLink))
-      if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
-      return Promise.resolve(mockResponse(null))
-    })
+  it.each([
+    { flag: 'true', showsCover: true },
+    { flag: '', showsCover: false },
+  ])(
+    'VITE_MATERIAL_CARD_LAYOUT_ENABLED="$flag" のとき PDF 教材の表紙画像を表示するか: $showsCover',
+    async ({ flag, showsCover }) => {
+      vi.stubEnv('VITE_MATERIAL_CARD_LAYOUT_ENABLED', flag)
+      mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
+        if (url === '/v1/courses/{course_slug}/materials')
+          return Promise.resolve(mockResponse(mockMaterialsWithLink))
+        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        return Promise.resolve(mockResponse(null))
+      })
 
-    renderCoursePage()
+      renderCoursePage()
 
-    await waitFor(() => {
+      await waitFor(() => {
+        expect(screen.getByText('PDF教材')).toBeInTheDocument()
+      })
       expect(
-        document.querySelector('img[src="https://example.com/course-cover.webp"]')
-      ).toBeInTheDocument()
-    })
-  })
+        document.querySelector('img[src="https://example.com/course-cover.webp"]') != null
+      ).toBe(showsCover)
+    }
+  )
 
   it('表紙生成中だけ教材一覧を再取得し、生成完了後の表紙を自動反映する', async () => {
+    vi.stubEnv('VITE_MATERIAL_CARD_LAYOUT_ENABLED', 'true')
     let materialRequestCount = 0
     mockApiGet.mockImplementation((url: string) => {
       if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
@@ -242,6 +256,7 @@ describe('CoursePage', () => {
   })
 
   it('表示時に表紙URLが失効していたら教材一覧を1回だけ再取得する', async () => {
+    vi.stubEnv('VITE_MATERIAL_CARD_LAYOUT_ENABLED', 'true')
     let materialRequestCount = 0
     mockApiGet.mockImplementation((url: string) => {
       if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))

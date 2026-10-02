@@ -14,6 +14,7 @@ import { useApi } from '@/lib/api-context'
 import { useChatStream } from '@/features/chat'
 import type { ContextReference } from '@/features/context'
 import { useMaterialDownloadQueue } from '@/features/course'
+import { isMaterialCardLayoutEnabled } from '@/lib/materialCardLayoutFlag'
 import { useRecommendedQuestions } from '@/features/recommendations'
 import { supportsBulkDownload } from '@/lib/bulkDownloadSupport'
 import { fileTypeLabel } from '@/lib/file-type-label'
@@ -255,6 +256,7 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
       onDownloadMaterials={downloadMaterials}
       supportsBulkDownload={supportsBulkDownload()}
       onThumbnailError={refreshMaterialCoversOnError}
+      materialCardLayout={isMaterialCardLayoutEnabled()}
     />
   )
 }

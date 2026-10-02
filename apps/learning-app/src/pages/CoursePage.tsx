@@ -12,6 +12,7 @@ import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { useApi } from '@/lib/api-context'
 import { useChatStream } from '@/features/chat'
 import type { ContextReference } from '@/features/context'
+import { isMaterialCardLayoutEnabled } from '@/lib/materialCardLayoutFlag'
 import { useRecommendedQuestions } from '@/features/recommendations'
 import { fileTypeLabel } from '@/lib/file-type-label'
 import { t } from '@/i18n/messages'
@@ -173,6 +174,7 @@ function CourseContent({ courseSlug }: { courseSlug: string }) {
       onMaterialClick={handleMaterialClick}
       onLinkMaterialClick={handleLinkMaterialClick}
       onThumbnailError={refreshMaterialCoversOnError}
+      materialCardLayout={isMaterialCardLayoutEnabled()}
     />
   )
 }

@@ -4,7 +4,7 @@ import { expect, fn, userEvent } from 'storybook/test'
 import { CourseScreen } from './course-screen'
 import type { ChatHistoryItem, CourseMaterialItem, CourseLectureItem } from './course-screen'
 import { AppLayout } from '@/components/layout/AppLayout'
-import { mockPdfCoverUrl } from '../_shared/material-card-story-data'
+import { longMaterialTitles, mockPdfCoverUrl } from '../_shared/material-card-story-data'
 import { mockSidebarProps } from '../_shared/mock-sidebar-data'
 
 const meta = {
@@ -168,5 +168,21 @@ export const WithSkippedMaterial: Story = {
     chats: mockChats,
     materials: mockMaterialsWithSkipped,
     promptSuggestions: mockPromptSuggestions,
+  },
+}
+
+/**
+ * 新レイアウト（MaterialCard + 3 列）での長い教材名の確認用。
+ * 日本語・英語混在や非常に長い題名でも、カード内で省略されてはみ出さないことを見る。
+ *
+ * @summary 新レイアウトで長い教材名を表示
+ */
+export const MaterialCardLayoutLongTitles: Story = {
+  args: {
+    title: 'LLM講座 2026 Spring',
+    materials: [mockMaterials[0], mockMaterials[0], mockMaterialsWithSkipped.at(-1)!].map(
+      (m, i) => ({ ...m, id: `long-${i}`, title: longMaterialTitles[i] })
+    ),
+    materialCardLayout: true,
   },
 }

@@ -1,4 +1,4 @@
-import { ArrowUp, Ban, MessageCircle } from 'lucide-react'
+import { ArrowUp, MessageCircle } from 'lucide-react'
 import {
   PromptInput,
   PromptInputTextarea,
@@ -12,8 +12,8 @@ import { ChatSuggestions, ChatSuggestion } from '@/components/ui/chat-suggestion
 import { t } from '@/i18n/messages'
 import { LectureScheduleList } from '../_shared/lecture-schedule-list'
 import type { LectureScheduleItem } from '../_shared/lecture-schedule-list'
-import { MaterialCard } from '../_shared/material-card'
 import type { MaterialFileType } from '../_shared/material-card'
+import { MaterialGrid, MaterialListItem } from '../_shared/material-list-card'
 import type { ChatHistoryItem } from '../_shared/types'
 
 // --- 型定義 ---
@@ -79,6 +79,8 @@ export type CourseScreenProps = {
   /** 外部リンク教材クリック時のコールバック（external_url が設定されている link 教材のみ） */
   onLinkMaterialClick?: (material: CourseMaterialItem) => void
   onThumbnailError?: () => void
+  /** 教材一覧を新レイアウト（MaterialCard + 3 列）で表示するか。既定は旧レイアウト */
+  materialCardLayout?: boolean
 }
 
 // --- メインコンポーネント ---
@@ -106,6 +108,7 @@ export function CourseScreen({
   onMaterialClick,
   onLinkMaterialClick,
   onThumbnailError,
+  materialCardLayout = false,
 }: CourseScreenProps) {
   return (
     <div className="relative flex h-full flex-col overflow-y-auto px-6">
@@ -178,62 +181,18 @@ export function CourseScreen({
             <p className="mb-2 text-xs font-medium text-muted-foreground">
               {t('course_materials_heading')}
             </p>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {materials.map((material) => {
-                const notice = material.isIndexingSkipped ? (
-                  <>
-                    <Ban className="size-3 shrink-0" aria-hidden="true" />
-                    <span>{t('material_chat_unsupported_notice')}</span>
-                  </>
-                ) : undefined
-                return material.documentType === 'link' && material.externalUrl != null ? (
-                  // HTTP(S) リンク: 別タブで直接開く
-                  <a
-                    key={material.id}
-                    href={material.externalUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block"
-                    aria-label={material.title}
-                    onClick={() => onLinkMaterialClick?.(material)}
-                  >
-                    <MaterialCard
-                      title={material.title}
-                      documentType={material.documentType}
-                      fileType={material.fileType}
-                      thumbnailUrl={material.thumbnailUrl}
-                      description={material.description}
-                      notice={notice}
-                    />
-                  </a>
-                ) : material.documentType === 'link' ? (
-                  // 非 HTTP(S) リンク: クリック不可カード
-                  <div key={material.id} className="cursor-not-allowed">
-                    <MaterialCard
-                      title={material.title}
-                      documentType={material.documentType}
-                      fileType={material.fileType}
-                      thumbnailUrl={material.thumbnailUrl}
-                      description={t('common_unavailable')}
-                      notice={notice}
-                    />
-                  </div>
-                ) : (
-                  // ファイル教材: 教材閲覧ページへの遷移を通知する
-                  <MaterialCard
-                    key={material.id}
-                    title={material.title}
-                    documentType={material.documentType}
-                    fileType={material.fileType}
-                    thumbnailUrl={material.thumbnailUrl}
-                    description={material.description}
-                    notice={notice}
-                    onClick={onMaterialClick ? () => onMaterialClick(material) : undefined}
-                    onThumbnailError={onThumbnailError}
-                  />
-                )
-              })}
-            </div>
+            <MaterialGrid materialCardLayout={materialCardLayout}>
+              {materials.map((material) => (
+                <MaterialListItem
+                  key={material.id}
+                  material={material}
+                  materialCardLayout={materialCardLayout}
+                  onMaterialClick={onMaterialClick ? () => onMaterialClick(material) : undefined}
+                  onLinkClick={() => onLinkMaterialClick?.(material)}
+                  onThumbnailError={onThumbnailError}
+                />
+              ))}
+            </MaterialGrid>
           </div>
         )}
 
