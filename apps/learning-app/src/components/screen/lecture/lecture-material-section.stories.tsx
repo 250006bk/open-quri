@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { mockPdfCoverUrl } from '../_shared/material-card-story-data'
+import { longMaterialTitles, mockPdfCoverUrl } from '../_shared/material-card-story-data'
 import { LectureMaterialSection } from './lecture-material-section'
 import type { MaterialItem } from './lecture-material-section'
 
@@ -185,24 +185,10 @@ export const WithQuizUnavailableCard: Story = {
 }
 
 const longTitleMaterials: MaterialItem[] = [
-  {
-    ...slide,
-    id: 'long-1',
-    title: '第3回 Transformer とアテンション機構の数理的な導入と実装演習（2026年度春学期 改訂版）',
-  },
-  {
-    ...slide,
-    id: 'long-2',
-    title: 'Lecture 03 - Scaling Laws for Neural Language Models and Compute-Optimal Training',
-    fileType: 'ipynb',
-  },
-  {
-    ...paperLink,
-    id: 'long-3',
-    title: 'Attention Is All You Need（Vaswani et al., 2017）原論文と日本語解説スライド集',
-    isIndexingSkipped: true,
-  },
-]
+  slide,
+  { ...slide, fileType: 'ipynb' },
+  { ...paperLink, isIndexingSkipped: true },
+].map((m, i) => ({ ...m, id: `long-${i}`, title: longMaterialTitles[i] }))
 
 /**
  * 新レイアウト（MaterialCard + 3 列）での長い教材名の確認用。

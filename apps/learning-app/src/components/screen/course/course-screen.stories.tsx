@@ -4,7 +4,7 @@ import { expect, fn, userEvent } from 'storybook/test'
 import { CourseScreen } from './course-screen'
 import type { ChatHistoryItem, CourseMaterialItem, CourseLectureItem } from './course-screen'
 import { AppLayout } from '@/components/layout/AppLayout'
-import { mockPdfCoverUrl } from '../_shared/material-card-story-data'
+import { longMaterialTitles, mockPdfCoverUrl } from '../_shared/material-card-story-data'
 import { mockSidebarProps } from '../_shared/mock-sidebar-data'
 
 const meta = {
@@ -180,24 +180,9 @@ export const WithSkippedMaterial: Story = {
 export const MaterialCardLayoutLongTitles: Story = {
   args: {
     title: 'LLM講座 2026 Spring',
-    materials: [
-      {
-        ...mockMaterials[0],
-        id: 'long-1',
-        title:
-          '第3回 Transformer とアテンション機構の数理的な導入と実装演習（2026年度春学期 改訂版）',
-      },
-      {
-        ...mockMaterials[0],
-        id: 'long-2',
-        title: 'Lecture 03 - Scaling Laws for Neural Language Models and Compute-Optimal Training',
-      },
-      ...mockMaterialsWithSkipped.slice(-1).map((m) => ({
-        ...m,
-        id: 'long-3',
-        title: 'Attention Is All You Need（Vaswani et al., 2017）原論文と日本語解説スライド集',
-      })),
-    ],
+    materials: [mockMaterials[0], mockMaterials[0], mockMaterialsWithSkipped.at(-1)!].map(
+      (m, i) => ({ ...m, id: `long-${i}`, title: longMaterialTitles[i] })
+    ),
     materialCardLayout: true,
   },
 }
