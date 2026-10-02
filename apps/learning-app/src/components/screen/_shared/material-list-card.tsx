@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { ExternalLink, FileText } from 'lucide-react'
+import { Ban, ExternalLink, FileText } from 'lucide-react'
+import { t } from '@/i18n/messages'
 import { ContentCard } from './content-card'
 import { MaterialCard } from './material-card'
 import type { MaterialCardProps } from './material-card'
@@ -46,5 +47,83 @@ export function MaterialListCard({ materialCardLayout, ...card }: MaterialListCa
       actions={card.actions}
       onClick={card.onClick}
     />
+  )
+}
+
+export type MaterialListItemProps = {
+  material: Pick<
+    MaterialCardProps,
+    'title' | 'documentType' | 'fileType' | 'thumbnailUrl' | 'description'
+  > & {
+    /** HTTP(S) の LinkDocument のときだけ設定される。それ以外の link は開けない */
+    externalUrl: string | null
+    /** インデックス処理が skipped の教材には、チャット参照対象外の注記を出す */
+    isIndexingSkipped: boolean
+  }
+  materialCardLayout: boolean
+  /** ファイル教材のカード右端に置く操作要素（ダウンロードボタン等） */
+  actions?: ReactNode
+  /** ファイル教材のクリック */
+  onMaterialClick?: () => void
+  /** 開ける外部リンク教材のクリック */
+  onLinkClick?: () => void
+  onThumbnailError?: () => void
+}
+
+/** 教材一覧の 1 件分。ファイル / 開ける外部リンク / 開けない外部リンクで操作の扱いを分ける */
+export function MaterialListItem({
+  material,
+  materialCardLayout,
+  actions,
+  onMaterialClick,
+  onLinkClick,
+  onThumbnailError,
+}: MaterialListItemProps) {
+  const notice = material.isIndexingSkipped ? (
+    <>
+      <Ban className="size-3 shrink-0" aria-hidden="true" />
+      <span>{t('material_chat_unsupported_notice')}</span>
+    </>
+  ) : undefined
+  const card = {
+    materialCardLayout,
+    title: material.title,
+    documentType: material.documentType,
+    fileType: material.fileType,
+    thumbnailUrl: material.thumbnailUrl,
+    notice,
+  }
+
+  if (material.documentType !== 'link') {
+    return (
+      <MaterialListCard
+        {...card}
+        description={material.description}
+        actions={actions}
+        onClick={onMaterialClick}
+        onThumbnailError={onThumbnailError}
+      />
+    )
+  }
+
+  if (material.externalUrl == null) {
+    return (
+      <div className="cursor-not-allowed">
+        <MaterialListCard {...card} description={t('common_unavailable')} />
+      </div>
+    )
+  }
+
+  return (
+    <a
+      href={material.externalUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="block"
+      aria-label={material.title}
+      onClick={onLinkClick}
+    >
+      <MaterialListCard {...card} description={material.description} />
+    </a>
   )
 }

@@ -1,9 +1,9 @@
-import { BadgeCheck, Ban, Download } from 'lucide-react'
+import { BadgeCheck, Download } from 'lucide-react'
 import type { MaterialDownloadState, MaterialDownloadErrorReason } from '@/features/course'
 import { t } from '@/i18n/messages'
 import { ContentCard } from '../_shared/content-card'
 import type { MaterialFileType } from '../_shared/material-card'
-import { MaterialGrid, MaterialListCard } from '../_shared/material-list-card'
+import { MaterialGrid, MaterialListItem } from '../_shared/material-list-card'
 import { MaterialDownloadButton } from '../_shared/material-download-button'
 
 export type MaterialItem = {
@@ -95,71 +95,25 @@ export function LectureMaterialSection({
       )}
 
       <MaterialGrid materialCardLayout={materialCardLayout}>
-        {materials.map((material) => {
-          const notice = material.isIndexingSkipped ? (
-            <>
-              <Ban className="size-3 shrink-0" aria-hidden="true" />
-              <span>{t('material_chat_unsupported_notice')}</span>
-            </>
-          ) : undefined
-          const isLink = material.documentType === 'link'
-          const actions =
-            canDownload && material.downloadable ? (
-              <MaterialDownloadButton
-                state={downloadStates[material.id] ?? 'idle'}
-                errorReason={downloadErrorReasons[material.id]}
-                onDownload={() => onDownloadMaterials?.([material])}
-              />
-            ) : undefined
-
-          return isLink && material.externalUrl != null ? (
-            <a
-              key={material.id}
-              href={material.externalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="block"
-              aria-label={material.title}
-              onClick={() => onLinkMaterialClick?.(material)}
-            >
-              <MaterialListCard
-                materialCardLayout={materialCardLayout}
-                title={material.title}
-                documentType={material.documentType}
-                fileType={material.fileType}
-                thumbnailUrl={material.thumbnailUrl}
-                description={material.description}
-                notice={notice}
-              />
-            </a>
-          ) : isLink ? (
-            <div key={material.id} className="cursor-not-allowed">
-              <MaterialListCard
-                materialCardLayout={materialCardLayout}
-                title={material.title}
-                documentType={material.documentType}
-                fileType={material.fileType}
-                thumbnailUrl={material.thumbnailUrl}
-                description={t('common_unavailable')}
-                notice={notice}
-              />
-            </div>
-          ) : (
-            <MaterialListCard
-              materialCardLayout={materialCardLayout}
-              key={material.id}
-              title={material.title}
-              documentType={material.documentType}
-              fileType={material.fileType}
-              thumbnailUrl={material.thumbnailUrl}
-              description={material.description}
-              notice={notice}
-              actions={actions}
-              onClick={onMaterialClick ? () => onMaterialClick(material) : undefined}
-              onThumbnailError={onThumbnailError}
-            />
-          )
-        })}
+        {materials.map((material) => (
+          <MaterialListItem
+            key={material.id}
+            material={material}
+            materialCardLayout={materialCardLayout}
+            actions={
+              canDownload && material.downloadable ? (
+                <MaterialDownloadButton
+                  state={downloadStates[material.id] ?? 'idle'}
+                  errorReason={downloadErrorReasons[material.id]}
+                  onDownload={() => onDownloadMaterials?.([material])}
+                />
+              ) : undefined
+            }
+            onMaterialClick={onMaterialClick ? () => onMaterialClick(material) : undefined}
+            onLinkClick={() => onLinkMaterialClick?.(material)}
+            onThumbnailError={onThumbnailError}
+          />
+        ))}
         {showQuizUnavailableCard && (
           <ContentCard
             icon={<BadgeCheck className="size-4" />}
