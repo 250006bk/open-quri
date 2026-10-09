@@ -305,6 +305,11 @@ class TestQuizAnswerSource:
 
         assert answer.source is None
 
+    def test_出典の記録がない回答結果はsourceにnullを明示できる(self):
+        answer = QuizAnswerResult.model_validate({**self._ANSWER, "source": None})
+
+        assert answer.source is None
+
     def test_回答結果の出典は教材と言語版とrevisionと箇所を固定して開ける(self):
         answer = QuizAnswerResult.model_validate(
             {

@@ -1788,7 +1788,7 @@ export interface components {
              *     出典の言語版が削除された場合は `material_id` / `document_id` が null になり（記録なし）、
              *     問題と抜粋・タイトルのスナップショットは残る。
              */
-            source?: components["schemas"]["QuestionSource"];
+            source?: components["schemas"]["QuestionSource"] | null;
         };
         TopicScore: {
             /** @description トピックのslug */
