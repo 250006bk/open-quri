@@ -1911,6 +1911,69 @@ export interface components {
                 "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
             };
         };
+        /** @description 言語版の詳細（追加した言語版、取得した言語版、更新後の言語版） */
+        MaterialDocumentDetail: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["MaterialDocumentDetail"];
+            };
+        };
+        /** @description 同じ言語の言語版が既にある（`document_locale_duplicated`） */
+        DocumentLocaleDuplicated: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "detail": "この教材には既に同じ言語の版があります。既存の版を更新するか、削除してから登録し直してください",
+                 *       "error_code": "document_locale_duplicated"
+                 *     }
+                 */
+                "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
+            };
+        };
+        /** @description 言語がコースの対応言語に含まれない（`document_locale_not_supported_by_course`）。リクエスト形式の不正（言語コードの形式など）も422で、その場合の `error_code` は未設定 */
+        DocumentLocaleNotSupported: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "detail": "この言語はコースの対応言語ではないため登録できません",
+                 *       "error_code": "document_locale_not_supported_by_course"
+                 *     }
+                 */
+                "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
+            };
+        };
+        /** @description 教材に残る最後の言語版である（`last_document_cannot_be_deleted`） */
+        LastDocumentCannotBeDeleted: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "detail": "最後の言語版は削除できません。教材ごと削除してください",
+                 *       "error_code": "last_document_cannot_be_deleted"
+                 *     }
+                 */
+                "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
+            };
+        };
+        /** @description リクエスト形式の不正（`locale` の指定、空のリクエストなど） */
+        InvalidDocumentRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
     };
     parameters: {
         /** @description 教材のID */
@@ -2577,48 +2640,12 @@ export interface operations {
             };
         };
         responses: {
-            /** @description 追加した言語版（取り込み待ち） */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MaterialDocumentDetail"];
-                };
-            };
+            201: components["responses"]["MaterialDocumentDetail"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["ManagerForbidden"];
             404: components["responses"]["MaterialNotFound"];
-            /** @description 同じ言語の言語版が既にある（`document_locale_duplicated`） */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "detail": "この教材には既に同じ言語の版があります。既存の版を更新するか、削除してから登録し直してください",
-                     *       "error_code": "document_locale_duplicated"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
-                };
-            };
-            /** @description 言語がコースの対応言語に含まれない（`document_locale_not_supported_by_course`）。リクエスト形式の不正（言語コードの形式など）も422で、その場合の `error_code` は未設定 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "detail": "この言語はコースの対応言語ではないため登録できません",
-                     *       "error_code": "document_locale_not_supported_by_course"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
-                };
-            };
+            409: components["responses"]["DocumentLocaleDuplicated"];
+            422: components["responses"]["DocumentLocaleNotSupported"];
         };
     };
     getMaterialDocument: {
@@ -2635,15 +2662,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 指定した言語版の詳細 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MaterialDocumentDetail"];
-                };
-            };
+            200: components["responses"]["MaterialDocumentDetail"];
             401: components["responses"]["Unauthorized"];
             /** @description いずれのコースにも所属していない */
             403: {
@@ -2681,21 +2700,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["ManagerForbidden"];
             404: components["responses"]["DocumentNotFound"];
-            /** @description 教材に残る最後の言語版である（`last_document_cannot_be_deleted`） */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "detail": "最後の言語版は削除できません。教材ごと削除してください",
-                     *       "error_code": "last_document_cannot_be_deleted"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
-                };
-            };
+            409: components["responses"]["LastDocumentCannotBeDeleted"];
         };
     };
     updateMaterialDocument: {
@@ -2716,27 +2721,11 @@ export interface operations {
             };
         };
         responses: {
-            /** @description 更新後の言語版 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MaterialDocumentDetail"];
-                };
-            };
+            200: components["responses"]["MaterialDocumentDetail"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["ManagerForbidden"];
             404: components["responses"]["DocumentNotFound"];
-            /** @description リクエスト形式の不正（`locale` の指定、空のリクエストなど） */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
+            422: components["responses"]["InvalidDocumentRequest"];
         };
     };
     streamChat: {

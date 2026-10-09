@@ -673,11 +673,7 @@ paths:
               $ref: '#/components/schemas/CreateMaterialDocumentRequest'
       responses:
         '201':
-          description: 追加した言語版（取り込み待ち）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MaterialDocumentDetail'
+          $ref: '#/components/responses/MaterialDocumentDetail'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -685,23 +681,9 @@ paths:
         '404':
           $ref: '#/components/responses/MaterialNotFound'
         '409':
-          description: 同じ言語の言語版が既にある（`document_locale_duplicated`）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MaterialDocumentErrorResponse'
-              example:
-                detail: この教材には既に同じ言語の版があります。既存の版を更新するか、削除してから登録し直してください
-                error_code: document_locale_duplicated
+          $ref: '#/components/responses/DocumentLocaleDuplicated'
         '422':
-          description: 言語がコースの対応言語に含まれない（`document_locale_not_supported_by_course`）。リクエスト形式の不正（言語コードの形式など）も422で、その場合の `error_code` は未設定
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MaterialDocumentErrorResponse'
-              example:
-                detail: この言語はコースの対応言語ではないため登録できません
-                error_code: document_locale_not_supported_by_course
+          $ref: '#/components/responses/DocumentLocaleNotSupported'
       x-authz-gate: exists(course[admin])
       x-authz-filter: course[admin]
   /v1/materials/{material_id}/documents/{document_id}:
@@ -725,11 +707,7 @@ paths:
         - $ref: '#/components/parameters/DocumentId'
       responses:
         '200':
-          description: 指定した言語版の詳細
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MaterialDocumentDetail'
+          $ref: '#/components/responses/MaterialDocumentDetail'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -763,11 +741,7 @@ paths:
               $ref: '#/components/schemas/UpdateMaterialDocumentRequest'
       responses:
         '200':
-          description: 更新後の言語版
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MaterialDocumentDetail'
+          $ref: '#/components/responses/MaterialDocumentDetail'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -775,11 +749,7 @@ paths:
         '404':
           $ref: '#/components/responses/DocumentNotFound'
         '422':
-          description: リクエスト形式の不正（`locale` の指定、空のリクエストなど）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/InvalidDocumentRequest'
       x-authz-gate: exists(course[admin])
       x-authz-filter: course[admin]
     delete:
@@ -809,14 +779,7 @@ paths:
         '404':
           $ref: '#/components/responses/DocumentNotFound'
         '409':
-          description: 教材に残る最後の言語版である（`last_document_cannot_be_deleted`）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MaterialDocumentErrorResponse'
-              example:
-                detail: 最後の言語版は削除できません。教材ごと削除してください
-                error_code: last_document_cannot_be_deleted
+          $ref: '#/components/responses/LastDocumentCannotBeDeleted'
       x-authz-gate: exists(course[admin])
       x-authz-filter: course[admin]
   /v1/chat:
@@ -1636,6 +1599,45 @@ components:
           example:
             detail: この教材の指定された言語版は利用できません
             error_code: document_not_found
+    MaterialDocumentDetail:
+      description: 言語版の詳細（追加した言語版、取得した言語版、更新後の言語版）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MaterialDocumentDetail'
+    DocumentLocaleDuplicated:
+      description: 同じ言語の言語版が既にある（`document_locale_duplicated`）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MaterialDocumentErrorResponse'
+          example:
+            detail: この教材には既に同じ言語の版があります。既存の版を更新するか、削除してから登録し直してください
+            error_code: document_locale_duplicated
+    DocumentLocaleNotSupported:
+      description: 言語がコースの対応言語に含まれない（`document_locale_not_supported_by_course`）。リクエスト形式の不正（言語コードの形式など）も422で、その場合の `error_code` は未設定
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MaterialDocumentErrorResponse'
+          example:
+            detail: この言語はコースの対応言語ではないため登録できません
+            error_code: document_locale_not_supported_by_course
+    LastDocumentCannotBeDeleted:
+      description: 教材に残る最後の言語版である（`last_document_cannot_be_deleted`）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MaterialDocumentErrorResponse'
+          example:
+            detail: 最後の言語版は削除できません。教材ごと削除してください
+            error_code: last_document_cannot_be_deleted
+    InvalidDocumentRequest:
+      description: リクエスト形式の不正（`locale` の指定、空のリクエストなど）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
   schemas:
     CourseDetail:
       $ref: schemas/courses.yaml#/CourseDetail
