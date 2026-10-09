@@ -19,6 +19,11 @@ export type PromptInputContextItem = {
   id: string
   title: string
   description?: string
+  /**
+   * 教材の候補として表示している言語版（document）の ID。選んだ時点の版を添付参照へ
+   * 持ち回るためのもので、画面には表示しない。
+   */
+  documentId?: string | null
 }
 
 // --- PromptInput ---

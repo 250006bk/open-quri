@@ -55,7 +55,11 @@ export function useChatStream(trackingThreadId?: string) {
   // label はクライアント表示用で契約（ContextReference）に無いため送らない。
   const serializeReference = (ref: ContextReference) => {
     if (ref.type === 'material') {
-      return { type: ref.type, material_id: ref.materialId }
+      return {
+        type: ref.type,
+        material_id: ref.materialId,
+        ...(ref.documentId != null && { document_id: ref.documentId }),
+      }
     }
     return { type: ref.type, probing_result_id: ref.probingResultId }
   }
@@ -268,6 +272,9 @@ export function useChatStream(trackingThreadId?: string) {
                     documentType: event.documentType,
                     externalUrl: event.externalUrl ?? null,
                     pageNumber: event.pageNumber,
+                    documentId: event.documentId,
+                    documentLocale: event.documentLocale,
+                    revisionId: event.revisionId,
                   })
                 } else if (event.type === 'finish') {
                   receivedFinish = true

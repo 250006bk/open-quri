@@ -73,6 +73,31 @@ describe('toChatMessageItemFromStore', () => {
     ])
   })
 
+  it('引用元の言語版・revision を表示用モデルへ引き継ぐ', () => {
+    const item = toChatMessageItemFromStore({
+      ...baseStoreMessage,
+      citations: [
+        {
+          sourceType: 'material',
+          mediaType: 'application/pdf',
+          title: 'Slides',
+          excerpt: '抜粋',
+          materialId: 'mat-1',
+          documentId: 'doc-en',
+          documentLocale: 'en',
+          revisionId: 'rev-1',
+          pageNumber: 3,
+        },
+      ],
+    })
+
+    expect(item.citations?.[0]).toMatchObject({
+      documentId: 'doc-en',
+      documentLocale: 'en',
+      revisionId: 'rev-1',
+    })
+  })
+
   it('引用元が空配列なら citations キー自体を作らない', () => {
     const item = toChatMessageItemFromStore({ ...baseStoreMessage, citations: [] })
     expect('citations' in item).toBe(false)
@@ -131,6 +156,40 @@ describe('toChatMessageItemFromServer', () => {
       ],
       traceSteps: [{ type: 'thought', content: '考え中' }],
     })
+  })
+
+  it('引用元の言語版・revision を表示用モデルへ引き継ぎ、固定先を特定できない引用は null のまま渡す', () => {
+    const base = {
+      source_type: 'material',
+      media_type: 'application/pdf',
+      title: '資料',
+      excerpt: '抜粋',
+      material_id: 'mat-2',
+      document_type: 'file',
+    } as const
+    const item = toChatMessageItemFromServer({
+      id: 'm2',
+      role: 'assistant',
+      content: '回答',
+      sent_at: '2026-08-07T00:00:00Z',
+      feedback: null,
+      citations: [
+        {
+          ...base,
+          document_id: 'doc-en',
+          document_locale: 'en',
+          revision_id: 'rev-1',
+          page_number: 2,
+        },
+        { ...base, document_id: null, document_locale: null, revision_id: null },
+      ],
+      trace_steps: [],
+    })
+
+    expect(item.citations).toMatchObject([
+      { documentId: 'doc-en', documentLocale: 'en', revisionId: 'rev-1', pageNumber: 2 },
+      { documentId: null, documentLocale: null, revisionId: null },
+    ])
   })
 
   it('引用元・トレースステップが空ならキー自体を作らない', () => {

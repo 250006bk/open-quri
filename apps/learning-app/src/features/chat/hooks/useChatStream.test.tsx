@@ -344,6 +344,81 @@ describe('useChatStream', () => {
     await waitForStreamComplete('srv-1')
   })
 
+  it('教材添付参照の言語版IDをPOSTボディへ送り、言語版が未特定の参照は document_id を省く', async () => {
+    const requestId = 'req-refs-document'
+    vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
+    const fetchSpy = mockSSEFetch(requestId, 'srv-1', '')
+
+    const { result } = renderHook(() => useChatStream(), { wrapper: TestWrapper })
+
+    act(() => {
+      result.current.sendMessage('質問', {
+        references: [
+          { type: 'material', materialId: 'mat-1', documentId: 'doc-en', label: 'Slides' },
+          { type: 'material', materialId: 'mat-2', label: 'ノート' },
+        ],
+      })
+    })
+
+    const body = await getRequestBody(fetchSpy)
+    expect(body.references).toEqual([
+      { type: 'material', material_id: 'mat-1', document_id: 'doc-en' },
+      { type: 'material', material_id: 'mat-2' },
+    ])
+
+    await waitForStreamComplete('srv-1')
+  })
+
+  it('source-document の言語版・revision を引用としてストアへ記録する', async () => {
+    const requestId = 'req-source-document'
+    vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      createSSEResponse([
+        sseEvent({ type: 'start', messageId: 'assistant-msg' }),
+        sseEvent({ type: 'data-thread', data: { threadId: 'srv-1', requestToken: requestId } }),
+        sseEvent({ type: 'text-start', id: 'tp-1' }),
+        sseEvent({ type: 'text-delta', id: 'tp-1', delta: '回答' }),
+        sseEvent({ type: 'text-end', id: 'tp-1' }),
+        sseEvent({
+          type: 'source-document',
+          sourceType: 'material',
+          mediaType: 'application/pdf',
+          title: 'Slides',
+          excerpt: '抜粋',
+          materialId: 'mat-1',
+          documentType: 'file',
+          documentId: 'doc-en',
+          documentLocale: 'en',
+          revisionId: 'rev-1',
+          pageNumber: 3,
+        }),
+        sseEvent(dataSequenceEvent()),
+        sseEvent({ type: 'finish', reason: 'stop' }),
+        'data: [DONE]\n\n',
+      ])
+    )
+
+    const { result } = renderHook(() => useChatStream(), { wrapper: TestWrapper })
+    act(() => {
+      result.current.sendMessage('質問')
+    })
+    await waitForStreamComplete('srv-1')
+
+    const assistant = useChatStore
+      .getState()
+      .threads.get('srv-1')!
+      .messages.find((m) => m.role === 'assistant')!
+    expect(assistant.citations).toEqual([
+      expect.objectContaining({
+        materialId: 'mat-1',
+        documentId: 'doc-en',
+        documentLocale: 'en',
+        revisionId: 'rev-1',
+        pageNumber: 3,
+      }),
+    ])
+  })
+
   it('明示的threadId指定で既存スレッドにthread_idが送信される', async () => {
     let callCount = 0
     vi.spyOn(await import('../stores/chatStore'), 'generateId').mockImplementation(() => {

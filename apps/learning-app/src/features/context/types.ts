@@ -7,8 +7,32 @@ export type ScopeRef =
 
 /** コンテキスト参照 — メッセージに添付する補助コンテキスト（ContextPicker で選択） */
 export type ContextReference =
-  | { type: 'material'; materialId: string; label: string }
+  | {
+      type: 'material'
+      materialId: string
+      /**
+       * 添付した言語版（document）の ID。添付時に表示していた版へ固定し、送信前後の言語設定では
+       * 選び直さない。旧サーバーの応答では undefined、移行で特定できなかった参照は null。
+       */
+      documentId?: string | null
+      label: string
+    }
   | { type: 'probing_result'; probingResultId: string; label: string }
+
+/**
+ * ContextPicker で選んだ教材 → 教材添付参照。
+ *
+ * 選んだ時点で一覧に表示していた言語版（`documentId`）をここで固定する。送信時に一覧から
+ * 引き直すと、添付後に言語設定を変えた場合に別の言語版へ付け替わってしまう。
+ */
+export function toMaterialReference(item: PromptInputContextItem): ContextReference {
+  return {
+    type: 'material',
+    materialId: item.id,
+    ...(item.documentId != null && { documentId: item.documentId }),
+    label: item.title,
+  }
+}
 
 /** ContextReference → PromptInputContextItem */
 export function toContextItem(ref: ContextReference): PromptInputContextItem {

@@ -18,6 +18,9 @@ function storeCitationToItem(
     documentType: c.documentType,
     externalUrl: c.externalUrl,
     pageNumber: c.pageNumber,
+    documentId: c.documentId,
+    documentLocale: c.documentLocale,
+    revisionId: c.revisionId,
   }
 }
 
@@ -29,6 +32,9 @@ export function serverCitationToItem(c: ServerCitation): CitationSourceItem {
     documentType: c.document_type,
     externalUrl: c.external_url,
     pageNumber: c.page_number,
+    documentId: c.document_id,
+    documentLocale: c.document_locale,
+    revisionId: c.revision_id,
   }
 }
 
