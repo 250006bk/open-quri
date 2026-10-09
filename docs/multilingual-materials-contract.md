@@ -61,6 +61,7 @@
 いずれも、実際に参照した document に固定します。閲覧時の言語設定で選び直しません。
 
 - **引用**（`Citation`）: `document_id` / `document_locale` / `revision_id` / `page_number` で言語版・revision・箇所を特定します。言語版が削除された引用は応答から除外します（本文と保存済みの引用情報は残します）。
+- **ストリーミングの引用**（SSE `source-document`）: 保存後の `Citation` と同じ情報を `documentId` / `documentLocale` / `revisionId` で運びます。いずれも任意で、旧サーバーは省略します。`revisionId` を特定できない場合は省略し、現在の revision で補いません。
 - **教材添付参照**（`ContextReference` の `material`）: 閲覧中の `document_id` を送信時に記録します。固定するのは document だけで、revision・箇所は固定しません（同じ document の内容更新には追従します）。
 - **問題生成の入力**: 運営者は `QuestionGenerationInputSelection`（document だけ）を選び、生成開始時に `QuestionGenerationInput`（document と revision）が確定します。
 - **問題出典**（`QuestionSource`）: document・revision・`page_number` と、生成時点の `title`・`excerpt` を区別して持ちます。言語版を削除しても問題とスナップショットは残し、元教材参照（`document_id`）だけが null になります。
@@ -89,6 +90,19 @@
 3. **クライアントの対応**: learning-app などが新フィールドを読み、`document_id` を送るように変える。
 4. **多言語登録の有効化**: 旧形式書き込みの終了と、その間に増えた引用・添付参照・出典の差分移行が完了していることを条件にする。言語バックフィルの完了だけでは有効化しない。
 5. **旧フィールドの撤去**: 旧クライアントが残っていないことを確認してから、`title`・`indexing_status`・`revised_at` を撤去し、新フィールドを必須にする。撤去は別の契約変更として行う。
+
+## 学習画面（learning-app）の対応
+
+廃止の順序の手順 3 にあたる、学習画面の振る舞いです。
+
+- **一覧・通常閲覧**: 1 教材 1 件で、選択された言語版（`document`）のタイトルと改訂日時を表示します。`document` を返さない旧サーバーでは旧フィールドで表示を続けます。最後に見ていたページ・ビューアの状態は、言語版ごとに持ちます（旧サーバーでは教材 ID）。
+- **言語設定の変更**: 設定の保存後に、言語版が決まる教材の読み取り（教材詳細・コース／講義の教材一覧）はキャッシュごと捨てて再取得し、旧言語の版を表示し続けません。
+- **ダウンロード**: 一覧に表示している言語版を `getMaterialDocument` で取得し、その版のタイトルから保存名を作ります。言語版が分からない旧サーバーの一覧は、従来どおり教材詳細から取得します。
+- **引用**: 引用の `document_id`（SSE は `documentId`）で `getMaterialDocument` を呼び、記録された版・ページを開きます。404 `document_not_found` と、固定先を特定できない引用（`document_id: null`）は「この教材（言語版）は利用できません」とだけ案内し、チャット本文と引用の抜粋は残します。`document_id` を持たない旧サーバーの引用だけ通常閲覧で開きます。
+- **教材添付参照**: ContextPicker で選んだ時点の言語版を `document_id` として送ります。送信前に言語設定を変えても付け替えません。
+- **問題の出典**: 現時点の学習画面には出典を開く導線がなく、接続していません。導線を追加する際は、引用と同じく `QuestionSource.document_id` で開き、`null` は記録なしとして扱います。
+
+SSE の `source-document` に言語版・revision を載せる対応（`documentId` / `documentLocale` / `revisionId`）は、サーバー側の実装が必要です。入れるまでの間、学習画面は旧サーバーの引用と同じ扱い（通常閲覧の解決）になります。
 
 ## 後続 Story が守る制約
 

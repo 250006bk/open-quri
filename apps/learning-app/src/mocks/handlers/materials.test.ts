@@ -148,7 +148,7 @@ describe('Materials API Handler', () => {
       )
     })
 
-    it('MaterialListItem の course_title / lecture_title は locale 連動し、教材 title は単一値のまま', async () => {
+    it('MaterialListItem の course_title / lecture_title は locale 連動する', async () => {
       setCurrentLocale('en')
       const response = await fetch('/v1/courses/llm-2026s/lectures/lecture-01/materials')
       const data = (await response.json()) as Array<{
@@ -159,8 +159,81 @@ describe('Materials API Handler', () => {
 
       expect(data[0].course_title).toBe('LLM Course 2026 Spring')
       expect(data[0].lecture_title).toBe('Lecture 1: Fundamentals of Large Language Models')
-      // 教材タイトル自体はバイリンガル化対象外（単一 title）
-      expect(data[0].title).toBe('講義スライド')
+    })
+  })
+
+  describe('教材の言語版（document）', () => {
+    const MATERIAL_ID = 'llm-2026s-lecture-01-mat-1'
+    type Material = {
+      title: string
+      revised_at: string
+      document: { id: string; locale: string; title: string; revised_at: string }
+      document_resolution: { display_locale: string; reason: string }
+    }
+
+    it('設定言語の版があれば、一覧は 1 教材 1 件でその版のタイトル・改訂日時を返す', async () => {
+      setCurrentLocale('en')
+      const response = await fetch('/v1/courses/llm-2026s/lectures/lecture-01/materials')
+      const data = (await response.json()) as Material[]
+
+      expect(data.filter((m) => m.document.id.startsWith(MATERIAL_ID))).toHaveLength(1)
+      const slides = data[0]!
+      expect(slides.title).toBe('Lecture slides')
+      expect(slides.document).toMatchObject({ id: `${MATERIAL_ID}-en`, locale: 'en' })
+      // 旧フィールドは選ばれた版と同値
+      expect(slides.revised_at).toBe(slides.document.revised_at)
+      expect(slides.document_resolution).toEqual({ display_locale: 'en', reason: 'display_locale' })
+    })
+
+    it('設定言語の版がなければ、英語 → コース主言語の順に解決する', async () => {
+      // 英語版を持たない教材（ja のみ）: en 設定は ja（コース主言語）へ
+      setCurrentLocale('en')
+      const response = await fetch('/v1/courses/llm-2026s/lectures/lecture-01/materials')
+      const data = (await response.json()) as Material[]
+      const japaneseOnly = data.find((m) => m.title === '事前読解テキスト')!
+
+      expect(japaneseOnly.document.locale).toBe('ja')
+      expect(japaneseOnly.document_resolution.reason).toBe('course_primary_locale')
+    })
+
+    it('教材詳細も選ばれた言語版を返し、設定言語の変更に追従する', async () => {
+      const japanese = (await (await fetch(`/v1/materials/${MATERIAL_ID}`)).json()) as Material
+      setCurrentLocale('en')
+      const english = (await (await fetch(`/v1/materials/${MATERIAL_ID}`)).json()) as Material
+
+      expect(japanese.document.locale).toBe('ja')
+      expect(english.document.locale).toBe('en')
+      expect(english.document.revised_at).not.toBe(japanese.document.revised_at)
+    })
+
+    it('特定の言語版は設定言語に関わらずその版だけを返す', async () => {
+      setCurrentLocale('ja')
+      const response = await fetch(`/v1/materials/${MATERIAL_ID}/documents/${MATERIAL_ID}-en`)
+      const data = await response.json()
+
+      expect(response.status).toBe(200)
+      expect(data).toMatchObject({
+        id: `${MATERIAL_ID}-en`,
+        material_id: MATERIAL_ID,
+        locale: 'en',
+        title: 'Lecture slides',
+      })
+    })
+
+    it('存在しない言語版は別の版へ置き換えず 404 document_not_found を返す', async () => {
+      const response = await fetch(`/v1/materials/${MATERIAL_ID}/documents/${MATERIAL_ID}-deleted`)
+      const data = await response.json()
+
+      expect(response.status).toBe(404)
+      expect(data).toMatchObject({ error_code: 'document_not_found' })
+    })
+
+    it('存在しない教材の言語版は 404 material_not_found を返す', async () => {
+      const response = await fetch('/v1/materials/no-such-material/documents/doc-1')
+      const data = await response.json()
+
+      expect(response.status).toBe(404)
+      expect(data).toMatchObject({ error_code: 'material_not_found' })
     })
   })
 })

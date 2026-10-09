@@ -7,6 +7,10 @@ export interface MockCitation {
   documentType: 'file' | 'link'
   externalUrl?: string | null
   pageNumber?: number
+  /** 引用した言語版。回答時点の版を指し、表示言語を変えても開く先は変わらない */
+  documentId?: string
+  documentLocale?: string
+  revisionId?: string
 }
 
 export interface MockResponse {
@@ -33,6 +37,32 @@ export const mockResponses: Record<string, MockResponse> = {
         materialId: '550e8400-e29b-41d4-a716-446655440001',
         documentType: 'file',
         pageNumber: 12,
+      },
+      {
+        // 言語設定が日本語でも、回答が参照した英語版を開く（モック教材の英語版）
+        sourceType: 'material',
+        mediaType: 'application/pdf',
+        title: 'Lecture slides',
+        excerpt: 'Neural networks are trained with backpropagation',
+        materialId: 'llm-2026s-lecture-01-mat-1',
+        documentType: 'file',
+        pageNumber: 3,
+        documentId: 'llm-2026s-lecture-01-mat-1-en',
+        documentLocale: 'en',
+        revisionId: '770e8400-e29b-41d4-a716-446655440002',
+      },
+      {
+        // 削除された言語版を引用した過去の回答。開いても別言語へ置き換えず利用不可を案内する
+        sourceType: 'material',
+        mediaType: 'application/pdf',
+        title: '講義スライド（削除された版）',
+        excerpt: '削除済みの言語版からの抜粋',
+        materialId: 'llm-2026s-lecture-01-mat-1',
+        documentType: 'file',
+        pageNumber: 5,
+        documentId: 'llm-2026s-lecture-01-mat-1-deleted',
+        documentLocale: 'fr',
+        revisionId: '770e8400-e29b-41d4-a716-446655440003',
       },
       {
         sourceType: 'material',

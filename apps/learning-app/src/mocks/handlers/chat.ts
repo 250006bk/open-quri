@@ -12,6 +12,7 @@ interface ChatRequestBody {
   references?: Array<{
     type: string
     material_id?: string
+    document_id?: string | null
     probing_result_id?: string
   }>
 }
@@ -31,6 +32,7 @@ interface StoredMessage {
   references: Array<{
     type: string
     material_id?: string
+    document_id?: string | null
     probing_result_id?: string
   }>
   trace_steps: []
@@ -43,6 +45,9 @@ interface StoredMessage {
     document_type: 'file' | 'link'
     external_url?: string | null
     page_number?: number
+    document_id?: string
+    document_locale?: string
+    revision_id?: string
   }>
   sent_at: string
   feedback: 'good' | 'bad' | null
@@ -394,6 +399,11 @@ export const chatHandlers = [
         document_type: c.documentType,
         ...(c.externalUrl !== undefined && { external_url: c.externalUrl }),
         ...(c.pageNumber != null && { page_number: c.pageNumber }),
+        ...(c.documentId != null && {
+          document_id: c.documentId,
+          ...(c.documentLocale != null && { document_locale: c.documentLocale }),
+        }),
+        ...(c.revisionId != null && { revision_id: c.revisionId }),
       })),
       sent_at: new Date().toISOString(),
       feedback: null,
@@ -462,6 +472,11 @@ export const chatHandlers = [
                 documentType: c.documentType,
                 ...(c.pageNumber != null && { pageNumber: c.pageNumber }),
                 ...(c.externalUrl != null && { externalUrl: c.externalUrl }),
+                ...(c.documentId != null && {
+                  documentId: c.documentId,
+                  ...(c.documentLocale != null && { documentLocale: c.documentLocale }),
+                }),
+                ...(c.revisionId != null && { revisionId: c.revisionId }),
               })
             }
           }

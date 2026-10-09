@@ -173,6 +173,28 @@ export const DownloadFailed: Story = {
 }
 
 /**
+ * 設定言語の版がなく、英語版が選ばれた教材。
+ * 一覧は 1 教材につき 1 件で、選ばれた版のタイトルと改訂日を表示する（言語別に重複しない）。
+ *
+ * @summary 選ばれた言語版のタイトルと改訂日
+ */
+export const SelectedLanguageVersion: Story = {
+  args: {
+    materials: [
+      {
+        ...slide,
+        id: 'mat-1',
+        documentId: 'doc-en',
+        title: 'Lecture slides',
+        description: 'PDF · 2026/04/01 改訂',
+      },
+      { ...paperLink, id: 'mat-2', description: '外部リンク · 2026/03/01 改訂' },
+    ],
+    materialCardLayout: true,
+  },
+}
+
+/**
  * 理解度チェックが準備中の講義。教材と同じグリッドの末尾に案内カードが並ぶ。
  *
  * @summary 理解度チェック準備中のカードを含む
