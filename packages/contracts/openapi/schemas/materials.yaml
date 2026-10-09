@@ -17,16 +17,19 @@ MaterialDetail:
       example: 550e8400-e29b-41d4-a716-446655440000
     title:
       type: string
-      description: 教材タイトル
+      description: |
+        【非推奨】選択された言語版のタイトル。`document.title` と同値。
+        多言語対応の移行完了後に廃止する（移行手順は docs/multilingual-materials-contract.md）。
       example: 第1回講義スライド
     document_type:
       $ref: '#/DocumentType'
     indexing_status:
       $ref: '#/IndexingStatus'
+      description: 【非推奨】選択された言語版のインデックス化ステータス。`document.indexing_status` と同値。
     revised_at:
       type: string
       format: date-time
-      description: 教材の改訂日時
+      description: 【非推奨】選択された言語版の改訂日時。`document.revised_at` と同値。
       example: '2026-04-01T10:00:00+09:00'
     visible:
       type: boolean
@@ -41,6 +44,15 @@ MaterialDetail:
       minimum: 0
       description: グループ（コースまたは講義）内での表示順（昇順）
       example: 0
+    document:
+      $ref: '#/MaterialDocumentSummary'
+      description: |
+        通常閲覧で実際に選択された言語版。`document_type` / `file_type` / `content_url` など
+        言語版ごとに決まる値は、すべてこの言語版のものを指す。
+        旧サーバーでは省略される。
+    document_resolution:
+      $ref: '#/DocumentResolution'
+      description: 言語版をどの段階で選択したか。旧サーバーでは省略される。
     source_uri:
       type: string
       nullable: true
@@ -100,16 +112,19 @@ MaterialListItem:
       example: 550e8400-e29b-41d4-a716-446655440000
     title:
       type: string
-      description: 教材タイトル
+      description: |
+        【非推奨】選択された言語版のタイトル。`document.title` と同値。
+        多言語対応の移行完了後に廃止する（移行手順は docs/multilingual-materials-contract.md）。
       example: 第1回講義スライド
     document_type:
       $ref: '#/DocumentType'
     indexing_status:
       $ref: '#/IndexingStatus'
+      description: 【非推奨】選択された言語版のインデックス化ステータス。`document.indexing_status` と同値。
     revised_at:
       type: string
       format: date-time
-      description: 教材の改訂日時
+      description: 【非推奨】選択された言語版の改訂日時。`document.revised_at` と同値。
       example: '2026-04-01T10:00:00+09:00'
     visible:
       type: boolean
@@ -124,6 +139,15 @@ MaterialListItem:
       minimum: 0
       description: グループ（コースまたは講義）内での表示順（昇順）
       example: 0
+    document:
+      $ref: '#/MaterialDocumentSummary'
+      description: |
+        通常閲覧で実際に選択された言語版。`document_type` / `file_type` / `content_url` など
+        言語版ごとに決まる値は、すべてこの言語版のものを指す。
+        旧サーバーでは省略される。
+    document_resolution:
+      $ref: '#/DocumentResolution'
+      description: 言語版をどの段階で選択したか。旧サーバーでは省略される。
     course_title:
       type: string
       nullable: true
@@ -203,3 +227,213 @@ IndexingStatus:
     - failed: インデックス化失敗
     - skipped: チャット参照対象外のためインデックス化しない
   example: pending
+DocumentLocale:
+  type: string
+  pattern: ^[a-z]{2}$
+  description: |
+    教材の言語版の言語コード。ISO 639-1 の 2 文字（例: `ja` / `en` / `fr`）。
+    登録できるのは教材が属するコースの対応言語のみ。
+  example: ja
+MaterialDocumentSummary:
+  type: object
+  required:
+    - id
+    - locale
+    - title
+    - indexing_status
+    - revised_at
+  description: |
+    教材の言語版（document）の識別と状態。教材（material）の共通情報とは別に、言語版ごとに持つ値だけを含む。
+    1 つの教材につき 1 言語に 1 つだけ存在する。
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: 言語版（document）のID。教材IDとは別の識別子
+      example: 660e8400-e29b-41d4-a716-446655440001
+    locale:
+      $ref: '#/DocumentLocale'
+    title:
+      type: string
+      description: この言語版のタイトル。翻訳が未準備なら原題が登録される
+      example: 第1回講義スライド
+    indexing_status:
+      $ref: '#/IndexingStatus'
+    revised_at:
+      type: string
+      format: date-time
+      description: この言語版の教材内容を改訂した日時。取り込み日時やタイトルだけの変更日時とは区別する
+      example: '2026-04-01T10:00:00+09:00'
+MaterialDocumentDetail:
+  type: object
+  required:
+    - id
+    - material_id
+    - locale
+    - title
+    - document_type
+    - indexing_status
+    - revised_at
+    - downloadable
+  description: |
+    特定の言語版の詳細。言語の解決（フォールバック）を行わず、指定された言語版だけを返す。
+    チャット引用・添付参照・問題出典の遷移先と、特定言語版のダウンロードに使う。
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: 言語版（document）のID
+      example: 660e8400-e29b-41d4-a716-446655440001
+    material_id:
+      type: string
+      format: uuid
+      description: 教材ID
+      example: 550e8400-e29b-41d4-a716-446655440000
+    locale:
+      $ref: '#/DocumentLocale'
+    title:
+      type: string
+      description: この言語版のタイトル
+      example: 第1回講義スライド
+    document_type:
+      $ref: '#/DocumentType'
+    indexing_status:
+      $ref: '#/IndexingStatus'
+    revised_at:
+      type: string
+      format: date-time
+      description: この言語版の教材内容を改訂した日時
+      example: '2026-04-01T10:00:00+09:00'
+    downloadable:
+      type: boolean
+      description: ダウンロード許可。教材単位の設定で、全言語版に共通
+      example: false
+    source_uri:
+      type: string
+      nullable: true
+      description: ソースURI（LinkDocument=外部URL、FileDocument=ストレージURI）
+      example: https://www.notion.so/page-id
+    file_type:
+      $ref: '#/FileType'
+    google_drive_file_id:
+      type: string
+      nullable: true
+      description: ノートブック（.ipynb）言語版に紐づく Google ドライブのファイル ID。それ以外・未紐づけの場合は null。
+      example: 1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU
+    content_url:
+      type: string
+      format: uri
+      nullable: true
+      description: |
+        この言語版の閲覧・ダウンロード用URL。取得できない場合は null。
+        - FileDocument: 署名付きURL
+        - LinkDocument: source_uri と同値
+        インデックス化の成否は閲覧条件に含めない。
+      example: https://materials.example.com/materials/550e8400/doc.pdf?Expires=1700000000&Signature=xxx&Key-Pair-Id=xxx
+    content_url_expires_in:
+      type: integer
+      nullable: true
+      description: content_url の有効期限（秒）。LinkDocument・null の場合は null。
+      example: 3600
+DocumentResolutionReason:
+  type: string
+  enum:
+    - display_locale
+    - english
+    - course_primary_locale
+    - remaining_locale
+  description: |
+    通常閲覧で言語版を選んだ段階。次の順に閲覧可能な言語版を探し、最初に見つかった段階を返す:
+    - display_locale: 受講生の設定言語
+    - english: 英語（`en`）
+    - course_primary_locale: コースの主言語
+    - remaining_locale: 残りの言語を言語コードの昇順で並べた先頭
+  example: english
+DocumentResolution:
+  type: object
+  required:
+    - display_locale
+    - reason
+  description: 通常閲覧での言語版の選択結果。引用・添付参照・特定言語版の取得では返さない（それらは言語を解決しない）。
+  properties:
+    display_locale:
+      $ref: users.yaml#/DisplayLocale
+      description: 解決に使った受講生の設定言語
+    reason:
+      $ref: '#/DocumentResolutionReason'
+CreateMaterialDocumentRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - locale
+    - title
+    - document_type
+    - source_uri
+  description: |
+    教材へ言語版を追加する。追加した言語版は取り込み待ち（`indexing_status: pending`）になる。
+    言語コードの誤指定は更新ではなく、削除して再登録することで訂正する。
+  properties:
+    locale:
+      $ref: '#/DocumentLocale'
+    title:
+      type: string
+      minLength: 1
+      description: この言語版のタイトル。翻訳が未準備なら原題を指定できる
+      example: Lecture 1 slides
+    document_type:
+      $ref: '#/DocumentType'
+    source_uri:
+      type: string
+      description: ソースURI（LinkDocument=外部URL、FileDocument=アップロード済みのストレージURI）
+      example: https://www.notion.so/page-id
+UpdateMaterialDocumentRequest:
+  type: object
+  additionalProperties: false
+  minProperties: 1
+  description: |
+    言語版を更新する。言語コードは変更できない。
+    `source_uri` を変更すると新しい revision として再取り込みされ、他の言語版には影響しない。
+  properties:
+    title:
+      type: string
+      minLength: 1
+      description: この言語版の新しいタイトル
+      example: Lecture 1 slides (rev.2)
+    source_uri:
+      type: string
+      description: 新しいソースURI。変更すると再取り込みを開始する
+      example: https://www.notion.so/page-id
+DocumentErrorCode:
+  type: string
+  enum:
+    - document_locale_duplicated
+    - document_locale_not_supported_by_course
+    - last_document_cannot_be_deleted
+    - material_not_found
+    - document_not_found
+    - reference_document_required
+    - generation_input_revision_missing
+    - generation_input_document_deleted
+  description: |
+    教材の言語版に関する機械可読のエラー識別子:
+    - document_locale_duplicated: 同じ教材に同じ言語の言語版が既にある（409）
+    - document_locale_not_supported_by_course: 言語がコースの対応言語に含まれない（422）
+    - last_document_cannot_be_deleted: 教材に残る最後の言語版は削除できない。教材全体の削除で扱う（409）
+    - material_not_found: 教材が存在しない、または削除済み・アクセス範囲外（404）
+    - document_not_found: 指定した言語版が存在しない、削除済み、またはアクセス範囲外（404）。別の言語版へは置き換えず、代替の言語版IDも返さない
+    - reference_document_required: 多言語登録の有効化後に、言語版を指定しない教材の添付参照を送った（422）
+    - generation_input_revision_missing: 問題生成の入力 document に確定できる revision がなく、生成を開始できない（409）
+    - generation_input_document_deleted: 問題生成の処理中に入力 document が削除されたため、別の版へ置き換えず生成を失敗として扱う（ジョブの失敗理由）
+  example: document_locale_duplicated
+MaterialDocumentErrorResponse:
+  type: object
+  required:
+    - detail
+    - error_code
+  description: 教材の言語版に関するエラー。`detail` は利用者へそのまま伝えられる文言とする。
+  properties:
+    detail:
+      type: string
+      description: 利用者へ伝えるエラーメッセージ
+    error_code:
+      $ref: '#/DocumentErrorCode'

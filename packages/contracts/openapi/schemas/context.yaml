@@ -49,6 +49,17 @@ ContextReference:
           format: uuid
           description: 教材ID
           example: 550e8400-e29b-41d4-a716-446655440010
+        document_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: |
+            添付した言語版（document）のID。閲覧していた言語版を記録し、受信時・再表示時の言語設定では選び直さない。
+            教材全体への添付は言語版だけを固定し、revision・箇所は固定しない（同じ document の内容更新には追従する）。
+            クライアントは閲覧中の言語版のIDを必ず指定する。
+            移行で言語版を特定できなかった既存の添付参照は null（利用不可として扱い、他の言語版へ結び直さない）。
+            多言語登録の有効化後に省略した送信は `reference_document_required`（422）で拒否される。
+          example: 660e8400-e29b-41d4-a716-446655440001
     - type: object
       required:
         - type

@@ -258,6 +258,19 @@ export interface paths {
         /**
          * 教材の詳細を取得する
          * @description 指定されたIDの教材詳細を返す。
+         *
+         *     教材は複数の言語版（document）を持ち得る。通常閲覧では、閲覧可能な言語版から次の順に最初に見つかったものを
+         *     選び、`document` に選択された言語版、`document_resolution` に選択した段階を返す
+         *     （同じ言語が複数の段階に現れる場合は重複を除く）。
+         *     1. 受講生の設定言語
+         *     2. 英語
+         *     3. コースの主言語
+         *     4. 残りの言語を言語コードの昇順
+         *     `document_type` / `file_type` / `content_url` / `content_url_expires_in` / `google_drive_file_id` は
+         *     選択された言語版の値で、`visible` / `downloadable` / `display_order` は教材全体で共通。
+         *     閲覧可能な言語版がない場合も同じ順序で選択し、`content_url` は null になる（従来の閲覧不可と同じ扱い）。
+         *
+         *     チャット引用・添付参照のように特定の言語版を開く場合はこのAPIではなく `getMaterialDocument` を使う。
          */
         get: operations["getMaterial"];
         put?: never;
@@ -266,6 +279,75 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/materials/{material_id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 教材の言語版一覧を取得する
+         * @description 教材に登録されている全ての言語版を、言語コードの昇順で返す（運営者向け）。
+         *     受講生向けの閲覧では言語を解決した結果が `getMaterial` / 教材一覧で返るため、このAPIは使わない。
+         */
+        get: operations["listMaterialDocuments"];
+        put?: never;
+        /**
+         * 教材へ言語版を追加する
+         * @description 教材に言語版を追加し、取り込みを開始する（運営者向け）。他の言語版の閲覧・検索・取り込みには影響しない。
+         *
+         *     拒否される場合:
+         *     - 同じ教材に同じ言語の言語版が既にある: 409 `document_locale_duplicated`
+         *     - 言語が教材の属するコースの対応言語に含まれない: 422 `document_locale_not_supported_by_course`
+         */
+        post: operations["createMaterialDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/materials/{material_id}/documents/{document_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 特定の言語版を取得する
+         * @description 指定した言語版だけを返す。言語の解決（設定言語→英語→コース主言語→残りの言語）は行わない。
+         *     チャット引用・添付参照・問題出典を開く場合と、特定言語版のダウンロードに使う。
+         *
+         *     指定した言語版が存在しない、削除済み、またはアクセス範囲外の場合は、
+         *     別の言語版や同じ言語で再登録された言語版へ置き換えず、404 `document_not_found` を返す。
+         *     クライアントは「この教材（言語版）は利用できません」と利用者へ伝え、他の言語版へ誘導しない。
+         *     教材自体が存在しない場合は 404 `material_not_found`。
+         */
+        get: operations["getMaterialDocument"];
+        put?: never;
+        post?: never;
+        /**
+         * 言語版を削除する
+         * @description 言語版と配下の revision を削除する（運営者向け）。他の言語版には影響しない。
+         *     過去チャットの本文と保存済みの引用情報は残るが、削除した言語版への引用は応答から除外され、
+         *     別の言語版へ置き換えない。
+         *
+         *     教材に残る最後の言語版は削除できず、409 `last_document_cannot_be_deleted` を返す。
+         *     その場合は教材全体の削除を使う。
+         */
+        delete: operations["deleteMaterialDocument"];
+        options?: never;
+        head?: never;
+        /**
+         * 言語版を更新する
+         * @description 言語版のタイトルまたはソースを更新する（運営者向け）。言語コードは変更できない（誤りは削除・再登録で訂正する）。
+         *     再取り込みの成否は対象の言語版だけに影響し、失敗しても旧 revision の検索利用は維持される。
+         */
+        patch: operations["updateMaterialDocument"];
         trace?: never;
     };
     "/v1/chat": {
@@ -729,15 +811,17 @@ export interface components {
              */
             id: string;
             /**
-             * @description 教材タイトル
+             * @description 【非推奨】選択された言語版のタイトル。`document.title` と同値。
+             *     多言語対応の移行完了後に廃止する（移行手順は docs/multilingual-materials-contract.md）。
              * @example 第1回講義スライド
              */
             title: string;
             document_type: components["schemas"]["DocumentType"];
+            /** @description 【非推奨】選択された言語版のインデックス化ステータス。`document.indexing_status` と同値。 */
             indexing_status: components["schemas"]["IndexingStatus"];
             /**
              * Format: date-time
-             * @description 教材の改訂日時
+             * @description 【非推奨】選択された言語版の改訂日時。`document.revised_at` と同値。
              * @example 2026-04-01T10:00:00+09:00
              */
             revised_at: string;
@@ -756,6 +840,14 @@ export interface components {
              * @example 0
              */
             display_order: number;
+            /**
+             * @description 通常閲覧で実際に選択された言語版。`document_type` / `file_type` / `content_url` など
+             *     言語版ごとに決まる値は、すべてこの言語版のものを指す。
+             *     旧サーバーでは省略される。
+             */
+            document?: components["schemas"]["MaterialDocumentSummary"];
+            /** @description 言語版をどの段階で選択したか。旧サーバーでは省略される。 */
+            document_resolution?: components["schemas"]["DocumentResolution"];
             /**
              * @description ソースURI（LinkDocument=外部URL、FileDocument=ストレージURI）
              * @example https://www.notion.so/page-id
@@ -803,15 +895,17 @@ export interface components {
              */
             id: string;
             /**
-             * @description 教材タイトル
+             * @description 【非推奨】選択された言語版のタイトル。`document.title` と同値。
+             *     多言語対応の移行完了後に廃止する（移行手順は docs/multilingual-materials-contract.md）。
              * @example 第1回講義スライド
              */
             title: string;
             document_type: components["schemas"]["DocumentType"];
+            /** @description 【非推奨】選択された言語版のインデックス化ステータス。`document.indexing_status` と同値。 */
             indexing_status: components["schemas"]["IndexingStatus"];
             /**
              * Format: date-time
-             * @description 教材の改訂日時
+             * @description 【非推奨】選択された言語版の改訂日時。`document.revised_at` と同値。
              * @example 2026-04-01T10:00:00+09:00
              */
             revised_at: string;
@@ -830,6 +924,14 @@ export interface components {
              * @example 0
              */
             display_order: number;
+            /**
+             * @description 通常閲覧で実際に選択された言語版。`document_type` / `file_type` / `content_url` など
+             *     言語版ごとに決まる値は、すべてこの言語版のものを指す。
+             *     旧サーバーでは省略される。
+             */
+            document?: components["schemas"]["MaterialDocumentSummary"];
+            /** @description 言語版をどの段階で選択したか。旧サーバーでは省略される。 */
+            document_resolution?: components["schemas"]["DocumentResolution"];
             /**
              * @description 紐づくコースのタイトル（ContextPicker表示用）
              * @example LLM講座 2026 Spring
@@ -865,6 +967,133 @@ export interface components {
              */
             lecture_title?: string | null;
         };
+        /**
+         * @description 教材の言語版（document）の識別と状態。教材（material）の共通情報とは別に、言語版ごとに持つ値だけを含む。
+         *     1 つの教材につき 1 言語に 1 つだけ存在する。
+         */
+        MaterialDocumentSummary: {
+            /**
+             * Format: uuid
+             * @description 言語版（document）のID。教材IDとは別の識別子
+             * @example 660e8400-e29b-41d4-a716-446655440001
+             */
+            id: string;
+            locale: components["schemas"]["DocumentLocale"];
+            /**
+             * @description この言語版のタイトル。翻訳が未準備なら原題が登録される
+             * @example 第1回講義スライド
+             */
+            title: string;
+            indexing_status: components["schemas"]["IndexingStatus"];
+            /**
+             * Format: date-time
+             * @description この言語版の教材内容を改訂した日時。取り込み日時やタイトルだけの変更日時とは区別する
+             * @example 2026-04-01T10:00:00+09:00
+             */
+            revised_at: string;
+        };
+        /**
+         * @description 特定の言語版の詳細。言語の解決（フォールバック）を行わず、指定された言語版だけを返す。
+         *     チャット引用・添付参照・問題出典の遷移先と、特定言語版のダウンロードに使う。
+         */
+        MaterialDocumentDetail: {
+            /**
+             * Format: uuid
+             * @description 言語版（document）のID
+             * @example 660e8400-e29b-41d4-a716-446655440001
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description 教材ID
+             * @example 550e8400-e29b-41d4-a716-446655440000
+             */
+            material_id: string;
+            locale: components["schemas"]["DocumentLocale"];
+            /**
+             * @description この言語版のタイトル
+             * @example 第1回講義スライド
+             */
+            title: string;
+            document_type: components["schemas"]["DocumentType"];
+            indexing_status: components["schemas"]["IndexingStatus"];
+            /**
+             * Format: date-time
+             * @description この言語版の教材内容を改訂した日時
+             * @example 2026-04-01T10:00:00+09:00
+             */
+            revised_at: string;
+            /**
+             * @description ダウンロード許可。教材単位の設定で、全言語版に共通
+             * @example false
+             */
+            downloadable: boolean;
+            /**
+             * @description ソースURI（LinkDocument=外部URL、FileDocument=ストレージURI）
+             * @example https://www.notion.so/page-id
+             */
+            source_uri?: string | null;
+            file_type?: components["schemas"]["FileType"];
+            /**
+             * @description ノートブック（.ipynb）言語版に紐づく Google ドライブのファイル ID。それ以外・未紐づけの場合は null。
+             * @example 1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU
+             */
+            google_drive_file_id?: string | null;
+            /**
+             * Format: uri
+             * @description この言語版の閲覧・ダウンロード用URL。取得できない場合は null。
+             *     - FileDocument: 署名付きURL
+             *     - LinkDocument: source_uri と同値
+             *     インデックス化の成否は閲覧条件に含めない。
+             * @example https://materials.example.com/materials/550e8400/doc.pdf?Expires=1700000000&Signature=xxx&Key-Pair-Id=xxx
+             */
+            content_url?: string | null;
+            /**
+             * @description content_url の有効期限（秒）。LinkDocument・null の場合は null。
+             * @example 3600
+             */
+            content_url_expires_in?: number | null;
+        };
+        /**
+         * @description 教材へ言語版を追加する。追加した言語版は取り込み待ち（`indexing_status: pending`）になる。
+         *     言語コードの誤指定は更新ではなく、削除して再登録することで訂正する。
+         */
+        CreateMaterialDocumentRequest: {
+            locale: components["schemas"]["DocumentLocale"];
+            /**
+             * @description この言語版のタイトル。翻訳が未準備なら原題を指定できる
+             * @example Lecture 1 slides
+             */
+            title: string;
+            document_type: components["schemas"]["DocumentType"];
+            /**
+             * @description ソースURI（LinkDocument=外部URL、FileDocument=アップロード済みのストレージURI）
+             * @example https://www.notion.so/page-id
+             */
+            source_uri: string;
+        };
+        /**
+         * @description 言語版を更新する。言語コードは変更できない。
+         *     `source_uri` を変更すると新しい revision として再取り込みされ、他の言語版には影響しない。
+         */
+        UpdateMaterialDocumentRequest: {
+            /**
+             * @description この言語版の新しいタイトル
+             * @example Lecture 1 slides (rev.2)
+             */
+            title?: string;
+            /**
+             * @description 新しいソースURI。変更すると再取り込みを開始する
+             * @example https://www.notion.so/page-id
+             */
+            source_uri?: string;
+        };
+        /** @description 教材の言語版に関するエラー。`detail` は利用者へそのまま伝えられる文言とする。 */
+        MaterialDocumentErrorResponse: {
+            /** @description 利用者へ伝えるエラーメッセージ */
+            detail: string;
+            error_code: components["schemas"]["DocumentErrorCode"];
+        };
         QuizQuestionItem: {
             /**
              * Format: uuid
@@ -880,6 +1109,70 @@ export interface components {
             question_type: "yes_no";
             /** @description 紐付いているトピック（slug + 名称） */
             topics: components["schemas"]["QuestionTopicRef"][];
+        };
+        /** @description 問題生成で運営者が選ぶ入力の言語版。revision は指定できず、生成開始時にサーバーが確定する。 */
+        QuestionGenerationInputSelection: {
+            /**
+             * Format: uuid
+             * @description 入力に使う言語版（document）のID
+             * @example 660e8400-e29b-41d4-a716-446655440001
+             */
+            document_id: string;
+        };
+        /**
+         * @description 生成開始時に確定した入力。非同期処理中に言語設定や現在の revision が変わっても、別の言語版・新版へ再解決しない。
+         *     入力の revision がなければ生成を開始せず（`generation_input_revision_missing`）、処理中に入力の document が
+         *     削除された場合は別の版へ置き換えず失敗として扱う（`generation_input_document_deleted`）。
+         */
+        QuestionGenerationInput: {
+            /**
+             * Format: uuid
+             * @description 入力に使った言語版（document）のID
+             * @example 660e8400-e29b-41d4-a716-446655440001
+             */
+            document_id: string;
+            /**
+             * Format: uuid
+             * @description 生成開始時に確定した入力 revision のID
+             * @example 770e8400-e29b-41d4-a716-446655440002
+             */
+            revision_id: string;
+        };
+        /**
+         * @description 問題の出典（根拠）。生成に使った言語版・revision・箇所と、生成時点の抜粋・タイトルを区別して持つ。
+         *     表示言語によるフォールバックを出典リンクへ適用しない。
+         *     言語版が削除された場合も問題と抜粋・タイトルのスナップショットは残し、元教材への参照だけを null にする。
+         */
+        QuestionSource: {
+            /**
+             * Format: uuid
+             * @description 出典の言語版（document）のID。移行前の出典は移行時点の document に固定される。
+             *     言語版の削除や特定不能の場合は null（元教材参照は記録なし。別の言語版へ結び直さない）。
+             * @example 660e8400-e29b-41d4-a716-446655440001
+             */
+            document_id?: string | null;
+            /**
+             * Format: uuid
+             * @description 出典の revision のID。当時のrevisionを特定できない場合は null（未特定）。
+             *     null を移行時点の現在の revision で補わない。
+             * @example 770e8400-e29b-41d4-a716-446655440002
+             */
+            revision_id?: string | null;
+            /**
+             * @description 出典の箇所（ページ番号）。revision 内の位置であり、別の言語版の同じ番号へは対応づけない
+             * @example 3
+             */
+            page_number?: number;
+            /**
+             * @description 生成時点の言語版のタイトル。後でタイトルが変更されても書き換えない
+             * @example 第1回講義スライド
+             */
+            title: string;
+            /**
+             * @description 生成時点の根拠抜粋
+             * @example ニューラルネットワークは、生物の神経系を模した計算モデルです。
+             */
+            excerpt: string;
         };
         SubmitQuizRequest: {
             /** @description 回答一覧（10問） */
@@ -946,6 +1239,7 @@ export interface components {
             /**
              * @description 機械可読のエラー識別子。`active_job_exists` / `material_not_indexed` / `material_not_attached_to_lecture` / `no_topic_attached` / `lambda_invoke_failed` / `invalid_explanation` / `quiz_disabled` のいずれか。
              *     既存エラーは error_code 未設定で互換。
+             *     教材の言語版に関するエラーの `error_code` は `MaterialDocumentErrorResponse` の `DocumentErrorCode` を参照。
              */
             error_code?: string | null;
         };
@@ -1134,6 +1428,28 @@ export interface components {
          */
         IndexingStatus: "pending" | "processing" | "indexed" | "failed" | "skipped";
         /**
+         * @description 教材の言語版の言語コード。ISO 639-1 の 2 文字（例: `ja` / `en` / `fr`）。
+         *     登録できるのは教材が属するコースの対応言語のみ。
+         * @example ja
+         */
+        DocumentLocale: string;
+        /**
+         * @description 通常閲覧で言語版を選んだ段階。次の順に閲覧可能な言語版を探し、最初に見つかった段階を返す:
+         *     - display_locale: 受講生の設定言語
+         *     - english: 英語（`en`）
+         *     - course_primary_locale: コースの主言語
+         *     - remaining_locale: 残りの言語を言語コードの昇順で並べた先頭
+         * @example english
+         * @enum {string}
+         */
+        DocumentResolutionReason: "display_locale" | "english" | "course_primary_locale" | "remaining_locale";
+        /** @description 通常閲覧での言語版の選択結果。引用・添付参照・特定言語版の取得では返さない（それらは言語を解決しない）。 */
+        DocumentResolution: {
+            /** @description 解決に使った受講生の設定言語 */
+            display_locale: components["schemas"]["DisplayLocale"];
+            reason: components["schemas"]["DocumentResolutionReason"];
+        };
+        /**
          * @description ファイル種別（FileDocumentのみ）:
          *     - pdf: PDFファイル
          *     - ipynb: Jupyter Notebook
@@ -1143,6 +1459,20 @@ export interface components {
          * @enum {string|null}
          */
         FileType: "pdf" | "ipynb" | "txt" | null;
+        /**
+         * @description 教材の言語版に関する機械可読のエラー識別子:
+         *     - document_locale_duplicated: 同じ教材に同じ言語の言語版が既にある（409）
+         *     - document_locale_not_supported_by_course: 言語がコースの対応言語に含まれない（422）
+         *     - last_document_cannot_be_deleted: 教材に残る最後の言語版は削除できない。教材全体の削除で扱う（409）
+         *     - material_not_found: 教材が存在しない、または削除済み・アクセス範囲外（404）
+         *     - document_not_found: 指定した言語版が存在しない、削除済み、またはアクセス範囲外（404）。別の言語版へは置き換えず、代替の言語版IDも返さない
+         *     - reference_document_required: 多言語登録の有効化後に、言語版を指定しない教材の添付参照を送った（422）
+         *     - generation_input_revision_missing: 問題生成の入力 document に確定できる revision がなく、生成を開始できない（409）
+         *     - generation_input_document_deleted: 問題生成の処理中に入力 document が削除されたため、別の版へ置き換えず生成を失敗として扱う（ジョブの失敗理由）
+         * @example document_locale_duplicated
+         * @enum {string}
+         */
+        DocumentErrorCode: "document_locale_duplicated" | "document_locale_not_supported_by_course" | "last_document_cannot_be_deleted" | "material_not_found" | "document_not_found" | "reference_document_required" | "generation_input_revision_missing" | "generation_input_document_deleted";
         RootParent: {
             /**
              * @description 第一階層に新しい sequence を作成する（最初のやりとりの編集）。
@@ -1175,6 +1505,16 @@ export interface components {
              * @example 550e8400-e29b-41d4-a716-446655440010
              */
             material_id: string;
+            /**
+             * Format: uuid
+             * @description 添付した言語版（document）のID。閲覧していた言語版を記録し、受信時・再表示時の言語設定では選び直さない。
+             *     教材全体への添付は言語版だけを固定し、revision・箇所は固定しない（同じ document の内容更新には追従する）。
+             *     クライアントは閲覧中の言語版のIDを必ず指定する。
+             *     移行で言語版を特定できなかった既存の添付参照は null（利用不可として扱い、他の言語版へ結び直さない）。
+             *     多言語登録の有効化後に省略した送信は `reference_document_required`（422）で拒否される。
+             * @example 660e8400-e29b-41d4-a716-446655440001
+             */
+            document_id?: string | null;
         } | {
             /** @enum {string} */
             type: "probing_result";
@@ -1288,6 +1628,24 @@ export interface components {
              * @example https://www.notion.so/page-id
              */
             external_url?: string | null;
+            /**
+             * Format: uuid
+             * @description 引用元の言語版（document）のID。実際に参照した言語版を指し、閲覧時の言語設定では選び直さない。
+             *     移行前の引用は 1 対 1 だった移行時点の document に固定される。
+             *     固定先を特定できない場合は null（利用不可として扱い、他の言語版へ結び直さない）。
+             *     言語版が削除された引用は応答から除外される。旧サーバーでは省略される。
+             * @example 660e8400-e29b-41d4-a716-446655440001
+             */
+            document_id?: string | null;
+            /** @description 引用元の言語版の言語コード。document_id が null の場合は null。 */
+            document_locale?: components["schemas"]["DocumentLocale"];
+            /**
+             * Format: uuid
+             * @description 引用元の revision のID。当時のrevisionを特定できない旧引用では null（未特定）。
+             *     null を現在の revision で補わない。
+             * @example 770e8400-e29b-41d4-a716-446655440002
+             */
+            revision_id?: string | null;
             /**
              * @description 引用元のページ番号
              * @example 5
@@ -2165,6 +2523,352 @@ export interface operations {
             };
         };
     };
+    listMaterialDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 教材のID */
+                material_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 言語版一覧（1件以上） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialDocumentSummary"][];
+                };
+            };
+            /** @description 認証エラー（トークンが無効または期限切れ） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 運営者権限がない */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 教材が存在しない、または削除済み・アクセス範囲外（`material_not_found`） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "教材が見つかりません",
+                     *       "error_code": "material_not_found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
+                };
+            };
+        };
+    };
+    createMaterialDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 教材のID */
+                material_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMaterialDocumentRequest"];
+            };
+        };
+        responses: {
+            /** @description 追加した言語版（取り込み待ち） */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialDocumentDetail"];
+                };
+            };
+            /** @description 認証エラー（トークンが無効または期限切れ） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 運営者権限がない */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 教材が存在しない、または削除済み・アクセス範囲外（`material_not_found`） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "教材が見つかりません",
+                     *       "error_code": "material_not_found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
+                };
+            };
+            /** @description 同じ言語の言語版が既にある（`document_locale_duplicated`） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "この教材には既に同じ言語の版があります。既存の版を更新するか、削除してから登録し直してください",
+                     *       "error_code": "document_locale_duplicated"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
+                };
+            };
+            /** @description 言語がコースの対応言語に含まれない（`document_locale_not_supported_by_course`）。リクエスト形式の不正（言語コードの形式など）も422で、その場合の `error_code` は未設定 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "この言語はコースの対応言語ではないため登録できません",
+                     *       "error_code": "document_locale_not_supported_by_course"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
+                };
+            };
+        };
+    };
+    getMaterialDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 教材のID */
+                material_id: string;
+                /** @description 言語版（document）のID */
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 指定した言語版の詳細 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialDocumentDetail"];
+                };
+            };
+            /** @description 認証エラー（トークンが無効または期限切れ） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description いずれのコースにも所属していない */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 教材または言語版が存在しない、削除済み、アクセス範囲外（`material_not_found` / `document_not_found`）。削除済みとアクセス範囲外は区別しない */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "この教材の指定された言語版は利用できません",
+                     *       "error_code": "document_not_found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteMaterialDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 教材のID */
+                material_id: string;
+                /** @description 言語版（document）のID */
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 削除した */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 認証エラー（トークンが無効または期限切れ） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 運営者権限がない */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 教材または言語版が存在しない、削除済み、アクセス範囲外（`material_not_found` / `document_not_found`） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "この教材の指定された言語版は利用できません",
+                     *       "error_code": "document_not_found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
+                };
+            };
+            /** @description 教材に残る最後の言語版である（`last_document_cannot_be_deleted`） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "最後の言語版は削除できません。教材ごと削除してください",
+                     *       "error_code": "last_document_cannot_be_deleted"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
+                };
+            };
+        };
+    };
+    updateMaterialDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 教材のID */
+                material_id: string;
+                /** @description 言語版（document）のID */
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMaterialDocumentRequest"];
+            };
+        };
+        responses: {
+            /** @description 更新後の言語版 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialDocumentDetail"];
+                };
+            };
+            /** @description 認証エラー（トークンが無効または期限切れ） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 運営者権限がない */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 教材または言語版が存在しない、削除済み、アクセス範囲外（`material_not_found` / `document_not_found`） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "この教材の指定された言語版は利用できません",
+                     *       "error_code": "document_not_found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
+                };
+            };
+            /** @description リクエスト形式の不正（`locale` の指定、空のリクエストなど） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     streamChat: {
         parameters: {
             query?: never;
@@ -2233,7 +2937,11 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description バリデーションエラー（空メッセージ等） */
+            /**
+             * @description バリデーションエラー（空メッセージ等）。
+             *     多言語登録の有効化後に、言語版（`document_id`）を指定しない教材の添付参照を送った場合は
+             *     `error_code: reference_document_required`（`MaterialDocumentErrorResponse` と同じ形式）を返す。
+             */
             422: {
                 headers: {
                     [name: string]: unknown;

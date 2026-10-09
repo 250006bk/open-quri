@@ -21,7 +21,7 @@ tags:
   - name: lectures
     description: 講義管理API
   - name: materials
-    description: 教材管理API
+    description: 教材管理API。教材（material）の下に言語版（document）を持つ
   - name: quiz
     description: 理解度チェックAPI
   - name: chat
@@ -568,6 +568,19 @@ paths:
       summary: 教材の詳細を取得する
       description: |
         指定されたIDの教材詳細を返す。
+
+        教材は複数の言語版（document）を持ち得る。通常閲覧では、閲覧可能な言語版から次の順に最初に見つかったものを
+        選び、`document` に選択された言語版、`document_resolution` に選択した段階を返す
+        （同じ言語が複数の段階に現れる場合は重複を除く）。
+        1. 受講生の設定言語
+        2. 英語
+        3. コースの主言語
+        4. 残りの言語を言語コードの昇順
+        `document_type` / `file_type` / `content_url` / `content_url_expires_in` / `google_drive_file_id` は
+        選択された言語版の値で、`visible` / `downloadable` / `display_order` は教材全体で共通。
+        閲覧可能な言語版がない場合も同じ順序で選択し、`content_url` は null になる（従来の閲覧不可と同じ扱い）。
+
+        チャット引用・添付参照のように特定の言語版を開く場合はこのAPIではなく `getMaterialDocument` を使う。
       tags:
         - materials
       security:
@@ -607,6 +620,324 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       x-authz-gate: exists(course[member])
       x-authz-filter: course[member]
+  /v1/materials/{material_id}/documents:
+    get:
+      operationId: listMaterialDocuments
+      summary: 教材の言語版一覧を取得する
+      description: |
+        教材に登録されている全ての言語版を、言語コードの昇順で返す（運営者向け）。
+        受講生向けの閲覧では言語を解決した結果が `getMaterial` / 教材一覧で返るため、このAPIは使わない。
+      tags:
+        - materials
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: material_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: 教材のID
+      responses:
+        '200':
+          description: 言語版一覧（1件以上）
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MaterialDocumentSummary'
+        '401':
+          description: 認証エラー（トークンが無効または期限切れ）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 運営者権限がない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 教材が存在しない、または削除済み・アクセス範囲外（`material_not_found`）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialDocumentErrorResponse'
+              example:
+                detail: 教材が見つかりません
+                error_code: material_not_found
+      x-authz-gate: exists(course[admin])
+      x-authz-filter: course[admin]
+    post:
+      operationId: createMaterialDocument
+      summary: 教材へ言語版を追加する
+      description: |
+        教材に言語版を追加し、取り込みを開始する（運営者向け）。他の言語版の閲覧・検索・取り込みには影響しない。
+
+        拒否される場合:
+        - 同じ教材に同じ言語の言語版が既にある: 409 `document_locale_duplicated`
+        - 言語が教材の属するコースの対応言語に含まれない: 422 `document_locale_not_supported_by_course`
+      tags:
+        - materials
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: material_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: 教材のID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMaterialDocumentRequest'
+      responses:
+        '201':
+          description: 追加した言語版（取り込み待ち）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialDocumentDetail'
+        '401':
+          description: 認証エラー（トークンが無効または期限切れ）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 運営者権限がない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 教材が存在しない、または削除済み・アクセス範囲外（`material_not_found`）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialDocumentErrorResponse'
+              example:
+                detail: 教材が見つかりません
+                error_code: material_not_found
+        '409':
+          description: 同じ言語の言語版が既にある（`document_locale_duplicated`）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialDocumentErrorResponse'
+              example:
+                detail: この教材には既に同じ言語の版があります。既存の版を更新するか、削除してから登録し直してください
+                error_code: document_locale_duplicated
+        '422':
+          description: 言語がコースの対応言語に含まれない（`document_locale_not_supported_by_course`）。リクエスト形式の不正（言語コードの形式など）も422で、その場合の `error_code` は未設定
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialDocumentErrorResponse'
+              example:
+                detail: この言語はコースの対応言語ではないため登録できません
+                error_code: document_locale_not_supported_by_course
+      x-authz-gate: exists(course[admin])
+      x-authz-filter: course[admin]
+  /v1/materials/{material_id}/documents/{document_id}:
+    get:
+      operationId: getMaterialDocument
+      summary: 特定の言語版を取得する
+      description: |
+        指定した言語版だけを返す。言語の解決（設定言語→英語→コース主言語→残りの言語）は行わない。
+        チャット引用・添付参照・問題出典を開く場合と、特定言語版のダウンロードに使う。
+
+        指定した言語版が存在しない、削除済み、またはアクセス範囲外の場合は、
+        別の言語版や同じ言語で再登録された言語版へ置き換えず、404 `document_not_found` を返す。
+        クライアントは「この教材（言語版）は利用できません」と利用者へ伝え、他の言語版へ誘導しない。
+        教材自体が存在しない場合は 404 `material_not_found`。
+      tags:
+        - materials
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: material_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: 教材のID
+        - name: document_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: 言語版（document）のID
+      responses:
+        '200':
+          description: 指定した言語版の詳細
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialDocumentDetail'
+        '401':
+          description: 認証エラー（トークンが無効または期限切れ）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: いずれのコースにも所属していない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 教材または言語版が存在しない、削除済み、アクセス範囲外（`material_not_found` / `document_not_found`）。削除済みとアクセス範囲外は区別しない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialDocumentErrorResponse'
+              example:
+                detail: この教材の指定された言語版は利用できません
+                error_code: document_not_found
+      x-authz-gate: exists(course[member])
+      x-authz-filter: course[member]
+    patch:
+      operationId: updateMaterialDocument
+      summary: 言語版を更新する
+      description: |
+        言語版のタイトルまたはソースを更新する（運営者向け）。言語コードは変更できない（誤りは削除・再登録で訂正する）。
+        再取り込みの成否は対象の言語版だけに影響し、失敗しても旧 revision の検索利用は維持される。
+      tags:
+        - materials
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: material_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: 教材のID
+        - name: document_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: 言語版（document）のID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMaterialDocumentRequest'
+      responses:
+        '200':
+          description: 更新後の言語版
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialDocumentDetail'
+        '401':
+          description: 認証エラー（トークンが無効または期限切れ）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 運営者権限がない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 教材または言語版が存在しない、削除済み、アクセス範囲外（`material_not_found` / `document_not_found`）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialDocumentErrorResponse'
+              example:
+                detail: この教材の指定された言語版は利用できません
+                error_code: document_not_found
+        '422':
+          description: リクエスト形式の不正（`locale` の指定、空のリクエストなど）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: exists(course[admin])
+      x-authz-filter: course[admin]
+    delete:
+      operationId: deleteMaterialDocument
+      summary: 言語版を削除する
+      description: |
+        言語版と配下の revision を削除する（運営者向け）。他の言語版には影響しない。
+        過去チャットの本文と保存済みの引用情報は残るが、削除した言語版への引用は応答から除外され、
+        別の言語版へ置き換えない。
+
+        教材に残る最後の言語版は削除できず、409 `last_document_cannot_be_deleted` を返す。
+        その場合は教材全体の削除を使う。
+      tags:
+        - materials
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: material_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: 教材のID
+        - name: document_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: 言語版（document）のID
+      responses:
+        '204':
+          description: 削除した
+        '401':
+          description: 認証エラー（トークンが無効または期限切れ）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 運営者権限がない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 教材または言語版が存在しない、削除済み、アクセス範囲外（`material_not_found` / `document_not_found`）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialDocumentErrorResponse'
+              example:
+                detail: この教材の指定された言語版は利用できません
+                error_code: document_not_found
+        '409':
+          description: 教材に残る最後の言語版である（`last_document_cannot_be_deleted`）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialDocumentErrorResponse'
+              example:
+                detail: 最後の言語版は削除できません。教材ごと削除してください
+                error_code: last_document_cannot_be_deleted
+      x-authz-gate: exists(course[admin])
+      x-authz-filter: course[admin]
   /v1/chat:
     post:
       operationId: streamChat
@@ -700,7 +1031,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '422':
-          description: バリデーションエラー（空メッセージ等）
+          description: |
+            バリデーションエラー（空メッセージ等）。
+            多言語登録の有効化後に、言語版（`document_id`）を指定しない教材の添付参照を送った場合は
+            `error_code: reference_document_required`（`MaterialDocumentErrorResponse` と同じ形式）を返す。
           content:
             application/json:
               schema:
@@ -1386,8 +1720,24 @@ components:
       $ref: schemas/materials.yaml#/MaterialDetail
     MaterialListItem:
       $ref: schemas/materials.yaml#/MaterialListItem
+    MaterialDocumentSummary:
+      $ref: schemas/materials.yaml#/MaterialDocumentSummary
+    MaterialDocumentDetail:
+      $ref: schemas/materials.yaml#/MaterialDocumentDetail
+    CreateMaterialDocumentRequest:
+      $ref: schemas/materials.yaml#/CreateMaterialDocumentRequest
+    UpdateMaterialDocumentRequest:
+      $ref: schemas/materials.yaml#/UpdateMaterialDocumentRequest
+    MaterialDocumentErrorResponse:
+      $ref: schemas/materials.yaml#/MaterialDocumentErrorResponse
     QuizQuestionItem:
       $ref: schemas/questions.yaml#/QuizQuestionItem
+    QuestionGenerationInputSelection:
+      $ref: schemas/questions.yaml#/QuestionGenerationInputSelection
+    QuestionGenerationInput:
+      $ref: schemas/questions.yaml#/QuestionGenerationInput
+    QuestionSource:
+      $ref: schemas/questions.yaml#/QuestionSource
     SubmitQuizRequest:
       $ref: schemas/quiz.yaml#/SubmitQuizRequest
     QuizSessionResponse:

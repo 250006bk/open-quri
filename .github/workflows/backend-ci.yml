@@ -38,6 +38,7 @@ jobs:
           - apps/demo-api
           - packages/chat-core
           - packages/chat-presentation-adapters
+          - packages/contracts
           - packages/primitives
 
     defaults:

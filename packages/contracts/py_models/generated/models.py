@@ -65,6 +65,17 @@ class TopicName(BaseModel):
     name: Annotated[str, Field(min_length=1)]
 
 
+class DisplayLocale(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="受講生の UI 表示言語。ISO 639-1 の 2 文字の言語コード（例: `ja` / `en` / `fr`）",
+            examples=["ja"],
+            pattern="^[a-z]{2}$",
+        ),
+    ]
+
+
 class DocumentType(StrEnum):
     link = "link"
     file = "file"
@@ -84,80 +95,142 @@ class IndexingStatus(StrEnum):
     skipped = "skipped"
 
 
-class MaterialListItem(BaseModel):
+class DocumentLocale(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="教材の言語版の言語コード。ISO 639-1 の 2 文字（例: `ja` / `en` / `fr`）。\n登録できるのは教材が属するコースの対応言語のみ。\n",
+            examples=["ja"],
+            pattern="^[a-z]{2}$",
+        ),
+    ]
+
+
+class DocumentResolutionReason(StrEnum):
+    display_locale = "display_locale"
+    english = "english"
+    course_primary_locale = "course_primary_locale"
+    remaining_locale = "remaining_locale"
+
+
+class MaterialDocumentDetail(BaseModel):
     id: Annotated[
+        UUID,
+        Field(
+            description="言語版（document）のID",
+            examples=["660e8400-e29b-41d4-a716-446655440001"],
+        ),
+    ]
+    material_id: Annotated[
         UUID,
         Field(description="教材ID", examples=["550e8400-e29b-41d4-a716-446655440000"]),
     ]
+    locale: DocumentLocale
     title: Annotated[
-        str, Field(description="教材タイトル", examples=["第1回講義スライド"])
+        str, Field(description="この言語版のタイトル", examples=["第1回講義スライド"])
     ]
     document_type: DocumentType
     indexing_status: IndexingStatus
     revised_at: Annotated[
         AwareDatetime,
-        Field(description="教材の改訂日時", examples=["2026-04-01T10:00:00+09:00"]),
-    ]
-    visible: Annotated[
-        bool,
         Field(
-            description="受講生への公開状態。true=公開、false=非表示（デフォルト）",
-            examples=[False],
+            description="この言語版の教材内容を改訂した日時",
+            examples=["2026-04-01T10:00:00+09:00"],
         ),
     ]
     downloadable: Annotated[
         bool,
         Field(
-            description="ダウンロード許可。true=ダウンロード可、false=ダウンロード不可（デフォルト）",
+            description="ダウンロード許可。教材単位の設定で、全言語版に共通",
             examples=[False],
         ),
     ]
-    display_order: Annotated[
-        int,
-        Field(
-            description="グループ（コースまたは講義）内での表示順（昇順）",
-            examples=[0],
-            ge=0,
-        ),
-    ]
-    course_title: Annotated[
+    source_uri: Annotated[
         str | None,
         Field(
-            description="紐づくコースのタイトル（ContextPicker表示用）",
-            examples=["LLM講座 2026 Spring"],
-        ),
-    ] = None
-    external_url: Annotated[
-        AnyUrl | None,
-        Field(
-            description="LinkDocument の外部 URL。\n- document_type が link かつ source_uri が http:// または https:// で始まる場合のみ値が入る\n- document_type が file の場合は null\n- source_uri が HTTP(S) 以外のスキーマを持つ LinkDocument は null\n",
+            description="ソースURI（LinkDocument=外部URL、FileDocument=ストレージURI）",
             examples=["https://www.notion.so/page-id"],
         ),
     ] = None
     file_type: FileType | None = None
-    thumbnail_url: Annotated[
-        AnyUrl | None,
-        Field(
-            description="PDF教材の表紙画像を閲覧するためのURL。\n表紙が未生成の場合、またはPDF以外の教材の場合はnull。\n",
-            examples=[
-                "https://materials.example.com/material-covers/550e8400/source-object-sha256.webp?X-Amz-Expires=3600"
-            ],
-        ),
-    ] = None
     google_drive_file_id: Annotated[
         str | None,
         Field(
-            description="ノートブック（.ipynb）教材に紐づく Google ドライブのファイル ID。\n受講生はこの ID から Colab URL を組み立てて開く（URL の組み立てはフロントエンド）。\nノートブック以外・未紐づけの場合は null。\n",
+            description="ノートブック（.ipynb）言語版に紐づく Google ドライブのファイル ID。それ以外・未紐づけの場合は null。",
             examples=["1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU"],
         ),
     ] = None
-    lecture_title: Annotated[
-        str | None,
+    content_url: Annotated[
+        AnyUrl | None,
         Field(
-            description="紐づく講義のタイトル（ContextPicker表示用）",
-            examples=["第1回 大規模言語モデルの基礎"],
+            description="この言語版の閲覧・ダウンロード用URL。取得できない場合は null。\n- FileDocument: 署名付きURL\n- LinkDocument: source_uri と同値\nインデックス化の成否は閲覧条件に含めない。\n",
+            examples=[
+                "https://materials.example.com/materials/550e8400/doc.pdf?Expires=1700000000&Signature=xxx&Key-Pair-Id=xxx"
+            ],
         ),
     ] = None
+    content_url_expires_in: Annotated[
+        int | None,
+        Field(
+            description="content_url の有効期限（秒）。LinkDocument・null の場合は null。",
+            examples=[3600],
+        ),
+    ] = None
+
+
+class CreateMaterialDocumentRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    locale: DocumentLocale
+    title: Annotated[
+        str,
+        Field(
+            description="この言語版のタイトル。翻訳が未準備なら原題を指定できる",
+            examples=["Lecture 1 slides"],
+            min_length=1,
+        ),
+    ]
+    document_type: DocumentType
+    source_uri: Annotated[
+        str,
+        Field(
+            description="ソースURI（LinkDocument=外部URL、FileDocument=アップロード済みのストレージURI）",
+            examples=["https://www.notion.so/page-id"],
+        ),
+    ]
+
+
+class UpdateMaterialDocumentRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    title: Annotated[
+        str | None,
+        Field(
+            description="この言語版の新しいタイトル",
+            examples=["Lecture 1 slides (rev.2)"],
+            min_length=1,
+        ),
+    ] = None
+    source_uri: Annotated[
+        str | None,
+        Field(
+            description="新しいソースURI。変更すると再取り込みを開始する",
+            examples=["https://www.notion.so/page-id"],
+        ),
+    ] = None
+
+
+class DocumentErrorCode(StrEnum):
+    document_locale_duplicated = "document_locale_duplicated"
+    document_locale_not_supported_by_course = "document_locale_not_supported_by_course"
+    last_document_cannot_be_deleted = "last_document_cannot_be_deleted"
+    material_not_found = "material_not_found"
+    document_not_found = "document_not_found"
+    reference_document_required = "reference_document_required"
+    generation_input_revision_missing = "generation_input_revision_missing"
+    generation_input_document_deleted = "generation_input_document_deleted"
 
 
 class QuestionType(StrEnum):
@@ -167,6 +240,75 @@ class QuestionType(StrEnum):
 class QuestionTopicRef(BaseModel):
     slug: Annotated[str, Field(description="トピックのslug")]
     names: Annotated[list[TopicName], Field(description="トピック名称一覧（多言語）")]
+
+
+class QuestionGenerationInputSelection(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    document_id: Annotated[
+        UUID,
+        Field(
+            description="入力に使う言語版（document）のID",
+            examples=["660e8400-e29b-41d4-a716-446655440001"],
+        ),
+    ]
+
+
+class QuestionGenerationInput(BaseModel):
+    document_id: Annotated[
+        UUID,
+        Field(
+            description="入力に使った言語版（document）のID",
+            examples=["660e8400-e29b-41d4-a716-446655440001"],
+        ),
+    ]
+    revision_id: Annotated[
+        UUID,
+        Field(
+            description="生成開始時に確定した入力 revision のID",
+            examples=["770e8400-e29b-41d4-a716-446655440002"],
+        ),
+    ]
+
+
+class QuestionSource(BaseModel):
+    document_id: Annotated[
+        UUID | None,
+        Field(
+            description="出典の言語版（document）のID。移行前の出典は移行時点の document に固定される。\n言語版の削除や特定不能の場合は null（元教材参照は記録なし。別の言語版へ結び直さない）。\n",
+            examples=["660e8400-e29b-41d4-a716-446655440001"],
+        ),
+    ] = None
+    revision_id: Annotated[
+        UUID | None,
+        Field(
+            description="出典の revision のID。当時のrevisionを特定できない場合は null（未特定）。\nnull を移行時点の現在の revision で補わない。\n",
+            examples=["770e8400-e29b-41d4-a716-446655440002"],
+        ),
+    ] = None
+    page_number: Annotated[
+        int | None,
+        Field(
+            description="出典の箇所（ページ番号）。revision 内の位置であり、別の言語版の同じ番号へは対応づけない",
+            examples=[3],
+            ge=1,
+        ),
+    ] = None
+    title: Annotated[
+        str,
+        Field(
+            description="生成時点の言語版のタイトル。後でタイトルが変更されても書き換えない",
+            examples=["第1回講義スライド"],
+        ),
+    ]
+    excerpt: Annotated[
+        str,
+        Field(
+            description="生成時点の根拠抜粋",
+            examples=["ニューラルネットワークは、生物の神経系を模した計算モデルです。"],
+        ),
+    ]
 
 
 class Answer(StrEnum):
@@ -253,7 +395,7 @@ class ErrorResponse(BaseModel):
     error_code: Annotated[
         str | None,
         Field(
-            description="機械可読のエラー識別子。`active_job_exists` / `material_not_indexed` / `material_not_attached_to_lecture` / `no_topic_attached` / `lambda_invoke_failed` / `invalid_explanation` / `quiz_disabled` のいずれか。\n既存エラーは error_code 未設定で互換。\n"
+            description="機械可読のエラー識別子。`active_job_exists` / `material_not_indexed` / `material_not_attached_to_lecture` / `no_topic_attached` / `lambda_invoke_failed` / `invalid_explanation` / `quiz_disabled` のいずれか。\n既存エラーは error_code 未設定で互換。\n教材の言語版に関するエラーの `error_code` は `MaterialDocumentErrorResponse` の `DocumentErrorCode` を参照。\n"
         ),
     ] = None
 
@@ -297,6 +439,13 @@ class ContextReference1(BaseModel):
         UUID,
         Field(description="教材ID", examples=["550e8400-e29b-41d4-a716-446655440010"]),
     ]
+    document_id: Annotated[
+        UUID | None,
+        Field(
+            description="添付した言語版（document）のID。閲覧していた言語版を記録し、受信時・再表示時の言語設定では選び直さない。\n教材全体への添付は言語版だけを固定し、revision・箇所は固定しない（同じ document の内容更新には追従する）。\nクライアントは閲覧中の言語版のIDを必ず指定する。\n移行で言語版を特定できなかった既存の添付参照は null（利用不可として扱い、他の言語版へ結び直さない）。\n多言語登録の有効化後に省略した送信は `reference_document_required`（422）で拒否される。\n",
+            examples=["660e8400-e29b-41d4-a716-446655440001"],
+        ),
+    ] = None
 
 
 class Type3(StrEnum):
@@ -509,15 +658,8 @@ class MessageFeedbackRequest(BaseModel):
     type: MessageFeedbackType
 
 
-class DisplayLocale(RootModel[str]):
-    root: Annotated[
-        str,
-        Field(
-            description="受講生の UI 表示言語。ISO 639-1 の 2 文字の言語コード（例: `ja` / `en` / `fr`）",
-            examples=["ja"],
-            pattern="^[a-z]{2}$",
-        ),
-    ]
+class UserSettings(BaseModel):
+    display_locale: DisplayLocale
 
 
 class UpdateUserSettingsRequest(BaseModel):
@@ -566,19 +708,64 @@ class TopicListItem(BaseModel):
     names: Annotated[list[TopicName], Field(min_length=1)]
 
 
-class MaterialDetail(BaseModel):
+class DocumentResolution(BaseModel):
+    display_locale: Annotated[
+        DisplayLocale, Field(description="解決に使った受講生の設定言語")
+    ]
+    reason: DocumentResolutionReason
+
+
+class MaterialDocumentSummary(BaseModel):
+    id: Annotated[
+        UUID,
+        Field(
+            description="言語版（document）のID。教材IDとは別の識別子",
+            examples=["660e8400-e29b-41d4-a716-446655440001"],
+        ),
+    ]
+    locale: DocumentLocale
+    title: Annotated[
+        str,
+        Field(
+            description="この言語版のタイトル。翻訳が未準備なら原題が登録される",
+            examples=["第1回講義スライド"],
+        ),
+    ]
+    indexing_status: IndexingStatus
+    revised_at: Annotated[
+        AwareDatetime,
+        Field(
+            description="この言語版の教材内容を改訂した日時。取り込み日時やタイトルだけの変更日時とは区別する",
+            examples=["2026-04-01T10:00:00+09:00"],
+        ),
+    ]
+
+
+class MaterialListItem(BaseModel):
     id: Annotated[
         UUID,
         Field(description="教材ID", examples=["550e8400-e29b-41d4-a716-446655440000"]),
     ]
     title: Annotated[
-        str, Field(description="教材タイトル", examples=["第1回講義スライド"])
+        str,
+        Field(
+            description="【非推奨】選択された言語版のタイトル。`document.title` と同値。\n多言語対応の移行完了後に廃止する（移行手順は docs/multilingual-materials-contract.md）。\n",
+            examples=["第1回講義スライド"],
+        ),
     ]
     document_type: DocumentType
-    indexing_status: IndexingStatus
+    indexing_status: Annotated[
+        IndexingStatus,
+        Field(
+            description="【非推奨】選択された言語版のインデックス化ステータス。`document.indexing_status` と同値。"
+        ),
+    ]
     revised_at: Annotated[
         AwareDatetime,
-        Field(description="教材の改訂日時", examples=["2026-04-01T10:00:00+09:00"]),
+        Field(
+            description="【非推奨】選択された言語版の改訂日時。`document.revised_at` と同値。",
+            examples=["2026-04-01T10:00:00+09:00"],
+        ),
     ]
     visible: Annotated[
         bool,
@@ -602,42 +789,38 @@ class MaterialDetail(BaseModel):
             ge=0,
         ),
     ]
-    source_uri: Annotated[
+    document: Annotated[
+        MaterialDocumentSummary | None,
+        Field(
+            description="通常閲覧で実際に選択された言語版。`document_type` / `file_type` / `content_url` など\n言語版ごとに決まる値は、すべてこの言語版のものを指す。\n旧サーバーでは省略される。\n"
+        ),
+    ] = None
+    document_resolution: Annotated[
+        DocumentResolution | None,
+        Field(description="言語版をどの段階で選択したか。旧サーバーでは省略される。"),
+    ] = None
+    course_title: Annotated[
         str | None,
         Field(
-            description="ソースURI（LinkDocument=外部URL、FileDocument=ストレージURI）",
+            description="紐づくコースのタイトル（ContextPicker表示用）",
+            examples=["LLM講座 2026 Spring"],
+        ),
+    ] = None
+    external_url: Annotated[
+        AnyUrl | None,
+        Field(
+            description="LinkDocument の外部 URL。\n- document_type が link かつ source_uri が http:// または https:// で始まる場合のみ値が入る\n- document_type が file の場合は null\n- source_uri が HTTP(S) 以外のスキーマを持つ LinkDocument は null\n",
             examples=["https://www.notion.so/page-id"],
         ),
     ] = None
     file_type: FileType | None = None
-    course_slug: Annotated[
-        str | None,
-        Field(
-            description="紐づくコースのslug（フラットURL設計のため親情報を含める）",
-            examples=["machine-learning-101"],
-        ),
-    ] = None
-    lecture_slug: Annotated[
-        str | None,
-        Field(
-            description="紐づく講義のslug（フラットURL設計のため親情報を含める）",
-            examples=["lecture-01"],
-        ),
-    ] = None
-    content_url: Annotated[
+    thumbnail_url: Annotated[
         AnyUrl | None,
         Field(
-            description="教材コンテンツの閲覧用URL。\n- FileDocument: CloudFront signed URL（CloudFront 未設定環境では S3 Pre-signed Download URL にフォールバック）\n- LinkDocument: source_uriと同値\n- 閲覧不可（status≠ready）の場合: null\n",
+            description="PDF教材の表紙画像を閲覧するためのURL。\n表紙が未生成の場合、またはPDF以外の教材の場合はnull。\n",
             examples=[
-                "https://materials.example.com/materials/550e8400/doc.pdf?Expires=1700000000&Signature=xxx&Key-Pair-Id=xxx"
+                "https://materials.example.com/material-covers/550e8400/source-object-sha256.webp?X-Amz-Expires=3600"
             ],
-        ),
-    ] = None
-    content_url_expires_in: Annotated[
-        int | None,
-        Field(
-            description="content_urlの有効期限（秒）。LinkDocument・nullの場合はnull。",
-            examples=[3600],
         ),
     ] = None
     google_drive_file_id: Annotated[
@@ -647,6 +830,18 @@ class MaterialDetail(BaseModel):
             examples=["1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU"],
         ),
     ] = None
+    lecture_title: Annotated[
+        str | None,
+        Field(
+            description="紐づく講義のタイトル（ContextPicker表示用）",
+            examples=["第1回 大規模言語モデルの基礎"],
+        ),
+    ] = None
+
+
+class MaterialDocumentErrorResponse(BaseModel):
+    detail: Annotated[str, Field(description="利用者へ伝えるエラーメッセージ")]
+    error_code: DocumentErrorCode
 
 
 class QuizQuestionItem(BaseModel):
@@ -776,6 +971,26 @@ class Citation(BaseModel):
             examples=["https://www.notion.so/page-id"],
         ),
     ] = None
+    document_id: Annotated[
+        UUID | None,
+        Field(
+            description="引用元の言語版（document）のID。実際に参照した言語版を指し、閲覧時の言語設定では選び直さない。\n移行前の引用は 1 対 1 だった移行時点の document に固定される。\n固定先を特定できない場合は null（利用不可として扱い、他の言語版へ結び直さない）。\n言語版が削除された引用は応答から除外される。旧サーバーでは省略される。\n",
+            examples=["660e8400-e29b-41d4-a716-446655440001"],
+        ),
+    ] = None
+    document_locale: Annotated[
+        DocumentLocale | None,
+        Field(
+            description="引用元の言語版の言語コード。document_id が null の場合は null。"
+        ),
+    ] = None
+    revision_id: Annotated[
+        UUID | None,
+        Field(
+            description="引用元の revision のID。当時のrevisionを特定できない旧引用では null（未特定）。\nnull を現在の revision で補わない。\n",
+            examples=["770e8400-e29b-41d4-a716-446655440002"],
+        ),
+    ] = None
     page_number: Annotated[
         int | None, Field(description="引用元のページ番号", examples=[5], ge=1)
     ] = None
@@ -794,10 +1009,6 @@ class MyInstructorQuestionsResponse(BaseModel):
     next_cursor: Annotated[
         str | None, Field(description="次ページ取得用 cursor。最終ページでは null。")
     ]
-
-
-class UserSettings(BaseModel):
-    display_locale: DisplayLocale
 
 
 class LectureDetail(BaseModel):
@@ -838,6 +1049,111 @@ class LectureDetail(BaseModel):
         Field(
             description="講師への質問の受付終了日時の明示設定。\nnull の場合は scheduled_at とコースの既定受付日数から導出する。\n",
             examples=["2026-04-15T10:00:00+09:00"],
+        ),
+    ] = None
+
+
+class MaterialDetail(BaseModel):
+    id: Annotated[
+        UUID,
+        Field(description="教材ID", examples=["550e8400-e29b-41d4-a716-446655440000"]),
+    ]
+    title: Annotated[
+        str,
+        Field(
+            description="【非推奨】選択された言語版のタイトル。`document.title` と同値。\n多言語対応の移行完了後に廃止する（移行手順は docs/multilingual-materials-contract.md）。\n",
+            examples=["第1回講義スライド"],
+        ),
+    ]
+    document_type: DocumentType
+    indexing_status: Annotated[
+        IndexingStatus,
+        Field(
+            description="【非推奨】選択された言語版のインデックス化ステータス。`document.indexing_status` と同値。"
+        ),
+    ]
+    revised_at: Annotated[
+        AwareDatetime,
+        Field(
+            description="【非推奨】選択された言語版の改訂日時。`document.revised_at` と同値。",
+            examples=["2026-04-01T10:00:00+09:00"],
+        ),
+    ]
+    visible: Annotated[
+        bool,
+        Field(
+            description="受講生への公開状態。true=公開、false=非表示（デフォルト）",
+            examples=[False],
+        ),
+    ]
+    downloadable: Annotated[
+        bool,
+        Field(
+            description="ダウンロード許可。true=ダウンロード可、false=ダウンロード不可（デフォルト）",
+            examples=[False],
+        ),
+    ]
+    display_order: Annotated[
+        int,
+        Field(
+            description="グループ（コースまたは講義）内での表示順（昇順）",
+            examples=[0],
+            ge=0,
+        ),
+    ]
+    document: Annotated[
+        MaterialDocumentSummary | None,
+        Field(
+            description="通常閲覧で実際に選択された言語版。`document_type` / `file_type` / `content_url` など\n言語版ごとに決まる値は、すべてこの言語版のものを指す。\n旧サーバーでは省略される。\n"
+        ),
+    ] = None
+    document_resolution: Annotated[
+        DocumentResolution | None,
+        Field(description="言語版をどの段階で選択したか。旧サーバーでは省略される。"),
+    ] = None
+    source_uri: Annotated[
+        str | None,
+        Field(
+            description="ソースURI（LinkDocument=外部URL、FileDocument=ストレージURI）",
+            examples=["https://www.notion.so/page-id"],
+        ),
+    ] = None
+    file_type: FileType | None = None
+    course_slug: Annotated[
+        str | None,
+        Field(
+            description="紐づくコースのslug（フラットURL設計のため親情報を含める）",
+            examples=["machine-learning-101"],
+        ),
+    ] = None
+    lecture_slug: Annotated[
+        str | None,
+        Field(
+            description="紐づく講義のslug（フラットURL設計のため親情報を含める）",
+            examples=["lecture-01"],
+        ),
+    ] = None
+    content_url: Annotated[
+        AnyUrl | None,
+        Field(
+            description="教材コンテンツの閲覧用URL。\n- FileDocument: CloudFront signed URL（CloudFront 未設定環境では S3 Pre-signed Download URL にフォールバック）\n- LinkDocument: source_uriと同値\n- 閲覧不可（status≠ready）の場合: null\n",
+            examples=[
+                "https://materials.example.com/materials/550e8400/doc.pdf?Expires=1700000000&Signature=xxx&Key-Pair-Id=xxx"
+            ],
+        ),
+    ] = None
+    content_url_expires_in: Annotated[
+        int | None,
+        Field(
+            description="content_urlの有効期限（秒）。LinkDocument・nullの場合はnull。",
+            examples=[3600],
+        ),
+    ] = None
+    google_drive_file_id: Annotated[
+        str | None,
+        Field(
+            description="ノートブック（.ipynb）教材に紐づく Google ドライブのファイル ID。\n受講生はこの ID から Colab URL を組み立てて開く（URL の組み立てはフロントエンド）。\nノートブック以外・未紐づけの場合は null。\n",
+            examples=["1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU"],
         ),
     ] = None
 
