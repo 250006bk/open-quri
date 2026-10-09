@@ -23,6 +23,18 @@ export function isApiError(error: unknown): error is ApiErrorBody {
 }
 
 /**
+ * 教材（またはその言語版）が存在しない・削除済み・アクセス範囲外であることを示すエラーか。
+ *
+ * 契約（MaterialDocumentErrorResponse）の `error_code` で判定する。別の言語版へ置き換えず
+ * 「利用できません」と案内する対象で、再試行しても結果は変わらない。
+ */
+export function isMaterialUnavailableError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null || !('error_code' in error)) return false
+  const { error_code: errorCode } = error as { error_code: unknown }
+  return errorCode === 'document_not_found' || errorCode === 'material_not_found'
+}
+
+/**
  * エラーレスポンスのボディに HTTP ステータスコードを注入するミドルウェア
  *
  * openapi-react-query はエラー時にレスポンスボディのみを throw するため、
