@@ -178,50 +178,6 @@ class MaterialDocumentDetail(BaseModel):
     ] = None
 
 
-class CreateMaterialDocumentRequest(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    locale: DocumentLocale
-    title: Annotated[
-        str,
-        Field(
-            description="この言語版のタイトル。翻訳が未準備なら原題を指定できる",
-            examples=["Lecture 1 slides"],
-            min_length=1,
-        ),
-    ]
-    document_type: DocumentType
-    source_uri: Annotated[
-        str,
-        Field(
-            description="ソースURI（LinkDocument=外部URL、FileDocument=アップロード済みのストレージURI）",
-            examples=["https://www.notion.so/page-id"],
-        ),
-    ]
-
-
-class UpdateMaterialDocumentRequest(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    title: Annotated[
-        str | None,
-        Field(
-            description="この言語版の新しいタイトル",
-            examples=["Lecture 1 slides (rev.2)"],
-            min_length=1,
-        ),
-    ] = None
-    source_uri: Annotated[
-        str | None,
-        Field(
-            description="新しいソースURI。変更すると再取り込みを開始する",
-            examples=["https://www.notion.so/page-id"],
-        ),
-    ] = None
-
-
 class DocumentErrorCode(StrEnum):
     document_locale_duplicated = "document_locale_duplicated"
     document_locale_not_supported_by_course = "document_locale_not_supported_by_course"

@@ -6,7 +6,6 @@ from pydantic import ValidationError
 from py_models import (
     ChatRequest,
     Citation,
-    CreateMaterialDocumentRequest,
     DocumentErrorCode,
     DocumentResolutionReason,
     MaterialDetail,
@@ -16,7 +15,6 @@ from py_models import (
     QuestionGenerationInput,
     QuestionGenerationInputSelection,
     QuestionSource,
-    UpdateMaterialDocumentRequest,
 )
 
 MATERIAL_ID = "550e8400-e29b-41d4-a716-446655440000"
@@ -114,40 +112,6 @@ class TestMaterialDocument:
         assert str(detail.material_id) == MATERIAL_ID
         assert detail.downloadable is True
         assert detail.content_url_expires_in == 3600
-
-    def test_言語版の追加は言語コードをISO639_1の2文字で受け付ける(self):
-        request = CreateMaterialDocumentRequest.model_validate(
-            {
-                "locale": "ja",
-                "title": "第1回講義スライド",
-                "document_type": "link",
-                "source_uri": "https://www.notion.so/page-id",
-            }
-        )
-
-        assert request.locale.root == "ja"
-
-    @pytest.mark.parametrize("locale", ["ja-JP", "JA", "j", "jpn"])
-    def test_言語版の追加は2文字の小文字以外の言語コードを拒否する(self, locale):
-        with pytest.raises(ValidationError):
-            CreateMaterialDocumentRequest.model_validate(
-                {
-                    "locale": locale,
-                    "title": "t",
-                    "document_type": "link",
-                    "source_uri": "https://example.com",
-                }
-            )
-
-    def test_言語版の更新は言語コードを変更できない(self):
-        # 言語の訂正は削除・再登録で行うため、更新では受け付けない。
-        with pytest.raises(ValidationError):
-            UpdateMaterialDocumentRequest.model_validate({"locale": "en"})
-
-    def test_言語版の更新はタイトルだけでも受け付ける(self):
-        request = UpdateMaterialDocumentRequest.model_validate({"title": "Lecture 1"})
-
-        assert request.title == "Lecture 1"
 
 
 class TestDocumentErrors:

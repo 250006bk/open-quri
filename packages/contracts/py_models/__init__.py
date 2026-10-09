@@ -16,7 +16,6 @@ from .generated import (
     ContextReference2,
     CourseDetail,
     CourseWithLectures,
-    CreateMaterialDocumentRequest,
     DisplayLocale,
     DocumentErrorCode,
     DocumentLocale,
@@ -64,7 +63,6 @@ from .generated import (
     TopicName,
     TopicScore,
     TraceStep,
-    UpdateMaterialDocumentRequest,
     UpdateUserSettingsRequest,
     UserSettings,
 )
@@ -80,7 +78,6 @@ __all__ = [
     "ContextReference2",
     "CourseDetail",
     "CourseWithLectures",
-    "CreateMaterialDocumentRequest",
     "DisplayLocale",
     "DocumentErrorCode",
     "DocumentLocale",
@@ -128,7 +125,6 @@ __all__ = [
     "TopicName",
     "TopicScore",
     "TraceStep",
-    "UpdateMaterialDocumentRequest",
     "UpdateUserSettingsRequest",
     "UserSettings",
 ]

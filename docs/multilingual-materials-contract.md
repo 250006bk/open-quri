@@ -34,20 +34,16 @@
 
 削除済みとアクセス範囲外は区別せず、どちらも `document_not_found` です。クライアントは「この教材（言語版）は利用できません」と案内し、他の言語版へ誘導しません。
 
-## 言語版の管理（運営者向け）
+## 言語版の管理（運営者向け）は本契約に含めない
 
-| 操作 | エンドポイント |
-| --- | --- |
-| 一覧 | `GET /v1/materials/{material_id}/documents` |
-| 追加 | `POST /v1/materials/{material_id}/documents` |
-| 更新 | `PATCH /v1/materials/{material_id}/documents/{document_id}`（`title` / `source_uri`。言語コードは変更不可） |
-| 削除 | `DELETE /v1/materials/{material_id}/documents/{document_id}` |
+運営者向け（`course[admin]`）の言語版の一覧・追加・更新・削除は、「API 契約は受講者向けの必要最小限のみを公開する」方針に従い、本契約に含めません。quri 側の非公開契約（`packages/contracts`）で Story 3（matsuolab/quri#1798）が定義します。本契約が決めているのは、次の前提だけです。
 
-言語コードの誤りは更新ではなく、削除して再登録することで訂正します。このとき旧 document への引用は引き継ぎません。
+- 言語コードの誤りは更新ではなく、削除して再登録することで訂正する。このとき旧 document への引用は引き継がない。
+- 拒否理由のエラーコードの語彙は、下表の `DocumentErrorCode` を共有する。操作ごとの拒否（重複言語・コース非対応言語・最後の版の削除）は Story 3 の受け入れ条件で確認する。
 
 ## エラー
 
-教材の言語版に関するエラーは `MaterialDocumentErrorResponse`（`detail` と `DocumentErrorCode`）で返します。`detail` は利用者へそのまま伝えられる文言です。
+教材の言語版に関するエラーは `MaterialDocumentErrorResponse`（`detail` と `DocumentErrorCode`）で返します。`detail` は利用者へそのまま伝えられる文言です。本契約の操作が返すのは `material_not_found` / `document_not_found` / `reference_document_required` で、言語版の追加・削除に関する 3 つの識別子は運営者向けの非公開契約が同じ語彙で返します。
 
 | `error_code` | HTTP | 拒否理由・利用者へ伝える内容 |
 | --- | --- | --- |
@@ -100,5 +96,4 @@
 - 先行するPRのマージだけで複数言語版の登録を本番で有効化しない。上記の手順 4 の条件を満たしてから有効化する。
 - 通常閲覧以外（引用・添付参照・問題出典・ダウンロード）では、言語設定による再解決とフォールバックをしない。
 - 検索の言語指定は任意とし、無指定は全言語と言語メタデータのない既存ベクトルを対象にする。表示言語を自動的に検索条件へ加えない（この契約では検索リクエストを定義しない）。
-- 運営者向けエンドポイントの認可宣言（`x-authz-*`）は `course[admin]` としている。非公開バックエンドの実際のロール名に合わせて調整する。
-- 運営者向けの教材ファイルのアップロード手順は本契約の範囲外。`source_uri` はアップロード済みのストレージURIを受け取る前提で、アップロード方式は Story 3 で定義する。
+- 運営者向けの言語版の一覧・追加・更新・削除は、quri 側の `packages/contracts`（非公開）で Story 3 が定義する。エラーコードの語彙は本契約の `DocumentErrorCode` を参照して揃える。

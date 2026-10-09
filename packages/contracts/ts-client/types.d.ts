@@ -281,35 +281,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/materials/{material_id}/documents": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 教材の言語版一覧を取得する
-         * @description 教材に登録されている全ての言語版を、言語コードの昇順で返す（運営者向け）。
-         *     受講生向けの閲覧では言語を解決した結果が `getMaterial` / 教材一覧で返るため、このAPIは使わない。
-         */
-        get: operations["listMaterialDocuments"];
-        put?: never;
-        /**
-         * 教材へ言語版を追加する
-         * @description 教材に言語版を追加し、取り込みを開始する（運営者向け）。他の言語版の閲覧・検索・取り込みには影響しない。
-         *
-         *     拒否される場合:
-         *     - 同じ教材に同じ言語の言語版が既にある: 409 `document_locale_duplicated`
-         *     - 言語が教材の属するコースの対応言語に含まれない: 422 `document_locale_not_supported_by_course`
-         */
-        post: operations["createMaterialDocument"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/materials/{material_id}/documents/{document_id}": {
         parameters: {
             query?: never;
@@ -330,24 +301,10 @@ export interface paths {
         get: operations["getMaterialDocument"];
         put?: never;
         post?: never;
-        /**
-         * 言語版を削除する
-         * @description 言語版と配下の revision を削除する（運営者向け）。他の言語版には影響しない。
-         *     過去チャットの本文と保存済みの引用情報は残るが、削除した言語版への引用は応答から除外され、
-         *     別の言語版へ置き換えない。
-         *
-         *     教材に残る最後の言語版は削除できず、409 `last_document_cannot_be_deleted` を返す。
-         *     その場合は教材全体の削除を使う。
-         */
-        delete: operations["deleteMaterialDocument"];
+        delete?: never;
         options?: never;
         head?: never;
-        /**
-         * 言語版を更新する
-         * @description 言語版のタイトルまたはソースを更新する（運営者向け）。言語コードは変更できない（誤りは削除・再登録で訂正する）。
-         *     再取り込みの成否は対象の言語版だけに影響し、失敗しても旧 revision の検索利用は維持される。
-         */
-        patch: operations["updateMaterialDocument"];
+        patch?: never;
         trace?: never;
     };
     "/v1/chat": {
@@ -880,31 +837,6 @@ export interface components {
             lecture_title?: string | null;
         };
         /**
-         * @description 教材の言語版（document）の識別と状態。教材（material）の共通情報とは別に、言語版ごとに持つ値だけを含む。
-         *     1 つの教材につき 1 言語に 1 つだけ存在する。
-         */
-        MaterialDocumentSummary: {
-            /**
-             * Format: uuid
-             * @description 言語版（document）のID。教材IDとは別の識別子
-             * @example 660e8400-e29b-41d4-a716-446655440001
-             */
-            id: string;
-            locale: components["schemas"]["DocumentLocale"];
-            /**
-             * @description この言語版のタイトル。翻訳が未準備なら原題が登録される
-             * @example 第1回講義スライド
-             */
-            title: string;
-            indexing_status: components["schemas"]["IndexingStatus"];
-            /**
-             * Format: date-time
-             * @description この言語版の教材内容を改訂した日時。取り込み日時やタイトルだけの変更日時とは区別する
-             * @example 2026-04-01T10:00:00+09:00
-             */
-            revised_at: string;
-        };
-        /**
          * @description 特定の言語版の詳細。言語の解決（フォールバック）を行わず、指定された言語版だけを返す。
          *     チャット引用・添付参照・問題出典の遷移先と、特定言語版のダウンロードに使う。
          */
@@ -965,40 +897,6 @@ export interface components {
              * @example 3600
              */
             content_url_expires_in?: number | null;
-        };
-        /**
-         * @description 教材へ言語版を追加する。追加した言語版は取り込み待ち（`indexing_status: pending`）になる。
-         *     言語コードの誤指定は更新ではなく、削除して再登録することで訂正する。
-         */
-        CreateMaterialDocumentRequest: {
-            locale: components["schemas"]["DocumentLocale"];
-            /**
-             * @description この言語版のタイトル。翻訳が未準備なら原題を指定できる
-             * @example Lecture 1 slides
-             */
-            title: string;
-            document_type: components["schemas"]["DocumentType"];
-            /**
-             * @description ソースURI（LinkDocument=外部URL、FileDocument=アップロード済みのストレージURI）
-             * @example https://www.notion.so/page-id
-             */
-            source_uri: string;
-        };
-        /**
-         * @description 言語版を更新する。言語コードは変更できない。
-         *     `source_uri` を変更すると新しい revision として再取り込みされ、他の言語版には影響しない。
-         */
-        UpdateMaterialDocumentRequest: {
-            /**
-             * @description この言語版の新しいタイトル
-             * @example Lecture 1 slides (rev.2)
-             */
-            title?: string;
-            /**
-             * @description 新しいソースURI。変更すると再取り込みを開始する
-             * @example https://www.notion.so/page-id
-             */
-            source_uri?: string;
         };
         /** @description 教材の言語版に関するエラー。`detail` は利用者へそのまま伝えられる文言とする。 */
         MaterialDocumentErrorResponse: {
@@ -1346,6 +1244,31 @@ export interface components {
          */
         DocumentLocale: string;
         /**
+         * @description 教材の言語版（document）の識別と状態。教材（material）の共通情報とは別に、言語版ごとに持つ値だけを含む。
+         *     1 つの教材につき 1 言語に 1 つだけ存在する。
+         */
+        MaterialDocumentSummary: {
+            /**
+             * Format: uuid
+             * @description 言語版（document）のID。教材IDとは別の識別子
+             * @example 660e8400-e29b-41d4-a716-446655440001
+             */
+            id: string;
+            locale: components["schemas"]["DocumentLocale"];
+            /**
+             * @description この言語版のタイトル。翻訳が未準備なら原題が登録される
+             * @example 第1回講義スライド
+             */
+            title: string;
+            indexing_status: components["schemas"]["IndexingStatus"];
+            /**
+             * Format: date-time
+             * @description この言語版の教材内容を改訂した日時。取り込み日時やタイトルだけの変更日時とは区別する
+             * @example 2026-04-01T10:00:00+09:00
+             */
+            revised_at: string;
+        };
+        /**
          * @description 通常閲覧で言語版を選んだ段階。次の順に閲覧可能な言語版を探し、最初に見つかった段階を返す:
          *     - display_locale: 受講生の設定言語
          *     - english: 英語（`en`）
@@ -1419,7 +1342,9 @@ export interface components {
          */
         FileType: "pdf" | "ipynb" | "txt" | null;
         /**
-         * @description 教材の言語版に関する機械可読のエラー識別子:
+         * @description 教材の言語版に関する機械可読のエラー識別子。語彙を共有するための定義で、
+         *     言語版の追加・更新・削除（運営者向け）は本契約に含めず、非公開側の契約が同じ識別子で返す。
+         *     本契約の操作が返すのは `material_not_found` / `document_not_found` と、添付参照の `reference_document_required`。
          *     - document_locale_duplicated: 同じ教材に同じ言語の言語版が既にある（409）
          *     - document_locale_not_supported_by_course: 言語がコースの対応言語に含まれない（422）
          *     - last_document_cannot_be_deleted: 教材に残る最後の言語版は削除できない。教材全体の削除で扱う（409）
@@ -1872,30 +1797,6 @@ export interface components {
                 "application/json": components["schemas"]["ErrorResponse"];
             };
         };
-        /** @description 運営者権限がない */
-        ManagerForbidden: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["ErrorResponse"];
-            };
-        };
-        /** @description 教材が存在しない、または削除済み・アクセス範囲外（`material_not_found`） */
-        MaterialNotFound: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                /**
-                 * @example {
-                 *       "detail": "教材が見つかりません",
-                 *       "error_code": "material_not_found"
-                 *     }
-                 */
-                "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
-            };
-        };
         /** @description 教材または言語版が存在しない、削除済み、アクセス範囲外（`material_not_found` / `document_not_found`）。削除済みとアクセス範囲外は区別しない */
         DocumentNotFound: {
             headers: {
@@ -1911,67 +1812,13 @@ export interface components {
                 "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
             };
         };
-        /** @description 言語版の詳細（追加した言語版、取得した言語版、更新後の言語版） */
+        /** @description 指定した言語版の詳細 */
         MaterialDocumentDetail: {
             headers: {
                 [name: string]: unknown;
             };
             content: {
                 "application/json": components["schemas"]["MaterialDocumentDetail"];
-            };
-        };
-        /** @description 同じ言語の言語版が既にある（`document_locale_duplicated`） */
-        DocumentLocaleDuplicated: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                /**
-                 * @example {
-                 *       "detail": "この教材には既に同じ言語の版があります。既存の版を更新するか、削除してから登録し直してください",
-                 *       "error_code": "document_locale_duplicated"
-                 *     }
-                 */
-                "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
-            };
-        };
-        /** @description 言語がコースの対応言語に含まれない（`document_locale_not_supported_by_course`）。リクエスト形式の不正（言語コードの形式など）も422で、その場合の `error_code` は未設定 */
-        DocumentLocaleNotSupported: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                /**
-                 * @example {
-                 *       "detail": "この言語はコースの対応言語ではないため登録できません",
-                 *       "error_code": "document_locale_not_supported_by_course"
-                 *     }
-                 */
-                "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
-            };
-        };
-        /** @description 教材に残る最後の言語版である（`last_document_cannot_be_deleted`） */
-        LastDocumentCannotBeDeleted: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                /**
-                 * @example {
-                 *       "detail": "最後の言語版は削除できません。教材ごと削除してください",
-                 *       "error_code": "last_document_cannot_be_deleted"
-                 *     }
-                 */
-                "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
-            };
-        };
-        /** @description リクエスト形式の不正（`locale` の指定、空のリクエストなど） */
-        InvalidDocumentRequest: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["ErrorResponse"];
             };
         };
     };
@@ -2598,56 +2445,6 @@ export interface operations {
             };
         };
     };
-    listMaterialDocuments: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description 教材のID */
-                material_id: components["parameters"]["MaterialId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 言語版一覧（1件以上） */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MaterialDocumentSummary"][];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["ManagerForbidden"];
-            404: components["responses"]["MaterialNotFound"];
-        };
-    };
-    createMaterialDocument: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description 教材のID */
-                material_id: components["parameters"]["MaterialId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateMaterialDocumentRequest"];
-            };
-        };
-        responses: {
-            201: components["responses"]["MaterialDocumentDetail"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["ManagerForbidden"];
-            404: components["responses"]["MaterialNotFound"];
-            409: components["responses"]["DocumentLocaleDuplicated"];
-            422: components["responses"]["DocumentLocaleNotSupported"];
-        };
-    };
     getMaterialDocument: {
         parameters: {
             query?: never;
@@ -2674,58 +2471,6 @@ export interface operations {
                 };
             };
             404: components["responses"]["DocumentNotFound"];
-        };
-    };
-    deleteMaterialDocument: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description 教材のID */
-                material_id: components["parameters"]["MaterialId"];
-                /** @description 言語版（document）のID */
-                document_id: components["parameters"]["DocumentId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 削除した */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["ManagerForbidden"];
-            404: components["responses"]["DocumentNotFound"];
-            409: components["responses"]["LastDocumentCannotBeDeleted"];
-        };
-    };
-    updateMaterialDocument: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description 教材のID */
-                material_id: components["parameters"]["MaterialId"];
-                /** @description 言語版（document）のID */
-                document_id: components["parameters"]["DocumentId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateMaterialDocumentRequest"];
-            };
-        };
-        responses: {
-            200: components["responses"]["MaterialDocumentDetail"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["ManagerForbidden"];
-            404: components["responses"]["DocumentNotFound"];
-            422: components["responses"]["InvalidDocumentRequest"];
         };
     };
     streamChat: {

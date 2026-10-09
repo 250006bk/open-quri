@@ -317,48 +317,6 @@ DocumentResolution:
       description: 解決に使った受講生の設定言語
     reason:
       $ref: '#/DocumentResolutionReason'
-CreateMaterialDocumentRequest:
-  type: object
-  additionalProperties: false
-  required:
-    - locale
-    - title
-    - document_type
-    - source_uri
-  description: |
-    教材へ言語版を追加する。追加した言語版は取り込み待ち（`indexing_status: pending`）になる。
-    言語コードの誤指定は更新ではなく、削除して再登録することで訂正する。
-  properties:
-    locale:
-      $ref: '#/DocumentLocale'
-    title:
-      type: string
-      minLength: 1
-      description: この言語版のタイトル。翻訳が未準備なら原題を指定できる
-      example: Lecture 1 slides
-    document_type:
-      $ref: '#/DocumentType'
-    source_uri:
-      type: string
-      description: ソースURI（LinkDocument=外部URL、FileDocument=アップロード済みのストレージURI）
-      example: https://www.notion.so/page-id
-UpdateMaterialDocumentRequest:
-  type: object
-  additionalProperties: false
-  minProperties: 1
-  description: |
-    言語版を更新する。言語コードは変更できない。
-    `source_uri` を変更すると新しい revision として再取り込みされ、他の言語版には影響しない。
-  properties:
-    title:
-      type: string
-      minLength: 1
-      description: この言語版の新しいタイトル
-      example: Lecture 1 slides (rev.2)
-    source_uri:
-      type: string
-      description: 新しいソースURI。変更すると再取り込みを開始する
-      example: https://www.notion.so/page-id
 DocumentErrorCode:
   type: string
   enum:
@@ -371,7 +329,9 @@ DocumentErrorCode:
     - generation_input_revision_missing
     - generation_input_document_deleted
   description: |
-    教材の言語版に関する機械可読のエラー識別子:
+    教材の言語版に関する機械可読のエラー識別子。語彙を共有するための定義で、
+    言語版の追加・更新・削除（運営者向け）は本契約に含めず、非公開側の契約が同じ識別子で返す。
+    本契約の操作が返すのは `material_not_found` / `document_not_found` と、添付参照の `reference_document_required`。
     - document_locale_duplicated: 同じ教材に同じ言語の言語版が既にある（409）
     - document_locale_not_supported_by_course: 言語がコースの対応言語に含まれない（422）
     - last_document_cannot_be_deleted: 教材に残る最後の言語版は削除できない。教材全体の削除で扱う（409）
