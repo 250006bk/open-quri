@@ -632,13 +632,7 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - name: material_id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-          description: 教材のID
+        - $ref: '#/components/parameters/MaterialId'
       responses:
         '200':
           description: 言語版一覧（1件以上）
@@ -649,26 +643,11 @@ paths:
                 items:
                   $ref: '#/components/schemas/MaterialDocumentSummary'
         '401':
-          description: 認証エラー（トークンが無効または期限切れ）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Unauthorized'
         '403':
-          description: 運営者権限がない
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/ManagerForbidden'
         '404':
-          description: 教材が存在しない、または削除済み・アクセス範囲外（`material_not_found`）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MaterialDocumentErrorResponse'
-              example:
-                detail: 教材が見つかりません
-                error_code: material_not_found
+          $ref: '#/components/responses/MaterialNotFound'
       x-authz-gate: exists(course[admin])
       x-authz-filter: course[admin]
     post:
@@ -685,13 +664,7 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - name: material_id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-          description: 教材のID
+        - $ref: '#/components/parameters/MaterialId'
       requestBody:
         required: true
         content:
@@ -706,26 +679,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/MaterialDocumentDetail'
         '401':
-          description: 認証エラー（トークンが無効または期限切れ）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Unauthorized'
         '403':
-          description: 運営者権限がない
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/ManagerForbidden'
         '404':
-          description: 教材が存在しない、または削除済み・アクセス範囲外（`material_not_found`）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MaterialDocumentErrorResponse'
-              example:
-                detail: 教材が見つかりません
-                error_code: material_not_found
+          $ref: '#/components/responses/MaterialNotFound'
         '409':
           description: 同じ言語の言語版が既にある（`document_locale_duplicated`）
           content:
@@ -763,20 +721,8 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - name: material_id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-          description: 教材のID
-        - name: document_id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-          description: 言語版（document）のID
+        - $ref: '#/components/parameters/MaterialId'
+        - $ref: '#/components/parameters/DocumentId'
       responses:
         '200':
           description: 指定した言語版の詳細
@@ -785,11 +731,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/MaterialDocumentDetail'
         '401':
-          description: 認証エラー（トークンが無効または期限切れ）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Unauthorized'
         '403':
           description: いずれのコースにも所属していない
           content:
@@ -797,14 +739,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: 教材または言語版が存在しない、削除済み、アクセス範囲外（`material_not_found` / `document_not_found`）。削除済みとアクセス範囲外は区別しない
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MaterialDocumentErrorResponse'
-              example:
-                detail: この教材の指定された言語版は利用できません
-                error_code: document_not_found
+          $ref: '#/components/responses/DocumentNotFound'
       x-authz-gate: exists(course[member])
       x-authz-filter: course[member]
     patch:
@@ -818,20 +753,8 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - name: material_id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-          description: 教材のID
-        - name: document_id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-          description: 言語版（document）のID
+        - $ref: '#/components/parameters/MaterialId'
+        - $ref: '#/components/parameters/DocumentId'
       requestBody:
         required: true
         content:
@@ -846,26 +769,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/MaterialDocumentDetail'
         '401':
-          description: 認証エラー（トークンが無効または期限切れ）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Unauthorized'
         '403':
-          description: 運営者権限がない
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/ManagerForbidden'
         '404':
-          description: 教材または言語版が存在しない、削除済み、アクセス範囲外（`material_not_found` / `document_not_found`）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MaterialDocumentErrorResponse'
-              example:
-                detail: この教材の指定された言語版は利用できません
-                error_code: document_not_found
+          $ref: '#/components/responses/DocumentNotFound'
         '422':
           description: リクエスト形式の不正（`locale` の指定、空のリクエストなど）
           content:
@@ -889,44 +797,17 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - name: material_id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-          description: 教材のID
-        - name: document_id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-          description: 言語版（document）のID
+        - $ref: '#/components/parameters/MaterialId'
+        - $ref: '#/components/parameters/DocumentId'
       responses:
         '204':
           description: 削除した
         '401':
-          description: 認証エラー（トークンが無効または期限切れ）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Unauthorized'
         '403':
-          description: 運営者権限がない
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/ManagerForbidden'
         '404':
-          description: 教材または言語版が存在しない、削除済み、アクセス範囲外（`material_not_found` / `document_not_found`）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MaterialDocumentErrorResponse'
-              example:
-                detail: この教材の指定された言語版は利用できません
-                error_code: document_not_found
+          $ref: '#/components/responses/DocumentNotFound'
         '409':
           description: 教材に残る最後の言語版である（`last_document_cannot_be_deleted`）
           content:
@@ -1707,6 +1588,54 @@ paths:
       x-authz-gate: exists(course[member])
       x-authz-filter: course[member] & quiz-session[owner]
 components:
+  parameters:
+    MaterialId:
+      name: material_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: 教材のID
+    DocumentId:
+      name: document_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: 言語版（document）のID
+  responses:
+    Unauthorized:
+      description: 認証エラー（トークンが無効または期限切れ）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ManagerForbidden:
+      description: 運営者権限がない
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    MaterialNotFound:
+      description: 教材が存在しない、または削除済み・アクセス範囲外（`material_not_found`）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MaterialDocumentErrorResponse'
+          example:
+            detail: 教材が見つかりません
+            error_code: material_not_found
+    DocumentNotFound:
+      description: 教材または言語版が存在しない、削除済み、アクセス範囲外（`material_not_found` / `document_not_found`）。削除済みとアクセス範囲外は区別しない
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MaterialDocumentErrorResponse'
+          example:
+            detail: この教材の指定された言語版は利用できません
+            error_code: document_not_found
   schemas:
     CourseDetail:
       $ref: schemas/courses.yaml#/CourseDetail

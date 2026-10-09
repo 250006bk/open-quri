@@ -803,51 +803,7 @@ export interface components {
              */
             instructor_question_closes_at?: string | null;
         };
-        MaterialDetail: {
-            /**
-             * Format: uuid
-             * @description 教材ID
-             * @example 550e8400-e29b-41d4-a716-446655440000
-             */
-            id: string;
-            /**
-             * @description 【非推奨】選択された言語版のタイトル。`document.title` と同値。
-             *     多言語対応の移行完了後に廃止する（移行手順は docs/multilingual-materials-contract.md）。
-             * @example 第1回講義スライド
-             */
-            title: string;
-            document_type: components["schemas"]["DocumentType"];
-            /** @description 【非推奨】選択された言語版のインデックス化ステータス。`document.indexing_status` と同値。 */
-            indexing_status: components["schemas"]["IndexingStatus"];
-            /**
-             * Format: date-time
-             * @description 【非推奨】選択された言語版の改訂日時。`document.revised_at` と同値。
-             * @example 2026-04-01T10:00:00+09:00
-             */
-            revised_at: string;
-            /**
-             * @description 受講生への公開状態。true=公開、false=非表示（デフォルト）
-             * @example false
-             */
-            visible: boolean;
-            /**
-             * @description ダウンロード許可。true=ダウンロード可、false=ダウンロード不可（デフォルト）
-             * @example false
-             */
-            downloadable: boolean;
-            /**
-             * @description グループ（コースまたは講義）内での表示順（昇順）
-             * @example 0
-             */
-            display_order: number;
-            /**
-             * @description 通常閲覧で実際に選択された言語版。`document_type` / `file_type` / `content_url` など
-             *     言語版ごとに決まる値は、すべてこの言語版のものを指す。
-             *     旧サーバーでは省略される。
-             */
-            document?: components["schemas"]["MaterialDocumentSummary"];
-            /** @description 言語版をどの段階で選択したか。旧サーバーでは省略される。 */
-            document_resolution?: components["schemas"]["DocumentResolution"];
+        MaterialDetail: components["schemas"]["MaterialBase"] & {
             /**
              * @description ソースURI（LinkDocument=外部URL、FileDocument=ストレージURI）
              * @example https://www.notion.so/page-id
@@ -887,51 +843,7 @@ export interface components {
             google_drive_file_id?: string | null;
         };
         /** @description 教材一覧用の軽量スキーマ。 */
-        MaterialListItem: {
-            /**
-             * Format: uuid
-             * @description 教材ID
-             * @example 550e8400-e29b-41d4-a716-446655440000
-             */
-            id: string;
-            /**
-             * @description 【非推奨】選択された言語版のタイトル。`document.title` と同値。
-             *     多言語対応の移行完了後に廃止する（移行手順は docs/multilingual-materials-contract.md）。
-             * @example 第1回講義スライド
-             */
-            title: string;
-            document_type: components["schemas"]["DocumentType"];
-            /** @description 【非推奨】選択された言語版のインデックス化ステータス。`document.indexing_status` と同値。 */
-            indexing_status: components["schemas"]["IndexingStatus"];
-            /**
-             * Format: date-time
-             * @description 【非推奨】選択された言語版の改訂日時。`document.revised_at` と同値。
-             * @example 2026-04-01T10:00:00+09:00
-             */
-            revised_at: string;
-            /**
-             * @description 受講生への公開状態。true=公開、false=非表示（デフォルト）
-             * @example false
-             */
-            visible: boolean;
-            /**
-             * @description ダウンロード許可。true=ダウンロード可、false=ダウンロード不可（デフォルト）
-             * @example false
-             */
-            downloadable: boolean;
-            /**
-             * @description グループ（コースまたは講義）内での表示順（昇順）
-             * @example 0
-             */
-            display_order: number;
-            /**
-             * @description 通常閲覧で実際に選択された言語版。`document_type` / `file_type` / `content_url` など
-             *     言語版ごとに決まる値は、すべてこの言語版のものを指す。
-             *     旧サーバーでは省略される。
-             */
-            document?: components["schemas"]["MaterialDocumentSummary"];
-            /** @description 言語版をどの段階で選択したか。旧サーバーでは省略される。 */
-            document_resolution?: components["schemas"]["DocumentResolution"];
+        MaterialListItem: components["schemas"]["MaterialBase"] & {
             /**
              * @description 紐づくコースのタイトル（ContextPicker表示用）
              * @example LLM講座 2026 Spring
@@ -1449,6 +1361,53 @@ export interface components {
             display_locale: components["schemas"]["DisplayLocale"];
             reason: components["schemas"]["DocumentResolutionReason"];
         };
+        /** @description 教材の共通情報と、通常閲覧で選択された言語版の値。`MaterialDetail` と `MaterialListItem` が共有する。 */
+        MaterialBase: {
+            /**
+             * Format: uuid
+             * @description 教材ID
+             * @example 550e8400-e29b-41d4-a716-446655440000
+             */
+            id: string;
+            /**
+             * @description 【非推奨】選択された言語版のタイトル。`document.title` と同値。
+             *     多言語対応の移行完了後に廃止する（移行手順は docs/multilingual-materials-contract.md）。
+             * @example 第1回講義スライド
+             */
+            title: string;
+            document_type: components["schemas"]["DocumentType"];
+            /** @description 【非推奨】選択された言語版のインデックス化ステータス。`document.indexing_status` と同値。 */
+            indexing_status: components["schemas"]["IndexingStatus"];
+            /**
+             * Format: date-time
+             * @description 【非推奨】選択された言語版の改訂日時。`document.revised_at` と同値。
+             * @example 2026-04-01T10:00:00+09:00
+             */
+            revised_at: string;
+            /**
+             * @description 受講生への公開状態。true=公開、false=非表示（デフォルト）
+             * @example false
+             */
+            visible: boolean;
+            /**
+             * @description ダウンロード許可。true=ダウンロード可、false=ダウンロード不可（デフォルト）
+             * @example false
+             */
+            downloadable: boolean;
+            /**
+             * @description グループ（コースまたは講義）内での表示順（昇順）
+             * @example 0
+             */
+            display_order: number;
+            /**
+             * @description 通常閲覧で実際に選択された言語版。`document_type` / `file_type` / `content_url` など
+             *     言語版ごとに決まる値は、すべてこの言語版のものを指す。
+             *     旧サーバーでは省略される。
+             */
+            document?: components["schemas"]["MaterialDocumentSummary"];
+            /** @description 言語版をどの段階で選択したか。旧サーバーでは省略される。 */
+            document_resolution?: components["schemas"]["DocumentResolution"];
+        };
         /**
          * @description ファイル種別（FileDocumentのみ）:
          *     - pdf: PDFファイル
@@ -1903,8 +1862,61 @@ export interface components {
             total_count: number;
         };
     };
-    responses: never;
+    responses: {
+        /** @description 認証エラー（トークンが無効または期限切れ） */
+        Unauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description 運営者権限がない */
+        ManagerForbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description 教材が存在しない、または削除済み・アクセス範囲外（`material_not_found`） */
+        MaterialNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "detail": "教材が見つかりません",
+                 *       "error_code": "material_not_found"
+                 *     }
+                 */
+                "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
+            };
+        };
+        /** @description 教材または言語版が存在しない、削除済み、アクセス範囲外（`material_not_found` / `document_not_found`）。削除済みとアクセス範囲外は区別しない */
+        DocumentNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "detail": "この教材の指定された言語版は利用できません",
+                 *       "error_code": "document_not_found"
+                 *     }
+                 */
+                "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
+            };
+        };
+    };
     parameters: {
+        /** @description 教材のID */
+        MaterialId: string;
+        /** @description 言語版（document）のID */
+        DocumentId: string;
         /**
          * @description ブラウザの言語設定。受講生の `user_settings` 行が未作成の場合に初期値推定に使う。
          *     対応値は `ja*` / `en*`。q-value を尊重し、両方含まない値は無視する。
@@ -2529,7 +2541,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description 教材のID */
-                material_id: string;
+                material_id: components["parameters"]["MaterialId"];
             };
             cookie?: never;
         };
@@ -2544,39 +2556,9 @@ export interface operations {
                     "application/json": components["schemas"]["MaterialDocumentSummary"][];
                 };
             };
-            /** @description 認証エラー（トークンが無効または期限切れ） */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 運営者権限がない */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 教材が存在しない、または削除済み・アクセス範囲外（`material_not_found`） */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "detail": "教材が見つかりません",
-                     *       "error_code": "material_not_found"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
-                };
-            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["ManagerForbidden"];
+            404: components["responses"]["MaterialNotFound"];
         };
     };
     createMaterialDocument: {
@@ -2585,7 +2567,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description 教材のID */
-                material_id: string;
+                material_id: components["parameters"]["MaterialId"];
             };
             cookie?: never;
         };
@@ -2604,39 +2586,9 @@ export interface operations {
                     "application/json": components["schemas"]["MaterialDocumentDetail"];
                 };
             };
-            /** @description 認証エラー（トークンが無効または期限切れ） */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 運営者権限がない */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 教材が存在しない、または削除済み・アクセス範囲外（`material_not_found`） */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "detail": "教材が見つかりません",
-                     *       "error_code": "material_not_found"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
-                };
-            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["ManagerForbidden"];
+            404: components["responses"]["MaterialNotFound"];
             /** @description 同じ言語の言語版が既にある（`document_locale_duplicated`） */
             409: {
                 headers: {
@@ -2675,9 +2627,9 @@ export interface operations {
             header?: never;
             path: {
                 /** @description 教材のID */
-                material_id: string;
+                material_id: components["parameters"]["MaterialId"];
                 /** @description 言語版（document）のID */
-                document_id: string;
+                document_id: components["parameters"]["DocumentId"];
             };
             cookie?: never;
         };
@@ -2692,15 +2644,7 @@ export interface operations {
                     "application/json": components["schemas"]["MaterialDocumentDetail"];
                 };
             };
-            /** @description 認証エラー（トークンが無効または期限切れ） */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
+            401: components["responses"]["Unauthorized"];
             /** @description いずれのコースにも所属していない */
             403: {
                 headers: {
@@ -2710,21 +2654,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 教材または言語版が存在しない、削除済み、アクセス範囲外（`material_not_found` / `document_not_found`）。削除済みとアクセス範囲外は区別しない */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "detail": "この教材の指定された言語版は利用できません",
-                     *       "error_code": "document_not_found"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
-                };
-            };
+            404: components["responses"]["DocumentNotFound"];
         };
     };
     deleteMaterialDocument: {
@@ -2733,9 +2663,9 @@ export interface operations {
             header?: never;
             path: {
                 /** @description 教材のID */
-                material_id: string;
+                material_id: components["parameters"]["MaterialId"];
                 /** @description 言語版（document）のID */
-                document_id: string;
+                document_id: components["parameters"]["DocumentId"];
             };
             cookie?: never;
         };
@@ -2748,39 +2678,9 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 認証エラー（トークンが無効または期限切れ） */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 運営者権限がない */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 教材または言語版が存在しない、削除済み、アクセス範囲外（`material_not_found` / `document_not_found`） */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "detail": "この教材の指定された言語版は利用できません",
-                     *       "error_code": "document_not_found"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
-                };
-            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["ManagerForbidden"];
+            404: components["responses"]["DocumentNotFound"];
             /** @description 教材に残る最後の言語版である（`last_document_cannot_be_deleted`） */
             409: {
                 headers: {
@@ -2804,9 +2704,9 @@ export interface operations {
             header?: never;
             path: {
                 /** @description 教材のID */
-                material_id: string;
+                material_id: components["parameters"]["MaterialId"];
                 /** @description 言語版（document）のID */
-                document_id: string;
+                document_id: components["parameters"]["DocumentId"];
             };
             cookie?: never;
         };
@@ -2825,39 +2725,9 @@ export interface operations {
                     "application/json": components["schemas"]["MaterialDocumentDetail"];
                 };
             };
-            /** @description 認証エラー（トークンが無効または期限切れ） */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 運営者権限がない */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 教材または言語版が存在しない、削除済み、アクセス範囲外（`material_not_found` / `document_not_found`） */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "detail": "この教材の指定された言語版は利用できません",
-                     *       "error_code": "document_not_found"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
-                };
-            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["ManagerForbidden"];
+            404: components["responses"]["DocumentNotFound"];
             /** @description リクエスト形式の不正（`locale` の指定、空のリクエストなど） */
             422: {
                 headers: {

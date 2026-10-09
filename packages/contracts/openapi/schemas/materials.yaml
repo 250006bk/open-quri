@@ -1,191 +1,147 @@
+MaterialBase:
+  type: object
+  description: 教材の共通情報と、通常閲覧で選択された言語版の値。`MaterialDetail` と `MaterialListItem` が共有する。
+  required:
+    - id
+    - title
+    - document_type
+    - indexing_status
+    - revised_at
+    - visible
+    - downloadable
+    - display_order
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: 教材ID
+      example: 550e8400-e29b-41d4-a716-446655440000
+    title:
+      type: string
+      description: |
+        【非推奨】選択された言語版のタイトル。`document.title` と同値。
+        多言語対応の移行完了後に廃止する（移行手順は docs/multilingual-materials-contract.md）。
+      example: 第1回講義スライド
+    document_type:
+      $ref: '#/DocumentType'
+    indexing_status:
+      $ref: '#/IndexingStatus'
+      description: 【非推奨】選択された言語版のインデックス化ステータス。`document.indexing_status` と同値。
+    revised_at:
+      type: string
+      format: date-time
+      description: 【非推奨】選択された言語版の改訂日時。`document.revised_at` と同値。
+      example: '2026-04-01T10:00:00+09:00'
+    visible:
+      type: boolean
+      description: 受講生への公開状態。true=公開、false=非表示（デフォルト）
+      example: false
+    downloadable:
+      type: boolean
+      description: ダウンロード許可。true=ダウンロード可、false=ダウンロード不可（デフォルト）
+      example: false
+    display_order:
+      type: integer
+      minimum: 0
+      description: グループ（コースまたは講義）内での表示順（昇順）
+      example: 0
+    document:
+      $ref: '#/MaterialDocumentSummary'
+      description: |
+        通常閲覧で実際に選択された言語版。`document_type` / `file_type` / `content_url` など
+        言語版ごとに決まる値は、すべてこの言語版のものを指す。
+        旧サーバーでは省略される。
+    document_resolution:
+      $ref: '#/DocumentResolution'
+      description: 言語版をどの段階で選択したか。旧サーバーでは省略される。
 MaterialDetail:
-  type: object
-  required:
-    - id
-    - title
-    - document_type
-    - indexing_status
-    - revised_at
-    - visible
-    - downloadable
-    - display_order
-  properties:
-    id:
-      type: string
-      format: uuid
-      description: 教材ID
-      example: 550e8400-e29b-41d4-a716-446655440000
-    title:
-      type: string
-      description: |
-        【非推奨】選択された言語版のタイトル。`document.title` と同値。
-        多言語対応の移行完了後に廃止する（移行手順は docs/multilingual-materials-contract.md）。
-      example: 第1回講義スライド
-    document_type:
-      $ref: '#/DocumentType'
-    indexing_status:
-      $ref: '#/IndexingStatus'
-      description: 【非推奨】選択された言語版のインデックス化ステータス。`document.indexing_status` と同値。
-    revised_at:
-      type: string
-      format: date-time
-      description: 【非推奨】選択された言語版の改訂日時。`document.revised_at` と同値。
-      example: '2026-04-01T10:00:00+09:00'
-    visible:
-      type: boolean
-      description: 受講生への公開状態。true=公開、false=非表示（デフォルト）
-      example: false
-    downloadable:
-      type: boolean
-      description: ダウンロード許可。true=ダウンロード可、false=ダウンロード不可（デフォルト）
-      example: false
-    display_order:
-      type: integer
-      minimum: 0
-      description: グループ（コースまたは講義）内での表示順（昇順）
-      example: 0
-    document:
-      $ref: '#/MaterialDocumentSummary'
-      description: |
-        通常閲覧で実際に選択された言語版。`document_type` / `file_type` / `content_url` など
-        言語版ごとに決まる値は、すべてこの言語版のものを指す。
-        旧サーバーでは省略される。
-    document_resolution:
-      $ref: '#/DocumentResolution'
-      description: 言語版をどの段階で選択したか。旧サーバーでは省略される。
-    source_uri:
-      type: string
-      nullable: true
-      description: ソースURI（LinkDocument=外部URL、FileDocument=ストレージURI）
-      example: https://www.notion.so/page-id
-    file_type:
-      $ref: '#/FileType'
-    course_slug:
-      type: string
-      nullable: true
-      description: 紐づくコースのslug（フラットURL設計のため親情報を含める）
-      example: machine-learning-101
-    lecture_slug:
-      type: string
-      nullable: true
-      description: 紐づく講義のslug（フラットURL設計のため親情報を含める）
-      example: lecture-01
-    content_url:
-      type: string
-      format: uri
-      nullable: true
-      description: |
-        教材コンテンツの閲覧用URL。
-        - FileDocument: CloudFront signed URL（CloudFront 未設定環境では S3 Pre-signed Download URL にフォールバック）
-        - LinkDocument: source_uriと同値
-        - 閲覧不可（status≠ready）の場合: null
-      example: https://materials.example.com/materials/550e8400/doc.pdf?Expires=1700000000&Signature=xxx&Key-Pair-Id=xxx
-    content_url_expires_in:
-      type: integer
-      nullable: true
-      description: content_urlの有効期限（秒）。LinkDocument・nullの場合はnull。
-      example: 3600
-    google_drive_file_id:
-      type: string
-      nullable: true
-      description: |
-        ノートブック（.ipynb）教材に紐づく Google ドライブのファイル ID。
-        受講生はこの ID から Colab URL を組み立てて開く（URL の組み立てはフロントエンド）。
-        ノートブック以外・未紐づけの場合は null。
-      example: 1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU
+  allOf:
+    - $ref: '#/MaterialBase'
+    - type: object
+      properties:
+        source_uri:
+          type: string
+          nullable: true
+          description: ソースURI（LinkDocument=外部URL、FileDocument=ストレージURI）
+          example: https://www.notion.so/page-id
+        file_type:
+          $ref: '#/FileType'
+        course_slug:
+          type: string
+          nullable: true
+          description: 紐づくコースのslug（フラットURL設計のため親情報を含める）
+          example: machine-learning-101
+        lecture_slug:
+          type: string
+          nullable: true
+          description: 紐づく講義のslug（フラットURL設計のため親情報を含める）
+          example: lecture-01
+        content_url:
+          type: string
+          format: uri
+          nullable: true
+          description: |
+            教材コンテンツの閲覧用URL。
+            - FileDocument: CloudFront signed URL（CloudFront 未設定環境では S3 Pre-signed Download URL にフォールバック）
+            - LinkDocument: source_uriと同値
+            - 閲覧不可（status≠ready）の場合: null
+          example: https://materials.example.com/materials/550e8400/doc.pdf?Expires=1700000000&Signature=xxx&Key-Pair-Id=xxx
+        content_url_expires_in:
+          type: integer
+          nullable: true
+          description: content_urlの有効期限（秒）。LinkDocument・nullの場合はnull。
+          example: 3600
+        google_drive_file_id:
+          type: string
+          nullable: true
+          description: |
+            ノートブック（.ipynb）教材に紐づく Google ドライブのファイル ID。
+            受講生はこの ID から Colab URL を組み立てて開く（URL の組み立てはフロントエンド）。
+            ノートブック以外・未紐づけの場合は null。
+          example: 1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU
 MaterialListItem:
-  type: object
-  required:
-    - id
-    - title
-    - document_type
-    - indexing_status
-    - revised_at
-    - visible
-    - downloadable
-    - display_order
-  properties:
-    id:
-      type: string
-      format: uuid
-      description: 教材ID
-      example: 550e8400-e29b-41d4-a716-446655440000
-    title:
-      type: string
-      description: |
-        【非推奨】選択された言語版のタイトル。`document.title` と同値。
-        多言語対応の移行完了後に廃止する（移行手順は docs/multilingual-materials-contract.md）。
-      example: 第1回講義スライド
-    document_type:
-      $ref: '#/DocumentType'
-    indexing_status:
-      $ref: '#/IndexingStatus'
-      description: 【非推奨】選択された言語版のインデックス化ステータス。`document.indexing_status` と同値。
-    revised_at:
-      type: string
-      format: date-time
-      description: 【非推奨】選択された言語版の改訂日時。`document.revised_at` と同値。
-      example: '2026-04-01T10:00:00+09:00'
-    visible:
-      type: boolean
-      description: 受講生への公開状態。true=公開、false=非表示（デフォルト）
-      example: false
-    downloadable:
-      type: boolean
-      description: ダウンロード許可。true=ダウンロード可、false=ダウンロード不可（デフォルト）
-      example: false
-    display_order:
-      type: integer
-      minimum: 0
-      description: グループ（コースまたは講義）内での表示順（昇順）
-      example: 0
-    document:
-      $ref: '#/MaterialDocumentSummary'
-      description: |
-        通常閲覧で実際に選択された言語版。`document_type` / `file_type` / `content_url` など
-        言語版ごとに決まる値は、すべてこの言語版のものを指す。
-        旧サーバーでは省略される。
-    document_resolution:
-      $ref: '#/DocumentResolution'
-      description: 言語版をどの段階で選択したか。旧サーバーでは省略される。
-    course_title:
-      type: string
-      nullable: true
-      description: 紐づくコースのタイトル（ContextPicker表示用）
-      example: LLM講座 2026 Spring
-    external_url:
-      type: string
-      format: uri
-      nullable: true
-      description: |
-        LinkDocument の外部 URL。
-        - document_type が link かつ source_uri が http:// または https:// で始まる場合のみ値が入る
-        - document_type が file の場合は null
-        - source_uri が HTTP(S) 以外のスキーマを持つ LinkDocument は null
-      example: https://www.notion.so/page-id
-    file_type:
-      $ref: '#/FileType'
-    thumbnail_url:
-      type: string
-      format: uri
-      nullable: true
-      description: |
-        PDF教材の表紙画像を閲覧するためのURL。
-        表紙が未生成の場合、またはPDF以外の教材の場合はnull。
-      example: https://materials.example.com/material-covers/550e8400/source-object-sha256.webp?X-Amz-Expires=3600
-    google_drive_file_id:
-      type: string
-      nullable: true
-      description: |
-        ノートブック（.ipynb）教材に紐づく Google ドライブのファイル ID。
-        受講生はこの ID から Colab URL を組み立てて開く（URL の組み立てはフロントエンド）。
-        ノートブック以外・未紐づけの場合は null。
-      example: 1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU
-    lecture_title:
-      type: string
-      nullable: true
-      description: 紐づく講義のタイトル（ContextPicker表示用）
-      example: 第1回 大規模言語モデルの基礎
+  allOf:
+    - $ref: '#/MaterialBase'
+    - type: object
+      properties:
+        course_title:
+          type: string
+          nullable: true
+          description: 紐づくコースのタイトル（ContextPicker表示用）
+          example: LLM講座 2026 Spring
+        external_url:
+          type: string
+          format: uri
+          nullable: true
+          description: |
+            LinkDocument の外部 URL。
+            - document_type が link かつ source_uri が http:// または https:// で始まる場合のみ値が入る
+            - document_type が file の場合は null
+            - source_uri が HTTP(S) 以外のスキーマを持つ LinkDocument は null
+          example: https://www.notion.so/page-id
+        file_type:
+          $ref: '#/FileType'
+        thumbnail_url:
+          type: string
+          format: uri
+          nullable: true
+          description: |
+            PDF教材の表紙画像を閲覧するためのURL。
+            表紙が未生成の場合、またはPDF以外の教材の場合はnull。
+          example: https://materials.example.com/material-covers/550e8400/source-object-sha256.webp?X-Amz-Expires=3600
+        google_drive_file_id:
+          type: string
+          nullable: true
+          description: |
+            ノートブック（.ipynb）教材に紐づく Google ドライブのファイル ID。
+            受講生はこの ID から Colab URL を組み立てて開く（URL の組み立てはフロントエンド）。
+            ノートブック以外・未紐づけの場合は null。
+          example: 1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU
+        lecture_title:
+          type: string
+          nullable: true
+          description: 紐づく講義のタイトル（ContextPicker表示用）
+          example: 第1回 大規模言語モデルの基礎
   description: 教材一覧用の軽量スキーマ。
 DocumentType:
   type: string
