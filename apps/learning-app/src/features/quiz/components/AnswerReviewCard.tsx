@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react'
+import { Check, FileText } from 'lucide-react'
 import { Badge } from '@quri/ui/badge'
 import type { components } from '@quri/contracts/types'
 import { t } from '@/i18n/messages'
@@ -6,6 +6,7 @@ import { useLocaleStore } from '@/stores/localeStore'
 import { resolveTopicName } from '@/lib/i18n'
 
 type QuestionTopicRef = components['schemas']['QuestionTopicRef']
+type QuestionSource = components['schemas']['QuestionSource']
 
 interface AnswerReviewCardProps {
   questionNumber: number
@@ -19,6 +20,14 @@ interface AnswerReviewCardProps {
    * 空文字列は API 側のバリデーションで reject されるため、ここでは空文字判定を行わない。
    */
   explanation: string | null
+  /**
+   * 問題の出典。省略・`null` は出典を持たない問題（旧サーバーを含む）で、何も描画しない。
+   * 元の言語版が削除されて `document_id` / `material_id` が `null` の出典は「記録なし」を表示し、
+   * 別の言語版へ誘導しない。
+   */
+  source?: QuestionSource | null
+  /** 出典を開く。生成時に固定された教材・言語版・revision・ページをそのまま渡す。 */
+  onSourceClick?: (source: QuestionSource) => void
 }
 
 function formatAnswerLabel(answer: string): string {
@@ -35,6 +44,8 @@ export default function AnswerReviewCard({
   userAnswer,
   correctAnswer,
   explanation,
+  source,
+  onSourceClick,
 }: AnswerReviewCardProps) {
   const locale = useLocaleStore((s) => s.locale)
   return (
@@ -126,6 +137,31 @@ export default function AnswerReviewCard({
               {t('quiz_result_explanation_heading')}
             </p>
             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{explanation}</p>
+          </div>
+        )}
+
+        {source != null && (
+          <div className="mt-4">
+            <p className="mb-1 text-xs font-medium text-muted-foreground">
+              {t('quiz_result_source_heading')}
+            </p>
+            {source.document_id != null && source.material_id != null ? (
+              <button
+                type="button"
+                onClick={() => onSourceClick?.(source)}
+                className="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm text-foreground transition-colors hover:bg-secondary/80"
+              >
+                <FileText className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className="truncate">{source.title}</span>
+                {source.page_number != null && (
+                  <span className="shrink-0 text-xs text-foreground/60">
+                    p.{source.page_number}
+                  </span>
+                )}
+              </button>
+            ) : (
+              <p className="text-sm text-muted-foreground">{t('quiz_result_source_none')}</p>
+            )}
           </div>
         )}
       </div>

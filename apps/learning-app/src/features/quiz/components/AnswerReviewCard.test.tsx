@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen, fireEvent } from '@testing-library/react'
 import AnswerReviewCard from './AnswerReviewCard'
 
 const defaultProps = {
@@ -95,5 +95,46 @@ describe('AnswerReviewCard', () => {
     )
     expect(screen.getByText('解説')).toBeInTheDocument()
     expect(screen.getByText('スキップ時の解説本文')).toBeInTheDocument()
+  })
+
+  describe('問題の出典', () => {
+    const source = {
+      material_id: 'mat-1',
+      document_id: 'doc-en',
+      revision_id: 'rev-1',
+      page_number: 3,
+      title: 'Lecture slides',
+      excerpt: 'A neural network is …',
+    }
+
+    it('固定された言語版の出典を、タイトルとページつきで開ける', () => {
+      const onSourceClick = vi.fn()
+      render(<AnswerReviewCard {...defaultProps} source={source} onSourceClick={onSourceClick} />)
+
+      fireEvent.click(screen.getByRole('button', { name: /Lecture slides/ }))
+
+      expect(screen.getByText('p.3')).toBeInTheDocument()
+      expect(onSourceClick).toHaveBeenCalledWith(source)
+    })
+
+    it('元の言語版が削除された出典は記録なしと表示し、開く導線を出さない', () => {
+      render(
+        <AnswerReviewCard
+          {...defaultProps}
+          source={{ ...source, material_id: null, document_id: null }}
+          onSourceClick={vi.fn()}
+        />
+      )
+
+      expect(screen.getByText('出典の記録なし')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Lecture slides/ })).not.toBeInTheDocument()
+    })
+
+    it('出典を返さない問題（旧サーバー・出典なし）では何も表示しない', () => {
+      render(<AnswerReviewCard {...defaultProps} />)
+
+      expect(screen.queryByText('出典の記録なし')).not.toBeInTheDocument()
+      expect(screen.queryByText('出典')).not.toBeInTheDocument()
+    })
   })
 })

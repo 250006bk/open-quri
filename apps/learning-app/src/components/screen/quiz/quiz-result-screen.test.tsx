@@ -69,6 +69,16 @@ const mockResult: QuizSessionResponse = {
   ],
 }
 
+const previewDialog = vi.hoisted(() => ({ lastSource: null as unknown }))
+
+// 出典を開く先（教材の取得・描画）は CitationPreviewDialog 側で検証済み。ここでは渡す参照だけを確かめる
+vi.mock('../_shared/citation-preview-dialog', () => ({
+  CitationPreviewDialog: ({ source }: { source: unknown }) => {
+    previewDialog.lastSource = source
+    return source ? <div data-testid="citation-preview" /> : null
+  },
+}))
+
 describe('QuizResultScreen', () => {
   it('スコアがパーセンテージで表示される', () => {
     render(<QuizResultScreen result={mockResult} onRetry={vi.fn()} onBack={vi.fn()} />)
@@ -232,5 +242,60 @@ describe('QuizResultScreen トピック名の locale 解決', () => {
     expect(screen.queryByText(/0\/1/)).toBeNull()
     // resolveTopicName が null 時に ops 警告を出している
     expect(warnSpy).toHaveBeenCalled()
+  })
+
+  describe('問題の出典', () => {
+    const withSource = (source: QuizSessionResponse['answers'][number]['source']) => ({
+      ...mockResult,
+      answers: [{ ...mockResult.answers[0]!, source }, ...mockResult.answers.slice(1)],
+    })
+
+    it('出典を開くと、記録された教材・言語版・revision・ページをそのまま渡す（表示言語で選び直さない）', () => {
+      render(
+        <QuizResultScreen
+          result={withSource({
+            material_id: 'mat-1',
+            document_id: 'doc-en',
+            revision_id: 'rev-1',
+            page_number: 3,
+            title: 'Lecture slides',
+            excerpt: '抜粋',
+          })}
+          onRetry={vi.fn()}
+          onBack={vi.fn()}
+        />
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: /Lecture slides/ }))
+
+      expect(screen.getByTestId('citation-preview')).toBeInTheDocument()
+      expect(previewDialog.lastSource).toMatchObject({
+        title: 'Lecture slides',
+        excerpt: '抜粋',
+        materialId: 'mat-1',
+        documentId: 'doc-en',
+        revisionId: 'rev-1',
+        pageNumber: 3,
+      })
+    })
+
+    it('元の言語版が削除された出典は、問題本文を残したまま記録なしと表示する', () => {
+      render(
+        <QuizResultScreen
+          result={withSource({
+            material_id: null,
+            document_id: null,
+            title: 'Lecture slides',
+            excerpt: '抜粋',
+          })}
+          onRetry={vi.fn()}
+          onBack={vi.fn()}
+        />
+      )
+
+      expect(screen.getByText('問題1のテキスト')).toBeInTheDocument()
+      expect(screen.getByText('出典の記録なし')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Lecture slides/ })).not.toBeInTheDocument()
+    })
   })
 })

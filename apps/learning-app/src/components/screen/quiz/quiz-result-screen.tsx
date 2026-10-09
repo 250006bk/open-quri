@@ -1,8 +1,12 @@
+import { useState } from 'react'
 import { Button } from '@quri/ui/button'
+import type { components } from '@quri/contracts/types'
+import type { CitationSourceItem } from '@/components/ui/citation-sources'
 import { ResultSummary, AnswerReviewCard } from '@/features/quiz'
 import { t } from '@/i18n/messages'
 import { resolveTopicName } from '@/lib/i18n'
 import { useLocaleStore } from '@/stores/localeStore'
+import { CitationPreviewDialog } from '../_shared/citation-preview-dialog'
 
 // --- View model types (screen-owned, contract 非依存) ---
 
@@ -13,6 +17,8 @@ export interface QuizResultTopicScore {
   total_count: number
 }
 
+type QuestionSource = components['schemas']['QuestionSource']
+
 export interface QuizResultAnswer {
   question_id: string
   question_text: string
@@ -22,6 +28,8 @@ export interface QuizResultAnswer {
   answer?: string | null
   correct_answer: string
   explanation: string | null
+  /** 問題の出典。省略・null は出典なし、document_id が null は元の言語版が削除された記録なし */
+  source?: QuestionSource | null
   elapsed_ms: number
 }
 
@@ -43,6 +51,7 @@ export default function QuizResultScreen({ result, onRetry, onBack }: QuizResult
   // §事前合意 7 反映: 受験完了後の状態を保持したまま locale 切替で再 render する
   // ため `useLocaleStore` を直接購読。
   const locale = useLocaleStore((s) => s.locale)
+  const [previewSource, setPreviewSource] = useState<CitationSourceItem | null>(null)
   return (
     <div className="h-full overflow-y-auto p-4 pt-10">
       <div className="mx-auto max-w-2xl space-y-10">
@@ -90,6 +99,20 @@ export default function QuizResultScreen({ result, onRetry, onBack }: QuizResult
               userAnswer={answer.answer ?? null}
               correctAnswer={answer.correct_answer}
               explanation={answer.explanation}
+              source={answer.source}
+              onSourceClick={(source) => {
+                // 記録なし（教材・言語版が null）の出典はカードが開く導線を出さないが、型の上でも守る
+                if (source.material_id == null) return
+                // 生成時に固定された教材・言語版・revision・ページを開く。表示言語では選び直さない
+                setPreviewSource({
+                  title: source.title,
+                  excerpt: source.excerpt,
+                  materialId: source.material_id,
+                  documentId: source.document_id,
+                  revisionId: source.revision_id,
+                  pageNumber: source.page_number,
+                })
+              }}
             />
           ))}
         </div>
@@ -103,6 +126,7 @@ export default function QuizResultScreen({ result, onRetry, onBack }: QuizResult
           </Button>
         </div>
       </div>
+      <CitationPreviewDialog source={previewSource} onClose={() => setPreviewSource(null)} />
     </div>
   )
 }

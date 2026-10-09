@@ -7,6 +7,16 @@ import { CHANGELOG_VERSION, useChangelogSeenStore } from '@/features/changelog'
 const mockApiGet = vi.fn()
 const mockApiPut = vi.fn()
 
+// 結果画面が出典プレビュー経由で material-viewer（pdfjs）を読み込むが、jsdom には DOMMatrix がない
+vi.mock('@quri/material-viewer', () => ({
+  PdfViewer: () => null,
+  PdfSkeleton: () => null,
+  NotebookViewer: () => null,
+  NotebookSkeleton: () => null,
+  MaterialPreviewViewer: () => null,
+  MaterialFullViewer: () => null,
+}))
+
 vi.mock('@/lib/api', () => ({
   api: {
     GET: (...args: unknown[]) => mockApiGet(...args),

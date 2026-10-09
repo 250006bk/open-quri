@@ -202,6 +202,33 @@ const topicPool = [
   topics.safety,
 ]
 
+/**
+ * 問題の出典のデモ。生成時に固定された言語版・ページを開く出典（英語版）と、
+ * 元の言語版が削除されて記録なしになった出典を混ぜる。出典のない問題もある。
+ */
+function mockSourceFor(index: number) {
+  if (index % 3 === 1) {
+    return {
+      material_id: 'llm-2026s-lecture-01-mat-1',
+      document_id: 'llm-2026s-lecture-01-mat-1-en',
+      revision_id: '770e8400-e29b-41d4-a716-446655440002',
+      page_number: 3,
+      title: 'Lecture slides',
+      excerpt: 'Neural networks are trained with backpropagation',
+    }
+  }
+  if (index % 3 === 2) {
+    return {
+      material_id: null,
+      document_id: null,
+      revision_id: null,
+      title: '講義スライド（削除された版）',
+      excerpt: '削除済みの言語版からの抜粋',
+    }
+  }
+  return null
+}
+
 export const quizHandlers = [
   http.get('/v1/courses/:courseSlug/lectures/:lectureSlug/quiz/questions', async ({ params }) => {
     const { lectureSlug } = params as { courseSlug: string; lectureSlug: string }
@@ -290,6 +317,7 @@ export const quizHandlers = [
             index % 4 === 0
               ? null
               : `解説サンプル: 第${index + 1}問の正解理由と背景の補足説明です。`,
+          source: mockSourceFor(index),
           elapsed_ms: r.elapsed_ms ?? 3000 + index * 100,
           topics: [topicPool[index % topicPool.length]],
         }
@@ -368,6 +396,7 @@ export const quizHandlers = [
         correct_answer: correctAnswer,
         explanation:
           index % 4 === 0 ? null : `解説サンプル: 第${index + 1}問の正解理由と背景の補足説明です。`,
+        source: mockSourceFor(index),
         elapsed_ms: 3000 + index * 100,
         topics: [topicPool[index % topicPool.length]],
       }

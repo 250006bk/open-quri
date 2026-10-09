@@ -10,6 +10,16 @@ import { useQuizStore } from '@/features/quiz'
 const mockApiGet = vi.fn()
 const mockTrackEvent = vi.fn()
 
+// 結果画面が出典プレビュー経由で material-viewer（pdfjs）を読み込むが、jsdom には DOMMatrix がない
+vi.mock('@quri/material-viewer', () => ({
+  PdfViewer: () => null,
+  PdfSkeleton: () => null,
+  NotebookViewer: () => null,
+  NotebookSkeleton: () => null,
+  MaterialPreviewViewer: () => null,
+  MaterialFullViewer: () => null,
+}))
+
 vi.mock('@/lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api')>()
   return {

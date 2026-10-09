@@ -58,7 +58,9 @@ export function useChatStream(trackingThreadId?: string) {
       return {
         type: ref.type,
         material_id: ref.materialId,
-        ...(ref.documentId != null && { document_id: ref.documentId }),
+        // null（移行で固定先を特定できなかった参照）も省かずに送る。省くと、サーバーが言語設定で
+        // 選び直すか、未指定として拒否してしまう。未指定（旧サーバーの参照）だけを省く
+        ...(ref.documentId !== undefined && { document_id: ref.documentId }),
       }
     }
     return { type: ref.type, probing_result_id: ref.probingResultId }

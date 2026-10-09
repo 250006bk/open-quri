@@ -64,7 +64,7 @@
 - **ストリーミングの引用**（SSE `source-document`）: 保存後の `Citation` と同じ情報を `documentId` / `documentLocale` / `revisionId` で運びます。いずれも任意で、旧サーバーは省略します。`revisionId` を特定できない場合は省略し、現在の revision で補いません。
 - **教材添付参照**（`ContextReference` の `material`）: 閲覧中の `document_id` を送信時に記録します。固定するのは document だけで、revision・箇所は固定しません（同じ document の内容更新には追従します）。
 - **問題生成の入力**: 運営者は `QuestionGenerationInputSelection`（document だけ）を選び、生成開始時に `QuestionGenerationInput`（document と revision）が確定します。
-- **問題出典**（`QuestionSource`）: document・revision・`page_number` と、生成時点の `title`・`excerpt` を区別して持ちます。言語版を削除しても問題とスナップショットは残し、元教材参照（`document_id`）だけが null になります。
+- **問題出典**（`QuestionSource`）: 教材（`material_id`）・document・revision・`page_number` と、生成時点の `title`・`excerpt` を区別して持ちます。言語版を削除しても問題とスナップショットは残し、元教材参照（`material_id` / `document_id`）だけが null になります。回答結果（`QuizAnswerResult`）は任意の `source` で出典を返します。
 
 ## 既存クライアント・保存済み参照の移行
 
@@ -100,7 +100,7 @@
 - **ダウンロード**: 一覧に表示している言語版を `getMaterialDocument` で取得し、その版のタイトルから保存名を作ります。言語版が分からない旧サーバーの一覧は、従来どおり教材詳細から取得します。
 - **引用**: 引用の `document_id`（SSE は `documentId`）で `getMaterialDocument` を呼び、記録された版・ページを開きます。404 `document_not_found` と、固定先を特定できない引用（`document_id: null`）は「この教材（言語版）は利用できません」とだけ案内し、チャット本文と引用の抜粋は残します。`document_id` を持たない旧サーバーの引用だけ通常閲覧で開きます。
 - **教材添付参照**: ContextPicker で選んだ時点の言語版を `document_id` として送ります。送信前に言語設定を変えても付け替えません。
-- **問題の出典**: 現時点の学習画面には出典を開く導線がなく、接続していません。導線を追加する際は、引用と同じく `QuestionSource.document_id` で開き、`null` は記録なしとして扱います。
+- **問題の出典**: 結果画面の回答（`QuizAnswerResult.source`）に出典を表示し、`material_id` / `document_id` / `revision_id` / `page_number` で生成時に固定された版・箇所を開きます（表示言語では選び直しません）。元の言語版が削除されて `material_id` / `document_id` が `null` の出典は「出典の記録なし」と表示し、問題・解説・抜粋は残して、削除済みの教材や別の言語版へ誘導しません。`source` を返さない旧サーバーでは何も表示しません。
 
 SSE の `source-document` に言語版・revision を載せる対応（`documentId` / `documentLocale` / `revisionId`）は、サーバー側の実装が必要です。入れるまでの間、学習画面は旧サーバーの引用と同じ扱い（通常閲覧の解決）になります。
 

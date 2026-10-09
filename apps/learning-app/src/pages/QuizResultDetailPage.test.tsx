@@ -8,6 +8,16 @@ import { TestApiProvider } from '@/test/api-test-utils'
 
 const mockApiGet = vi.fn()
 
+// 結果画面が出典プレビュー経由で material-viewer（pdfjs）を読み込むが、jsdom には DOMMatrix がない
+vi.mock('@quri/material-viewer', () => ({
+  PdfViewer: () => null,
+  PdfSkeleton: () => null,
+  NotebookViewer: () => null,
+  NotebookSkeleton: () => null,
+  MaterialPreviewViewer: () => null,
+  MaterialFullViewer: () => null,
+}))
+
 vi.mock('@/lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api')>()
   return {
@@ -101,6 +111,66 @@ describe('QuizResultDetailPage', () => {
       expect(screen.getByText('70%')).toBeInTheDocument()
     })
     expect(screen.queryByTestId('lecture-page')).not.toBeInTheDocument()
+  })
+
+  it('API が返した問題の出典（固定された言語版・ページ）を結果画面に表示する', async () => {
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
+      if (url === '/v1/quiz/my-sessions/{session_id}')
+        return Promise.resolve(
+          mockResponse({
+            ...mockSessionResult,
+            answers: [
+              {
+                question_id: 'q-1',
+                question_text: '問題1',
+                question_type: 'yes_no',
+                is_skipped: false,
+                is_correct: true,
+                answer: 'yes',
+                correct_answer: 'yes',
+                elapsed_ms: 1000,
+                topics: [],
+                explanation: null,
+                source: {
+                  material_id: 'mat-1',
+                  document_id: 'doc-en',
+                  revision_id: 'rev-1',
+                  page_number: 3,
+                  title: 'Lecture slides',
+                  excerpt: '抜粋',
+                },
+              },
+              {
+                question_id: 'q-2',
+                question_text: '問題2',
+                question_type: 'yes_no',
+                is_skipped: false,
+                is_correct: true,
+                answer: 'yes',
+                correct_answer: 'yes',
+                elapsed_ms: 1000,
+                topics: [],
+                explanation: null,
+                source: {
+                  material_id: null,
+                  document_id: null,
+                  title: '削除済み',
+                  excerpt: '抜粋',
+                },
+              },
+            ],
+          })
+        )
+      return Promise.resolve(mockResponse(null))
+    })
+
+    renderQuizResultDetailPage()
+
+    expect(await screen.findByRole('button', { name: /Lecture slides/ })).toBeInTheDocument()
+    // 元の言語版が削除された出典は、問題を残したまま記録なしになる
+    expect(screen.getByText('問題2')).toBeInTheDocument()
+    expect(screen.getByText('出典の記録なし')).toBeInTheDocument()
   })
 
   it('コースの quiz_disabled が true のとき結果を表示せず講義画面へリダイレクトする', async () => {
