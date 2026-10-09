@@ -21,7 +21,9 @@ import {
   useMessageFeedback,
 } from '@/features/chat'
 import { RecommendedQuestionsCard } from '@/features/recommendations'
-import { toContextItem } from '@/features/context'
+import { toContextItem, toMaterialReference } from '@/features/context'
+import type { PromptInputContextItem } from '@/components/ui/prompt-input'
+import { selectedMaterialDocument } from '@/lib/material-document'
 import type { ScopeRef } from '@/features/context'
 import { useApi, useClient } from '@/lib/api-context'
 import { t } from '@/i18n/messages'
@@ -136,9 +138,12 @@ export default function ChatPage() {
     const rawMaterials = scopeMaterials ?? courseScopeMaterials ?? []
     return rawMaterials.map((m) => {
       const parts = [m.course_title, m.lecture_title].filter(Boolean)
+      const selected = selectedMaterialDocument(m)
       return {
         id: m.id,
-        title: m.title,
+        title: selected.title,
+        // 添付した時点の言語版を参照へ固定するため、候補にも持たせる
+        documentId: selected.id,
         description: parts.length > 0 ? parts.join('/') : undefined,
       }
     })
@@ -212,14 +217,10 @@ export default function ChatPage() {
 
   // --- イベントハンドラ ---
 
-  const handleAttachContext = (item: { id: string; title: string }) => {
+  const handleAttachContext = (item: PromptInputContextItem) => {
     if (threadId) {
       ensureStoreThread()
-      useChatStore.getState().addReference(threadId, {
-        type: 'material',
-        materialId: item.id,
-        label: item.title,
-      })
+      useChatStore.getState().addReference(threadId, toMaterialReference(item))
     }
   }
 

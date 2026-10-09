@@ -3,10 +3,14 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import type { StateStorage } from 'zustand/middleware'
 
 interface MaterialLastPageState {
-  /** materialId → 最後に見ていた 1-based の位置（PDF はページ番号 / notebook はセル番号） */
+  /**
+   * 最後に見ていた 1-based の位置（PDF はページ番号 / notebook はセル番号）。
+   * キーは言語版（document）の ID。言語版を返さない旧サーバーでは教材 ID。
+   * 永続化済みの値との互換のため、フィールド名は教材 ID 時代のまま残している。
+   */
   lastPageByMaterialId: Record<string, number>
   /** 教材の最後に見ていた位置を記録する（同一値の再セットは書き込みごと省略） */
-  setLastPage: (materialId: string, page: number) => void
+  setLastPage: (key: string, page: number) => void
 }
 
 /**
@@ -44,7 +48,7 @@ const safeLocalStorage: StateStorage = {
 }
 
 /**
- * 教材ごとに「最後に見ていた位置」を localStorage に記録するストア。
+ * 教材の言語版ごとに「最後に見ていた位置」を localStorage に記録するストア。
  *
  * 値は 1-based の位置で、その解釈と検証は読み出し先のビューアの公開契約に任せる。
  * エントリは教材を開くたびに増える一方で削除しない（上限・TTL は意図的に持たない）。
@@ -53,13 +57,13 @@ export const useMaterialLastPageStore = create<MaterialLastPageState>()(
   persist(
     (set, get) => ({
       lastPageByMaterialId: {},
-      setLastPage: (materialId, page) => {
+      setLastPage: (key, page) => {
         // IO はスクロール中に同じ位置を繰り返し通知する。persist は set() のたびに
         // localStorage へ同期書き込みするため、同一値はここで止めないと描画を阻害する。
         // reducer 内で同一 state を返しても書き込みは省略されない（zustand v5 実測）。
-        if (get().lastPageByMaterialId[materialId] === page) return
+        if (get().lastPageByMaterialId[key] === page) return
         set((state) => ({
-          lastPageByMaterialId: { ...state.lastPageByMaterialId, [materialId]: page },
+          lastPageByMaterialId: { ...state.lastPageByMaterialId, [key]: page },
         }))
       },
     }),

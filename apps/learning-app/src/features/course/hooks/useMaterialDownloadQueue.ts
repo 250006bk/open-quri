@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useClient } from '@/lib/api-context'
 import { trackEvent, type ScreenName } from '@/lib/analytics'
+import { materialDownloadFileName } from '@/lib/material-document'
 
 /**
  * 教材 1 件のダウンロード進行状態。
@@ -18,7 +19,17 @@ export type MaterialDownloadErrorReason = 'unavailable' | 'network'
 type DownloadTarget = {
   id: string
   title: string
+  /**
+   * 一覧に表示している言語版（document）の ID。指定があればその版を取得し、言語設定の変更で
+   * 通常閲覧の解決先が変わっていても、表示中の版とは別のファイルを保存しない。
+   * 言語版を返さない旧サーバーの一覧では未指定で、従来どおり教材詳細から取得する。
+   */
+  documentId?: string | null
+  fileType?: string | null
 }
+
+/** 保存を起動するために取得した、ダウンロード元と保存名 */
+type DownloadSource = { contentUrl: string; fileName: string }
 
 type DownloadContext = {
   /** 計測用の画面名 */
@@ -73,11 +84,15 @@ export function useMaterialDownloadQueue({
     contextRef.current = { screenName, courseSlug, lectureSlug }
   }, [screenName, courseSlug, lectureSlug])
 
-  const fetchContentUrl = useCallback(
-    async (target: DownloadTarget) => {
-      const { data, error, response } = await client.GET('/v1/materials/{material_id}', {
-        params: { path: { material_id: target.id } },
-      })
+  const fetchSource = useCallback(
+    async (target: DownloadTarget): Promise<DownloadSource> => {
+      const { data, error, response } = target.documentId
+        ? await client.GET('/v1/materials/{material_id}/documents/{document_id}', {
+            params: { path: { material_id: target.id, document_id: target.documentId } },
+          })
+        : await client.GET('/v1/materials/{material_id}', {
+            params: { path: { material_id: target.id } },
+          })
       if (error || !data?.content_url) {
         // openapi-fetch は本文が空の 500 で error に空文字（falsy）を返すため、
         // `if (error)` だけに単純化すると 500 が成功として通ってしまう。
@@ -89,34 +104,38 @@ export function useMaterialDownloadQueue({
           { status: response?.status }
         )
       }
-      return String(data.content_url)
+      // 保存名は取得できた版のタイトル・種別から決める（保存するファイルと名前を一致させる）
+      return {
+        contentUrl: String(data.content_url),
+        fileName: materialDownloadFileName(data.title, data.file_type ?? target.fileType ?? null),
+      }
     },
     [client]
   )
 
   const downloadOne = useCallback(
     async (target: DownloadTarget) => {
-      let contentUrl: string
+      let source: DownloadSource
       try {
-        contentUrl = await fetchContentUrl(target)
+        source = await fetchSource(target)
       } catch (err) {
         // 一時的な失敗（ネットワーク断 = status なし / 5xx）だけ 1 回黙って再試行する。
         // 権限・不存在（4xx）は再試行しても結果が変わらない
         const status = (err as { status?: number }).status
         if (status !== undefined && status < 500) throw err
-        contentUrl = await fetchContentUrl(target)
+        source = await fetchSource(target)
       }
       // dev/モックの同一オリジン URL には Content-Disposition が無く、download 属性だけが
       // 「遷移せず保存」を保証する。外すとクリックがページ遷移になり待ち行列ごと破棄される
       const anchor = document.createElement('a')
-      anchor.href = contentUrl
-      anchor.download = ''
+      anchor.href = source.contentUrl
+      anchor.download = source.fileName
       anchor.rel = 'noopener'
       document.body.appendChild(anchor)
       anchor.click()
       anchor.remove()
     },
-    [fetchContentUrl]
+    [fetchSource]
   )
 
   const drain = useCallback(async () => {

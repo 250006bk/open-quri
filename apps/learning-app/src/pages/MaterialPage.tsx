@@ -39,6 +39,7 @@ import {
 import { t } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
 import { useFireOnce } from '@/lib/useFireOnce'
+import { materialDownloadFileName, selectedMaterialDocument } from '@/lib/material-document'
 
 /** ヘッダーのアイコンリンク（新規タブ、tooltip つき）。導線が複数並ぶときに使う。 */
 function HeaderIconLink({ href, label, icon }: { href: string; label: string; icon: ReactNode }) {
@@ -98,21 +99,11 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
         : activeThread.id
   const confirmedThreadId = activeThread?.kind === 'confirmed' ? activeThread.id : null
   const [previewSource, setPreviewSource] = useState<CitationSourceItem | null>(null)
-  const [viewerMaterialId, setViewerMaterialId] = useState(materialId)
-
-  // 教材ごとの状態。effect でリセットすると前の教材のページ表示・zoom が 1 フレーム残る。
-  if (materialId !== viewerMaterialId) {
-    setViewerMaterialId(materialId)
-    setCurrentPage(1)
-    setTotalPages(null)
-    setZoom(1.0)
-  }
   const { chatOpen, toggleChat } = useLayoutStore()
   const theme = useThemeStore((s) => s.theme)
   const colabOpened = useColabOpenedStore((s) => s.openedMaterialIds[materialId] === true)
   const markColabOpened = useColabOpenedStore((s) => s.markColabOpened)
   const setLastPage = useMaterialLastPageStore((s) => s.setLastPage)
-  const initialPage = useMaterialLastPageStore((s) => s.lastPageByMaterialId[materialId])
   const { sendMessage, isLoading, error } = useChatStream(threadId ?? undefined)
 
   // スレッド一覧（同じ講義スコープでフィルタ）。全件は不要なため、API上限のlimit=50を指定する。
@@ -127,6 +118,22 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
     { staleTime: 3 * 60 * 1000 }
   )
 
+  // 表示中の言語版。言語設定の変更で別の版へ解決され直すことがあるため、ビューアの状態・
+  // 最後に見ていた位置は教材ではなく言語版ごとに持つ（版が違えばページ構成も違う）。
+  // document を返さない旧サーバーでは、従来どおり教材 ID で扱う。
+  const selected = selectedMaterialDocument(material)
+  const viewerKey = selected.id ?? materialId
+  const [viewedKey, setViewedKey] = useState(viewerKey)
+  const initialPage = useMaterialLastPageStore((s) => s.lastPageByMaterialId[viewerKey])
+
+  // 教材・言語版ごとの状態。effect でリセットすると前の版のページ表示・zoom が 1 フレーム残る。
+  if (viewerKey !== viewedKey) {
+    setViewedKey(viewerKey)
+    setCurrentPage(1)
+    setTotalPages(null)
+    setZoom(1.0)
+  }
+
   // material_view イベント: visible かつ content_url かつ course_slug がある場合のみ送信
   // resetKey に material.id を渡すことで、SPA 内で別教材へ遷移して同一
   // MaterialPage instance が再利用されたケースでも各教材ごとに 1 回送信される
@@ -140,7 +147,7 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
       trackEvent('material_view', {
         screen_name: 'material_detail',
         material_id: material.id,
-        material_title: material.title,
+        material_title: selected.title,
         course_slug: resolvedCourseSlug,
         ...(material.lecture_slug ? { lecture_slug: material.lecture_slug } : {}),
         document_type: 'file',
@@ -254,12 +261,12 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
             type: 'lecture',
             courseSlug,
             lectureSlug,
-            label: material?.title ?? '',
+            label: selected.title,
           }
         : {
             type: 'course',
             courseSlug,
-            label: material?.title ?? '',
+            label: selected.title,
           },
       references,
       onThreadConfirmed: (realThreadId) => setActiveThread({ kind: 'confirmed', id: realThreadId }),
@@ -296,7 +303,7 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
 
   const handlePageChange = (page: number) => {
     setCurrentPage(page)
-    setLastPage(materialId, page)
+    setLastPage(viewerKey, page)
   }
 
   // 講義詳細ページのカードからの DL だけを計測すると、ここからの DL がまるごと
@@ -305,7 +312,7 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
     trackEvent('material_download', {
       screen_name: 'material_detail',
       material_id: material.id,
-      material_title: material.title,
+      material_title: selected.title,
       ...(resolvedCourseSlug ? { course_slug: resolvedCourseSlug } : {}),
       ...(material.lecture_slug ? { lecture_slug: material.lecture_slug } : {}),
     })
@@ -315,7 +322,8 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
     material.downloadable && contentUrl ? (
       <a
         href={contentUrl}
-        download
+        // 保存名は表示中の言語版のタイトル由来。content_url は同じ版のファイルを指す
+        download={materialDownloadFileName(selected.title, material.file_type ?? null) || true}
         onClick={handleDownloadClick}
         className="p-2 text-secondary-foreground transition-colors hover:text-foreground tap-target"
         aria-label={t('material_download_aria')}
@@ -443,12 +451,12 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
         }}
       >
         {contentUrl ? (
-          <ErrorBoundary resetKeys={[materialId]} fallback={unavailable}>
+          <ErrorBoundary resetKeys={[viewerKey]} fallback={unavailable}>
             <MaterialFullViewer
-              // key を外すと教材切替時に initialPage が読み直されない。
-              key={materialId}
+              // key を外すと教材・言語版の切替時に initialPage が読み直されない。
+              key={viewerKey}
               url={contentUrl}
-              revisedAt={material.revised_at}
+              revisedAt={selected.revisedAt}
               onPageChange={handlePageChange}
               onLoadSuccess={setTotalPages}
               theme={theme}

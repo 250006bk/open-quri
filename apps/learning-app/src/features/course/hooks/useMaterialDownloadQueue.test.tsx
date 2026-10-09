@@ -16,6 +16,7 @@ type Deferred = { url: string; resolve: (value: Response) => void; reject: (reas
 let deferreds: Deferred[] = []
 let clickedHrefs: string[] = []
 let clickedDownloadFlags: boolean[] = []
+let clickedDownloadNames: string[] = []
 
 function materialDetailResponse(id: string) {
   return new Response(
@@ -55,6 +56,7 @@ beforeEach(() => {
   deferreds = []
   clickedHrefs = []
   clickedDownloadFlags = []
+  clickedDownloadNames = []
   vi.clearAllMocks()
   mockTrackEvent.mockReset()
   vi.spyOn(globalThis, 'fetch').mockImplementation(
@@ -69,6 +71,7 @@ beforeEach(() => {
   ) {
     clickedHrefs.push(this.href)
     clickedDownloadFlags.push(this.hasAttribute('download'))
+    clickedDownloadNames.push(this.download)
   })
 })
 
@@ -111,6 +114,60 @@ describe('useMaterialDownloadQueue', () => {
     expect(clickedHrefs).toHaveLength(2)
     expect(clickedHrefs[0]).toContain('mat-a.pdf')
     expect(clickedHrefs[1]).toContain('mat-b.pdf')
+  })
+
+  it('一覧に表示している言語版を指定して取得し、その版のタイトル由来の名前で保存する', async () => {
+    const { result } = renderHook(
+      () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
+      { wrapper }
+    )
+
+    act(() => {
+      result.current.downloadMaterials([
+        { id: 'mat-a', title: 'Lecture slides', documentId: 'doc-en', fileType: 'pdf' },
+      ])
+    })
+
+    // 設定言語が変わった直後でも、通常閲覧の解決（getMaterial）に任せず表示中の版を取る
+    await waitFor(() => expect(deferreds).toHaveLength(1))
+    expect(deferreds[0]!.url).toContain('/v1/materials/mat-a/documents/doc-en')
+
+    await act(async () => {
+      deferreds[0]!.resolve(
+        new Response(
+          JSON.stringify({
+            id: 'doc-en',
+            material_id: 'mat-a',
+            locale: 'en',
+            title: 'Lecture slides',
+            document_type: 'file',
+            indexing_status: 'indexed',
+            revised_at: '2026-04-01T10:00:00+09:00',
+            downloadable: true,
+            content_url: 'https://example-bucket.s3.amazonaws.com/mat-a-en.pdf?sig=x',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+    })
+    await waitFor(() => expect(result.current.downloadStates['mat-a']).toBe('started'))
+
+    expect(clickedHrefs[0]).toContain('mat-a-en.pdf')
+    expect(clickedDownloadNames).toEqual(['Lecture slides.pdf'])
+  })
+
+  it('言語版が分からない（旧サーバー）ときは従来どおり教材詳細から取得する', async () => {
+    const { result } = renderHook(
+      () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
+      { wrapper }
+    )
+
+    act(() => {
+      result.current.downloadMaterials([target('mat-a')])
+    })
+
+    await waitFor(() => expect(deferreds).toHaveLength(1))
+    expect(deferreds[0]!.url).not.toContain('/documents/')
   })
 
   it('保存を起動するアンカーに download 属性を付ける（同一オリジンの URL で遷移せず保存にするため）', async () => {

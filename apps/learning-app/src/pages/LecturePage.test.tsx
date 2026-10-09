@@ -378,6 +378,71 @@ describe('LecturePage', () => {
     expect(screen.getByRole('img', { name: '外部リンク' })).toBeInTheDocument()
   })
 
+  describe('言語版（document）', () => {
+    const englishSlides = {
+      ...mockMaterials[0],
+      title: 'Lecture slides',
+      revised_at: '2026-04-01T12:00:00Z',
+      downloadable: true,
+      document: {
+        id: 'doc-en',
+        locale: 'en',
+        title: 'Lecture slides',
+        indexing_status: 'indexed',
+        revised_at: '2026-04-01T12:00:00Z',
+      },
+      document_resolution: { display_locale: 'ja', reason: 'english' },
+    }
+
+    beforeEach(() => {
+      mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
+        if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}')
+          return Promise.resolve(mockResponse(mockLecture))
+        if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials')
+          return Promise.resolve(mockResponse([englishSlides]))
+        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        return Promise.resolve(mockResponse(null))
+      })
+    })
+
+    it('教材は言語別に重複せず 1 件で、選択された言語版のタイトルと改訂日を表示する', async () => {
+      renderLecturePage()
+
+      expect(await screen.findAllByText('Lecture slides')).toHaveLength(1)
+      expect(screen.getByText(/2026\/04\/01 改訂/)).toBeInTheDocument()
+    })
+
+    it('ダウンロードは一覧に表示している言語版を指定して取得する', async () => {
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            id: 'doc-en',
+            material_id: 'mat-1',
+            locale: 'en',
+            title: 'Lecture slides',
+            document_type: 'file',
+            indexing_status: 'indexed',
+            revised_at: '2026-04-01T12:00:00Z',
+            downloadable: true,
+            content_url: 'https://example-bucket.s3.amazonaws.com/mat-1-en.pdf?sig=x',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+
+      renderLecturePage()
+      fireEvent.click(await screen.findByRole('button', { name: 'ダウンロード' }))
+
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalled())
+      const fetched = fetchSpy.mock.calls[0]?.[0]
+      expect(fetched instanceof Request ? fetched.url : String(fetched)).toContain(
+        '/v1/materials/mat-1/documents/doc-en'
+      )
+    })
+  })
+
   it('ファイル教材カードをクリックするとプレビューを経由せず教材画面へ遷移する', async () => {
     renderLecturePage()
 

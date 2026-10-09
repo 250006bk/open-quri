@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import MaterialPage from './MaterialPage'
@@ -798,6 +798,132 @@ describe('MaterialPage', () => {
 
       await waitFor(() => {
         expect(screen.getByTestId('pdf-viewer')).toHaveAttribute('data-initial-page', '9')
+      })
+    })
+  })
+
+  describe('言語版（document）', () => {
+    const documentOf = (id: string, locale: string, title: string) => ({
+      id,
+      locale,
+      title,
+      indexing_status: 'indexed',
+      revised_at: '2026-04-01T10:00:00+09:00',
+    })
+    const japanese = {
+      ...mockMaterial,
+      file_type: 'pdf',
+      document: documentOf('doc-ja', 'ja', '講義スライド'),
+      document_resolution: { display_locale: 'ja', reason: 'display_locale' },
+    }
+    const english = {
+      ...mockMaterial,
+      title: 'Lecture slides',
+      file_type: 'pdf',
+      content_url: 'https://example.com/en.pdf',
+      document: documentOf('doc-en', 'en', 'Lecture slides'),
+      document_resolution: { display_locale: 'ja', reason: 'english' },
+    }
+    const respondWith = (material: unknown) =>
+      mockApiGet.mockImplementation((url: string) =>
+        Promise.resolve(mockResponse(url === '/v1/materials/{material_id}' ? material : null))
+      )
+
+    beforeEach(() => {
+      window.localStorage.clear()
+      useMaterialLastPageStore.setState({ lastPageByMaterialId: {} })
+    })
+
+    it('最後に見ていた位置は教材ではなく表示中の言語版ごとに保存・復元する', async () => {
+      // 言語版が違えばページ構成も違うため、別の版の位置を引き継がない
+      useMaterialLastPageStore.setState({
+        lastPageByMaterialId: { [mockMaterial.id]: 4, 'doc-ja': 7 },
+      })
+      respondWith(japanese)
+
+      renderMaterialPage()
+
+      await waitFor(() => {
+        expect(screen.getByTestId('pdf-viewer')).toHaveAttribute('data-initial-page', '7')
+      })
+      fireEvent.click(screen.getByText('observe-page-3'))
+      await waitFor(() => {
+        expect(useMaterialLastPageStore.getState().lastPageByMaterialId['doc-ja']).toBe(3)
+      })
+      expect(useMaterialLastPageStore.getState().lastPageByMaterialId[mockMaterial.id]).toBe(4)
+    })
+
+    it('ダウンロードは表示中の言語版のファイルと、そのタイトル由来の保存名を使う', async () => {
+      respondWith(english)
+
+      renderMaterialPage()
+
+      const link = await screen.findByRole('link', { name: 'ダウンロード' })
+      expect(link).toHaveAttribute('href', 'https://example.com/en.pdf')
+      expect(link).toHaveAttribute('download', 'Lecture slides.pdf')
+    })
+
+    it('教材切替なしに表示中の言語版が変わると viewer を作り直し、新しい版の保存位置から復元する', async () => {
+      useMaterialLastPageStore.setState({
+        lastPageByMaterialId: { 'doc-ja': 5, 'doc-en': 9 },
+      })
+      respondWith(japanese)
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      render(
+        <QueryClientProvider client={queryClient}>
+          <TestApiProvider>
+            <MemoryRouter initialEntries={[`/courses/llm-2026s/materials/${mockMaterial.id}`]}>
+              <Routes>
+                <Route
+                  path="/courses/:courseSlug/materials/:materialId"
+                  element={<MaterialPage />}
+                />
+              </Routes>
+            </MemoryRouter>
+          </TestApiProvider>
+        </QueryClientProvider>
+      )
+      await waitFor(() => {
+        expect(screen.getByTestId('pdf-viewer')).toHaveAttribute('data-initial-page', '5')
+      })
+
+      // 言語設定の変更で再取得された結果（別言語の版）が届いた状況
+      act(() => {
+        queryClient.setQueryData(
+          [
+            'get',
+            '/v1/materials/{material_id}',
+            { params: { path: { material_id: mockMaterial.id } } },
+          ],
+          english
+        )
+      })
+
+      await waitFor(() => {
+        expect(screen.getByTestId('pdf-viewer')).toHaveAttribute('data-initial-page', '9')
+      })
+    })
+
+    it('document を返さない旧サーバーの教材は従来どおり教材ごとの保存位置で表示する', async () => {
+      useMaterialLastPageStore.setState({ lastPageByMaterialId: { [mockMaterial.id]: 6 } })
+
+      renderMaterialPage()
+
+      await waitFor(() => {
+        expect(screen.getByTestId('pdf-viewer')).toHaveAttribute('data-initial-page', '6')
+      })
+    })
+
+    it('閲覧計測には選択された言語版のタイトルを使う', async () => {
+      respondWith(english)
+
+      renderMaterialPage()
+
+      await waitFor(() => {
+        expect(mockTrackEvent).toHaveBeenCalledWith(
+          'material_view',
+          expect.objectContaining({ material_title: 'Lecture slides' })
+        )
       })
     })
   })

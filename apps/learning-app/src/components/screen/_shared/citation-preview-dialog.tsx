@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 import type { CitationSourceItem } from '@/components/ui/citation-sources'
 import { MaterialPreview } from '@/features/course'
+import { isMaterialUnavailableError } from '@/lib/api'
 import { t } from '@/i18n/messages'
 import { ContentPreviewDialog } from './content-preview-dialog'
 
@@ -11,7 +12,12 @@ export type CitationPreviewDialogProps = {
   onClose: () => void
 }
 
-/** 引用元カードのクリックで、その教材を該当ページから開くプレビュー。 */
+const PREVIEW_MESSAGE_CLASS = 'flex h-64 items-center justify-center text-sm text-muted-foreground'
+
+/**
+ * 引用元カードのクリックで、回答が参照した教材の言語版を該当ページから開くプレビュー。
+ * 表示言語を変えた後も引用の言語版・箇所を開き、別の言語版へは置き換えない。
+ */
 export function CitationPreviewDialog({ source, onClose }: CitationPreviewDialogProps) {
   return (
     <ContentPreviewDialog
@@ -23,21 +29,22 @@ export function CitationPreviewDialog({ source, onClose }: CitationPreviewDialog
       preview={
         source && (
           <ErrorBoundary
-            resetKeys={[source.materialId]}
-            fallback={
-              <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
-                {t('material_preview_load_error')}
+            resetKeys={[source.materialId, source.documentId]}
+            // 言語版の削除・アクセス範囲外は再試行しても変わらないので、読み込み失敗とは分けて案内する
+            fallbackRender={({ error }) => (
+              <div className={PREVIEW_MESSAGE_CLASS}>
+                {isMaterialUnavailableError(error)
+                  ? t('material_document_unavailable')
+                  : t('material_preview_load_error')}
               </div>
-            }
+            )}
           >
-            <Suspense
-              fallback={
-                <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
-                  {t('common_loading')}
-                </div>
-              }
-            >
-              <MaterialPreview materialId={source.materialId} initialPage={source.pageNumber} />
+            <Suspense fallback={<div className={PREVIEW_MESSAGE_CLASS}>{t('common_loading')}</div>}>
+              <MaterialPreview
+                materialId={source.materialId}
+                documentId={source.documentId}
+                initialPage={source.pageNumber}
+              />
             </Suspense>
           </ErrorBoundary>
         )

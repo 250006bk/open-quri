@@ -8,6 +8,7 @@ import { TestApiProvider } from '@/test/api-test-utils'
 import { stubMatchMedia } from '@/test/matchMedia'
 
 type MaterialDetail = components['schemas']['MaterialDetail']
+type MaterialDocumentDetail = components['schemas']['MaterialDocumentDetail']
 
 const mockApiGet = vi.fn()
 
@@ -52,7 +53,7 @@ const FILE_MATERIAL_FIXTURE: MaterialDetail = {
   content_url_expires_in: 3600,
 }
 
-function renderPreview() {
+function renderPreview(props: { documentId?: string | null } = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -60,7 +61,7 @@ function renderPreview() {
     <QueryClientProvider client={queryClient}>
       <TestApiProvider>
         <Suspense fallback={null}>
-          <MaterialPreview materialId={FILE_MATERIAL_FIXTURE.id} />
+          <MaterialPreview materialId={FILE_MATERIAL_FIXTURE.id} {...props} />
         </Suspense>
       </TestApiProvider>
     </QueryClientProvider>
@@ -100,6 +101,53 @@ describe('MaterialPreview', () => {
 
     expect(await screen.findByText('利用できないコンテンツです')).toBeInTheDocument()
     expect(screen.queryByTestId('material-viewer')).not.toBeInTheDocument()
+  })
+
+  describe('引用が固定した言語版（documentId）', () => {
+    const DOCUMENT_FIXTURE: MaterialDocumentDetail = {
+      id: 'doc-en',
+      material_id: FILE_MATERIAL_FIXTURE.id,
+      locale: 'en',
+      title: 'Test material',
+      document_type: 'file',
+      indexing_status: 'indexed',
+      revised_at: '2026-04-01T00:00:00Z',
+      downloadable: false,
+      content_url: 'https://example.com/en.pdf',
+      content_url_expires_in: 3600,
+    }
+
+    it('言語版を指定すると言語を解決せず、その版の content_url を表示する', async () => {
+      mockApiGet.mockResolvedValue(mockResponse(DOCUMENT_FIXTURE))
+
+      renderPreview({ documentId: 'doc-en' })
+
+      const viewer = await screen.findByTestId('material-viewer')
+      expect(viewer).toHaveAttribute('data-url', 'https://example.com/en.pdf')
+      expect(mockApiGet).toHaveBeenCalledTimes(1)
+      expect(mockApiGet).toHaveBeenCalledWith(
+        '/v1/materials/{material_id}/documents/{document_id}',
+        expect.objectContaining({
+          params: { path: { material_id: FILE_MATERIAL_FIXTURE.id, document_id: 'doc-en' } },
+        })
+      )
+    })
+
+    it('固定先を特定できない引用（null）は問い合わせずに利用不可を表示する', () => {
+      renderPreview({ documentId: null })
+
+      expect(screen.getByText('この教材（言語版）は利用できません')).toBeInTheDocument()
+      expect(mockApiGet).not.toHaveBeenCalled()
+    })
+
+    it('言語版を返さない旧サーバーの引用（未指定）は従来どおり教材詳細を開く', async () => {
+      mockApiGet.mockResolvedValue(mockResponse(FILE_MATERIAL_FIXTURE))
+
+      renderPreview()
+
+      expect(await screen.findByTestId('material-viewer')).toBeInTheDocument()
+      expect(mockApiGet).toHaveBeenCalledWith('/v1/materials/{material_id}', expect.anything())
+    })
   })
 
   describe('タップページ送りの有効化（tapNavigation）', () => {
