@@ -9,6 +9,8 @@ import json
 from collections.abc import AsyncIterator
 from uuid import uuid4
 
+import pytest
+from pydantic import ValidationError
 from pydantic_ai.exceptions import UsageLimitExceeded
 from quri_chat_core.application.chat_stream_event import (
     ChatEvent,
@@ -27,6 +29,7 @@ from quri_chat_core.domain.value_objects.source_document import SourceDocument
 from quri_chat_core.domain.value_objects.thread_id import ThreadId
 
 from quri_chat_presentation_adapters.sse_chat_serializer import serialize_chat_stream
+from quri_chat_presentation_adapters.sse_models import ChatStreamSourceDocument
 
 _MESSAGE_ID = "11111111-1111-1111-1111-111111111111"
 _TEXT_PART_ID = "22222222-2222-2222-2222-222222222222"
@@ -532,3 +535,41 @@ class TestWeeklyUsageLimitStop:
         types = [e["type"] for e in events]
         assert types.index("data-sequence") < types.index("finish-step")
         assert types.index("finish-step") < types.index("error")
+
+
+class TestSourceDocumentDocumentIdentity:
+    """source-document が引用元の言語版・revision を表現できることを検証する。"""
+
+    _BASE = {
+        "type": "source-document",
+        "sourceType": "material",
+        "mediaType": "application/pdf",
+        "title": "Lecture 1",
+        "excerpt": "excerpt",
+        "materialId": "44444444-4444-4444-4444-444444444444",
+        "documentType": "file",
+    }
+
+    def test_言語版とrevisionを持つ引用を受け付ける(self) -> None:
+        event = ChatStreamSourceDocument.model_validate(
+            {
+                **self._BASE,
+                "documentId": "55555555-5555-5555-5555-555555555555",
+                "documentLocale": "en",
+                "revisionId": "66666666-6666-6666-6666-666666666666",
+            }
+        )
+
+        assert event.documentLocale == "en"
+        assert str(event.revisionId) == "66666666-6666-6666-6666-666666666666"
+
+    def test_旧サーバーの引用は言語版を持たなくても受け付ける(self) -> None:
+        event = ChatStreamSourceDocument.model_validate(self._BASE)
+
+        assert event.documentId is None
+        assert event.documentLocale is None
+        assert event.revisionId is None
+
+    def test_言語コードが2文字でなければ拒否する(self) -> None:
+        with pytest.raises(ValidationError):
+            ChatStreamSourceDocument.model_validate({**self._BASE, "documentLocale": "eng"})

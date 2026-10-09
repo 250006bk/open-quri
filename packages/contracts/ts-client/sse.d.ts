@@ -226,7 +226,19 @@ export interface ChatStreamSourceDocument {
    */
   externalUrl?: string;
   /**
-   * 引用元のページ番号
+   * 引用元の言語版（document）のID。実際に参照した言語版を指し、閲覧時の言語設定では選び直さない。旧サーバーでは省略される。
+   */
+  documentId?: string;
+  /**
+   * 引用元の言語版の言語コード（ISO 639-1 の 2 文字）。documentId と同時に付与される。
+   */
+  documentLocale?: string;
+  /**
+   * 引用元の revision のID。特定できない場合は省略し、現在の revision で補わない。
+   */
+  revisionId?: string;
+  /**
+   * 引用元のページ番号。revision 内の位置であり、別の言語版の同じ番号へは対応づけない
    */
   pageNumber?: number;
 }
