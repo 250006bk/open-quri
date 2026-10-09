@@ -229,6 +229,13 @@ class QuestionGenerationInput(BaseModel):
 
 
 class QuestionSource(BaseModel):
+    material_id: Annotated[
+        UUID | None,
+        Field(
+            description="出典の教材ID。言語版を開くパス（`getMaterialDocument`）に必要な教材を指す。\n`document_id` と同じく、言語版の削除や特定不能の場合は null（記録なし）。\n",
+            examples=["550e8400-e29b-41d4-a716-446655440000"],
+        ),
+    ] = None
     document_id: Annotated[
         UUID | None,
         Field(
@@ -303,6 +310,12 @@ class QuizAnswerResult(BaseModel):
         str | None,
         Field(description="講師が設定した解説文（任意項目。未設定の場合は null）"),
     ]
+    source: Annotated[
+        QuestionSource | None,
+        Field(
+            description="問題の出典（根拠）。生成に使った言語版・revision・箇所を固定して開くための情報で、\n表示言語によるフォールバックを適用しない。出典の記録がない問題・旧サーバーでは省略または null。\n出典の言語版が削除された場合は `material_id` / `document_id` が null になり（記録なし）、\n問題と抜粋・タイトルのスナップショットは残る。\n"
+        ),
+    ] = None
 
 
 class TopicScore(BaseModel):

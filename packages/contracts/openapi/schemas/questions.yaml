@@ -80,6 +80,14 @@ QuestionSource:
     表示言語によるフォールバックを出典リンクへ適用しない。
     言語版が削除された場合も問題と抜粋・タイトルのスナップショットは残し、元教材への参照だけを null にする。
   properties:
+    material_id:
+      type: string
+      format: uuid
+      nullable: true
+      description: |
+        出典の教材ID。言語版を開くパス（`getMaterialDocument`）に必要な教材を指す。
+        `document_id` と同じく、言語版の削除や特定不能の場合は null（記録なし）。
+      example: 550e8400-e29b-41d4-a716-446655440000
     document_id:
       type: string
       format: uuid

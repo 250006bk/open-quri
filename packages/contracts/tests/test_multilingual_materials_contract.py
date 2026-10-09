@@ -15,6 +15,7 @@ from py_models import (
     QuestionGenerationInput,
     QuestionGenerationInputSelection,
     QuestionSource,
+    QuizAnswerResult,
 )
 
 MATERIAL_ID = "550e8400-e29b-41d4-a716-446655440000"
@@ -283,3 +284,60 @@ class TestQuestionGeneration:
 
         assert source.document_id is None
         assert source.title == "Lecture 1 slides"
+
+
+class TestQuizAnswerSource:
+    _ANSWER = {
+        "question_id": MATERIAL_ID,
+        "question_text": "Q?",
+        "question_type": "yes_no",
+        "is_skipped": False,
+        "is_correct": True,
+        "answer": "yes",
+        "correct_answer": "yes",
+        "elapsed_ms": 1000,
+        "topics": [],
+        "explanation": None,
+    }
+
+    def test_旧サーバーの回答結果は出典を持たなくても解釈できる(self):
+        answer = QuizAnswerResult.model_validate(self._ANSWER)
+
+        assert answer.source is None
+
+    def test_回答結果の出典は教材と言語版とrevisionと箇所を固定して開ける(self):
+        answer = QuizAnswerResult.model_validate(
+            {
+                **self._ANSWER,
+                "source": {
+                    "material_id": MATERIAL_ID,
+                    "document_id": DOCUMENT_ID,
+                    "revision_id": REVISION_ID,
+                    "page_number": 3,
+                    "title": "Lecture 1 slides",
+                    "excerpt": "A neural network is …",
+                },
+            }
+        )
+
+        assert answer.source is not None
+        assert str(answer.source.material_id) == MATERIAL_ID
+        assert str(answer.source.document_id) == DOCUMENT_ID
+
+    def test_言語版を削除した出典は教材も言語版も記録なしでスナップショットだけ残す(self):
+        answer = QuizAnswerResult.model_validate(
+            {
+                **self._ANSWER,
+                "source": {
+                    "material_id": None,
+                    "document_id": None,
+                    "title": "Lecture 1 slides",
+                    "excerpt": "A neural network is …",
+                },
+            }
+        )
+
+        assert answer.source is not None
+        assert answer.source.material_id is None
+        assert answer.source.document_id is None
+        assert answer.source.title == "Lecture 1 slides"

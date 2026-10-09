@@ -956,6 +956,13 @@ export interface components {
         QuestionSource: {
             /**
              * Format: uuid
+             * @description 出典の教材ID。言語版を開くパス（`getMaterialDocument`）に必要な教材を指す。
+             *     `document_id` と同じく、言語版の削除や特定不能の場合は null（記録なし）。
+             * @example 550e8400-e29b-41d4-a716-446655440000
+             */
+            material_id?: string | null;
+            /**
+             * Format: uuid
              * @description 出典の言語版（document）のID。移行前の出典は移行時点の document に固定される。
              *     言語版の削除や特定不能の場合は null（元教材参照は記録なし。別の言語版へ結び直さない）。
              * @example 660e8400-e29b-41d4-a716-446655440001
@@ -1775,6 +1782,13 @@ export interface components {
             topics: components["schemas"]["QuestionTopicRef"][];
             /** @description 講師が設定した解説文（任意項目。未設定の場合は null） */
             explanation: string | null;
+            /**
+             * @description 問題の出典（根拠）。生成に使った言語版・revision・箇所を固定して開くための情報で、
+             *     表示言語によるフォールバックを適用しない。出典の記録がない問題・旧サーバーでは省略または null。
+             *     出典の言語版が削除された場合は `material_id` / `document_id` が null になり（記録なし）、
+             *     問題と抜粋・タイトルのスナップショットは残る。
+             */
+            source?: components["schemas"]["QuestionSource"];
         };
         TopicScore: {
             /** @description トピックのslug */
