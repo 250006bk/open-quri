@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import userEvent from '@testing-library/user-event'
 import { MaterialCard } from './material-card'
 import { useLocaleStore } from '@/stores/localeStore'
 
@@ -155,5 +156,239 @@ describe('MaterialCard', () => {
 
     expect(onAction).toHaveBeenCalledTimes(1)
     expect(onClick).not.toHaveBeenCalled()
+  })
+})
+
+describe('MaterialCard の題名ツールチップ', () => {
+  let availableWidth: number
+  let textWidth: number
+  let resize: () => void
+  const observers = new Set<ResizeObserver>()
+
+  beforeEach(() => {
+    availableWidth = 200
+    textWidth = 400
+    observers.clear()
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        private callback: ResizeObserverCallback
+        constructor(callback: ResizeObserverCallback) {
+          this.callback = callback
+          observers.add(this as unknown as ResizeObserver)
+        }
+        observe(element: HTMLElement) {
+          if (!element.closest('[data-card-body]')) return
+          resize = () => {
+            for (const observer of observers) {
+              ;(observer as unknown as { callback: ResizeObserverCallback }).callback([], observer)
+            }
+          }
+          Object.defineProperties(element, {
+            clientWidth: { configurable: true, get: () => availableWidth },
+            scrollWidth: { configurable: true, get: () => textWidth },
+          })
+          resize()
+        }
+        unobserve() {}
+        disconnect() {
+          observers.delete(this as unknown as ResizeObserver)
+        }
+      }
+    )
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('省略された題名のホバーで全文をカードの外に表示し、離れると閉じる', async () => {
+    const user = userEvent.setup()
+    const title = '第1回 機械学習の基礎から応用までの講義スライド'
+    render(<MaterialCard title={title} documentType="file" fileType="pdf" thumbnailUrl={null} />)
+
+    const trigger = screen.getByText(title)
+    await user.hover(trigger)
+
+    const tooltip = await screen.findByRole('tooltip')
+    expect(tooltip).toHaveTextContent(title)
+    expect(trigger.closest('[data-card-body]')).not.toContainElement(tooltip)
+
+    await user.unhover(trigger)
+    await user.pointer({ target: document.body, coords: { clientX: 500, clientY: 500 } })
+    await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument())
+  })
+
+  it.each([100, 200])(
+    '表示幅に収まる題名はツールチップや追加のフォーカス先を持たない（幅 %s）',
+    async (width) => {
+      textWidth = width
+      const user = userEvent.setup()
+      render(
+        <MaterialCard title="短い教材名" documentType="file" fileType="pdf" thumbnailUrl={null} />
+      )
+
+      const title = screen.getByText('短い教材名')
+      await user.hover(title)
+      expect(title).not.toHaveAttribute('tabindex', '0')
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    }
+  )
+
+  it('カードのキーボードフォーカスで全文を表示し、Escape・教材閲覧・ダウンロードを維持する', async () => {
+    const user = userEvent.setup()
+    const onClick = vi.fn()
+    const onDownload = vi.fn()
+    const title = 'Introduction to Machine Learning and Its Applications'
+    const { container } = render(
+      <MaterialCard
+        title={title}
+        documentType="file"
+        fileType="pdf"
+        thumbnailUrl={null}
+        onClick={onClick}
+        actions={
+          <button type="button" onClick={onDownload}>
+            ダウンロード
+          </button>
+        }
+      />
+    )
+
+    await user.tab()
+    expect(screen.getByRole('button', { name: `${title} PDF` })).toHaveFocus()
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(title)
+    expect(container.querySelector('button button')).toBeNull()
+    expect(
+      within(screen.getByRole('button', { name: `${title} PDF` })).getByText(title)
+    ).not.toHaveAttribute('tabindex', '0')
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    await user.keyboard('{Enter}')
+    expect(onClick).toHaveBeenCalledTimes(1)
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'ダウンロード' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(onDownload).toHaveBeenCalledTimes(1)
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('外部リンク自身のフォーカスで全文を表示し、新規タブの遷移先を保つ', async () => {
+    const user = userEvent.setup()
+    const onClick = vi.fn()
+    const title = 'Attention Is All You Need and Supplementary References'
+    const { container } = render(
+      <MaterialCard
+        title={title}
+        documentType="link"
+        fileType={null}
+        thumbnailUrl={null}
+        href="https://example.com/material"
+        onClick={onClick}
+      />
+    )
+
+    const link = screen.getByRole('link', { name: title })
+    expect(link).toHaveAttribute('href', 'https://example.com/material')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(container.querySelector('a [tabindex="0"]')).toBeNull()
+    await user.tab()
+    expect(link).toHaveFocus()
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(title)
+    await user.keyboard('{Escape}')
+    fireEvent.click(link)
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('タッチでは全文表示を起こさず、カードを通常どおり開く', async () => {
+    const user = userEvent.setup()
+    const onClick = vi.fn()
+    render(
+      <MaterialCard
+        title="長い教材名のタッチ操作"
+        documentType="file"
+        fileType="pdf"
+        thumbnailUrl={null}
+        onClick={onClick}
+      />
+    )
+
+    await user.pointer({ keys: '[TouchA>]', target: screen.getByText('長い教材名のタッチ操作') })
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    await user.pointer({ keys: '[/TouchA]' })
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('クリック操作がないカードも省略題名へキーボードでフォーカスできる', async () => {
+    const user = userEvent.setup()
+    render(
+      <MaterialCard
+        title="LongMaterialTitleWithoutSpaces"
+        documentType="file"
+        fileType="pdf"
+        thumbnailUrl={null}
+      />
+    )
+
+    const title = screen.getByText('LongMaterialTitleWithoutSpaces')
+    await user.tab()
+    expect(title).toHaveFocus()
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('LongMaterialTitleWithoutSpaces')
+    await user.tab()
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('幅が収まる間にホバーを終えた題名は、再び省略されても勝手に開かない', () => {
+    vi.useFakeTimers()
+    textWidth = 100
+    render(
+      <MaterialCard
+        title="幅で省略が変わる教材名"
+        documentType="file"
+        fileType="pdf"
+        thumbnailUrl={null}
+      />
+    )
+    const title = screen.getByText('幅で省略が変わる教材名')
+
+    fireEvent.pointerMove(title, { pointerType: 'mouse' })
+    act(() => vi.advanceTimersByTime(250))
+    fireEvent.pointerOut(title)
+    textWidth = 400
+    act(() => resize())
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+
+    fireEvent.pointerMove(title, { pointerType: 'mouse' })
+    act(() => vi.advanceTimersByTime(250))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('幅で省略が変わる教材名')
+    availableWidth = 500
+    act(() => resize())
+    fireEvent.pointerOut(title)
+    availableWidth = 200
+    act(() => resize())
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('幅と題名の変更で省略を再判定し、監視を解除する', async () => {
+    const user = userEvent.setup()
+    const props = { documentType: 'file' as const, fileType: 'pdf' as const, thumbnailUrl: null }
+    const { rerender, unmount } = render(<MaterialCard {...props} title="長い題名" />)
+    await user.hover(screen.getByText('長い題名'))
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('長い題名')
+
+    availableWidth = 500
+    act(() => resize())
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+
+    textWidth = 600
+    rerender(<MaterialCard {...props} title="変更後のさらに長い題名" />)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('変更後のさらに長い題名')
+
+    unmount()
+    expect(observers.size).toBe(0)
   })
 })
