@@ -181,13 +181,6 @@ IndexingStatus:
     - failed: インデックス化失敗
     - skipped: チャット参照対象外のためインデックス化しない
   example: pending
-DocumentLocale:
-  type: string
-  pattern: ^[a-z]{2}$
-  description: |
-    教材の言語版の言語コード。ISO 639-1 の 2 文字（例: `ja` / `en` / `fr`）。
-    登録できるのは教材が属するコースの対応言語のみ。
-  example: ja
 MaterialDocumentSummary:
   type: object
   required:
@@ -206,7 +199,7 @@ MaterialDocumentSummary:
       description: 言語版（document）のID。教材IDとは別の識別子
       example: 660e8400-e29b-41d4-a716-446655440001
     locale:
-      $ref: '#/DocumentLocale'
+      $ref: users.yaml#/DisplayLocale
     title:
       type: string
       description: この言語版のタイトル。翻訳が未準備なら原題が登録される
@@ -244,7 +237,7 @@ MaterialDocumentDetail:
       description: 教材ID
       example: 550e8400-e29b-41d4-a716-446655440000
     locale:
-      $ref: '#/DocumentLocale'
+      $ref: users.yaml#/DisplayLocale
     title:
       type: string
       description: この言語版のタイトル
@@ -292,23 +285,13 @@ MaterialDocumentDetail:
 DocumentErrorCode:
   type: string
   enum:
-    - document_locale_duplicated
-    - document_locale_not_supported_by_course
-    - last_document_cannot_be_deleted
-    - material_not_found
     - document_not_found
     - reference_document_required
   description: |
-    教材の言語版に関する機械可読のエラー識別子。語彙を共有するための定義で、
-    言語版の追加・更新・削除（運営者向け）は本契約に含めず、非公開側の契約が同じ識別子で返す。
-    本契約の操作が返すのは `document_not_found` と、添付参照の `reference_document_required`。
-    - document_locale_duplicated: 同じ教材に同じ言語の言語版が既にある（409）
-    - document_locale_not_supported_by_course: 言語がコースの対応言語に含まれない（422）
-    - last_document_cannot_be_deleted: 教材に残る最後の言語版は削除できない。教材全体の削除で扱う（409）
-    - material_not_found: 教材が存在しない、または削除済み・アクセス範囲外（404）
-    - document_not_found: 指定した言語版が存在しない、削除済み、またはアクセス範囲外（404）。別の言語版へは置き換えず、代替の言語版IDも返さない
-    - reference_document_required: 多言語登録の有効化後に、言語版を指定しない教材の添付参照を送った（422）
-  example: document_locale_duplicated
+    教材の言語版に関する機械可読のエラー識別子:
+    - document_not_found: 指定した言語版が存在しない、削除済み、アクセス範囲外、または教材ごと削除済み（404）。別の言語版へは置き換えず、代替の言語版IDも返さない
+    - reference_document_required: 言語版（`document_id`）を指定しない教材の添付参照を送った（422）
+  example: document_not_found
 MaterialDocumentErrorResponse:
   type: object
   required:

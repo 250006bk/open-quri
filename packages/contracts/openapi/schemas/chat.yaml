@@ -63,22 +63,13 @@ Citation:
       nullable: true
       description: |
         引用元の言語版（document）のID。実際に参照した言語版を指し、閲覧時の言語設定では選び直さない。
-        移行前の引用は 1 対 1 だった移行時点の document に固定される。
         固定先を特定できない場合は null（利用不可として扱い、他の言語版へ結び直さない）。
         言語版が削除された引用は応答から除外される。旧サーバーでは省略される。
       example: 660e8400-e29b-41d4-a716-446655440001
     document_locale:
-      $ref: materials.yaml#/DocumentLocale
+      $ref: users.yaml#/DisplayLocale
       nullable: true
       description: 引用元の言語版の言語コード。document_id が null の場合は null。
-    revision_id:
-      type: string
-      format: uuid
-      nullable: true
-      description: |
-        引用元の revision のID。当時のrevisionを特定できない旧引用では null（未特定）。
-        null を現在の revision で補わない。
-      example: 770e8400-e29b-41d4-a716-446655440002
     page_number:
       type: integer
       minimum: 1

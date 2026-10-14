@@ -855,7 +855,7 @@ export interface components {
              * @example 550e8400-e29b-41d4-a716-446655440000
              */
             material_id: string;
-            locale: components["schemas"]["DocumentLocale"];
+            locale: components["schemas"]["DisplayLocale"];
             /**
              * @description この言語版のタイトル
              * @example 第1回講義スライド
@@ -1176,12 +1176,6 @@ export interface components {
          */
         IndexingStatus: "pending" | "processing" | "indexed" | "failed" | "skipped";
         /**
-         * @description 教材の言語版の言語コード。ISO 639-1 の 2 文字（例: `ja` / `en` / `fr`）。
-         *     登録できるのは教材が属するコースの対応言語のみ。
-         * @example ja
-         */
-        DocumentLocale: string;
-        /**
          * @description 教材の言語版（document）の識別と状態。教材（material）の共通情報とは別に、言語版ごとに持つ値だけを含む。
          *     1 つの教材につき 1 言語に 1 つだけ存在する。
          */
@@ -1192,7 +1186,7 @@ export interface components {
              * @example 660e8400-e29b-41d4-a716-446655440001
              */
             id: string;
-            locale: components["schemas"]["DocumentLocale"];
+            locale: components["schemas"]["DisplayLocale"];
             /**
              * @description この言語版のタイトル。翻訳が未準備なら原題が登録される
              * @example 第1回講義スライド
@@ -1263,19 +1257,13 @@ export interface components {
          */
         FileType: "pdf" | "ipynb" | "txt" | null;
         /**
-         * @description 教材の言語版に関する機械可読のエラー識別子。語彙を共有するための定義で、
-         *     言語版の追加・更新・削除（運営者向け）は本契約に含めず、非公開側の契約が同じ識別子で返す。
-         *     本契約の操作が返すのは `document_not_found` と、添付参照の `reference_document_required`。
-         *     - document_locale_duplicated: 同じ教材に同じ言語の言語版が既にある（409）
-         *     - document_locale_not_supported_by_course: 言語がコースの対応言語に含まれない（422）
-         *     - last_document_cannot_be_deleted: 教材に残る最後の言語版は削除できない。教材全体の削除で扱う（409）
-         *     - material_not_found: 教材が存在しない、または削除済み・アクセス範囲外（404）
-         *     - document_not_found: 指定した言語版が存在しない、削除済み、またはアクセス範囲外（404）。別の言語版へは置き換えず、代替の言語版IDも返さない
-         *     - reference_document_required: 多言語登録の有効化後に、言語版を指定しない教材の添付参照を送った（422）
-         * @example document_locale_duplicated
+         * @description 教材の言語版に関する機械可読のエラー識別子:
+         *     - document_not_found: 指定した言語版が存在しない、削除済み、アクセス範囲外、または教材ごと削除済み（404）。別の言語版へは置き換えず、代替の言語版IDも返さない
+         *     - reference_document_required: 言語版（`document_id`）を指定しない教材の添付参照を送った（422）
+         * @example document_not_found
          * @enum {string}
          */
-        DocumentErrorCode: "document_locale_duplicated" | "document_locale_not_supported_by_course" | "last_document_cannot_be_deleted" | "material_not_found" | "document_not_found" | "reference_document_required";
+        DocumentErrorCode: "document_not_found" | "reference_document_required";
         RootParent: {
             /**
              * @description 第一階層に新しい sequence を作成する（最初のやりとりの編集）。
@@ -1313,7 +1301,7 @@ export interface components {
              * @description 添付した言語版（document）のID。閲覧していた言語版を記録し、受信時・再表示時の言語設定では選び直さない。
              *     教材全体への添付は言語版だけを固定し、revision・箇所は固定しない（同じ document の内容更新には追従する）。
              *     クライアントは閲覧中の言語版のIDを必ず指定する。
-             *     移行で言語版を特定できなかった既存の添付参照は null（利用不可として扱い、他の言語版へ結び直さない）。
+             *     言語版を特定できない既存の添付参照は null（利用不可として扱い、他の言語版へ結び直さない）。
              *     多言語登録の有効化後に省略した送信は `reference_document_required`（422）で拒否される。
              * @example 660e8400-e29b-41d4-a716-446655440001
              */
@@ -1434,21 +1422,13 @@ export interface components {
             /**
              * Format: uuid
              * @description 引用元の言語版（document）のID。実際に参照した言語版を指し、閲覧時の言語設定では選び直さない。
-             *     移行前の引用は 1 対 1 だった移行時点の document に固定される。
              *     固定先を特定できない場合は null（利用不可として扱い、他の言語版へ結び直さない）。
              *     言語版が削除された引用は応答から除外される。旧サーバーでは省略される。
              * @example 660e8400-e29b-41d4-a716-446655440001
              */
             document_id?: string | null;
             /** @description 引用元の言語版の言語コード。document_id が null の場合は null。 */
-            document_locale?: components["schemas"]["DocumentLocale"];
-            /**
-             * Format: uuid
-             * @description 引用元の revision のID。当時のrevisionを特定できない旧引用では null（未特定）。
-             *     null を現在の revision で補わない。
-             * @example 770e8400-e29b-41d4-a716-446655440002
-             */
-            revision_id?: string | null;
+            document_locale?: components["schemas"]["DisplayLocale"];
             /**
              * @description 引用元のページ番号
              * @example 5
