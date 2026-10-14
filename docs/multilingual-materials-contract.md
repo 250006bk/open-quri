@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | material（教材） | `MaterialDetail` / `MaterialListItem` | `id`、公開・ダウンロード可否、表示順、コース・講義への所属 |
 | document（言語版） | `MaterialDocumentSummary` / `MaterialDocumentDetail` | `id`、`locale`、`title`、`indexing_status`、`revised_at`、形式固有の値 |
-| revision | `revision_id`（引用・出典・問題生成入力） | document の取り込み履歴。言語は親 document から決まる |
+| revision | `revision_id`（引用） | document の取り込み履歴。言語は親 document から決まる |
 
 1 つの教材につき 1 言語に 1 つだけ document が存在し、教材には常に 1 件以上の document が残ります。
 
@@ -25,14 +25,14 @@
 
 ## 特定の言語版を開く（引用・添付参照・ダウンロード）
 
-`GET /v1/materials/{material_id}/documents/{document_id}` は言語を解決せず、指定された document だけを返します。チャット引用・教材添付参照・問題出典の遷移先と、特定言語版のダウンロード（`content_url`、可否は `downloadable`）に使います。
+`GET /v1/documents/{document_id}` は言語を解決せず、指定された document だけを返します。チャット引用・教材添付参照の遷移先と、特定言語版のダウンロード（`content_url`、可否は `downloadable`）に使います。document の ID は単独で一意で、親の教材は応答の `material_id` から辿ります。言語コードはパスの入力にしません（削除・再登録で同じ言語の別 document に置き換わり、参照の固定が破れるため）。
 
 | 操作 | 言語の解決 | 対象がないとき |
 | --- | --- | --- |
 | 通常閲覧（`getMaterial`・一覧） | する | 閲覧可能な版がなければ `content_url: null` |
 | 特定の言語版（`getMaterialDocument`） | しない | 404 `document_not_found`。別の言語版・同じ言語の再登録先へ置き換えない |
 
-削除済みとアクセス範囲外は区別せず、どちらも `document_not_found` です。クライアントは「この教材（言語版）は利用できません」と案内し、他の言語版へ誘導しません。
+削除済み・アクセス範囲外・教材ごと削除済みは区別せず、すべて `document_not_found` です。クライアントは「この教材（言語版）は利用できません」と案内し、他の言語版へ誘導しません。
 
 ## 言語版の管理（運営者向け）は本契約に含めない
 
@@ -43,7 +43,7 @@
 
 ## エラー
 
-教材の言語版に関するエラーは `MaterialDocumentErrorResponse`（`detail` と `DocumentErrorCode`）で返します。`detail` は利用者へそのまま伝えられる文言です。本契約の操作が返すのは `material_not_found` / `document_not_found` / `reference_document_required` で、言語版の追加・削除に関する 3 つの識別子は運営者向けの非公開契約が同じ語彙で返します。
+教材の言語版に関するエラーは `MaterialDocumentErrorResponse`（`detail` と `DocumentErrorCode`）で返します。`detail` は利用者へそのまま伝えられる文言です。本契約の操作が返すのは `document_not_found` / `reference_document_required` で、言語版の追加・削除に関する識別子（`document_locale_duplicated` など）は運営者向けの非公開契約が同じ語彙で返します。
 
 | `error_code` | HTTP | 拒否理由・利用者へ伝える内容 |
 | --- | --- | --- |
@@ -53,17 +53,13 @@
 | `material_not_found` | 404 | 教材が存在しない・削除済み・アクセス範囲外 |
 | `document_not_found` | 404 | 言語版が存在しない・削除済み・アクセス範囲外。別の版へ置き換えない |
 | `reference_document_required` | 422 | 多言語登録の有効化後に、言語版を指定しない教材の添付参照を送った |
-| `generation_input_revision_missing` | 409 | 問題生成の入力に確定できる revision がなく、生成を開始できない |
-| `generation_input_document_deleted` | ジョブ失敗理由 | 生成処理中に入力 document が削除された。別の版へ置き換えず失敗にする |
 
-## 引用・添付参照・問題出典
+## 引用・添付参照
 
 いずれも、実際に参照した document に固定します。閲覧時の言語設定で選び直しません。
 
 - **引用**（`Citation`）: `document_id` / `document_locale` / `revision_id` / `page_number` で言語版・revision・箇所を特定します。言語版が削除された引用は応答から除外します（本文と保存済みの引用情報は残します）。
 - **教材添付参照**（`ContextReference` の `material`）: 閲覧中の `document_id` を送信時に記録します。固定するのは document だけで、revision・箇所は固定しません（同じ document の内容更新には追従します）。
-- **問題生成の入力**: 運営者は `QuestionGenerationInputSelection`（document だけ）を選び、生成開始時に `QuestionGenerationInput`（document と revision）が確定します。
-- **問題出典**（`QuestionSource`）: document・revision・`page_number` と、生成時点の `title`・`excerpt` を区別して持ちます。言語版を削除しても問題とスナップショットは残し、元教材参照（`document_id`）だけが null になります。
 
 ## 既存クライアント・保存済み参照の移行
 
@@ -77,23 +73,23 @@
 
 ### 保存済みデータの固定
 
-- 既存の引用・添付参照・問題出典は、material と document が 1 対 1 だった移行時点の document に固定します。
-- 保存済みの revision 参照は維持します。revision が記録されていない旧引用・旧出典は `revision_id: null`（未特定）とし、現在の revision で補いません。
+- 既存の引用・添付参照は、material と document が 1 対 1 だった移行時点の document に固定します。
+- 保存済みの revision 参照は維持します。revision が記録されていない旧引用は `revision_id: null`（未特定）とし、現在の revision で補いません。
 - 固定先を特定できない参照は `document_id: null` とし、利用不可として扱います。他の言語版へ結び直しません。
 - 言語版の削除・再登録では、参照を新しい document へ付け替えません。
 
 ### 廃止の順序
 
 1. **契約の追加（本PR）**: 任意フィールドとエンドポイントを追加する。
-2. **サーバーの対応**: 新フィールドを常に返し、旧フィールドと同値にする。引用・添付参照・問題出典を移行時点の document へ固定し、旧形式の書き込みを終了する。
+2. **サーバーの対応**: 新フィールドを常に返し、旧フィールドと同値にする。引用・添付参照を移行時点の document へ固定し、旧形式の書き込みを終了する。
 3. **クライアントの対応**: learning-app などが新フィールドを読み、`document_id` を送るように変える。
-4. **多言語登録の有効化**: 旧形式書き込みの終了と、その間に増えた引用・添付参照・出典の差分移行が完了していることを条件にする。言語バックフィルの完了だけでは有効化しない。
+4. **多言語登録の有効化**: 旧形式書き込みの終了と、その間に増えた引用・添付参照の差分移行が完了していることを条件にする。言語バックフィルの完了だけでは有効化しない。
 5. **旧フィールドの撤去**: 旧クライアントが残っていないことを確認してから、`title`・`indexing_status`・`revised_at` を撤去し、新フィールドを必須にする。撤去は別の契約変更として行う。
 
 ## 後続 Story が守る制約
 
 - 契約の変更は本リポジトリを正とし、quri は上流のマージコミットへ pin する。未マージの一時 pin をリリース完了扱いにしない。
 - 先行するPRのマージだけで複数言語版の登録を本番で有効化しない。上記の手順 4 の条件を満たしてから有効化する。
-- 通常閲覧以外（引用・添付参照・問題出典・ダウンロード）では、言語設定による再解決とフォールバックをしない。
+- 通常閲覧以外（引用・添付参照・ダウンロード）では、言語設定による再解決とフォールバックをしない。
 - 検索の言語指定は任意とし、無指定は全言語と言語メタデータのない既存ベクトルを対象にする。表示言語を自動的に検索条件へ加えない（この契約では検索リクエストを定義しない）。
 - 運営者向けの言語版の一覧・追加・更新・削除は、quri 側の `packages/contracts`（非公開）で Story 3 が定義する。エラーコードの語彙は本契約の `DocumentErrorCode` を参照して揃える。

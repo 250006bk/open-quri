@@ -11,9 +11,6 @@ from py_models import (
     MaterialDocumentDetail,
     MaterialDocumentErrorResponse,
     MaterialListItem,
-    QuestionGenerationInput,
-    QuestionGenerationInputSelection,
-    QuestionSource,
 )
 
 MATERIAL_ID = "550e8400-e29b-41d4-a716-446655440000"
@@ -94,8 +91,6 @@ class TestDocumentErrors:
             "material_not_found",
             "document_not_found",
             "reference_document_required",
-            "generation_input_revision_missing",
-            "generation_input_document_deleted",
         ],
     )
     def test_拒否理由はエラーコードで判別できる(self, error_code):
@@ -190,66 +185,3 @@ class TestMaterialReference:
         reference = self._material_reference(document_id=None)
 
         assert reference.document_id is None
-
-
-class TestQuestionGeneration:
-    def test_運営者が選ぶ入力はdocumentだけでrevisionは指定できない(self):
-        selection = QuestionGenerationInputSelection.model_validate({"document_id": DOCUMENT_ID})
-
-        assert str(selection.document_id) == DOCUMENT_ID
-        with pytest.raises(ValidationError):
-            QuestionGenerationInputSelection.model_validate(
-                {"document_id": DOCUMENT_ID, "revision_id": REVISION_ID}
-            )
-
-    def test_確定した入力はdocumentとrevisionの両方を持つ(self):
-        generation_input = QuestionGenerationInput.model_validate(
-            {"document_id": DOCUMENT_ID, "revision_id": REVISION_ID}
-        )
-
-        assert str(generation_input.revision_id) == REVISION_ID
-
-    def test_確定した入力はrevisionがないと拒否する(self):
-        with pytest.raises(ValidationError):
-            QuestionGenerationInput.model_validate({"document_id": DOCUMENT_ID})
-
-    def test_問題出典は言語版とrevisionと箇所と生成時タイトルを区別して持つ(self):
-        source = QuestionSource.model_validate(
-            {
-                "document_id": DOCUMENT_ID,
-                "revision_id": REVISION_ID,
-                "page_number": 3,
-                "title": "Lecture 1 slides (生成時)",
-                "excerpt": "A neural network is …",
-            }
-        )
-
-        assert str(source.document_id) == DOCUMENT_ID
-        assert str(source.revision_id) == REVISION_ID
-        assert source.page_number == 3
-        assert source.title == "Lecture 1 slides (生成時)"
-
-    def test_移行前の問題出典はrevisionを未特定として扱える(self):
-        source = QuestionSource.model_validate(
-            {
-                "document_id": DOCUMENT_ID,
-                "revision_id": None,
-                "title": "第1回講義スライド",
-                "excerpt": "ニューラルネットワークは…",
-            }
-        )
-
-        assert source.revision_id is None
-
-    def test_言語版を削除した問題出典は元教材参照なしでスナップショットだけを残す(self):
-        source = QuestionSource.model_validate(
-            {
-                "document_id": None,
-                "revision_id": None,
-                "title": "Lecture 1 slides",
-                "excerpt": "A neural network is …",
-            }
-        )
-
-        assert source.document_id is None
-        assert source.title == "Lecture 1 slides"

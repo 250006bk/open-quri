@@ -620,24 +620,25 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       x-authz-gate: exists(course[member])
       x-authz-filter: course[member]
-  /v1/materials/{material_id}/documents/{document_id}:
+  /v1/documents/{document_id}:
     get:
       operationId: getMaterialDocument
       summary: 特定の言語版を取得する
       description: |
         指定した言語版だけを返す。言語の解決（設定言語→英語→コース主言語→残りの言語）は行わない。
-        チャット引用・添付参照・問題出典を開く場合と、特定言語版のダウンロードに使う。
+        チャット引用・添付参照を開く場合と、特定言語版のダウンロードに使う。
+        document の ID は単独で一意なので、遷移元は document_id だけで開ける。親の教材は応答の `material_id` から辿る。
+        言語コードはパスの入力にしない（削除・再登録で同じ言語の別 document に置き換わり、参照の固定が破れるため）。
 
         指定した言語版が存在しない、削除済み、またはアクセス範囲外の場合は、
         別の言語版や同じ言語で再登録された言語版へ置き換えず、404 `document_not_found` を返す。
         クライアントは「この教材（言語版）は利用できません」と利用者へ伝え、他の言語版へ誘導しない。
-        教材自体が存在しない場合は 404 `material_not_found`。
+        教材ごと削除済みの場合も区別せず 404 `document_not_found` とする。
       tags:
         - materials
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/MaterialId'
         - $ref: '#/components/parameters/DocumentId'
       responses:
         '200':
@@ -1424,14 +1425,6 @@ paths:
       x-authz-filter: course[member] & quiz-session[owner]
 components:
   parameters:
-    MaterialId:
-      name: material_id
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-      description: 教材のID
     DocumentId:
       name: document_id
       in: path
@@ -1448,7 +1441,7 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
     DocumentNotFound:
-      description: 教材または言語版が存在しない、削除済み、アクセス範囲外（`material_not_found` / `document_not_found`）。削除済みとアクセス範囲外は区別しない
+      description: 言語版が存在しない、削除済み、アクセス範囲外、教材ごと削除済み（`document_not_found`）。これらは区別しない
       content:
         application/json:
           schema:
@@ -1481,12 +1474,6 @@ components:
       $ref: schemas/materials.yaml#/MaterialDocumentErrorResponse
     QuizQuestionItem:
       $ref: schemas/questions.yaml#/QuizQuestionItem
-    QuestionGenerationInputSelection:
-      $ref: schemas/questions.yaml#/QuestionGenerationInputSelection
-    QuestionGenerationInput:
-      $ref: schemas/questions.yaml#/QuestionGenerationInput
-    QuestionSource:
-      $ref: schemas/questions.yaml#/QuestionSource
     SubmitQuizRequest:
       $ref: schemas/quiz.yaml#/SubmitQuizRequest
     QuizSessionResponse:

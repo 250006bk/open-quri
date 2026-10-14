@@ -167,8 +167,6 @@ class DocumentErrorCode(StrEnum):
     material_not_found = "material_not_found"
     document_not_found = "document_not_found"
     reference_document_required = "reference_document_required"
-    generation_input_revision_missing = "generation_input_revision_missing"
-    generation_input_document_deleted = "generation_input_document_deleted"
 
 
 class QuestionType(StrEnum):
@@ -178,75 +176,6 @@ class QuestionType(StrEnum):
 class QuestionTopicRef(BaseModel):
     slug: Annotated[str, Field(description="トピックのslug")]
     names: Annotated[list[TopicName], Field(description="トピック名称一覧（多言語）")]
-
-
-class QuestionGenerationInputSelection(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    document_id: Annotated[
-        UUID,
-        Field(
-            description="入力に使う言語版（document）のID",
-            examples=["660e8400-e29b-41d4-a716-446655440001"],
-        ),
-    ]
-
-
-class QuestionGenerationInput(BaseModel):
-    document_id: Annotated[
-        UUID,
-        Field(
-            description="入力に使った言語版（document）のID",
-            examples=["660e8400-e29b-41d4-a716-446655440001"],
-        ),
-    ]
-    revision_id: Annotated[
-        UUID,
-        Field(
-            description="生成開始時に確定した入力 revision のID",
-            examples=["770e8400-e29b-41d4-a716-446655440002"],
-        ),
-    ]
-
-
-class QuestionSource(BaseModel):
-    document_id: Annotated[
-        UUID | None,
-        Field(
-            description="出典の言語版（document）のID。移行前の出典は移行時点の document に固定される。\n言語版の削除や特定不能の場合は null（元教材参照は記録なし。別の言語版へ結び直さない）。\n",
-            examples=["660e8400-e29b-41d4-a716-446655440001"],
-        ),
-    ] = None
-    revision_id: Annotated[
-        UUID | None,
-        Field(
-            description="出典の revision のID。当時のrevisionを特定できない場合は null（未特定）。\nnull を移行時点の現在の revision で補わない。\n",
-            examples=["770e8400-e29b-41d4-a716-446655440002"],
-        ),
-    ] = None
-    page_number: Annotated[
-        int | None,
-        Field(
-            description="出典の箇所（ページ番号）。revision 内の位置であり、別の言語版の同じ番号へは対応づけない",
-            examples=[3],
-            ge=1,
-        ),
-    ] = None
-    title: Annotated[
-        str,
-        Field(
-            description="生成時点の言語版のタイトル。後でタイトルが変更されても書き換えない",
-            examples=["第1回講義スライド"],
-        ),
-    ]
-    excerpt: Annotated[
-        str,
-        Field(
-            description="生成時点の根拠抜粋",
-            examples=["ニューラルネットワークは、生物の神経系を模した計算モデルです。"],
-        ),
-    ]
 
 
 class Answer(StrEnum):

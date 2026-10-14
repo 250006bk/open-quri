@@ -281,7 +281,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/materials/{material_id}/documents/{document_id}": {
+    "/v1/documents/{document_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -291,12 +291,14 @@ export interface paths {
         /**
          * 特定の言語版を取得する
          * @description 指定した言語版だけを返す。言語の解決（設定言語→英語→コース主言語→残りの言語）は行わない。
-         *     チャット引用・添付参照・問題出典を開く場合と、特定言語版のダウンロードに使う。
+         *     チャット引用・添付参照を開く場合と、特定言語版のダウンロードに使う。
+         *     document の ID は単独で一意なので、遷移元は document_id だけで開ける。親の教材は応答の `material_id` から辿る。
+         *     言語コードはパスの入力にしない（削除・再登録で同じ言語の別 document に置き換わり、参照の固定が破れるため）。
          *
          *     指定した言語版が存在しない、削除済み、またはアクセス範囲外の場合は、
          *     別の言語版や同じ言語で再登録された言語版へ置き換えず、404 `document_not_found` を返す。
          *     クライアントは「この教材（言語版）は利用できません」と利用者へ伝え、他の言語版へ誘導しない。
-         *     教材自体が存在しない場合は 404 `material_not_found`。
+         *     教材ごと削除済みの場合も区別せず 404 `document_not_found` とする。
          */
         get: operations["getMaterialDocument"];
         put?: never;
@@ -838,7 +840,7 @@ export interface components {
         };
         /**
          * @description 特定の言語版の詳細。言語の解決（フォールバック）を行わず、指定された言語版だけを返す。
-         *     チャット引用・添付参照・問題出典の遷移先と、特定言語版のダウンロードに使う。
+         *     チャット引用・添付参照の遷移先と、特定言語版のダウンロードに使う。
          */
         MaterialDocumentDetail: {
             /**
@@ -919,70 +921,6 @@ export interface components {
             question_type: "yes_no";
             /** @description 紐付いているトピック（slug + 名称） */
             topics: components["schemas"]["QuestionTopicRef"][];
-        };
-        /** @description 問題生成で運営者が選ぶ入力の言語版。revision は指定できず、生成開始時にサーバーが確定する。 */
-        QuestionGenerationInputSelection: {
-            /**
-             * Format: uuid
-             * @description 入力に使う言語版（document）のID
-             * @example 660e8400-e29b-41d4-a716-446655440001
-             */
-            document_id: string;
-        };
-        /**
-         * @description 生成開始時に確定した入力。非同期処理中に言語設定や現在の revision が変わっても、別の言語版・新版へ再解決しない。
-         *     入力の revision がなければ生成を開始せず（`generation_input_revision_missing`）、処理中に入力の document が
-         *     削除された場合は別の版へ置き換えず失敗として扱う（`generation_input_document_deleted`）。
-         */
-        QuestionGenerationInput: {
-            /**
-             * Format: uuid
-             * @description 入力に使った言語版（document）のID
-             * @example 660e8400-e29b-41d4-a716-446655440001
-             */
-            document_id: string;
-            /**
-             * Format: uuid
-             * @description 生成開始時に確定した入力 revision のID
-             * @example 770e8400-e29b-41d4-a716-446655440002
-             */
-            revision_id: string;
-        };
-        /**
-         * @description 問題の出典（根拠）。生成に使った言語版・revision・箇所と、生成時点の抜粋・タイトルを区別して持つ。
-         *     表示言語によるフォールバックを出典リンクへ適用しない。
-         *     言語版が削除された場合も問題と抜粋・タイトルのスナップショットは残し、元教材への参照だけを null にする。
-         */
-        QuestionSource: {
-            /**
-             * Format: uuid
-             * @description 出典の言語版（document）のID。移行前の出典は移行時点の document に固定される。
-             *     言語版の削除や特定不能の場合は null（元教材参照は記録なし。別の言語版へ結び直さない）。
-             * @example 660e8400-e29b-41d4-a716-446655440001
-             */
-            document_id?: string | null;
-            /**
-             * Format: uuid
-             * @description 出典の revision のID。当時のrevisionを特定できない場合は null（未特定）。
-             *     null を移行時点の現在の revision で補わない。
-             * @example 770e8400-e29b-41d4-a716-446655440002
-             */
-            revision_id?: string | null;
-            /**
-             * @description 出典の箇所（ページ番号）。revision 内の位置であり、別の言語版の同じ番号へは対応づけない
-             * @example 3
-             */
-            page_number?: number;
-            /**
-             * @description 生成時点の言語版のタイトル。後でタイトルが変更されても書き換えない
-             * @example 第1回講義スライド
-             */
-            title: string;
-            /**
-             * @description 生成時点の根拠抜粋
-             * @example ニューラルネットワークは、生物の神経系を模した計算モデルです。
-             */
-            excerpt: string;
         };
         SubmitQuizRequest: {
             /** @description 回答一覧（10問） */
@@ -1327,19 +1265,17 @@ export interface components {
         /**
          * @description 教材の言語版に関する機械可読のエラー識別子。語彙を共有するための定義で、
          *     言語版の追加・更新・削除（運営者向け）は本契約に含めず、非公開側の契約が同じ識別子で返す。
-         *     本契約の操作が返すのは `material_not_found` / `document_not_found` と、添付参照の `reference_document_required`。
+         *     本契約の操作が返すのは `document_not_found` と、添付参照の `reference_document_required`。
          *     - document_locale_duplicated: 同じ教材に同じ言語の言語版が既にある（409）
          *     - document_locale_not_supported_by_course: 言語がコースの対応言語に含まれない（422）
          *     - last_document_cannot_be_deleted: 教材に残る最後の言語版は削除できない。教材全体の削除で扱う（409）
          *     - material_not_found: 教材が存在しない、または削除済み・アクセス範囲外（404）
          *     - document_not_found: 指定した言語版が存在しない、削除済み、またはアクセス範囲外（404）。別の言語版へは置き換えず、代替の言語版IDも返さない
          *     - reference_document_required: 多言語登録の有効化後に、言語版を指定しない教材の添付参照を送った（422）
-         *     - generation_input_revision_missing: 問題生成の入力 document に確定できる revision がなく、生成を開始できない（409）
-         *     - generation_input_document_deleted: 問題生成の処理中に入力 document が削除されたため、別の版へ置き換えず生成を失敗として扱う（ジョブの失敗理由）
          * @example document_locale_duplicated
          * @enum {string}
          */
-        DocumentErrorCode: "document_locale_duplicated" | "document_locale_not_supported_by_course" | "last_document_cannot_be_deleted" | "material_not_found" | "document_not_found" | "reference_document_required" | "generation_input_revision_missing" | "generation_input_document_deleted";
+        DocumentErrorCode: "document_locale_duplicated" | "document_locale_not_supported_by_course" | "last_document_cannot_be_deleted" | "material_not_found" | "document_not_found" | "reference_document_required";
         RootParent: {
             /**
              * @description 第一階層に新しい sequence を作成する（最初のやりとりの編集）。
@@ -1780,7 +1716,7 @@ export interface components {
                 "application/json": components["schemas"]["ErrorResponse"];
             };
         };
-        /** @description 教材または言語版が存在しない、削除済み、アクセス範囲外（`material_not_found` / `document_not_found`）。削除済みとアクセス範囲外は区別しない */
+        /** @description 言語版が存在しない、削除済み、アクセス範囲外、教材ごと削除済み（`document_not_found`）。これらは区別しない */
         DocumentNotFound: {
             headers: {
                 [name: string]: unknown;
@@ -1806,8 +1742,6 @@ export interface components {
         };
     };
     parameters: {
-        /** @description 教材のID */
-        MaterialId: string;
         /** @description 言語版（document）のID */
         DocumentId: string;
         /**
@@ -2433,8 +2367,6 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description 教材のID */
-                material_id: components["parameters"]["MaterialId"];
                 /** @description 言語版（document）のID */
                 document_id: components["parameters"]["DocumentId"];
             };

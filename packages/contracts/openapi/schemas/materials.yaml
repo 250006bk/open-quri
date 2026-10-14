@@ -231,7 +231,7 @@ MaterialDocumentDetail:
     - downloadable
   description: |
     特定の言語版の詳細。言語の解決（フォールバック）を行わず、指定された言語版だけを返す。
-    チャット引用・添付参照・問題出典の遷移先と、特定言語版のダウンロードに使う。
+    チャット引用・添付参照の遷移先と、特定言語版のダウンロードに使う。
   properties:
     id:
       type: string
@@ -298,20 +298,16 @@ DocumentErrorCode:
     - material_not_found
     - document_not_found
     - reference_document_required
-    - generation_input_revision_missing
-    - generation_input_document_deleted
   description: |
     教材の言語版に関する機械可読のエラー識別子。語彙を共有するための定義で、
     言語版の追加・更新・削除（運営者向け）は本契約に含めず、非公開側の契約が同じ識別子で返す。
-    本契約の操作が返すのは `material_not_found` / `document_not_found` と、添付参照の `reference_document_required`。
+    本契約の操作が返すのは `document_not_found` と、添付参照の `reference_document_required`。
     - document_locale_duplicated: 同じ教材に同じ言語の言語版が既にある（409）
     - document_locale_not_supported_by_course: 言語がコースの対応言語に含まれない（422）
     - last_document_cannot_be_deleted: 教材に残る最後の言語版は削除できない。教材全体の削除で扱う（409）
     - material_not_found: 教材が存在しない、または削除済み・アクセス範囲外（404）
     - document_not_found: 指定した言語版が存在しない、削除済み、またはアクセス範囲外（404）。別の言語版へは置き換えず、代替の言語版IDも返さない
     - reference_document_required: 多言語登録の有効化後に、言語版を指定しない教材の添付参照を送った（422）
-    - generation_input_revision_missing: 問題生成の入力 document に確定できる revision がなく、生成を開始できない（409）
-    - generation_input_document_deleted: 問題生成の処理中に入力 document が削除されたため、別の版へ置き換えず生成を失敗として扱う（ジョブの失敗理由）
   example: document_locale_duplicated
 MaterialDocumentErrorResponse:
   type: object
