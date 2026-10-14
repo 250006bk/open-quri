@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { ScopeRef, ContextReference } from '@/features/context'
+import { isAttachableReference, type ScopeRef, type ContextReference } from '@/features/context'
 
 /** SSE source-document イベントから構築される引用元 */
 export interface Citation {
@@ -586,7 +586,7 @@ export const useChatStore = create<ChatState>()((set) => ({
   addReference: (threadId: string, ref: ContextReference) => {
     set((state) => {
       const entry = state.threads.get(threadId)
-      if (!entry) return state
+      if (!entry || !isAttachableReference(ref)) return state
       const next = new Map(state.threads)
       next.set(threadId, { ...entry, references: [...entry.references, ref] })
       return { threads: next }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { toContextItem, toMaterialReference } from './types'
+import { isAttachableReference, toContextItem, toMaterialReference } from './types'
 import type { ContextReference } from './types'
 
 describe('toContextItem', () => {
@@ -46,5 +46,23 @@ describe('toMaterialReference', () => {
       materialId: 'mat-123',
       label: '講義',
     })
+  })
+})
+
+describe('isAttachableReference', () => {
+  it('言語版を指定した教材・旧サーバーの教材（未指定）・理解度チェック結果は添付できる', () => {
+    expect(
+      isAttachableReference({ type: 'material', materialId: 'm', documentId: 'd', label: 'x' })
+    ).toBe(true)
+    expect(isAttachableReference({ type: 'material', materialId: 'm', label: 'x' })).toBe(true)
+    expect(
+      isAttachableReference({ type: 'probing_result', probingResultId: 'p', label: 'x' })
+    ).toBe(true)
+  })
+
+  it('固定先を特定できない教材参照（documentId: null）は利用不可で、添付できない', () => {
+    expect(
+      isAttachableReference({ type: 'material', materialId: 'm', documentId: null, label: 'x' })
+    ).toBe(false)
   })
 })

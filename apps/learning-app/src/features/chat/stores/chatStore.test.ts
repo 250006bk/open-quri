@@ -568,6 +568,23 @@ describe('chatStore', () => {
       expect(refs[0]).toEqual({ type: 'material', materialId: 'mat-1', label: '教材1' })
     })
 
+    it('addReference は固定先を特定できない教材参照（documentId: null）を添付状態に入れない', () => {
+      useChatStore
+        .getState()
+        .setMessages('thread-1', [
+          { id: 'msg-1', role: 'user', content: 'test', timestamp: Date.now() },
+        ])
+
+      useChatStore.getState().addReference('thread-1', {
+        type: 'material',
+        materialId: 'mat-1',
+        documentId: null,
+        label: '旧ノート',
+      })
+
+      expect(useChatStore.getState().threads.get('thread-1')!.references).toEqual([])
+    })
+
     it('addReference は存在しないスレッドでは何もしない', () => {
       useChatStore.getState().addReference('non-existent', {
         type: 'material',

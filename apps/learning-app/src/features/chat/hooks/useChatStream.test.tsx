@@ -344,7 +344,7 @@ describe('useChatStream', () => {
     await waitForStreamComplete('srv-1')
   })
 
-  it('教材添付参照の言語版IDをPOSTボディへ送る。旧サーバーの参照(未指定)は省き、特定できなかった参照(null)は再送しない', async () => {
+  it('教材添付参照の言語版IDをPOSTボディへ送り、旧サーバーの参照(未指定)は document_id を省く', async () => {
     const requestId = 'req-refs-document'
     vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
     const fetchSpy = mockSSEFetch(requestId, 'srv-1', '')
@@ -355,8 +355,6 @@ describe('useChatStream', () => {
       result.current.sendMessage('質問', {
         references: [
           { type: 'material', materialId: 'mat-1', documentId: 'doc-en', label: 'Slides' },
-          // 固定先が不明な参照は利用不可。id を省いて送ると、現在の言語設定で選び直されうる
-          { type: 'material', materialId: 'mat-2', documentId: null, label: '旧ノート' },
           { type: 'material', materialId: 'mat-3', label: 'ノート' },
         ],
       })
@@ -366,6 +364,32 @@ describe('useChatStream', () => {
     expect(body.references).toEqual([
       { type: 'material', material_id: 'mat-1', document_id: 'doc-en' },
       { type: 'material', material_id: 'mat-3' },
+    ])
+
+    await waitForStreamComplete('srv-1')
+  })
+
+  it('固定先を特定できない参照(null)は、添付状態にも送信ボディにも含めない（言語設定で別の版へ選び直されないため）', async () => {
+    const requestId = 'req-refs-unavailable'
+    vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
+    const fetchSpy = mockSSEFetch(requestId, 'srv-1', '')
+
+    const { result } = renderHook(() => useChatStream(), { wrapper: TestWrapper })
+
+    act(() => {
+      result.current.sendMessage('質問', {
+        references: [
+          { type: 'material', materialId: 'mat-1', documentId: 'doc-en', label: 'Slides' },
+          { type: 'material', materialId: 'mat-2', documentId: null, label: '旧ノート' },
+        ],
+      })
+    })
+
+    const entry = useChatStore.getState().threads.get(requestId)!
+    expect(entry.references.map((r) => r.type === 'material' && r.materialId)).toEqual(['mat-1'])
+    const body = await getRequestBody(fetchSpy)
+    expect(body.references).toEqual([
+      { type: 'material', material_id: 'mat-1', document_id: 'doc-en' },
     ])
 
     await waitForStreamComplete('srv-1')

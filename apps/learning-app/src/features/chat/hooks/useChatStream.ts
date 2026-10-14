@@ -12,7 +12,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { ChatStreamEvent } from '@quri/contracts/sse'
 import type { components } from '@quri/contracts/types'
 import { useClient } from '@/lib/api-context'
-import type { ScopeRef, ContextReference } from '@/features/context'
+import { isAttachableReference, type ScopeRef, type ContextReference } from '@/features/context'
 import { t } from '@/i18n/messages'
 import { useLocaleStore } from '@/stores/localeStore'
 import { generateId, useChatStore, type ChatMessage } from '../stores/chatStore'
@@ -386,14 +386,17 @@ export function useChatStream(trackingThreadId?: string) {
         return requestToken
       }
 
+      // 固定先を特定できない参照（利用不可）は、メッセージ・添付状態・送信ボディのどれにも含めない
+      const references = options?.references?.filter(isAttachableReference)
+
       const userMessage = {
         id: generateId(),
         role: 'user' as const,
         content: text,
         timestamp: Date.now(),
-        ...(options?.references != null &&
-          options.references.length > 0 && {
-            references: options.references,
+        ...(references != null &&
+          references.length > 0 && {
+            references,
           }),
       }
 
@@ -432,8 +435,8 @@ export function useChatStream(trackingThreadId?: string) {
         if (options?.scope != null) {
           store.setScope(currentKey, options.scope)
         }
-        if (options?.references != null) {
-          for (const ref of options.references) {
+        if (references != null) {
+          for (const ref of references) {
             store.addReference(currentKey, ref)
           }
         }
@@ -452,13 +455,9 @@ export function useChatStream(trackingThreadId?: string) {
         // 既存スレッドにはスコープを送らない（400エラー回避）
         ...(!isExistingThread &&
           options?.scope != null && { scope: serializeScope(options.scope) }),
-        ...(options?.references != null &&
-          options.references.length > 0 && {
-            references: options.references
-              // 固定先を特定できなかった参照（documentId: null）は利用不可。省いて送ると、サーバーが
-              // 言語設定で別の版へ選び直すか 422 で拒否してしまうので、再送しない
-              .filter((ref) => ref.type !== 'material' || ref.documentId !== null)
-              .map(serializeReference),
+        ...(references != null &&
+          references.length > 0 && {
+            references: references.map(serializeReference),
           }),
       }
 

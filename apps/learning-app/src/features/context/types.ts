@@ -20,6 +20,15 @@ export type ContextReference =
   | { type: 'probing_result'; probingResultId: string; label: string }
 
 /**
+ * 添付して送れる参照か。移行で固定先を特定できなかった教材参照（`documentId: null`）は利用不可で、
+ * 添付状態に残すと、画面には出ているのに送信では黙って除かれる食い違いになる。
+ * 省いて送ると、サーバーが言語設定で別の版へ選び直すか 422 で拒否するため、再送もしない。
+ */
+export function isAttachableReference(ref: ContextReference): boolean {
+  return ref.type !== 'material' || ref.documentId !== null
+}
+
+/**
  * ContextPicker で選んだ教材 → 教材添付参照。
  *
  * 選んだ時点で一覧に表示していた言語版（`documentId`）をここで固定する。送信時に一覧から
