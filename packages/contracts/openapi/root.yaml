@@ -569,18 +569,11 @@ paths:
       description: |
         指定されたIDの教材詳細を返す。
 
-        教材は複数の言語版（document）を持ち得る。通常閲覧では、閲覧可能な言語版から次の順に最初に見つかったものを
-        選び、`document` に実際に選択された言語版を返す
-        （同じ言語が複数の段階に現れる場合は重複を除く）。
-        1. 受講生の設定言語
-        2. 英語
-        3. コースの主言語
-        4. 残りの言語を言語コードの昇順
-        `document_type` / `file_type` / `content_url` / `content_url_expires_in` / `google_drive_file_id` は
-        選択された言語版の値で、`visible` / `downloadable` / `display_order` は教材全体で共通。
-        閲覧可能な言語版がない場合も同じ順序で選択し、`content_url` は null になる（従来の閲覧不可と同じ扱い）。
-
-        チャット引用・添付参照のように特定の言語版を開く場合はこのAPIではなく `getMaterialDocument` を使う。
+        教材は複数の言語版（document）を持ち得る。閲覧可能な言語版から、設定言語、英語、コースの主言語、
+        残りの言語（言語コードの昇順）の順に最初に見つかったものを選び、`document` に返す。
+        `document_type` / `file_type` / `content_url` などは選択された言語版の値。
+        閲覧可能な言語版がない場合も同じ順序で選び、`content_url` は null になる。
+        特定の言語版を開く場合は `getMaterialDocument` を使う。
       tags:
         - materials
       security:
@@ -625,15 +618,12 @@ paths:
       operationId: getMaterialDocument
       summary: 特定の言語版を取得する
       description: |
-        指定した言語版だけを返す。言語の解決（設定言語→英語→コース主言語→残りの言語）は行わない。
+        指定した言語版だけを返す。言語の解決は行わない（通常閲覧は `getMaterial`）。
         チャット引用・添付参照を開く場合と、特定言語版のダウンロードに使う。
-        document の ID は単独で一意なので、遷移元は document_id だけで開ける。親の教材は応答の `material_id` から辿る。
-        言語コードはパスの入力にしない（削除・再登録で同じ言語の別 document に置き換わり、参照の固定が破れるため）。
+        親の教材は応答の `material_id` から辿る。
 
-        指定した言語版が存在しない、削除済み、またはアクセス範囲外の場合は、
-        別の言語版や同じ言語で再登録された言語版へ置き換えず、404 `document_not_found` を返す。
-        クライアントは「この教材（言語版）は利用できません」と利用者へ伝え、他の言語版へ誘導しない。
-        教材ごと削除済みの場合も区別せず 404 `document_not_found` とする。
+        指定した言語版が存在しない、削除済み、アクセス範囲外、教材ごと削除済みの場合は、
+        別の言語版へ置き換えず 404 `document_not_found` を返す。
       tags:
         - materials
       security:
@@ -644,7 +634,11 @@ paths:
         '200':
           $ref: '#/components/responses/MaterialDocumentDetail'
         '401':
-          $ref: '#/components/responses/Unauthorized'
+          description: 認証エラー（トークンが無効または期限切れ）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: いずれのコースにも所属していない
           content:
@@ -652,7 +646,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          $ref: '#/components/responses/DocumentNotFound'
+          description: |
+            言語版が存在しない、削除済み、アクセス範囲外、教材ごと削除済み（`error_code: document_not_found`）。
+            これらは区別しない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       x-authz-gate: exists(course[member])
       x-authz-filter: course[member]
   /v1/chat:
@@ -750,8 +750,7 @@ paths:
         '422':
           description: |
             バリデーションエラー（空メッセージ等）。
-            多言語登録の有効化後に、言語版（`document_id`）を指定しない教材の添付参照を送った場合は
-            `error_code: reference_document_required`（`MaterialDocumentErrorResponse` と同じ形式）を返す。
+            `document_id` を省略した教材の添付参照は、`error_code: reference_document_required` で拒否されることがある。
           content:
             application/json:
               schema:
@@ -1434,21 +1433,6 @@ components:
         format: uuid
       description: 言語版（document）のID
   responses:
-    Unauthorized:
-      description: 認証エラー（トークンが無効または期限切れ）
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-    DocumentNotFound:
-      description: 言語版が存在しない、削除済み、アクセス範囲外、教材ごと削除済み（`document_not_found`）。これらは区別しない
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/MaterialDocumentErrorResponse'
-          example:
-            detail: この教材の指定された言語版は利用できません
-            error_code: document_not_found
     MaterialDocumentDetail:
       description: 指定した言語版の詳細
       content:
@@ -1470,8 +1454,6 @@ components:
       $ref: schemas/materials.yaml#/MaterialListItem
     MaterialDocumentDetail:
       $ref: schemas/materials.yaml#/MaterialDocumentDetail
-    MaterialDocumentErrorResponse:
-      $ref: schemas/materials.yaml#/MaterialDocumentErrorResponse
     QuizQuestionItem:
       $ref: schemas/questions.yaml#/QuizQuestionItem
     SubmitQuizRequest:

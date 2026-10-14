@@ -160,11 +160,6 @@ class MaterialDocumentDetail(BaseModel):
     ] = None
 
 
-class DocumentErrorCode(StrEnum):
-    document_not_found = "document_not_found"
-    reference_document_required = "reference_document_required"
-
-
 class QuestionType(StrEnum):
     yes_no = "yes_no"
 
@@ -258,7 +253,7 @@ class ErrorResponse(BaseModel):
     error_code: Annotated[
         str | None,
         Field(
-            description="機械可読のエラー識別子。`active_job_exists` / `material_not_indexed` / `material_not_attached_to_lecture` / `no_topic_attached` / `lambda_invoke_failed` / `invalid_explanation` / `quiz_disabled` のいずれか。\n既存エラーは error_code 未設定で互換。\n教材の言語版に関するエラーの `error_code` は `MaterialDocumentErrorResponse` の `DocumentErrorCode` を参照。\n"
+            description="機械可読のエラー識別子。`active_job_exists` / `material_not_indexed` / `material_not_attached_to_lecture` / `no_topic_attached` / `lambda_invoke_failed` / `invalid_explanation` / `quiz_disabled` / `document_not_found` / `reference_document_required` のいずれか。\n既存エラーは error_code 未設定で互換。\n"
         ),
     ] = None
 
@@ -305,7 +300,7 @@ class ContextReference1(BaseModel):
     document_id: Annotated[
         UUID | None,
         Field(
-            description="添付した言語版（document）のID。閲覧していた言語版を記録し、受信時・再表示時の言語設定では選び直さない。\n教材全体への添付は言語版だけを固定し、revision・箇所は固定しない（同じ document の内容更新には追従する）。\nクライアントは閲覧中の言語版のIDを必ず指定する。\n言語版を特定できない既存の添付参照は null（利用不可として扱い、他の言語版へ結び直さない）。\n多言語登録の有効化後に省略した送信は `reference_document_required`（422）で拒否される。\n",
+            description="添付した言語版（document）のID。閲覧していた言語版を記録し、言語設定では選び直さない。\n言語版だけを固定し、revision・箇所は固定しない（同じ document の内容更新には追従する）。\n送信時は、閲覧中の言語版のIDを指定するか、省略する（旧クライアント互換のため省略可能）。\n省略した教材の添付参照は `reference_document_required`（422）で拒否されることがある。\nnull は保存済みの参照を返す応答でのみ現れ、言語版を特定できないことを表す\n（利用不可として扱い、他の言語版へ結び直さない）。\n",
             examples=["660e8400-e29b-41d4-a716-446655440001"],
         ),
     ] = None
@@ -597,11 +592,6 @@ class MaterialDocumentSummary(BaseModel):
     ]
 
 
-class MaterialDocumentErrorResponse(BaseModel):
-    detail: Annotated[str, Field(description="利用者へ伝えるエラーメッセージ")]
-    error_code: DocumentErrorCode
-
-
 class QuizQuestionItem(BaseModel):
     id: Annotated[UUID, Field(description="問題ID（external_id）")]
     question_text: Annotated[str, Field(description="問題文")]
@@ -732,7 +722,7 @@ class Citation(BaseModel):
     document_id: Annotated[
         UUID | None,
         Field(
-            description="引用元の言語版（document）のID。実際に参照した言語版を指し、閲覧時の言語設定では選び直さない。\n固定先を特定できない場合は null（利用不可として扱い、他の言語版へ結び直さない）。\n言語版が削除された引用は応答から除外される。旧サーバーでは省略される。\n",
+            description="引用元の言語版（document）のID。実際に参照した言語版を指し、言語設定では選び直さない。\n固定先を特定できない場合は null（利用不可として扱い、他の言語版へ結び直さない）。\n言語版が削除された引用は応答から除外される。旧サーバーでは省略される。\n",
             examples=["660e8400-e29b-41d4-a716-446655440001"],
         ),
     ] = None
