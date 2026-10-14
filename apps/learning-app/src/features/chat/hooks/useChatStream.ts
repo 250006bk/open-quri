@@ -58,9 +58,8 @@ export function useChatStream(trackingThreadId?: string) {
       return {
         type: ref.type,
         material_id: ref.materialId,
-        // null（移行で固定先を特定できなかった参照）も省かずに送る。省くと、サーバーが言語設定で
-        // 選び直すか、未指定として拒否してしまう。未指定（旧サーバーの参照）だけを省く
-        ...(ref.documentId !== undefined && { document_id: ref.documentId }),
+        // 言語版を指定するか省略する。null は応答でだけ現れる値で、リクエストでは使えない
+        ...(ref.documentId != null && { document_id: ref.documentId }),
       }
     }
     return { type: ref.type, probing_result_id: ref.probingResultId }
@@ -455,7 +454,11 @@ export function useChatStream(trackingThreadId?: string) {
           options?.scope != null && { scope: serializeScope(options.scope) }),
         ...(options?.references != null &&
           options.references.length > 0 && {
-            references: options.references.map(serializeReference),
+            references: options.references
+              // 固定先を特定できなかった参照（documentId: null）は利用不可。省いて送ると、サーバーが
+              // 言語設定で別の版へ選び直すか 422 で拒否してしまうので、再送しない
+              .filter((ref) => ref.type !== 'material' || ref.documentId !== null)
+              .map(serializeReference),
           }),
       }
 

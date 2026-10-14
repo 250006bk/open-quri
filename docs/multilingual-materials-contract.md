@@ -36,17 +36,17 @@
 引用（`Citation`）と教材添付参照（`ContextReference` の `material`）は、実際に参照した document に固定します。閲覧時の言語設定で選び直しません。
 
 - 引用は `document_id` / `document_locale` で言語版を、`page_number` で箇所を特定します。言語版が削除された引用は応答から除外します。ストリーミング（SSE `source-document`）の引用も、同じ情報を `documentId` / `documentLocale` で運びます（旧サーバーは省略します）。
-- 教材添付参照は、閲覧中の `document_id` を送信時に記録します。固定するのは document だけで、revision・箇所は固定しません（同じ document の内容更新には追従します）。
-- `document_id`（引用では `document_locale` も）が null の場合は、参照先の言語版を特定できないことを表します。利用不可として扱い、他の言語版へ結び直しません。旧サーバーの応答では項目自体が省略されます。
+- 教材添付参照は、閲覧中の `document_id` を送信時に記録します。固定するのは document だけで、revision・箇所は固定しません（同じ document の内容更新には追従します）。送信時は ID を指定するか省略します（旧クライアント互換のため省略可能）。省略した添付参照は `reference_document_required`（422）で拒否されることがあります。
+- `document_id`（引用では `document_locale` も）の null は、保存済みの参照を返す応答でのみ現れ、参照先の言語版を特定できないことを表します。利用不可として扱い、他の言語版へ結び直しません。旧サーバーの応答では項目自体が省略されます。
 
 ## エラー
 
-教材の言語版に関するエラーは `MaterialDocumentErrorResponse`（`detail` と `DocumentErrorCode`）で返します。`detail` は利用者へそのまま伝えられる文言です。
+教材の言語版に関するエラーは既存の `ErrorResponse`（`detail` と `error_code`）で返します。
 
 | `error_code` | HTTP | 意味 |
 | --- | --- | --- |
 | `document_not_found` | 404 | 言語版が存在しない・削除済み・アクセス範囲外・教材ごと削除済み。これらは区別せず、別の版へ置き換えない |
-| `reference_document_required` | 422 | 言語版（`document_id`）を指定しない教材の添付参照を送った |
+| `reference_document_required` | 422 | `document_id` を省略した教材の添付参照が拒否された。省略した参照が常に拒否されるとは限らない |
 
 ## 非推奨フィールド
 

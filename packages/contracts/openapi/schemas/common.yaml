@@ -10,6 +10,5 @@ ErrorResponse:
       type: string
       nullable: true
       description: |
-        機械可読のエラー識別子。`active_job_exists` / `material_not_indexed` / `material_not_attached_to_lecture` / `no_topic_attached` / `lambda_invoke_failed` / `invalid_explanation` / `quiz_disabled` のいずれか。
+        機械可読のエラー識別子。`active_job_exists` / `material_not_indexed` / `material_not_attached_to_lecture` / `no_topic_attached` / `lambda_invoke_failed` / `invalid_explanation` / `quiz_disabled` / `document_not_found` / `reference_document_required` のいずれか。
         既存エラーは error_code 未設定で互換。
-        教材の言語版に関するエラーの `error_code` は `MaterialDocumentErrorResponse` の `DocumentErrorCode` を参照。

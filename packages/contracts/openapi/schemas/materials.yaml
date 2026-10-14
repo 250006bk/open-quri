@@ -223,8 +223,7 @@ MaterialDocumentDetail:
     - revised_at
     - downloadable
   description: |
-    特定の言語版の詳細。言語の解決（フォールバック）を行わず、指定された言語版だけを返す。
-    チャット引用・添付参照の遷移先と、特定言語版のダウンロードに使う。
+    特定の言語版の詳細。`getMaterialDocument` が返す。
   properties:
     id:
       type: string
@@ -282,25 +281,3 @@ MaterialDocumentDetail:
       nullable: true
       description: content_url の有効期限（秒）。LinkDocument・null の場合は null。
       example: 3600
-DocumentErrorCode:
-  type: string
-  enum:
-    - document_not_found
-    - reference_document_required
-  description: |
-    教材の言語版に関する機械可読のエラー識別子:
-    - document_not_found: 指定した言語版が存在しない、削除済み、アクセス範囲外、または教材ごと削除済み（404）。別の言語版へは置き換えず、代替の言語版IDも返さない
-    - reference_document_required: 言語版（`document_id`）を指定しない教材の添付参照を送った（422）
-  example: document_not_found
-MaterialDocumentErrorResponse:
-  type: object
-  required:
-    - detail
-    - error_code
-  description: 教材の言語版に関するエラー。`detail` は利用者へそのまま伝えられる文言とする。
-  properties:
-    detail:
-      type: string
-      description: 利用者へ伝えるエラーメッセージ
-    error_code:
-      $ref: '#/DocumentErrorCode'

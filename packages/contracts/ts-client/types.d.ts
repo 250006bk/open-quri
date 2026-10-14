@@ -259,18 +259,11 @@ export interface paths {
          * 教材の詳細を取得する
          * @description 指定されたIDの教材詳細を返す。
          *
-         *     教材は複数の言語版（document）を持ち得る。通常閲覧では、閲覧可能な言語版から次の順に最初に見つかったものを
-         *     選び、`document` に実際に選択された言語版を返す
-         *     （同じ言語が複数の段階に現れる場合は重複を除く）。
-         *     1. 受講生の設定言語
-         *     2. 英語
-         *     3. コースの主言語
-         *     4. 残りの言語を言語コードの昇順
-         *     `document_type` / `file_type` / `content_url` / `content_url_expires_in` / `google_drive_file_id` は
-         *     選択された言語版の値で、`visible` / `downloadable` / `display_order` は教材全体で共通。
-         *     閲覧可能な言語版がない場合も同じ順序で選択し、`content_url` は null になる（従来の閲覧不可と同じ扱い）。
-         *
-         *     チャット引用・添付参照のように特定の言語版を開く場合はこのAPIではなく `getMaterialDocument` を使う。
+         *     教材は複数の言語版（document）を持ち得る。閲覧可能な言語版から、設定言語、英語、コースの主言語、
+         *     残りの言語（言語コードの昇順）の順に最初に見つかったものを選び、`document` に返す。
+         *     `document_type` / `file_type` / `content_url` などは選択された言語版の値。
+         *     閲覧可能な言語版がない場合も同じ順序で選び、`content_url` は null になる。
+         *     特定の言語版を開く場合は `getMaterialDocument` を使う。
          */
         get: operations["getMaterial"];
         put?: never;
@@ -290,15 +283,12 @@ export interface paths {
         };
         /**
          * 特定の言語版を取得する
-         * @description 指定した言語版だけを返す。言語の解決（設定言語→英語→コース主言語→残りの言語）は行わない。
+         * @description 指定した言語版だけを返す。言語の解決は行わない（通常閲覧は `getMaterial`）。
          *     チャット引用・添付参照を開く場合と、特定言語版のダウンロードに使う。
-         *     document の ID は単独で一意なので、遷移元は document_id だけで開ける。親の教材は応答の `material_id` から辿る。
-         *     言語コードはパスの入力にしない（削除・再登録で同じ言語の別 document に置き換わり、参照の固定が破れるため）。
+         *     親の教材は応答の `material_id` から辿る。
          *
-         *     指定した言語版が存在しない、削除済み、またはアクセス範囲外の場合は、
-         *     別の言語版や同じ言語で再登録された言語版へ置き換えず、404 `document_not_found` を返す。
-         *     クライアントは「この教材（言語版）は利用できません」と利用者へ伝え、他の言語版へ誘導しない。
-         *     教材ごと削除済みの場合も区別せず 404 `document_not_found` とする。
+         *     指定した言語版が存在しない、削除済み、アクセス範囲外、教材ごと削除済みの場合は、
+         *     別の言語版へ置き換えず 404 `document_not_found` を返す。
          */
         get: operations["getMaterialDocument"];
         put?: never;
@@ -838,10 +828,7 @@ export interface components {
              */
             lecture_title?: string | null;
         };
-        /**
-         * @description 特定の言語版の詳細。言語の解決（フォールバック）を行わず、指定された言語版だけを返す。
-         *     チャット引用・添付参照の遷移先と、特定言語版のダウンロードに使う。
-         */
+        /** @description 特定の言語版の詳細。`getMaterialDocument` が返す。 */
         MaterialDocumentDetail: {
             /**
              * Format: uuid
@@ -899,12 +886,6 @@ export interface components {
              * @example 3600
              */
             content_url_expires_in?: number | null;
-        };
-        /** @description 教材の言語版に関するエラー。`detail` は利用者へそのまま伝えられる文言とする。 */
-        MaterialDocumentErrorResponse: {
-            /** @description 利用者へ伝えるエラーメッセージ */
-            detail: string;
-            error_code: components["schemas"]["DocumentErrorCode"];
         };
         QuizQuestionItem: {
             /**
@@ -985,9 +966,8 @@ export interface components {
             /** @description エラーメッセージ */
             detail: string;
             /**
-             * @description 機械可読のエラー識別子。`active_job_exists` / `material_not_indexed` / `material_not_attached_to_lecture` / `no_topic_attached` / `lambda_invoke_failed` / `invalid_explanation` / `quiz_disabled` のいずれか。
+             * @description 機械可読のエラー識別子。`active_job_exists` / `material_not_indexed` / `material_not_attached_to_lecture` / `no_topic_attached` / `lambda_invoke_failed` / `invalid_explanation` / `quiz_disabled` / `document_not_found` / `reference_document_required` のいずれか。
              *     既存エラーは error_code 未設定で互換。
-             *     教材の言語版に関するエラーの `error_code` は `MaterialDocumentErrorResponse` の `DocumentErrorCode` を参照。
              */
             error_code?: string | null;
         };
@@ -1256,14 +1236,6 @@ export interface components {
          * @enum {string|null}
          */
         FileType: "pdf" | "ipynb" | "txt" | null;
-        /**
-         * @description 教材の言語版に関する機械可読のエラー識別子:
-         *     - document_not_found: 指定した言語版が存在しない、削除済み、アクセス範囲外、または教材ごと削除済み（404）。別の言語版へは置き換えず、代替の言語版IDも返さない
-         *     - reference_document_required: 言語版（`document_id`）を指定しない教材の添付参照を送った（422）
-         * @example document_not_found
-         * @enum {string}
-         */
-        DocumentErrorCode: "document_not_found" | "reference_document_required";
         RootParent: {
             /**
              * @description 第一階層に新しい sequence を作成する（最初のやりとりの編集）。
@@ -1298,11 +1270,12 @@ export interface components {
             material_id: string;
             /**
              * Format: uuid
-             * @description 添付した言語版（document）のID。閲覧していた言語版を記録し、受信時・再表示時の言語設定では選び直さない。
-             *     教材全体への添付は言語版だけを固定し、revision・箇所は固定しない（同じ document の内容更新には追従する）。
-             *     クライアントは閲覧中の言語版のIDを必ず指定する。
-             *     言語版を特定できない既存の添付参照は null（利用不可として扱い、他の言語版へ結び直さない）。
-             *     多言語登録の有効化後に省略した送信は `reference_document_required`（422）で拒否される。
+             * @description 添付した言語版（document）のID。閲覧していた言語版を記録し、言語設定では選び直さない。
+             *     言語版だけを固定し、revision・箇所は固定しない（同じ document の内容更新には追従する）。
+             *     送信時は、閲覧中の言語版のIDを指定するか、省略する（旧クライアント互換のため省略可能）。
+             *     省略した教材の添付参照は `reference_document_required`（422）で拒否されることがある。
+             *     null は保存済みの参照を返す応答でのみ現れ、言語版を特定できないことを表す
+             *     （利用不可として扱い、他の言語版へ結び直さない）。
              * @example 660e8400-e29b-41d4-a716-446655440001
              */
             document_id?: string | null;
@@ -1421,7 +1394,7 @@ export interface components {
             external_url?: string | null;
             /**
              * Format: uuid
-             * @description 引用元の言語版（document）のID。実際に参照した言語版を指し、閲覧時の言語設定では選び直さない。
+             * @description 引用元の言語版（document）のID。実際に参照した言語版を指し、言語設定では選び直さない。
              *     固定先を特定できない場合は null（利用不可として扱い、他の言語版へ結び直さない）。
              *     言語版が削除された引用は応答から除外される。旧サーバーでは省略される。
              * @example 660e8400-e29b-41d4-a716-446655440001
@@ -1687,30 +1660,6 @@ export interface components {
         };
     };
     responses: {
-        /** @description 認証エラー（トークンが無効または期限切れ） */
-        Unauthorized: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["ErrorResponse"];
-            };
-        };
-        /** @description 言語版が存在しない、削除済み、アクセス範囲外、教材ごと削除済み（`document_not_found`）。これらは区別しない */
-        DocumentNotFound: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                /**
-                 * @example {
-                 *       "detail": "この教材の指定された言語版は利用できません",
-                 *       "error_code": "document_not_found"
-                 *     }
-                 */
-                "application/json": components["schemas"]["MaterialDocumentErrorResponse"];
-            };
-        };
         /** @description 指定した言語版の詳細 */
         MaterialDocumentDetail: {
             headers: {
@@ -2355,7 +2304,15 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["MaterialDocumentDetail"];
-            401: components["responses"]["Unauthorized"];
+            /** @description 認証エラー（トークンが無効または期限切れ） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description いずれのコースにも所属していない */
             403: {
                 headers: {
@@ -2365,7 +2322,18 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            404: components["responses"]["DocumentNotFound"];
+            /**
+             * @description 言語版が存在しない、削除済み、アクセス範囲外、教材ごと削除済み（`error_code: document_not_found`）。
+             *     これらは区別しない
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     streamChat: {
@@ -2438,8 +2406,7 @@ export interface operations {
             };
             /**
              * @description バリデーションエラー（空メッセージ等）。
-             *     多言語登録の有効化後に、言語版（`document_id`）を指定しない教材の添付参照を送った場合は
-             *     `error_code: reference_document_required`（`MaterialDocumentErrorResponse` と同じ形式）を返す。
+             *     `document_id` を省略した教材の添付参照は、`error_code: reference_document_required` で拒否されることがある。
              */
             422: {
                 headers: {
