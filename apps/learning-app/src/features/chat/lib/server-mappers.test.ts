@@ -77,7 +77,7 @@ describe('serverMessageToStore', () => {
     ])
   })
 
-  it('引用の言語版・revision を camelCase へ変換する', () => {
+  it('引用の言語版を camelCase へ変換する', () => {
     const result = serverMessageToStore(
       serverMessage({
         role: 'assistant',
@@ -91,7 +91,6 @@ describe('serverMessageToStore', () => {
             document_type: 'file',
             document_id: 'doc-en',
             document_locale: 'en',
-            revision_id: null,
             page_number: 3,
           },
         ],
@@ -101,7 +100,6 @@ describe('serverMessageToStore', () => {
     expect(result.citations?.[0]).toMatchObject({
       documentId: 'doc-en',
       documentLocale: 'en',
-      revisionId: null,
       pageNumber: 3,
     })
   })

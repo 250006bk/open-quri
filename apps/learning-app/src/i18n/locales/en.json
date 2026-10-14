@@ -252,8 +252,6 @@
   "quiz_result_correct_summary": "{correct} of {total} correct",
   "quiz_result_total_time": "Total time: {time}",
   "quiz_result_questions_heading": "Questions presented",
-  "quiz_result_source_heading": "Source",
-  "quiz_result_source_none": "No source on record",
   "quiz_result_explanation_heading": "Explanation",
   "quiz_result_back_button": "Back to lecture",
   "quiz_result_retry_button": "Take it again",

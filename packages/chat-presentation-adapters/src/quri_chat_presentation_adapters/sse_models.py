@@ -188,16 +188,10 @@ class ChatStreamSourceDocument(BaseModel):
             pattern="^[a-z]{2}$",
         ),
     ] = None
-    revisionId: Annotated[
-        UUID | None,
-        Field(
-            description="引用元の revision のID。特定できない場合は省略し、現在の revision で補わない。"
-        ),
-    ] = None
     pageNumber: Annotated[
         int | None,
         Field(
-            description="引用元のページ番号。revision 内の位置であり、別の言語版の同じ番号へは対応づけない",
+            description="引用元のページ番号。引用元の言語版内の位置であり、別の言語版の同じ番号へは対応づけない",
             ge=1,
         ),
     ] = None

@@ -25,7 +25,7 @@ export interface CitationSourceItem {
    * - `documentType === 'file'` または未指定のときは null
    */
   externalUrl?: string | null
-  /** ページ番号（任意）。revision 内の位置で、別の言語版の同じ番号へは対応づけない */
+  /** ページ番号（任意）。引用元の言語版内の位置で、別の言語版の同じ番号へは対応づけない */
   pageNumber?: number
   /**
    * 引用元の言語版（document）の ID。回答が実際に参照した版を指し、表示言語では選び直さない。
@@ -34,8 +34,6 @@ export interface CitationSourceItem {
   documentId?: string | null
   /** 引用元の言語版の言語コード。documentId が null / 未指定のときは null / 未指定。 */
   documentLocale?: string | null
-  /** 引用元の revision の ID。当時の revision を特定できない場合は null（現在の revision で補わない）。 */
-  revisionId?: string | null
 }
 
 /**

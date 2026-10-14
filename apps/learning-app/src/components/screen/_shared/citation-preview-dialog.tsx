@@ -2,7 +2,7 @@ import { Suspense } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 import type { CitationSourceItem } from '@/components/ui/citation-sources'
 import { MaterialPreview } from '@/features/course'
-import { isMaterialUnavailableError } from '@/lib/api'
+import { isDocumentNotFoundError } from '@/lib/api'
 import { t } from '@/i18n/messages'
 import { ContentPreviewDialog } from './content-preview-dialog'
 
@@ -33,7 +33,7 @@ export function CitationPreviewDialog({ source, onClose }: CitationPreviewDialog
             // 言語版の削除・アクセス範囲外は再試行しても変わらないので、読み込み失敗とは分けて案内する
             fallbackRender={({ error }) => (
               <div className={PREVIEW_MESSAGE_CLASS}>
-                {isMaterialUnavailableError(error)
+                {isDocumentNotFoundError(error)
                   ? t('material_document_unavailable')
                   : t('material_preview_load_error')}
               </div>

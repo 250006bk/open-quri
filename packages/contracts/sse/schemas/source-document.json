@@ -60,15 +60,10 @@
       "pattern": "^[a-z]{2}$",
       "description": "引用元の言語版の言語コード（ISO 639-1 の 2 文字）。documentId と同時に付与される。"
     },
-    "revisionId": {
-      "type": "string",
-      "format": "uuid",
-      "description": "引用元の revision のID。特定できない場合は省略し、現在の revision で補わない。"
-    },
     "pageNumber": {
       "type": "integer",
       "minimum": 1,
-      "description": "引用元のページ番号。revision 内の位置であり、別の言語版の同じ番号へは対応づけない"
+      "description": "引用元のページ番号。引用元の言語版内の位置であり、別の言語版の同じ番号へは対応づけない"
     }
   }
 }

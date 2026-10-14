@@ -50,10 +50,8 @@ MaterialBase:
       description: |
         通常閲覧で実際に選択された言語版。`document_type` / `file_type` / `content_url` など
         言語版ごとに決まる値は、すべてこの言語版のものを指す。
+        設定言語の版でないことは、`document.locale` と設定言語の比較で判別できる。
         旧サーバーでは省略される。
-    document_resolution:
-      $ref: '#/DocumentResolution'
-      description: 言語版をどの段階で選択したか。旧サーバーでは省略される。
 MaterialDetail:
   allOf:
     - $ref: '#/MaterialBase'
@@ -183,13 +181,6 @@ IndexingStatus:
     - failed: インデックス化失敗
     - skipped: チャット参照対象外のためインデックス化しない
   example: pending
-DocumentLocale:
-  type: string
-  pattern: ^[a-z]{2}$
-  description: |
-    教材の言語版の言語コード。ISO 639-1 の 2 文字（例: `ja` / `en` / `fr`）。
-    登録できるのは教材が属するコースの対応言語のみ。
-  example: ja
 MaterialDocumentSummary:
   type: object
   required:
@@ -208,7 +199,7 @@ MaterialDocumentSummary:
       description: 言語版（document）のID。教材IDとは別の識別子
       example: 660e8400-e29b-41d4-a716-446655440001
     locale:
-      $ref: '#/DocumentLocale'
+      $ref: users.yaml#/DisplayLocale
     title:
       type: string
       description: この言語版のタイトル。翻訳が未準備なら原題が登録される
@@ -233,7 +224,7 @@ MaterialDocumentDetail:
     - downloadable
   description: |
     特定の言語版の詳細。言語の解決（フォールバック）を行わず、指定された言語版だけを返す。
-    チャット引用・添付参照・問題出典の遷移先と、特定言語版のダウンロードに使う。
+    チャット引用・添付参照の遷移先と、特定言語版のダウンロードに使う。
   properties:
     id:
       type: string
@@ -246,7 +237,7 @@ MaterialDocumentDetail:
       description: 教材ID
       example: 550e8400-e29b-41d4-a716-446655440000
     locale:
-      $ref: '#/DocumentLocale'
+      $ref: users.yaml#/DisplayLocale
     title:
       type: string
       description: この言語版のタイトル
@@ -291,56 +282,16 @@ MaterialDocumentDetail:
       nullable: true
       description: content_url の有効期限（秒）。LinkDocument・null の場合は null。
       example: 3600
-DocumentResolutionReason:
-  type: string
-  enum:
-    - display_locale
-    - english
-    - course_primary_locale
-    - remaining_locale
-  description: |
-    通常閲覧で言語版を選んだ段階。次の順に閲覧可能な言語版を探し、最初に見つかった段階を返す:
-    - display_locale: 受講生の設定言語
-    - english: 英語（`en`）
-    - course_primary_locale: コースの主言語
-    - remaining_locale: 残りの言語を言語コードの昇順で並べた先頭
-  example: english
-DocumentResolution:
-  type: object
-  required:
-    - display_locale
-    - reason
-  description: 通常閲覧での言語版の選択結果。引用・添付参照・特定言語版の取得では返さない（それらは言語を解決しない）。
-  properties:
-    display_locale:
-      $ref: users.yaml#/DisplayLocale
-      description: 解決に使った受講生の設定言語
-    reason:
-      $ref: '#/DocumentResolutionReason'
 DocumentErrorCode:
   type: string
   enum:
-    - document_locale_duplicated
-    - document_locale_not_supported_by_course
-    - last_document_cannot_be_deleted
-    - material_not_found
     - document_not_found
     - reference_document_required
-    - generation_input_revision_missing
-    - generation_input_document_deleted
   description: |
-    教材の言語版に関する機械可読のエラー識別子。語彙を共有するための定義で、
-    言語版の追加・更新・削除（運営者向け）は本契約に含めず、非公開側の契約が同じ識別子で返す。
-    本契約の操作が返すのは `material_not_found` / `document_not_found` と、添付参照の `reference_document_required`。
-    - document_locale_duplicated: 同じ教材に同じ言語の言語版が既にある（409）
-    - document_locale_not_supported_by_course: 言語がコースの対応言語に含まれない（422）
-    - last_document_cannot_be_deleted: 教材に残る最後の言語版は削除できない。教材全体の削除で扱う（409）
-    - material_not_found: 教材が存在しない、または削除済み・アクセス範囲外（404）
-    - document_not_found: 指定した言語版が存在しない、削除済み、またはアクセス範囲外（404）。別の言語版へは置き換えず、代替の言語版IDも返さない
-    - reference_document_required: 多言語登録の有効化後に、言語版を指定しない教材の添付参照を送った（422）
-    - generation_input_revision_missing: 問題生成の入力 document に確定できる revision がなく、生成を開始できない（409）
-    - generation_input_document_deleted: 問題生成の処理中に入力 document が削除されたため、別の版へ置き換えず生成を失敗として扱う（ジョブの失敗理由）
-  example: document_locale_duplicated
+    教材の言語版に関する機械可読のエラー識別子:
+    - document_not_found: 指定した言語版が存在しない、削除済み、アクセス範囲外、または教材ごと削除済み（404）。別の言語版へは置き換えず、代替の言語版IDも返さない
+    - reference_document_required: 言語版（`document_id`）を指定しない教材の添付参照を送った（422）
+  example: document_not_found
 MaterialDocumentErrorResponse:
   type: object
   required:

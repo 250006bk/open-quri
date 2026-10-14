@@ -130,7 +130,7 @@ describe('useMaterialDownloadQueue', () => {
 
     // 設定言語が変わった直後でも、通常閲覧の解決（getMaterial）に任せず表示中の版を取る
     await waitFor(() => expect(deferreds).toHaveLength(1))
-    expect(deferreds[0]!.url).toContain('/v1/materials/mat-a/documents/doc-en')
+    expect(deferreds[0]!.url).toContain('/v1/documents/doc-en')
 
     await act(async () => {
       deferreds[0]!.resolve(
@@ -167,7 +167,7 @@ describe('useMaterialDownloadQueue', () => {
     })
 
     await waitFor(() => expect(deferreds).toHaveLength(1))
-    expect(deferreds[0]!.url).not.toContain('/documents/')
+    expect(deferreds[0]!.url).not.toContain('/v1/documents/')
   })
 
   it('保存を起動するアンカーに download 属性を付ける（同一オリジンの URL で遷移せず保存にするため）', async () => {

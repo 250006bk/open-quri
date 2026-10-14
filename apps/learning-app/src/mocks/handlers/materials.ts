@@ -318,28 +318,21 @@ function documentsOf(materialId: string, japaneseTitle: string): MockDocument[] 
 
 /**
  * 通常閲覧の言語解決（設定言語 → 英語 → コース主言語 → 残りの言語コード昇順）。
- * 実 backend と同じ順序で、選んだ段階（reason）も返す。
+ * 実 backend と同じ順序で選ぶ。
  */
-function resolveDocument(documents: MockDocument[]) {
-  const displayLocale = getCurrentLocale()
-  const steps = [
-    { reason: 'display_locale', locale: displayLocale },
-    { reason: 'english', locale: 'en' },
-    { reason: 'course_primary_locale', locale: COURSE_PRIMARY_LOCALE },
-  ] as const
-  for (const step of steps) {
-    const document = documents.find((d) => d.locale === step.locale)
-    if (document) return { document, reason: step.reason }
+function resolveDocument(documents: MockDocument[]): MockDocument {
+  for (const locale of [getCurrentLocale(), 'en', COURSE_PRIMARY_LOCALE]) {
+    const document = documents.find((d) => d.locale === locale)
+    if (document) return document
   }
-  const [remaining] = [...documents].sort((a, b) => a.locale.localeCompare(b.locale))
-  return { document: remaining!, reason: 'remaining_locale' as const }
+  return [...documents].sort((a, b) => a.locale.localeCompare(b.locale))[0]!
 }
 
 /** 教材の通常閲覧・一覧の応答へ、選ばれた言語版の値（title / revised_at / document）を載せる */
 function withSelectedDocument<T extends { id: string; title: string; indexing_status: string }>(
   material: T
 ) {
-  const { document, reason } = resolveDocument(documentsOf(material.id, material.title))
+  const document = resolveDocument(documentsOf(material.id, material.title))
   return {
     ...material,
     // 旧フィールドは選ばれた言語版と同値（契約の互換方針）
@@ -352,7 +345,6 @@ function withSelectedDocument<T extends { id: string; title: string; indexing_st
       indexing_status: material.indexing_status,
       revised_at: document.revised_at,
     },
-    document_resolution: { display_locale: getCurrentLocale(), reason },
   }
 }
 
@@ -518,25 +510,26 @@ export const materialsHandlers = [
   }),
 
   // 特定の言語版。言語は解決せず、指定された版だけを返す（引用・添付参照・ダウンロード用）。
-  // `<教材ID>-deleted` は削除済みの版を表すデモ用 ID で、別の言語版へは置き換えず 404 になる。
-  http.get('/v1/materials/:materialId/documents/:documentId', async ({ params }) => {
-    const { materialId, documentId } = params as { materialId: string; documentId: string }
+  // 存在しない ID（デモの `<教材ID>-deleted` など）は、削除済みの版として別の言語版へ置き換えず 404 になる。
+  http.get('/v1/documents/:documentId', async ({ params }) => {
+    const { documentId } = params as { documentId: string }
     await delay(200)
 
-    const material = getAllMaterials().find((m) => m.id === materialId)
-    if (!material) {
-      return HttpResponse.json(
-        { detail: 'Material not found', error_code: 'material_not_found' },
-        { status: 404 }
-      )
-    }
-    const document = documentsOf(material.id, material.title).find((d) => d.id === documentId)
-    if (!document) {
+    // document の ID は単独で一意。親の教材は応答の material_id から辿る
+    const found = getAllMaterials()
+      .map((m) => ({
+        material: m,
+        document: documentsOf(m.id, m.title).find((d) => d.id === documentId),
+      }))
+      .find((entry) => entry.document)
+    if (!found?.document) {
+      // 削除済み・アクセス範囲外・教材ごと削除済みを区別しない
       return HttpResponse.json(
         { detail: 'Material document not found', error_code: 'document_not_found' },
         { status: 404 }
       )
     }
+    const { material, document } = found
     return HttpResponse.json({
       id: document.id,
       material_id: material.id,

@@ -86,15 +86,6 @@ QuizAnswerResult:
         - string
         - 'null'
       description: 講師が設定した解説文（任意項目。未設定の場合は null）
-    source:
-      oneOf:
-        - $ref: questions.yaml#/QuestionSource
-        - type: 'null'
-      description: |
-        問題の出典（根拠）。生成に使った言語版・revision・箇所を固定して開くための情報で、
-        表示言語によるフォールバックを適用しない。出典の記録がない問題・旧サーバーでは省略または null。
-        出典の言語版が削除された場合は `material_id` / `document_id` が null になり（記録なし）、
-        問題と抜粋・タイトルのスナップショットは残る。
 TopicScore:
   type: object
   required:

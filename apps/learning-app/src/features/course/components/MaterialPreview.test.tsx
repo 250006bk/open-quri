@@ -126,9 +126,9 @@ describe('MaterialPreview', () => {
       expect(viewer).toHaveAttribute('data-url', 'https://example.com/en.pdf')
       expect(mockApiGet).toHaveBeenCalledTimes(1)
       expect(mockApiGet).toHaveBeenCalledWith(
-        '/v1/materials/{material_id}/documents/{document_id}',
+        '/v1/documents/{document_id}',
         expect.objectContaining({
-          params: { path: { material_id: FILE_MATERIAL_FIXTURE.id, document_id: 'doc-en' } },
+          params: { path: { document_id: 'doc-en' } },
         })
       )
     })

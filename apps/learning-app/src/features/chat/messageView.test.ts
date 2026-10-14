@@ -73,7 +73,7 @@ describe('toChatMessageItemFromStore', () => {
     ])
   })
 
-  it('引用元の言語版・revision を表示用モデルへ引き継ぐ', () => {
+  it('引用元の言語版を表示用モデルへ引き継ぐ', () => {
     const item = toChatMessageItemFromStore({
       ...baseStoreMessage,
       citations: [
@@ -85,7 +85,6 @@ describe('toChatMessageItemFromStore', () => {
           materialId: 'mat-1',
           documentId: 'doc-en',
           documentLocale: 'en',
-          revisionId: 'rev-1',
           pageNumber: 3,
         },
       ],
@@ -94,7 +93,6 @@ describe('toChatMessageItemFromStore', () => {
     expect(item.citations?.[0]).toMatchObject({
       documentId: 'doc-en',
       documentLocale: 'en',
-      revisionId: 'rev-1',
     })
   })
 
@@ -158,7 +156,7 @@ describe('toChatMessageItemFromServer', () => {
     })
   })
 
-  it('引用元の言語版・revision を表示用モデルへ引き継ぎ、固定先を特定できない引用は null のまま渡す', () => {
+  it('引用元の言語版を表示用モデルへ引き継ぎ、固定先を特定できない引用は null のまま渡す', () => {
     const base = {
       source_type: 'material',
       media_type: 'application/pdf',
@@ -178,17 +176,16 @@ describe('toChatMessageItemFromServer', () => {
           ...base,
           document_id: 'doc-en',
           document_locale: 'en',
-          revision_id: 'rev-1',
           page_number: 2,
         },
-        { ...base, document_id: null, document_locale: null, revision_id: null },
+        { ...base, document_id: null, document_locale: null },
       ],
       trace_steps: [],
     })
 
     expect(item.citations).toMatchObject([
-      { documentId: 'doc-en', documentLocale: 'en', revisionId: 'rev-1', pageNumber: 2 },
-      { documentId: null, documentLocale: null, revisionId: null },
+      { documentId: 'doc-en', documentLocale: 'en', pageNumber: 2 },
+      { documentId: null, documentLocale: null },
     ])
   })
 

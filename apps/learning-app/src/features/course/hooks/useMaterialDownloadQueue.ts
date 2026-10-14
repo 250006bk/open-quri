@@ -87,8 +87,8 @@ export function useMaterialDownloadQueue({
   const fetchSource = useCallback(
     async (target: DownloadTarget): Promise<DownloadSource> => {
       const { data, error, response } = target.documentId
-        ? await client.GET('/v1/materials/{material_id}/documents/{document_id}', {
-            params: { path: { material_id: target.id, document_id: target.documentId } },
+        ? await client.GET('/v1/documents/{document_id}', {
+            params: { path: { document_id: target.documentId } },
           })
         : await client.GET('/v1/materials/{material_id}', {
             params: { path: { material_id: target.id } },

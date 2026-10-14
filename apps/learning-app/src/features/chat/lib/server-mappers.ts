@@ -40,7 +40,6 @@ export function serverCitationToStore(c: ServerCitation): Citation {
     pageNumber: c.page_number,
     documentId: c.document_id,
     documentLocale: c.document_locale,
-    revisionId: c.revision_id,
   }
 }
 

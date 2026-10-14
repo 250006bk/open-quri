@@ -71,17 +71,6 @@ class FileType(StrEnum):
     txt = "txt"
 
 
-class DisplayLocale(RootModel[str]):
-    root: Annotated[
-        str,
-        Field(
-            description="受講生の UI 表示言語。ISO 639-1 の 2 文字の言語コード（例: `ja` / `en` / `fr`）",
-            examples=["ja"],
-            pattern="^[a-z]{2}$",
-        ),
-    ]
-
-
 class DocumentType(StrEnum):
     link = "link"
     file = "file"
@@ -95,22 +84,15 @@ class IndexingStatus(StrEnum):
     skipped = "skipped"
 
 
-class DocumentLocale(RootModel[str]):
+class DisplayLocale(RootModel[str]):
     root: Annotated[
         str,
         Field(
-            description="教材の言語版の言語コード。ISO 639-1 の 2 文字（例: `ja` / `en` / `fr`）。\n登録できるのは教材が属するコースの対応言語のみ。\n",
+            description="受講生の UI 表示言語。ISO 639-1 の 2 文字の言語コード（例: `ja` / `en` / `fr`）",
             examples=["ja"],
             pattern="^[a-z]{2}$",
         ),
     ]
-
-
-class DocumentResolutionReason(StrEnum):
-    display_locale = "display_locale"
-    english = "english"
-    course_primary_locale = "course_primary_locale"
-    remaining_locale = "remaining_locale"
 
 
 class MaterialDocumentDetail(BaseModel):
@@ -125,7 +107,7 @@ class MaterialDocumentDetail(BaseModel):
         UUID,
         Field(description="教材ID", examples=["550e8400-e29b-41d4-a716-446655440000"]),
     ]
-    locale: DocumentLocale
+    locale: DisplayLocale
     title: Annotated[
         str, Field(description="この言語版のタイトル", examples=["第1回講義スライド"])
     ]
@@ -179,14 +161,8 @@ class MaterialDocumentDetail(BaseModel):
 
 
 class DocumentErrorCode(StrEnum):
-    document_locale_duplicated = "document_locale_duplicated"
-    document_locale_not_supported_by_course = "document_locale_not_supported_by_course"
-    last_document_cannot_be_deleted = "last_document_cannot_be_deleted"
-    material_not_found = "material_not_found"
     document_not_found = "document_not_found"
     reference_document_required = "reference_document_required"
-    generation_input_revision_missing = "generation_input_revision_missing"
-    generation_input_document_deleted = "generation_input_document_deleted"
 
 
 class QuestionType(StrEnum):
@@ -196,82 +172,6 @@ class QuestionType(StrEnum):
 class QuestionTopicRef(BaseModel):
     slug: Annotated[str, Field(description="トピックのslug")]
     names: Annotated[list[TopicName], Field(description="トピック名称一覧（多言語）")]
-
-
-class QuestionGenerationInputSelection(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    document_id: Annotated[
-        UUID,
-        Field(
-            description="入力に使う言語版（document）のID",
-            examples=["660e8400-e29b-41d4-a716-446655440001"],
-        ),
-    ]
-
-
-class QuestionGenerationInput(BaseModel):
-    document_id: Annotated[
-        UUID,
-        Field(
-            description="入力に使った言語版（document）のID",
-            examples=["660e8400-e29b-41d4-a716-446655440001"],
-        ),
-    ]
-    revision_id: Annotated[
-        UUID,
-        Field(
-            description="生成開始時に確定した入力 revision のID",
-            examples=["770e8400-e29b-41d4-a716-446655440002"],
-        ),
-    ]
-
-
-class QuestionSource(BaseModel):
-    material_id: Annotated[
-        UUID | None,
-        Field(
-            description="出典の教材ID。言語版を開くパス（`getMaterialDocument`）に必要な教材を指す。\n`document_id` と同じく、言語版の削除や特定不能の場合は null（記録なし）。\n",
-            examples=["550e8400-e29b-41d4-a716-446655440000"],
-        ),
-    ] = None
-    document_id: Annotated[
-        UUID | None,
-        Field(
-            description="出典の言語版（document）のID。移行前の出典は移行時点の document に固定される。\n言語版の削除や特定不能の場合は null（元教材参照は記録なし。別の言語版へ結び直さない）。\n",
-            examples=["660e8400-e29b-41d4-a716-446655440001"],
-        ),
-    ] = None
-    revision_id: Annotated[
-        UUID | None,
-        Field(
-            description="出典の revision のID。当時のrevisionを特定できない場合は null（未特定）。\nnull を移行時点の現在の revision で補わない。\n",
-            examples=["770e8400-e29b-41d4-a716-446655440002"],
-        ),
-    ] = None
-    page_number: Annotated[
-        int | None,
-        Field(
-            description="出典の箇所（ページ番号）。revision 内の位置であり、別の言語版の同じ番号へは対応づけない",
-            examples=[3],
-            ge=1,
-        ),
-    ] = None
-    title: Annotated[
-        str,
-        Field(
-            description="生成時点の言語版のタイトル。後でタイトルが変更されても書き換えない",
-            examples=["第1回講義スライド"],
-        ),
-    ]
-    excerpt: Annotated[
-        str,
-        Field(
-            description="生成時点の根拠抜粋",
-            examples=["ニューラルネットワークは、生物の神経系を模した計算モデルです。"],
-        ),
-    ]
 
 
 class Answer(StrEnum):
@@ -310,12 +210,6 @@ class QuizAnswerResult(BaseModel):
         str | None,
         Field(description="講師が設定した解説文（任意項目。未設定の場合は null）"),
     ]
-    source: Annotated[
-        QuestionSource | None,
-        Field(
-            description="問題の出典（根拠）。生成に使った言語版・revision・箇所を固定して開くための情報で、\n表示言語によるフォールバックを適用しない。出典の記録がない問題・旧サーバーでは省略または null。\n出典の言語版が削除された場合は `material_id` / `document_id` が null になり（記録なし）、\n問題と抜粋・タイトルのスナップショットは残る。\n"
-        ),
-    ] = None
 
 
 class TopicScore(BaseModel):
@@ -411,7 +305,7 @@ class ContextReference1(BaseModel):
     document_id: Annotated[
         UUID | None,
         Field(
-            description="添付した言語版（document）のID。閲覧していた言語版を記録し、受信時・再表示時の言語設定では選び直さない。\n教材全体への添付は言語版だけを固定し、revision・箇所は固定しない（同じ document の内容更新には追従する）。\nクライアントは閲覧中の言語版のIDを必ず指定する。\n移行で言語版を特定できなかった既存の添付参照は null（利用不可として扱い、他の言語版へ結び直さない）。\n多言語登録の有効化後に省略した送信は `reference_document_required`（422）で拒否される。\n",
+            description="添付した言語版（document）のID。閲覧していた言語版を記録し、受信時・再表示時の言語設定では選び直さない。\n教材全体への添付は言語版だけを固定し、revision・箇所は固定しない（同じ document の内容更新には追従する）。\nクライアントは閲覧中の言語版のIDを必ず指定する。\n言語版を特定できない既存の添付参照は null（利用不可として扱い、他の言語版へ結び直さない）。\n多言語登録の有効化後に省略した送信は `reference_document_required`（422）で拒否される。\n",
             examples=["660e8400-e29b-41d4-a716-446655440001"],
         ),
     ] = None
@@ -677,13 +571,6 @@ class TopicListItem(BaseModel):
     names: Annotated[list[TopicName], Field(min_length=1)]
 
 
-class DocumentResolution(BaseModel):
-    display_locale: Annotated[
-        DisplayLocale, Field(description="解決に使った受講生の設定言語")
-    ]
-    reason: DocumentResolutionReason
-
-
 class MaterialDocumentSummary(BaseModel):
     id: Annotated[
         UUID,
@@ -692,7 +579,7 @@ class MaterialDocumentSummary(BaseModel):
             examples=["660e8400-e29b-41d4-a716-446655440001"],
         ),
     ]
-    locale: DocumentLocale
+    locale: DisplayLocale
     title: Annotated[
         str,
         Field(
@@ -845,21 +732,14 @@ class Citation(BaseModel):
     document_id: Annotated[
         UUID | None,
         Field(
-            description="引用元の言語版（document）のID。実際に参照した言語版を指し、閲覧時の言語設定では選び直さない。\n移行前の引用は 1 対 1 だった移行時点の document に固定される。\n固定先を特定できない場合は null（利用不可として扱い、他の言語版へ結び直さない）。\n言語版が削除された引用は応答から除外される。旧サーバーでは省略される。\n",
+            description="引用元の言語版（document）のID。実際に参照した言語版を指し、閲覧時の言語設定では選び直さない。\n固定先を特定できない場合は null（利用不可として扱い、他の言語版へ結び直さない）。\n言語版が削除された引用は応答から除外される。旧サーバーでは省略される。\n",
             examples=["660e8400-e29b-41d4-a716-446655440001"],
         ),
     ] = None
     document_locale: Annotated[
-        DocumentLocale | None,
+        DisplayLocale | None,
         Field(
             description="引用元の言語版の言語コード。document_id が null の場合は null。"
-        ),
-    ] = None
-    revision_id: Annotated[
-        UUID | None,
-        Field(
-            description="引用元の revision のID。当時のrevisionを特定できない旧引用では null（未特定）。\nnull を現在の revision で補わない。\n",
-            examples=["770e8400-e29b-41d4-a716-446655440002"],
         ),
     ] = None
     page_number: Annotated[
@@ -975,12 +855,8 @@ class MaterialBase(BaseModel):
     document: Annotated[
         MaterialDocumentSummary | None,
         Field(
-            description="通常閲覧で実際に選択された言語版。`document_type` / `file_type` / `content_url` など\n言語版ごとに決まる値は、すべてこの言語版のものを指す。\n旧サーバーでは省略される。\n"
+            description="通常閲覧で実際に選択された言語版。`document_type` / `file_type` / `content_url` など\n言語版ごとに決まる値は、すべてこの言語版のものを指す。\n設定言語の版でないことは、`document.locale` と設定言語の比較で判別できる。\n旧サーバーでは省略される。\n"
         ),
-    ] = None
-    document_resolution: Annotated[
-        DocumentResolution | None,
-        Field(description="言語版をどの段階で選択したか。旧サーバーでは省略される。"),
     ] = None
 
 

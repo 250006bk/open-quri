@@ -10,7 +10,6 @@ export interface MockCitation {
   /** 引用した言語版。回答時点の版を指し、表示言語を変えても開く先は変わらない */
   documentId?: string
   documentLocale?: string
-  revisionId?: string
 }
 
 export interface MockResponse {
@@ -49,7 +48,6 @@ export const mockResponses: Record<string, MockResponse> = {
         pageNumber: 3,
         documentId: 'llm-2026s-lecture-01-mat-1-en',
         documentLocale: 'en',
-        revisionId: '770e8400-e29b-41d4-a716-446655440002',
       },
       {
         // 削除された言語版を引用した過去の回答。開いても別言語へ置き換えず利用不可を案内する
@@ -62,7 +60,6 @@ export const mockResponses: Record<string, MockResponse> = {
         pageNumber: 5,
         documentId: 'llm-2026s-lecture-01-mat-1-deleted',
         documentLocale: 'fr',
-        revisionId: '770e8400-e29b-41d4-a716-446655440003',
       },
       {
         sourceType: 'material',

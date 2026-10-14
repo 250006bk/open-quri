@@ -82,19 +82,17 @@ function ResolvedMaterialPreview({
 }
 
 function PinnedDocumentPreview({
-  materialId,
   documentId,
   initialPage,
 }: {
-  materialId: string
   documentId: string
   initialPage?: number
 }) {
   const $api = useApi()
   const { data: document } = $api.useSuspenseQuery(
     'get',
-    '/v1/materials/{material_id}/documents/{document_id}',
-    { params: { path: { material_id: materialId, document_id: documentId } } },
+    '/v1/documents/{document_id}',
+    { params: { path: { document_id: documentId } } },
     { staleTime: 3 * 60 * 1000 }
   )
 
@@ -125,11 +123,5 @@ export function MaterialPreview({ materialId, documentId, initialPage }: Materia
   if (documentId === undefined) {
     return <ResolvedMaterialPreview materialId={materialId} initialPage={initialPage} />
   }
-  return (
-    <PinnedDocumentPreview
-      materialId={materialId}
-      documentId={documentId}
-      initialPage={initialPage}
-    />
-  )
+  return <PinnedDocumentPreview documentId={documentId} initialPage={initialPage} />
 }

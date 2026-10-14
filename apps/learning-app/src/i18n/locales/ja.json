@@ -252,8 +252,6 @@
   "quiz_result_correct_summary": "{correct}問正解 / {total}問中",
   "quiz_result_total_time": "合計時間: {time}",
   "quiz_result_questions_heading": "出題された問題",
-  "quiz_result_source_heading": "出典",
-  "quiz_result_source_none": "出典の記録なし",
   "quiz_result_explanation_heading": "解説",
   "quiz_result_back_button": "講義に戻る",
   "quiz_result_retry_button": "もう一度チェックする",

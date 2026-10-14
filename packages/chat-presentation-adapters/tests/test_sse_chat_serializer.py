@@ -538,7 +538,7 @@ class TestWeeklyUsageLimitStop:
 
 
 class TestSourceDocumentDocumentIdentity:
-    """source-document が引用元の言語版・revision を表現できることを検証する。"""
+    """source-document が引用元の言語版を表現できることを検証する。"""
 
     _BASE = {
         "type": "source-document",
@@ -550,25 +550,23 @@ class TestSourceDocumentDocumentIdentity:
         "documentType": "file",
     }
 
-    def test_言語版とrevisionを持つ引用を受け付ける(self) -> None:
+    def test_言語版を持つ引用を受け付ける(self) -> None:
         event = ChatStreamSourceDocument.model_validate(
             {
                 **self._BASE,
                 "documentId": "55555555-5555-5555-5555-555555555555",
                 "documentLocale": "en",
-                "revisionId": "66666666-6666-6666-6666-666666666666",
             }
         )
 
         assert event.documentLocale == "en"
-        assert str(event.revisionId) == "66666666-6666-6666-6666-666666666666"
+        assert str(event.documentId) == "55555555-5555-5555-5555-555555555555"
 
     def test_旧サーバーの引用は言語版を持たなくても受け付ける(self) -> None:
         event = ChatStreamSourceDocument.model_validate(self._BASE)
 
         assert event.documentId is None
         assert event.documentLocale is None
-        assert event.revisionId is None
 
     def test_言語コードが2文字でなければ拒否する(self) -> None:
         with pytest.raises(ValidationError):

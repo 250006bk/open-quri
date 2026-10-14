@@ -35,7 +35,6 @@ const source = {
   materialId: 'mat-1',
   documentId: 'doc-en',
   documentLocale: 'en',
-  revisionId: 'rev-1',
   pageNumber: 3,
 }
 

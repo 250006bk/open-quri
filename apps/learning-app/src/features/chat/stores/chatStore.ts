@@ -26,8 +26,6 @@ export interface Citation {
   documentId?: string | null
   /** 引用元の言語版の言語コード。documentId が null / 未指定のときは null / 未指定。 */
   documentLocale?: string | null
-  /** 引用元の revision の ID。当時の revision を特定できない場合は null（現在の revision で補わない）。 */
-  revisionId?: string | null
 }
 
 /**

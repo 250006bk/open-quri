@@ -47,7 +47,6 @@ interface StoredMessage {
     page_number?: number
     document_id?: string
     document_locale?: string
-    revision_id?: string
   }>
   sent_at: string
   feedback: 'good' | 'bad' | null
@@ -403,7 +402,6 @@ export const chatHandlers = [
           document_id: c.documentId,
           ...(c.documentLocale != null && { document_locale: c.documentLocale }),
         }),
-        ...(c.revisionId != null && { revision_id: c.revisionId }),
       })),
       sent_at: new Date().toISOString(),
       feedback: null,
@@ -476,7 +474,6 @@ export const chatHandlers = [
                   documentId: c.documentId,
                   ...(c.documentLocale != null && { documentLocale: c.documentLocale }),
                 }),
-                ...(c.revisionId != null && { revisionId: c.revisionId }),
               })
             }
           }

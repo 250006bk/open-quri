@@ -372,7 +372,7 @@ describe('useChatStream', () => {
     await waitForStreamComplete('srv-1')
   })
 
-  it('source-document の言語版・revision を引用としてストアへ記録する', async () => {
+  it('source-document の言語版を引用としてストアへ記録する', async () => {
     const requestId = 'req-source-document'
     vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
@@ -392,7 +392,6 @@ describe('useChatStream', () => {
           documentType: 'file',
           documentId: 'doc-en',
           documentLocale: 'en',
-          revisionId: 'rev-1',
           pageNumber: 3,
         }),
         sseEvent(dataSequenceEvent()),
@@ -416,7 +415,6 @@ describe('useChatStream', () => {
         materialId: 'mat-1',
         documentId: 'doc-en',
         documentLocale: 'en',
-        revisionId: 'rev-1',
         pageNumber: 3,
       }),
     ])

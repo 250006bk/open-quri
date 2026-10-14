@@ -276,7 +276,6 @@ export function useChatStream(trackingThreadId?: string) {
                     pageNumber: event.pageNumber,
                     documentId: event.documentId,
                     documentLocale: event.documentLocale,
-                    revisionId: event.revisionId,
                   })
                 } else if (event.type === 'finish') {
                   receivedFinish = true

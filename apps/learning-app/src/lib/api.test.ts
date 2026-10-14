@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { isApiError, isMaterialUnavailableError, errorStatusMiddleware } from './api'
+import { isApiError, isDocumentNotFoundError, errorStatusMiddleware } from './api'
 
 /**
  * createAuthenticatedClient が返す fetch client のテスト
@@ -210,25 +210,26 @@ describe('isApiError', () => {
   })
 })
 
-describe('isMaterialUnavailableError', () => {
-  it.each(['document_not_found', 'material_not_found'])(
-    '言語版・教材が利用できないエラーコード %s に true を返す',
-    (errorCode) => {
-      expect(
-        isMaterialUnavailableError({ detail: '利用できません', status: 404, error_code: errorCode })
-      ).toBe(true)
-    }
-  )
+describe('isDocumentNotFoundError', () => {
+  it('言語版が利用できないエラーコード document_not_found に true を返す', () => {
+    expect(
+      isDocumentNotFoundError({
+        detail: '利用できません',
+        status: 404,
+        error_code: 'document_not_found',
+      })
+    ).toBe(true)
+  })
 
   it('その他のエラーコードや通信エラーには false を返す', () => {
     expect(
-      isMaterialUnavailableError({
+      isDocumentNotFoundError({
         detail: 'x',
         status: 422,
         error_code: 'reference_document_required',
       })
     ).toBe(false)
-    expect(isMaterialUnavailableError({ detail: 'x', status: 500 })).toBe(false)
-    expect(isMaterialUnavailableError(new TypeError('Failed to fetch'))).toBe(false)
+    expect(isDocumentNotFoundError({ detail: 'x', status: 500 })).toBe(false)
+    expect(isDocumentNotFoundError(new TypeError('Failed to fetch'))).toBe(false)
   })
 })

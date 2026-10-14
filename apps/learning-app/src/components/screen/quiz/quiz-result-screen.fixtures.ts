@@ -1,4 +1,4 @@
-import type { QuizResultAnswer, QuizResultData, QuizResultTopicScore } from './quiz-result-screen'
+import type { QuizResultData, QuizResultTopicScore } from './quiz-result-screen'
 
 /**
  * QuizResultScreen の test / story 共通フィクスチャ。`topic_scores` だけ差し替えて
@@ -11,7 +11,7 @@ import type { QuizResultAnswer, QuizResultData, QuizResultTopicScore } from './q
  */
 export function buildQuizResult(
   topicScores: QuizResultTopicScore[],
-  options: { withSampleAnswer?: boolean; source?: QuizResultAnswer['source'] } = {}
+  options: { withSampleAnswer?: boolean } = {}
 ): QuizResultData {
   return {
     total_questions: 10,
@@ -29,7 +29,6 @@ export function buildQuizResult(
             answer: 'yes',
             correct_answer: 'yes',
             explanation: '解説1',
-            source: options.source,
             elapsed_ms: 3500,
           },
         ]

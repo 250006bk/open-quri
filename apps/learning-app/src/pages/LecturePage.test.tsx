@@ -391,7 +391,6 @@ describe('LecturePage', () => {
         indexing_status: 'indexed',
         revised_at: '2026-04-01T12:00:00Z',
       },
-      document_resolution: { display_locale: 'ja', reason: 'english' },
     }
 
     beforeEach(() => {
@@ -438,7 +437,7 @@ describe('LecturePage', () => {
       await waitFor(() => expect(fetchSpy).toHaveBeenCalled())
       const fetched = fetchSpy.mock.calls[0]?.[0]
       expect(fetched instanceof Request ? fetched.url : String(fetched)).toContain(
-        '/v1/materials/mat-1/documents/doc-en'
+        '/v1/documents/doc-en'
       )
     })
   })

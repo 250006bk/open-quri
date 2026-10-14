@@ -27,7 +27,6 @@ export const UnidentifiedDocument: Story = {
       materialId: 'mat-1',
       documentId: null,
       documentLocale: null,
-      revisionId: null,
       pageNumber: 12,
     },
   },

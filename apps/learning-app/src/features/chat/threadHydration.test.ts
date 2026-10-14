@@ -51,7 +51,7 @@ describe('hydrateThreadFromServer', () => {
     })
   })
 
-  it('引用の言語版・revision を復元し、別言語へ選び直さない', () => {
+  it('引用の言語版を復元し、別言語へ選び直さない', () => {
     hydrateThreadFromServer('thread-2', {
       ...serverThread,
       id: 'thread-2',
@@ -68,7 +68,6 @@ describe('hydrateThreadFromServer', () => {
               document_type: 'file',
               document_id: 'doc-en',
               document_locale: 'en',
-              revision_id: 'rev-1',
               page_number: 3,
             },
           ],
@@ -82,7 +81,6 @@ describe('hydrateThreadFromServer', () => {
       materialId: 'mat-1',
       documentId: 'doc-en',
       documentLocale: 'en',
-      revisionId: 'rev-1',
     })
   })
 

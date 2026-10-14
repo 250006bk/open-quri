@@ -814,7 +814,6 @@ describe('MaterialPage', () => {
       ...mockMaterial,
       file_type: 'pdf',
       document: documentOf('doc-ja', 'ja', '講義スライド'),
-      document_resolution: { display_locale: 'ja', reason: 'display_locale' },
     }
     const english = {
       ...mockMaterial,
@@ -822,7 +821,6 @@ describe('MaterialPage', () => {
       file_type: 'pdf',
       content_url: 'https://example.com/en.pdf',
       document: documentOf('doc-en', 'en', 'Lecture slides'),
-      document_resolution: { display_locale: 'ja', reason: 'english' },
     }
     const respondWith = (material: unknown) =>
       mockApiGet.mockImplementation((url: string) =>

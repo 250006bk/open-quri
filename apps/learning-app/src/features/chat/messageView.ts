@@ -20,7 +20,6 @@ function storeCitationToItem(
     pageNumber: c.pageNumber,
     documentId: c.documentId,
     documentLocale: c.documentLocale,
-    revisionId: c.revisionId,
   }
 }
 
@@ -34,7 +33,6 @@ export function serverCitationToItem(c: ServerCitation): CitationSourceItem {
     pageNumber: c.page_number,
     documentId: c.document_id,
     documentLocale: c.document_locale,
-    revisionId: c.revision_id,
   }
 }
 
