@@ -71,17 +71,6 @@ class FileType(StrEnum):
     txt = "txt"
 
 
-class DisplayLocale(RootModel[str]):
-    root: Annotated[
-        str,
-        Field(
-            description="受講生の UI 表示言語。ISO 639-1 の 2 文字の言語コード（例: `ja` / `en` / `fr`）",
-            examples=["ja"],
-            pattern="^[a-z]{2}$",
-        ),
-    ]
-
-
 class DocumentType(StrEnum):
     link = "link"
     file = "file"
@@ -104,13 +93,6 @@ class DocumentLocale(RootModel[str]):
             pattern="^[a-z]{2}$",
         ),
     ]
-
-
-class DocumentResolutionReason(StrEnum):
-    display_locale = "display_locale"
-    english = "english"
-    course_primary_locale = "course_primary_locale"
-    remaining_locale = "remaining_locale"
 
 
 class MaterialDocumentDetail(BaseModel):
@@ -614,8 +596,15 @@ class MessageFeedbackRequest(BaseModel):
     type: MessageFeedbackType
 
 
-class UserSettings(BaseModel):
-    display_locale: DisplayLocale
+class DisplayLocale(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="受講生の UI 表示言語。ISO 639-1 の 2 文字の言語コード（例: `ja` / `en` / `fr`）",
+            examples=["ja"],
+            pattern="^[a-z]{2}$",
+        ),
+    ]
 
 
 class UpdateUserSettingsRequest(BaseModel):
@@ -662,13 +651,6 @@ class TopicListItem(BaseModel):
         str, Field(description="トピックのslug", examples=["machine-learning"])
     ]
     names: Annotated[list[TopicName], Field(min_length=1)]
-
-
-class DocumentResolution(BaseModel):
-    display_locale: Annotated[
-        DisplayLocale, Field(description="解決に使った受講生の設定言語")
-    ]
-    reason: DocumentResolutionReason
 
 
 class MaterialDocumentSummary(BaseModel):
@@ -869,6 +851,10 @@ class MyInstructorQuestionsResponse(BaseModel):
     ]
 
 
+class UserSettings(BaseModel):
+    display_locale: DisplayLocale
+
+
 class LectureDetail(BaseModel):
     slug: Annotated[str, Field(description="講義のslug", examples=["lecture-01"])]
     title: Annotated[
@@ -962,12 +948,8 @@ class MaterialBase(BaseModel):
     document: Annotated[
         MaterialDocumentSummary | None,
         Field(
-            description="通常閲覧で実際に選択された言語版。`document_type` / `file_type` / `content_url` など\n言語版ごとに決まる値は、すべてこの言語版のものを指す。\n旧サーバーでは省略される。\n"
+            description="通常閲覧で実際に選択された言語版。`document_type` / `file_type` / `content_url` など\n言語版ごとに決まる値は、すべてこの言語版のものを指す。\n設定言語の版でないことは、`document.locale` と設定言語の比較で判別できる。\n旧サーバーでは省略される。\n"
         ),
-    ] = None
-    document_resolution: Annotated[
-        DocumentResolution | None,
-        Field(description="言語版をどの段階で選択したか。旧サーバーでは省略される。"),
     ] = None
 
 

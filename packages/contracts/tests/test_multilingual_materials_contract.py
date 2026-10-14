@@ -7,7 +7,6 @@ from py_models import (
     ChatRequest,
     Citation,
     DocumentErrorCode,
-    DocumentResolutionReason,
     MaterialDetail,
     MaterialDocumentDetail,
     MaterialDocumentErrorResponse,
@@ -47,7 +46,6 @@ class TestMaterialBrowsing:
         material = model.model_validate(LEGACY_MATERIAL)
 
         assert material.document is None
-        assert material.document_resolution is None
 
     @pytest.mark.parametrize("model", [MaterialDetail, MaterialListItem])
     def test_教材共通情報と選択された言語版を区別して扱える(self, model):
@@ -58,7 +56,6 @@ class TestMaterialBrowsing:
                 "indexing_status": SELECTED_DOCUMENT["indexing_status"],
                 "revised_at": SELECTED_DOCUMENT["revised_at"],
                 "document": SELECTED_DOCUMENT,
-                "document_resolution": {"display_locale": "ja", "reason": "english"},
             }
         )
 
@@ -66,33 +63,6 @@ class TestMaterialBrowsing:
         assert material.document.locale.root == "en"
         assert material.document.title == "Lecture 1 slides"
         assert material.document.indexing_status.value == "pending"
-        assert material.document_resolution.display_locale.root == "ja"
-        assert material.document_resolution.reason is DocumentResolutionReason.english
-
-    @pytest.mark.parametrize(
-        "reason",
-        ["display_locale", "english", "course_primary_locale", "remaining_locale"],
-    )
-    def test_選ばれた理由は表示方針の各段階を表す(self, reason):
-        material = MaterialDetail.model_validate(
-            {
-                **LEGACY_MATERIAL,
-                "document": SELECTED_DOCUMENT,
-                "document_resolution": {"display_locale": "fr", "reason": reason},
-            }
-        )
-
-        assert material.document_resolution.reason.value == reason
-
-    def test_表示方針にない選択理由は拒否する(self):
-        with pytest.raises(ValidationError):
-            MaterialDetail.model_validate(
-                {
-                    **LEGACY_MATERIAL,
-                    "document": SELECTED_DOCUMENT,
-                    "document_resolution": {"display_locale": "ja", "reason": "alphabetical"},
-                }
-            )
 
 
 class TestMaterialDocument:

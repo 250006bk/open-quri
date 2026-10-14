@@ -260,7 +260,7 @@ export interface paths {
          * @description 指定されたIDの教材詳細を返す。
          *
          *     教材は複数の言語版（document）を持ち得る。通常閲覧では、閲覧可能な言語版から次の順に最初に見つかったものを
-         *     選び、`document` に選択された言語版、`document_resolution` に選択した段階を返す
+         *     選び、`document` に実際に選択された言語版を返す
          *     （同じ言語が複数の段階に現れる場合は重複を除く）。
          *     1. 受講生の設定言語
          *     2. 英語
@@ -1268,22 +1268,6 @@ export interface components {
              */
             revised_at: string;
         };
-        /**
-         * @description 通常閲覧で言語版を選んだ段階。次の順に閲覧可能な言語版を探し、最初に見つかった段階を返す:
-         *     - display_locale: 受講生の設定言語
-         *     - english: 英語（`en`）
-         *     - course_primary_locale: コースの主言語
-         *     - remaining_locale: 残りの言語を言語コードの昇順で並べた先頭
-         * @example english
-         * @enum {string}
-         */
-        DocumentResolutionReason: "display_locale" | "english" | "course_primary_locale" | "remaining_locale";
-        /** @description 通常閲覧での言語版の選択結果。引用・添付参照・特定言語版の取得では返さない（それらは言語を解決しない）。 */
-        DocumentResolution: {
-            /** @description 解決に使った受講生の設定言語 */
-            display_locale: components["schemas"]["DisplayLocale"];
-            reason: components["schemas"]["DocumentResolutionReason"];
-        };
         /** @description 教材の共通情報と、通常閲覧で選択された言語版の値。`MaterialDetail` と `MaterialListItem` が共有する。 */
         MaterialBase: {
             /**
@@ -1325,11 +1309,10 @@ export interface components {
             /**
              * @description 通常閲覧で実際に選択された言語版。`document_type` / `file_type` / `content_url` など
              *     言語版ごとに決まる値は、すべてこの言語版のものを指す。
+             *     設定言語の版でないことは、`document.locale` と設定言語の比較で判別できる。
              *     旧サーバーでは省略される。
              */
             document?: components["schemas"]["MaterialDocumentSummary"];
-            /** @description 言語版をどの段階で選択したか。旧サーバーでは省略される。 */
-            document_resolution?: components["schemas"]["DocumentResolution"];
         };
         /**
          * @description ファイル種別（FileDocumentのみ）:

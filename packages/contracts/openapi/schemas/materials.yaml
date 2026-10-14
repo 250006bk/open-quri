@@ -50,10 +50,8 @@ MaterialBase:
       description: |
         通常閲覧で実際に選択された言語版。`document_type` / `file_type` / `content_url` など
         言語版ごとに決まる値は、すべてこの言語版のものを指す。
+        設定言語の版でないことは、`document.locale` と設定言語の比較で判別できる。
         旧サーバーでは省略される。
-    document_resolution:
-      $ref: '#/DocumentResolution'
-      description: 言語版をどの段階で選択したか。旧サーバーでは省略される。
 MaterialDetail:
   allOf:
     - $ref: '#/MaterialBase'
@@ -291,32 +289,6 @@ MaterialDocumentDetail:
       nullable: true
       description: content_url の有効期限（秒）。LinkDocument・null の場合は null。
       example: 3600
-DocumentResolutionReason:
-  type: string
-  enum:
-    - display_locale
-    - english
-    - course_primary_locale
-    - remaining_locale
-  description: |
-    通常閲覧で言語版を選んだ段階。次の順に閲覧可能な言語版を探し、最初に見つかった段階を返す:
-    - display_locale: 受講生の設定言語
-    - english: 英語（`en`）
-    - course_primary_locale: コースの主言語
-    - remaining_locale: 残りの言語を言語コードの昇順で並べた先頭
-  example: english
-DocumentResolution:
-  type: object
-  required:
-    - display_locale
-    - reason
-  description: 通常閲覧での言語版の選択結果。引用・添付参照・特定言語版の取得では返さない（それらは言語を解決しない）。
-  properties:
-    display_locale:
-      $ref: users.yaml#/DisplayLocale
-      description: 解決に使った受講生の設定言語
-    reason:
-      $ref: '#/DocumentResolutionReason'
 DocumentErrorCode:
   type: string
   enum:

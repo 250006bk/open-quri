@@ -16,12 +16,12 @@
 
 `GET /v1/materials/{material_id}`・教材一覧は、閲覧可能な document から次の順に最初のものを選びます（同じ言語が複数の段階に現れる場合は重複を除きます）。
 
-1. 受講生の設定言語（`DocumentResolutionReason.display_locale`）
-2. 英語（`english`）
-3. コースの主言語（`course_primary_locale`）
-4. 残りの言語を言語コードの昇順に並べた先頭（`remaining_locale`）
+1. 受講生の設定言語
+2. 英語
+3. コースの主言語
+4. 残りの言語を言語コードの昇順に並べた先頭
 
-応答の `document` が実際に選ばれた言語版、`document_resolution.reason` が選ばれた段階です。閲覧可能な document がない場合も同じ順序で選び、`content_url` は null になります（従来の閲覧不可と同じ扱い）。インデックス化の成否は閲覧条件に含めません。
+応答の `document` が実際に選ばれた言語版です。設定言語の版でないことは、`document.locale` と設定言語の比較で判別できます。フォールバックの段階は応答に含めません。閲覧可能な document がない場合も同じ順序で選び、`content_url` は null になります（従来の閲覧不可と同じ扱い）。インデックス化の成否は閲覧条件に含めません。
 
 ## 特定の言語版を開く（引用・添付参照・ダウンロード）
 
@@ -71,7 +71,7 @@
 
 このPRの変更は、すべて追加です。旧クライアントはそのまま動作します。
 
-- 新しい応答フィールド（`document`・`document_resolution`・`document_id`・`document_locale`・`revision_id`）はすべて任意です。
+- 新しい応答フィールド（`document`・`document_id`・`document_locale`・`revision_id`）はすべて任意です。
 - 旧フィールド（`title`・`indexing_status`・`revised_at`）は残し、選択された言語版の値を返します（`deprecated` の注記のみ。生成物の警告は出しません）。
 - 添付参照の送信は `document_id` を省略できます。省略した旧クライアントの送信は、多言語登録の有効化前（教材ごとに document が 1 件）に限って受け付けます。
 
