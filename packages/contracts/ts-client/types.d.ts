@@ -258,8 +258,39 @@ export interface paths {
         /**
          * 教材の詳細を取得する
          * @description 指定されたIDの教材詳細を返す。
+         *
+         *     教材は複数の言語版（document）を持ち得る。閲覧可能な言語版から、設定言語、英語、コースの主言語、
+         *     残りの言語（言語コードの昇順）の順に最初に見つかったものを選び、`document` に返す。
+         *     `document_type` / `file_type` / `content_url` などは選択された言語版の値。
+         *     閲覧可能な言語版がない場合も同じ順序で選び、`content_url` は null になる。
+         *     特定の言語版を開く場合は `getMaterialDocument` を使う。
          */
         get: operations["getMaterial"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents/{document_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 特定の言語版を取得する
+         * @description 指定した言語版だけを返す。言語の解決は行わない（通常閲覧は `getMaterial`）。
+         *     チャット引用・添付参照を開く場合と、特定言語版のダウンロードに使う。
+         *     親の教材は応答の `material_id` から辿る。
+         *
+         *     指定した言語版が存在しない、削除済み、アクセス範囲外、教材ごと削除済みの場合は、
+         *     別の言語版へ置き換えず 404 `document_not_found` を返す。
+         */
+        get: operations["getMaterialDocument"];
         put?: never;
         post?: never;
         delete?: never;
@@ -721,41 +752,7 @@ export interface components {
              */
             instructor_question_closes_at?: string | null;
         };
-        MaterialDetail: {
-            /**
-             * Format: uuid
-             * @description 教材ID
-             * @example 550e8400-e29b-41d4-a716-446655440000
-             */
-            id: string;
-            /**
-             * @description 教材タイトル
-             * @example 第1回講義スライド
-             */
-            title: string;
-            document_type: components["schemas"]["DocumentType"];
-            indexing_status: components["schemas"]["IndexingStatus"];
-            /**
-             * Format: date-time
-             * @description 教材の改訂日時
-             * @example 2026-04-01T10:00:00+09:00
-             */
-            revised_at: string;
-            /**
-             * @description 受講生への公開状態。true=公開、false=非表示（デフォルト）
-             * @example false
-             */
-            visible: boolean;
-            /**
-             * @description ダウンロード許可。true=ダウンロード可、false=ダウンロード不可（デフォルト）
-             * @example false
-             */
-            downloadable: boolean;
-            /**
-             * @description グループ（コースまたは講義）内での表示順（昇順）
-             * @example 0
-             */
-            display_order: number;
+        MaterialDetail: components["schemas"]["MaterialBase"] & {
             /**
              * @description ソースURI（LinkDocument=外部URL、FileDocument=ストレージURI）
              * @example https://www.notion.so/page-id
@@ -795,41 +792,7 @@ export interface components {
             google_drive_file_id?: string | null;
         };
         /** @description 教材一覧用の軽量スキーマ。 */
-        MaterialListItem: {
-            /**
-             * Format: uuid
-             * @description 教材ID
-             * @example 550e8400-e29b-41d4-a716-446655440000
-             */
-            id: string;
-            /**
-             * @description 教材タイトル
-             * @example 第1回講義スライド
-             */
-            title: string;
-            document_type: components["schemas"]["DocumentType"];
-            indexing_status: components["schemas"]["IndexingStatus"];
-            /**
-             * Format: date-time
-             * @description 教材の改訂日時
-             * @example 2026-04-01T10:00:00+09:00
-             */
-            revised_at: string;
-            /**
-             * @description 受講生への公開状態。true=公開、false=非表示（デフォルト）
-             * @example false
-             */
-            visible: boolean;
-            /**
-             * @description ダウンロード許可。true=ダウンロード可、false=ダウンロード不可（デフォルト）
-             * @example false
-             */
-            downloadable: boolean;
-            /**
-             * @description グループ（コースまたは講義）内での表示順（昇順）
-             * @example 0
-             */
-            display_order: number;
+        MaterialListItem: components["schemas"]["MaterialBase"] & {
             /**
              * @description 紐づくコースのタイトル（ContextPicker表示用）
              * @example LLM講座 2026 Spring
@@ -864,6 +827,65 @@ export interface components {
              * @example 第1回 大規模言語モデルの基礎
              */
             lecture_title?: string | null;
+        };
+        /** @description 特定の言語版の詳細。`getMaterialDocument` が返す。 */
+        MaterialDocumentDetail: {
+            /**
+             * Format: uuid
+             * @description 言語版（document）のID
+             * @example 660e8400-e29b-41d4-a716-446655440001
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description 教材ID
+             * @example 550e8400-e29b-41d4-a716-446655440000
+             */
+            material_id: string;
+            locale: components["schemas"]["DisplayLocale"];
+            /**
+             * @description この言語版のタイトル
+             * @example 第1回講義スライド
+             */
+            title: string;
+            document_type: components["schemas"]["DocumentType"];
+            indexing_status: components["schemas"]["IndexingStatus"];
+            /**
+             * Format: date-time
+             * @description この言語版の教材内容を改訂した日時
+             * @example 2026-04-01T10:00:00+09:00
+             */
+            revised_at: string;
+            /**
+             * @description ダウンロード許可。教材単位の設定で、全言語版に共通
+             * @example false
+             */
+            downloadable: boolean;
+            /**
+             * @description ソースURI（LinkDocument=外部URL、FileDocument=ストレージURI）
+             * @example https://www.notion.so/page-id
+             */
+            source_uri?: string | null;
+            file_type?: components["schemas"]["FileType"];
+            /**
+             * @description ノートブック（.ipynb）言語版に紐づく Google ドライブのファイル ID。それ以外・未紐づけの場合は null。
+             * @example 1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU
+             */
+            google_drive_file_id?: string | null;
+            /**
+             * Format: uri
+             * @description この言語版の閲覧・ダウンロード用URL。取得できない場合は null。
+             *     - FileDocument: 署名付きURL
+             *     - LinkDocument: source_uri と同値
+             *     インデックス化の成否は閲覧条件に含めない。
+             * @example https://materials.example.com/materials/550e8400/doc.pdf?Expires=1700000000&Signature=xxx&Key-Pair-Id=xxx
+             */
+            content_url?: string | null;
+            /**
+             * @description content_url の有効期限（秒）。LinkDocument・null の場合は null。
+             * @example 3600
+             */
+            content_url_expires_in?: number | null;
         };
         QuizQuestionItem: {
             /**
@@ -944,7 +966,7 @@ export interface components {
             /** @description エラーメッセージ */
             detail: string;
             /**
-             * @description 機械可読のエラー識別子。`active_job_exists` / `material_not_indexed` / `material_not_attached_to_lecture` / `no_topic_attached` / `lambda_invoke_failed` / `invalid_explanation` / `quiz_disabled` のいずれか。
+             * @description 機械可読のエラー識別子。`active_job_exists` / `material_not_indexed` / `material_not_attached_to_lecture` / `no_topic_attached` / `lambda_invoke_failed` / `invalid_explanation` / `quiz_disabled` / `document_not_found` / `reference_document_required` のいずれか。
              *     既存エラーは error_code 未設定で互換。
              */
             error_code?: string | null;
@@ -1134,6 +1156,77 @@ export interface components {
          */
         IndexingStatus: "pending" | "processing" | "indexed" | "failed" | "skipped";
         /**
+         * @description 教材の言語版（document）の識別と状態。教材（material）の共通情報とは別に、言語版ごとに持つ値だけを含む。
+         *     1 つの教材につき 1 言語に 1 つだけ存在する。
+         */
+        MaterialDocumentSummary: {
+            /**
+             * Format: uuid
+             * @description 言語版（document）のID。教材IDとは別の識別子
+             * @example 660e8400-e29b-41d4-a716-446655440001
+             */
+            id: string;
+            locale: components["schemas"]["DisplayLocale"];
+            /**
+             * @description この言語版のタイトル。翻訳が未準備なら原題が登録される
+             * @example 第1回講義スライド
+             */
+            title: string;
+            indexing_status: components["schemas"]["IndexingStatus"];
+            /**
+             * Format: date-time
+             * @description この言語版の教材内容を改訂した日時。取り込み日時やタイトルだけの変更日時とは区別する
+             * @example 2026-04-01T10:00:00+09:00
+             */
+            revised_at: string;
+        };
+        /** @description 教材の共通情報と、通常閲覧で選択された言語版の値。`MaterialDetail` と `MaterialListItem` が共有する。 */
+        MaterialBase: {
+            /**
+             * Format: uuid
+             * @description 教材ID
+             * @example 550e8400-e29b-41d4-a716-446655440000
+             */
+            id: string;
+            /**
+             * @description 【非推奨】選択された言語版のタイトル。`document.title` と同値。
+             *     多言語対応の移行完了後に廃止する（移行手順は docs/multilingual-materials-contract.md）。
+             * @example 第1回講義スライド
+             */
+            title: string;
+            document_type: components["schemas"]["DocumentType"];
+            /** @description 【非推奨】選択された言語版のインデックス化ステータス。`document.indexing_status` と同値。 */
+            indexing_status: components["schemas"]["IndexingStatus"];
+            /**
+             * Format: date-time
+             * @description 【非推奨】選択された言語版の改訂日時。`document.revised_at` と同値。
+             * @example 2026-04-01T10:00:00+09:00
+             */
+            revised_at: string;
+            /**
+             * @description 受講生への公開状態。true=公開、false=非表示（デフォルト）
+             * @example false
+             */
+            visible: boolean;
+            /**
+             * @description ダウンロード許可。true=ダウンロード可、false=ダウンロード不可（デフォルト）
+             * @example false
+             */
+            downloadable: boolean;
+            /**
+             * @description グループ（コースまたは講義）内での表示順（昇順）
+             * @example 0
+             */
+            display_order: number;
+            /**
+             * @description 通常閲覧で実際に選択された言語版。`document_type` / `file_type` / `content_url` など
+             *     言語版ごとに決まる値は、すべてこの言語版のものを指す。
+             *     設定言語の版でないことは、`document.locale` と設定言語の比較で判別できる。
+             *     旧サーバーでは省略される。
+             */
+            document?: components["schemas"]["MaterialDocumentSummary"];
+        };
+        /**
          * @description ファイル種別（FileDocumentのみ）:
          *     - pdf: PDFファイル
          *     - ipynb: Jupyter Notebook
@@ -1175,6 +1268,17 @@ export interface components {
              * @example 550e8400-e29b-41d4-a716-446655440010
              */
             material_id: string;
+            /**
+             * Format: uuid
+             * @description 添付した言語版（document）のID。閲覧していた言語版を記録し、言語設定では選び直さない。
+             *     言語版だけを固定し、revision・箇所は固定しない（同じ document の内容更新には追従する）。
+             *     送信時は、閲覧中の言語版のIDを指定するか、省略する（旧クライアント互換のため省略可能）。
+             *     省略した教材の添付参照は `reference_document_required`（422）で拒否されることがある。
+             *     null は保存済みの参照を返す応答でのみ現れ、言語版を特定できないことを表す
+             *     （利用不可として扱い、他の言語版へ結び直さない）。
+             * @example 660e8400-e29b-41d4-a716-446655440001
+             */
+            document_id?: string | null;
         } | {
             /** @enum {string} */
             type: "probing_result";
@@ -1288,6 +1392,16 @@ export interface components {
              * @example https://www.notion.so/page-id
              */
             external_url?: string | null;
+            /**
+             * Format: uuid
+             * @description 引用元の言語版（document）のID。実際に参照した言語版を指し、言語設定では選び直さない。
+             *     固定先を特定できない場合は null（利用不可として扱い、他の言語版へ結び直さない）。
+             *     言語版が削除された引用は応答から除外される。旧サーバーでは省略される。
+             * @example 660e8400-e29b-41d4-a716-446655440001
+             */
+            document_id?: string | null;
+            /** @description 引用元の言語版の言語コード。document_id が null の場合は null。 */
+            document_locale?: components["schemas"]["DisplayLocale"];
             /**
              * @description 引用元のページ番号
              * @example 5
@@ -1545,8 +1659,20 @@ export interface components {
             total_count: number;
         };
     };
-    responses: never;
+    responses: {
+        /** @description 指定した言語版の詳細 */
+        MaterialDocumentDetail: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["MaterialDocumentDetail"];
+            };
+        };
+    };
     parameters: {
+        /** @description 言語版（document）のID */
+        DocumentId: string;
         /**
          * @description ブラウザの言語設定。受講生の `user_settings` 行が未作成の場合に初期値推定に使う。
          *     対応値は `ja*` / `en*`。q-value を尊重し、両方含まない値は無視する。
@@ -2165,6 +2291,51 @@ export interface operations {
             };
         };
     };
+    getMaterialDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 言語版（document）のID */
+                document_id: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["MaterialDocumentDetail"];
+            /** @description 認証エラー（トークンが無効または期限切れ） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description いずれのコースにも所属していない */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /**
+             * @description 言語版が存在しない、削除済み、アクセス範囲外、教材ごと削除済み（`error_code: document_not_found`）。
+             *     これらは区別しない
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     streamChat: {
         parameters: {
             query?: never;
@@ -2233,7 +2404,10 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description バリデーションエラー（空メッセージ等） */
+            /**
+             * @description バリデーションエラー（空メッセージ等）。
+             *     `document_id` を省略した教材の添付参照は、`error_code: reference_document_required` で拒否されることがある。
+             */
             422: {
                 headers: {
                     [name: string]: unknown;

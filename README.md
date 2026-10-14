@@ -67,4 +67,5 @@ pnpm format         # Prettier
 
 - このリポジトリの Git 履歴は将来の一般公開を前提に扱います。**秘密情報（API キー・トークン・本番のホスト名やバケット名など）は一切コミットしないでください。**
 - API 契約は受講者向けの必要最小限のみを公開します。非公開エンドポイントの形状を持ち込まないでください。
+- 教材の言語版（多言語教材）の契約の意味は [多言語教材の公開契約](docs/multilingual-materials-contract.md) を参照してください。
 - Claude Code / Codex の共通設定を変更する場合は、[AI agent 設定の SSOT](docs/agent-configuration.md)を参照してください。
