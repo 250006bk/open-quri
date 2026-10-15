@@ -110,6 +110,19 @@ describe('resolveTopicName', () => {
     expect(resolveTopicName(names, 'ja')).toBe('Probability')
   })
 
+  it('辞書の無い locale の viewer は配列順に依らず en 名称を返す', () => {
+    const names = [
+      { locale: 'ja', name: '確率論' },
+      { locale: 'en', name: 'Probability' },
+    ]
+    expect(resolveTopicName(names, 'fr')).toBe('Probability')
+  })
+
+  it('辞書の無い locale の viewer で ja のみ存在する場合、ja 名称にフォールバックする', () => {
+    const names = [{ locale: 'ja', name: '確率論' }]
+    expect(resolveTopicName(names, 'fr')).toBe('確率論')
+  })
+
   it('全 locale が欠落している場合は null を返し console.warn を出力する', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     expect(resolveTopicName([], 'ja')).toBeNull()

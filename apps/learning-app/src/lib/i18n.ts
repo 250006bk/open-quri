@@ -12,10 +12,15 @@ export { isLocale } from '@/stores/localeStore'
  *
  * 解決順序:
  * 1. viewer の表示 locale に一致する名称
- * 2. names 配列内の他 locale の名称（viewer locale 以外で最初に見つかったもの）
- * 3. どちらも存在しない場合は null（呼び出し側は非表示にする）
+ * 2. en の名称
+ * 3. names 配列内の他 locale の名称（最初に見つかったもの）
+ * 4. いずれも存在しない場合は null（呼び出し側は非表示にする）
  *
- * slug へのフォールバックは行わない。両 locale とも名称が存在しない場合は
+ * en を優先するのは、辞書を持たない locale の静的 UI ラベルが en に
+ * フォールバックするのと揃えるため。backend の行順は契約ではないので、
+ * 配列順に依存して表示言語が変わらないようにする。
+ *
+ * slug へのフォールバックは行わない。全 locale とも名称が存在しない場合は
  * ops コンソールに警告を出力する。`slug` を渡すと、どのトピックが欠落して
  * いるかを警告に含めて特定しやすくする（診断用途。解決ロジックには影響しない）。
  */
@@ -26,6 +31,9 @@ export function resolveTopicName(
 ): string | null {
   const viewerMatch = names.find((n) => n.locale === viewerLocale)
   if (viewerMatch) return viewerMatch.name
+
+  const enMatch = names.find((n) => n.locale === 'en')
+  if (enMatch) return enMatch.name
 
   const otherMatch = names.find((n) => n.locale !== viewerLocale)
   if (otherMatch) return otherMatch.name
