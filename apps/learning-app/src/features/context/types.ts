@@ -12,7 +12,7 @@ export type ContextReference =
       materialId: string
       /**
        * 添付した言語版（document）の ID。添付時に表示していた版へ固定し、送信前後の言語設定では
-       * 選び直さない。旧サーバーの応答では undefined、移行で特定できなかった参照は null。
+       * 選び直さない。旧サーバーの応答では undefined、サーバーが参照先を特定できなかった参照は null。
        */
       documentId?: string | null
       label: string
@@ -20,7 +20,7 @@ export type ContextReference =
   | { type: 'probing_result'; probingResultId: string; label: string }
 
 /**
- * 添付して送れる参照か。移行で固定先を特定できなかった教材参照（`documentId: null`）は利用不可で、
+ * 添付して送れる参照か。サーバーが固定先を特定できなかった教材参照（`documentId: null`）は利用不可で、
  * 添付状態に残すと、画面には出ているのに送信では黙って除かれる食い違いになる。
  * 省いて送ると、サーバーが言語設定で別の版へ選び直すか 422 で拒否するため、再送もしない。
  */
