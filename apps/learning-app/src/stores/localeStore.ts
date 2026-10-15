@@ -14,13 +14,9 @@ export function isLocale(value: unknown): value is Locale {
 /** 静的 UI ラベルの辞書を持つ言語。それ以外の言語は en 辞書にフォールバックする。 */
 export type UiLocale = 'ja' | 'en'
 
-export function isUiLocale(locale: Locale): locale is UiLocale {
-  return locale === 'ja' || locale === 'en'
-}
-
 /** 辞書がある言語はそのまま、無い言語は en に倒す。 */
 export function toUiLocale(locale: Locale): UiLocale {
-  return isUiLocale(locale) ? locale : 'en'
+  return locale === 'ja' ? 'ja' : 'en'
 }
 
 interface LocaleState {

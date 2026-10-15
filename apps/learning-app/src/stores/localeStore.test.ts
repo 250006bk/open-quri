@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { isUiLocale, toUiLocale, useLocaleStore } from './localeStore'
+import { toUiLocale, useLocaleStore } from './localeStore'
 
 describe('localeStore', () => {
   beforeEach(() => {
@@ -22,13 +22,7 @@ describe('localeStore', () => {
   })
 })
 
-describe('isUiLocale / toUiLocale', () => {
-  it('isUiLocale は辞書を持つ言語 (ja / en) だけ true', () => {
-    expect(isUiLocale('ja')).toBe(true)
-    expect(isUiLocale('en')).toBe(true)
-    expect(isUiLocale('fr')).toBe(false)
-  })
-
+describe('toUiLocale', () => {
   it('toUiLocale は辞書がある言語をそのまま返す', () => {
     expect(toUiLocale('ja')).toBe('ja')
     expect(toUiLocale('en')).toBe('en')

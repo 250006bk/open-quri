@@ -5,8 +5,7 @@ import { useLocaleStore, type Locale } from '@/stores/localeStore'
 export type { Locale } from '@/stores/localeStore'
 // 型ガードは純粋なため localeStore に置く。本 module はその re-export で
 // 既存 import 互換を維持する。
-export { isLocale, toUiLocale } from '@/stores/localeStore'
-export type { UiLocale } from '@/stores/localeStore'
+export { isLocale } from '@/stores/localeStore'
 
 /**
  * トピック名を viewer_locale 優先で解決する。
