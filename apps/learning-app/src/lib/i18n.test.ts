@@ -1,13 +1,7 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import { QueryClient } from '@tanstack/react-query'
 
-import {
-  applyLocale,
-  formatDate,
-  invalidateLocalizedReads,
-  isLocale,
-  resolveTopicName,
-} from './i18n'
+import { applyLocale, invalidateLocalizedReads, isLocale, resolveTopicName } from './i18n'
 import { useLocaleStore } from '@/stores/localeStore'
 
 describe('isLocale', () => {
@@ -53,41 +47,6 @@ describe('applyLocale', () => {
     applyLocale('fr')
     expect(useLocaleStore.getState().locale).toBe('fr')
     expect(document.documentElement.lang).toBe('en')
-  })
-})
-
-describe('formatDate', () => {
-  const target = new Date('2026-04-30T00:00:00Z')
-
-  it('locale=ja, style=long で「2026年4月30日」を含む', () => {
-    expect(formatDate(target, 'ja', 'long')).toContain('2026年')
-    expect(formatDate(target, 'ja', 'long')).toContain('4月30日')
-  })
-
-  it('locale=en, style=long で「April 30, 2026」を含む', () => {
-    expect(formatDate(target, 'en', 'long')).toContain('April 30')
-    expect(formatDate(target, 'en', 'long')).toContain('2026')
-  })
-
-  it('辞書が無い言語 (fr) でも Intl のその言語の書式になる', () => {
-    expect(formatDate(target, 'fr', 'long')).toBe('30 avril 2026')
-  })
-
-  it('style 省略時は long として扱われる', () => {
-    expect(formatDate(target, 'ja')).toContain('4月30日')
-  })
-
-  it('ISO 文字列を受け取れる', () => {
-    expect(formatDate('2026-04-30T00:00:00Z', 'en')).toContain('April 30')
-  })
-
-  it('null / undefined は空文字を返す', () => {
-    expect(formatDate(null, 'ja')).toBe('')
-    expect(formatDate(undefined, 'ja')).toBe('')
-  })
-
-  it('不正な文字列は空文字を返す', () => {
-    expect(formatDate('not-a-date', 'ja')).toBe('')
   })
 })
 

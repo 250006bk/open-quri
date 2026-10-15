@@ -102,25 +102,3 @@ export function invalidateLocalizedReads(queryClient: QueryClient): void {
       !isMaterialRead(query.queryKey),
   })
 }
-
-/**
- * `Intl.DateTimeFormat` の薄いラッパ。
- *
- * 言語コードをそのまま `Intl.DateTimeFormat` に渡すため、辞書の無い言語 (fr 等) も
- * その言語の書式になる。
- *
- * - `style='long'`: `2026年4月30日` / `April 30, 2026`
- * - `style='short'`: `2026/04/30` / `4/30/2026`
- *
- * 不正な input (NaN / null / undefined / 解釈不能な文字列) は空文字列を返す。
- */
-export function formatDate(
-  date: Date | string | null | undefined,
-  locale: Locale,
-  style: 'short' | 'long' = 'long'
-): string {
-  if (date == null) return ''
-  const d = typeof date === 'string' ? new Date(date) : date
-  if (Number.isNaN(d.getTime())) return ''
-  return new Intl.DateTimeFormat(locale, { dateStyle: style }).format(d)
-}
