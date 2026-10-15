@@ -12,6 +12,7 @@
   "error_load_title": "Failed to load language preference",
   "error_load_description": "Please try again later.",
   "error_load_retry": "Retry",
+  "settings_available_locales_load_failed": "Some languages could not be loaded. Please try again later.",
   "close_button": "Close",
 
   "common_loading": "Loading…",

@@ -362,17 +362,53 @@ describe('SettingsDialog', () => {
     expect(settingsCalls).toBe(2)
   })
 
-  it('GET /v1/users/me/available-locales 失敗時も dialog 内 fallback を表示する', async () => {
-    mockApiGet.mockImplementation(async (path: string) =>
-      path === '/v1/users/me/available-locales'
-        ? mockErrorResponse({ detail: 'error', status: 500 }, 500)
-        : mockResponse({ display_locale: 'ja' })
-    )
+  describe('available-locales 取得が失敗したとき', () => {
+    function mockAvailableLocalesFailure(settings: string) {
+      mockApiGet.mockImplementation(async (path: string) =>
+        path === '/v1/users/me/available-locales'
+          ? mockErrorResponse({ detail: 'error', status: 500 }, 500)
+          : mockResponse({ display_locale: settings })
+      )
+    }
+
+    it('読み込み失敗 fallback を出さず、ja / en の選択肢と通知を表示する', async () => {
+      mockAvailableLocalesFailure('ja')
+
+      renderDialog()
+
+      expect(await screen.findByRole('radio', { name: '日本語' })).toBeChecked()
+      expect(screen.getByRole('radio', { name: 'English' })).not.toBeChecked()
+      expect(
+        await screen.findByText(jaMessages.settings_available_locales_load_failed)
+      ).toBeInTheDocument()
+      expect(screen.queryByText(jaMessages.error_load_title)).toBeNull()
+      expect(screen.queryByText('ErrorBoundary')).toBeNull()
+    })
+
+    it('ja から en への切替で PATCH が発火する', async () => {
+      const user = userEvent.setup()
+      mockApiPatch.mockResolvedValue(mockResponse(null, 204))
+      mockAvailableLocalesFailure('ja')
+
+      renderDialog()
+      await user.click(await screen.findByRole('radio', { name: 'English' }))
+
+      await waitFor(() => {
+        expect(mockApiPatch).toHaveBeenCalledWith(
+          '/v1/users/me/settings',
+          expect.objectContaining({ body: { display_locale: 'en' } })
+        )
+      })
+    })
+  })
+
+  it('available-locales が空配列で成功したときは取得失敗の通知を表示しない', async () => {
+    mockGets({ settings: 'ja', available: [] })
 
     renderDialog()
 
-    await screen.findByText(jaMessages.error_load_title)
-    expect(screen.queryByText('ErrorBoundary')).toBeNull()
+    await screen.findByRole('radio', { name: '日本語' })
+    expect(screen.queryByText(jaMessages.settings_available_locales_load_failed)).toBeNull()
   })
 
   it('保存済みの言語が候補外 (es) でも Español が選択状態で表示される', async () => {

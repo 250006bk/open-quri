@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { Loader2, RotateCcw } from 'lucide-react'
 import { ErrorBoundary, type FallbackProps } from 'react-error-boundary'
-import { QueryErrorResetBoundary, useQueryClient, useSuspenseQueries } from '@tanstack/react-query'
+import { QueryErrorResetBoundary, useQueryClient } from '@tanstack/react-query'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -45,7 +45,11 @@ interface SettingsDialogProps {
  * 選択肢は GET /v1/users/me/available-locales と保存済みの言語から組み立てる
  * (`buildLocaleOptions`)。
  *
- * GET /v1/users/me/settings または available-locales の失敗時は dialog 内の ErrorBoundary で閉じ込める。
+ * GET /v1/users/me/settings の失敗時は dialog 内の ErrorBoundary で閉じ込める。
+ * available-locales の失敗は致命的にせず、選択肢を ja / en と保存済みの言語に縮退させて
+ * 通知を出す (ja / en は常に辞書があり切替を退行させないため。通知で「取得失敗」と
+ * 「所属コースなしの空」を区別する)。
+ *
  * useLocaleBootstrap (useQuery) と同じ query key を共有しており、bootstrap が
  * cache に error を残した状態で dialog を開くと useSuspenseQuery が throw する。
  * 専用 ErrorBoundary を置かないと AppShell.tsx の ErrorBoundary に突き抜けて全
@@ -113,16 +117,19 @@ function SettingsLoadErrorFallback({ resetErrorBoundary }: FallbackProps) {
 function SettingsForm({ onBusyChange }: { onBusyChange: (busy: boolean) => void }) {
   const $api = useApi()
   const queryClient = useQueryClient()
-  // waterfall を避けるため settings と available-locales を並列に取得する。settings の
-  // query key は useLocaleBootstrap / onSuccess の setQueryData と共有する。
-  const [{ data: settings }, { data: available }] = useSuspenseQueries({
-    queries: [
-      $api.queryOptions('get', '/v1/users/me/settings'),
-      $api.queryOptions('get', '/v1/users/me/available-locales'),
-    ],
-  })
+  // waterfall を避けるため、suspense する settings より先に available-locales を呼んで
+  // 両リクエストを並列に開始する。available-locales の失敗は非致命 (ja / en と保存済みの
+  // 言語に縮退し通知を出す)。settings の query key は useLocaleBootstrap / onSuccess の
+  // setQueryData と共有する。
+  const { data: available, isError: availableLocalesFailed } = $api.useQuery(
+    'get',
+    '/v1/users/me/available-locales',
+    {},
+    { throwOnError: false }
+  )
+  const { data: settings } = $api.useSuspenseQuery('get', '/v1/users/me/settings')
   const serverLocale: Locale = isLocale(settings.display_locale) ? settings.display_locale : 'ja'
-  const localeOptions = buildLocaleOptions(available.locales, serverLocale)
+  const localeOptions = buildLocaleOptions(available?.locales ?? [], serverLocale)
 
   // 楽観更新の現在値 (UI 上の見かけ値)。サーバー応答とは別管理。
   const [selectedLocale, setSelectedLocale] = useState<Locale>(serverLocale)
@@ -211,6 +218,11 @@ function SettingsForm({ onBusyChange }: { onBusyChange: (busy: boolean) => void 
             </div>
           ))}
         </RadioGroup>
+        {availableLocalesFailed && (
+          <p role="status" className="text-sm text-secondary-foreground">
+            {t('settings_available_locales_load_failed')}
+          </p>
+        )}
         {errorKind === 'unsupported' && (
           <p role="alert" className="text-sm text-destructive">
             {t('error_unsupported_locale')}
