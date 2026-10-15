@@ -74,7 +74,7 @@ export interface paths {
          * @description 認証ユーザー本人のユーザー設定を更新する。
          *     `display_locale` が 2 文字の小文字でない値（例: `"EN"` / `"ja-JP"`）や、
          *     言語マスタ（packages/contracts/locales/locales.json）に含まれない値（例: `"zz"`）の場合は 422 を返す。
-         *     言語マスタで published: false の言語も値域に含むため受け付ける。
+         *     言語マスタで `published: false` の言語も値域に含むため受け付ける。
          *     受講生に提示する表示言語の選択肢の絞り込みは `GET /v1/users/me/available-locales` が担う。
          *     サーバーが対応していない言語の場合も 422 を返すことがある。
          */
@@ -90,8 +90,8 @@ export interface paths {
         };
         /**
          * 選択できる表示言語の一覧を取得する
-         * @description 受講生が表示言語として選べる言語の一覧を返す。値は受講中コースの公開中（published）の対応言語の和集合のうち、
-         *     言語マスタ（packages/contracts/locales/locales.json）で published: true の言語。
+         * @description 受講生が表示言語として選べる言語の一覧を返す。値は、受講中コースで講師が公開している対応言語の和集合のうち、
+         *     言語マスタ（packages/contracts/locales/locales.json）で `published: true` の言語。
          *     受講中のコースがない場合は空配列を返す（403 にしない）。
          */
         get: operations["listMyAvailableLocales"];
