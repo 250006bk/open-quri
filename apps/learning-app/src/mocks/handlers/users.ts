@@ -3,11 +3,13 @@ import { http, HttpResponse } from 'msw'
 import { isLocale, type Locale } from '@/stores/localeStore'
 
 let currentLocale: Locale = 'ja'
+const DEFAULT_AVAILABLE_LOCALES = ['en', 'ja']
+let availableLocales: string[] = DEFAULT_AVAILABLE_LOCALES
 
 /** テスト用: インメモリ state をリセット */
 export function resetUserSettingsState() {
   currentLocale = 'ja'
-  availableLocales = ['en', 'ja']
+  availableLocales = DEFAULT_AVAILABLE_LOCALES
 }
 
 /**
@@ -35,8 +37,6 @@ export function setCurrentLocale(locale: Locale): void {
 
 /** content handler (materials / quiz) の両言語持ち値。副言語は未登録があり得るため optional。 */
 export type Localized = { ja?: string; en?: string }
-
-let availableLocales: string[] = ['en', 'ja']
 
 /** テスト / Storybook 用: available-locales の応答を差し替える (実 backend 同様コード昇順で渡す) */
 export function setAvailableLocales(locales: string[]): void {
