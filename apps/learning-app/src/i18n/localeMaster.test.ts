@@ -13,7 +13,6 @@ describe('言語マスタ locales.json', () => {
       // 空白だけのラベルも不可
       global_label: expect.stringMatching(/\S/),
       local_label: expect.stringMatching(/\S/),
-      published: expect.any(Boolean),
     })
   })
 
@@ -22,8 +21,7 @@ describe('言語マスタ locales.json', () => {
     expect(new Set(codes).size).toBe(codes.length)
   })
 
-  it.each(['ja', 'en'])('%s は published=true で存在する', (code) => {
-    const entry = locales.find((e) => e.code === code)
-    expect(entry?.published).toBe(true)
+  it.each(['ja', 'en'])('%s が存在する', (code) => {
+    expect(locales.map((e) => e.code)).toContain(code)
   })
 })

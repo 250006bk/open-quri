@@ -9,8 +9,6 @@ export interface LocaleMasterEntry {
   global_label: string
   /** 現地語名 */
   local_label: string
-  /** 受講生の表示言語の選択肢に出すか */
-  published: boolean
 }
 
 declare const locales: readonly LocaleMasterEntry[]
