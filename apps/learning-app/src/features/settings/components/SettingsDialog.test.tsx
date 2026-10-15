@@ -87,6 +87,14 @@ function renderDialog(onOpenChange: (open: boolean) => void = () => {}) {
   return { ...utils, queryClient }
 }
 
+/** 保存済み ja の dialog を開き、name のラジオに切り替える。PATCH の応答は呼び出し前に mockApiPatch で設定する。 */
+async function renderAndSwitch(name: string, available?: string[]) {
+  const user = userEvent.setup()
+  mockGets({ settings: 'ja', available })
+  renderDialog()
+  await user.click(await screen.findByRole('radio', { name }))
+}
+
 describe('SettingsDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -114,47 +122,38 @@ describe('SettingsDialog', () => {
     expect(jaRadio).not.toBeChecked()
   })
 
-  it('UI-AC-2: English に切り替えると applyLocale("en") と PATCH が発火する', async () => {
-    const user = userEvent.setup()
-    mockGets({ settings: 'ja' })
-    mockApiPatch.mockResolvedValue(mockResponse(null, 204))
+  it.each([
+    { name: 'English', locale: 'en', available: undefined },
+    { name: 'Français', locale: 'fr', available: ['en', 'fr', 'ja'] },
+  ])(
+    'UI-AC-2: $name に切り替えると applyLocale("$locale") と display_locale: $locale の PATCH が発火する',
+    async ({ name, locale, available }) => {
+      mockApiPatch.mockResolvedValue(mockResponse(null, 204))
 
-    renderDialog()
+      await renderAndSwitch(name, available)
 
-    const enRadio = await screen.findByRole('radio', { name: 'English' })
-    await user.click(enRadio)
-
-    expect(applyLocaleSpy).toHaveBeenCalledWith('en')
-    await waitFor(() => {
-      expect(mockApiPatch).toHaveBeenCalledWith(
-        '/v1/users/me/settings',
-        expect.objectContaining({ body: { display_locale: 'en' } })
-      )
-    })
-  })
+      expect(applyLocaleSpy).toHaveBeenCalledWith(locale)
+      await waitFor(() => {
+        expect(mockApiPatch).toHaveBeenCalledWith(
+          '/v1/users/me/settings',
+          expect.objectContaining({ body: { display_locale: locale } })
+        )
+      })
+    }
+  )
 
   it('UI-AC-2: 成功時に save_success_toast が表示される', async () => {
-    const user = userEvent.setup()
-    mockGets({ settings: 'ja' })
     mockApiPatch.mockResolvedValue(mockResponse(null, 204))
 
-    renderDialog()
-
-    const enRadio = await screen.findByRole('radio', { name: 'English' })
-    await user.click(enRadio)
+    await renderAndSwitch('English')
 
     await screen.findByText(jaMessages.save_success_toast)
   })
 
   it('UI-AC-3: 422 で rollback + inline error が表示される', async () => {
-    const user = userEvent.setup()
-    mockGets({ settings: 'ja' })
     mockApiPatch.mockResolvedValue(mockErrorResponse({ detail: 'unsupported', status: 422 }, 422))
 
-    renderDialog()
-
-    const enRadio = await screen.findByRole('radio', { name: 'English' })
-    await user.click(enRadio)
+    await renderAndSwitch('English')
 
     // 即時 applyLocale('en') が呼ばれた後、onError で applyLocale('ja') に rollback
     await waitFor(() => {
@@ -169,44 +168,36 @@ describe('SettingsDialog', () => {
     expect(screen.queryByText(jaMessages.error_generic_title)).toBeNull()
   })
 
-  it('UI-AC-3: 503 で rollback + server error banner が表示される', async () => {
-    const user = userEvent.setup()
-    mockGets({ settings: 'ja' })
-    mockApiPatch.mockResolvedValue(
-      mockErrorResponse({ detail: 'state inconsistency', status: 503 }, 503)
-    )
+  it.each([
+    {
+      title: '503 で rollback + server error banner が表示される',
+      mockPatch: () =>
+        mockApiPatch.mockResolvedValue(
+          mockErrorResponse({ detail: 'state inconsistency', status: 503 }, 503)
+        ),
+      shown: jaMessages.error_server_title,
+      hidden: [jaMessages.error_unsupported_locale],
+    },
+    {
+      title: 'Network エラー (status 不明) で rollback + generic error banner',
+      // openapi-fetch が network error を rethrow するパターンを模擬: error は ApiError ではない
+      mockPatch: () => mockApiPatch.mockRejectedValue(new TypeError('Failed to fetch')),
+      shown: jaMessages.error_generic_title,
+      hidden: [jaMessages.error_unsupported_locale, jaMessages.error_server_title],
+    },
+  ])('UI-AC-3: $title', async ({ mockPatch, shown, hidden }) => {
+    mockPatch()
 
-    renderDialog()
-
-    const enRadio = await screen.findByRole('radio', { name: 'English' })
-    await user.click(enRadio)
-
-    await waitFor(() => {
-      expect(applyLocaleSpy).toHaveBeenLastCalledWith('ja')
-    })
-
-    await screen.findByText(jaMessages.error_server_title)
-    expect(screen.queryByText(jaMessages.error_unsupported_locale)).toBeNull()
-  })
-
-  it('UI-AC-3: Network エラー (status 不明) で rollback + generic error banner', async () => {
-    const user = userEvent.setup()
-    mockGets({ settings: 'ja' })
-    // openapi-fetch が network error を rethrow するパターンを模擬: error は ApiError ではない
-    mockApiPatch.mockRejectedValue(new TypeError('Failed to fetch'))
-
-    renderDialog()
-
-    const enRadio = await screen.findByRole('radio', { name: 'English' })
-    await user.click(enRadio)
+    await renderAndSwitch('English')
 
     await waitFor(() => {
       expect(applyLocaleSpy).toHaveBeenLastCalledWith('ja')
     })
 
-    await screen.findByText(jaMessages.error_generic_title)
-    expect(screen.queryByText(jaMessages.error_unsupported_locale)).toBeNull()
-    expect(screen.queryByText(jaMessages.error_server_title)).toBeNull()
+    await screen.findByText(shown)
+    for (const text of hidden) {
+      expect(screen.queryByText(text)).toBeNull()
+    }
   })
 
   it('PATCH pending 中は dialog close を抑止し saving indicator を表示する', async () => {
@@ -382,25 +373,6 @@ describe('SettingsDialog', () => {
 
     await screen.findByText(jaMessages.error_load_title)
     expect(screen.queryByText('ErrorBoundary')).toBeNull()
-  })
-
-  it('available-locales に fr があると Français のラジオが出て、選ぶと display_locale: fr で PATCH される', async () => {
-    const user = userEvent.setup()
-    mockGets({ settings: 'ja', available: ['en', 'fr', 'ja'] })
-    mockApiPatch.mockResolvedValue(mockResponse(null, 204))
-
-    renderDialog()
-
-    const frRadio = await screen.findByRole('radio', { name: 'Français' })
-    await user.click(frRadio)
-
-    expect(applyLocaleSpy).toHaveBeenCalledWith('fr')
-    await waitFor(() => {
-      expect(mockApiPatch).toHaveBeenCalledWith(
-        '/v1/users/me/settings',
-        expect.objectContaining({ body: { display_locale: 'fr' } })
-      )
-    })
   })
 
   it('保存済みの言語が候補外 (es) でも Español が選択状態で表示される', async () => {
