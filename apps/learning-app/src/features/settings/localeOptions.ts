@@ -23,13 +23,8 @@ export function buildLocaleOptions(
   currentLocale: Locale
 ): LocaleOption[] {
   const codes = [...new Set<Locale>(['ja', 'en', ...availableLocales, currentLocale])]
-  codes.sort((a, b) => {
-    const indexA = masterIndex.get(a)
-    const indexB = masterIndex.get(b)
-    if (indexA !== undefined && indexB !== undefined) return indexA - indexB
-    if (indexA !== undefined) return -1
-    if (indexB !== undefined) return 1
-    return a < b ? -1 : a > b ? 1 : 0
-  })
+  // マスタに無いコードは Infinity (最後)。その同士は NaN になりコード昇順の比較に落ちる。
+  const rank = (code: Locale) => masterIndex.get(code) ?? Infinity
+  codes.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
   return codes.map((code) => ({ code, label: masterLabel.get(code) ?? code }))
 }
