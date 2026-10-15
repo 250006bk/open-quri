@@ -48,6 +48,12 @@ describe('applyLocale', () => {
     applyLocale('ja')
     expect(document.documentElement.lang).toBe('ja')
   })
+
+  it('辞書の無い locale (fr) は store には fr を渡し <html lang> は UI ラベル言語の en になる', () => {
+    applyLocale('fr')
+    expect(useLocaleStore.getState().locale).toBe('fr')
+    expect(document.documentElement.lang).toBe('en')
+  })
 })
 
 describe('formatDate', () => {
