@@ -1121,7 +1121,7 @@ export interface components {
             external_id: string;
         };
         /**
-         * @description 受講生の UI 表示言語。言語マスタ（packages/contracts/locales/locales.json）に含まれる ISO 639-1 の 2 文字の言語コード（例: `ja` / `en` / `fr`）
+         * @description 受講生の UI 表示言語。ISO 639-1 の 2 文字の言語コード（例: `ja` / `en` / `fr`）
          * @example ja
          */
         DisplayLocale: string;
