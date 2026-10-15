@@ -528,7 +528,7 @@ class AvailableLocalesResponse(BaseModel):
     locales: Annotated[
         list[DisplayLocale],
         Field(
-            description="受講中コースの対応言語の和集合。重複なし、言語コードの昇順。\n受講中のコースがない場合は空配列。\n",
+            description="受講中コースの公開中（published）の対応言語の和集合。言語マスタ\n（packages/contracts/locales/locales.json）で published: true の言語に限る。\n重複なし、言語コードの昇順。受講中のコースがない場合は空配列。\n",
             examples=[["en", "ja"]],
         ),
     ]

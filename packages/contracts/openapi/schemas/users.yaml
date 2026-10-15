@@ -27,8 +27,9 @@ AvailableLocalesResponse:
       items:
         $ref: '#/DisplayLocale'
       description: |
-        受講中コースの対応言語の和集合。重複なし、言語コードの昇順。
-        受講中のコースがない場合は空配列。
+        受講中コースの公開中（published）の対応言語の和集合。言語マスタ
+        （packages/contracts/locales/locales.json）で published: true の言語に限る。
+        重複なし、言語コードの昇順。受講中のコースがない場合は空配列。
       example:
         - en
         - ja

@@ -1,0 +1,8 @@
+[
+  { "code": "ja", "global_label": "Japanese", "local_label": "日本語", "published": true },
+  { "code": "en", "global_label": "English", "local_label": "English", "published": true },
+  { "code": "es", "global_label": "Spanish", "local_label": "Español", "published": false },
+  { "code": "fr", "global_label": "French", "local_label": "Français", "published": false },
+  { "code": "ar", "global_label": "Arabic", "local_label": "العربية", "published": false },
+  { "code": "hi", "global_label": "Hindi", "local_label": "हिन्दी", "published": false }
+]
