@@ -31,4 +31,10 @@ describe('messages.t() — 現在 locale の文字列を返す', () => {
     render(<ProbeChild />)
     expect(screen.getByTestId('probe').textContent).toBe('What would you like to learn?')
   })
+
+  it('辞書が無い locale=fr では en 辞書の文言にフォールバックする', () => {
+    applyLocale('fr')
+    render(<ProbeChild />)
+    expect(screen.getByTestId('probe').textContent).toBe('What would you like to learn?')
+  })
 })

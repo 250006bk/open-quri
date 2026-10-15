@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { Loader2, RotateCcw } from 'lucide-react'
 import { ErrorBoundary, type FallbackProps } from 'react-error-boundary'
-import { QueryErrorResetBoundary, useQueryClient } from '@tanstack/react-query'
+import { QueryErrorResetBoundary, useQueryClient, useSuspenseQueries } from '@tanstack/react-query'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -19,6 +19,7 @@ import { useApi } from '@/lib/api-context'
 import { isApiError } from '@/lib/api'
 import { applyLocale, invalidateLocalizedReads, isLocale, type Locale } from '@/lib/i18n'
 import { t } from '@/i18n/messages'
+import { buildLocaleOptions } from '../localeOptions'
 
 type ErrorKind = 'unsupported' | 'server' | 'generic'
 
@@ -41,7 +42,10 @@ interface SettingsDialogProps {
  * Network error は Dialog で表示」規約)。Radix Dialog はネスト時の focus trap
  * を扱える。
  *
- * GET /v1/users/me/settings 失敗時は dialog 内の ErrorBoundary で閉じ込める。
+ * 選択肢は GET /v1/users/me/available-locales と保存済みの言語から組み立てる
+ * (`buildLocaleOptions`)。
+ *
+ * GET /v1/users/me/settings または available-locales の失敗時は dialog 内の ErrorBoundary で閉じ込める。
  * useLocaleBootstrap (useQuery) と同じ query key を共有しており、bootstrap が
  * cache に error を残した状態で dialog を開くと useSuspenseQuery が throw する。
  * 専用 ErrorBoundary を置かないと AppShell.tsx の ErrorBoundary に突き抜けて全
@@ -109,8 +113,16 @@ function SettingsLoadErrorFallback({ resetErrorBoundary }: FallbackProps) {
 function SettingsForm({ onBusyChange }: { onBusyChange: (busy: boolean) => void }) {
   const $api = useApi()
   const queryClient = useQueryClient()
-  const { data: settings } = $api.useSuspenseQuery('get', '/v1/users/me/settings')
+  // waterfall を避けるため settings と available-locales を並列に取得する。settings の
+  // query key は useLocaleBootstrap / onSuccess の setQueryData と共有する。
+  const [{ data: settings }, { data: available }] = useSuspenseQueries({
+    queries: [
+      $api.queryOptions('get', '/v1/users/me/settings'),
+      $api.queryOptions('get', '/v1/users/me/available-locales'),
+    ],
+  })
   const serverLocale: Locale = isLocale(settings.display_locale) ? settings.display_locale : 'ja'
+  const localeOptions = buildLocaleOptions(available.locales, serverLocale)
 
   // 楽観更新の現在値 (UI 上の見かけ値)。サーバー応答とは別管理。
   const [selectedLocale, setSelectedLocale] = useState<Locale>(serverLocale)
@@ -192,14 +204,12 @@ function SettingsForm({ onBusyChange }: { onBusyChange: (busy: boolean) => void 
           onValueChange={handleChange}
           disabled={mutation.isPending}
         >
-          <div className="flex items-center gap-2">
-            <RadioGroupItem id="locale-ja" value="ja" />
-            <Label htmlFor="locale-ja">{t('language_ja')}</Label>
-          </div>
-          <div className="flex items-center gap-2">
-            <RadioGroupItem id="locale-en" value="en" />
-            <Label htmlFor="locale-en">{t('language_en')}</Label>
-          </div>
+          {localeOptions.map((option) => (
+            <div key={option.code} className="flex items-center gap-2">
+              <RadioGroupItem id={`locale-${option.code}`} value={option.code} />
+              <Label htmlFor={`locale-${option.code}`}>{option.label}</Label>
+            </div>
+          ))}
         </RadioGroup>
         {errorKind === 'unsupported' && (
           <p role="alert" className="text-sm text-destructive">

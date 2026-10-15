@@ -85,8 +85,18 @@ describe('useLocaleBootstrap', () => {
     })
   })
 
-  it('応答が想定外の locale (型ガード越え) なら applyLocale を呼ばない', async () => {
-    mockApiGet.mockResolvedValue(mockResponse({ display_locale: 'fr' as unknown as 'ja' }))
+  it('GET /v1/users/me/settings が fr を返したら applyLocale("fr") を呼ぶ', async () => {
+    mockApiGet.mockResolvedValue(mockResponse({ display_locale: 'fr' }))
+
+    renderProbe()
+
+    await waitFor(() => {
+      expect(applyLocaleSpy).toHaveBeenCalledWith('fr')
+    })
+  })
+
+  it('応答が不正な形式の locale なら applyLocale を呼ばない', async () => {
+    mockApiGet.mockResolvedValue(mockResponse({ display_locale: 'fr-FR' }))
 
     renderProbe()
 

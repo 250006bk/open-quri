@@ -11,12 +11,15 @@ import {
 import { useLocaleStore } from '@/stores/localeStore'
 
 describe('isLocale', () => {
-  it('"ja" / "en" は true', () => {
+  it('ISO 639-1 小文字 2 文字なら ja / en 以外も true', () => {
     expect(isLocale('ja')).toBe(true)
     expect(isLocale('en')).toBe(true)
+    expect(isLocale('fr')).toBe(true)
   })
-  it('それ以外は false', () => {
-    expect(isLocale('fr')).toBe(false)
+  it('2 文字小文字の形式でなければ false', () => {
+    expect(isLocale('fr-FR')).toBe(false)
+    expect(isLocale('FR')).toBe(false)
+    expect(isLocale('f')).toBe(false)
     expect(isLocale('')).toBe(false)
     expect(isLocale(null)).toBe(false)
     expect(isLocale(undefined)).toBe(false)
@@ -58,6 +61,10 @@ describe('formatDate', () => {
   it('locale=en, style=long で「April 30, 2026」を含む', () => {
     expect(formatDate(target, 'en', 'long')).toContain('April 30')
     expect(formatDate(target, 'en', 'long')).toContain('2026')
+  })
+
+  it('辞書が無い言語 (fr) でも Intl のその言語の書式になる', () => {
+    expect(formatDate(target, 'fr', 'long')).toBe('30 avril 2026')
   })
 
   it('style 省略時は long として扱われる', () => {

@@ -1,13 +1,26 @@
 import { create } from 'zustand'
 
-export type Locale = 'ja' | 'en'
+/** ISO 639-1 小文字 2 文字の言語コード (例: `ja` / `en` / `fr`)。 */
+export type Locale = string
 
 /**
- * `Locale` 型ガード。純粋関数なので純 Node / MSW handler からも安全に
+ * `Locale` 型ガード (形式チェック)。純粋関数なので純 Node / MSW handler からも安全に
  * import できる。`@/lib/i18n` は本 module から re-export する。
  */
 export function isLocale(value: unknown): value is Locale {
-  return value === 'ja' || value === 'en'
+  return typeof value === 'string' && /^[a-z]{2}$/.test(value)
+}
+
+/** 静的 UI ラベルの辞書を持つ言語。それ以外の言語は en 辞書にフォールバックする。 */
+export type UiLocale = 'ja' | 'en'
+
+export function isUiLocale(locale: Locale): locale is UiLocale {
+  return locale === 'ja' || locale === 'en'
+}
+
+/** 辞書がある言語はそのまま、無い言語は en に倒す。 */
+export function toUiLocale(locale: Locale): UiLocale {
+  return isUiLocale(locale) ? locale : 'en'
 }
 
 interface LocaleState {

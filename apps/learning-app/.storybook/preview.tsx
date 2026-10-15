@@ -18,6 +18,8 @@ const preview: Preview = {
         items: [
           { value: 'ja', title: '日本語' },
           { value: 'en', title: 'English' },
+          // 辞書が無い言語: en 辞書へのフォールバックを目視確認する
+          { value: 'fr', title: 'Français' },
         ],
         dynamicTitle: true,
       },

@@ -1,6 +1,6 @@
 import jaMessages from '@/i18n/locales/ja.json'
 import enMessages from '@/i18n/locales/en.json'
-import { useLocaleStore, type Locale } from '@/stores/localeStore'
+import { toUiLocale, useLocaleStore, type UiLocale } from '@/stores/localeStore'
 
 type MessageDict = typeof jaMessages
 export type MessageKey = keyof MessageDict
@@ -10,7 +10,7 @@ export type MessageParams = Record<string, string | number>
 const messages = {
   ja: jaMessages,
   en: enMessages,
-} as const satisfies Record<Locale, MessageDict>
+} as const satisfies Record<UiLocale, MessageDict>
 
 /**
  * テンプレート文字列内の `{name}` プレースホルダを params の値で置換する。
@@ -32,5 +32,6 @@ function interpolate(template: string, params?: MessageParams): string {
  */
 export function t(key: MessageKey, params?: MessageParams): string {
   const locale = useLocaleStore.getState().locale
-  return interpolate(messages[locale][key], params)
+  // 辞書が無い言語 (fr 等) は en 辞書にフォールバックする。
+  return interpolate(messages[toUiLocale(locale)][key], params)
 }

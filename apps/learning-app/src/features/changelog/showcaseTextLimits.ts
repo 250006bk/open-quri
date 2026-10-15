@@ -1,10 +1,10 @@
-import type { Locale } from '@/stores/localeStore'
+import type { UiLocale } from '@/stores/localeStore'
 import type { ShowcaseEntry } from './constants'
 
-const STEP_TITLE_MAX: Record<Locale, number> = { ja: 22, en: 38 }
-const STEP_DESCRIPTION_MAX: Record<Locale, number> = { ja: 40, en: 80 }
+const STEP_TITLE_MAX: Record<UiLocale, number> = { ja: 22, en: 38 }
+const STEP_DESCRIPTION_MAX: Record<UiLocale, number> = { ja: 40, en: 80 }
 
-const LOCALES: readonly Locale[] = ['ja', 'en']
+const LOCALES: readonly UiLocale[] = ['ja', 'en']
 
 /** 本番では長さ超過を検知できないので、開発時だけ警告する */
 export function warnIfTextTooLong(entry: ShowcaseEntry | null): void {

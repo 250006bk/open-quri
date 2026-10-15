@@ -5,7 +5,8 @@ import { useLocaleStore, type Locale } from '@/stores/localeStore'
 export type { Locale } from '@/stores/localeStore'
 // 型ガードは純粋なため localeStore に置く。本 module はその re-export で
 // 既存 import 互換を維持する。
-export { isLocale } from '@/stores/localeStore'
+export { isLocale, toUiLocale } from '@/stores/localeStore'
+export type { UiLocale } from '@/stores/localeStore'
 
 /**
  * トピック名を viewer_locale 優先で解決する。
@@ -90,13 +91,11 @@ export function invalidateLocalizedReads(queryClient: QueryClient): void {
   })
 }
 
-const LOCALE_TAG: Record<Locale, string> = {
-  ja: 'ja-JP',
-  en: 'en-US',
-}
-
 /**
  * `Intl.DateTimeFormat` の薄いラッパ。
+ *
+ * 言語コードをそのまま `Intl.DateTimeFormat` に渡すため、辞書の無い言語 (fr 等) も
+ * その言語の書式になる。
  *
  * - `style='long'`: `2026年4月30日` / `April 30, 2026`
  * - `style='short'`: `2026/04/30` / `4/30/2026`
@@ -111,5 +110,5 @@ export function formatDate(
   if (date == null) return ''
   const d = typeof date === 'string' ? new Date(date) : date
   if (Number.isNaN(d.getTime())) return ''
-  return new Intl.DateTimeFormat(LOCALE_TAG[locale], { dateStyle: style }).format(d)
+  return new Intl.DateTimeFormat(locale, { dateStyle: style }).format(d)
 }

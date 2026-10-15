@@ -2,8 +2,6 @@
   "settings_dialog_title": "Settings",
   "settings_dialog_description": "Change app preferences such as the display language.",
   "language_label": "Language",
-  "language_ja": "日本語",
-  "language_en": "English",
   "save_success_toast": "Language preference saved",
   "saving_indicator": "Saving…",
   "error_unsupported_locale": "Unsupported language.",

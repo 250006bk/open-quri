@@ -11,7 +11,7 @@ import {
   type ShowcaseEntry,
 } from '@/features/changelog'
 import { t } from '@/i18n/messages'
-import { useLocaleStore } from '@/stores/localeStore'
+import { toUiLocale, useLocaleStore } from '@/stores/localeStore'
 
 function getTypeIcon(type: ChangelogEntry['type']) {
   if (type === 'feature') return Rocket
@@ -62,7 +62,7 @@ export default function ChangelogPage() {
                   item.status === 'inProgress' ? 'border-accent/30' : ''
                 }`}
               >
-                <span>{item.label[locale]}</span>
+                <span>{item.label[toUiLocale(locale)]}</span>
                 {item.status === 'inProgress' && (
                   <span className="text-xs font-normal text-accent">
                     {t('changelog_status_in_progress')}
@@ -111,10 +111,10 @@ export default function ChangelogPage() {
                   <div className={`mt-3 rounded-lg border p-5 ${surfaceClassName}`}>
                     <div className="space-y-2">
                       <h3 className="text-base font-semibold leading-6 text-foreground">
-                        {entry.title[locale]}
+                        {entry.title[toUiLocale(locale)]}
                       </h3>
                       <p className="text-sm leading-6 text-secondary-foreground">
-                        {entry.description[locale]}
+                        {entry.description[toUiLocale(locale)]}
                       </p>
                     </div>
                     {hasShowcase(entry) && (
@@ -128,7 +128,7 @@ export default function ChangelogPage() {
                     <div className="mt-4 flex flex-wrap gap-2">
                       {entry.categories.map((category) => (
                         <Badge key={category.en} variant="outline" className={chipClassName}>
-                          {category[locale]}
+                          {category[toUiLocale(locale)]}
                         </Badge>
                       ))}
                     </div>

@@ -1,6 +1,6 @@
-import type { Locale } from '@/stores/localeStore'
+import type { UiLocale } from '@/stores/localeStore'
 
-type LocalizedText = Record<Locale, string>
+type LocalizedText = Record<UiLocale, string>
 
 export type RoadmapItem = {
   label: LocalizedText

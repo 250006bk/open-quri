@@ -2,8 +2,6 @@
   "settings_dialog_title": "設定",
   "settings_dialog_description": "表示言語など、アプリの設定を変更できます。",
   "language_label": "言語",
-  "language_ja": "日本語",
-  "language_en": "English",
   "save_success_toast": "言語設定を保存しました",
   "saving_indicator": "保存中…",
   "error_unsupported_locale": "未対応の言語です。",

@@ -20,6 +20,12 @@ describe('formatScheduleParts', () => {
     expect(time).toBe('10:00')
   })
 
+  it('辞書が無い locale=fr は英語書式になる', () => {
+    const { date, time } = formatScheduleParts(iso, 'fr')
+    expect(date).toBe('4/15 (Wed)')
+    expect(time).toBe('10:00')
+  })
+
   it('locale 省略時は ja として扱われる', () => {
     const { date } = formatScheduleParts(iso)
     expect(date).toBe('4/15(水)')
