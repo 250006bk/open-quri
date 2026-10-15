@@ -1,4 +1,4 @@
-import { toUiLocale, type Locale } from '@/stores/localeStore'
+import type { Locale } from '@/stores/localeStore'
 
 const JA_WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'] as const
 const EN_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
@@ -18,7 +18,7 @@ export function formatScheduleParts(
   const day = d.getDate()
   const hours = d.getHours().toString().padStart(2, '0')
   const minutes = d.getMinutes().toString().padStart(2, '0')
-  if (toUiLocale(locale) !== 'ja') {
+  if (locale !== 'ja') {
     const weekday = EN_WEEKDAYS[d.getDay()]
     return { date: `${month}/${day} (${weekday})`, time: `${hours}:${minutes}` }
   }
