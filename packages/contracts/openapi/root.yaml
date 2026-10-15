@@ -136,6 +136,8 @@ paths:
         認証ユーザー本人のユーザー設定を更新する。
         `display_locale` が 2 文字の小文字でない値（例: `"EN"` / `"ja-JP"`）や、
         言語マスタ（packages/contracts/locales/locales.json）に含まれない値（例: `"zz"`）の場合は 422 を返す。
+        言語マスタで published: false の言語も値域に含むため受け付ける。
+        受講生に提示する表示言語の選択肢の絞り込みは `GET /v1/users/me/available-locales` が担う。
         サーバーが対応していない言語の場合も 422 を返すことがある。
       tags:
         - users
