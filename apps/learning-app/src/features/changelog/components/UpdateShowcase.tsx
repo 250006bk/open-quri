@@ -1,12 +1,12 @@
 import { useIsDesktop } from '@/lib/useMediaQuery'
 import { useLayoutStore } from '@/stores/layoutStore'
-import { toUiLocale, useLocaleStore } from '@/stores/localeStore'
+import { useUiLocale } from '@/stores/localeStore'
 import { useUpdateShowcase } from '../hooks/useUpdateShowcase'
 import { UpdateShowcaseBanner } from './UpdateShowcaseBanner'
 import { UpdateShowcaseDialog } from './UpdateShowcaseDialog'
 
 export function UpdateShowcase() {
-  const locale = useLocaleStore((s) => s.locale)
+  const uiLocale = useUiLocale()
   const isDesktop = useIsDesktop()
   const sidebarOpen = useLayoutStore((s) => s.sidebarOpen)
   const { entry, isBannerVisible, isDialogOpen, openShowcase, closeShowcase, dismissBanner } =
@@ -21,7 +21,7 @@ export function UpdateShowcase() {
     <>
       {isBannerVisible && !isCoveredBySidebar && (
         <UpdateShowcaseBanner
-          title={entry.title[toUiLocale(locale)]}
+          title={entry.title[uiLocale]}
           onOpen={openShowcase}
           onDismiss={dismissBanner}
         />

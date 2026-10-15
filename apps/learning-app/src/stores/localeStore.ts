@@ -35,3 +35,8 @@ export const useLocaleStore = create<LocaleState>()((set) => ({
   locale: 'ja',
   setLocale: (locale) => set({ locale }),
 }))
+
+/** 静的 UI ラベル用の言語 (辞書の無い言語は en)。`Record<UiLocale, …>` を引く箇所で使う。 */
+export function useUiLocale(): UiLocale {
+  return useLocaleStore((s) => toUiLocale(s.locale))
+}
