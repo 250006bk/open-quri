@@ -22,10 +22,8 @@ describe('言語マスタ locales.json', () => {
     expect(new Set(codes).size).toBe(codes.length)
   })
 
-  it('ja と en は published=true で存在する', () => {
-    for (const code of ['ja', 'en']) {
-      const entry = locales.find((e) => e.code === code)
-      expect(entry?.published).toBe(true)
-    }
+  it.each(['ja', 'en'])('%s は published=true で存在する', (code) => {
+    const entry = locales.find((e) => e.code === code)
+    expect(entry?.published).toBe(true)
   })
 })
