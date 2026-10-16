@@ -54,7 +54,7 @@ export const mockResponses: Record<string, MockResponse> = {
         sourceType: 'material',
         mediaType: 'application/pdf',
         title: '講義スライド（削除された版）',
-        excerpt: '削除済みの言語版からの抜粋',
+        excerpt: '削除済みの教材からの抜粋',
         materialId: 'llm-2026s-lecture-01-mat-1',
         documentType: 'file',
         pageNumber: 5,

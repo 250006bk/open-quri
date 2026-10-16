@@ -72,14 +72,14 @@ describe('CitationPreviewDialog', () => {
   it('引用元の言語版が削除されていれば、チャットは残したまま利用不可を案内する', async () => {
     mockApiGet.mockResolvedValue({
       data: undefined,
-      error: { detail: '言語版が見つかりません', status: 404, error_code: 'document_not_found' },
+      error: { detail: '教材が見つかりません', status: 404, error_code: 'document_not_found' },
       response: new Response(null, { status: 404 }),
     })
     vi.spyOn(console, 'error').mockImplementation(() => {})
 
     renderDialog(source)
 
-    expect(await screen.findByText('この教材（言語版）は利用できません')).toBeInTheDocument()
+    expect(await screen.findByText('この教材は利用できなくなりました')).toBeInTheDocument()
     expect(screen.queryByTestId('material-viewer')).not.toBeInTheDocument()
     // 他の言語版への導線は出さない
     expect(screen.queryByRole('link')).not.toBeInTheDocument()

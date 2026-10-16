@@ -136,7 +136,7 @@ describe('MaterialPreview', () => {
     it('固定先を特定できない引用（null）は問い合わせずに利用不可を表示する', () => {
       renderPreview({ documentId: null })
 
-      expect(screen.getByText('この教材（言語版）は利用できません')).toBeInTheDocument()
+      expect(screen.getByText('この教材は利用できなくなりました')).toBeInTheDocument()
       expect(mockApiGet).not.toHaveBeenCalled()
     })
 

@@ -116,7 +116,7 @@
   "material_chat_unsupported_notice": "Chat with this material is not currently supported.",
   "material_revised_at": "Revised {date}",
   "material_unavailable_content": "This content is not available",
-  "material_document_unavailable": "This material (language version) is not available.",
+  "material_document_unavailable": "This material is no longer available.",
   "material_preview_load_error": "Could not load the material",
   "material_not_found_message": "Material not found.",
   "material_open_in_colab": "Open in Colab",
