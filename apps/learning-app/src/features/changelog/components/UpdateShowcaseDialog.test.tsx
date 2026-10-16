@@ -5,6 +5,18 @@ import { applyLocale } from '@/lib/i18n'
 import type { ShowcaseEntry } from '../constants'
 import { UpdateShowcaseDialog } from './UpdateShowcaseDialog'
 
+// 実辞書は ja / en のみのため、辞書のある第三の UI 言語として部分的な fr 辞書を足す
+vi.mock('@/i18n/dictionaries', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/i18n/dictionaries')>()
+  const { dictionaries, UI_LOCALES, hasUiDictionary, toUiLocale, resolveMessage } =
+    actual.buildDictionaries({
+      './locales/ja.json': actual.dictionaries.get('ja'),
+      './locales/en.json': actual.dictionaries.get('en'),
+      './locales/fr.json': { changelog_showcase_next: 'Suivant' },
+    })
+  return { ...actual, dictionaries, UI_LOCALES, hasUiDictionary, toUiLocale, resolveMessage }
+})
+
 const ENTRY: ShowcaseEntry = {
   date: '2026-06-18',
   type: 'feature',
@@ -175,5 +187,15 @@ describe('UpdateShowcaseDialog', () => {
     expect(screen.getByRole('heading', { name: 'Open the material' })).toBeInTheDocument()
     expect(screen.getByText('Pick it from the list.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Next/ })).toBeInTheDocument()
+  })
+
+  it('辞書のある ja / en 以外の言語 (fr) では、ラベルは fr の辞書、告知の本文は英語で表示する', () => {
+    applyLocale('fr')
+    renderDialog()
+
+    expect(screen.getByRole('button', { name: /Suivant/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Open the material' })).toBeInTheDocument()
+    expect(screen.getByText('Pick it from the list.')).toBeInTheDocument()
+    expect(screen.queryByText('教材を開く')).not.toBeInTheDocument()
   })
 })
