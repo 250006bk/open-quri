@@ -22,7 +22,11 @@ export function MaterialGrid({
   children: ReactNode
 }) {
   return (
-    <div className={materialCardLayout ? 'grid gap-3 sm:grid-cols-3' : 'grid gap-3 sm:grid-cols-2'}>
+    <div
+      className={
+        materialCardLayout ? 'grid grid-cols-1 gap-3 sm:grid-cols-3' : 'grid gap-3 sm:grid-cols-2'
+      }
+    >
       {children}
     </div>
   )
@@ -111,6 +115,17 @@ export function MaterialListItem({
       <div className="cursor-not-allowed">
         <MaterialListCard {...card} description={t('common_unavailable')} />
       </div>
+    )
+  }
+
+  if (materialCardLayout) {
+    return (
+      <MaterialListCard
+        {...card}
+        href={material.externalUrl}
+        onClick={onLinkClick}
+        description={material.description}
+      />
     )
   }
 

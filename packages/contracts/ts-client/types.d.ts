@@ -73,7 +73,7 @@ export interface paths {
          * 自分のユーザー設定を更新する
          * @description 認証ユーザー本人のユーザー設定を更新する。
          *     `display_locale` が 2 文字の小文字でない値（例: `"EN"` / `"ja-JP"`）や、
-         *     ISO 639-1 に含まれない値（例: `"zz"`）の場合は 422 を返す。
+         *     言語マスタ（packages/contracts/locales/locales.json）に含まれない値（例: `"zz"`）の場合は 422 を返す。
          *     サーバーが対応していない言語の場合も 422 を返すことがある。
          */
         patch: operations["updateMyUserSettings"];
@@ -88,7 +88,7 @@ export interface paths {
         };
         /**
          * 選択できる表示言語の一覧を取得する
-         * @description 受講生が表示言語として選べる言語の一覧を返す。値は受講中コースの対応言語の和集合。
+         * @description 受講生が表示言語として選べる言語の一覧を返す。値は受講中コースで講師が公開している対応言語の和集合。
          *     受講中のコースがない場合は空配列を返す（403 にしない）。
          */
         get: operations["listMyAvailableLocales"];
@@ -1101,7 +1101,7 @@ export interface components {
         };
         AvailableLocalesResponse: {
             /**
-             * @description 受講中コースの対応言語の和集合。重複なし、言語コードの昇順。
+             * @description 受講中コースで講師が公開している対応言語の和集合。重複なし、言語コードの昇順。
              *     受講中のコースがない場合は空配列。
              * @example [
              *       "en",

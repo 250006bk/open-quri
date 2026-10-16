@@ -1,6 +1,8 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ExternalLink, FileText, NotebookText } from 'lucide-react'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
 import { t } from '@/i18n/messages'
 import { fileTypeLabel } from '@/lib/file-type-label'
 
@@ -14,6 +16,8 @@ export type MaterialCardProps = {
   description?: string
   notice?: ReactNode
   actions?: ReactNode
+  /** 外部リンク教材の遷移先。指定時は新規タブで開くリンクとして扱う。 */
+  href?: string
   onClick?: () => void
   onThumbnailError?: () => void
 }
@@ -57,6 +61,7 @@ function MaterialTypeIcon({
   )
 }
 
+/** 教材の表紙と題名を表示し、省略された題名はホバーやキーボードで全文を確認できる。 */
 export function MaterialCard({
   title,
   documentType,
@@ -65,9 +70,15 @@ export function MaterialCard({
   description,
   notice,
   actions,
+  href,
   onClick,
   onThumbnailError,
 }: MaterialCardProps) {
+  const bodyTag = href ? 'a' : onClick ? 'button' : 'div'
+  const isPointerDown = useRef(false)
+  const titleRef = useRef<HTMLDivElement>(null)
+  const [isTitleOverflowing, setIsTitleOverflowing] = useState(false)
+  const [isTitleTooltipOpen, setIsTitleTooltipOpen] = useState(false)
   const [failedThumbnailUrl, setFailedThumbnailUrl] = useState<string | null>(null)
   const hasRequestedThumbnailRefresh = useRef(false)
   const showsThumbnail =
@@ -76,13 +87,53 @@ export function MaterialCard({
     thumbnailUrl != null &&
     thumbnailUrl !== failedThumbnailUrl
 
+  useEffect(() => {
+    const element = titleRef.current
+    if (!element) return
+    const observer = new ResizeObserver(() => {
+      setIsTitleOverflowing(element.scrollWidth > element.clientWidth)
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [title, bodyTag])
+
   const content = (
     <>
-      <div className={actions ? 'min-w-0 p-4 pr-14' : 'min-w-0 p-4'}>
-        <div className="truncate text-sm font-medium text-foreground">{title}</div>
-        {description && <div className="mt-1 text-xs text-muted-foreground">{description}</div>}
+      <div className="min-w-0 p-4">
+        <TooltipTrigger asChild>
+          <div
+            onPointerLeave={() => {
+              if (!isTitleOverflowing) setIsTitleTooltipOpen(false)
+            }}
+            className={actions ? 'pr-10' : undefined}
+          >
+            <div
+              ref={titleRef}
+              tabIndex={isTitleOverflowing && bodyTag === 'div' ? 0 : undefined}
+              className={cn(
+                'overflow-hidden text-sm font-medium whitespace-nowrap text-foreground',
+                isTitleOverflowing &&
+                  '[mask-image:linear-gradient(to_right,black_calc(100%_-_1.5rem),transparent)]'
+              )}
+            >
+              {title}
+            </div>
+          </div>
+        </TooltipTrigger>
+        {description && (
+          <div className={cn('mt-1 text-xs text-muted-foreground', actions && 'pr-10')}>
+            {description}
+          </div>
+        )}
         {notice && (
-          <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">{notice}</div>
+          <div
+            className={cn(
+              'mt-1 flex items-center gap-1 text-xs text-muted-foreground',
+              actions && 'pr-10'
+            )}
+          >
+            {notice}
+          </div>
         )}
       </div>
       <div className="mx-3 mb-3 flex aspect-[8/5] items-center justify-center overflow-hidden rounded-lg border border-border bg-muted text-muted-foreground">
@@ -108,23 +159,63 @@ export function MaterialCard({
     </>
   )
 
+  const bodyInteraction = {
+    className: 'block size-full cursor-pointer text-left',
+    onClick: () => {
+      setIsTitleTooltipOpen(false)
+      onClick?.()
+    },
+    onPointerDown: () => {
+      isPointerDown.current = true
+    },
+    onPointerUp: () => {
+      isPointerDown.current = false
+    },
+    onPointerCancel: () => {
+      isPointerDown.current = false
+    },
+    onFocus: () => {
+      if (!isPointerDown.current) setIsTitleTooltipOpen(true)
+    },
+    onBlur: () => {
+      isPointerDown.current = false
+      setIsTitleTooltipOpen(false)
+    },
+  }
+
   return (
-    <div className="relative h-full overflow-hidden rounded-xl border border-border bg-card transition-colors has-[[data-card-body]:hover]:bg-muted/40">
-      {onClick ? (
-        <button
-          type="button"
-          data-card-body
-          onClick={onClick}
-          className="block size-full cursor-pointer text-left"
-        >
-          {content}
-        </button>
-      ) : (
-        <div data-card-body className="size-full text-left">
-          {content}
-        </div>
+    <Tooltip
+      open={isTitleOverflowing && isTitleTooltipOpen}
+      onOpenChange={(open) => setIsTitleTooltipOpen(isTitleOverflowing && open)}
+    >
+      <div className="relative h-full overflow-hidden rounded-xl border border-border bg-card transition-colors has-[[data-card-body]:hover]:bg-muted/40">
+        {href ? (
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={title}
+            data-card-body
+            {...bodyInteraction}
+          >
+            {content}
+          </a>
+        ) : onClick ? (
+          <button type="button" data-card-body {...bodyInteraction}>
+            {content}
+          </button>
+        ) : (
+          <div data-card-body className="size-full text-left">
+            {content}
+          </div>
+        )}
+        {actions && <div className="absolute top-3 right-3">{actions}</div>}
+      </div>
+      {isTitleOverflowing && (
+        <TooltipContent side="top" className="whitespace-normal [overflow-wrap:anywhere]">
+          {title}
+        </TooltipContent>
       )}
-      {actions && <div className="absolute top-3 right-3">{actions}</div>}
-    </div>
+    </Tooltip>
   )
 }
