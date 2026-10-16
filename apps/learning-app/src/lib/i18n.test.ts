@@ -4,6 +4,9 @@ import { QueryClient } from '@tanstack/react-query'
 import { applyLocale, invalidateLocalizedReads, isLocale, resolveTopicName } from './i18n'
 import { useLocaleStore } from '@/stores/localeStore'
 
+// マスタ外のため辞書を置けない = 辞書の無い言語の代表
+const NO_DICTIONARY_LOCALE = 'zz'
+
 describe('isLocale', () => {
   it('ISO 639-1 小文字 2 文字なら ja / en 以外も true', () => {
     expect(isLocale('ja')).toBe(true)
@@ -43,9 +46,9 @@ describe('applyLocale', () => {
     expect(document.documentElement.lang).toBe('ja')
   })
 
-  it('辞書の無い locale (fr) は store には fr を渡し <html lang> は UI ラベル言語の en になる', () => {
-    applyLocale('fr')
-    expect(useLocaleStore.getState().locale).toBe('fr')
+  it('辞書の無い言語は store にはそのコードを渡し <html lang> は UI ラベル言語の en になる', () => {
+    applyLocale(NO_DICTIONARY_LOCALE)
+    expect(useLocaleStore.getState().locale).toBe(NO_DICTIONARY_LOCALE)
     expect(document.documentElement.lang).toBe('en')
   })
 })

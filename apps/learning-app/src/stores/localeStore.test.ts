@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { toUiLocale, useLocaleStore } from './localeStore'
 
+// マスタ外のため辞書を置けない = 辞書の無い言語の代表
+const NO_DICTIONARY_LOCALE = 'zz'
+
 describe('localeStore', () => {
   beforeEach(() => {
     useLocaleStore.setState({ locale: 'ja' })
@@ -29,6 +32,6 @@ describe('toUiLocale', () => {
   })
 
   it('toUiLocale は辞書が無い言語を en に倒す', () => {
-    expect(toUiLocale('fr')).toBe('en')
+    expect(toUiLocale(NO_DICTIONARY_LOCALE)).toBe('en')
   })
 })

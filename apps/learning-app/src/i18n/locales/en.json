@@ -24,6 +24,7 @@
   "common_theme_dark": "Dark mode",
   "common_send": "Send",
   "common_unavailable": "Unavailable",
+  "common_date_month_day_weekday": "{month}/{day} ({weekday})",
 
   "nav_home_link_aria": "Return to home",
   "nav_sidebar_close": "Close sidebar",

@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   changelogEntries,
+  toChangelogLocale,
   formatChangelogDate,
   roadmapItems,
   UpdateShowcaseDialog,
@@ -35,7 +36,7 @@ function hasShowcase(entry: ChangelogEntry): entry is ShowcaseEntry {
 
 export default function ChangelogPage() {
   const locale = useLocaleStore((s) => s.locale)
-  const uiLocale = useUiLocale()
+  const uiLocale = toChangelogLocale(useUiLocale())
   const replay = useChangelogShowcaseReplay()
 
   return (

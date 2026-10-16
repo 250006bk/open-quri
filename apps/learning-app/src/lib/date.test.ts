@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { formatScheduleParts } from './date'
 
+// マスタ外のため辞書を置けない = 辞書の無い言語の代表
+const NO_DICTIONARY_LOCALE = 'zz'
+
 describe('formatScheduleParts', () => {
   // `formatScheduleParts` は new Date() の local-time getter
   // (getHours / getDay 等) を使うため、CI runner (UTC) と開発端末 (JST)
@@ -14,14 +17,14 @@ describe('formatScheduleParts', () => {
     expect(time).toBe('10:00')
   })
 
-  it('locale=en で英語短縮曜日 + スペース括弧形式', () => {
+  it('locale=en で英語短縮曜日が括弧内に入る形式', () => {
     const { date, time } = formatScheduleParts(iso, 'en')
     expect(date).toBe('4/15 (Wed)')
     expect(time).toBe('10:00')
   })
 
-  it('辞書が無い locale=fr は英語書式になる', () => {
-    const { date, time } = formatScheduleParts(iso, 'fr')
+  it('辞書が無い 言語は英語書式になる', () => {
+    const { date, time } = formatScheduleParts(iso, NO_DICTIONARY_LOCALE)
     expect(date).toBe('4/15 (Wed)')
     expect(time).toBe('10:00')
   })

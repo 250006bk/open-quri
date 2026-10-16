@@ -11,6 +11,7 @@ import { t } from '@/i18n/messages'
 import { cn } from '@/lib/utils'
 import { useUiLocale } from '@/stores/localeStore'
 import type { ShowcaseEntry } from '../constants'
+import { toChangelogLocale } from '../content'
 
 type UpdateShowcaseDialogProps = {
   entry: ShowcaseEntry
@@ -25,7 +26,7 @@ export function UpdateShowcaseDialog({
   onOpenChange,
   onCloseAutoFocus,
 }: UpdateShowcaseDialogProps) {
-  const uiLocale = useUiLocale()
+  const uiLocale = toChangelogLocale(useUiLocale())
   const { steps } = entry.showcase
   const pageCount = steps.length
   const [page, setPage] = useState(0)

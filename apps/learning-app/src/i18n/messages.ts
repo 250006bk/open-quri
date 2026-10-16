@@ -1,16 +1,8 @@
-import jaMessages from '@/i18n/locales/ja.json'
-import enMessages from '@/i18n/locales/en.json'
-import { toUiLocale, useLocaleStore, type UiLocale } from '@/stores/localeStore'
+import { resolveMessage, type MessageKey } from '@/i18n/dictionaries'
+import { useLocaleStore, type Locale } from '@/stores/localeStore'
 
-type MessageDict = typeof jaMessages
-export type MessageKey = keyof MessageDict
+export type { MessageKey } from '@/i18n/dictionaries'
 export type MessageParams = Record<string, string | number>
-
-// satisfies で ja / en のキー揃え漏れと typo を型エラー化する。
-const messages = {
-  ja: jaMessages,
-  en: enMessages,
-} as const satisfies Record<UiLocale, MessageDict>
 
 /**
  * テンプレート文字列内の `{name}` プレースホルダを params の値で置換する。
@@ -31,7 +23,16 @@ function interpolate(template: string, params?: MessageParams): string {
  * 全 sub-tree を re-mount することで保証している (個別 component の subscribe は不要)。
  */
 export function t(key: MessageKey, params?: MessageParams): string {
-  const locale = useLocaleStore.getState().locale
-  // 辞書が無い言語 (fr 等) は en 辞書にフォールバックする。
-  return interpolate(messages[toUiLocale(locale)][key], params)
+  return translate(useLocaleStore.getState().locale, key, params)
+}
+
+/**
+ * 指定 locale の翻訳文字列を返す。
+ *
+ * `t()` は store の locale を読むが、`translate()` は locale を引数で受け取る
+ * 純粋関数 (`formatScheduleParts` など) から使う。
+ */
+export function translate(locale: Locale, key: MessageKey, params?: MessageParams): string {
+  // 辞書が無い言語、辞書にキーが無い場合は en 辞書にフォールバックする。
+  return interpolate(resolveMessage(locale, key), params)
 }

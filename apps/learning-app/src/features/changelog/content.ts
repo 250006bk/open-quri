@@ -1,6 +1,15 @@
-import type { UiLocale } from '@/stores/localeStore'
+import type { Locale } from '@/stores/localeStore'
 
-type LocalizedText = Record<UiLocale, string>
+// 更新履歴はリリースごとに TS で書く文章であり、辞書 (locales/<code>.json) ではない。
+// 言語ごとの翻訳を書き足す運用にしないため、意図的に ja / en のみとし、
+// それ以外の UI 言語は en の文章を表示する。
+export type ChangelogLocale = 'ja' | 'en'
+
+export function toChangelogLocale(uiLocale: Locale): ChangelogLocale {
+  return uiLocale === 'ja' ? 'ja' : 'en'
+}
+
+export type LocalizedText = Record<ChangelogLocale, string>
 
 export type RoadmapItem = {
   label: LocalizedText

@@ -24,6 +24,7 @@
   "common_theme_dark": "ダークモード",
   "common_send": "送信",
   "common_unavailable": "利用できません",
+  "common_date_month_day_weekday": "{month}/{day}({weekday})",
 
   "nav_home_link_aria": "ホームに戻る",
   "nav_sidebar_close": "サイドバーを閉じる",
