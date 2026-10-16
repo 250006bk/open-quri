@@ -178,13 +178,13 @@ class ChatStreamSourceDocument(BaseModel):
     documentId: Annotated[
         UUID | None,
         Field(
-            description="引用元のドキュメントのID。実際に参照したドキュメントを指し、閲覧時の言語設定では選び直さない。旧サーバーでは省略される。"
+            description="引用元のドキュメントのID。実際に参照したドキュメントを指し、閲覧時の言語設定では選び直さない。旧サーバーに加えて、言語が未確認のドキュメントを指す場合にも省略される（省略時、クライアントは通常の教材取得で開く）。"
         ),
     ] = None
     documentLocale: Annotated[
         str | None,
         Field(
-            description="引用元のドキュメントの言語コード（ISO 639-1 の 2 文字）。documentId と同時に付与される。",
+            description="引用元のドキュメントの言語コード（ISO 639-1 の 2 文字）。通常は documentId と同時に付与されるが、言語が未確認のドキュメントを指す場合は省略される。",
             pattern="^[a-z]{2}$",
         ),
     ] = None
