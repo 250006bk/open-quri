@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
 
-import { useLocaleStore, type Locale } from '@/stores/localeStore'
+import { toUiLocale, useLocaleStore, type Locale } from '@/stores/localeStore'
 
 export type { Locale } from '@/stores/localeStore'
 // 型ガードは純粋なため localeStore に置く。本 module はその re-export で
@@ -12,10 +12,15 @@ export { isLocale } from '@/stores/localeStore'
  *
  * 解決順序:
  * 1. viewer の表示 locale に一致する名称
- * 2. names 配列内の他 locale の名称（viewer locale 以外で最初に見つかったもの）
- * 3. どちらも存在しない場合は null（呼び出し側は非表示にする）
+ * 2. en の名称
+ * 3. names 配列内の他 locale の名称（最初に見つかったもの）
+ * 4. いずれも存在しない場合は null（呼び出し側は非表示にする）
  *
- * slug へのフォールバックは行わない。両 locale とも名称が存在しない場合は
+ * en を優先するのは、辞書を持たない locale の静的 UI ラベルが en に
+ * フォールバックするのと揃えるため。backend の行順は契約ではないので、
+ * 配列順に依存して表示言語が変わらないようにする。
+ *
+ * slug へのフォールバックは行わない。全 locale とも名称が存在しない場合は
  * ops コンソールに警告を出力する。`slug` を渡すと、どのトピックが欠落して
  * いるかを警告に含めて特定しやすくする（診断用途。解決ロジックには影響しない）。
  */
@@ -26,6 +31,9 @@ export function resolveTopicName(
 ): string | null {
   const viewerMatch = names.find((n) => n.locale === viewerLocale)
   if (viewerMatch) return viewerMatch.name
+
+  const enMatch = names.find((n) => n.locale === 'en')
+  if (enMatch) return enMatch.name
 
   const otherMatch = names.find((n) => n.locale !== viewerLocale)
   if (otherMatch) return otherMatch.name
@@ -42,11 +50,16 @@ export function resolveTopicName(
  * locale 切替後の再 render は AppShell の `<div key={locale}>` による subtree
  * remount で全画面に伝播する。AppShell 外 (Quiz / Material 等) で再 render を
  * 起こしたい場合は、各 component で `useLocaleStore` を直接 subscribe する。
+ *
+ * `<html lang>` には生の locale ではなく UI ラベルの言語 (`toUiLocale`) を入れる。
+ * 辞書の無い locale (fr 等) の静的ラベルは en にフォールバックするため、生の
+ * locale を入れると英語ラベルを fr と誤って宣言してしまう。コンテンツ本文の
+ * 言語は FE では不明なため、要素単位の `lang` 付与は将来対応とする。
  */
 export function applyLocale(locale: Locale): void {
   useLocaleStore.getState().setLocale(locale)
   if (typeof document !== 'undefined') {
-    document.documentElement.lang = locale
+    document.documentElement.lang = toUiLocale(locale)
   }
 }
 
@@ -88,28 +101,4 @@ export function invalidateLocalizedReads(queryClient: QueryClient): void {
       !(query.queryKey[0] === 'get' && query.queryKey[1] === '/v1/users/me/settings') &&
       !isMaterialRead(query.queryKey),
   })
-}
-
-const LOCALE_TAG: Record<Locale, string> = {
-  ja: 'ja-JP',
-  en: 'en-US',
-}
-
-/**
- * `Intl.DateTimeFormat` の薄いラッパ。
- *
- * - `style='long'`: `2026年4月30日` / `April 30, 2026`
- * - `style='short'`: `2026/04/30` / `4/30/2026`
- *
- * 不正な input (NaN / null / undefined / 解釈不能な文字列) は空文字列を返す。
- */
-export function formatDate(
-  date: Date | string | null | undefined,
-  locale: Locale,
-  style: 'short' | 'long' = 'long'
-): string {
-  if (date == null) return ''
-  const d = typeof date === 'string' ? new Date(date) : date
-  if (Number.isNaN(d.getTime())) return ''
-  return new Intl.DateTimeFormat(LOCALE_TAG[locale], { dateStyle: style }).format(d)
 }

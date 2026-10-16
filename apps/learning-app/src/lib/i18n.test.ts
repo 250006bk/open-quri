@@ -1,22 +1,22 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import { QueryClient } from '@tanstack/react-query'
 
-import {
-  applyLocale,
-  formatDate,
-  invalidateLocalizedReads,
-  isLocale,
-  resolveTopicName,
-} from './i18n'
+import { applyLocale, invalidateLocalizedReads, isLocale, resolveTopicName } from './i18n'
 import { useLocaleStore } from '@/stores/localeStore'
 
+// マスタ外のため辞書を置けない = 辞書の無い言語の代表
+const NO_DICTIONARY_LOCALE = 'zz'
+
 describe('isLocale', () => {
-  it('"ja" / "en" は true', () => {
+  it('ISO 639-1 小文字 2 文字なら ja / en 以外も true', () => {
     expect(isLocale('ja')).toBe(true)
     expect(isLocale('en')).toBe(true)
+    expect(isLocale('fr')).toBe(true)
   })
-  it('それ以外は false', () => {
-    expect(isLocale('fr')).toBe(false)
+  it('2 文字小文字の形式でなければ false', () => {
+    expect(isLocale('fr-FR')).toBe(false)
+    expect(isLocale('FR')).toBe(false)
+    expect(isLocale('f')).toBe(false)
     expect(isLocale('')).toBe(false)
     expect(isLocale(null)).toBe(false)
     expect(isLocale(undefined)).toBe(false)
@@ -45,36 +45,11 @@ describe('applyLocale', () => {
     applyLocale('ja')
     expect(document.documentElement.lang).toBe('ja')
   })
-})
 
-describe('formatDate', () => {
-  const target = new Date('2026-04-30T00:00:00Z')
-
-  it('locale=ja, style=long で「2026年4月30日」を含む', () => {
-    expect(formatDate(target, 'ja', 'long')).toContain('2026年')
-    expect(formatDate(target, 'ja', 'long')).toContain('4月30日')
-  })
-
-  it('locale=en, style=long で「April 30, 2026」を含む', () => {
-    expect(formatDate(target, 'en', 'long')).toContain('April 30')
-    expect(formatDate(target, 'en', 'long')).toContain('2026')
-  })
-
-  it('style 省略時は long として扱われる', () => {
-    expect(formatDate(target, 'ja')).toContain('4月30日')
-  })
-
-  it('ISO 文字列を受け取れる', () => {
-    expect(formatDate('2026-04-30T00:00:00Z', 'en')).toContain('April 30')
-  })
-
-  it('null / undefined は空文字を返す', () => {
-    expect(formatDate(null, 'ja')).toBe('')
-    expect(formatDate(undefined, 'ja')).toBe('')
-  })
-
-  it('不正な文字列は空文字を返す', () => {
-    expect(formatDate('not-a-date', 'ja')).toBe('')
+  it('辞書の無い言語は store にはそのコードを渡し <html lang> は UI ラベル言語の en になる', () => {
+    applyLocale(NO_DICTIONARY_LOCALE)
+    expect(useLocaleStore.getState().locale).toBe(NO_DICTIONARY_LOCALE)
+    expect(document.documentElement.lang).toBe('en')
   })
 })
 
@@ -101,6 +76,19 @@ describe('resolveTopicName', () => {
   it('ja viewer で en のみ存在する場合、en 名称にフォールバックする', () => {
     const names = [{ locale: 'en', name: 'Probability' }]
     expect(resolveTopicName(names, 'ja')).toBe('Probability')
+  })
+
+  it('辞書の無い locale の viewer は配列順に依らず en 名称を返す', () => {
+    const names = [
+      { locale: 'ja', name: '確率論' },
+      { locale: 'en', name: 'Probability' },
+    ]
+    expect(resolveTopicName(names, 'fr')).toBe('Probability')
+  })
+
+  it('辞書の無い locale の viewer で ja のみ存在する場合、ja 名称にフォールバックする', () => {
+    const names = [{ locale: 'ja', name: '確率論' }]
+    expect(resolveTopicName(names, 'fr')).toBe('確率論')
   })
 
   it('全 locale が欠落している場合は null を返し console.warn を出力する', () => {

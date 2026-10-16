@@ -1,7 +1,7 @@
 export { CHANGELOG_PATH, CHANGELOG_VERSION } from './constants'
 export type { ShowcaseEntry } from './constants'
 export { UpdateShowcaseDialog } from './components/UpdateShowcaseDialog'
-export { changelogEntries, roadmapItems } from './content'
+export { changelogEntries, roadmapItems, toChangelogLocale } from './content'
 export type { ChangelogEntry, ChangelogShowcase, RoadmapItem } from './content'
 export { formatChangelogDate } from './formatDate'
 export { UpdateShowcase } from './components/UpdateShowcase'

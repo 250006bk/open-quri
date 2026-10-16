@@ -9,8 +9,9 @@ import {
 } from '@/components/ui/dialog'
 import { t } from '@/i18n/messages'
 import { cn } from '@/lib/utils'
-import { useLocaleStore } from '@/stores/localeStore'
+import { useUiLocale } from '@/stores/localeStore'
 import type { ShowcaseEntry } from '../constants'
+import { toChangelogLocale } from '../content'
 
 type UpdateShowcaseDialogProps = {
   entry: ShowcaseEntry
@@ -25,7 +26,7 @@ export function UpdateShowcaseDialog({
   onOpenChange,
   onCloseAutoFocus,
 }: UpdateShowcaseDialogProps) {
-  const locale = useLocaleStore((s) => s.locale)
+  const uiLocale = toChangelogLocale(useUiLocale())
   const { steps } = entry.showcase
   const pageCount = steps.length
   const [page, setPage] = useState(0)
@@ -65,12 +66,12 @@ export function UpdateShowcaseDialog({
         </DialogClose>
         {/* ページを送っても見出しの差し替えは読み上げられないので、ここで通知する */}
         <span aria-live="polite" className="sr-only">
-          {step.title[locale]}
+          {step.title[uiLocale]}
         </span>
         {/* pr-12 を外すと、見出しが右上の閉じるボタンに潜り込む */}
         <div className="shrink-0 pb-4 pl-6 pr-12 pt-5 min-[560px]:pl-8 min-[560px]:pt-6">
           <DialogTitle className="line-clamp-2 min-h-[54px] text-lg font-semibold leading-normal min-[560px]:line-clamp-1 min-[560px]:min-h-0 min-[560px]:text-xl">
-            {step.title[locale]}
+            {step.title[uiLocale]}
           </DialogTitle>
         </div>
         {/* ここに overflow-y を付けるとダイアログにスクロールが出る */}
@@ -84,7 +85,7 @@ export function UpdateShowcaseDialog({
         </div>
         {/* min-h を外すと、説明の行数でステップごとに画像の位置が変わる */}
         <DialogDescription className="line-clamp-2 min-h-[64px] px-6 pt-4 text-sm leading-6 text-secondary-foreground min-[560px]:min-h-[68px] min-[560px]:px-8 min-[560px]:pt-5">
-          {step.description[locale]}
+          {step.description[uiLocale]}
         </DialogDescription>
 
         {/* shrink-0 を外すと、低いビューポートでナビが潰れて押せなくなる */}

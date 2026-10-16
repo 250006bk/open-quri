@@ -6,9 +6,7 @@ import { t } from '@/i18n/messages'
 /**
  * AC「未翻訳バッジ・空白・key 文字列が露出しない」を担保する。
  *
- * ja / en のキー揃えは `as const satisfies Record<Locale, MessageDict>` で
- * 型レベルに強制されているため、欠落キー時の fallback ロジックは存在しない
- * (片側欠落は型エラーで CI が落ちる)。本テストは locale 切替時に t() が
+ * 辞書のキー揃えは `dictionaries.test.ts` が CI で強制する。本テストは locale 切替時に t() が
  * 翻訳済み文字列を返し、raw key 名 / undefined / 空文字列が DOM に漏れない
  * happy path 検査。
  */

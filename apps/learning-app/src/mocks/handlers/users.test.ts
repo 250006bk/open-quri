@@ -26,6 +26,12 @@ describe('resolveLocalized', () => {
     expect(resolveLocalized({ ja: '確率論' })).toBe('確率論')
   })
 
+  it('viewer locale (fr) の値が無ければ en → ja の順にフォールバックする', () => {
+    setCurrentLocale('fr')
+    expect(resolveLocalized({ ja: '確率論', en: 'Probability' })).toBe('Probability')
+    expect(resolveLocalized({ ja: '確率論' })).toBe('確率論')
+  })
+
   it('両 locale とも欠落した場合は空文字を返し console.warn を出力する', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     expect(resolveLocalized({})).toBe('')

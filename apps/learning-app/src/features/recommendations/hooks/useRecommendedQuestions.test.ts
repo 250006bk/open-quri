@@ -4,7 +4,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createElement, type ReactNode } from 'react'
 
 import { TestApiProvider } from '@/test/api-test-utils'
+import { useLocaleStore } from '@/stores/localeStore'
 import { useRecommendedQuestions } from './useRecommendedQuestions'
+
+const initialLocale = useLocaleStore.getState().locale
 
 // --- モック ---
 
@@ -54,6 +57,7 @@ describe('useRecommendedQuestions', () => {
 
   afterEach(() => {
     vi.unstubAllEnvs()
+    useLocaleStore.setState({ locale: initialLocale })
   })
 
   it('推薦フラグが無効（既定）の場合、API を呼ばず questions は空になる', async () => {
@@ -69,6 +73,36 @@ describe('useRecommendedQuestions', () => {
     // 念のため非同期の発火機会を与えても呼ばれないことを確認する。
     await Promise.resolve()
     expect(mockApiGet).not.toHaveBeenCalled()
+  })
+
+  it('辞書の無い locale の viewer は names の並び順に依らず en 名称で質問を組み立てる', async () => {
+    useLocaleStore.setState({ locale: 'fr' })
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/users/me/recommended-topics') {
+        return Promise.resolve(
+          mockOk([
+            {
+              slug: 'probability',
+              names: [
+                { locale: 'ja', name: '確率論' },
+                { locale: 'en', name: 'Probability' },
+              ],
+            },
+          ])
+        )
+      }
+      return Promise.resolve(mockOk([]))
+    })
+
+    const { result } = renderHook(() => useRecommendedQuestions(), {
+      wrapper: createWrapper(),
+    })
+
+    await waitFor(() => {
+      expect(result.current.questions).toHaveLength(1)
+    })
+    expect(result.current.questions[0]).toContain('Probability')
+    expect(result.current.questions[0]).not.toContain('確率論')
   })
 
   it('スコープ未指定の場合、クエリパラメータなしで API を呼ぶ', async () => {

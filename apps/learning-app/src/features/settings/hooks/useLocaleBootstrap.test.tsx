@@ -65,28 +65,21 @@ describe('useLocaleBootstrap', () => {
     vi.clearAllMocks()
   })
 
-  it('GET /v1/users/me/settings が ja を返したら applyLocale("ja") を呼ぶ', async () => {
-    mockApiGet.mockResolvedValue(mockResponse({ display_locale: 'ja' }))
+  it.each(['ja', 'en', 'fr'])(
+    'GET /v1/users/me/settings が %s を返したら applyLocale にその値を渡す',
+    async (locale) => {
+      mockApiGet.mockResolvedValue(mockResponse({ display_locale: locale }))
 
-    renderProbe()
+      renderProbe()
 
-    await waitFor(() => {
-      expect(applyLocaleSpy).toHaveBeenCalledWith('ja')
-    })
-  })
+      await waitFor(() => {
+        expect(applyLocaleSpy).toHaveBeenCalledWith(locale)
+      })
+    }
+  )
 
-  it('GET /v1/users/me/settings が en を返したら applyLocale("en") を呼ぶ', async () => {
-    mockApiGet.mockResolvedValue(mockResponse({ display_locale: 'en' }))
-
-    renderProbe()
-
-    await waitFor(() => {
-      expect(applyLocaleSpy).toHaveBeenCalledWith('en')
-    })
-  })
-
-  it('応答が想定外の locale (型ガード越え) なら applyLocale を呼ばない', async () => {
-    mockApiGet.mockResolvedValue(mockResponse({ display_locale: 'fr' as unknown as 'ja' }))
+  it('応答が不正な形式の locale なら applyLocale を呼ばない', async () => {
+    mockApiGet.mockResolvedValue(mockResponse({ display_locale: 'fr-FR' }))
 
     renderProbe()
 

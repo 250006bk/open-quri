@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { useEffect } from 'react'
 import type { Preview, ReactRenderer } from '@storybook/react-vite'
+import locales from '@quri/contracts/locales'
 import { withThemeByClassName } from '@storybook/addon-themes'
 
 import '../src/index.css'
@@ -15,10 +16,8 @@ const preview: Preview = {
       defaultValue: 'ja',
       toolbar: {
         icon: 'globe',
-        items: [
-          { value: 'ja', title: '日本語' },
-          { value: 'en', title: 'English' },
-        ],
+        // 言語マスタの全言語。辞書が無い言語は en 辞書へのフォールバックを目視確認できる
+        items: locales.map((entry) => ({ value: entry.code, title: entry.local_label })),
         dynamicTitle: true,
       },
     },

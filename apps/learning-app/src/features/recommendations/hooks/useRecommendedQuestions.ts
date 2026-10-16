@@ -1,17 +1,12 @@
 import { useApi } from '@/lib/api-context'
 import { t } from '@/i18n/messages'
+import { resolveTopicName } from '@/lib/i18n'
 import { useLocaleStore } from '@/stores/localeStore'
 import { isRecommendationsEnabled } from '../featureFlags'
 import type { RecommendationScope } from '../types'
 
 /** 返す推薦質問の最大件数。チャット入力欄上のサジェスト pill 表示用の上限。 */
 const MAX_QUESTIONS = 4
-
-type TopicName = { locale: string; name: string }
-
-function pickDisplayName(names: TopicName[], locale: string): string | undefined {
-  return names.find((n) => n.locale === locale)?.name ?? names[0]?.name
-}
 
 /**
  * 苦手トピックの推薦質問テキストを取得するフック。
@@ -53,8 +48,8 @@ export function useRecommendedQuestions(scope?: RecommendationScope): {
 
   const questions = (topics ?? [])
     .slice(0, MAX_QUESTIONS)
-    .map((topic) => pickDisplayName(topic.names ?? [], locale))
-    .filter((name): name is string => !!name)
+    .map((topic) => resolveTopicName(topic.names ?? [], locale, topic.slug))
+    .filter((name): name is string => name !== null)
     .map((name) => t('recommended_topic_question_template', { topic: name }))
 
   return { questions, isLoading }

@@ -5,7 +5,7 @@
  * （固定境界のためクライアント側で算出する設計）、`now` のみから導出する。
  */
 
-import type { Locale } from '@/stores/localeStore'
+import { toUiLocale, type Locale } from '@/stores/localeStore'
 
 /** now 以降で最初に訪れる月曜 00:00 UTC を返す */
 export function nextWeeklyUsageLimitResetAt(now: Date): Date {
@@ -17,7 +17,7 @@ export function nextWeeklyUsageLimitResetAt(now: Date): Date {
 
 /** リセット時刻を viewer のローカル時刻・ロケールで表示用に整形する（金額・残り通数は含めない） */
 export function formatWeeklyUsageLimitResetTime(resetAt: Date, locale: Locale): string {
-  return new Intl.DateTimeFormat(locale === 'ja' ? 'ja-JP' : 'en-US', {
+  return new Intl.DateTimeFormat(toUiLocale(locale), {
     month: 'long',
     day: 'numeric',
     hour: 'numeric',

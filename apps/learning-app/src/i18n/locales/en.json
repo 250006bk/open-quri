@@ -2,8 +2,6 @@
   "settings_dialog_title": "Settings",
   "settings_dialog_description": "Change app preferences such as the display language.",
   "language_label": "Language",
-  "language_ja": "日本語",
-  "language_en": "English",
   "save_success_toast": "Language preference saved",
   "saving_indicator": "Saving…",
   "error_unsupported_locale": "Unsupported language.",
@@ -14,6 +12,7 @@
   "error_load_title": "Failed to load language preference",
   "error_load_description": "Please try again later.",
   "error_load_retry": "Retry",
+  "settings_available_locales_load_failed": "Some languages could not be loaded. Please try again later.",
   "close_button": "Close",
 
   "common_loading": "Loading…",
@@ -25,6 +24,7 @@
   "common_theme_dark": "Dark mode",
   "common_send": "Send",
   "common_unavailable": "Unavailable",
+  "common_date_month_day_weekday": "{month}/{day} ({weekday})",
 
   "nav_home_link_aria": "Return to home",
   "nav_sidebar_close": "Close sidebar",

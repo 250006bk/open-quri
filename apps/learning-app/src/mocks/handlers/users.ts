@@ -3,10 +3,13 @@ import { http, HttpResponse } from 'msw'
 import { isLocale, type Locale } from '@/stores/localeStore'
 
 let currentLocale: Locale = 'ja'
+const DEFAULT_AVAILABLE_LOCALES = ['en', 'ja']
+let availableLocales: string[] = DEFAULT_AVAILABLE_LOCALES
 
 /** テスト用: インメモリ state をリセット */
 export function resetUserSettingsState() {
   currentLocale = 'ja'
+  availableLocales = DEFAULT_AVAILABLE_LOCALES
 }
 
 /**
@@ -35,22 +38,25 @@ export function setCurrentLocale(locale: Locale): void {
 /** content handler (materials / quiz) の両言語持ち値。副言語は未登録があり得るため optional。 */
 export type Localized = { ja?: string; en?: string }
 
+/** テスト / Storybook 用: available-locales の応答を差し替える (実 backend 同様コード昇順で渡す) */
+export function setAvailableLocales(locales: string[]): void {
+  availableLocales = locales
+}
+
 /**
- * 両言語持ちの値を `getCurrentLocale()` に応じて解決する。viewer locale の値が
- * 無ければ他 locale にフォールバックする（viewer locale → 他 locale の 2 段解決。
- * resolveTopicName と同じ向き）。実 backend が read 経路で
- * `user_settings.display_locale` を解決し、副言語未登録時は登録済みの言語へ
- * フォールバックして単一値で返すのと同じ意味論。
+ * 両言語持ちの値を `getCurrentLocale()` に応じて解決する。解決順は
+ * 表示言語 → en → ja。実 backend の 表示言語 → en → 主言語 に相当し
+ * (mock の主言語は ja)、単一値で返す。
  *
- * 両 locale とも欠落した場合は ops コンソールに警告を出してから空文字を返す。
+ * 全て欠落した場合は ops コンソールに警告を出してから空文字を返す。
  * 返り値は API レスポンスの必須 string フィールド (title / question_text) に
  * 入るため `resolveTopicName` のように null へは倒さず、observability だけ
  * 揃える（黙って空タイトルを描画させない）。
  */
 export function resolveLocalized(values: Localized): string {
   const locale = getCurrentLocale()
-  const other: Locale = locale === 'ja' ? 'en' : 'ja'
-  const resolved = values[locale] ?? values[other]
+  const own = locale === 'ja' ? values.ja : locale === 'en' ? values.en : undefined
+  const resolved = own ?? values.en ?? values.ja
   if (resolved == null) {
     console.warn('[resolveLocalized] 全 locale で値が欠落しています')
     return ''
@@ -68,6 +74,10 @@ export const usersHandlers = [
 
   http.get('/v1/users/me/settings', () => {
     return HttpResponse.json({ display_locale: currentLocale })
+  }),
+
+  http.get('/v1/users/me/available-locales', () => {
+    return HttpResponse.json({ locales: availableLocales })
   }),
 
   http.patch('/v1/users/me/settings', async ({ request }) => {

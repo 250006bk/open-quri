@@ -1,8 +1,20 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import ChangelogPage from './ChangelogPage'
 import { changelogEntries } from '@/features/changelog'
 import { useLocaleStore } from '@/stores/localeStore'
+
+// 実辞書は ja / en のみのため、辞書のある第三の UI 言語として部分的な fr 辞書を足す
+vi.mock('@/i18n/dictionaries', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/i18n/dictionaries')>()
+  const { dictionaries, UI_LOCALES, hasUiDictionary, toUiLocale, resolveMessage } =
+    actual.buildDictionaries({
+      './locales/ja.json': actual.dictionaries.get('ja'),
+      './locales/en.json': actual.dictionaries.get('en'),
+      './locales/fr.json': { changelog_title: 'Quri maintenant' },
+    })
+  return { ...actual, dictionaries, UI_LOCALES, hasUiDictionary, toUiLocale, resolveMessage }
+})
 
 describe('ChangelogPage', () => {
   beforeEach(() => {
@@ -132,6 +144,18 @@ describe('ChangelogPage', () => {
     expect(
       screen.queryByText(/keyword_search|RAG|API|learning-app|i18n|GA4|Vite|favicon/)
     ).not.toBeInTheDocument()
+  })
+
+  it('辞書のある ja / en 以外の言語 (fr) では、見出しは fr の辞書、更新履歴の本文は英語で表示する', () => {
+    useLocaleStore.getState().setLocale('fr')
+
+    render(<ChangelogPage />)
+
+    expect(screen.getByRole('heading', { name: 'Quri maintenant' })).toBeInTheDocument()
+    expect(screen.getByText('Question recommendations')).toBeInTheDocument()
+    expect(screen.getByText('The AI chat input now stays compact on one line')).toBeInTheDocument()
+    expect(screen.getByText('Released the Quri beta')).toBeInTheDocument()
+    expect(screen.queryByText('Quri ベータ版をリリースしました')).not.toBeInTheDocument()
   })
 
   it('更新履歴を日付の新しい順に並べる', () => {
