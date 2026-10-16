@@ -51,6 +51,39 @@ describe('hydrateThreadFromServer', () => {
     })
   })
 
+  it('引用のドキュメントを復元し、別言語へ選び直さない', () => {
+    hydrateThreadFromServer('thread-2', {
+      ...serverThread,
+      id: 'thread-2',
+      messages: [
+        {
+          ...serverThread.messages[0]!,
+          citations: [
+            {
+              source_type: 'material',
+              media_type: 'application/pdf',
+              title: 'Slides',
+              excerpt: '抜粋',
+              material_id: 'mat-1',
+              document_type: 'file',
+              document_id: 'doc-en',
+              document_locale: 'en',
+              page_number: 3,
+            },
+          ],
+        },
+      ],
+    })
+
+    expect(
+      useChatStore.getState().threads.get('thread-2')?.messages[0]?.citations?.[0]
+    ).toMatchObject({
+      materialId: 'mat-1',
+      documentId: 'doc-en',
+      documentLocale: 'en',
+    })
+  })
+
   it('既存のストア状態は上書きしない', () => {
     useChatStore.getState().hydrateThread(serverThread.id, [], null, [])
 

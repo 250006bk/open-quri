@@ -16,7 +16,13 @@ type ServerContextReference = components['schemas']['ContextReference']
  */
 export function serverReferenceToStore(ref: ServerContextReference): ContextReference {
   if (ref.type === 'material') {
-    return { type: ref.type, materialId: ref.material_id, label: ref.material_id }
+    return {
+      type: ref.type,
+      materialId: ref.material_id,
+      // 受信時の言語設定で選び直さず、記録されたドキュメント（特定できなければ null）を保つ
+      documentId: ref.document_id,
+      label: ref.material_id,
+    }
   }
   return { type: ref.type, probingResultId: ref.probing_result_id, label: ref.probing_result_id }
 }
@@ -32,6 +38,8 @@ export function serverCitationToStore(c: ServerCitation): Citation {
     documentType: c.document_type,
     externalUrl: c.external_url,
     pageNumber: c.page_number,
+    documentId: c.document_id,
+    documentLocale: c.document_locale,
   }
 }
 

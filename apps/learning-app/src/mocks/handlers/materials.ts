@@ -1,6 +1,6 @@
 import { http, HttpResponse, delay, passthrough } from 'msw'
 
-import { resolveLocalized, type Localized } from './users'
+import { getCurrentLocale, resolveLocalized, type Localized } from './users'
 
 // コース・講義タイトルは ja/en を両持ちし、`resolveLocalized` (users.ts) で currentLocale に
 // 応じて解決する。実 backend は read 経路で `user_settings.display_locale` を解決し、副言語
@@ -283,6 +283,71 @@ function getSampleFileUrl(title: string): string {
     : SAMPLE_PDF_PORTRAIT
 }
 
+// 多言語教材のデモ。教材の主言語は日本語（コース主言語 ja）で、ここに載せた教材だけ英語版を持つ。
+// 英語版は改訂日時も日本語版と別にして、一覧・閲覧が選ばれた版の値を表示することを確認できる。
+const englishTitles: Record<string, string> = {
+  'llm-2026s-lecture-01-mat-1': 'Lecture slides',
+  'llm-2026s-course-mat-1': 'Course syllabus',
+}
+const JAPANESE_REVISED_AT = '2026-03-01T10:00:00+09:00'
+const ENGLISH_REVISED_AT = '2026-04-01T10:00:00+09:00'
+const COURSE_PRIMARY_LOCALE = 'ja'
+
+type MockDocument = { id: string; locale: string; title: string; revised_at: string }
+
+function documentsOf(materialId: string, japaneseTitle: string): MockDocument[] {
+  const documents: MockDocument[] = [
+    {
+      id: `${materialId}-ja`,
+      locale: 'ja',
+      title: japaneseTitle,
+      revised_at: JAPANESE_REVISED_AT,
+    },
+  ]
+  const english = englishTitles[materialId]
+  if (english) {
+    documents.push({
+      id: `${materialId}-en`,
+      locale: 'en',
+      title: english,
+      revised_at: ENGLISH_REVISED_AT,
+    })
+  }
+  return documents
+}
+
+/**
+ * 通常閲覧の言語解決（設定言語 → 英語 → コース主言語 → 残りの言語コード昇順）。
+ * 実 backend と同じ順序で選ぶ。
+ */
+function resolveDocument(documents: MockDocument[]): MockDocument {
+  for (const locale of [getCurrentLocale(), 'en', COURSE_PRIMARY_LOCALE]) {
+    const document = documents.find((d) => d.locale === locale)
+    if (document) return document
+  }
+  return [...documents].sort((a, b) => a.locale.localeCompare(b.locale))[0]!
+}
+
+/** 教材の通常閲覧・一覧の応答へ、選ばれたドキュメントの値（title / revised_at / document）を載せる */
+function withSelectedDocument<T extends { id: string; title: string; indexing_status: string }>(
+  material: T
+) {
+  const document = resolveDocument(documentsOf(material.id, material.title))
+  return {
+    ...material,
+    // 旧フィールドは選ばれたドキュメントと同値（契約の互換方針）
+    title: document.title,
+    revised_at: document.revised_at,
+    document: {
+      id: document.id,
+      locale: document.locale,
+      title: document.title,
+      indexing_status: material.indexing_status,
+      revised_at: document.revised_at,
+    },
+  }
+}
+
 function getMaterialsForLecture(courseSlug: string, lectureSlug: string, lectureTitle: string) {
   const course = mockCourseList.find((c) => c.slug === courseSlug)
   const courseTitle = course ? resolveLocalized(course.titles) : null
@@ -388,8 +453,10 @@ function getAllMaterials() {
   return materials
 }
 
-function toMaterialListItem<T extends { content_url: string | null }>(material: T) {
-  const { content_url, ...listItem } = material
+function toMaterialListItem<
+  T extends { id: string; title: string; indexing_status: string; content_url: string | null },
+>(material: T) {
+  const { content_url, ...listItem } = withSelectedDocument(material)
   void content_url
   return listItem
 }
@@ -439,7 +506,44 @@ export const materialsHandlers = [
     if (!material) {
       return HttpResponse.json({ detail: 'Material not found' }, { status: 404 })
     }
-    return HttpResponse.json(material)
+    return HttpResponse.json(withSelectedDocument(material))
+  }),
+
+  // 特定のドキュメント。言語は解決せず、指定された版だけを返す（引用・添付参照・ダウンロード用）。
+  // 存在しない ID（デモの `<教材ID>-deleted` など）は、削除済みの版として別のドキュメントへ置き換えず 404 になる。
+  http.get('/v1/documents/:documentId', async ({ params }) => {
+    const { documentId } = params as { documentId: string }
+    await delay(200)
+
+    // document の ID は単独で一意。親の教材は応答の material_id から辿る
+    const found = getAllMaterials()
+      .map((m) => ({
+        material: m,
+        document: documentsOf(m.id, m.title).find((d) => d.id === documentId),
+      }))
+      .find((entry) => entry.document)
+    if (!found?.document) {
+      // 削除済み・アクセス範囲外・教材ごと削除済みを区別しない
+      return HttpResponse.json(
+        { detail: 'Material document not found', error_code: 'document_not_found' },
+        { status: 404 }
+      )
+    }
+    const { material, document } = found
+    return HttpResponse.json({
+      id: document.id,
+      material_id: material.id,
+      locale: document.locale,
+      title: document.title,
+      document_type: material.document_type,
+      indexing_status: material.indexing_status,
+      revised_at: document.revised_at,
+      downloadable: material.downloadable,
+      file_type: material.file_type,
+      google_drive_file_id: material.google_drive_file_id,
+      content_url: material.content_url,
+      content_url_expires_in: null,
+    })
   }),
 
   // Lecture materials list (must come before lecture detail to avoid :lectureSlug matching "slug/materials")

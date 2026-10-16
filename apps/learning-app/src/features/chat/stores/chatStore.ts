@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { ScopeRef, ContextReference } from '@/features/context'
+import { isAttachableReference, type ScopeRef, type ContextReference } from '@/features/context'
 
 /** SSE source-document イベントから構築される引用元 */
 export interface Citation {
@@ -19,6 +19,13 @@ export interface Citation {
    */
   externalUrl?: string | null
   pageNumber?: number
+  /**
+   * 引用元のドキュメントの ID。回答が実際に参照した版を指し、表示言語では選び直さない。
+   * 固定先を特定できない旧引用は null（利用不可）、ドキュメントを返さない旧サーバーでは undefined。
+   */
+  documentId?: string | null
+  /** 引用元のドキュメントの言語コード。documentId が null / 未指定のときは null / 未指定。 */
+  documentLocale?: string | null
 }
 
 /**
@@ -579,7 +586,7 @@ export const useChatStore = create<ChatState>()((set) => ({
   addReference: (threadId: string, ref: ContextReference) => {
     set((state) => {
       const entry = state.threads.get(threadId)
-      if (!entry) return state
+      if (!entry || !isAttachableReference(ref)) return state
       const next = new Map(state.threads)
       next.set(threadId, { ...entry, references: [...entry.references, ref] })
       return { threads: next }

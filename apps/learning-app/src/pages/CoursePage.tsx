@@ -11,10 +11,11 @@ import ErrorFallback from '@/components/ErrorFallback'
 import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { useApi } from '@/lib/api-context'
 import { useChatStream } from '@/features/chat'
-import type { ContextReference } from '@/features/context'
+import { toMaterialReference, type ContextReference } from '@/features/context'
 import { isMaterialCardLayoutEnabled } from '@/lib/materialCardLayoutFlag'
 import { useRecommendedQuestions } from '@/features/recommendations'
-import { fileTypeLabel } from '@/lib/file-type-label'
+import { materialListDescription, selectedMaterialDocument } from '@/lib/material-document'
+import { useLocaleStore } from '@/stores/localeStore'
 import { t } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
 import {
@@ -27,6 +28,7 @@ function CourseContent({ courseSlug }: { courseSlug: string }) {
   const navigate = useNavigate()
   const $api = useApi()
   const { sendMessage } = useChatStream()
+  const locale = useLocaleStore((s) => s.locale)
   const [attachedContexts, setAttachedContexts] = useState<PromptInputContextItem[]>([])
 
   const { questions: recommendedQuestions } = useRecommendedQuestions({ courseSlug })
@@ -79,17 +81,28 @@ function CourseContent({ courseSlug }: { courseSlug: string }) {
   // 教材一覧をマッピング
   const materials: CourseMaterialItem[] = useMemo(
     () =>
-      (materialsData ?? []).map((m) => ({
-        id: m.id,
-        title: m.title,
-        documentType: m.document_type as 'file' | 'link',
-        fileType: m.file_type ?? null,
-        thumbnailUrl: m.thumbnail_url ?? null,
-        description: fileTypeLabel(m.document_type, m.file_type),
-        externalUrl: m.external_url ?? null,
-        isIndexingSkipped: m.indexing_status === 'skipped',
-      })),
-    [materialsData]
+      (materialsData ?? []).map((m) => {
+        // 一覧は 1 教材につき 1 件で、設定言語に応じて選ばれたドキュメントの値を表示する
+        const selected = selectedMaterialDocument(m)
+        return {
+          id: m.id,
+          title: selected.title,
+          documentType: m.document_type as 'file' | 'link',
+          fileType: m.file_type ?? null,
+          thumbnailUrl: m.thumbnail_url ?? null,
+          description: materialListDescription(
+            {
+              documentType: m.document_type,
+              fileType: m.file_type ?? null,
+              revisedAt: selected.revisedAt,
+            },
+            locale
+          ),
+          externalUrl: m.external_url ?? null,
+          isIndexingSkipped: m.indexing_status === 'skipped',
+        }
+      }),
+    [materialsData, locale]
   )
 
   // コーススコープでフィルタリングしたチャット履歴
@@ -110,20 +123,21 @@ function CourseContent({ courseSlug }: { courseSlug: string }) {
   // 教材からコンテキスト候補を生成（description にコース名を表示）
   const availableContexts = useMemo(
     () =>
-      (materialsData ?? []).map((m) => ({
-        id: m.id,
-        title: m.title,
-        description: m.course_title ?? undefined,
-      })),
+      (materialsData ?? []).map((m) => {
+        const selected = selectedMaterialDocument(m)
+        return {
+          id: m.id,
+          title: selected.title,
+          // 添付した時点のドキュメントを参照へ固定するため、候補にも持たせる
+          documentId: selected.id,
+          description: m.course_title ?? undefined,
+        }
+      }),
     [materialsData]
   )
 
   const handleSubmit = (text: string) => {
-    const references: ContextReference[] = attachedContexts.map((c) => ({
-      type: 'material',
-      materialId: c.id,
-      label: c.title,
-    }))
+    const references: ContextReference[] = attachedContexts.map(toMaterialReference)
     const requestToken = sendMessage(text, {
       scope: { type: 'course', courseSlug, label: course?.title ?? courseSlug },
       references,

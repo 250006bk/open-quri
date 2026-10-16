@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { isApiError, errorStatusMiddleware } from './api'
+import { isApiError, isDocumentNotFoundError, errorStatusMiddleware } from './api'
 
 /**
  * createAuthenticatedClient が返す fetch client のテスト
@@ -207,5 +207,29 @@ describe('isApiError', () => {
 
   it('status が文字列のオブジェクトに false を返す', () => {
     expect(isApiError({ detail: 'error', status: '404' })).toBe(false)
+  })
+})
+
+describe('isDocumentNotFoundError', () => {
+  it('ドキュメントが利用できないエラーコード document_not_found に true を返す', () => {
+    expect(
+      isDocumentNotFoundError({
+        detail: '利用できません',
+        status: 404,
+        error_code: 'document_not_found',
+      })
+    ).toBe(true)
+  })
+
+  it('その他のエラーコードや通信エラーには false を返す', () => {
+    expect(
+      isDocumentNotFoundError({
+        detail: 'x',
+        status: 422,
+        error_code: 'reference_document_required',
+      })
+    ).toBe(false)
+    expect(isDocumentNotFoundError({ detail: 'x', status: 500 })).toBe(false)
+    expect(isDocumentNotFoundError(new TypeError('Failed to fetch'))).toBe(false)
   })
 })

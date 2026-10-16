@@ -44,32 +44,29 @@ describe('toChatMessageItemFromStore', () => {
     })
   })
 
-  it('引用元は表示に使うフィールドだけに落とす（sourceType / mediaType は渡さない）', () => {
+  it('引用元は表示に使うフィールドだけに落とす（sourceType / mediaType は渡さず、ドキュメントは指定ありのときだけ引き継ぐ）', () => {
+    const base = {
+      sourceType: 'material' as const,
+      mediaType: 'application/pdf',
+      title: '資料',
+      excerpt: '抜粋',
+      materialId: 'mat-1',
+      documentType: 'file' as const,
+      externalUrl: null,
+      pageNumber: 3,
+    }
     const item = toChatMessageItemFromStore({
       ...baseStoreMessage,
-      citations: [
-        {
-          sourceType: 'material',
-          mediaType: 'application/pdf',
-          title: '資料',
-          excerpt: '抜粋',
-          materialId: 'mat-1',
-          documentType: 'file',
-          externalUrl: null,
-          pageNumber: 3,
-        },
-      ],
+      citations: [base, { ...base, documentId: 'doc-en', documentLocale: 'en' }],
     })
 
+    const { sourceType, mediaType, ...shown } = base
+    void sourceType
+    void mediaType
     expect(item.citations).toEqual([
-      {
-        title: '資料',
-        excerpt: '抜粋',
-        materialId: 'mat-1',
-        documentType: 'file',
-        externalUrl: null,
-        pageNumber: 3,
-      },
+      // ドキュメントを返さない旧サーバーの引用は documentId を持たない（通常閲覧にフォールバックする）
+      shown,
+      { ...shown, documentId: 'doc-en', documentLocale: 'en' },
     ])
   })
 
@@ -131,6 +128,39 @@ describe('toChatMessageItemFromServer', () => {
       ],
       traceSteps: [{ type: 'thought', content: '考え中' }],
     })
+  })
+
+  it('引用元のドキュメントを表示用モデルへ引き継ぎ、固定先を特定できない引用は null のまま渡す', () => {
+    const base = {
+      source_type: 'material',
+      media_type: 'application/pdf',
+      title: '資料',
+      excerpt: '抜粋',
+      material_id: 'mat-2',
+      document_type: 'file',
+    } as const
+    const item = toChatMessageItemFromServer({
+      id: 'm2',
+      role: 'assistant',
+      content: '回答',
+      sent_at: '2026-08-07T00:00:00Z',
+      feedback: null,
+      citations: [
+        {
+          ...base,
+          document_id: 'doc-en',
+          document_locale: 'en',
+          page_number: 2,
+        },
+        { ...base, document_id: null, document_locale: null },
+      ],
+      trace_steps: [],
+    })
+
+    expect(item.citations).toMatchObject([
+      { documentId: 'doc-en', documentLocale: 'en', pageNumber: 2 },
+      { documentId: null, documentLocale: null },
+    ])
   })
 
   it('引用元・トレースステップが空ならキー自体を作らない', () => {

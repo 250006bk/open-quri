@@ -23,6 +23,17 @@ export function isApiError(error: unknown): error is ApiErrorBody {
 }
 
 /**
+ * 指定したドキュメントが存在しない・削除済み・アクセス範囲外（教材ごと削除済みを含む）ことを示すエラーか。
+ *
+ * 契約（ErrorResponse）の `error_code: document_not_found` で判定する。
+ * 別のドキュメントへ置き換えず「利用できません」と案内する対象で、再試行しても結果は変わらない。
+ */
+export function isDocumentNotFoundError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null || !('error_code' in error)) return false
+  return (error as { error_code: unknown }).error_code === 'document_not_found'
+}
+
+/**
  * エラーレスポンスのボディに HTTP ステータスコードを注入するミドルウェア
  *
  * openapi-react-query はエラー時にレスポンスボディのみを throw するため、

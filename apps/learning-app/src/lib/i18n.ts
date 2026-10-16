@@ -51,6 +51,20 @@ export function applyLocale(locale: Locale): void {
 }
 
 /**
+ * 設定言語でドキュメントが決まる教材の読み取り（教材詳細・コース／講義の教材一覧）。
+ * キーは URL テンプレートのまま（`{material_id}` 等）で、特定のドキュメントを開く
+ * `/v1/materials/{material_id}/documents/{document_id}` は言語に依存しないため含めない。
+ */
+const MATERIAL_READ_PATH =
+  /^\/v1\/(?:materials\/[^/]+|courses\/[^/]+(?:\/lectures\/[^/]+)?\/materials)$/
+
+function isMaterialRead(queryKey: readonly unknown[]): boolean {
+  return (
+    queryKey[0] === 'get' && typeof queryKey[1] === 'string' && MATERIAL_READ_PATH.test(queryKey[1])
+  )
+}
+
+/**
  * 言語切替コミット後、受講生向け read のキャッシュを破棄して再取得させる。
  *
  * 言語切替は楽観的に `applyLocale` を呼ぶが、サーバーの locale 解決は
@@ -58,15 +72,21 @@ export function applyLocale(locale: Locale): void {
  * そのため本関数は `applyLocale` ではなく PATCH 成功 (mutation.onSuccess) から
  * 呼び、コミット後に初めて新 locale を返すサーバーへ refetch をかける。
  *
- * broad 方式: 設定 query (`/v1/users/me/settings`) 以外の全 query を invalidate
+ * 教材の読み取りは invalidate ではなく reset する。invalidate だと再取得が終わるまで
+ * 旧言語の版（タイトル・改訂日時・content_url）が表示され続けるため、キャッシュごと捨てて
+ * 新しい設定の版が届くまで読み込み中にする。
+ *
+ * それ以外は broad 方式: 設定 query (`/v1/users/me/settings`) 以外の全 query を invalidate
  * する。設定 query は SettingsForm が `setQueryData` 済みのため除外する。新しい
- * localized エンドポイントが増えても取りこぼさず、threads / material 詳細
- * (snapshot・単一 title) も refetch されるが返却値は locale 不変のため無害。
+ * localized エンドポイントが増えても取りこぼさず、threads 等 (snapshot・単一 title) も
+ * refetch されるが返却値は locale 不変のため無害。
  */
 export function invalidateLocalizedReads(queryClient: QueryClient): void {
+  void queryClient.resetQueries({ predicate: (query) => isMaterialRead(query.queryKey) })
   void queryClient.invalidateQueries({
     predicate: (query) =>
-      !(query.queryKey[0] === 'get' && query.queryKey[1] === '/v1/users/me/settings'),
+      !(query.queryKey[0] === 'get' && query.queryKey[1] === '/v1/users/me/settings') &&
+      !isMaterialRead(query.queryKey),
   })
 }
 

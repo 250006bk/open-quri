@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
-import type { QueryClient, QueryKey } from '@tanstack/react-query'
+import { QueryClient } from '@tanstack/react-query'
 
 import {
   applyLocale,
@@ -122,31 +122,58 @@ describe('resolveTopicName', () => {
 })
 
 describe('invalidateLocalizedReads', () => {
-  it('queryClient.invalidateQueries を一度だけ呼ぶ', () => {
-    const invalidateQueries = vi.fn()
-    invalidateLocalizedReads({ invalidateQueries } as unknown as QueryClient)
-    expect(invalidateQueries).toHaveBeenCalledOnce()
+  const settingsKey = ['get', '/v1/users/me/settings']
+  const materialKey = [
+    'get',
+    '/v1/materials/{material_id}',
+    { params: { path: { material_id: 'm1' } } },
+  ]
+  const courseMaterialsKey = ['get', '/v1/courses/{course_slug}/materials', { params: {} }]
+  const lectureMaterialsKey = [
+    'get',
+    '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials',
+    { params: {} },
+  ]
+  const threadsKey = ['get', '/v1/threads', { params: {} }]
+
+  function seededClient() {
+    const client = new QueryClient()
+    for (const key of [
+      settingsKey,
+      materialKey,
+      courseMaterialsKey,
+      lectureMaterialsKey,
+      threadsKey,
+    ]) {
+      client.setQueryData(key, { cached: 'old-locale' })
+    }
+    return client
+  }
+
+  it('設定 query は setQueryData 済みのため invalidate しない', () => {
+    const client = seededClient()
+
+    invalidateLocalizedReads(client)
+
+    expect(client.getQueryState(settingsKey)?.isInvalidated).toBe(false)
   })
 
-  it('predicate は設定 query を除外し、それ以外の受講生 read を invalidate する', () => {
-    const invalidateQueries = vi.fn()
-    invalidateLocalizedReads({ invalidateQueries } as unknown as QueryClient)
+  it('ドキュメントが決まる教材の読み取りは、旧言語のキャッシュを残さず捨てる', () => {
+    const client = seededClient()
 
-    const arg = invalidateQueries.mock.calls[0][0] as {
-      predicate: (query: { queryKey: QueryKey }) => boolean
-    }
-    const predicate = arg.predicate
+    invalidateLocalizedReads(client)
 
-    // 設定 query は setQueryData 済みのため除外（false）
-    expect(predicate({ queryKey: ['get', '/v1/users/me/settings'] })).toBe(false)
+    // invalidate だけだと再取得が終わるまで旧言語の版が表示され続ける
+    expect(client.getQueryData(materialKey)).toBeUndefined()
+    expect(client.getQueryData(courseMaterialsKey)).toBeUndefined()
+    expect(client.getQueryData(lectureMaterialsKey)).toBeUndefined()
+  })
 
-    // 受講生向け read は invalidate 対象（true）
-    expect(predicate({ queryKey: ['get', '/v1/users/me/courses'] })).toBe(true)
-    expect(
-      predicate({
-        queryKey: ['get', '/v1/courses/llm-2026s/lectures/lecture-01/quiz/questions'],
-      })
-    ).toBe(true)
-    expect(predicate({ queryKey: ['get', '/v1/courses/llm-2026s/materials'] })).toBe(true)
+  it('それ以外の受講生向け read は invalidate して再取得させる', () => {
+    const client = seededClient()
+
+    invalidateLocalizedReads(client)
+
+    expect(client.getQueryState(threadsKey)?.isInvalidated).toBe(true)
   })
 })

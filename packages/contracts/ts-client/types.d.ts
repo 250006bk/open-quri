@@ -259,11 +259,11 @@ export interface paths {
          * 教材の詳細を取得する
          * @description 指定されたIDの教材詳細を返す。
          *
-         *     教材は複数の言語版（document）を持ち得る。閲覧可能な言語版から、設定言語、英語、コースの主言語、
+         *     教材は複数のドキュメントを持ち得る。閲覧可能なドキュメントから、設定言語、英語、コースの主言語、
          *     残りの言語（言語コードの昇順）の順に最初に見つかったものを選び、`document` に返す。
-         *     `document_type` / `file_type` / `content_url` などは選択された言語版の値。
-         *     閲覧可能な言語版がない場合も同じ順序で選び、`content_url` は null になる。
-         *     特定の言語版を開く場合は `getMaterialDocument` を使う。
+         *     `document_type` / `file_type` / `content_url` などは選択されたドキュメントの値。
+         *     閲覧可能なドキュメントがない場合も同じ順序で選び、`content_url` は null になる。
+         *     特定のドキュメントを開く場合は `getMaterialDocument` を使う。
          */
         get: operations["getMaterial"];
         put?: never;
@@ -282,13 +282,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 特定の言語版を取得する
-         * @description 指定した言語版だけを返す。言語の解決は行わない（通常閲覧は `getMaterial`）。
-         *     チャット引用・添付参照を開く場合と、特定言語版のダウンロードに使う。
+         * 特定のドキュメントを取得する
+         * @description 指定したドキュメントだけを返す。言語の解決は行わない（通常閲覧は `getMaterial`）。
+         *     チャット引用・添付参照を開く場合と、特定ドキュメントのダウンロードに使う。
          *     親の教材は応答の `material_id` から辿る。
          *
-         *     指定した言語版が存在しない、削除済み、アクセス範囲外、教材ごと削除済みの場合は、
-         *     別の言語版へ置き換えず 404 `document_not_found` を返す。
+         *     指定したドキュメントが存在しない、削除済み、アクセス範囲外、教材ごと削除済みの場合は、
+         *     別のドキュメントへ置き換えず 404 `document_not_found` を返す。
          */
         get: operations["getMaterialDocument"];
         put?: never;
@@ -828,11 +828,11 @@ export interface components {
              */
             lecture_title?: string | null;
         };
-        /** @description 特定の言語版の詳細。`getMaterialDocument` が返す。 */
+        /** @description 特定のドキュメントの詳細。`getMaterialDocument` が返す。 */
         MaterialDocumentDetail: {
             /**
              * Format: uuid
-             * @description 言語版（document）のID
+             * @description ドキュメントのID
              * @example 660e8400-e29b-41d4-a716-446655440001
              */
             id: string;
@@ -844,7 +844,7 @@ export interface components {
             material_id: string;
             locale: components["schemas"]["DisplayLocale"];
             /**
-             * @description この言語版のタイトル
+             * @description このドキュメントのタイトル
              * @example 第1回講義スライド
              */
             title: string;
@@ -852,12 +852,12 @@ export interface components {
             indexing_status: components["schemas"]["IndexingStatus"];
             /**
              * Format: date-time
-             * @description この言語版の教材内容を改訂した日時
+             * @description このドキュメントの教材内容を改訂した日時
              * @example 2026-04-01T10:00:00+09:00
              */
             revised_at: string;
             /**
-             * @description ダウンロード許可。教材単位の設定で、全言語版に共通
+             * @description ダウンロード許可。教材単位の設定で、全ドキュメントに共通
              * @example false
              */
             downloadable: boolean;
@@ -868,13 +868,13 @@ export interface components {
             source_uri?: string | null;
             file_type?: components["schemas"]["FileType"];
             /**
-             * @description ノートブック（.ipynb）言語版に紐づく Google ドライブのファイル ID。それ以外・未紐づけの場合は null。
+             * @description ノートブック（.ipynb）ドキュメントに紐づく Google ドライブのファイル ID。それ以外・未紐づけの場合は null。
              * @example 1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU
              */
             google_drive_file_id?: string | null;
             /**
              * Format: uri
-             * @description この言語版の閲覧・ダウンロード用URL。取得できない場合は null。
+             * @description このドキュメントの閲覧・ダウンロード用URL。取得できない場合は null。
              *     - FileDocument: 署名付きURL
              *     - LinkDocument: source_uri と同値
              *     インデックス化の成否は閲覧条件に含めない。
@@ -1156,31 +1156,31 @@ export interface components {
          */
         IndexingStatus: "pending" | "processing" | "indexed" | "failed" | "skipped";
         /**
-         * @description 教材の言語版（document）の識別と状態。教材（material）の共通情報とは別に、言語版ごとに持つ値だけを含む。
+         * @description 教材のドキュメントの識別と状態。教材（material）の共通情報とは別に、ドキュメントごとに持つ値だけを含む。
          *     1 つの教材につき 1 言語に 1 つだけ存在する。
          */
         MaterialDocumentSummary: {
             /**
              * Format: uuid
-             * @description 言語版（document）のID。教材IDとは別の識別子
+             * @description ドキュメントのID。教材IDとは別の識別子
              * @example 660e8400-e29b-41d4-a716-446655440001
              */
             id: string;
             locale: components["schemas"]["DisplayLocale"];
             /**
-             * @description この言語版のタイトル。翻訳が未準備なら原題が登録される
+             * @description このドキュメントのタイトル。翻訳が未準備なら原題が登録される
              * @example 第1回講義スライド
              */
             title: string;
             indexing_status: components["schemas"]["IndexingStatus"];
             /**
              * Format: date-time
-             * @description この言語版の教材内容を改訂した日時。取り込み日時やタイトルだけの変更日時とは区別する
+             * @description このドキュメントの教材内容を改訂した日時。取り込み日時やタイトルだけの変更日時とは区別する
              * @example 2026-04-01T10:00:00+09:00
              */
             revised_at: string;
         };
-        /** @description 教材の共通情報と、通常閲覧で選択された言語版の値。`MaterialDetail` と `MaterialListItem` が共有する。 */
+        /** @description 教材の共通情報と、通常閲覧で選択されたドキュメントの値。`MaterialDetail` と `MaterialListItem` が共有する。 */
         MaterialBase: {
             /**
              * Format: uuid
@@ -1189,17 +1189,17 @@ export interface components {
              */
             id: string;
             /**
-             * @description 【非推奨】選択された言語版のタイトル。`document.title` と同値。
+             * @description 【非推奨】選択されたドキュメントのタイトル。`document.title` と同値。
              *     多言語対応の移行完了後に廃止する（移行手順は docs/multilingual-materials-contract.md）。
              * @example 第1回講義スライド
              */
             title: string;
             document_type: components["schemas"]["DocumentType"];
-            /** @description 【非推奨】選択された言語版のインデックス化ステータス。`document.indexing_status` と同値。 */
+            /** @description 【非推奨】選択されたドキュメントのインデックス化ステータス。`document.indexing_status` と同値。 */
             indexing_status: components["schemas"]["IndexingStatus"];
             /**
              * Format: date-time
-             * @description 【非推奨】選択された言語版の改訂日時。`document.revised_at` と同値。
+             * @description 【非推奨】選択されたドキュメントの改訂日時。`document.revised_at` と同値。
              * @example 2026-04-01T10:00:00+09:00
              */
             revised_at: string;
@@ -1219,8 +1219,8 @@ export interface components {
              */
             display_order: number;
             /**
-             * @description 通常閲覧で実際に選択された言語版。`document_type` / `file_type` / `content_url` など
-             *     言語版ごとに決まる値は、すべてこの言語版のものを指す。
+             * @description 通常閲覧で実際に選択されたドキュメント。`document_type` / `file_type` / `content_url` など
+             *     ドキュメントごとに決まる値は、すべてこのドキュメントのものを指す。
              *     設定言語の版でないことは、`document.locale` と設定言語の比較で判別できる。
              *     旧サーバーでは省略される。
              */
@@ -1270,12 +1270,14 @@ export interface components {
             material_id: string;
             /**
              * Format: uuid
-             * @description 添付した言語版（document）のID。閲覧していた言語版を記録し、言語設定では選び直さない。
-             *     言語版だけを固定し、revision・箇所は固定しない（同じ document の内容更新には追従する）。
-             *     送信時は、閲覧中の言語版のIDを指定するか、省略する（旧クライアント互換のため省略可能）。
+             * @description 添付したドキュメントのID。閲覧していたドキュメントを記録し、言語設定では選び直さない。
+             *     ドキュメントだけを固定し、revision・箇所は固定しない（同じ document の内容更新には追従する）。
+             *     送信時は、閲覧中のドキュメントのIDを指定するか、省略する（旧クライアント互換のため省略可能）。
              *     省略した教材の添付参照は `reference_document_required`（422）で拒否されることがある。
-             *     null は保存済みの参照を返す応答でのみ現れ、言語版を特定できないことを表す
-             *     （利用不可として扱い、他の言語版へ結び直さない）。
+             *     応答では、旧サーバーに加えて、言語が未確認のドキュメントを指す場合にも省略される
+             *     （省略時、クライアントは通常の教材取得で開く）。
+             *     null は保存済みの参照を返す応答でのみ現れ、ドキュメントを特定できないことを表す
+             *     （利用不可として扱い、他のドキュメントへ結び直さない）。
              * @example 660e8400-e29b-41d4-a716-446655440001
              */
             document_id?: string | null;
@@ -1394,13 +1396,18 @@ export interface components {
             external_url?: string | null;
             /**
              * Format: uuid
-             * @description 引用元の言語版（document）のID。実際に参照した言語版を指し、言語設定では選び直さない。
-             *     固定先を特定できない場合は null（利用不可として扱い、他の言語版へ結び直さない）。
-             *     言語版が削除された引用は応答から除外される。旧サーバーでは省略される。
+             * @description 引用元のドキュメントのID。実際に参照したドキュメントを指し、言語設定では選び直さない。
+             *     固定先を特定できない場合は null（利用不可として扱い、他のドキュメントへ結び直さない）。
+             *     ドキュメントが削除された引用は応答から除外される。
+             *     旧サーバーに加えて、言語が未確認のドキュメントを指す場合にも省略される
+             *     （省略時、クライアントは通常の教材取得で開く。null は固定先を特定できない＝利用不可を表す）。
              * @example 660e8400-e29b-41d4-a716-446655440001
              */
             document_id?: string | null;
-            /** @description 引用元の言語版の言語コード。document_id が null の場合は null。 */
+            /**
+             * @description 引用元のドキュメントの言語コード。document_id が null の場合は null。
+             *     言語が未確認のドキュメントを指す場合は省略される。
+             */
             document_locale?: components["schemas"]["DisplayLocale"];
             /**
              * @description 引用元のページ番号
@@ -1660,7 +1667,7 @@ export interface components {
         };
     };
     responses: {
-        /** @description 指定した言語版の詳細 */
+        /** @description 指定したドキュメントの詳細 */
         MaterialDocumentDetail: {
             headers: {
                 [name: string]: unknown;
@@ -1671,7 +1678,7 @@ export interface components {
         };
     };
     parameters: {
-        /** @description 言語版（document）のID */
+        /** @description ドキュメントのID */
         DocumentId: string;
         /**
          * @description ブラウザの言語設定。受講生の `user_settings` 行が未作成の場合に初期値推定に使う。
@@ -2296,7 +2303,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description 言語版（document）のID */
+                /** @description ドキュメントのID */
                 document_id: components["parameters"]["DocumentId"];
             };
             cookie?: never;
@@ -2323,7 +2330,7 @@ export interface operations {
                 };
             };
             /**
-             * @description 言語版が存在しない、削除済み、アクセス範囲外、教材ごと削除済み（`error_code: document_not_found`）。
+             * @description ドキュメントが存在しない、削除済み、アクセス範囲外、教材ごと削除済み（`error_code: document_not_found`）。
              *     これらは区別しない
              */
             404: {

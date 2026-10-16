@@ -1,2 +1,2 @@
 export type { ScopeRef, ContextReference } from './types'
-export { toContextItem } from './types'
+export { isAttachableReference, toContextItem, toMaterialReference } from './types'

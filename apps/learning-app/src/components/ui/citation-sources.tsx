@@ -25,8 +25,15 @@ export interface CitationSourceItem {
    * - `documentType === 'file'` または未指定のときは null
    */
   externalUrl?: string | null
-  /** ページ番号（任意） */
+  /** ページ番号（任意）。引用元のドキュメント内の位置で、別のドキュメントの同じ番号へは対応づけない */
   pageNumber?: number
+  /**
+   * 引用元のドキュメントの ID。回答が実際に参照した版を指し、表示言語では選び直さない。
+   * 固定先を特定できない旧引用は null（利用不可）、ドキュメントを返さない旧サーバーでは undefined。
+   */
+  documentId?: string | null
+  /** 引用元のドキュメントの言語コード。documentId が null / 未指定のときは null / 未指定。 */
+  documentLocale?: string | null
 }
 
 /**

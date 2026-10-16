@@ -21,7 +21,7 @@ tags:
   - name: lectures
     description: 講義管理API
   - name: materials
-    description: 教材管理API。教材（material）の下に言語版（document）を持つ
+    description: 教材管理API。教材（material）の下にドキュメントを持つ
   - name: quiz
     description: 理解度チェックAPI
   - name: chat
@@ -569,11 +569,11 @@ paths:
       description: |
         指定されたIDの教材詳細を返す。
 
-        教材は複数の言語版（document）を持ち得る。閲覧可能な言語版から、設定言語、英語、コースの主言語、
+        教材は複数のドキュメントを持ち得る。閲覧可能なドキュメントから、設定言語、英語、コースの主言語、
         残りの言語（言語コードの昇順）の順に最初に見つかったものを選び、`document` に返す。
-        `document_type` / `file_type` / `content_url` などは選択された言語版の値。
-        閲覧可能な言語版がない場合も同じ順序で選び、`content_url` は null になる。
-        特定の言語版を開く場合は `getMaterialDocument` を使う。
+        `document_type` / `file_type` / `content_url` などは選択されたドキュメントの値。
+        閲覧可能なドキュメントがない場合も同じ順序で選び、`content_url` は null になる。
+        特定のドキュメントを開く場合は `getMaterialDocument` を使う。
       tags:
         - materials
       security:
@@ -616,14 +616,14 @@ paths:
   /v1/documents/{document_id}:
     get:
       operationId: getMaterialDocument
-      summary: 特定の言語版を取得する
+      summary: 特定のドキュメントを取得する
       description: |
-        指定した言語版だけを返す。言語の解決は行わない（通常閲覧は `getMaterial`）。
-        チャット引用・添付参照を開く場合と、特定言語版のダウンロードに使う。
+        指定したドキュメントだけを返す。言語の解決は行わない（通常閲覧は `getMaterial`）。
+        チャット引用・添付参照を開く場合と、特定ドキュメントのダウンロードに使う。
         親の教材は応答の `material_id` から辿る。
 
-        指定した言語版が存在しない、削除済み、アクセス範囲外、教材ごと削除済みの場合は、
-        別の言語版へ置き換えず 404 `document_not_found` を返す。
+        指定したドキュメントが存在しない、削除済み、アクセス範囲外、教材ごと削除済みの場合は、
+        別のドキュメントへ置き換えず 404 `document_not_found` を返す。
       tags:
         - materials
       security:
@@ -647,7 +647,7 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: |
-            言語版が存在しない、削除済み、アクセス範囲外、教材ごと削除済み（`error_code: document_not_found`）。
+            ドキュメントが存在しない、削除済み、アクセス範囲外、教材ごと削除済み（`error_code: document_not_found`）。
             これらは区別しない
           content:
             application/json:
@@ -1431,10 +1431,10 @@ components:
       schema:
         type: string
         format: uuid
-      description: 言語版（document）のID
+      description: ドキュメントのID
   responses:
     MaterialDocumentDetail:
-      description: 指定した言語版の詳細
+      description: 指定したドキュメントの詳細
       content:
         application/json:
           schema:

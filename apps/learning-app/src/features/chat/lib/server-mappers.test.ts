@@ -60,6 +60,49 @@ describe('serverMessageToStore', () => {
 
     expect(result.references).toEqual([{ type: 'material', materialId: 'mat-1', label: 'mat-1' }])
   })
+
+  it('教材添付参照のドキュメント ID を引き継ぐ（特定できなかった参照は null のまま）', () => {
+    const result = serverMessageToStore(
+      serverMessage({
+        references: [
+          { type: 'material', material_id: 'mat-1', document_id: 'doc-en' },
+          { type: 'material', material_id: 'mat-2', document_id: null },
+        ],
+      })
+    )
+
+    expect(result.references).toEqual([
+      { type: 'material', materialId: 'mat-1', documentId: 'doc-en', label: 'mat-1' },
+      { type: 'material', materialId: 'mat-2', documentId: null, label: 'mat-2' },
+    ])
+  })
+
+  it('引用のドキュメントを camelCase へ変換する', () => {
+    const result = serverMessageToStore(
+      serverMessage({
+        role: 'assistant',
+        citations: [
+          {
+            source_type: 'material',
+            media_type: 'application/pdf',
+            title: 'Slides',
+            excerpt: '抜粋',
+            material_id: 'mat-1',
+            document_type: 'file',
+            document_id: 'doc-en',
+            document_locale: 'en',
+            page_number: 3,
+          },
+        ],
+      })
+    )
+
+    expect(result.citations?.[0]).toMatchObject({
+      documentId: 'doc-en',
+      documentLocale: 'en',
+      pageNumber: 3,
+    })
+  })
 })
 
 describe('restoreReferenceLabels', () => {

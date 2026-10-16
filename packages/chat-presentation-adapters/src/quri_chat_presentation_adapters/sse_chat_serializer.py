@@ -63,8 +63,8 @@ logger = logging.getLogger(__name__)
 __all__ = ["serialize_chat_stream"]
 
 
-def _sse_event(event: BaseModel) -> str:
-    return f"data: {event.model_dump_json()}\n\n"
+def _sse_event(event: BaseModel, *, exclude_unset: bool = False) -> str:
+    return f"data: {event.model_dump_json(exclude_unset=exclude_unset)}\n\n"
 
 
 def _emit_error_and_close(
@@ -202,7 +202,10 @@ async def serialize_chat_stream(
                                 documentType=DocumentType(src_doc.document_type),
                                 externalUrl=AnyUrl(external_url) if external_url else None,
                                 pageNumber=src_doc.page_number,
-                            )
+                            ),
+                            # ドキュメント（documentId / documentLocale）を知らないエンジンでは未指定のまま省略する。
+                            # null を出すと、クライアントが「固定先不明」と解釈して引用を開けなくなる
+                            exclude_unset=True,
                         )
                     yield _sse_event(
                         ChatStreamDataSequence(

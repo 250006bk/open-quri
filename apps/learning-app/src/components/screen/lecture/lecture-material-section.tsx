@@ -8,6 +8,8 @@ import { MaterialDownloadButton } from '../_shared/material-download-button'
 
 export type MaterialItem = {
   id: string
+  /** 一覧に表示しているドキュメントの ID。ドキュメントを返さない旧サーバーでは null */
+  documentId?: string | null
   title: string
   documentType: 'file' | 'link'
   fileType: MaterialFileType

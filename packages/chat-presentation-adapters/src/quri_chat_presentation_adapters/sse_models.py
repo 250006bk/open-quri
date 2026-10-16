@@ -175,7 +175,26 @@ class ChatStreamSourceDocument(BaseModel):
             description="LinkDocument の外部 URL。documentType=link かつ source_uri が HTTP(S) のときのみ非 null。"
         ),
     ] = None
-    pageNumber: Annotated[int | None, Field(description="引用元のページ番号", ge=1)] = None
+    documentId: Annotated[
+        UUID | None,
+        Field(
+            description="引用元のドキュメントのID。実際に参照したドキュメントを指し、閲覧時の言語設定では選び直さない。旧サーバーに加えて、言語が未確認のドキュメントを指す場合にも省略される（省略時、クライアントは通常の教材取得で開く）。"
+        ),
+    ] = None
+    documentLocale: Annotated[
+        str | None,
+        Field(
+            description="引用元のドキュメントの言語コード（ISO 639-1 の 2 文字）。通常は documentId と同時に付与されるが、言語が未確認のドキュメントを指す場合は省略される。",
+            pattern="^[a-z]{2}$",
+        ),
+    ] = None
+    pageNumber: Annotated[
+        int | None,
+        Field(
+            description="引用元のページ番号。引用元のドキュメント内の位置であり、別のドキュメントの同じ番号へは対応づけない",
+            ge=1,
+        ),
+    ] = None
 
 
 class DataSequencePayload(BaseModel):
