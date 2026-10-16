@@ -1,6 +1,6 @@
 MaterialBase:
   type: object
-  description: 教材の共通情報と、通常閲覧で選択された言語版の値。`MaterialDetail` と `MaterialListItem` が共有する。
+  description: 教材の共通情報と、通常閲覧で選択されたドキュメントの値。`MaterialDetail` と `MaterialListItem` が共有する。
   required:
     - id
     - title
@@ -19,18 +19,18 @@ MaterialBase:
     title:
       type: string
       description: |
-        【非推奨】選択された言語版のタイトル。`document.title` と同値。
+        【非推奨】選択されたドキュメントのタイトル。`document.title` と同値。
         多言語対応の移行完了後に廃止する（移行手順は docs/multilingual-materials-contract.md）。
       example: 第1回講義スライド
     document_type:
       $ref: '#/DocumentType'
     indexing_status:
       $ref: '#/IndexingStatus'
-      description: 【非推奨】選択された言語版のインデックス化ステータス。`document.indexing_status` と同値。
+      description: 【非推奨】選択されたドキュメントのインデックス化ステータス。`document.indexing_status` と同値。
     revised_at:
       type: string
       format: date-time
-      description: 【非推奨】選択された言語版の改訂日時。`document.revised_at` と同値。
+      description: 【非推奨】選択されたドキュメントの改訂日時。`document.revised_at` と同値。
       example: '2026-04-01T10:00:00+09:00'
     visible:
       type: boolean
@@ -48,8 +48,8 @@ MaterialBase:
     document:
       $ref: '#/MaterialDocumentSummary'
       description: |
-        通常閲覧で実際に選択された言語版。`document_type` / `file_type` / `content_url` など
-        言語版ごとに決まる値は、すべてこの言語版のものを指す。
+        通常閲覧で実際に選択されたドキュメント。`document_type` / `file_type` / `content_url` など
+        ドキュメントごとに決まる値は、すべてこのドキュメントのものを指す。
         設定言語の版でないことは、`document.locale` と設定言語の比較で判別できる。
         旧サーバーでは省略される。
 MaterialDetail:
@@ -190,26 +190,26 @@ MaterialDocumentSummary:
     - indexing_status
     - revised_at
   description: |
-    教材の言語版（document）の識別と状態。教材（material）の共通情報とは別に、言語版ごとに持つ値だけを含む。
+    教材のドキュメントの識別と状態。教材（material）の共通情報とは別に、ドキュメントごとに持つ値だけを含む。
     1 つの教材につき 1 言語に 1 つだけ存在する。
   properties:
     id:
       type: string
       format: uuid
-      description: 言語版（document）のID。教材IDとは別の識別子
+      description: ドキュメントのID。教材IDとは別の識別子
       example: 660e8400-e29b-41d4-a716-446655440001
     locale:
       $ref: users.yaml#/DisplayLocale
     title:
       type: string
-      description: この言語版のタイトル。翻訳が未準備なら原題が登録される
+      description: このドキュメントのタイトル。翻訳が未準備なら原題が登録される
       example: 第1回講義スライド
     indexing_status:
       $ref: '#/IndexingStatus'
     revised_at:
       type: string
       format: date-time
-      description: この言語版の教材内容を改訂した日時。取り込み日時やタイトルだけの変更日時とは区別する
+      description: このドキュメントの教材内容を改訂した日時。取り込み日時やタイトルだけの変更日時とは区別する
       example: '2026-04-01T10:00:00+09:00'
 MaterialDocumentDetail:
   type: object
@@ -223,12 +223,12 @@ MaterialDocumentDetail:
     - revised_at
     - downloadable
   description: |
-    特定の言語版の詳細。`getMaterialDocument` が返す。
+    特定のドキュメントの詳細。`getMaterialDocument` が返す。
   properties:
     id:
       type: string
       format: uuid
-      description: 言語版（document）のID
+      description: ドキュメントのID
       example: 660e8400-e29b-41d4-a716-446655440001
     material_id:
       type: string
@@ -239,7 +239,7 @@ MaterialDocumentDetail:
       $ref: users.yaml#/DisplayLocale
     title:
       type: string
-      description: この言語版のタイトル
+      description: このドキュメントのタイトル
       example: 第1回講義スライド
     document_type:
       $ref: '#/DocumentType'
@@ -248,11 +248,11 @@ MaterialDocumentDetail:
     revised_at:
       type: string
       format: date-time
-      description: この言語版の教材内容を改訂した日時
+      description: このドキュメントの教材内容を改訂した日時
       example: '2026-04-01T10:00:00+09:00'
     downloadable:
       type: boolean
-      description: ダウンロード許可。教材単位の設定で、全言語版に共通
+      description: ダウンロード許可。教材単位の設定で、全ドキュメントに共通
       example: false
     source_uri:
       type: string
@@ -264,14 +264,14 @@ MaterialDocumentDetail:
     google_drive_file_id:
       type: string
       nullable: true
-      description: ノートブック（.ipynb）言語版に紐づく Google ドライブのファイル ID。それ以外・未紐づけの場合は null。
+      description: ノートブック（.ipynb）ドキュメントに紐づく Google ドライブのファイル ID。それ以外・未紐づけの場合は null。
       example: 1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU
     content_url:
       type: string
       format: uri
       nullable: true
       description: |
-        この言語版の閲覧・ダウンロード用URL。取得できない場合は null。
+        このドキュメントの閲覧・ダウンロード用URL。取得できない場合は null。
         - FileDocument: 署名付きURL
         - LinkDocument: source_uri と同値
         インデックス化の成否は閲覧条件に含めない。
