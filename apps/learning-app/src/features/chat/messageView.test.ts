@@ -44,56 +44,30 @@ describe('toChatMessageItemFromStore', () => {
     })
   })
 
-  it('引用元は表示に使うフィールドだけに落とす（sourceType / mediaType は渡さない）', () => {
+  it('引用元は表示に使うフィールドだけに落とす（sourceType / mediaType は渡さず、言語版は指定ありのときだけ引き継ぐ）', () => {
+    const base = {
+      sourceType: 'material' as const,
+      mediaType: 'application/pdf',
+      title: '資料',
+      excerpt: '抜粋',
+      materialId: 'mat-1',
+      documentType: 'file' as const,
+      externalUrl: null,
+      pageNumber: 3,
+    }
     const item = toChatMessageItemFromStore({
       ...baseStoreMessage,
-      citations: [
-        {
-          sourceType: 'material',
-          mediaType: 'application/pdf',
-          title: '資料',
-          excerpt: '抜粋',
-          materialId: 'mat-1',
-          documentType: 'file',
-          externalUrl: null,
-          pageNumber: 3,
-        },
-      ],
+      citations: [base, { ...base, documentId: 'doc-en', documentLocale: 'en' }],
     })
 
+    const { sourceType, mediaType, ...shown } = base
+    void sourceType
+    void mediaType
     expect(item.citations).toEqual([
-      {
-        title: '資料',
-        excerpt: '抜粋',
-        materialId: 'mat-1',
-        documentType: 'file',
-        externalUrl: null,
-        pageNumber: 3,
-      },
+      // 言語版を返さない旧サーバーの引用は documentId を持たない（通常閲覧にフォールバックする）
+      shown,
+      { ...shown, documentId: 'doc-en', documentLocale: 'en' },
     ])
-  })
-
-  it('引用元の言語版を表示用モデルへ引き継ぐ', () => {
-    const item = toChatMessageItemFromStore({
-      ...baseStoreMessage,
-      citations: [
-        {
-          sourceType: 'material',
-          mediaType: 'application/pdf',
-          title: 'Slides',
-          excerpt: '抜粋',
-          materialId: 'mat-1',
-          documentId: 'doc-en',
-          documentLocale: 'en',
-          pageNumber: 3,
-        },
-      ],
-    })
-
-    expect(item.citations?.[0]).toMatchObject({
-      documentId: 'doc-en',
-      documentLocale: 'en',
-    })
   })
 
   it('引用元が空配列なら citations キー自体を作らない', () => {

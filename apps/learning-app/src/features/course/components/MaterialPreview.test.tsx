@@ -83,6 +83,8 @@ describe('MaterialPreview', () => {
     expect(viewer).toHaveAttribute('data-url', FILE_MATERIAL_FIXTURE.content_url)
     // className 経由で高さ class が viewer に渡る契約を検証する（具体的な class 値は assert しない）
     expect(viewer.getAttribute('data-classname')).toBeTruthy()
+    // 言語版を指定しない（旧サーバーの引用・通常の閲覧）ときは教材詳細を開く
+    expect(mockApiGet).toHaveBeenCalledWith('/v1/materials/{material_id}', expect.anything())
   })
 
   it('content_url が null のときは「利用できないコンテンツです」を表示する', async () => {
