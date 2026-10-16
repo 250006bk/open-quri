@@ -9,6 +9,11 @@ export interface LocaleMasterEntry {
   global_label: string
   /** 現地語名 */
   local_label: string
+  /**
+   * learning-app の静的 UI ラベルの辞書（`apps/learning-app/src/i18n/locales/<code>.json`）があるか。
+   * true の言語は辞書が無いとテストが落ちる。API は新規ユーザーの初期表示言語の候補にこれを使う。
+   */
+  has_ui_dictionary: boolean
 }
 
 declare const locales: readonly LocaleMasterEntry[]
