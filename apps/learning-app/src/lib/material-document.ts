@@ -5,9 +5,9 @@ import { formatDate, type Locale } from '@/lib/i18n'
 
 type MaterialBase = components['schemas']['MaterialBase']
 
-/** 教材の通常閲覧・一覧で実際に選ばれた言語版の、画面が使う値。 */
+/** 教材の通常閲覧・一覧で実際に選ばれたドキュメントの、画面が使う値。 */
 export type SelectedMaterialDocument = {
-  /** 言語版の ID。旧サーバーの応答では特定できないため null */
+  /** ドキュメントの ID。旧サーバーの応答では特定できないため null */
   id: string | null
   locale: string | null
   title: string
@@ -15,9 +15,9 @@ export type SelectedMaterialDocument = {
 }
 
 /**
- * 教材（一覧・詳細）から、選択された言語版の値を取り出す。
+ * 教材（一覧・詳細）から、選択されたドキュメントの値を取り出す。
  *
- * 旧フィールド（title / revised_at）も選択された言語版と同値なので、`document` を
+ * 旧フィールド（title / revised_at）も選択されたドキュメントと同値なので、`document` を
  * 返さない旧サーバーでは旧フィールドで描画を続ける。
  */
 export function selectedMaterialDocument(
@@ -38,7 +38,7 @@ export function selectedMaterialDocument(
 const FILE_EXTENSION: Record<string, string> = { pdf: '.pdf', ipynb: '.ipynb', txt: '.txt' }
 
 /**
- * ダウンロードの保存名（タイトル由来）。表示中の言語版のタイトルから作る。
+ * ダウンロードの保存名（タイトル由来）。表示中のドキュメントのタイトルから作る。
  * ファイル名に使えない文字は `_` に置き換え、タイトルが空なら空文字（ブラウザの既定名）を返す。
  */
 export function materialDownloadFileName(title: string, fileType: string | null): string {
@@ -50,7 +50,7 @@ export function materialDownloadFileName(title: string, fileType: string | null)
   return `${safe}${extension}`
 }
 
-/** 教材カードの補助テキスト。種別ラベルと、選択された言語版の改訂日を並べる。 */
+/** 教材カードの補助テキスト。種別ラベルと、選択されたドキュメントの改訂日を並べる。 */
 export function materialListDescription(
   material: { documentType: string; fileType: string | null; revisedAt: string },
   locale: Locale

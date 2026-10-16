@@ -162,7 +162,7 @@ describe('Materials API Handler', () => {
     })
   })
 
-  describe('教材の言語版（document）', () => {
+  describe('教材のドキュメント', () => {
     const MATERIAL_ID = 'llm-2026s-lecture-01-mat-1'
     type Material = {
       title: string
@@ -193,7 +193,7 @@ describe('Materials API Handler', () => {
       expect(japaneseOnly.document.locale).toBe('ja')
     })
 
-    it('教材詳細も選ばれた言語版を返し、設定言語の変更に追従する', async () => {
+    it('教材詳細も選ばれたドキュメントを返し、設定言語の変更に追従する', async () => {
       const japanese = (await (await fetch(`/v1/materials/${MATERIAL_ID}`)).json()) as Material
       setCurrentLocale('en')
       const english = (await (await fetch(`/v1/materials/${MATERIAL_ID}`)).json()) as Material
@@ -203,7 +203,7 @@ describe('Materials API Handler', () => {
       expect(english.document.revised_at).not.toBe(japanese.document.revised_at)
     })
 
-    it('特定の言語版は設定言語に関わらずその版だけを返す', async () => {
+    it('特定のドキュメントは設定言語に関わらずその版だけを返す', async () => {
       setCurrentLocale('ja')
       const response = await fetch(`/v1/documents/${MATERIAL_ID}-en`)
       const data = await response.json()
@@ -217,7 +217,7 @@ describe('Materials API Handler', () => {
       })
     })
 
-    it('存在しない言語版は別の版へ置き換えず 404 document_not_found を返す', async () => {
+    it('存在しないドキュメントは別の版へ置き換えず 404 document_not_found を返す', async () => {
       const response = await fetch(`/v1/documents/${MATERIAL_ID}-deleted`)
       const data = await response.json()
 

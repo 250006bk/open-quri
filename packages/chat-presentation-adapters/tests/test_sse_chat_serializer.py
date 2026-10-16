@@ -160,7 +160,7 @@ class TestNormalSequence:
         assert src["title"] == "教材タイトル"
         assert src["materialId"] == str(material_id)
         assert src["pageNumber"] == 3
-        # 言語版を知らないエンジンでは省略する。null を出すと、クライアントが「固定先不明
+        # ドキュメントを知らないエンジンでは省略する。null を出すと、クライアントが「固定先不明
         # （利用不可）」と解釈して引用を開けなくなる
         assert "documentId" not in src
         assert "documentLocale" not in src
@@ -542,7 +542,7 @@ class TestWeeklyUsageLimitStop:
 
 
 class TestSourceDocumentDocumentIdentity:
-    """source-document が引用元の言語版を表現できることを検証する。"""
+    """source-document が引用元のドキュメントを表現できることを検証する。"""
 
     _BASE = {
         "type": "source-document",
@@ -554,7 +554,7 @@ class TestSourceDocumentDocumentIdentity:
         "documentType": "file",
     }
 
-    def test_言語版を持つ引用を受け付ける(self) -> None:
+    def test_ドキュメントを持つ引用を受け付ける(self) -> None:
         event = ChatStreamSourceDocument.model_validate(
             {
                 **self._BASE,

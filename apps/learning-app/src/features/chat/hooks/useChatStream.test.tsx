@@ -344,7 +344,7 @@ describe('useChatStream', () => {
     await waitForStreamComplete('srv-1')
   })
 
-  it('教材添付参照の言語版IDをPOSTボディへ送り、旧サーバーの参照(未指定)は document_id を省く', async () => {
+  it('教材添付参照のドキュメントIDをPOSTボディへ送り、旧サーバーの参照(未指定)は document_id を省く', async () => {
     const requestId = 'req-refs-document'
     vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
     const fetchSpy = mockSSEFetch(requestId, 'srv-1', '')
@@ -395,7 +395,7 @@ describe('useChatStream', () => {
     await waitForStreamComplete('srv-1')
   })
 
-  it('source-document の言語版を引用としてストアへ記録する', async () => {
+  it('source-document のドキュメントを引用としてストアへ記録する', async () => {
     const requestId = 'req-source-document'
     vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>

@@ -802,7 +802,7 @@ describe('MaterialPage', () => {
     })
   })
 
-  describe('言語版（document）', () => {
+  describe('document', () => {
     const documentOf = (id: string, locale: string, title: string) => ({
       id,
       locale,
@@ -832,8 +832,8 @@ describe('MaterialPage', () => {
       useMaterialLastPageStore.setState({ lastPageByMaterialId: {} })
     })
 
-    it('最後に見ていた位置は教材ではなく表示中の言語版ごとに保存・復元する', async () => {
-      // 言語版が違えばページ構成も違うため、別の版の位置を引き継がない
+    it('最後に見ていた位置は教材ではなく表示中のドキュメントごとに保存・復元する', async () => {
+      // ドキュメントが違えばページ構成も違うため、別の版の位置を引き継がない
       useMaterialLastPageStore.setState({
         lastPageByMaterialId: { [mockMaterial.id]: 4, 'doc-ja': 7 },
       })
@@ -851,7 +851,7 @@ describe('MaterialPage', () => {
       expect(useMaterialLastPageStore.getState().lastPageByMaterialId[mockMaterial.id]).toBe(4)
     })
 
-    it('ダウンロードは表示中の言語版のファイルと、そのタイトル由来の保存名を使う', async () => {
+    it('ダウンロードは表示中のドキュメントのファイルと、そのタイトル由来の保存名を使う', async () => {
       respondWith(english)
 
       renderMaterialPage()
@@ -861,7 +861,7 @@ describe('MaterialPage', () => {
       expect(link).toHaveAttribute('download', 'Lecture slides.pdf')
     })
 
-    it('教材切替なしに表示中の言語版が変わると viewer を作り直し、新しい版の保存位置から復元する', async () => {
+    it('教材切替なしに表示中のドキュメントが変わると viewer を作り直し、新しい版の保存位置から復元する', async () => {
       useMaterialLastPageStore.setState({
         lastPageByMaterialId: { 'doc-ja': 5, 'doc-en': 9 },
       })
@@ -902,7 +902,7 @@ describe('MaterialPage', () => {
       })
     })
 
-    it('閲覧計測には選択された言語版のタイトルを使う', async () => {
+    it('閲覧計測には選択されたドキュメントのタイトルを使う', async () => {
       respondWith(english)
 
       renderMaterialPage()

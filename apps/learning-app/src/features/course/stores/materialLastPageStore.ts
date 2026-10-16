@@ -5,7 +5,7 @@ import type { StateStorage } from 'zustand/middleware'
 interface MaterialLastPageState {
   /**
    * 最後に見ていた 1-based の位置（PDF はページ番号 / notebook はセル番号）。
-   * キーは言語版（document）の ID。言語版を返さない旧サーバーでは教材 ID。
+   * キーはドキュメントの ID。ドキュメントを返さない旧サーバーでは教材 ID。
    * 永続化済みの値との互換のため、フィールド名は教材 ID 時代のまま残している。
    */
   lastPageByMaterialId: Record<string, number>
@@ -48,7 +48,7 @@ const safeLocalStorage: StateStorage = {
 }
 
 /**
- * 教材の言語版ごとに「最後に見ていた位置」を localStorage に記録するストア。
+ * 教材のドキュメントごとに「最後に見ていた位置」を localStorage に記録するストア。
  *
  * 値は 1-based の位置で、その解釈と検証は読み出し先のビューアの公開契約に任せる。
  * エントリは教材を開くたびに増える一方で削除しない（上限・TTL は意図的に持たない）。

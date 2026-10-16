@@ -378,7 +378,7 @@ describe('LecturePage', () => {
     expect(screen.getByRole('img', { name: '外部リンク' })).toBeInTheDocument()
   })
 
-  describe('言語版（document）', () => {
+  describe('document', () => {
     const englishSlides = {
       ...mockMaterials[0],
       title: 'Lecture slides',
@@ -405,14 +405,14 @@ describe('LecturePage', () => {
       })
     })
 
-    it('教材は言語別に重複せず 1 件で、選択された言語版のタイトルと改訂日を表示する', async () => {
+    it('教材は言語別に重複せず 1 件で、選択されたドキュメントのタイトルと改訂日を表示する', async () => {
       renderLecturePage()
 
       expect(await screen.findAllByText('Lecture slides')).toHaveLength(1)
       expect(screen.getByText(/2026\/04\/01 改訂/)).toBeInTheDocument()
     })
 
-    it('ダウンロードは一覧に表示している言語版を指定して取得する', async () => {
+    it('ダウンロードは一覧に表示しているドキュメントを指定して取得する', async () => {
       vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
       const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
         new Response(

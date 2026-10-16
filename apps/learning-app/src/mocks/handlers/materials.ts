@@ -328,14 +328,14 @@ function resolveDocument(documents: MockDocument[]): MockDocument {
   return [...documents].sort((a, b) => a.locale.localeCompare(b.locale))[0]!
 }
 
-/** 教材の通常閲覧・一覧の応答へ、選ばれた言語版の値（title / revised_at / document）を載せる */
+/** 教材の通常閲覧・一覧の応答へ、選ばれたドキュメントの値（title / revised_at / document）を載せる */
 function withSelectedDocument<T extends { id: string; title: string; indexing_status: string }>(
   material: T
 ) {
   const document = resolveDocument(documentsOf(material.id, material.title))
   return {
     ...material,
-    // 旧フィールドは選ばれた言語版と同値（契約の互換方針）
+    // 旧フィールドは選ばれたドキュメントと同値（契約の互換方針）
     title: document.title,
     revised_at: document.revised_at,
     document: {
@@ -509,8 +509,8 @@ export const materialsHandlers = [
     return HttpResponse.json(withSelectedDocument(material))
   }),
 
-  // 特定の言語版。言語は解決せず、指定された版だけを返す（引用・添付参照・ダウンロード用）。
-  // 存在しない ID（デモの `<教材ID>-deleted` など）は、削除済みの版として別の言語版へ置き換えず 404 になる。
+  // 特定のドキュメント。言語は解決せず、指定された版だけを返す（引用・添付参照・ダウンロード用）。
+  // 存在しない ID（デモの `<教材ID>-deleted` など）は、削除済みの版として別のドキュメントへ置き換えず 404 になる。
   http.get('/v1/documents/:documentId', async ({ params }) => {
     const { documentId } = params as { documentId: string }
     await delay(200)

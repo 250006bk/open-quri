@@ -83,7 +83,7 @@ describe('MaterialPreview', () => {
     expect(viewer).toHaveAttribute('data-url', FILE_MATERIAL_FIXTURE.content_url)
     // className 経由で高さ class が viewer に渡る契約を検証する（具体的な class 値は assert しない）
     expect(viewer.getAttribute('data-classname')).toBeTruthy()
-    // 言語版を指定しない（旧サーバーの引用・通常の閲覧）ときは教材詳細を開く
+    // ドキュメントを指定しない（旧サーバーの引用・通常の閲覧）ときは教材詳細を開く
     expect(mockApiGet).toHaveBeenCalledWith('/v1/materials/{material_id}', expect.anything())
   })
 
@@ -105,7 +105,7 @@ describe('MaterialPreview', () => {
     expect(screen.queryByTestId('material-viewer')).not.toBeInTheDocument()
   })
 
-  describe('引用が固定した言語版（documentId）', () => {
+  describe('引用が固定したドキュメント（documentId）', () => {
     const DOCUMENT_FIXTURE: MaterialDocumentDetail = {
       id: 'doc-en',
       material_id: FILE_MATERIAL_FIXTURE.id,
@@ -119,7 +119,7 @@ describe('MaterialPreview', () => {
       content_url_expires_in: 3600,
     }
 
-    it('言語版を指定すると言語を解決せず、その版の content_url を表示する', async () => {
+    it('ドキュメントを指定すると言語を解決せず、その版の content_url を表示する', async () => {
       mockApiGet.mockResolvedValue(mockResponse(DOCUMENT_FIXTURE))
 
       renderPreview({ documentId: 'doc-en' })

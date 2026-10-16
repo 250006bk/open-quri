@@ -118,15 +118,15 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
     { staleTime: 3 * 60 * 1000 }
   )
 
-  // 表示中の言語版。言語設定の変更で別の版へ解決され直すことがあるため、ビューアの状態・
-  // 最後に見ていた位置は教材ではなく言語版ごとに持つ（版が違えばページ構成も違う）。
+  // 表示中のドキュメント。言語設定の変更で別の版へ解決され直すことがあるため、ビューアの状態・
+  // 最後に見ていた位置は教材ではなくドキュメントごとに持つ（版が違えばページ構成も違う）。
   // document を返さない旧サーバーでは、従来どおり教材 ID で扱う。
   const selected = selectedMaterialDocument(material)
   const viewerKey = selected.id ?? materialId
   const [viewedKey, setViewedKey] = useState(viewerKey)
   const initialPage = useMaterialLastPageStore((s) => s.lastPageByMaterialId[viewerKey])
 
-  // 教材・言語版ごとの状態。effect でリセットすると前の版のページ表示・zoom が 1 フレーム残る。
+  // 教材・ドキュメントごとの状態。effect でリセットすると前の版のページ表示・zoom が 1 フレーム残る。
   if (viewerKey !== viewedKey) {
     setViewedKey(viewerKey)
     setCurrentPage(1)
@@ -322,7 +322,7 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
     material.downloadable && contentUrl ? (
       <a
         href={contentUrl}
-        // 保存名は表示中の言語版のタイトル由来。content_url は同じ版のファイルを指す
+        // 保存名は表示中のドキュメントのタイトル由来。content_url は同じ版のファイルを指す
         download={materialDownloadFileName(selected.title, material.file_type ?? null) || true}
         onClick={handleDownloadClick}
         className="p-2 text-secondary-foreground transition-colors hover:text-foreground tap-target"
@@ -453,7 +453,7 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
         {contentUrl ? (
           <ErrorBoundary resetKeys={[viewerKey]} fallback={unavailable}>
             <MaterialFullViewer
-              // key を外すと教材・言語版の切替時に initialPage が読み直されない。
+              // key を外すと教材・ドキュメントの切替時に initialPage が読み直されない。
               key={viewerKey}
               url={contentUrl}
               revisedAt={selected.revisedAt}

@@ -116,7 +116,7 @@ describe('useMaterialDownloadQueue', () => {
     expect(clickedHrefs[1]).toContain('mat-b.pdf')
   })
 
-  it('一覧に表示している言語版を指定して取得し、その版のタイトル由来の名前で保存する', async () => {
+  it('一覧に表示しているドキュメントを指定して取得し、その版のタイトル由来の名前で保存する', async () => {
     const { result } = renderHook(
       () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
       { wrapper }

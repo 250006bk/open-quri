@@ -211,7 +211,7 @@ describe('isApiError', () => {
 })
 
 describe('isDocumentNotFoundError', () => {
-  it('言語版が利用できないエラーコード document_not_found に true を返す', () => {
+  it('ドキュメントが利用できないエラーコード document_not_found に true を返す', () => {
     expect(
       isDocumentNotFoundError({
         detail: '利用できません',

@@ -158,7 +158,7 @@ describe('invalidateLocalizedReads', () => {
     expect(client.getQueryState(settingsKey)?.isInvalidated).toBe(false)
   })
 
-  it('言語版が決まる教材の読み取りは、旧言語のキャッシュを残さず捨てる', () => {
+  it('ドキュメントが決まる教材の読み取りは、旧言語のキャッシュを残さず捨てる', () => {
     const client = seededClient()
 
     invalidateLocalizedReads(client)

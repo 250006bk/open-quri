@@ -11,7 +11,7 @@ export type ContextReference =
       type: 'material'
       materialId: string
       /**
-       * 添付した言語版（document）の ID。添付時に表示していた版へ固定し、送信前後の言語設定では
+       * 添付したドキュメントの ID。添付時に表示していた版へ固定し、送信前後の言語設定では
        * 選び直さない。旧サーバーの応答では undefined、サーバーが参照先を特定できなかった参照は null。
        */
       documentId?: string | null
@@ -31,8 +31,8 @@ export function isAttachableReference(ref: ContextReference): boolean {
 /**
  * ContextPicker で選んだ教材 → 教材添付参照。
  *
- * 選んだ時点で一覧に表示していた言語版（`documentId`）をここで固定する。送信時に一覧から
- * 引き直すと、添付後に言語設定を変えた場合に別の言語版へ付け替わってしまう。
+ * 選んだ時点で一覧に表示していたドキュメント（`documentId`）をここで固定する。送信時に一覧から
+ * 引き直すと、添付後に言語設定を変えた場合に別のドキュメントへ付け替わってしまう。
  */
 export function toMaterialReference(item: PromptInputContextItem): ContextReference {
   return {

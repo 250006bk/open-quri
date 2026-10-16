@@ -61,7 +61,7 @@ describe('serverMessageToStore', () => {
     expect(result.references).toEqual([{ type: 'material', materialId: 'mat-1', label: 'mat-1' }])
   })
 
-  it('教材添付参照の言語版 ID を引き継ぐ（特定できなかった参照は null のまま）', () => {
+  it('教材添付参照のドキュメント ID を引き継ぐ（特定できなかった参照は null のまま）', () => {
     const result = serverMessageToStore(
       serverMessage({
         references: [
@@ -77,7 +77,7 @@ describe('serverMessageToStore', () => {
     ])
   })
 
-  it('引用の言語版を camelCase へ変換する', () => {
+  it('引用のドキュメントを camelCase へ変換する', () => {
     const result = serverMessageToStore(
       serverMessage({
         role: 'assistant',

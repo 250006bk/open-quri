@@ -101,7 +101,7 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
   const materials: MaterialItem[] = useMemo(
     () =>
       (materialsData ?? []).map((m) => {
-        // 一覧は 1 教材につき 1 件で、設定言語に応じて選ばれた言語版の値を表示する
+        // 一覧は 1 教材につき 1 件で、設定言語に応じて選ばれたドキュメントの値を表示する
         const selected = selectedMaterialDocument(m)
         return {
           id: m.id,
@@ -191,7 +191,7 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
         return {
           id: m.id,
           title: selected.title,
-          // 添付した時点の言語版を参照へ固定するため、候補にも持たせる
+          // 添付した時点のドキュメントを参照へ固定するため、候補にも持たせる
           documentId: selected.id,
           description: parts.length > 0 ? parts.join('/') : undefined,
         }

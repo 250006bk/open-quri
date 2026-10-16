@@ -53,17 +53,17 @@
     "documentId": {
       "type": "string",
       "format": "uuid",
-      "description": "引用元の言語版（document）のID。実際に参照した言語版を指し、閲覧時の言語設定では選び直さない。旧サーバーでは省略される。"
+      "description": "引用元のドキュメントのID。実際に参照したドキュメントを指し、閲覧時の言語設定では選び直さない。旧サーバーでは省略される。"
     },
     "documentLocale": {
       "type": "string",
       "pattern": "^[a-z]{2}$",
-      "description": "引用元の言語版の言語コード（ISO 639-1 の 2 文字）。documentId と同時に付与される。"
+      "description": "引用元のドキュメントの言語コード（ISO 639-1 の 2 文字）。documentId と同時に付与される。"
     },
     "pageNumber": {
       "type": "integer",
       "minimum": 1,
-      "description": "引用元のページ番号。引用元の言語版内の位置であり、別の言語版の同じ番号へは対応づけない"
+      "description": "引用元のページ番号。引用元のドキュメント内の位置であり、別のドキュメントの同じ番号へは対応づけない"
     }
   }
 }

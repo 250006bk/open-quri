@@ -60,7 +60,7 @@ describe('CitationPreviewDialog', () => {
     })
   })
 
-  it('引用が固定した言語版の、引用された箇所を開く（表示言語の版へ置き換えない）', async () => {
+  it('引用が固定したドキュメントの、引用された箇所を開く（表示言語の版へ置き換えない）', async () => {
     renderDialog(source)
 
     const viewer = await screen.findByTestId('material-viewer')
@@ -69,7 +69,7 @@ describe('CitationPreviewDialog', () => {
     expect(screen.getByText('抜粋')).toBeInTheDocument()
   })
 
-  it('引用元の言語版が削除されていれば、チャットは残したまま利用不可を案内する', async () => {
+  it('引用元のドキュメントが削除されていれば、チャットは残したまま利用不可を案内する', async () => {
     mockApiGet.mockResolvedValue({
       data: undefined,
       error: { detail: '教材が見つかりません', status: 404, error_code: 'document_not_found' },
@@ -81,7 +81,7 @@ describe('CitationPreviewDialog', () => {
 
     expect(await screen.findByText('この教材は利用できなくなりました')).toBeInTheDocument()
     expect(screen.queryByTestId('material-viewer')).not.toBeInTheDocument()
-    // 他の言語版への導線は出さない
+    // 他のドキュメントへの導線は出さない
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 

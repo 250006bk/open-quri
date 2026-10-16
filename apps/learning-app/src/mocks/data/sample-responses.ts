@@ -7,7 +7,7 @@ export interface MockCitation {
   documentType: 'file' | 'link'
   externalUrl?: string | null
   pageNumber?: number
-  /** 引用した言語版。回答時点の版を指し、表示言語を変えても開く先は変わらない */
+  /** 引用したドキュメント。回答時点の版を指し、表示言語を変えても開く先は変わらない */
   documentId?: string
   documentLocale?: string
 }
@@ -50,7 +50,7 @@ export const mockResponses: Record<string, MockResponse> = {
         documentLocale: 'en',
       },
       {
-        // 削除された言語版を引用した過去の回答。開いても別言語へ置き換えず利用不可を案内する
+        // 削除されたドキュメントを引用した過去の回答。開いても別言語へ置き換えず利用不可を案内する
         sourceType: 'material',
         mediaType: 'application/pdf',
         title: '講義スライド（削除された版）',

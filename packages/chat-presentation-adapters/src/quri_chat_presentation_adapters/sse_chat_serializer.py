@@ -203,7 +203,7 @@ async def serialize_chat_stream(
                                 externalUrl=AnyUrl(external_url) if external_url else None,
                                 pageNumber=src_doc.page_number,
                             ),
-                            # 言語版（documentId / documentLocale）を知らないエンジンでは未指定のまま省略する。
+                            # ドキュメント（documentId / documentLocale）を知らないエンジンでは未指定のまま省略する。
                             # null を出すと、クライアントが「固定先不明」と解釈して引用を開けなくなる
                             exclude_unset=True,
                         )

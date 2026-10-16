@@ -176,7 +176,7 @@ export const DownloadFailed: Story = {
  * 設定言語の版がなく、英語版が選ばれた教材。
  * 一覧は 1 教材につき 1 件で、選ばれた版のタイトルと改訂日を表示する（言語別に重複しない）。
  *
- * @summary 選ばれた言語版のタイトルと改訂日
+ * @summary 選ばれたドキュメントのタイトルと改訂日
  */
 export const SelectedLanguageVersion: Story = {
   args: {

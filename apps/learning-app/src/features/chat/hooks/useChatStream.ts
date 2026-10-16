@@ -58,7 +58,7 @@ export function useChatStream(trackingThreadId?: string) {
       return {
         type: ref.type,
         material_id: ref.materialId,
-        // 言語版を指定するか省略する。null は応答でだけ現れる値で、リクエストでは使えない
+        // ドキュメントを指定するか省略する。null は応答でだけ現れる値で、リクエストでは使えない
         ...(ref.documentId != null && { document_id: ref.documentId }),
       }
     }

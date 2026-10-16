@@ -12,7 +12,7 @@ describe('selectedMaterialDocument', () => {
     revised_at: '2026-03-01T10:00:00+09:00',
   }
 
-  it('選択された言語版があればその識別子・言語・タイトル・改訂日時を返す', () => {
+  it('選択されたドキュメントがあればその識別子・言語・タイトル・改訂日時を返す', () => {
     const selected = selectedMaterialDocument({
       ...legacy,
       document: {
@@ -32,7 +32,7 @@ describe('selectedMaterialDocument', () => {
     })
   })
 
-  it('旧サーバーの応答（document なし）は旧フィールドへフォールバックし、言語版は未特定にする', () => {
+  it('旧サーバーの応答（document なし）は旧フィールドへフォールバックし、ドキュメントは未特定にする', () => {
     expect(selectedMaterialDocument(legacy)).toEqual({
       id: null,
       locale: null,

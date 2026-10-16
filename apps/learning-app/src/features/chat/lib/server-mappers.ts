@@ -19,7 +19,7 @@ export function serverReferenceToStore(ref: ServerContextReference): ContextRefe
     return {
       type: ref.type,
       materialId: ref.material_id,
-      // 受信時の言語設定で選び直さず、記録された言語版（特定できなければ null）を保つ
+      // 受信時の言語設定で選び直さず、記録されたドキュメント（特定できなければ null）を保つ
       documentId: ref.document_id,
       label: ref.material_id,
     }

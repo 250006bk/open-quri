@@ -142,7 +142,7 @@ export default function ChatPage() {
       return {
         id: m.id,
         title: selected.title,
-        // 添付した時点の言語版を参照へ固定するため、候補にも持たせる
+        // 添付した時点のドキュメントを参照へ固定するため、候補にも持たせる
         documentId: selected.id,
         description: parts.length > 0 ? parts.join('/') : undefined,
       }

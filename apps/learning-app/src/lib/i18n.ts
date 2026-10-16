@@ -51,8 +51,8 @@ export function applyLocale(locale: Locale): void {
 }
 
 /**
- * 設定言語で言語版が決まる教材の読み取り（教材詳細・コース／講義の教材一覧）。
- * キーは URL テンプレートのまま（`{material_id}` 等）で、特定の言語版を開く
+ * 設定言語でドキュメントが決まる教材の読み取り（教材詳細・コース／講義の教材一覧）。
+ * キーは URL テンプレートのまま（`{material_id}` 等）で、特定のドキュメントを開く
  * `/v1/materials/{material_id}/documents/{document_id}` は言語に依存しないため含めない。
  */
 const MATERIAL_READ_PATH =

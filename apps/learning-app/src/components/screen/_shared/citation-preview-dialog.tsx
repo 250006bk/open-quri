@@ -15,7 +15,7 @@ export type CitationPreviewDialogProps = {
 const PREVIEW_MESSAGE_CLASS = 'flex h-64 items-center justify-center text-sm text-muted-foreground'
 
 /**
- * プレビューの取得失敗の案内。言語版の削除・アクセス範囲外は再試行しても変わらないので、
+ * プレビューの取得失敗の案内。ドキュメントの削除・アクセス範囲外は再試行しても変わらないので、
  * 読み込み失敗とは分けて案内する。
  */
 function CitationPreviewErrorFallback({ error }: FallbackProps) {
@@ -29,8 +29,8 @@ function CitationPreviewErrorFallback({ error }: FallbackProps) {
 }
 
 /**
- * 引用元カードのクリックで、回答が参照した教材の言語版を該当ページから開くプレビュー。
- * 表示言語を変えた後も引用の言語版・箇所を開き、別の言語版へは置き換えない。
+ * 引用元カードのクリックで、回答が参照した教材のドキュメントを該当ページから開くプレビュー。
+ * 表示言語を変えた後も引用のドキュメント・箇所を開き、別のドキュメントへは置き換えない。
  */
 export function CitationPreviewDialog({ source, onClose }: CitationPreviewDialogProps) {
   return (

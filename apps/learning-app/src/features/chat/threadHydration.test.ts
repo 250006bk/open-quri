@@ -51,7 +51,7 @@ describe('hydrateThreadFromServer', () => {
     })
   })
 
-  it('引用の言語版を復元し、別言語へ選び直さない', () => {
+  it('引用のドキュメントを復元し、別言語へ選び直さない', () => {
     hydrateThreadFromServer('thread-2', {
       ...serverThread,
       id: 'thread-2',

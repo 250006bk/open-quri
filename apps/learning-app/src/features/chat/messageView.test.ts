@@ -44,7 +44,7 @@ describe('toChatMessageItemFromStore', () => {
     })
   })
 
-  it('引用元は表示に使うフィールドだけに落とす（sourceType / mediaType は渡さず、言語版は指定ありのときだけ引き継ぐ）', () => {
+  it('引用元は表示に使うフィールドだけに落とす（sourceType / mediaType は渡さず、ドキュメントは指定ありのときだけ引き継ぐ）', () => {
     const base = {
       sourceType: 'material' as const,
       mediaType: 'application/pdf',
@@ -64,7 +64,7 @@ describe('toChatMessageItemFromStore', () => {
     void sourceType
     void mediaType
     expect(item.citations).toEqual([
-      // 言語版を返さない旧サーバーの引用は documentId を持たない（通常閲覧にフォールバックする）
+      // ドキュメントを返さない旧サーバーの引用は documentId を持たない（通常閲覧にフォールバックする）
       shown,
       { ...shown, documentId: 'doc-en', documentLocale: 'en' },
     ])
@@ -130,7 +130,7 @@ describe('toChatMessageItemFromServer', () => {
     })
   })
 
-  it('引用元の言語版を表示用モデルへ引き継ぎ、固定先を特定できない引用は null のまま渡す', () => {
+  it('引用元のドキュメントを表示用モデルへ引き継ぎ、固定先を特定できない引用は null のまま渡す', () => {
     const base = {
       source_type: 'material',
       media_type: 'application/pdf',

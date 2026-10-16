@@ -29,7 +29,7 @@ describe('toContextItem', () => {
 })
 
 describe('toMaterialReference', () => {
-  it('添付時に表示していた言語版を教材添付参照に固定する', () => {
+  it('添付時に表示していたドキュメントを教材添付参照に固定する', () => {
     expect(
       toMaterialReference({ id: 'mat-123', title: 'Lecture slides', documentId: 'doc-en' })
     ).toEqual({
@@ -40,7 +40,7 @@ describe('toMaterialReference', () => {
     })
   })
 
-  it('言語版が分からない（旧サーバーの一覧から選んだ）添付は documentId を持たない', () => {
+  it('ドキュメントが分からない（旧サーバーの一覧から選んだ）添付は documentId を持たない', () => {
     expect(toMaterialReference({ id: 'mat-123', title: '講義' })).toEqual({
       type: 'material',
       materialId: 'mat-123',
@@ -50,7 +50,7 @@ describe('toMaterialReference', () => {
 })
 
 describe('isAttachableReference', () => {
-  it('言語版を指定した教材・旧サーバーの教材（未指定）・理解度チェック結果は添付できる', () => {
+  it('ドキュメントを指定した教材・旧サーバーの教材（未指定）・理解度チェック結果は添付できる', () => {
     expect(
       isAttachableReference({ type: 'material', materialId: 'm', documentId: 'd', label: 'x' })
     ).toBe(true)
