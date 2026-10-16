@@ -26,8 +26,10 @@ function isPartialDict(value: unknown): value is PartialDict {
 export function buildDictionaries(modules: Record<string, unknown>) {
   const dictionaries = new Map<string, PartialDict>()
   for (const [path, mod] of Object.entries(modules)) {
-    const code = path.match(/([^/]+)\.json$/)?.[1]
-    if (code === undefined) continue
+    // 正規表現を使わず、末尾 `.json` を外した最後のパス要素を言語コードとする
+    if (!path.endsWith('.json')) continue
+    const code = path.slice(path.lastIndexOf('/') + 1, -'.json'.length)
+    if (code === '') continue
     if (!isPartialDict(mod)) throw new Error(`${path} は文字列値のみの辞書ではありません`)
     dictionaries.set(code, mod)
   }
@@ -36,7 +38,9 @@ export function buildDictionaries(modules: Record<string, unknown>) {
   const masterCodes = locales.map((entry) => entry.code)
   const uiLocales = [
     ...masterCodes.filter((code) => dictionaries.has(code)),
-    ...[...dictionaries.keys()].filter((code) => !masterCodes.includes(code)).sort(),
+    ...[...dictionaries.keys()]
+      .filter((code) => !masterCodes.includes(code))
+      .sort((a, b) => a.localeCompare(b)),
   ]
 
   const hasUiDictionary = (code: string) => dictionaries.has(code)

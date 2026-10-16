@@ -33,7 +33,7 @@ const dictPath = fileURLToPath(new URL(`${code}.json`, dictDir))
 
 // 部分辞書: プレースホルダ ({…}) を含まない最初のキーだけを翻訳済みとする
 const en = JSON.parse(readFileSync(new URL('en.json', dictDir), 'utf8'))
-const key = Object.keys(en).find((k) => !/\{[^}]*\}/.test(en[k]))
+const key = Object.keys(en).find((k) => !en[k].includes('{'))
 if (!key) {
   console.error('check-locale-addition: en.json にプレースホルダ無しのキーがありません。')
   process.exit(1)
@@ -69,13 +69,19 @@ try {
   writeFileSync(masterPath, newMaster)
   writeFileSync(dictPath, `${JSON.stringify({ [key]: `[${code}] ${en[key]}` }, null, 2)}\n`)
   console.log(`check-locale-addition: 合成言語 "${code}" を追加して vitest を実行します`)
-  const result = spawnSync('pnpm', ['exec', 'vitest', 'run'], {
-    cwd: appDir,
-    stdio: 'inherit',
-    env: process.env,
-  })
-  status = result.status ?? 1
-  if (result.error) console.error(result.error)
+  // PATH 経由で pnpm を解決しないよう、node で vitest の CLI を直接実行する
+  const vitestCli = fileURLToPath(new URL('../node_modules/vitest/vitest.mjs', import.meta.url))
+  if (!existsSync(vitestCli)) {
+    console.error(`check-locale-addition: vitest の CLI が見つかりません: ${vitestCli}`)
+  } else {
+    const result = spawnSync(process.execPath, [vitestCli, 'run'], {
+      cwd: appDir,
+      stdio: 'inherit',
+      env: process.env,
+    })
+    status = result.status ?? 1
+    if (result.error) console.error(result.error)
+  }
 } finally {
   restore()
 }
