@@ -64,19 +64,14 @@ function textDirection(code: string): string | undefined {
 }
 
 describe('辞書言語の文字方向', () => {
-  const supported = textDirection('ar') !== undefined
-
-  // ランタイムに Intl.Locale の文字方向 API が無い場合のみ skip
-  it.skipIf(!supported)('ar が rtl と判定される (ガードがこのランタイムで機能する)', () => {
+  // 文字方向 API が無いランタイムでは undefined になり、ここで落ちてガードが効かないことを示す
+  it('ar が rtl と判定される (ガードがこのランタイムで機能する)', () => {
     expect(textDirection('ar')).toBe('rtl')
   })
 
-  it.skipIf(!supported).each([...dictionaries.keys()])(
-    '%s は左から右の言語である (RTL は未対応)',
-    (code) => {
-      expect(textDirection(code)).toBe('ltr')
-    }
-  )
+  it.each([...dictionaries.keys()])('%s は左から右の言語である (RTL は未対応)', (code) => {
+    expect(textDirection(code)).toBe('ltr')
+  })
 })
 
 describe('buildDictionaries (偽の辞書で挙動を検証)', () => {
