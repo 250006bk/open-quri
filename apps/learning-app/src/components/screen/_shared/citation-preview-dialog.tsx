@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { ErrorBoundary } from 'react-error-boundary'
+import { ErrorBoundary, type FallbackProps } from 'react-error-boundary'
 import type { CitationSourceItem } from '@/components/ui/citation-sources'
 import { MaterialPreview } from '@/features/course'
 import { isDocumentNotFoundError } from '@/lib/api'
@@ -13,6 +13,20 @@ export type CitationPreviewDialogProps = {
 }
 
 const PREVIEW_MESSAGE_CLASS = 'flex h-64 items-center justify-center text-sm text-muted-foreground'
+
+/**
+ * プレビューの取得失敗の案内。言語版の削除・アクセス範囲外は再試行しても変わらないので、
+ * 読み込み失敗とは分けて案内する。
+ */
+function CitationPreviewErrorFallback({ error }: FallbackProps) {
+  return (
+    <div className={PREVIEW_MESSAGE_CLASS}>
+      {isDocumentNotFoundError(error)
+        ? t('material_document_unavailable')
+        : t('material_preview_load_error')}
+    </div>
+  )
+}
 
 /**
  * 引用元カードのクリックで、回答が参照した教材の言語版を該当ページから開くプレビュー。
@@ -30,14 +44,7 @@ export function CitationPreviewDialog({ source, onClose }: CitationPreviewDialog
         source && (
           <ErrorBoundary
             resetKeys={[source.materialId, source.documentId]}
-            // 言語版の削除・アクセス範囲外は再試行しても変わらないので、読み込み失敗とは分けて案内する
-            fallbackRender={({ error }) => (
-              <div className={PREVIEW_MESSAGE_CLASS}>
-                {isDocumentNotFoundError(error)
-                  ? t('material_document_unavailable')
-                  : t('material_preview_load_error')}
-              </div>
-            )}
+            FallbackComponent={CitationPreviewErrorFallback}
           >
             <Suspense fallback={<div className={PREVIEW_MESSAGE_CLASS}>{t('common_loading')}</div>}>
               <MaterialPreview

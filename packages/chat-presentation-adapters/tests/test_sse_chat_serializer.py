@@ -562,11 +562,28 @@ class TestSourceDocumentDocumentIdentity:
         assert event.documentLocale == "en"
         assert str(event.documentId) == "55555555-5555-5555-5555-555555555555"
 
-    def test_旧サーバーの引用は言語版を持たなくても受け付ける(self) -> None:
-        event = ChatStreamSourceDocument.model_validate(self._BASE)
-
-        assert event.documentId is None
-        assert event.documentLocale is None
+    async def test_言語版を持たない引用は_documentId_と_documentLocale_を出力に含めない(
+        self,
+    ) -> None:
+        """null を出すと、クライアントが「固定先不明（利用不可）」と解釈して引用を開けなくなる。"""
+        citation = SourceDocument(
+            source_type="material",
+            media_type="application/pdf",
+            title="教材",
+            excerpt="抜粋",
+            material_id=uuid4(),
+        )
+        chunks = await _collect(
+            _aiter(
+                [
+                    ThreadConfirmed(thread_id=ThreadId(value=uuid4())),
+                    _completed(citations=(citation,)),
+                ]
+            )
+        )
+        src = next(e for e in _parse(chunks) if e["type"] == "source-document")
+        assert "documentId" not in src
+        assert "documentLocale" not in src
 
     def test_言語コードが2文字でなければ拒否する(self) -> None:
         with pytest.raises(ValidationError):

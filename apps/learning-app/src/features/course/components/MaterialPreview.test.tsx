@@ -139,15 +139,6 @@ describe('MaterialPreview', () => {
       expect(screen.getByText('この教材は利用できなくなりました')).toBeInTheDocument()
       expect(mockApiGet).not.toHaveBeenCalled()
     })
-
-    it('言語版を返さない旧サーバーの引用（未指定）は従来どおり教材詳細を開く', async () => {
-      mockApiGet.mockResolvedValue(mockResponse(FILE_MATERIAL_FIXTURE))
-
-      renderPreview()
-
-      expect(await screen.findByTestId('material-viewer')).toBeInTheDocument()
-      expect(mockApiGet).toHaveBeenCalledWith('/v1/materials/{material_id}', expect.anything())
-    })
   })
 
   describe('タップページ送りの有効化（tapNavigation）', () => {

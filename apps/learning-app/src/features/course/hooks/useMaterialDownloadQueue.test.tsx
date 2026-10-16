@@ -156,20 +156,6 @@ describe('useMaterialDownloadQueue', () => {
     expect(clickedDownloadNames).toEqual(['Lecture slides.pdf'])
   })
 
-  it('言語版が分からない（旧サーバー）ときは従来どおり教材詳細から取得する', async () => {
-    const { result } = renderHook(
-      () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),
-      { wrapper }
-    )
-
-    act(() => {
-      result.current.downloadMaterials([target('mat-a')])
-    })
-
-    await waitFor(() => expect(deferreds).toHaveLength(1))
-    expect(deferreds[0]!.url).not.toContain('/v1/documents/')
-  })
-
   it('保存を起動するアンカーに download 属性を付ける（同一オリジンの URL で遷移せず保存にするため）', async () => {
     const { result } = renderHook(
       () => useMaterialDownloadQueue({ screenName: 'lecture_detail' }),

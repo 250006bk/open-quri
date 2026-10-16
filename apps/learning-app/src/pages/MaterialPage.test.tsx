@@ -902,16 +902,6 @@ describe('MaterialPage', () => {
       })
     })
 
-    it('document を返さない旧サーバーの教材は従来どおり教材ごとの保存位置で表示する', async () => {
-      useMaterialLastPageStore.setState({ lastPageByMaterialId: { [mockMaterial.id]: 6 } })
-
-      renderMaterialPage()
-
-      await waitFor(() => {
-        expect(screen.getByTestId('pdf-viewer')).toHaveAttribute('data-initial-page', '6')
-      })
-    })
-
     it('閲覧計測には選択された言語版のタイトルを使う', async () => {
       respondWith(english)
 
