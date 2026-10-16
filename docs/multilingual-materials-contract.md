@@ -35,9 +35,10 @@ material（教材）は 1 つ以上の document を持ち、1 言語に 1 つだ
 
 引用（`Citation`）と教材添付参照（`ContextReference` の `material`）は、実際に参照した document に固定します。閲覧時の言語設定で選び直しません。
 
-- 引用は `document_id` / `document_locale` でドキュメントを、`page_number` で箇所を特定します。ドキュメントが削除された引用は応答から除外します。ストリーミング（SSE `source-document`）の引用も、同じ情報を `documentId` / `documentLocale` で運びます（旧サーバーは省略します）。
+- 引用は `document_id` / `document_locale` でドキュメントを、`page_number` で箇所を特定します。ドキュメントが削除された引用は応答から除外します。ストリーミング（SSE `source-document`）の引用も、同じ情報を `documentId` / `documentLocale` で運びます（省略される条件は下記）。
 - 教材添付参照は、閲覧中の `document_id` を送信時に記録します。固定するのは document だけで、revision・箇所は固定しません（同じ document の内容更新には追従します）。送信時は ID を指定するか省略します（旧クライアント互換のため省略可能）。省略した添付参照は `reference_document_required`（422）で拒否されることがあります。
-- `document_id`（引用では `document_locale` も）の null は、保存済みの参照を返す応答でのみ現れ、参照先のドキュメントを特定できないことを表します。利用不可として扱い、他のドキュメントへ結び直しません。旧サーバーの応答では項目自体が省略されます。
+- `document_id`（引用では `document_locale` も）の null は、保存済みの参照を返す応答でのみ現れ、参照先のドキュメントを特定できないことを表します。利用不可として扱い、他のドキュメントへ結び直しません。
+- `document_id` / `document_locale`（SSE では `documentId` / `documentLocale`）の**省略**は、`null` とは別の意味です。旧サーバーに加えて、言語が未確認のドキュメントを指す場合にも省略されます。省略されたときは参照先を判別できないため、クライアントは通常の教材取得（`getMaterial`）で開きます。固定先を特定できない（利用不可）ことを表すのは `null` だけです。
 
 ## エラー
 
