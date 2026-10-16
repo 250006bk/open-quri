@@ -57,6 +57,11 @@ jobs:
       - name: Execute test suite with coverage
         run: pnpm --filter learning-app test:coverage
 
+      # 言語マスタに言語を足し辞書を置くだけで (コード変更なしで) テストが通ることを毎回検証する。
+      # 現在の言語一覧を前提にしたテストや、ja / en の直書きが戻ると落ちる。
+      - name: Verify adding a UI language needs no code changes
+        run: pnpm --filter learning-app test:locale-addition
+
       - name: Upload coverage report
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
