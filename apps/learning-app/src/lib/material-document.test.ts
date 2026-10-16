@@ -1,10 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest'
-import { applyLocale } from '@/lib/i18n'
-import {
-  materialDownloadFileName,
-  materialListDescription,
-  selectedMaterialDocument,
-} from './material-document'
+import { describe, expect, it } from 'vitest'
+import { materialDownloadFileName, selectedMaterialDocument } from './material-document'
 
 describe('selectedMaterialDocument', () => {
   const legacy = {
@@ -61,28 +56,5 @@ describe('materialDownloadFileName', () => {
 
   it('空のタイトルなら保存名を決めず空文字を返す（ブラウザの既定名に任せる）', () => {
     expect(materialDownloadFileName('  ', 'pdf')).toBe('')
-  })
-})
-
-describe('materialListDescription', () => {
-  beforeEach(() => applyLocale('ja'))
-
-  it('種別ラベルと改訂日を並べる', () => {
-    expect(
-      materialListDescription(
-        { documentType: 'file', fileType: 'pdf', revisedAt: '2026-04-01T12:00:00Z' },
-        'ja'
-      )
-    ).toBe('PDF · 2026/04/01 改訂')
-  })
-
-  it('英語設定では英語の文言と日付形式にする', () => {
-    applyLocale('en')
-    expect(
-      materialListDescription(
-        { documentType: 'link', fileType: null, revisedAt: '2026-04-01T12:00:00Z' },
-        'en'
-      )
-    ).toBe('External link · Revised 4/1/26')
   })
 })

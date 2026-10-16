@@ -405,11 +405,11 @@ describe('LecturePage', () => {
       })
     })
 
-    it('教材は言語別に重複せず 1 件で、選択されたドキュメントのタイトルと改訂日を表示する', async () => {
+    it('教材は言語別に重複せず 1 件で、選択されたドキュメントのタイトルを表示し、改訂日は表示しない', async () => {
       renderLecturePage()
 
       expect(await screen.findAllByText('Lecture slides')).toHaveLength(1)
-      expect(screen.getByText(/2026\/04\/01 改訂/)).toBeInTheDocument()
+      expect(screen.queryByText(/改訂/)).not.toBeInTheDocument()
     })
 
     it('ダウンロードは一覧に表示しているドキュメントを指定して取得する', async () => {

@@ -187,6 +187,7 @@ describe('CoursePage', () => {
 
     expect(screen.getByRole('img', { name: 'PDF' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '外部リンク' })).toBeInTheDocument()
+    expect(screen.queryByText(/改訂/)).not.toBeInTheDocument()
   })
 
   it('コースタイトルを表示する', async () => {

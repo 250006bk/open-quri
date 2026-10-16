@@ -1,7 +1,4 @@
 import type { components } from '@quri/contracts/types'
-import { t } from '@/i18n/messages'
-import { fileTypeLabel } from '@/lib/file-type-label'
-import { formatDate, type Locale } from '@/lib/i18n'
 
 type MaterialBase = components['schemas']['MaterialBase']
 
@@ -48,17 +45,4 @@ export function materialDownloadFileName(title: string, fileType: string | null)
   const extension = fileType ? FILE_EXTENSION[fileType] : undefined
   if (!extension || safe.toLowerCase().endsWith(extension)) return safe
   return `${safe}${extension}`
-}
-
-/** 教材カードの補助テキスト。種別ラベルと、選択されたドキュメントの改訂日を並べる。 */
-export function materialListDescription(
-  material: { documentType: string; fileType: string | null; revisedAt: string },
-  locale: Locale
-): string | undefined {
-  const revised = formatDate(material.revisedAt, locale, 'short')
-  const parts = [
-    fileTypeLabel(material.documentType, material.fileType),
-    revised ? t('material_revised_at', { date: revised }) : undefined,
-  ]
-  return parts.filter(Boolean).join(' · ') || undefined
 }
