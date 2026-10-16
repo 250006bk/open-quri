@@ -14,8 +14,8 @@ import { useChatStream } from '@/features/chat'
 import { toMaterialReference, type ContextReference } from '@/features/context'
 import { isMaterialCardLayoutEnabled } from '@/lib/materialCardLayoutFlag'
 import { useRecommendedQuestions } from '@/features/recommendations'
-import { materialListDescription, selectedMaterialDocument } from '@/lib/material-document'
-import { useLocaleStore } from '@/stores/localeStore'
+import { fileTypeLabel } from '@/lib/file-type-label'
+import { selectedMaterialDocument } from '@/lib/material-document'
 import { t } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
 import {
@@ -28,7 +28,6 @@ function CourseContent({ courseSlug }: { courseSlug: string }) {
   const navigate = useNavigate()
   const $api = useApi()
   const { sendMessage } = useChatStream()
-  const locale = useLocaleStore((s) => s.locale)
   const [attachedContexts, setAttachedContexts] = useState<PromptInputContextItem[]>([])
 
   const { questions: recommendedQuestions } = useRecommendedQuestions({ courseSlug })
@@ -90,19 +89,12 @@ function CourseContent({ courseSlug }: { courseSlug: string }) {
           documentType: m.document_type as 'file' | 'link',
           fileType: m.file_type ?? null,
           thumbnailUrl: m.thumbnail_url ?? null,
-          description: materialListDescription(
-            {
-              documentType: m.document_type,
-              fileType: m.file_type ?? null,
-              revisedAt: selected.revisedAt,
-            },
-            locale
-          ),
+          description: fileTypeLabel(m.document_type, m.file_type),
           externalUrl: m.external_url ?? null,
           isIndexingSkipped: m.indexing_status === 'skipped',
         }
       }),
-    [materialsData, locale]
+    [materialsData]
   )
 
   // コーススコープでフィルタリングしたチャット履歴

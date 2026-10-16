@@ -174,9 +174,9 @@ export const DownloadFailed: Story = {
 
 /**
  * 設定言語の版がなく、英語版が選ばれた教材。
- * 一覧は 1 教材につき 1 件で、選ばれた版のタイトルと改訂日を表示する（言語別に重複しない）。
+ * 一覧は 1 教材につき 1 件で、選ばれた版のタイトルを表示する（言語別に重複しない）。
  *
- * @summary 選ばれたドキュメントのタイトルと改訂日
+ * @summary 選ばれたドキュメントのタイトル
  */
 export const SelectedLanguageVersion: Story = {
   args: {
@@ -186,9 +186,9 @@ export const SelectedLanguageVersion: Story = {
         id: 'mat-1',
         documentId: 'doc-en',
         title: 'Lecture slides',
-        description: 'PDF · 2026/04/01 改訂',
+        description: 'PDF',
       },
-      { ...paperLink, id: 'mat-2', description: '外部リンク · 2026/03/01 改訂' },
+      { ...paperLink, id: 'mat-2', description: '外部リンク' },
     ],
     materialCardLayout: true,
   },

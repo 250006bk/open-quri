@@ -17,7 +17,8 @@ import { useMaterialDownloadQueue } from '@/features/course'
 import { isMaterialCardLayoutEnabled } from '@/lib/materialCardLayoutFlag'
 import { useRecommendedQuestions } from '@/features/recommendations'
 import { supportsBulkDownload } from '@/lib/bulkDownloadSupport'
-import { materialListDescription, selectedMaterialDocument } from '@/lib/material-document'
+import { fileTypeLabel } from '@/lib/file-type-label'
+import { selectedMaterialDocument } from '@/lib/material-document'
 import { t } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
 import { resolveTopicName } from '@/lib/i18n'
@@ -110,20 +111,13 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
           documentType: m.document_type as 'file' | 'link',
           fileType: m.file_type ?? null,
           thumbnailUrl: m.thumbnail_url ?? null,
-          description: materialListDescription(
-            {
-              documentType: m.document_type,
-              fileType: m.file_type ?? null,
-              revisedAt: selected.revisedAt,
-            },
-            locale
-          ),
+          description: fileTypeLabel(m.document_type, m.file_type),
           externalUrl: m.external_url ?? null,
           isIndexingSkipped: m.indexing_status === 'skipped',
           downloadable: m.downloadable,
         }
       }),
-    [materialsData, locale]
+    [materialsData]
   )
 
   // 受験サマリをマッピング（未受験または取得失敗時は null）
