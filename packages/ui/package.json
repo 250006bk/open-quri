@@ -20,7 +20,8 @@
     "./sonner": "./src/components/sonner.tsx",
     "./checkbox": "./src/components/checkbox.tsx",
     "./switch": "./src/components/switch.tsx",
-    "./tabs": "./src/components/tabs.tsx"
+    "./tabs": "./src/components/tabs.tsx",
+    "./select": "./src/components/select.tsx"
   },
   "dependencies": {
     "@radix-ui/react-checkbox": "^1.1.4",
