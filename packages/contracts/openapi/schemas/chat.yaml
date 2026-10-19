@@ -261,7 +261,7 @@ ThreadListItem:
       example: 550e8400-e29b-41d4-a716-446655440000
     title:
       type: string
-      description: スレッドのタイトル（最初のユーザーメッセージから生成）
+      description: スレッドのタイトル
       example: ニューラルネットワークとは何ですか?
     message_count:
       type: integer
@@ -573,6 +573,24 @@ ChatRequest:
       $ref: context.yaml#/Location
       nullable: true
       description: ユーザーの現在地（AI のコンテキスト補助用）
+UpdateThreadRequest:
+  type: object
+  additionalProperties: false
+  minProperties: 1
+  properties:
+    scope:
+      # OpenAPI 3.1 に nullable が無く、$ref の隣でも型生成されないので oneOf にしている
+      oneOf:
+        - $ref: context.yaml#/Scope
+        - type: 'null'
+      description: null を指定するとスコープなし（全コース対象）に戻る
+    title:
+      type: string
+      maxLength: 100
+      description: |
+        スレッドのタイトル。前後の空白を除いた文字列として保存する。
+        空白のみの場合は 422 Unprocessable Entity。
+      example: 注意機構のメモ
 ThreadListResponse:
   type: object
   required:

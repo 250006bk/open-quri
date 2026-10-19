@@ -3,8 +3,10 @@
 import asyncio
 import json
 import sqlite3
+from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Any
+from threading import Lock
+from typing import Any, TypeVar
 from uuid import UUID, uuid4
 
 from quri_chat_core.domain.entities.message import Message
@@ -41,6 +43,8 @@ from quri_chat_core.domain.value_objects.sequence_type import SequenceType
 from quri_chat_core.domain.value_objects.source_document import SourceDocument
 from quri_chat_core.domain.value_objects.thread_id import ThreadId
 from quri_chat_core.domain.value_objects.user_id import UserId
+
+Result = TypeVar("Result")
 
 # ──────────────────────────────────────────────────────
 # Datetime helpers
@@ -248,6 +252,14 @@ class SqliteThreadRepository:
 
     def __init__(self, conn: sqlite3.Connection):
         self._conn = conn
+        self._connection_lock = Lock()
+
+    async def _run(self, operation: Callable[..., Result], *args: Any) -> Result:
+        return await asyncio.to_thread(self._run_locked, operation, *args)
+
+    def _run_locked(self, operation: Callable[..., Result], *args: Any) -> Result:
+        with self._connection_lock:
+            return operation(*args)
 
     # ──────────────────────────────────────────────────────
     # ThreadRepository Protocol メソッド (async → to_thread)
@@ -256,17 +268,17 @@ class SqliteThreadRepository:
     async def create_thread(
         self, user_sub: UserId, title: str, scope: Scope | None = None
     ) -> Thread:
-        return await asyncio.to_thread(self._create_thread_sync, title, scope)
+        return await self._run(self._create_thread_sync, title, scope)
 
     async def get_thread_by_external_id(
         self, external_id: ThreadId, user_sub: UserId
     ) -> Thread | None:
-        return await asyncio.to_thread(self._get_thread_sync, external_id.value)
+        return await self._run(self._get_thread_sync, external_id.value)
 
     async def list_threads_by_user(
         self, user_sub: UserId, limit: int | None = None
     ) -> tuple[ThreadSummary, ...]:
-        return await asyncio.to_thread(self._list_threads_sync, limit)
+        return await self._run(self._list_threads_sync, limit)
 
     async def add_sequence_with_messages(
         self,
@@ -275,7 +287,7 @@ class SqliteThreadRepository:
         trace: Trace | None = None,
         parent: ParentRef | None = None,
     ) -> Sequence:
-        return await asyncio.to_thread(
+        return await self._run(
             self._add_sequence_sync,
             thread_external_id.value,
             messages,
@@ -286,29 +298,46 @@ class SqliteThreadRepository:
     async def get_ancestor_path(
         self, thread_external_id: ThreadId, sequence_id: SequenceId, user_sub: UserId
     ) -> tuple[Sequence, ...] | None:
-        return await asyncio.to_thread(
+        return await self._run(
             self._get_ancestor_path_sync, thread_external_id.value, sequence_id.value
         )
 
     async def set_active_sequence(
         self, thread_external_id: ThreadId, sequence_id: SequenceId, user_sub: UserId
     ) -> None:
-        return await asyncio.to_thread(
+        return await self._run(
             self._set_active_sequence_sync, thread_external_id.value, sequence_id.value
         )
 
     async def update_thread_scope(
         self, external_id: ThreadId, user_sub: UserId, scope: Scope | None
     ) -> None:
-        return await asyncio.to_thread(self._update_thread_scope_sync, external_id.value, scope)
+        return await self.update_thread(external_id, user_sub, scope=scope, update_scope=True)
+
+    async def update_thread(
+        self,
+        external_id: ThreadId,
+        user_sub: UserId,
+        *,
+        scope: Scope | None = None,
+        update_scope: bool = False,
+        title: str | None = None,
+    ) -> None:
+        return await self._run(
+            self._update_thread_sync,
+            external_id.value,
+            scope,
+            update_scope,
+            title,
+        )
 
     async def get_message_owned_by(
         self, message_external_id: MessageId, user_sub: UserId
     ) -> Message | None:
-        return await asyncio.to_thread(self._get_message_sync, message_external_id.value)
+        return await self._run(self._get_message_sync, message_external_id.value)
 
     async def save_message(self, message: Message, user_sub: UserId) -> None:
-        return await asyncio.to_thread(self._save_message_sync, message)
+        return await self._run(self._save_message_sync, message)
 
     # ──────────────────────────────────────────────────────
     # User settings (Protocol 外 — presentation から直接呼び出し)
@@ -316,10 +345,10 @@ class SqliteThreadRepository:
 
     async def get_display_locale(self) -> str:
         """display_locale を返す（デフォルト 'ja'）"""
-        return await asyncio.to_thread(self._get_display_locale_sync)
+        return await self._run(self._get_display_locale_sync)
 
     async def set_display_locale(self, locale: str) -> None:
-        return await asyncio.to_thread(self._set_display_locale_sync, locale)
+        return await self._run(self._set_display_locale_sync, locale)
 
     # ──────────────────────────────────────────────────────
     # Sync implementation
@@ -723,11 +752,26 @@ class SqliteThreadRepository:
             result.setdefault(row["seq_id"], []).append(msg)
         return result
 
-    def _update_thread_scope_sync(self, external_id: UUID, scope: Scope | None) -> None:
-        now = _now_str()
+    def _update_thread_sync(
+        self,
+        external_id: UUID,
+        scope: Scope | None,
+        update_scope: bool,
+        title: str | None,
+    ) -> None:
+        assignments: list[str] = []
+        values: list[str | None] = []
+        if update_scope:
+            assignments.append("scope = ?")
+            values.append(_scope_to_json(scope))
+        if title is not None:
+            assignments.append("title = ?")
+            values.append(title)
+        assignments.append("updated_at = ?")
+        values.extend((_now_str(), str(external_id)))
         cursor = self._conn.execute(
-            "UPDATE threads SET scope = ?, updated_at = ? WHERE external_id = ?",
-            (_scope_to_json(scope), now, str(external_id)),
+            f"UPDATE threads SET {', '.join(assignments)} WHERE external_id = ?",
+            values,
         )
         self._conn.commit()
         if cursor.rowcount == 0:

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { AppLayout } from './AppLayout'
 import type {
   SidebarCourse,
@@ -9,7 +10,7 @@ import type {
 } from './AppLayout'
 
 const meta = {
-  title: 'Layout/AppLayout',
+  title: 'Components/layout/AppLayout',
   component: AppLayout,
   tags: ['autodocs'],
   parameters: { layout: 'fullscreen' },
@@ -63,11 +64,14 @@ const mockUser: SidebarUser = { email: 'tanaka@example.com' }
 function InteractiveAppLayout({
   defaultOpen = true,
   instructorQuestions,
+  renameable = false,
 }: {
   defaultOpen?: boolean
   instructorQuestions?: SidebarInstructorQuestion[]
+  renameable?: boolean
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(defaultOpen)
+  const [recentChats, setRecentChats] = useState(mockChats)
   return (
     <AppLayout
       sidebarOpen={sidebarOpen}
@@ -75,7 +79,13 @@ function InteractiveAppLayout({
       renderHomeLink={(props) => <a href="/" {...props} />}
       courses={mockCourses}
       activeCourseSlug="llm-2026s"
-      recentChats={mockChats}
+      recentChats={recentChats}
+      onRenameChat={
+        renameable
+          ? (id, title) =>
+              setRecentChats((prev) => prev.map((c) => (c.id === id ? { ...c, title } : c)))
+          : undefined
+      }
       instructorQuestions={instructorQuestions}
       user={mockUser}
       theme="light"
@@ -142,4 +152,20 @@ export const WithReadInstructorQuestionsOnly: Story = {
       instructorQuestions={mockInstructorQuestions.map((q) => ({ ...q, unread: false }))}
     />
   ),
+}
+
+export const RenameChat: Story = {
+  render: () => <InteractiveAppLayout renameable />,
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getAllByRole('button', { name: /その他の操作/ })[0])
+    await userEvent.click(within(document.body).getByRole('menuitem', { name: '名前を変更' }))
+    const input = canvas.getByRole('textbox', { name: /の名前を変更$/ })
+    await expect(input).toHaveStyle({ boxShadow: 'none' })
+    await expect(input).toHaveClass('selection:bg-muted-foreground/25', 'selection:text-foreground')
+    await userEvent.clear(input)
+    await userEvent.type(input, 'Attentionの復習{enter}')
+    const titleButton = canvas.getByRole('button', { name: 'Attentionの復習' })
+    await waitFor(() => expect(titleButton).toHaveFocus())
+    await expect(titleButton).toHaveStyle({ outlineStyle: 'none', textDecorationLine: 'none' })
+  },
 }

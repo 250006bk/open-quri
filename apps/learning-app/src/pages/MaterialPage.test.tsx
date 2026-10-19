@@ -968,7 +968,7 @@ describe('MaterialPage チャットのメッセージアクション結線', () 
     renderMaterialPage()
     await waitFor(() => expect(screen.getByTestId('pdf-viewer')).toBeInTheDocument())
 
-    fireEvent.click(await screen.findByRole('button', { name: /前のチャット/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '前のチャット' }))
   }
 
   beforeEach(() => {
@@ -1156,7 +1156,7 @@ describe('MaterialPage 講師への質問の詳細パネル', () => {
   })
 
   async function openThreadFromRecent() {
-    fireEvent.click(await screen.findByRole('button', { name: /前のチャット/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '前のチャット' }))
   }
 
   it('タイムラインのステータス行をクリックすると詳細パネルが開き、講師の回答が読める', async () => {

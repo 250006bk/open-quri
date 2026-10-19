@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, userEvent, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { ExternalLink, FolderOpen } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -385,6 +385,37 @@ export const Mobile: Story = {
   render: () => <WithChatPanelStory />,
 }
 
+function RenameChatStory({ saveFails = false }: { saveFails?: boolean }) {
+  const [panelOpen, setPanelOpen] = useState(true)
+  const [input, setInput] = useState('')
+  const [chats, setChats] = useState([
+    { id: '1', title: 'Transformerの仕組みについて' },
+    { id: '2', title: 'Attentionの計算方法' },
+  ])
+  return (
+    <MaterialScreen
+      onClose={() => {}}
+      currentPage={1}
+      totalPages={42}
+      chatPanelOpen={panelOpen}
+      onToggleChatPanel={() => setPanelOpen(!panelOpen)}
+      messages={[{ id: 'rename-user', role: 'user', content: 'この教材の要点を教えて' }]}
+      inputValue={input}
+      onInputChange={setInput}
+      onSubmit={() => setInput('')}
+      onNewChat={() => {}}
+      chats={chats}
+      allChats={chats}
+      onRenameChat={async (chat, title) => {
+        if (saveFails) throw new Error('rename failed')
+        setChats((prev) => prev.map((c) => (c.id === chat.id ? { ...c, title } : c)))
+      }}
+    >
+      <PdfPlaceholder />
+    </MaterialScreen>
+  )
+}
+
 // --- メッセージアクション（メインチャットと同じ機能一式） ---
 
 const messagesWithActions: ChatMessageItem[] = [
@@ -455,6 +486,48 @@ function WithMessageActionsStory() {
       <PdfPlaceholder />
     </MaterialScreen>
   )
+}
+
+export const RenameChat: Story = {
+  render: () => <RenameChatStory />,
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'チャット履歴' }))
+    const page = within(document.body)
+    const initialRow = page
+      .getByRole('button', { name: 'Transformerの仕組みについて' })
+      .closest('.group')
+    const initialRowHeight = initialRow?.getBoundingClientRect().height
+    await expect(initialRowHeight).toBeGreaterThan(0)
+    await userEvent.click(page.getAllByRole('button', { name: /その他の操作/ })[0])
+    await userEvent.click(page.getByRole('menuitem', { name: '名前を変更' }))
+    const input = page.getByRole('textbox', { name: /の名前を変更$/ })
+    await expect(input.closest('.group')?.getBoundingClientRect().height).toBe(initialRowHeight)
+    await expect(input).toHaveStyle({ boxShadow: 'none' })
+    await expect(input).toHaveClass('selection:bg-muted-foreground/25', 'selection:text-foreground')
+    await userEvent.clear(input)
+    await userEvent.type(input, 'Attentionの復習{enter}')
+    const titleButton = page.getByRole('button', { name: 'Attentionの復習' })
+    await waitFor(() => expect(titleButton).toHaveFocus())
+    await expect(titleButton).toHaveStyle({ outlineStyle: 'none', textDecorationLine: 'none' })
+  },
+}
+
+export const RenameChatSaveFailure: Story = {
+  render: () => <RenameChatStory saveFails />,
+  play: async ({ canvas }) => {
+    const page = within(document.body)
+    await userEvent.click(canvas.getByRole('button', { name: 'チャット履歴' }))
+    await userEvent.click(page.getAllByRole('button', { name: /その他の操作/ })[0])
+    await userEvent.click(page.getByRole('menuitem', { name: '名前を変更' }))
+    const input = page.getByRole('textbox', { name: /の名前を変更$/ })
+    await userEvent.clear(input)
+    await userEvent.type(input, '保存に失敗する名前{enter}')
+    const dialog = await page.findByRole('dialog', { name: '操作を完了できませんでした' })
+    await userEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
+    await expect(page.getByRole('textbox', { name: /の名前を変更$/ })).toHaveValue(
+      '保存に失敗する名前'
+    )
+  },
 }
 
 export const WithMessageActions: Story = {

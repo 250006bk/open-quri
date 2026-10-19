@@ -24,6 +24,9 @@
   "common_theme_dark": "ダークモード",
   "common_send": "送信",
   "common_unavailable": "利用できません",
+  "common_rename": "名前を変更",
+  "chat_more_actions_for": "{title}のその他の操作",
+  "chat_rename_input_for": "{title}の名前を変更",
   "common_date_month_day_weekday": "{month}/{day}({weekday})",
 
   "nav_home_link_aria": "ホームに戻る",
@@ -153,6 +156,7 @@
   "chat_version_switch_error": "バージョンの切り替えに失敗しました。時間をおいて再度お試しください。",
   "chat_version_switch_reload_error": "サーバー上のバージョンは切り替わりましたが、最新の会話を読み込めませんでした。ページを再読み込みしてください。誤ったバージョンへの更新を防ぐため、再読み込みするまでチャットを操作できません。",
   "chat_operation_error_title": "操作を完了できませんでした",
+  "chat_rename_error": "スレッド名を変更できませんでした。",
   "chat_ask_instructor_button": "講師にも質問する",
   "chat_ask_instructor_title": "講師に質問する",
   "chat_instructor_question_scope_prefix": "送信先: ",

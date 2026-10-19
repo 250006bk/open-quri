@@ -3,8 +3,10 @@
 import sqlite3
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from quri_chat_core.application.chat_engine import ChatEngine
 from quri_chat_core.domain.model_policy import ModelPolicy
@@ -127,6 +129,19 @@ def create_app(
 
     # FastAPI アプリ生成
     app = FastAPI(title="Quri Agent API", version="0.1.0")
+
+    @app.exception_handler(RequestValidationError)
+    async def request_validation_error_handler(
+        _request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
+        detail = "; ".join(
+            f"{'.'.join(str(part) for part in error['loc'])}: {error['msg']}"
+            for error in exc.errors()
+        )
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            content={"detail": detail},
+        )
 
     # CORS 設定
     cors_origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]

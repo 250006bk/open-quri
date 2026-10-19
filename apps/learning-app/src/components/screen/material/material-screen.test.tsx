@@ -1,4 +1,5 @@
 import { render, screen, act } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ChatConversation } from '@/features/chat'
 import { MaterialChatPanel } from './material-screen'
@@ -196,6 +197,30 @@ describe('MaterialChatPanel メインチャットとの機能パリティ', () =
     screen.getByRole('button', { name: /前のチャット/ }).click()
 
     expect(onChatClick).toHaveBeenCalledWith({ id: 'c1', title: '前のチャット' })
+  })
+
+  it('会話中でも履歴ポップアップから名前を変更できる', async () => {
+    const user = userEvent.setup()
+    const onRenameChat = vi.fn()
+    const chat = { id: 'c1', title: '前のチャット' }
+    render(
+      <MaterialChatPanel
+        messages={mockMessages}
+        inputValue=""
+        onInputChange={() => {}}
+        allChats={[chat]}
+        onRenameChat={onRenameChat}
+      />
+    )
+
+    await user.click(screen.getByRole('button', { name: 'チャット履歴' }))
+    await user.click(await screen.findByRole('button', { name: /その他の操作/ }))
+    await user.click(await screen.findByRole('menuitem', { name: '名前を変更' }))
+    const input = await screen.findByRole('textbox', { name: `${chat.title}の名前を変更` })
+    await user.clear(input)
+    await user.type(input, '教材から変更{Enter}')
+
+    expect(onRenameChat).toHaveBeenCalledWith(chat, '教材から変更')
   })
 
   it('入力欄のプレースホルダは教材向けの文言', () => {

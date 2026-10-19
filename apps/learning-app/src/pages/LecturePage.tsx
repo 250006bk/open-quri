@@ -11,7 +11,7 @@ import {
 import ErrorFallback from '@/components/ErrorFallback'
 import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { useApi } from '@/lib/api-context'
-import { useChatStream } from '@/features/chat'
+import { useChatStream, useRenameThread } from '@/features/chat'
 import { toMaterialReference, type ContextReference } from '@/features/context'
 import { useMaterialDownloadQueue } from '@/features/course'
 import { isMaterialCardLayoutEnabled } from '@/lib/materialCardLayoutFlag'
@@ -33,6 +33,7 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
   const navigate = useNavigate()
   const $api = useApi()
   const { sendMessage } = useChatStream()
+  const renameThread = useRenameThread()
   const locale = useLocaleStore((s) => s.locale)
   const [attachedContexts, setAttachedContexts] = useState<PromptInputContextItem[]>([])
 
@@ -250,6 +251,7 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
       onSubmit={handleSubmit}
       onPromptSuggestionClick={handleSubmit}
       onChatClick={(chat) => navigate(`/chat/${chat.id}`)}
+      onRenameChat={(chat, title) => renameThread(chat.id, title)}
       onQuizClick={() => navigate(`/courses/${courseSlug}/lectures/${lectureSlug}/quiz`)}
       onSessionClick={(sessionId) =>
         navigate(`/courses/${courseSlug}/lectures/${lectureSlug}/results/${sessionId}`)

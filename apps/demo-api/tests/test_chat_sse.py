@@ -207,6 +207,7 @@ class TestChatSSEValidation:
             json={"message": "あ" * 10001, "request_token": _REQUEST_TOKEN},
         )
         assert response.status_code == 422
+        assert isinstance(response.json()["detail"], str)
 
 
 class _FailingChatEngine:

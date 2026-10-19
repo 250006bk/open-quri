@@ -1,15 +1,11 @@
-import { useState, useEffect, type ReactNode } from 'react'
-import { Download, History, MessageCircle, PanelRightClose, Plus } from 'lucide-react'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { useState, useEffect, useRef, type ReactNode } from 'react'
+import { Download, History, PanelRightClose, Plus } from 'lucide-react'
 import { ImmersiveLayout } from '@/components/layout/ImmersiveLayout'
 import { ChatPanel, ChatPanelHeader } from '@/components/ui/chat'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ChatConversation, type ChatConversationProps } from '@/features/chat'
 import { t } from '@/i18n/messages'
+import { ChatHistoryList } from '../_shared/chat-history-list'
 import type { ChatHistoryItem } from '../_shared/types'
 
 // --- 型定義 ---
@@ -62,10 +58,10 @@ export type MaterialScreenProps = MaterialChatProps & {
   onNewChat?: () => void
   /** 最近のチャット一覧（空状態エリア用、直近数件） */
   chats?: ChatHistoryItem[]
-  /** DropdownMenu用チャット一覧（全件） */
   allChats?: ChatHistoryItem[]
   /** チャット項目クリック */
   onChatClick?: (chat: ChatHistoryItem) => void
+  onRenameChat?: (chat: ChatHistoryItem, title: string) => void | Promise<void>
 }
 
 // --- チャットパネル ---
@@ -77,10 +73,10 @@ export type MaterialChatPanelProps = MaterialChatProps & {
   onClose?: () => void
   /** 最近のチャット一覧（空状態エリア用、直近数件） */
   chats?: ChatHistoryItem[]
-  /** DropdownMenu 用チャット一覧（全件） */
   allChats?: ChatHistoryItem[]
   /** チャット項目クリック */
   onChatClick?: (chat: ChatHistoryItem) => void
+  onRenameChat?: (chat: ChatHistoryItem, title: string) => void | Promise<void>
 }
 
 const noop = () => {}
@@ -96,6 +92,7 @@ export function MaterialChatPanel({
   chats = [],
   allChats = [],
   onChatClick,
+  onRenameChat,
   inputValue = '',
   onInputChange = noop,
   onSubmit = noop,
@@ -104,25 +101,17 @@ export function MaterialChatPanel({
   instructorQuestionDetail,
   ...chatProps
 }: MaterialChatPanelProps) {
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const historyEditingRef = useRef(false)
   const recentChats =
     chats.length > 0 ? (
-      <div className="w-full max-w-2xl px-2">
-        <p className="mb-1 text-xs font-medium text-muted-foreground">
-          {t('material_chat_recent_heading')}
-        </p>
-        <div className="divide-y divide-border">
-          {chats.map((chat) => (
-            <button
-              key={chat.id}
-              onClick={() => onChatClick?.(chat)}
-              className="flex w-full items-center gap-2.5 px-2 py-2.5 text-left text-sm text-foreground/80 transition-colors hover:text-foreground"
-            >
-              <MessageCircle className="size-3.5 shrink-0 text-muted-foreground" />
-              <span className="truncate">{chat.title}</span>
-            </button>
-          ))}
-        </div>
-      </div>
+      <ChatHistoryList
+        className="w-full max-w-2xl px-2"
+        heading={t('material_chat_recent_heading')}
+        chats={chats}
+        onChatClick={onChatClick}
+        onRenameChat={onRenameChat}
+      />
     ) : undefined
 
   return (
@@ -132,22 +121,34 @@ export function MaterialChatPanel({
         {(allChats.length > 0 || onNewChat) && (
           <span className="inline-flex items-center rounded-full border border-border glass px-1">
             {allChats.length > 0 && (
-              <DropdownMenu>
-                <DropdownMenuTrigger
+              <Popover
+                open={historyOpen}
+                onOpenChange={(open) => {
+                  if (!open && historyEditingRef.current) return
+                  setHistoryOpen(open)
+                }}
+              >
+                <PopoverTrigger
                   className="p-2 text-secondary-foreground transition-colors hover:text-foreground tap-target"
                   aria-label={t('material_chat_history')}
                 >
                   <History className="size-4" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-64 max-h-80 overflow-y-auto">
-                  {allChats.map((chat) => (
-                    <DropdownMenuItem key={chat.id} onClick={() => onChatClick?.(chat)}>
-                      <MessageCircle className="size-3.5 shrink-0 text-muted-foreground" />
-                      <span className="truncate">{chat.title}</span>
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
+                </PopoverTrigger>
+                <PopoverContent align="start" className="max-h-80 w-72 overflow-y-auto p-2">
+                  <ChatHistoryList
+                    heading={t('material_chat_history')}
+                    chats={allChats}
+                    onChatClick={(chat) => {
+                      setHistoryOpen(false)
+                      onChatClick?.(chat)
+                    }}
+                    onRenameChat={onRenameChat}
+                    onEditingChange={(editing) => {
+                      historyEditingRef.current = editing
+                    }}
+                  />
+                </PopoverContent>
+              </Popover>
             )}
             {onNewChat && (
               <button
@@ -212,6 +213,7 @@ export function MaterialScreen({
   chats,
   allChats,
   onChatClick,
+  onRenameChat,
   ...chatProps
 }: MaterialScreenProps) {
   const [panelOpen, setPanelOpen] = useState(chatPanelOpen)
@@ -255,6 +257,7 @@ export function MaterialScreen({
       chats={chats}
       allChats={allChats}
       onChatClick={onChatClick}
+      onRenameChat={onRenameChat}
     />
   )
 

@@ -12,6 +12,7 @@ import { useAuthUser } from '@/lib/auth-context'
 import { useLayoutStore } from '@/stores/layoutStore'
 import { useLocaleStore } from '@/stores/localeStore'
 import { useThemeStore } from '@/stores/themeStore'
+import { useRenameThread } from '@/features/chat'
 import { CHANGELOG_PATH, UpdateShowcase, useChangelogNotification } from '@/features/changelog'
 import { SettingsDialog, useLocaleBootstrap } from '@/features/settings'
 
@@ -39,6 +40,8 @@ function AppShellContent() {
     },
     [queryClient, navigate]
   )
+
+  const renameThread = useRenameThread()
 
   // ストア
   const { sidebarOpen, toggleSidebar } = useLayoutStore()
@@ -119,6 +122,7 @@ function AppShellContent() {
         onCourseClick={(slug) => navigate(`/courses/${slug}`)}
         onLectureClick={(cs, ls) => navigate(`/courses/${cs}/lectures/${ls}`)}
         onChatClick={(id) => openThread(id)}
+        onRenameChat={renameThread}
         onInstructorQuestionClick={(id) => {
           const threadId = inboxThreadByQuestionId.get(id)
           if (threadId) openThread(threadId, `?instructorQuestion=${id}`)

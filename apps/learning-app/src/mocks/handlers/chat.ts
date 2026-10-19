@@ -1,6 +1,9 @@
 import { http, HttpResponse, delay as mswDelay } from 'msw'
 import type { ChatStreamEvent } from '@quri/contracts/sse'
+import type { components } from '@quri/contracts/types'
 import { getMockResponse } from '../data/sample-responses'
+
+type UpdateThreadRequest = components['schemas']['UpdateThreadRequest']
 
 interface ChatRequestBody {
   message: string
@@ -94,6 +97,21 @@ function createStreamDelay(): typeof mswDelay {
     // MSWがResponseを呼び出し側へ渡し、完了前のcancelを観測できる機会を1回だけ作る。
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
+}
+
+function isScope(value: unknown): value is NonNullable<UpdateThreadRequest['scope']> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const scope = value as Record<string, unknown>
+  if (scope.type === 'course') return typeof scope.course_slug === 'string'
+  return (
+    scope.type === 'lecture' &&
+    typeof scope.course_slug === 'string' &&
+    typeof scope.lecture_slug === 'string'
+  )
+}
+
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
 }
 
 /** テスト用: インメモリ state をリセット */
@@ -208,18 +226,63 @@ export const chatHandlers = [
     })
   }),
 
-  // スレッドスコープ更新
   http.patch('/v1/threads/:thread_id', async ({ params, request }) => {
-    const thread = threads.get(params.thread_id as string)
+    const threadId = params.thread_id as string
+    if (!isUuid(threadId)) {
+      return HttpResponse.json({ detail: 'invalid request', error_code: null }, { status: 422 })
+    }
+    let rawBody: unknown
+    try {
+      rawBody = await request.json()
+    } catch {
+      return HttpResponse.json({ detail: 'invalid request', error_code: null }, { status: 422 })
+    }
+    if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
+      return HttpResponse.json({ detail: 'invalid request', error_code: null }, { status: 422 })
+    }
+    const keys = Object.keys(rawBody)
+    if (keys.length === 0 || keys.some((key) => key !== 'scope' && key !== 'title')) {
+      return HttpResponse.json({ detail: 'invalid request', error_code: null }, { status: 422 })
+    }
+    const body = rawBody as Record<string, unknown>
+    let scope: UpdateThreadRequest['scope']
+    if ('scope' in body) {
+      if (body.scope !== null && !isScope(body.scope)) {
+        return HttpResponse.json(
+          { detail: 'scope: invalid value', error_code: null },
+          { status: 422 }
+        )
+      }
+      scope = body.scope
+    }
+    let title: string | undefined
+    if ('title' in body) {
+      if (typeof body.title !== 'string') {
+        return HttpResponse.json(
+          { detail: 'title: invalid type', error_code: null },
+          { status: 422 }
+        )
+      }
+      if (Array.from(body.title).length > 100) {
+        return HttpResponse.json(
+          { detail: 'title: invalid length', error_code: null },
+          { status: 422 }
+        )
+      }
+      title = body.title.trim()
+      if (title === '') {
+        return HttpResponse.json(
+          { detail: 'title: invalid length', error_code: null },
+          { status: 422 }
+        )
+      }
+    }
+    const thread = threads.get(threadId)
     if (!thread) {
       return HttpResponse.json({ detail: 'Thread not found' }, { status: 404 })
     }
-    const body = (await request.json()) as {
-      scope?: { type: string; course_slug?: string; lecture_slug?: string; label?: string } | null
-    }
-    if (body.scope !== undefined) {
-      thread.scope = body.scope
-    }
+    if ('scope' in body) thread.scope = scope ?? null
+    if (title !== undefined) thread.title = title
     return new HttpResponse(null, { status: 204 })
   }),
 

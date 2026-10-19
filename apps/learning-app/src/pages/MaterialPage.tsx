@@ -24,6 +24,7 @@ import {
   toChatMessageItemFromStore,
   toOperationError,
   toStreamingStatus,
+  useRenameThread,
   useScopeCourseDetail,
 } from '@/features/chat'
 import type { ContextReference, ScopeRef } from '@/features/context'
@@ -105,6 +106,7 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
   const markColabOpened = useColabOpenedStore((s) => s.markColabOpened)
   const setLastPage = useMaterialLastPageStore((s) => s.setLastPage)
   const { sendMessage, isLoading, error } = useChatStream(threadId ?? undefined)
+  const renameThread = useRenameThread()
 
   // スレッド一覧（同じ講義スコープでフィルタ）。全件は不要なため、API上限のlimit=50を指定する。
   const { data: threadsData } = $api.useQuery('get', '/v1/threads', {
@@ -449,6 +451,7 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
           setActiveThread({ kind: 'confirmed', id: chat.id })
           clearDetailSelection()
         }}
+        onRenameChat={(chat, title) => renameThread(chat.id, title)}
       >
         {contentUrl ? (
           <ErrorBoundary resetKeys={[viewerKey]} fallback={unavailable}>

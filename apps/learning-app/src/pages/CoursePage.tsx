@@ -10,7 +10,7 @@ import {
 import ErrorFallback from '@/components/ErrorFallback'
 import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { useApi } from '@/lib/api-context'
-import { useChatStream } from '@/features/chat'
+import { useChatStream, useRenameThread } from '@/features/chat'
 import { toMaterialReference, type ContextReference } from '@/features/context'
 import { isMaterialCardLayoutEnabled } from '@/lib/materialCardLayoutFlag'
 import { useRecommendedQuestions } from '@/features/recommendations'
@@ -28,6 +28,7 @@ function CourseContent({ courseSlug }: { courseSlug: string }) {
   const navigate = useNavigate()
   const $api = useApi()
   const { sendMessage } = useChatStream()
+  const renameThread = useRenameThread()
   const [attachedContexts, setAttachedContexts] = useState<PromptInputContextItem[]>([])
 
   const { questions: recommendedQuestions } = useRecommendedQuestions({ courseSlug })
@@ -176,6 +177,7 @@ function CourseContent({ courseSlug }: { courseSlug: string }) {
       onSubmit={handleSubmit}
       onPromptSuggestionClick={handleSubmit}
       onChatClick={(chat) => navigate(`/chat/${chat.id}`)}
+      onRenameChat={(chat, title) => renameThread(chat.id, title)}
       onLectureClick={(lecture) => navigate(`/courses/${courseSlug}/lectures/${lecture.slug}`)}
       onMaterialClick={handleMaterialClick}
       onLinkMaterialClick={handleLinkMaterialClick}

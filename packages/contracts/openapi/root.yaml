@@ -826,9 +826,11 @@ paths:
       x-authz-filter: thread[owner]
     patch:
       operationId: updateThread
-      summary: スレッドのスコープを変更する
+      summary: スレッドを更新する
       description: |
-        スレッドのスコープを変更する。scope を null にするとスコープなし（全コース対象）に戻る。
+        スレッドのスコープとタイトルを変更する。
+        リクエストに含めたフィールドだけを更新し、省略したフィールドは変更しない。
+        scope に null を指定した場合はスコープなし（全コース対象）に戻る。
       tags:
         - chat
       security:
@@ -846,16 +848,18 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                scope:
-                  $ref: '#/components/schemas/Scope'
-                  nullable: true
+              $ref: '#/components/schemas/UpdateThreadRequest'
       responses:
         '204':
-          description: スコープが正常に変更された
+          description: スレッドが正常に更新された
         '404':
           description: スレッドが存在しない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 更新フィールドが無い、不明なフィールドを含む、または title が不正な場合は更新できないので 422 を返す
           content:
             application/json:
               schema:
@@ -1470,6 +1474,8 @@ components:
       $ref: schemas/common.yaml#/ErrorResponse
     ChatRequest:
       $ref: schemas/chat.yaml#/ChatRequest
+    UpdateThreadRequest:
+      $ref: schemas/chat.yaml#/UpdateThreadRequest
     ThreadListResponse:
       $ref: schemas/chat.yaml#/ThreadListResponse
     ThreadDetail:

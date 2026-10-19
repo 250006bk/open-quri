@@ -20,9 +20,10 @@ from py_models import (
     ThreadListResponse,
     ToolCallTraceStep,
     TraceStep,
+    UpdateThreadRequest,
 )
 from py_models.generated.models import CitationDocumentType, SourceType
-from pydantic import AnyUrl, BaseModel
+from pydantic import AnyUrl
 from quri_chat_core.domain.errors import ThreadNotFoundError
 from quri_chat_core.domain.trace.trace_step import ThoughtStep as DomainThoughtStep
 from quri_chat_core.domain.trace.trace_step import ToolCallStep as DomainToolCallStep
@@ -80,12 +81,6 @@ def _domain_feedback_to_contract(
     feedback: DomainMessageFeedbackType | None,
 ) -> MessageFeedbackType | None:
     return MessageFeedbackType(feedback.value) if feedback is not None else None
-
-
-class UpdateThreadRequest(BaseModel):
-    """スレッド更新リクエスト"""
-
-    scope: Scope | None = None
 
 
 @router.get("")
@@ -226,9 +221,25 @@ async def update_thread(
     request: UpdateThreadRequest,
     repo: ThreadRepoDep,
 ) -> None:
-    """スレッドのスコープを変更する"""
-    domain_scope = _contract_scope_to_domain(request.scope)
+    fields = request.model_fields_set
+    if not fields or ("title" in fields and request.title is None):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="更新するフィールドを正しく指定してください",
+        )
+    title = request.title.strip() if request.title is not None else None
+    if "title" in fields and not title:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="タイトルには空白以外の文字を指定してください",
+        )
     try:
-        await repo.update_thread_scope(ThreadId(value=thread_id), SINGLE_USER, domain_scope)
+        await repo.update_thread(
+            ThreadId(value=thread_id),
+            SINGLE_USER,
+            scope=_contract_scope_to_domain(request.scope),
+            update_scope="scope" in fields,
+            title=title,
+        )
     except ThreadNotFoundError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e

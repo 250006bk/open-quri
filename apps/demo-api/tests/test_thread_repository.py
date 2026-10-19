@@ -1,5 +1,6 @@
 """SqliteThreadRepository の単体テスト"""
 
+import asyncio
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
@@ -211,6 +212,53 @@ class TestUpdateThreadScope:
     ) -> None:
         with pytest.raises(ThreadNotFoundError):
             await repo.update_thread_scope(ThreadId(value=uuid4()), USER, None)
+
+
+class TestUpdateThread:
+    async def test_スコープとタイトルを一度の更新で変更できる(
+        self, repo: SqliteThreadRepository
+    ) -> None:
+        thread = await repo.create_thread(USER, "変更前")
+        scope = CourseScope(course_slug="ml-basics")
+
+        await repo.update_thread(
+            thread.id,
+            USER,
+            scope=scope,
+            update_scope=True,
+            title="変更後",
+        )
+
+        found = await repo.get_thread_by_external_id(thread.id, USER)
+        assert found is not None
+        assert found.scope == scope
+        assert found.title == "変更後"
+
+    async def test_存在しないスレッドの変更はThreadNotFoundError(
+        self, repo: SqliteThreadRepository
+    ) -> None:
+        with pytest.raises(ThreadNotFoundError):
+            await repo.update_thread(ThreadId(value=uuid4()), USER, title="変更後")
+
+    async def test_同じ接続への並行更新がすべて成功する(self, repo: SqliteThreadRepository) -> None:
+        thread = await repo.create_thread(USER, "変更前")
+        scope = CourseScope(course_slug="ml-basics")
+
+        results = await asyncio.gather(
+            *(
+                repo.update_thread(
+                    thread.id,
+                    USER,
+                    scope=scope if index % 2 else None,
+                    update_scope=index % 2 == 1,
+                    title=f"変更後{index}" if index % 2 == 0 else None,
+                )
+                for index in range(400)
+            ),
+            return_exceptions=True,
+        )
+
+        assert [result for result in results if isinstance(result, Exception)] == []
 
 
 class TestGetMessageOwnedBy:

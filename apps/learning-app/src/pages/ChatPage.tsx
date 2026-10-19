@@ -387,7 +387,7 @@ export default function ChatPage() {
     try {
       const { error: patchError } = await client.PATCH('/v1/threads/{thread_id}', {
         params: { path: { thread_id: threadId } },
-        body: { scope: serverScope ?? undefined },
+        body: { scope: serverScope },
       })
       if (patchError) {
         console.error('スコープの保存に失敗しました', patchError)

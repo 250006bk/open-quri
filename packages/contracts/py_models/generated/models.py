@@ -372,6 +372,24 @@ class SequenceParent(BaseModel):
     ]
 
 
+class UpdateThreadRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    scope: Annotated[
+        Scope | None,
+        Field(description="null を指定するとスコープなし（全コース対象）に戻る"),
+    ] = None
+    title: Annotated[
+        str | None,
+        Field(
+            description="スレッドのタイトル。前後の空白を除いた文字列として保存する。\n空白のみの場合は 422 Unprocessable Entity。\n",
+            examples=["注意機構のメモ"],
+            max_length=100,
+        ),
+    ] = None
+
+
 class ThreadListItem(BaseModel):
     id: Annotated[
         UUID,
@@ -382,7 +400,7 @@ class ThreadListItem(BaseModel):
     title: Annotated[
         str,
         Field(
-            description="スレッドのタイトル（最初のユーザーメッセージから生成）",
+            description="スレッドのタイトル",
             examples=["ニューラルネットワークとは何ですか?"],
         ),
     ]

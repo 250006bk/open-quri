@@ -141,6 +141,32 @@ class ThreadRepository(Protocol):
         """
         ...
 
+    async def update_thread(
+        self,
+        external_id: ThreadId,
+        user_sub: UserId,
+        *,
+        scope: Scope | None,
+        update_scope: bool,
+        title: str | None,
+    ) -> None:
+        """スレッドの指定されたフィールドを原子的に更新する
+
+        Args:
+            external_id: スレッドの外部ID
+            user_sub: ユーザーの認証識別子（Auth0 sub等）
+            scope: 新しいスコープ。``update_scope`` がFalseの場合は使用しない
+            update_scope: スコープを更新対象に含めるか。Trueかつ``scope``がNoneなら解除する
+            title: 新しいタイトル。Noneの場合は更新しない
+
+        Raises:
+            ThreadNotFoundError: スレッドが存在しないか別ユーザーの場合
+
+        Note:
+            複数フィールドを指定した場合は、すべてを更新するか、いずれも更新しない。
+        """
+        ...
+
     async def get_message_owned_by(
         self, message_external_id: MessageId, user_sub: UserId
     ) -> Message | None:

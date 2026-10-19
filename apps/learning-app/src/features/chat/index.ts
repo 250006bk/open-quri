@@ -4,6 +4,7 @@ export { toChatMessageItemFromStore, toChatMessageItemFromServer } from './messa
 export { toOperationError, toStreamingStatus } from './conversationState'
 export type { ChatMessageItem, ChatInstructorQuestionConfig } from './types'
 export { useChatStream } from './hooks/useChatStream'
+export { useRenameThread } from './hooks/useRenameThread'
 export {
   serverMessageToStore,
   serverReferenceToStore,

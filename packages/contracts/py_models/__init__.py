@@ -55,6 +55,7 @@ from .generated import (
     TopicName,
     TopicScore,
     TraceStep,
+    UpdateThreadRequest,
     UpdateUserSettingsRequest,
     UserSettings,
 )
@@ -109,6 +110,7 @@ __all__ = [
     "TopicName",
     "TopicScore",
     "TraceStep",
+    "UpdateThreadRequest",
     "UpdateUserSettingsRequest",
     "UserSettings",
 ]

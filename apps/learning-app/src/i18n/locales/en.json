@@ -24,6 +24,9 @@
   "common_theme_dark": "Dark mode",
   "common_send": "Send",
   "common_unavailable": "Unavailable",
+  "common_rename": "Rename",
+  "chat_more_actions_for": "More actions for {title}",
+  "chat_rename_input_for": "Rename {title}",
   "common_date_month_day_weekday": "{month}/{day} ({weekday})",
 
   "nav_home_link_aria": "Return to home",
@@ -153,6 +156,7 @@
   "chat_version_switch_error": "Could not switch versions. Please try again later.",
   "chat_version_switch_reload_error": "The version was switched on the server, but the latest conversation could not be loaded. Reload the page to continue. Chat actions are disabled until then to prevent updates to the wrong version.",
   "chat_operation_error_title": "Unable to complete the action",
+  "chat_rename_error": "The thread name could not be changed.",
   "chat_ask_instructor_button": "Ask your instructor too",
   "chat_ask_instructor_title": "Ask your instructor",
   "chat_instructor_question_scope_prefix": "To: ",

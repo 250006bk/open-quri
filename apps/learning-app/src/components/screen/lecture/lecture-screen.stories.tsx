@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, fn, userEvent } from 'storybook/test'
+import { expect, fn, userEvent, within } from 'storybook/test'
 import { LectureScreen } from './lecture-screen'
 import type { MaterialItem, QuizSummary, ChatHistoryItem } from './lecture-screen'
 import { AppLayout } from '@/components/layout/AppLayout'
@@ -265,5 +265,33 @@ export const MaterialDownload: Story = {
     chats: mockChats,
     promptSuggestions: mockPromptSuggestions,
     onDownloadMaterials: () => {},
+  },
+}
+
+function RenameChatStory() {
+  const [chats, setChats] = useState<ChatHistoryItem[]>(mockChats)
+  return (
+    <LectureScreen
+      title="第2回: Transformer アーキテクチャ"
+      materials={mockMaterials}
+      quizSummary={mockQuizSummary}
+      promptSuggestions={mockPromptSuggestions}
+      chats={chats}
+      onRenameChat={(chat, title) =>
+        setChats((prev) => prev.map((c) => (c.id === chat.id ? { ...c, title } : c)))
+      }
+    />
+  )
+}
+
+export const RenameChat: Story = {
+  render: () => <RenameChatStory />,
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getAllByRole('button', { name: /その他の操作/ })[0])
+    await userEvent.click(within(document.body).getByRole('menuitem', { name: '名前を変更' }))
+    const input = canvas.getByRole('textbox', { name: /の名前を変更$/ })
+    await userEvent.clear(input)
+    await userEvent.type(input, 'Attentionの復習{enter}')
+    await expect(canvas.getByText('Attentionの復習')).toBeVisible()
   },
 }

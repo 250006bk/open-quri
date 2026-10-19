@@ -6,7 +6,6 @@ import {
   PanelLeftClose,
   PanelLeft,
   Plus,
-  MessageCircle,
   Rocket,
   ChevronRight,
   ChevronDown,
@@ -26,6 +25,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { EditableChatList } from '@/components/ui/editable-chat-list'
 import { OverlayPanel } from '@/components/ui/overlay-panel'
 import { useIsDesktop } from '@/lib/useMediaQuery'
 
@@ -102,6 +102,7 @@ interface AppLayoutProps {
   onCourseClick?: (slug: string) => void
   onLectureClick?: (courseSlug: string, lectureSlug: string) => void
   onChatClick?: (id: string) => void
+  onRenameChat?: (id: string, title: string) => void | Promise<void>
   /** 講師への質問の項目クリック（詳細パネルを開く） */
   onInstructorQuestionClick?: (id: string) => void
   onSettings?: () => void
@@ -297,6 +298,7 @@ function SidebarNav({
   onCourseClick,
   onLectureClick,
   onChatClick,
+  onRenameChat,
   onInstructorQuestionClick,
 }: Pick<
   AppLayoutProps,
@@ -310,6 +312,7 @@ function SidebarNav({
   | 'onCourseClick'
   | 'onLectureClick'
   | 'onChatClick'
+  | 'onRenameChat'
   | 'onInstructorQuestionClick'
 >) {
   return (
@@ -350,21 +353,13 @@ function SidebarNav({
       {/* 最近のチャット */}
       {recentChats.length > 0 && (
         <SidebarSection label={t('nav_recent_chats')}>
-          {recentChats.map((chat) => (
-            <button
-              key={chat.id}
-              onClick={() => onChatClick?.(chat.id)}
-              className={cn(
-                'flex items-center gap-1.5 rounded-lg px-3 py-2 text-left text-sm transition-colors',
-                chat.id === activeChatId
-                  ? 'bg-muted font-medium text-foreground'
-                  : 'text-secondary-foreground hover:bg-muted'
-              )}
-            >
-              <MessageCircle className="size-3.5 shrink-0" />
-              <span className="truncate">{chat.title}</span>
-            </button>
-          ))}
+          <EditableChatList
+            chats={recentChats}
+            activeChatId={activeChatId}
+            variant="sidebar"
+            onChatClick={onChatClick && ((chat) => onChatClick(chat.id))}
+            onRenameChat={onRenameChat && ((chat, title) => onRenameChat(chat.id, title))}
+          />
         </SidebarSection>
       )}
     </div>
@@ -466,6 +461,7 @@ function SidebarPanel({
     | 'onCourseClick'
     | 'onLectureClick'
     | 'onChatClick'
+    | 'onRenameChat'
     | 'onInstructorQuestionClick'
   >
   footerProps: Pick<
@@ -547,6 +543,7 @@ export function AppLayout({
   onCourseClick,
   onLectureClick,
   onChatClick,
+  onRenameChat,
   onInstructorQuestionClick,
   onSettings,
   onToggleTheme,
@@ -564,6 +561,7 @@ export function AppLayout({
     onCourseClick,
     onLectureClick,
     onChatClick,
+    onRenameChat,
     onInstructorQuestionClick,
   }
   const footerProps = {

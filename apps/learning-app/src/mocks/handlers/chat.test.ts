@@ -1,25 +1,24 @@
-import { describe, it, expect, beforeAll, afterEach, afterAll } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { setupServer } from 'msw/node'
+import type { components } from '@quri/contracts/types'
+
 import { chatHandlers, resetChatState } from './chat'
 
 const server = setupServer(...chatHandlers)
+const threadId = '550e8400-e29b-41d4-a716-446655440020'
+type ServerThread = components['schemas']['ThreadDetail']
 
-type ThreadMessage = {
-  id: string
-  role: 'user' | 'assistant'
-  content: string
-  sequence_id: string
-  parent_sequence_id: string | null
-  sibling_index: number
-  sibling_count: number
-  sibling_ids: string[]
-  references?: Array<{ type: string; material_id?: string }>
+async function createThread() {
+  const response = await postChat({ message: '変更前', thread_id: threadId })
+  await response.text()
 }
 
-type ThreadDetail = {
-  id: string
-  messages: ThreadMessage[]
-  current_leaf_sequence_id: string | null
+async function patchThread(body: Record<string, unknown>): Promise<Response> {
+  return fetch(`/v1/threads/${threadId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
 }
 
 async function postChat(body: Record<string, unknown>) {
@@ -40,10 +39,10 @@ async function completeChat(body: Record<string, unknown>) {
   return response
 }
 
-async function getThread(threadId: string): Promise<ThreadDetail> {
+async function getThread(threadId: string): Promise<ServerThread> {
   const response = await fetch(`/v1/threads/${threadId}`)
   expect(response.status).toBe(200)
-  return (await response.json()) as ThreadDetail
+  return (await response.json()) as ServerThread
 }
 
 type DataSequencePayload = {
@@ -76,6 +75,150 @@ describe('Chat API Handler', () => {
     resetChatState()
   })
   afterAll(() => server.close())
+
+  it('複合更新の検証に失敗したらどのフィールドも変更しない', async () => {
+    await createThread()
+
+    const response = await fetch(`/v1/threads/${threadId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        scope: { type: 'course', course_slug: 'ml-basics' },
+        title: '   ',
+      }),
+    })
+    const detailResponse = await fetch(`/v1/threads/${threadId}`)
+    const thread = await detailResponse.json()
+
+    expect(response.status).toBe(422)
+    expect(thread.scope).toBeNull()
+    expect(thread.title).toBe('変更前')
+  })
+
+  it('契約にないスコープは保存しない', async () => {
+    await createThread()
+
+    const response = await fetch(`/v1/threads/${threadId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scope: { type: 'invalid' } }),
+    })
+    const detailResponse = await fetch(`/v1/threads/${threadId}`)
+    const thread = await detailResponse.json()
+
+    expect(response.status).toBe(422)
+    expect(thread.scope).toBeNull()
+  })
+
+  it('有効なスコープとタイトルを一度に更新する', async () => {
+    await createThread()
+
+    const response = await patchThread({
+      scope: { type: 'course', course_slug: 'ml-basics' },
+      title: '変更後',
+    })
+    const thread = await getThread(threadId)
+
+    expect(response.status).toBe(204)
+    expect(thread.scope).toEqual({ type: 'course', course_slug: 'ml-basics' })
+    expect(thread.title).toBe('変更後')
+  })
+
+  it('生のタイトルが100文字なら保存する', async () => {
+    await createThread()
+
+    const response = await patchThread({ title: 'a'.repeat(100) })
+    const thread = await getThread(threadId)
+
+    expect(response.status).toBe(204)
+    expect(thread.title).toBe('a'.repeat(100))
+  })
+
+  it('trim後が100文字でも生のタイトルが100文字を超えれば422を返す', async () => {
+    await createThread()
+
+    const response = await patchThread({ title: ` ${'a'.repeat(100)} ` })
+    const thread = await getThread(threadId)
+
+    expect(response.status).toBe(422)
+    expect(thread.title).toBe('変更前')
+  })
+
+  it('スコープを省略した更新では既存スコープを維持する', async () => {
+    await createThread()
+    await patchThread({ scope: { type: 'course', course_slug: 'ml-basics' } })
+
+    const response = await patchThread({ title: '名前だけ変更' })
+    const thread = await getThread(threadId)
+
+    expect(response.status).toBe(204)
+    expect(thread.scope).toEqual({ type: 'course', course_slug: 'ml-basics' })
+    expect(thread.title).toBe('名前だけ変更')
+  })
+
+  it('スコープにnullを指定すると既存スコープを解除する', async () => {
+    await createThread()
+    await patchThread({ scope: { type: 'course', course_slug: 'ml-basics' } })
+
+    const response = await patchThread({ scope: null })
+    const thread = await getThread(threadId)
+
+    expect(response.status).toBe(204)
+    expect(thread.scope).toBeNull()
+  })
+
+  it('不明なフィールドを含む複合更新ではどのフィールドも変更しない', async () => {
+    await createThread()
+
+    const response = await patchThread({
+      scope: { type: 'course', course_slug: 'ml-basics' },
+      title: '変更後',
+      unknown: true,
+    })
+    const thread = await getThread(threadId)
+
+    expect(response.status).toBe(422)
+    expect(thread.scope).toBeNull()
+    expect(thread.title).toBe('変更前')
+  })
+
+  it('存在しないスレッドでもbodyが不正なら422を返す', async () => {
+    const response = await fetch('/v1/threads/550e8400-e29b-41d4-a716-446655440099', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 123 }),
+    })
+
+    expect(response.status).toBe(422)
+  })
+
+  it('JSONとして壊れたbodyには契約形式の422を返す', async () => {
+    const response = await fetch(`/v1/threads/${threadId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{',
+    })
+
+    expect(response.status).toBe(422)
+    await expect(response.json()).resolves.toEqual({
+      detail: 'invalid request',
+      error_code: null,
+    })
+  })
+
+  it('UUIDではないthread_idには契約形式の422を返す', async () => {
+    const response = await fetch('/v1/threads/not-a-uuid', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: '変更後' }),
+    })
+
+    expect(response.status).toBe(422)
+    await expect(response.json()).resolves.toEqual({
+      detail: 'invalid request',
+      error_code: null,
+    })
+  })
 
   it('stores sequence metadata and current leaf for a new message', async () => {
     const response = await completeChat({

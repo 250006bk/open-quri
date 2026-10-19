@@ -391,8 +391,10 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * スレッドのスコープを変更する
-         * @description スレッドのスコープを変更する。scope を null にするとスコープなし（全コース対象）に戻る。
+         * スレッドを更新する
+         * @description スレッドのスコープとタイトルを変更する。
+         *     リクエストに含めたフィールドだけを更新し、省略したフィールドは変更しない。
+         *     scope に null を指定した場合はスコープなし（全コース対象）に戻る。
          */
         patch: operations["updateThread"];
         trace?: never;
@@ -1018,6 +1020,16 @@ export interface components {
             /** @description ユーザーの現在地（AI のコンテキスト補助用） */
             location?: components["schemas"]["Location"];
         };
+        UpdateThreadRequest: {
+            /** @description null を指定するとスコープなし（全コース対象）に戻る */
+            scope?: components["schemas"]["Scope"] | null;
+            /**
+             * @description スレッドのタイトル。前後の空白を除いた文字列として保存する。
+             *     空白のみの場合は 422 Unprocessable Entity。
+             * @example 注意機構のメモ
+             */
+            title?: string;
+        };
         ThreadListResponse: {
             /** @description スレッド一覧 */
             threads: components["schemas"]["ThreadListItem"][];
@@ -1314,7 +1326,7 @@ export interface components {
              */
             id: string;
             /**
-             * @description スレッドのタイトル（最初のユーザーメッセージから生成）
+             * @description スレッドのタイトル
              * @example ニューラルネットワークとは何ですか?
              */
             title: string;
@@ -2501,13 +2513,11 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    scope?: components["schemas"]["Scope"];
-                };
+                "application/json": components["schemas"]["UpdateThreadRequest"];
             };
         };
         responses: {
-            /** @description スコープが正常に変更された */
+            /** @description スレッドが正常に更新された */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -2516,6 +2526,15 @@ export interface operations {
             };
             /** @description スレッドが存在しない */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 更新フィールドが無い、不明なフィールドを含む、または title が不正な場合は更新できないので 422 を返す */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

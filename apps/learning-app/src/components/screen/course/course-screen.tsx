@@ -1,4 +1,4 @@
-import { ArrowUp, MessageCircle } from 'lucide-react'
+import { ArrowUp } from 'lucide-react'
 import {
   PromptInput,
   PromptInputTextarea,
@@ -10,6 +10,7 @@ import {
 import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { ChatSuggestions, ChatSuggestion } from '@/components/ui/chat-suggestion'
 import { t } from '@/i18n/messages'
+import { ChatHistoryList } from '../_shared/chat-history-list'
 import { LectureScheduleList } from '../_shared/lecture-schedule-list'
 import type { LectureScheduleItem } from '../_shared/lecture-schedule-list'
 import type { MaterialFileType } from '../_shared/material-card'
@@ -72,6 +73,7 @@ export type CourseScreenProps = {
   onPromptSuggestionClick?: (text: string) => void
   /** チャット履歴クリック時のコールバック */
   onChatClick?: (chat: ChatHistoryItem) => void
+  onRenameChat?: (chat: ChatHistoryItem, title: string) => void | Promise<void>
   /** 講義クリック時のコールバック */
   onLectureClick?: (lecture: CourseLectureItem) => void
   /** ファイル教材クリック時のコールバック */
@@ -104,6 +106,7 @@ export function CourseScreen({
   onSubmit,
   onPromptSuggestionClick,
   onChatClick,
+  onRenameChat,
   onLectureClick,
   onMaterialClick,
   onLinkMaterialClick,
@@ -197,25 +200,12 @@ export function CourseScreen({
         )}
 
         {/* チャット履歴（必要時のみアクセス） */}
-        {chats.length > 0 && (
-          <div>
-            <p className="mb-1 text-xs font-medium text-muted-foreground">
-              {t('course_recent_chats_heading')}
-            </p>
-            <div className="divide-y divide-border">
-              {chats.map((chat) => (
-                <button
-                  key={chat.id}
-                  onClick={() => onChatClick?.(chat)}
-                  className="flex w-full items-center gap-2.5 px-2 py-2.5 text-left text-sm text-foreground/80 transition-colors hover:text-foreground"
-                >
-                  <MessageCircle className="size-3.5 shrink-0 text-muted-foreground" />
-                  <span className="truncate">{chat.title}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+        <ChatHistoryList
+          heading={t('course_recent_chats_heading')}
+          chats={chats}
+          onChatClick={onChatClick}
+          onRenameChat={onRenameChat}
+        />
       </div>
 
       {/* 下部スペーサー */}
