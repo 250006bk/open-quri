@@ -221,16 +221,12 @@ describe('NotebookViewer', () => {
   /** セル数 count の notebook を描画し、セル DOM が出そろうまで待つ */
   async function renderNotebook(
     count: number,
-    props: { initialCell?: number; onCellChange?: (cell: number) => void } = {},
-    options: { strictMode?: boolean } = {}
+    props: { initialCell?: number; onCellChange?: (cell: number) => void } = {}
   ) {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify(notebookWithCells(count)), { status: 200 })
     )
-    const viewer = <NotebookViewer url="/test.ipynb" {...props} />
-    const result = render(options.strictMode ? <StrictMode>{viewer}</StrictMode> : viewer, {
-      wrapper: Wrapper,
-    })
+    const result = render(<NotebookViewer url="/test.ipynb" {...props} />, { wrapper: Wrapper })
     await waitFor(() => {
       expect(screen.getByTestId('ipynb-renderer')).toBeInTheDocument()
       expect(document.querySelectorAll('[data-cell-index]')).toHaveLength(count)
@@ -525,8 +521,35 @@ describe('NotebookViewer', () => {
     it('復元の完了前に ref が付け直されても復元をやり直す（監視停止で復元を打ち切らない）', async () => {
       // StrictMode は ref を attach → detach → attach と二重に呼ぶ。detach 時に復元まで完了
       // 扱いにすると 2 回目の attach で復元がスキップされ、初期表示が先頭に張り付く。
-      await renderNotebook(5, { initialCell: 3 }, { strictMode: true })
+      // fetch を waitFor で待つ描画では、二重呼び出しが最初の attach と別タスク（passive effect の
+      // flush）で走る。間が静穏時間を超えると復元が正しく完了してから付け直しになり、検証が
+      // 成り立たない（open-quri#180）。キャッシュ済みの notebook を描画し、attach から付け直しまでを
+      // render の act 内で同期的に済ませる。
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      const wrapper = ({ children }: { children: React.ReactNode }) => (
+        <QueryClientProvider client={queryClient}>
+          <Suspense fallback={null}>{children}</Suspense>
+        </QueryClientProvider>
+      )
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(JSON.stringify(notebookWithCells(5)), { status: 200 })
+      )
+      const warmUp = render(<NotebookViewer url="/test.ipynb" />, { wrapper })
+      await waitFor(() => {
+        expect(document.querySelectorAll('[data-cell-index]')).toHaveLength(5)
+      })
+      warmUp.unmount()
 
+      render(
+        <StrictMode>
+          <NotebookViewer url="/test.ipynb" initialCell={3} />
+        </StrictMode>,
+        { wrapper }
+      )
+
+      // キャッシュから同期描画されたこと（待たずにセル DOM がそろっている）を前提として確かめる
+      expect(globalThis.fetch).toHaveBeenCalledTimes(1)
+      expect(document.querySelectorAll('[data-cell-index]')).toHaveLength(5)
       expect(scrollIntoViewCalls.length).toBeGreaterThanOrEqual(2)
       for (const call of scrollIntoViewCalls) {
         expect(call.target).toBe(cellAt(3))
