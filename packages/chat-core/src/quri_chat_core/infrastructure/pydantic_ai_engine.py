@@ -177,7 +177,11 @@ _BASE_SYSTEM_PROMPT = (
     "結果を保証するものではなく、最終的な評価は講座の基準に基づいて運営が行います。」\n"
     '- English: "Quri cannot determine course completion or pass/fail. This feedback does '
     "not guarantee any course evaluation or outcome; final evaluation is made by the "
-    "course staff based on the course's criteria.\"\n\n"
+    "course staff based on the course's criteria.\"\n"
+    "Factual questions about course rules, such as completion requirements, are not covered "
+    "by this rule; answer them based on the course materials. If the materials do not cover "
+    "them, say so and ask the student to check the course's official information instead of "
+    "answering from general knowledge.\n\n"
     "When writing mathematical formulas, ALWAYS use LaTeX notation with proper delimiters:\n"
     "- Inline formulas: $...$ (e.g., $E = mc^2$)\n"
     "- Display (block) formulas: $$...$$ on their own line (e.g., $$\\frac{d}{dx}e^x = e^x$$)\n"
