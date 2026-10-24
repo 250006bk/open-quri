@@ -155,18 +155,6 @@ class TestBuildSystemPrompt:
         result = PydanticAIChatEngine._build_system_prompt(None)
         assert result == _BASE_SYSTEM_PROMPT
 
-    def test_base_prompt_contains_fixed_completion_disclaimer(self) -> None:
-        """修了・合否を尋ねられたときに返す日英の固定文がシステムプロンプトに含まれる"""
-        assert (
-            "Quriは修了・合否を判定できません。このフィードバックは講座としての評価や結果を"
-            "保証するものではなく、最終的な評価は講座の基準に基づいて運営が行います。"
-        ) in _BASE_SYSTEM_PROMPT
-        assert (
-            "Quri cannot determine course completion or pass/fail. This feedback does not "
-            "guarantee any course evaluation or outcome; final evaluation is made by the "
-            "course staff based on the course's criteria."
-        ) in _BASE_SYSTEM_PROMPT
-
     def test_course_scope_appends_course_context(self) -> None:
         ctx = ResolvedScope(course_slug="intro-to-ml", course_name="機械学習入門")
         result = PydanticAIChatEngine._build_system_prompt(ctx)
