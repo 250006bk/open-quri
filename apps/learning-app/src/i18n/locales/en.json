@@ -116,6 +116,7 @@
   "material_chat_empty": "Ask about this material",
   "material_chat_recent_heading": "Recent chats",
   "material_chat_placeholder": "Type your question…",
+  "material_warning_aria": "Material warning",
   "material_chat_unsupported_notice": "Chat with this material is not currently supported.",
   "material_unavailable_content": "This content is not available",
   "material_document_unavailable": "This material is no longer available.",

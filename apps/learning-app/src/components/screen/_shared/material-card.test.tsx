@@ -392,3 +392,71 @@ describe('MaterialCard の題名ツールチップ', () => {
     expect(observers.size).toBe(0)
   })
 })
+
+describe('MaterialCard の注意事項', () => {
+  const notice = 'この資料に対する質問は現在サポートされていません'
+
+  it('注意事項をホバー・フォーカスで表示し、Escapeで閉じる', async () => {
+    const user = userEvent.setup()
+    render(
+      <MaterialCard
+        title="教材"
+        documentType="file"
+        fileType="pdf"
+        thumbnailUrl={null}
+        notice={notice}
+      />
+    )
+
+    const info = screen.getByRole('button', { name: '資料の警告' })
+    expect(screen.queryByText(notice)).not.toBeInTheDocument()
+    await user.hover(info)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(notice)
+    await user.unhover(info)
+    await user.pointer({ target: document.body, coords: { clientX: 500, clientY: 500 } })
+    await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument())
+    await user.tab()
+    expect(info).toHaveFocus()
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(notice)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('タップで注意事項を開き、外側で閉じても教材閲覧とダウンロードを独立して保つ', async () => {
+    const user = userEvent.setup()
+    const onClick = vi.fn()
+    const onDownload = vi.fn()
+    const { container } = render(
+      <MaterialCard
+        title="教材"
+        documentType="file"
+        fileType="pdf"
+        thumbnailUrl={null}
+        notice={notice}
+        onClick={onClick}
+        actions={<button onClick={onDownload}>ダウンロード</button>}
+      />
+    )
+
+    const info = screen.getByRole('button', { name: '資料の警告' })
+    await user.pointer([{ keys: '[TouchA>]', target: info }, { keys: '[/TouchA]' }])
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(notice)
+    expect(onClick).not.toHaveBeenCalled()
+    expect(onDownload).not.toHaveBeenCalled()
+    expect(container.querySelector('button button')).toBeNull()
+    await user.click(document.body)
+    await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument())
+    await user.pointer([{ keys: '[TouchA>]', target: info }, { keys: '[/TouchA]' }])
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(notice)
+    await user.click(screen.getByRole('button', { name: 'ダウンロード' }))
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    expect(onDownload).toHaveBeenCalledTimes(1)
+    await user.click(screen.getByRole('button', { name: /教材 PDF/ }))
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('注意事項がなければ警告ボタンを表示しない', () => {
+    render(<MaterialCard title="教材" documentType="file" fileType="pdf" thumbnailUrl={null} />)
+    expect(screen.queryByRole('button', { name: '資料の警告' })).not.toBeInTheDocument()
+  })
+})

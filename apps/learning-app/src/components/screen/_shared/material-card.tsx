@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { ExternalLink, FileText, NotebookText } from 'lucide-react'
+import { AlertCircle, ExternalLink, FileText, NotebookText } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { t } from '@/i18n/messages'
@@ -14,6 +14,7 @@ export type MaterialCardProps = {
   fileType: MaterialFileType
   thumbnailUrl: string | null
   description?: string
+  /** メタ情報行の先頭に置く警告アイコンから表示する内容。 */
   notice?: ReactNode
   actions?: ReactNode
   /** 外部リンク教材の遷移先。指定時は新規タブで開くリンクとして扱う。 */
@@ -79,6 +80,7 @@ export function MaterialCard({
   const titleRef = useRef<HTMLDivElement>(null)
   const [isTitleOverflowing, setIsTitleOverflowing] = useState(false)
   const [isTitleTooltipOpen, setIsTitleTooltipOpen] = useState(false)
+  const [isNoticeOpen, setIsNoticeOpen] = useState(false)
   const [failedThumbnailUrl, setFailedThumbnailUrl] = useState<string | null>(null)
   const hasRequestedThumbnailRefresh = useRef(false)
   const showsThumbnail =
@@ -99,7 +101,7 @@ export function MaterialCard({
 
   const content = (
     <>
-      <div className="min-w-0 p-4">
+      <div className="row-span-2 grid min-w-0 grid-rows-subgrid p-4">
         <TooltipTrigger asChild>
           <div
             onPointerLeave={() => {
@@ -120,23 +122,17 @@ export function MaterialCard({
             </div>
           </div>
         </TooltipTrigger>
-        {description && (
-          <div className={cn('mt-1 text-xs text-muted-foreground', actions && 'pr-10')}>
-            {description}
-          </div>
-        )}
-        {notice && (
-          <div
-            className={cn(
-              'mt-1 flex items-center gap-1 text-xs text-muted-foreground',
-              actions && 'pr-10'
-            )}
-          >
-            {notice}
-          </div>
-        )}
+        <div
+          className={cn(
+            'mt-1 grid min-h-4 content-start text-xs text-muted-foreground max-lg:min-h-7',
+            notice && 'pl-5 max-lg:pl-9',
+            actions && 'pr-10'
+          )}
+        >
+          <span className="flex min-h-lh items-center">{description}</span>
+        </div>
       </div>
-      <div className="mx-3 mb-3 flex aspect-[8/5] items-center justify-center overflow-hidden rounded-lg border border-border bg-muted text-muted-foreground">
+      <div className="mx-3 mb-3 flex aspect-[8/5] items-center justify-center self-start overflow-hidden rounded-lg border border-border bg-muted text-muted-foreground">
         {showsThumbnail ? (
           <img
             src={thumbnailUrl}
@@ -160,7 +156,8 @@ export function MaterialCard({
   )
 
   const bodyInteraction = {
-    className: 'block size-full cursor-pointer text-left',
+    className:
+      'col-start-1 row-span-3 row-start-1 grid size-full grid-rows-subgrid cursor-pointer text-left',
     onClick: () => {
       setIsTitleTooltipOpen(false)
       onClick?.()
@@ -188,7 +185,7 @@ export function MaterialCard({
       open={isTitleOverflowing && isTitleTooltipOpen}
       onOpenChange={(open) => setIsTitleTooltipOpen(isTitleOverflowing && open)}
     >
-      <div className="relative h-full overflow-hidden rounded-xl border border-border bg-card transition-colors has-[[data-card-body]:hover]:bg-muted/40">
+      <div className="relative grid h-full grid-rows-[auto_auto_1fr] overflow-hidden rounded-xl border border-border bg-card transition-colors has-[[data-card-body]:hover]:bg-muted/40">
         {href ? (
           <a
             href={href}
@@ -205,8 +202,33 @@ export function MaterialCard({
             {content}
           </button>
         ) : (
-          <div data-card-body className="size-full text-left">
+          <div
+            data-card-body
+            className="col-start-1 row-span-3 row-start-1 grid size-full grid-rows-subgrid text-left"
+          >
             {content}
+          </div>
+        )}
+        {notice && (
+          <div className="z-10 col-start-1 row-start-2 mt-1 ml-4 self-start justify-self-start text-xs">
+            <Tooltip open={isNoticeOpen} onOpenChange={setIsNoticeOpen}>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={t('material_warning_aria')}
+                  className="-m-1 flex rounded-full p-1 text-muted-foreground transition-colors hover:text-foreground max-lg:-ml-3 max-lg:mt-0 max-lg:items-start max-lg:justify-start max-lg:px-3 max-lg:py-0 tap-target"
+                  onClick={(event) => {
+                    event.preventDefault()
+                    setIsNoticeOpen(true)
+                  }}
+                >
+                  <span className="flex h-lh items-center">
+                    <AlertCircle className="size-4" aria-hidden="true" />
+                  </span>
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>{notice}</TooltipContent>
+            </Tooltip>
           </div>
         )}
         {actions && <div className="absolute top-3 right-3">{actions}</div>}

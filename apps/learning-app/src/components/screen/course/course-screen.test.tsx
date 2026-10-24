@@ -27,7 +27,8 @@ describe('CourseScreen', () => {
   it('新レイアウトなら資料カードを入力欄と同じ幅の3列で表示し、種別アイコンを出す', () => {
     render(<CourseScreen title="サンプルコース" materials={materials} materialCardLayout />)
 
-    const grid = screen.getByText('サンプル教材').closest('.grid')
+    const card = screen.getByText('サンプル教材').closest('[data-card-body]')?.parentElement
+    const grid = card?.parentElement
     expect(grid).toHaveClass('sm:grid-cols-3')
     expect(screen.getByRole('img')).toBeInTheDocument()
   })

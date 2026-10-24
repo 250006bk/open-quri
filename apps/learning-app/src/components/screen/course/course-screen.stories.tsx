@@ -214,3 +214,40 @@ export const MaterialCardLayoutLongTitles: Story = {
     materialCardLayout: true,
   },
 }
+
+/** 質問非対応の警告をファイル種類の左に置き、カードの高さを揃えて表示する。 */
+export const MaterialCardLayoutWithNotices: Story = {
+  args: {
+    title: 'LLM講座 2026 Spring',
+    materials: [
+      mockMaterials[0],
+      { ...mockMaterials[0], id: 'skipped-pdf', isIndexingSkipped: true },
+      mockMaterialsWithSkipped.at(-1)!,
+    ],
+    materialCardLayout: true,
+  },
+}
+
+/** メタ情報がなくても警告の有無で表紙の開始位置を揃える。 */
+export const MaterialCardLayoutWithoutMetadata: Story = {
+  args: {
+    ...MaterialCardLayoutWithNotices.args,
+    materials: [false, true].map((isIndexingSkipped, index) => ({
+      ...mockMaterials[0],
+      id: `no-metadata-${index}`,
+      fileType: null,
+      thumbnailUrl: null,
+      description: undefined,
+      isIndexingSkipped,
+    })),
+  },
+  play: async ({ canvasElement }) => {
+    const cards = Array.from(canvasElement.querySelectorAll('[data-card-body]'))
+    await expect(cards).toHaveLength(2)
+    const offsets = cards.map(
+      (card) =>
+        card.lastElementChild!.getBoundingClientRect().top - card.getBoundingClientRect().top
+    )
+    await expect(offsets[1]).toBeCloseTo(offsets[0], 1)
+  },
+}

@@ -225,3 +225,16 @@ export const MaterialCardLayoutLongTitles: Story = {
     onDownloadMaterials: () => {},
   },
 }
+
+/** 警告はメタ情報行の先頭に置き、右上のダウンロード領域を保つ。 */
+export const MaterialCardLayoutWithNotices: Story = {
+  args: {
+    materials: [
+      slide,
+      { ...slide, id: 'skipped-pdf', isIndexingSkipped: true },
+      { ...paperLink, isIndexingSkipped: true },
+    ],
+    materialCardLayout: true,
+    onDownloadMaterials: () => {},
+  },
+}

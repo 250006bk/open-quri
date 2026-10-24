@@ -85,7 +85,7 @@ export function MaterialListItem({
 }: MaterialListItemProps) {
   const notice = material.isIndexingSkipped ? (
     <>
-      <Ban className="size-3 shrink-0" aria-hidden="true" />
+      {!materialCardLayout && <Ban className="size-3 shrink-0" aria-hidden="true" />}
       <span>{t('material_chat_unsupported_notice')}</span>
     </>
   ) : undefined
