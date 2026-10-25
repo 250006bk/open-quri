@@ -1226,6 +1226,15 @@ export interface components {
              */
             downloadable: boolean;
             /**
+             * Format: date-time
+             * @description 予約投稿の投稿日時。null は予約なし。
+             *     現在より後の日時なら投稿待ちで、受講生向けの一覧・詳細には含まれない。
+             *     現在以前の日時なら投稿済みで、`visible` / `downloadable` の設定どおりに振る舞う。投稿後も値は投稿日時の記録として残る。
+             *     旧サーバーでは省略される。
+             * @example 2026-11-17T10:00:00+09:00
+             */
+            publish_scheduled_at?: string | null;
+            /**
              * @description グループ（コースまたは講義）内での表示順（昇順）
              * @example 0
              */
