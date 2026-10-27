@@ -40,6 +40,16 @@ MaterialBase:
       type: boolean
       description: ダウンロード許可。true=ダウンロード可、false=ダウンロード不可（デフォルト）
       example: false
+    publish_scheduled_at:
+      type: string
+      format: date-time
+      nullable: true
+      description: |
+        予約投稿の投稿日時。null は予約なし。
+        現在より後の日時なら投稿待ちで、受講生向けの一覧・詳細には含まれない。
+        現在以前の日時なら投稿済みで、`visible` / `downloadable` の設定どおりに振る舞う。投稿後も値は投稿日時の記録として残る。
+        旧サーバーでは省略される。
+      example: '2026-11-17T10:00:00+09:00'
     display_order:
       type: integer
       minimum: 0
