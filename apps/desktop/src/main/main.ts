@@ -1,0 +1,177 @@
+// Quri デスクトップアプリの外殻（検証用）
+//
+// - 画面は learning-app（ローカル demo-api モードでビルドし、app://quri/ で配る。learning-app のコードは変えない）
+// - main が app://quri/v1/* を振り分ける: チャット・スレッドはローカルのエージェント、そのほかはクラウドの Quri
+// - Auth0 のトークンは main だけが持ち、ChatGPT の資格情報はエージェントだけが持つ。画面にはどちらも渡さない
+// - ログイン・サインインは OS のブラウザで行う
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  type IpcMainInvokeEvent,
+  ipcMain,
+  net,
+  protocol,
+  session,
+  shell,
+} from "electron";
+import path from "node:path";
+import { Agent, type CloudGetRequest } from "./agent";
+import * as cloudAuth from "./cloud-auth";
+import { cloudApiUrl, materialsOrigin, missingSettings } from "./config";
+import { createHandler } from "./router";
+
+const APP_ORIGIN = "app://quri";
+// エージェントが開いてよい URL（ChatGPT のサインイン画面だけ）
+const CHATGPT_SIGN_IN_ORIGIN = "https://auth.openai.com/";
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: "app",
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      stream: true,
+    },
+  },
+]);
+
+let mainWindow: BrowserWindow | null = null;
+let agent: Agent;
+
+function showSetup(): void {
+  void mainWindow?.loadFile(path.join(__dirname, "..", "setup", "setup.html"));
+}
+
+// エージェントがクラウドの Quri を読むとき（講座・講義の名前など）は、main がトークンを付けて取りに行く
+async function cloudGet({ request_id, path: apiPath }: CloudGetRequest): Promise<void> {
+  let result: { request_id: string; status: number; body: unknown };
+  try {
+    if (!apiPath.startsWith("/v1/courses/")) throw new Error(`許可していないパス: ${apiPath}`);
+    const response = await net.fetch(`${cloudApiUrl}${apiPath}`, {
+      headers: { authorization: `Bearer ${cloudAuth.accessToken()}` },
+    });
+    result = {
+      request_id,
+      status: response.status,
+      body: response.ok ? await response.json() : null,
+    };
+  } catch (error) {
+    console.error("[cloud_get]", error);
+    result = { request_id, status: 502, body: null };
+  }
+  agent.write({ method: "cloud_result", params: result });
+}
+
+function startAgent(): void {
+  agent = new Agent({
+    onCloudGet: (request) => void cloudGet(request),
+    onOpenUrl: (url) => {
+      if (url.startsWith(CHATGPT_SIGN_IN_ORIGIN)) void shell.openExternal(url);
+    },
+    onExit: (code) => console.error(`[agent] 終了しました (code=${code})`),
+  });
+}
+
+function createWindow(): void {
+  const window = new BrowserWindow({
+    width: 1280,
+    height: 860,
+    title: "Quri",
+    webPreferences: {
+      preload: path.join(__dirname, "..", "preload", "setup.js"),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    },
+  });
+  mainWindow = window;
+  // 外部のリンクは OS のブラウザで開き、アプリの画面は app://quri と準備画面の外へ移動させない
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith("https://")) void shell.openExternal(url);
+    return { action: "deny" };
+  });
+  window.webContents.on("will-navigate", (event, url) => {
+    if (!url.startsWith(`${APP_ORIGIN}/`) && !url.startsWith("file://")) event.preventDefault();
+  });
+  showSetup();
+}
+
+// 準備画面（クラウドの Quri へのログインと、ChatGPT のサインイン）からだけ呼べる操作。
+// 読み込み中は frame の URL がまだ空のことがあるので、learning-app（app://）からでないことを確かめる
+// （preload も、準備画面にしか操作を公開しない）
+function assertFromSetupPage(event: IpcMainInvokeEvent): void {
+  const fromSetup =
+    event.sender === mainWindow?.webContents && !event.senderFrame?.url.startsWith("app:");
+  if (!fromSetup) throw new Error("unexpected sender");
+}
+
+ipcMain.handle("setup:status", async (event): Promise<SetupStatus> => {
+  assertFromSetupPage(event);
+  const chatgpt = await agent.call("status");
+  return {
+    quriSignedIn: cloudAuth.accessToken() !== null,
+    chatgpt: { signed_in: Boolean(chatgpt?.signed_in), model: String(chatgpt?.model ?? "") },
+  };
+});
+
+ipcMain.handle("setup:quri-login", async (event) => {
+  assertFromSetupPage(event);
+  await cloudAuth.login((code) => event.sender.send("setup:quri-code", code));
+});
+
+ipcMain.handle("setup:chatgpt-login", async (event) => {
+  assertFromSetupPage(event);
+  await agent.call("login");
+});
+
+ipcMain.handle("setup:open-app", async (event) => {
+  assertFromSetupPage(event);
+  await mainWindow?.loadURL(`${APP_ORIGIN}/`);
+});
+
+// 教材ファイルの配信元は Web 版のオリジンにしか CORS を許可していないため、app://quri からも読めるようにする
+// （検証用の回避。製品では配信元の CORS にアプリのオリジンを足すか、main 経由で取得する）
+function allowMaterialsFromApp(): void {
+  session.defaultSession.webRequest.onHeadersReceived(
+    { urls: [`${materialsOrigin}/*`] },
+    (details, callback) => {
+      const responseHeaders = Object.fromEntries(
+        Object.entries(details.responseHeaders ?? {}).filter(
+          ([name]) => name.toLowerCase() !== "access-control-allow-origin",
+        ),
+      );
+      responseHeaders["Access-Control-Allow-Origin"] = [APP_ORIGIN];
+      callback({ responseHeaders });
+    },
+  );
+}
+
+void app.whenReady().then(() => {
+  if (missingSettings.length > 0) {
+    dialog.showErrorBox(
+      "接続先が設定されていません",
+      `次の環境変数を設定してから起動してください: ${missingSettings.join(", ")}`,
+    );
+    app.quit();
+    return;
+  }
+  allowMaterialsFromApp();
+  startAgent();
+  protocol.handle(
+    "app",
+    createHandler({
+      agent,
+      accessToken: () => cloudAuth.accessToken(),
+      // クラウドのトークンが切れたら、準備画面に戻ってログインし直してもらう
+      onUnauthorized: () => setTimeout(showSetup, 0),
+    }),
+  );
+  createWindow();
+});
+
+app.on("window-all-closed", () => app.quit());
+
+app.on("before-quit", () => agent?.stop());

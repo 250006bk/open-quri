@@ -3,5 +3,7 @@ packages:
   - 'packages/*'
 allowBuilds:
   browser-tabs-lock: true
+  # Electron 本体は初回の起動時に取得する（CI の install では取得しない）
+  electron: false
   esbuild: true
   msw: true

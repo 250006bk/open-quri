@@ -1,0 +1,75 @@
+# Quri デスクトップアプリ（検証用）
+
+講座と教材はクラウドの Quri から読み込み、AI への質問は受講生の ChatGPT のプランを使って PC の中で処理する
+デスクトップアプリの試作です。製品のコードではありません。
+
+## 構成
+
+```
+learning-app（app://quri/。ローカル demo-api モードでビルドし、learning-app のコードは変えない）
+   │ app://quri/v1/*
+   ▼
+Electron の main（src/main/router.ts）
+   ├─ /v1/chat・/v1/threads・/v1/messages → エージェント（apps/desktop-agent。標準入出力でつなぎ、ポートを開かない）
+   └─ そのほかの /v1/*                       → クラウドの Quri。main が Auth0 のトークンを付ける
+```
+
+- `apps/desktop`（このディレクトリ）: Electron の外殻（TypeScript）
+  - `src/main/`: main プロセス。要求の振り分け、クラウドへのログイン（Auth0 の Device Authorization Flow）、
+    エージェントの起動
+  - `src/preload/`・`src/setup/`: 準備画面（ログインと ChatGPT への接続）と、そこにだけ公開する操作
+- `apps/desktop-agent`: Python のエージェント。`packages/chat-core` と `apps/demo-api` のチャット・スレッドの部品を、
+  Pydantic AI の `openai-chatgpt` provider（Sign in with ChatGPT）で動かす。講座・講義の名前は、main にクラウドへの
+  取得を頼む
+
+クラウドの Quri のトークンは main だけが持ち、OS の暗号化（`safeStorage`）で保存します。ChatGPT の資格情報は
+エージェントだけが持ちます。learning-app の画面には、どちらも渡しません。ログインとサインインは OS のブラウザで行います。
+
+## 起動
+
+uv と Node.js 24、pnpm が要ります。リポジトリのルートで `pnpm install` を済ませてから、次を実行します。
+
+```bash
+cd apps/desktop-agent && uv sync
+cd ../desktop
+pnpm build:web   # learning-app を web-dist/ にビルドする
+pnpm start       # TypeScript をビルドして起動する（初回は Electron 本体を取得する）
+pnpm typecheck   # 型検査だけ
+```
+
+接続先は環境変数で渡します。足りないと起動時に知らせて終了します。
+
+| 環境変数 | 内容 |
+| --- | --- |
+| `QURI_CLOUD_API_URL` | クラウドの Quri の API の URL |
+| `QURI_CLOUD_MATERIALS_ORIGIN` | 教材ファイルの配信元のオリジン |
+| `QURI_CLOUD_AUTH0_DOMAIN` | Auth0 のテナントのドメイン |
+| `QURI_CLOUD_AUTH0_CLIENT_ID` | Device Authorization Flow を許可した Native Application の client_id |
+| `QURI_CLOUD_AUTH0_AUDIENCE` | API の audience |
+| `QURI_DESKTOP_MODEL` | 回答するモデル（任意。既定 `gpt-6.1-sol`。ChatGPT のプラン経由では `gpt-5.4` は使えない） |
+
+準備画面で次の 2 つを済ませると、「Quri を開く」で learning-app が開きます。
+
+1. **Quri にログイン**: OS のブラウザで Auth0 が開きます。表示されたコードを確かめて承認してください
+   （Refresh Token は要求しないので、期限が切れたらログインし直します）
+2. **ChatGPT に接続**: **個人の Plus / Pro** のアカウントで「Quri Desktop (dev)」にプランの利用を許可してください。
+   組織のワークスペース（Business・Enterprise・Edu）は `3p_delegated_access_policy_denied` で断られることがあります
+
+資格情報は OS のアプリのデータの場所に保存します（mac では `~/Library/Application Support/` の下）。
+
+## 試作での回避（製品では直すもの）
+
+- **教材検索なし**: クラウドに、エージェントが教材を検索する API がまだないため、回答は講座名・講義名を踏まえた一般知識
+- **教材ファイルの CORS**: 教材の配信元がアプリのオリジンを許可していないため、main が応答に app://quri を許可する
+  ヘッダーを足している（製品では配信元の CORS にアプリのオリジンを足すか、main 経由で取得する）
+- **PDF の表示部品**: material-viewer が `//unpkg.com/...` から読むため、main が app://unpkg.com を https に回している
+  （製品では部品を同梱する）
+- **demo-api の読み込み**: demo-api はパッケージとしてインストールできないため、エージェントがパスを通して読み込んでいる
+
+## エージェントだけを動かす
+
+```bash
+cd apps/desktop-agent
+uv run quri-desktop-agent login
+uv run quri-desktop-agent ask "Self-Attention で √d_k で割るのはなぜですか？"
+```

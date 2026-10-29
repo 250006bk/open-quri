@@ -1,0 +1,10 @@
+{
+  // 準備画面（ブラウザ側。モジュールにせず、スクリプトとして読み込む）
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": []
+  },
+  "include": ["src/setup", "src/types"]
+}

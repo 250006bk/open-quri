@@ -1,0 +1,19 @@
+{
+  "name": "desktop",
+  "productName": "Quri Desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Quri デスクトップアプリ（検証用）",
+  "main": "out/main/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.main.json && tsc -p tsconfig.setup.json && node scripts/copy-static.mjs",
+    "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.setup.json --noEmit",
+    "build:web": "cd ../learning-app && VITE_API_BASE_URL=/ VITE_MATERIAL_CARD_LAYOUT_ENABLED=true node_modules/.bin/vite build --outDir ../desktop/web-dist --emptyOutDir",
+    "start": "tsc -p tsconfig.main.json && tsc -p tsconfig.setup.json && node scripts/copy-static.mjs && electron ."
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "electron": "44.10.0",
+    "typescript": "5.9.3"
+  }
+}
