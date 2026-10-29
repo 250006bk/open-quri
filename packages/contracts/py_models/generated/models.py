@@ -42,6 +42,12 @@ class CourseDetail(BaseModel):
             examples=[7],
         ),
     ] = None
+    close_scheduled_at: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="提供終了予定日時。null は終了予定なし。\n現在以前の日時なら提供終了済み。\n"
+        ),
+    ] = None
 
 
 class LectureListItem(BaseModel):

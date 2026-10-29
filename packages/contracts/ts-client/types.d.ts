@@ -669,6 +669,12 @@ export interface components {
              * @example 7
              */
             instructor_question_window_days?: number | null;
+            /**
+             * Format: date-time
+             * @description 提供終了予定日時。null は終了予定なし。
+             *     現在以前の日時なら提供終了済み。
+             */
+            close_scheduled_at?: string | null;
         };
         /** @description コースと講義一覧をネストで返すスキーマ。サイドバーやスコープ選択ツリー用。 */
         CourseWithLectures: {
