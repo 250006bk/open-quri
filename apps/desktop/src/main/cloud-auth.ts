@@ -83,8 +83,13 @@ export async function login(onCode: (userCode: string) => void): Promise<void> {
     );
   }
   const { device_code, user_code, verification_uri_complete, interval, expires_in } = device.body;
+  // 確認画面の URL は Auth0 の応答に入っているもの。設定した Auth0 のホストのときだけ OS のブラウザで開く
+  const verificationUrl = URL.parse(verification_uri_complete);
+  if (verificationUrl?.protocol !== "https:" || verificationUrl.host !== new URL(auth0.origin).host) {
+    throw new Error("Auth0 から想定外の確認画面の URL が返りました。");
+  }
   onCode(user_code);
-  void shell.openExternal(verification_uri_complete);
+  void shell.openExternal(verificationUrl.toString());
 
   let wait = (interval ?? 5) * 1000;
   const deadline = Date.now() + expires_in * 1000;
