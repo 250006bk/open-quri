@@ -37,7 +37,7 @@ pnpm start       # TypeScript をビルドして起動する（初回は Electro
 pnpm typecheck   # 型検査だけ
 ```
 
-接続先は環境変数で渡します。足りないと起動時に知らせて終了します。
+接続先は環境変数で渡します。足りないか正しくないと、起動時に知らせて終了します。
 
 | 環境変数 | 内容 |
 | --- | --- |
@@ -65,11 +65,3 @@ pnpm typecheck   # 型検査だけ
 - **PDF の表示部品**: material-viewer が `//unpkg.com/...` から読むため、main が app://unpkg.com を https に回している
   （製品では部品を同梱する）
 - **demo-api の読み込み**: demo-api はパッケージとしてインストールできないため、エージェントがパスを通して読み込んでいる
-
-## エージェントだけを動かす
-
-```bash
-cd apps/desktop-agent
-uv run quri-desktop-agent login
-uv run quri-desktop-agent ask "Self-Attention で √d_k で割るのはなぜですか？"
-```

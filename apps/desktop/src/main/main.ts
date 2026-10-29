@@ -18,12 +18,14 @@ import {
 import path from "node:path";
 import { Agent, type CloudGetRequest } from "./agent";
 import * as cloudAuth from "./cloud-auth";
-import { cloudApiUrl, materialsOrigin, missingSettings } from "./config";
+import { cloudApiUrl, materialsOrigin, invalidSettings } from "./config";
 import { createHandler } from "./router";
 
 const APP_ORIGIN = "app://quri";
 // エージェントが開いてよい URL（ChatGPT のサインイン画面だけ）
-const CHATGPT_SIGN_IN_ORIGIN = "https://auth.openai.com/";
+const CHATGPT_SIGN_IN_HOST = "auth.openai.com";
+// エージェントがクラウドから読んでよいもの（講座と講義の詳細だけ）。「..」などで外れないよう、slug の文字も絞る
+const AGENT_READABLE_PATH = /^\/v1\/courses\/[\w-]+(\/lectures\/[\w-]+)?$/;
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -49,8 +51,9 @@ function showSetup(): void {
 async function cloudGet({ request_id, path: apiPath }: CloudGetRequest): Promise<void> {
   let result: { request_id: string; status: number; body: unknown };
   try {
-    if (!apiPath.startsWith("/v1/courses/")) throw new Error(`許可していないパス: ${apiPath}`);
-    const response = await net.fetch(`${cloudApiUrl}${apiPath}`, {
+    if (!AGENT_READABLE_PATH.test(apiPath)) throw new Error(`許可していないパス: ${apiPath}`);
+    const target = new URL(apiPath, cloudApiUrl);
+    const response = await net.fetch(target.toString(), {
       headers: { authorization: `Bearer ${cloudAuth.accessToken()}` },
     });
     result = {
@@ -69,7 +72,10 @@ function startAgent(): void {
   agent = new Agent({
     onCloudGet: (request) => void cloudGet(request),
     onOpenUrl: (url) => {
-      if (url.startsWith(CHATGPT_SIGN_IN_ORIGIN)) void shell.openExternal(url);
+      const target = URL.parse(url);
+      if (target?.protocol === "https:" && target.hostname === CHATGPT_SIGN_IN_HOST) {
+        void shell.openExternal(target.toString());
+      }
     },
     onExit: (code) => console.error(`[agent] 終了しました (code=${code})`),
   });
@@ -113,7 +119,10 @@ ipcMain.handle("setup:status", async (event): Promise<SetupStatus> => {
   const chatgpt = await agent.call("status");
   return {
     quriSignedIn: cloudAuth.accessToken() !== null,
-    chatgpt: { signed_in: Boolean(chatgpt?.signed_in), model: String(chatgpt?.model ?? "") },
+    chatgpt: {
+      signed_in: chatgpt?.signed_in === true,
+      model: typeof chatgpt?.model === "string" ? chatgpt.model : "",
+    },
   };
 });
 
@@ -150,10 +159,10 @@ function allowMaterialsFromApp(): void {
 }
 
 void app.whenReady().then(() => {
-  if (missingSettings.length > 0) {
+  if (invalidSettings.length > 0) {
     dialog.showErrorBox(
-      "接続先が設定されていません",
-      `次の環境変数を設定してから起動してください: ${missingSettings.join(", ")}`,
+      "接続先の設定が足りないか、正しくありません",
+      `次の環境変数を正しく設定してから起動してください: ${invalidSettings.join(", ")}`,
     );
     app.quit();
     return;

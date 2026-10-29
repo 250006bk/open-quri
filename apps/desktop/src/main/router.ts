@@ -12,8 +12,9 @@ import { cloudApiUrl } from "./config";
 const WEB_DIR = path.resolve(__dirname, "../../web-dist");
 const LOCAL_API = /^\/v1\/(chat|threads|messages)(\/|$)/;
 // learning-app（material-viewer）が「//unpkg.com/...」で読む PDF の部品。app:// の画面では
-// app://unpkg.com/... になるため、ここだけ https で取りに行く（製品では部品をアプリに同梱する）
-const PASSTHROUGH_HOSTS = new Set(["unpkg.com"]);
+// app://unpkg.com/... になるため、この部品だけ https で取りに行く（製品では部品をアプリに同梱する）
+const PDF_WORKER_HOST = "unpkg.com";
+const PDF_WORKER_PATH = /^\/pdfjs-dist@[\d.]+\/build\/pdf\.worker\.min\.mjs$/;
 // クラウドへそのまま渡さない要求ヘッダー
 const DROPPED_HEADERS = new Set(["host", "origin", "referer", "cookie", "authorization"]);
 
@@ -120,8 +121,9 @@ export function createHandler(options: {
   const { agent, accessToken, onUnauthorized } = options;
   return async (request) => {
     const url = new URL(request.url);
-    if (PASSTHROUGH_HOSTS.has(url.host)) {
-      return net.fetch(`https://${url.host}${url.pathname}${url.search}`);
+    if (url.host === PDF_WORKER_HOST) {
+      if (!PDF_WORKER_PATH.test(url.pathname)) return new Response("not found", { status: 404 });
+      return net.fetch(new URL(url.pathname, `https://${PDF_WORKER_HOST}`).toString());
     }
     if (url.host !== "quri") return new Response("not found", { status: 404 });
     if (!url.pathname.startsWith("/v1/")) return serveStatic(url.pathname);

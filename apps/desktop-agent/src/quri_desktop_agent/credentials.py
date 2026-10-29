@@ -4,6 +4,7 @@
 （macOS のキーチェーン、Windows の資格情報マネージャー）に置き換える。
 """
 
+import asyncio
 import json
 import os
 import sys
@@ -69,8 +70,9 @@ class FileCredentialStore:
     def delete(self) -> None:
         self._path.unlink(missing_ok=True)
 
+    # OpenAIChatGPTCredentialSource の口。ファイルの読み書きでイベントループを止めないよう、スレッドで行う
     async def load(self) -> OpenAIChatGPTCredentials:
-        return self.read()
+        return await asyncio.to_thread(self.read)
 
     async def save(self, credentials: OpenAIChatGPTCredentials) -> None:
-        self.write(credentials)
+        await asyncio.to_thread(self.write, credentials)

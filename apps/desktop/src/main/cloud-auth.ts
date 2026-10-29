@@ -61,7 +61,7 @@ export function logout(): void {
   fs.rmSync(tokenFile(), { force: true });
 }
 
-async function postForm<T>(url: string, params: Record<string, string>) {
+async function postForm<T>(url: URL, params: Record<string, string>) {
   const response = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -72,7 +72,7 @@ async function postForm<T>(url: string, params: Record<string, string>) {
 
 // ログインを始め、利用者に見せるコードを onCode で知らせ、承認されるまで待つ
 export async function login(onCode: (userCode: string) => void): Promise<void> {
-  const device = await postForm<DeviceCodeResponse>(`https://${auth0.domain}/oauth/device/code`, {
+  const device = await postForm<DeviceCodeResponse>(new URL("/oauth/device/code", auth0.origin), {
     client_id: auth0.clientId,
     scope: auth0.scope,
     audience: auth0.audience,
@@ -90,7 +90,7 @@ export async function login(onCode: (userCode: string) => void): Promise<void> {
   const deadline = Date.now() + expires_in * 1000;
   while (Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, wait));
-    const token = await postForm<TokenResponse>(`https://${auth0.domain}/oauth/token`, {
+    const token = await postForm<TokenResponse>(new URL("/oauth/token", auth0.origin), {
       grant_type: "urn:ietf:params:oauth:grant-type:device_code",
       device_code,
       client_id: auth0.clientId,

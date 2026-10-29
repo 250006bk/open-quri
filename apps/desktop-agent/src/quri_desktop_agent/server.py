@@ -48,6 +48,11 @@ def web_data_dir() -> Path:
     return default_data_dir() / "local-api"
 
 
+def _plan_usage_granted() -> bool:
+    store = credential_store()
+    return store.exists() and store.read().plan_usage_granted
+
+
 class CloudBridge:
     """外殻に、クラウドの Quri への GET を頼む"""
 
@@ -86,8 +91,7 @@ class Agent:
         return self._local_api
 
     async def status(self, emit: Emit, params: dict[str, Any]) -> None:
-        store = credential_store()
-        signed_in = store.exists() and store.read().plan_usage_granted
+        signed_in = await asyncio.to_thread(_plan_usage_granted)
         emit({"event": "status", "signed_in": signed_in, "model": model_name()})
 
     async def login(self, emit: Emit, params: dict[str, Any]) -> None:
@@ -102,7 +106,7 @@ class Agent:
         )
 
     async def logout(self, emit: Emit, params: dict[str, Any]) -> None:
-        credential_store().delete()
+        await asyncio.to_thread(credential_store().delete)
         emit({"event": "status", "signed_in": False, "model": model_name()})
 
     async def http(self, emit: Emit, params: dict[str, Any]) -> None:
@@ -176,6 +180,7 @@ async def _run(
         emit({"event": "done"})
     except asyncio.CancelledError:
         emit({"event": "cancelled"})
+        raise
     except Exception as error:
         logger.exception("要求 %s に失敗しました", request_id)
         emit({"event": "error", "message": _error_message(error)})
