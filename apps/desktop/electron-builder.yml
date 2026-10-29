@@ -1,4 +1,7 @@
-# 配布用のアプリの作り方（electron-builder）。検証用で、署名と公証はしない
+# 配布用のアプリの作り方（electron-builder）
+#
+# 署名: キーチェーンに Developer ID Application の証明書があれば、それで署名する（なければ署名しない）。
+# 公証: 環境変数 APPLE_KEYCHAIN_PROFILE（notarytool store-credentials で登録した名前）があれば公証する。
 appId: io.github.matsuolab.quri-desktop
 productName: Quri Desktop
 directories:
@@ -27,4 +30,10 @@ mac:
     - target: dmg
       arch: arm64
   category: public.app-category.education
-  identity: null
+  hardenedRuntime: true
+  # 同梱した Python（python3 と .so）にも同じ権限で署名する
+  entitlements: resources/entitlements.mac.plist
+  entitlementsInherit: resources/entitlements.mac.plist
+dmg:
+  # 証明書があれば dmg にも署名する（dmg の公証と staple は、ビルドする側が行う）
+  sign: true

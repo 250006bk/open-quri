@@ -78,7 +78,15 @@ TypeScript、learning-app、Python（`scripts/build-backend.sh`）の順にビ�
   `build/config.json` を用意する（Finder から起動したアプリには環境変数が渡らないため）
 
 electron-builder は依存を調べるために `pnpm` コマンドを呼ぶので、`pnpm` を PATH に通しておきます
-（`corepack enable` など）。検証用のため、署名と公証はしません。
+（`corepack enable` など）。
+
+ほかの Mac で開くには、署名と公証が要ります（ないと Gatekeeper に止められます）。
+
+- 署名: キーチェーンに Developer ID Application の証明書があれば、アプリ（同梱した Python を含む）と dmg に
+  hardened runtime で署名します。権限は `resources/entitlements.mac.plist`（V8 の JIT だけ）です。署名のときに
+  キーチェーンの確認が出たら「常に許可」を選びます（ファイルごとに聞かれるため）
+- 公証: 環境変数 `APPLE_KEYCHAIN_PROFILE` に、`xcrun notarytool store-credentials` で登録した資格情報の名前を渡すと、
+  electron-builder がアプリを公証します。dmg の公証と staple は、ビルドする側で行います
 
 ## 試作での回避（製品では直すもの）
 
