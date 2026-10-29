@@ -3,13 +3,16 @@
 // - /v1/chat・/v1/threads・/v1/messages: ローカルのバックエンド（ChatGPT のプランで回答し、会話は手元に保存）
 // - そのほかの /v1/*: クラウドの Quri（講座・講義・教材・設定など）。main が Auth0 のトークンを付ける
 // - それ以外: learning-app のビルド（画面の中の移動先には index.html を返す）
-import { net } from "electron";
+import { app, net } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import type { Backend } from "./backend";
 import { cloudApiUrl } from "./config";
 
-const WEB_DIR = path.resolve(__dirname, "../../web-dist");
+// learning-app のビルド。配布用のアプリでは Resources/web-dist に同梱する
+const WEB_DIR = app.isPackaged
+  ? path.join(process.resourcesPath, "web-dist")
+  : path.resolve(__dirname, "../../web-dist");
 const LOCAL_API = /^\/v1\/(chat|threads|messages)(\/|$)/;
 // learning-app（material-viewer）が「//unpkg.com/...」で読む PDF の部品。app:// の画面では
 // app://unpkg.com/... になるため、この部品だけ https で取りに行く（製品では部品をアプリに同梱する）

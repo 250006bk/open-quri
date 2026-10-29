@@ -61,6 +61,25 @@ pnpm typecheck   # 型検査だけ
 
 資格情報は OS のアプリのデータの場所に保存します（mac では `~/Library/Application Support/` の下）。
 
+## 配布用のアプリを作る（mac・Apple Silicon）
+
+```bash
+pnpm dist:mac   # release/Quri Desktop-<版>-arm64.dmg を作る
+```
+
+TypeScript、learning-app、Python（`scripts/build-backend.sh`）の順にビルドし、electron-builder で dmg にします。
+アプリには次のものを同梱し、受講生の PC に Python や Node.js がなくても動きます。
+
+- `Contents/Resources/python`: 単体で動く Python（python-build-standalone）に、バックエンドのロックファイルどおりの依存と
+  バックエンドを入れたもの
+- `Contents/Resources/demo-api`: バックエンドが使う demo-api の部品
+- `Contents/Resources/web-dist`: learning-app のビルド
+- `Contents/Resources/config.json`（任意）: 接続先の設定。キーは環境変数と同じ。リポジトリには置かず、ビルドする側が
+  `build/config.json` を用意する（Finder から起動したアプリには環境変数が渡らないため）
+
+electron-builder は依存を調べるために `pnpm` コマンドを呼ぶので、`pnpm` を PATH に通しておきます
+（`corepack enable` など）。検証用のため、署名と公証はしません。
+
 ## 試作での回避（製品では直すもの）
 
 - **教材検索なし**: クラウドに、AI が教材を検索するための API がまだないため、回答は講座名・講義名を踏まえた一般知識

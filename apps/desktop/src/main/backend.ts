@@ -1,9 +1,8 @@
 // Python のバックエンド（apps/desktop/backend）を子プロセスとして動かし、標準入出力の JSON 行でやり取りする
+import { app } from "electron";
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import path from "node:path";
 import readline from "node:readline";
-
-const BACKEND_DIR = path.resolve(__dirname, "../../backend");
 
 // バックエンドからの 1 行。どの要求への応答かを id で示す（cloud_get・open_url は id を持たない）
 export interface BackendEvent {
@@ -19,15 +18,35 @@ export interface CloudGetRequest {
 
 type EventHandler = (message: BackendEvent) => void;
 
-// 開発中は uv でバックエンドを起動する。同梱した Python で動かすときは QURI_DESKTOP_BACKEND_CMD で差し替える
-function backendCommand(): { command: string; args: string[] } {
-  if (process.env.QURI_DESKTOP_BACKEND_CMD) {
-    const [command, ...args] = process.env.QURI_DESKTOP_BACKEND_CMD.split(" ");
-    return { command, args };
+interface BackendCommand {
+  command: string;
+  args: string[];
+  cwd: string;
+  env: Record<string, string>;
+}
+
+// 配布用のアプリでは、同梱した Python（Resources/python）と demo-api（Resources/demo-api）で動かす。
+// 開発中は uv でリポジトリのバックエンドを動かす
+function backendCommand(): BackendCommand {
+  if (app.isPackaged) {
+    const resources = process.resourcesPath;
+    return {
+      command: path.join(resources, "python", "bin", "python3"),
+      args: ["-m", "quri_desktop_backend.cli", "serve"],
+      cwd: resources,
+      // アプリの中に .pyc を書き込まない（署名した中身を変えないため）
+      env: {
+        PYTHONDONTWRITEBYTECODE: "1",
+        QURI_DESKTOP_DEMO_API_DIR: path.join(resources, "demo-api"),
+      },
+    };
   }
+  const backendDir = path.resolve(__dirname, "../../backend");
   return {
     command: "uv",
-    args: ["run", "--quiet", "--project", BACKEND_DIR, "quri-desktop-backend", "serve"],
+    args: ["run", "--quiet", "--project", backendDir, "quri-desktop-backend", "serve"],
+    cwd: backendDir,
+    env: {},
   };
 }
 
@@ -43,10 +62,10 @@ export class Backend {
     onOpenUrl: (url: string) => void;
     onExit: (code: number | null) => void;
   }) {
-    const { command, args } = backendCommand();
+    const { command, args, cwd, env } = backendCommand();
     this.process = spawn(command, args, {
-      cwd: BACKEND_DIR,
-      env: { ...process.env, PYTHONUNBUFFERED: "1" },
+      cwd,
+      env: { ...process.env, ...env, PYTHONUNBUFFERED: "1" },
       stdio: ["pipe", "pipe", "pipe"],
     });
     readline.createInterface({ input: this.process.stdout }).on("line", (line) => {

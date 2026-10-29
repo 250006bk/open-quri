@@ -1,0 +1,30 @@
+# 配布用のアプリの作り方（electron-builder）。検証用で、署名と公証はしない
+appId: io.github.matsuolab.quri-desktop
+productName: Quri Desktop
+directories:
+  output: release
+files:
+  - out/**/*
+  - package.json
+# アプリの中（Contents/Resources）に置くもの。パスはアプリの main（src/main/*.ts）と合わせる
+extraResources:
+  - from: web-dist
+    to: web-dist
+  # build/python は scripts/build-backend.sh で作る
+  - from: build/python
+    to: python
+  - from: ../demo-api/src
+    to: demo-api/src
+    filter:
+      - "**/*.py"
+  # 接続先の設定（任意）。キーは環境変数と同じ。リポジトリには置かず、ビルドする側が build/config.json を用意する
+  - from: build
+    to: .
+    filter:
+      - config.json
+mac:
+  target:
+    - target: dmg
+      arch: arm64
+  category: public.app-category.education
+  identity: null

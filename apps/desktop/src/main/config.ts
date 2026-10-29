@@ -1,6 +1,11 @@
-// 接続先のクラウドの Quri と Auth0。環境によって異なるため既定値を持たず、環境変数で渡す
+// 接続先のクラウドの Quri と Auth0。環境によって異なるため既定値を持たず、環境変数か、配布用のアプリに
+// 同梱した設定ファイル（Resources/config.json。キーは環境変数と同じ）で渡す。環境変数を優先する
 // （Auth0 のアプリは Device Authorization Flow を許可した Native Application。public client なので
 // client_id は秘密ではない）
+import { app } from "electron";
+import fs from "node:fs";
+import path from "node:path";
+
 const REQUIRED = [
   "QURI_CLOUD_API_URL",
   "QURI_CLOUD_MATERIALS_ORIGIN",
@@ -9,9 +14,21 @@ const REQUIRED = [
   "QURI_CLOUD_AUTH0_AUDIENCE",
 ] as const;
 
-export const invalidSettings: string[] = REQUIRED.filter((name) => !process.env[name]);
+function bundledSettings(): Record<string, string> {
+  if (!app.isPackaged) return {};
+  try {
+    const file = path.join(process.resourcesPath, "config.json");
+    return JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
 
-const setting = (name: (typeof REQUIRED)[number]) => process.env[name] ?? "";
+const bundled = bundledSettings();
+
+const setting = (name: (typeof REQUIRED)[number]) => process.env[name] || bundled[name] || "";
+
+export const invalidSettings: string[] = REQUIRED.filter((name) => !setting(name));
 
 export const cloudApiUrl = setting("QURI_CLOUD_API_URL").replace(/\/$/, "");
 

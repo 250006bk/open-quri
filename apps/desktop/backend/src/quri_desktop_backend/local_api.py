@@ -8,6 +8,7 @@ SQLite のスレッド保存をそのまま使い、回答のモデルだけを 
 頼んで取得する（Auth0 のトークンは外殻だけが持つ）。教材検索は、クラウドに検索の API がまだないので使わない。
 """
 
+import os
 import sys
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -26,9 +27,11 @@ from quri_chat_core.infrastructure.pydantic_ai_engine import PydanticAIChatEngin
 
 from quri_desktop_backend.engine import credential_store, model_name
 
-_DEMO_API_DIR = Path(__file__).resolve().parents[4] / "demo-api"
 # demo-api はパッケージとしてインストールできない（uv の package = false、モジュール名 src）ため、
-# 検証ではパスを通して読み込む
+# 検証ではパスを通して読み込む。配布用のアプリでは同梱した場所を QURI_DESKTOP_DEMO_API_DIR で受け取る
+_DEMO_API_DIR = Path(
+    os.environ.get("QURI_DESKTOP_DEMO_API_DIR") or Path(__file__).resolve().parents[4] / "demo-api"
+)
 if str(_DEMO_API_DIR) not in sys.path:
     sys.path.insert(0, str(_DEMO_API_DIR))
 
