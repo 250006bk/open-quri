@@ -64,7 +64,8 @@ pnpm typecheck   # 型検査だけ
 ## 配布用のアプリを作る（mac・Apple Silicon）
 
 ```bash
-pnpm dist:mac   # release/Quri Desktop-<版>-arm64.dmg を作る
+pnpm dist:mac            # release/Quri Desktop-<版>-arm64.dmg を作る（証明書があれば署名する）
+pnpm dist:mac:unsigned   # 証明書があっても署名しない（手元で確かめるだけのとき）
 ```
 
 TypeScript、learning-app、Python（`scripts/build-backend.sh`）の順にビルドし、electron-builder で dmg にします。
@@ -80,7 +81,8 @@ TypeScript、learning-app、Python（`scripts/build-backend.sh`）の順にビ�
 electron-builder は依存を調べるために `pnpm` コマンドを呼ぶので、`pnpm` を PATH に通しておきます
 （`corepack enable` など）。
 
-ほかの Mac で開くには、署名と公証が要ります（ないと Gatekeeper に止められます）。
+手元で確かめるだけなら、Apple Developer Program の証明書は要りません。証明書がなければ署名せずに作り、
+作った Mac ではそのまま起動できます。ほかの Mac で開くには、署名と公証が要ります（ないと Gatekeeper に止められます）。
 
 - 署名: キーチェーンに Developer ID Application の証明書があれば、アプリ（同梱した Python を含む）と dmg に
   hardened runtime で署名します。権限は `resources/entitlements.mac.plist`（V8 の JIT だけ）です。署名のときに

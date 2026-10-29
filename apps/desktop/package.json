@@ -11,7 +11,8 @@
     "build:web": "cd ../learning-app && VITE_API_BASE_URL=/ VITE_MATERIAL_CARD_LAYOUT_ENABLED=true node_modules/.bin/vite build --outDir ../desktop/web-dist --emptyOutDir",
     "start": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json && node scripts/copy-static.mjs && electron .",
     "build:backend": "./scripts/build-backend.sh",
-    "dist:mac": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json && node scripts/copy-static.mjs && (cd ../learning-app && VITE_API_BASE_URL=/ VITE_MATERIAL_CARD_LAYOUT_ENABLED=true node_modules/.bin/vite build --outDir ../desktop/web-dist --emptyOutDir) && ./scripts/build-backend.sh && electron-builder --mac"
+    "dist:mac": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json && node scripts/copy-static.mjs && (cd ../learning-app && VITE_API_BASE_URL=/ VITE_MATERIAL_CARD_LAYOUT_ENABLED=true node_modules/.bin/vite build --outDir ../desktop/web-dist --emptyOutDir) && ./scripts/build-backend.sh && electron-builder --mac",
+    "dist:mac:unsigned": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json && node scripts/copy-static.mjs && (cd ../learning-app && VITE_API_BASE_URL=/ VITE_MATERIAL_CARD_LAYOUT_ENABLED=true node_modules/.bin/vite build --outDir ../desktop/web-dist --emptyOutDir) && ./scripts/build-backend.sh && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac"
   },
   "devDependencies": {
     "@types/node": "24.19.2",
