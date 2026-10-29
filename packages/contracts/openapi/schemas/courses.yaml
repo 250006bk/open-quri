@@ -70,6 +70,13 @@ CourseWithLectures:
       nullable: true
       description: コース開始日
       example: '2026-04-01'
+    close_scheduled_at:
+      type: string
+      format: date-time
+      nullable: true
+      description: |
+        提供終了予定日時。null は終了予定なし。
+        現在以前の日時なら提供終了済み。
     lectures:
       type: array
       items:

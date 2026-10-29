@@ -694,6 +694,12 @@ export interface components {
              * @example 2026-04-01
              */
             start_date?: string | null;
+            /**
+             * Format: date-time
+             * @description 提供終了予定日時。null は終了予定なし。
+             *     現在以前の日時なら提供終了済み。
+             */
+            close_scheduled_at?: string | null;
             /** @description コースに属する講義一覧 */
             lectures: components["schemas"]["LectureListItem"][];
         };

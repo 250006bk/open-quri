@@ -579,6 +579,12 @@ class CourseWithLectures(BaseModel):
     start_date: Annotated[
         date | None, Field(description="コース開始日", examples=["2026-04-01"])
     ] = None
+    close_scheduled_at: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="提供終了予定日時。null は終了予定なし。\n現在以前の日時なら提供終了済み。\n"
+        ),
+    ] = None
     lectures: Annotated[
         list[LectureListItem], Field(description="コースに属する講義一覧")
     ]
