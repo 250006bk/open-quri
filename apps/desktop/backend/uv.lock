@@ -1499,7 +1499,7 @@ wheels = [
 [[package]]
 name = "quri-chat-core"
 version = "0.1.0"
-source = { editable = "../../packages/chat-core" }
+source = { editable = "../../../packages/chat-core" }
 dependencies = [
     { name = "openai" },
     { name = "pydantic" },
@@ -1514,7 +1514,7 @@ requires-dist = [
     { name = "pydantic-ai", specifier = ">=2.21.0,<3.0.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.0.2" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=1.4.0" },
-    { name = "quri-primitives", editable = "../../packages/primitives" },
+    { name = "quri-primitives", editable = "../../../packages/primitives" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.15" },
 ]
 provides-extras = ["dev"]
@@ -1522,7 +1522,7 @@ provides-extras = ["dev"]
 [[package]]
 name = "quri-chat-presentation-adapters"
 version = "0.1.0"
-source = { editable = "../../packages/chat-presentation-adapters" }
+source = { editable = "../../../packages/chat-presentation-adapters" }
 dependencies = [
     { name = "pydantic" },
     { name = "pydantic-ai" },
@@ -1536,7 +1536,7 @@ requires-dist = [
     { name = "pydantic-ai", specifier = ">=2.21.0,<3.0.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.0.2" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=1.4.0" },
-    { name = "quri-chat-core", editable = "../../packages/chat-core" },
+    { name = "quri-chat-core", editable = "../../../packages/chat-core" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.15" },
 ]
 provides-extras = ["dev"]
@@ -1544,7 +1544,7 @@ provides-extras = ["dev"]
 [[package]]
 name = "quri-contracts"
 version = "0.1.0"
-source = { editable = "../../packages/contracts" }
+source = { editable = "../../../packages/contracts" }
 dependencies = [
     { name = "pydantic" },
 ]
@@ -1557,7 +1557,7 @@ requires-dist = [
 provides-extras = ["dev"]
 
 [[package]]
-name = "quri-desktop-agent"
+name = "quri-desktop-backend"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
@@ -1575,16 +1575,16 @@ requires-dist = [
     { name = "fastapi", specifier = "==0.136.1" },
     { name = "pydantic-ai-slim", extras = ["openai"], specifier = ">=2.63.0,<3.0.0" },
     { name = "pydantic-settings", specifier = "==2.14.1" },
-    { name = "quri-chat-core", editable = "../../packages/chat-core" },
-    { name = "quri-chat-presentation-adapters", editable = "../../packages/chat-presentation-adapters" },
-    { name = "quri-contracts", editable = "../../packages/contracts" },
+    { name = "quri-chat-core", editable = "../../../packages/chat-core" },
+    { name = "quri-chat-presentation-adapters", editable = "../../../packages/chat-presentation-adapters" },
+    { name = "quri-contracts", editable = "../../../packages/contracts" },
     { name = "tiktoken", specifier = ">=0.5.0" },
 ]
 
 [[package]]
 name = "quri-primitives"
 version = "0.1.0"
-source = { editable = "../../packages/primitives" }
+source = { editable = "../../../packages/primitives" }
 
 [package.metadata]
 requires-dist = [

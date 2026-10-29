@@ -1,12 +1,12 @@
-// Python のエージェント（apps/desktop/agent）を子プロセスとして動かし、標準入出力の JSON 行でやり取りする
+// Python のバックエンド（apps/desktop/backend）を子プロセスとして動かし、標準入出力の JSON 行でやり取りする
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import path from "node:path";
 import readline from "node:readline";
 
-const AGENT_DIR = path.resolve(__dirname, "../../../desktop-agent");
+const BACKEND_DIR = path.resolve(__dirname, "../../backend");
 
-// エージェントからの 1 行。どの要求への応答かを id で示す（cloud_get・open_url は id を持たない）
-export interface AgentEvent {
+// バックエンドからの 1 行。どの要求への応答かを id で示す（cloud_get・open_url は id を持たない）
+export interface BackendEvent {
   id?: string;
   event: string;
   [key: string]: unknown;
@@ -17,23 +17,23 @@ export interface CloudGetRequest {
   path: string;
 }
 
-type EventHandler = (message: AgentEvent) => void;
+type EventHandler = (message: BackendEvent) => void;
 
-// 開発中は uv でエージェントを起動する。同梱した Python で動かすときは QURI_DESKTOP_AGENT_CMD で差し替える
-function agentCommand(): { command: string; args: string[] } {
-  if (process.env.QURI_DESKTOP_AGENT_CMD) {
-    const [command, ...args] = process.env.QURI_DESKTOP_AGENT_CMD.split(" ");
+// 開発中は uv でバックエンドを起動する。同梱した Python で動かすときは QURI_DESKTOP_BACKEND_CMD で差し替える
+function backendCommand(): { command: string; args: string[] } {
+  if (process.env.QURI_DESKTOP_BACKEND_CMD) {
+    const [command, ...args] = process.env.QURI_DESKTOP_BACKEND_CMD.split(" ");
     return { command, args };
   }
   return {
     command: "uv",
-    args: ["run", "--quiet", "--project", AGENT_DIR, "quri-desktop-agent", "serve"],
+    args: ["run", "--quiet", "--project", BACKEND_DIR, "quri-desktop-backend", "serve"],
   };
 }
 
 const TERMINAL_EVENTS = new Set(["done", "error", "cancelled"]);
 
-export class Agent {
+export class Backend {
   private readonly handlers = new Map<string, EventHandler>();
   private nextId = 1;
   private readonly process: ChildProcessWithoutNullStreams;
@@ -43,18 +43,18 @@ export class Agent {
     onOpenUrl: (url: string) => void;
     onExit: (code: number | null) => void;
   }) {
-    const { command, args } = agentCommand();
+    const { command, args } = backendCommand();
     this.process = spawn(command, args, {
-      cwd: AGENT_DIR,
+      cwd: BACKEND_DIR,
       env: { ...process.env, PYTHONUNBUFFERED: "1" },
       stdio: ["pipe", "pipe", "pipe"],
     });
     readline.createInterface({ input: this.process.stdout }).on("line", (line) => {
-      let message: AgentEvent;
+      let message: BackendEvent;
       try {
-        message = JSON.parse(line) as AgentEvent;
+        message = JSON.parse(line) as BackendEvent;
       } catch {
-        console.error("[agent] 応答を読めませんでした:", line);
+        console.error("[backend] 応答を読めませんでした:", line);
         return;
       }
       if (message.event === "cloud_get") {
@@ -70,7 +70,7 @@ export class Agent {
       handler(message);
       if (TERMINAL_EVENTS.has(message.event)) this.handlers.delete(message.id);
     });
-    this.process.stderr.on("data", (chunk: Buffer) => process.stderr.write(`[agent] ${chunk}`));
+    this.process.stderr.on("data", (chunk: Buffer) => process.stderr.write(`[backend] ${chunk}`));
     this.process.on("exit", (code) => callbacks.onExit(code));
   }
 
@@ -87,9 +87,9 @@ export class Agent {
   }
 
   // 1 つの結果だけを待つ要求（status など）。最後に受け取った done 以外のイベントを返す
-  call(method: string, params: object = {}): Promise<AgentEvent | null> {
+  call(method: string, params: object = {}): Promise<BackendEvent | null> {
     return new Promise((resolve, reject) => {
-      let result: AgentEvent | null = null;
+      let result: BackendEvent | null = null;
       this.request(method, params, (message) => {
         if (message.event === "error") reject(new Error(String(message.message)));
         else if (message.event === "done") resolve(result);
@@ -103,7 +103,7 @@ export class Agent {
   }
 
   stop(): void {
-    // 標準入力を閉じると、エージェントは実行中の処理を止めて終わる
+    // 標準入力を閉じると、バックエンドは実行中の処理を止めて終わる
     this.process.stdin.end();
   }
 }

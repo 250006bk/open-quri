@@ -2,5 +2,5 @@
 import fs from "node:fs";
 
 for (const file of ["setup.html", "style.css"]) {
-  fs.cpSync(`src/setup/${file}`, `out/setup/${file}`);
+  fs.cpSync(`src/renderer/setup/${file}`, `out/renderer/setup/${file}`);
 }

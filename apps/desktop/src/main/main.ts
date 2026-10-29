@@ -1,8 +1,8 @@
 // Quri デスクトップアプリの外殻（検証用）
 //
 // - 画面は learning-app（ローカル demo-api モードでビルドし、app://quri/ で配る。learning-app のコードは変えない）
-// - main が app://quri/v1/* を振り分ける: チャット・スレッドはローカルのエージェント、そのほかはクラウドの Quri
-// - Auth0 のトークンは main だけが持ち、ChatGPT の資格情報はエージェントだけが持つ。画面にはどちらも渡さない
+// - main が app://quri/v1/* を振り分ける: チャット・スレッドはローカルのバックエンド、そのほかはクラウドの Quri
+// - Auth0 のトークンは main だけが持ち、ChatGPT の資格情報はバックエンドだけが持つ。画面にはどちらも渡さない
 // - ログイン・サインインは OS のブラウザで行う
 import {
   app,
@@ -16,16 +16,16 @@ import {
   shell,
 } from "electron";
 import path from "node:path";
-import { Agent, type CloudGetRequest } from "./agent";
+import { Backend, type CloudGetRequest } from "./backend";
 import * as cloudAuth from "./cloud-auth";
 import { cloudApiUrl, materialsOrigin, invalidSettings } from "./config";
 import { createHandler } from "./router";
 
 const APP_ORIGIN = "app://quri";
-// エージェントが開いてよい URL（ChatGPT のサインイン画面だけ）
+// バックエンドが開いてよい URL（ChatGPT のサインイン画面だけ）
 const CHATGPT_SIGN_IN_HOST = "auth.openai.com";
-// エージェントがクラウドから読んでよいもの（講座と講義の詳細だけ）。「..」などで外れないよう、slug の文字も絞る
-const AGENT_READABLE_PATH = /^\/v1\/courses\/[\w-]+(\/lectures\/[\w-]+)?$/;
+// バックエンドがクラウドから読んでよいもの（講座と講義の詳細だけ）。「..」などで外れないよう、slug の文字も絞る
+const BACKEND_READABLE_PATH = /^\/v1\/courses\/[\w-]+(\/lectures\/[\w-]+)?$/;
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -41,17 +41,17 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 let mainWindow: BrowserWindow | null = null;
-let agent: Agent;
+let backend: Backend;
 
 function showSetup(): void {
-  void mainWindow?.loadFile(path.join(__dirname, "..", "setup", "setup.html"));
+  void mainWindow?.loadFile(path.join(__dirname, "..", "renderer", "setup", "setup.html"));
 }
 
-// エージェントがクラウドの Quri を読むとき（講座・講義の名前など）は、main がトークンを付けて取りに行く
+// バックエンドがクラウドの Quri を読むとき（講座・講義の名前など）は、main がトークンを付けて取りに行く
 async function cloudGet({ request_id, path: apiPath }: CloudGetRequest): Promise<void> {
   let result: { request_id: string; status: number; body: unknown };
   try {
-    if (!AGENT_READABLE_PATH.test(apiPath)) throw new Error(`許可していないパス: ${apiPath}`);
+    if (!BACKEND_READABLE_PATH.test(apiPath)) throw new Error(`許可していないパス: ${apiPath}`);
     const target = new URL(apiPath, cloudApiUrl);
     const response = await net.fetch(target.toString(), {
       headers: { authorization: `Bearer ${cloudAuth.accessToken()}` },
@@ -65,11 +65,11 @@ async function cloudGet({ request_id, path: apiPath }: CloudGetRequest): Promise
     console.error("[cloud_get]", error);
     result = { request_id, status: 502, body: null };
   }
-  agent.write({ method: "cloud_result", params: result });
+  backend.write({ method: "cloud_result", params: result });
 }
 
-function startAgent(): void {
-  agent = new Agent({
+function startBackend(): void {
+  backend = new Backend({
     onCloudGet: (request) => void cloudGet(request),
     onOpenUrl: (url) => {
       const target = URL.parse(url);
@@ -77,7 +77,7 @@ function startAgent(): void {
         void shell.openExternal(target.toString());
       }
     },
-    onExit: (code) => console.error(`[agent] 終了しました (code=${code})`),
+    onExit: (code) => console.error(`[backend] 終了しました (code=${code})`),
   });
 }
 
@@ -116,7 +116,7 @@ function assertFromSetupPage(event: IpcMainInvokeEvent): void {
 
 ipcMain.handle("setup:status", async (event): Promise<SetupStatus> => {
   assertFromSetupPage(event);
-  const chatgpt = await agent.call("status");
+  const chatgpt = await backend.call("status");
   return {
     quriSignedIn: cloudAuth.accessToken() !== null,
     chatgpt: {
@@ -133,7 +133,7 @@ ipcMain.handle("setup:quri-login", async (event) => {
 
 ipcMain.handle("setup:chatgpt-login", async (event) => {
   assertFromSetupPage(event);
-  await agent.call("login");
+  await backend.call("login");
 });
 
 ipcMain.handle("setup:open-app", async (event) => {
@@ -168,11 +168,11 @@ void app.whenReady().then(() => {
     return;
   }
   allowMaterialsFromApp();
-  startAgent();
+  startBackend();
   protocol.handle(
     "app",
     createHandler({
-      agent,
+      backend,
       accessToken: () => cloudAuth.accessToken(),
       // クラウドのトークンが切れたら、準備画面に戻ってログインし直してもらう
       onUnauthorized: () => setTimeout(showSetup, 0),
@@ -183,4 +183,4 @@ void app.whenReady().then(() => {
 
 app.on("window-all-closed", () => app.quit());
 
-app.on("before-quit", () => agent?.stop());
+app.on("before-quit", () => backend?.stop());

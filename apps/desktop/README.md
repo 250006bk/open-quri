@@ -6,32 +6,36 @@
 ## 構成
 
 ```
+apps/desktop/
+├── src/
+│   ├── main/       # main プロセス。要求の振り分け、クラウドへのログイン、バックエンドの起動
+│   ├── preload/    # 準備画面にだけ公開する操作
+│   └── renderer/   # 準備画面（ログインと ChatGPT への接続）。学習の画面は learning-app を使う
+└── backend/        # Python のバックエンド（uv のプロジェクト）
+```
+
+```
 learning-app（app://quri/。ローカル demo-api モードでビルドし、learning-app のコードは変えない）
    │ app://quri/v1/*
    ▼
 Electron の main（src/main/router.ts）
-   ├─ /v1/chat・/v1/threads・/v1/messages → エージェント（apps/desktop-agent。標準入出力でつなぎ、ポートを開かない）
+   ├─ /v1/chat・/v1/threads・/v1/messages → バックエンド（標準入出力でつなぎ、ポートを開かない）
    └─ そのほかの /v1/*                       → クラウドの Quri。main が Auth0 のトークンを付ける
 ```
 
-- `apps/desktop`（このディレクトリ）: Electron の外殻（TypeScript）
-  - `src/main/`: main プロセス。要求の振り分け、クラウドへのログイン（Auth0 の Device Authorization Flow）、
-    エージェントの起動
-  - `src/preload/`・`src/setup/`: 準備画面（ログインと ChatGPT への接続）と、そこにだけ公開する操作
-- `apps/desktop-agent`: Python のエージェント。`packages/chat-core` と `apps/demo-api` のチャット・スレッドの部品を、
-  Pydantic AI の `openai-chatgpt` provider（Sign in with ChatGPT）で動かす。講座・講義の名前は、main にクラウドへの
-  取得を頼む
+バックエンドは、`packages/chat-core` と `apps/demo-api` のチャット・スレッドの部品を、Pydantic AI の
+`openai-chatgpt` provider（Sign in with ChatGPT）で動かします。講座・講義の名前は、main にクラウドへの取得を頼みます。
 
 クラウドの Quri のトークンは main だけが持ち、OS の暗号化（`safeStorage`）で保存します。ChatGPT の資格情報は
-エージェントだけが持ちます。learning-app の画面には、どちらも渡しません。ログインとサインインは OS のブラウザで行います。
+バックエンドだけが持ちます。learning-app の画面には、どちらも渡しません。ログインとサインインは OS のブラウザで行います。
 
 ## 起動
 
 uv と Node.js 24、pnpm が要ります。リポジトリのルートで `pnpm install` を済ませてから、次を実行します。
 
 ```bash
-cd apps/desktop-agent && uv sync
-cd ../desktop
+cd apps/desktop/backend && uv sync
+cd ..
 pnpm build:web   # learning-app を web-dist/ にビルドする
 pnpm start       # TypeScript をビルドして起動する（初回は Electron 本体を取得する）
 pnpm typecheck   # 型検査だけ
@@ -59,9 +63,9 @@ pnpm typecheck   # 型検査だけ
 
 ## 試作での回避（製品では直すもの）
 
-- **教材検索なし**: クラウドに、エージェントが教材を検索する API がまだないため、回答は講座名・講義名を踏まえた一般知識
+- **教材検索なし**: クラウドに、AI が教材を検索するための API がまだないため、回答は講座名・講義名を踏まえた一般知識
 - **教材ファイルの CORS**: 教材の配信元がアプリのオリジンを許可していないため、main が応答に app://quri を許可する
   ヘッダーを足している（製品では配信元の CORS にアプリのオリジンを足すか、main 経由で取得する）
 - **PDF の表示部品**: material-viewer が `//unpkg.com/...` から読むため、main が app://unpkg.com を https に回している
   （製品では部品を同梱する）
-- **demo-api の読み込み**: demo-api はパッケージとしてインストールできないため、エージェントがパスを通して読み込んでいる
+- **demo-api の読み込み**: demo-api はパッケージとしてインストールできないため、バックエンドがパスを通して読み込んでいる

@@ -1,12 +1,12 @@
 // app://quri/ の要求を振り分ける
 //
-// - /v1/chat・/v1/threads・/v1/messages: ローカルのエージェント（ChatGPT のプランで回答し、会話は手元に保存）
+// - /v1/chat・/v1/threads・/v1/messages: ローカルのバックエンド（ChatGPT のプランで回答し、会話は手元に保存）
 // - そのほかの /v1/*: クラウドの Quri（講座・講義・教材・設定など）。main が Auth0 のトークンを付ける
 // - それ以外: learning-app のビルド（画面の中の移動先には index.html を返す）
 import { net } from "electron";
 import fs from "node:fs";
 import path from "node:path";
-import type { Agent } from "./agent";
+import type { Backend } from "./backend";
 import { cloudApiUrl } from "./config";
 
 const WEB_DIR = path.resolve(__dirname, "../../web-dist");
@@ -62,7 +62,7 @@ async function forwardToCloud(
   return response;
 }
 
-async function forwardToAgent(request: Request, url: URL, agent: Agent): Promise<Response> {
+async function forwardToBackend(request: Request, url: URL, backend: Backend): Promise<Response> {
   const buffer = await request.arrayBuffer();
   return new Promise((resolve, reject) => {
     let controller!: ReadableStreamDefaultController<Uint8Array>;
@@ -72,10 +72,10 @@ async function forwardToAgent(request: Request, url: URL, agent: Agent): Promise
         controller = c;
       },
       cancel() {
-        agent.cancel(requestId);
+        backend.cancel(requestId);
       },
     });
-    requestId = agent.request(
+    requestId = backend.request(
       "http",
       {
         method: request.method,
@@ -114,11 +114,11 @@ async function forwardToAgent(request: Request, url: URL, agent: Agent): Promise
 }
 
 export function createHandler(options: {
-  agent: Agent;
+  backend: Backend;
   accessToken: () => string | null;
   onUnauthorized: () => void;
 }): (request: Request) => Promise<Response> {
-  const { agent, accessToken, onUnauthorized } = options;
+  const { backend, accessToken, onUnauthorized } = options;
   return async (request) => {
     const url = new URL(request.url);
     if (url.host === PDF_WORKER_HOST) {
@@ -127,7 +127,7 @@ export function createHandler(options: {
     }
     if (url.host !== "quri") return new Response("not found", { status: 404 });
     if (!url.pathname.startsWith("/v1/")) return serveStatic(url.pathname);
-    if (LOCAL_API.test(url.pathname)) return forwardToAgent(request, url, agent);
+    if (LOCAL_API.test(url.pathname)) return forwardToBackend(request, url, backend);
     return forwardToCloud(request, url, accessToken, onUnauthorized);
   };
 }

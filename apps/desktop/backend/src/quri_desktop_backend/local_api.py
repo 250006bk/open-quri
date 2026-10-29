@@ -24,9 +24,9 @@ from quri_chat_core.domain.value_objects.scope import LectureScope, Scope
 from quri_chat_core.infrastructure.agent_factory import DEFAULT_USAGE_LIMITS
 from quri_chat_core.infrastructure.pydantic_ai_engine import PydanticAIChatEngine
 
-from quri_desktop_agent.engine import credential_store, model_name
+from quri_desktop_backend.engine import credential_store, model_name
 
-_DEMO_API_DIR = Path(__file__).resolve().parents[3] / "demo-api"
+_DEMO_API_DIR = Path(__file__).resolve().parents[4] / "demo-api"
 # demo-api はパッケージとしてインストールできない（uv の package = false、モジュール名 src）ため、
 # 検証ではパスを通して読み込む
 if str(_DEMO_API_DIR) not in sys.path:

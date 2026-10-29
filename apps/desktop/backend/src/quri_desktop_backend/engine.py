@@ -7,7 +7,7 @@ import os
 
 from pydantic_ai.providers.openai_chatgpt import OpenAIChatGPTOAuthFlow
 
-from quri_desktop_agent.credentials import (
+from quri_desktop_backend.credentials import (
     FileCredentialStore,
     default_data_dir,
     load_or_create_host_id,

@@ -1,16 +1,16 @@
 """コマンド
 
-quri-desktop-agent serve    デスクトップアプリの外殻と標準入出力でやり取りする（外殻が起動する）
-quri-desktop-agent login    ChatGPT にサインインし、プランの利用を許可してもらう（外殻を使わずに試すとき）
+quri-desktop-backend serve    デスクトップアプリの外殻と標準入出力でやり取りする（外殻が起動する）
+quri-desktop-backend login    ChatGPT にサインインし、プランの利用を許可してもらう（外殻を使わずに試すとき）
 """
 
 import argparse
 import asyncio
 import webbrowser
 
-from quri_desktop_agent.credentials import default_data_dir
-from quri_desktop_agent.engine import create_login_flow, credential_store
-from quri_desktop_agent.server import serve
+from quri_desktop_backend.credentials import default_data_dir
+from quri_desktop_backend.engine import create_login_flow, credential_store
+from quri_desktop_backend.server import serve
 
 
 async def _login() -> None:
@@ -30,7 +30,7 @@ async def _login() -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="quri-desktop-agent")
+    parser = argparse.ArgumentParser(prog="quri-desktop-backend")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("serve")
     sub.add_parser("login")

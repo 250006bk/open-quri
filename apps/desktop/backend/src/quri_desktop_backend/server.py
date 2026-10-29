@@ -1,17 +1,17 @@
 """デスクトップアプリの外殻（Electron の main プロセス）と、標準入出力でやり取りする
 
-ポートを開かないので、この PC のほかのプロセスやブラウザのページからエージェントに触れられない。
+ポートを開かないので、この PC のほかのプロセスやブラウザのページからバックエンドに触れられない。
 1 行に 1 つの JSON を読み書きする。
 
-  外殻 → エージェント: {"id": "1", "method": "status" | "login" | "logout" | "http" | "cancel", "params": {...}}
-  エージェント → 外殻: {"id": "1", "event": "...", ...}  （1 つの要求に複数の event を返し、最後は done か error）
+  外殻 → バックエンド: {"id": "1", "method": "status" | "login" | "logout" | "http" | "cancel", "params": {...}}
+  バックエンド → 外殻: {"id": "1", "event": "...", ...}  （1 つの要求に複数の event を返し、最後は done か error）
 
 http は learning-app の要求（チャット・スレッド・メッセージ）をローカルの API で処理し、応答を http_start と
 http_body（base64）で少しずつ返す（SSE をそのまま流すため）。
 
-エージェントからクラウドの Quri を読むときは、外殻に頼む（Auth0 のトークンは外殻だけが持つ）。
-  エージェント → 外殻: {"event": "cloud_get", "request_id": "c1", "path": "/v1/courses/..."}
-  外殻 → エージェント: {"method": "cloud_result", "params": {"request_id": "c1", "status": 200, "body": {...}}}
+バックエンドからクラウドの Quri を読むときは、外殻に頼む（Auth0 のトークンは外殻だけが持つ）。
+  バックエンド → 外殻: {"event": "cloud_get", "request_id": "c1", "path": "/v1/courses/..."}
+  外殻 → バックエンド: {"method": "cloud_result", "params": {"request_id": "c1", "status": 200, "body": {...}}}
 
 ログは標準エラーに出す（標準出力は応答だけにする）。
 """
@@ -29,9 +29,9 @@ from typing import Any
 from fastapi import FastAPI
 from pydantic_ai.exceptions import UserError
 
-from quri_desktop_agent.credentials import default_data_dir
-from quri_desktop_agent.engine import create_login_flow, credential_store, model_name
-from quri_desktop_agent.local_api import create_local_api
+from quri_desktop_backend.credentials import default_data_dir
+from quri_desktop_backend.engine import create_login_flow, credential_store, model_name
+from quri_desktop_backend.local_api import create_local_api
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +79,7 @@ class CloudBridge:
             future.set_result(params)
 
 
-class Agent:
+class Backend:
     def __init__(self) -> None:
         self.cloud = CloudBridge()
         self._local_api: FastAPI | None = None
@@ -164,7 +164,7 @@ class Agent:
 def _error_message(error: Exception) -> str:
     if isinstance(error, UserError):
         return str(error)
-    return "エージェントでエラーが起きました。"
+    return "バックエンドでエラーが起きました。"
 
 
 async def _run(
@@ -188,20 +188,20 @@ async def _run(
 
 async def serve() -> None:
     logging.basicConfig(stream=sys.stderr, level=logging.INFO)
-    agent = Agent()
-    handlers = agent.handlers()
+    backend = Backend()
+    handlers = backend.handlers()
     loop = asyncio.get_running_loop()
     reader = asyncio.StreamReader(limit=16 * 1024 * 1024)
     await loop.connect_read_pipe(lambda: asyncio.StreamReaderProtocol(reader), sys.stdin)
     tasks: dict[str, asyncio.Task[None]] = {}
     _emit({"event": "ready"})
-    # 外殻が終了して標準入力が閉じたら、エージェントも終わる
+    # 外殻が終了して標準入力が閉じたら、バックエンドも終わる
     while line := await reader.readline():
         request = json.loads(line)
         method = request["method"]
         params = request.get("params", {})
         if method == "cloud_result":
-            agent.cloud.resolve(params)
+            backend.cloud.resolve(params)
             continue
         request_id = str(request["id"])
         if method == "cancel":
