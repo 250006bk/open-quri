@@ -9,8 +9,12 @@ function element<T extends HTMLElement>(id: string): T {
 }
 
 async function refresh(): Promise<void> {
-  const { quriSignedIn, chatgpt } = await bridge.status();
-  element("quri-status").textContent = quriSignedIn ? "ログイン済み" : "ログインしていません";
+  const { quriSignedIn, quriLoginUnreadable, chatgpt } = await bridge.status();
+  element("quri-status").textContent = quriSignedIn
+    ? "ログイン済み"
+    : quriLoginUnreadable
+      ? "保存したログイン情報を読めませんでした（キーチェーンの使用が許可されなかったなど）。もう一度ログインしてください。"
+      : "ログインしていません";
   element("quri-login").hidden = quriSignedIn;
   element("chatgpt-status").textContent = chatgpt.signed_in
     ? `接続済み（モデル ${chatgpt.model}）`

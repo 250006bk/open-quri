@@ -2,6 +2,8 @@
 
 interface SetupStatus {
   quriSignedIn: boolean;
+  // 保存したログイン情報を読めなかった（キーチェーンの確認で拒否されたなど）
+  quriLoginUnreadable: boolean;
   chatgpt: { signed_in: boolean; model: string };
 }
 

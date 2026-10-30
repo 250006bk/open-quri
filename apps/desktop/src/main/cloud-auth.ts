@@ -1,7 +1,7 @@
 // クラウドの Quri へのログイン（Auth0 の Device Authorization Flow）
 //
 // ログインは OS のブラウザで行い、アクセストークンは main プロセスだけが持つ（画面には渡さない）。
-// 検証では、OS の暗号化（safeStorage。mac はキーチェーン）で暗号化してファイルに保存し、起動し直しても使えるようにする。
+// 起動し直しても使えるよう、OS の暗号化（safeStorage。mac はキーチェーンにある鍵）で暗号化してファイルに保存する。
 import { app, safeStorage, shell } from "electron";
 import fs from "node:fs";
 import path from "node:path";
@@ -35,29 +35,48 @@ const tokenFile = () => path.join(app.getPath("userData"), "quri-cloud-token.bin
 const EXPIRY_MARGIN_MS = 60_000;
 
 let session: Session | null = null;
+// 保存したログイン情報を読むのは、起動してから一度だけ。読めなかった（キーチェーンの確認で拒否された、
+// 署名が変わって鍵を使えないなど）ときに、要求のたびに読み直してキーチェーンの確認を出し続けないため
+let loaded = false;
+let unreadable = false;
 
 function load(): void {
+  loaded = true;
+  if (!fs.existsSync(tokenFile())) return;
   try {
     session = JSON.parse(safeStorage.decryptString(fs.readFileSync(tokenFile()))) as Session;
-  } catch {
-    session = null;
+  } catch (error) {
+    console.error("[cloud-auth] 保存したログイン情報を読めませんでした", error);
+    unreadable = true;
   }
 }
 
 function save(): void {
-  fs.writeFileSync(tokenFile(), safeStorage.encryptString(JSON.stringify(session)), {
-    mode: 0o600,
-  });
+  try {
+    fs.writeFileSync(tokenFile(), safeStorage.encryptString(JSON.stringify(session)), {
+      mode: 0o600,
+    });
+  } catch (error) {
+    // 保存できなくても、このあいだは使える（次に起動したときはログインし直す）
+    console.error("[cloud-auth] ログイン情報を保存できませんでした", error);
+  }
 }
 
 export function accessToken(): string | null {
-  if (!session) load();
+  if (!loaded) load();
   if (!session || Date.now() > session.expiresAt - EXPIRY_MARGIN_MS) return null;
   return session.accessToken;
 }
 
+// 保存したログイン情報を読めなかったか（準備画面で、ログインし直すよう案内する）
+export function storedLoginUnreadable(): boolean {
+  if (!loaded) load();
+  return unreadable && session === null;
+}
+
 export function logout(): void {
   session = null;
+  unreadable = false;
   fs.rmSync(tokenFile(), { force: true });
 }
 

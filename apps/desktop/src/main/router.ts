@@ -50,11 +50,17 @@ async function forwardToCloud(
   accessToken: () => string | null,
   onUnauthorized: () => void,
 ): Promise<Response> {
+  const token = accessToken();
+  if (!token) {
+    // ログインしていない（期限切れ、保存した情報を読めないなど）なら、クラウドに送らず準備画面へ戻す
+    onUnauthorized();
+    return Response.json({ detail: "Quri にログインしてください。" }, { status: 401 });
+  }
   const headers = new Headers();
   for (const [name, value] of request.headers) {
     if (!DROPPED_HEADERS.has(name.toLowerCase())) headers.set(name, value);
   }
-  headers.set("authorization", `Bearer ${accessToken()}`);
+  headers.set("authorization", `Bearer ${token}`);
   const hasBody = !["GET", "HEAD"].includes(request.method);
   const response = await net.fetch(`${cloudApiUrl}${url.pathname}${url.search}`, {
     method: request.method,

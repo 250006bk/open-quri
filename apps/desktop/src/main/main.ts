@@ -44,7 +44,9 @@ let mainWindow: BrowserWindow | null = null;
 let backend: Backend;
 
 function showSetup(): void {
-  void mainWindow?.loadFile(path.join(__dirname, "..", "renderer", "setup", "setup.html"));
+  // 画面の読み込み中に要求がいくつも 401 になっても、準備画面へ戻すのは一度だけにする
+  if (!mainWindow || mainWindow.webContents.getURL().startsWith("file://")) return;
+  void mainWindow.loadFile(path.join(__dirname, "..", "renderer", "setup", "setup.html"));
 }
 
 // バックエンドがクラウドの Quri を読むとき（講座・講義の名前など）は、main がトークンを付けて取りに行く
@@ -119,6 +121,7 @@ ipcMain.handle("setup:status", async (event): Promise<SetupStatus> => {
   const chatgpt = await backend.call("status");
   return {
     quriSignedIn: cloudAuth.accessToken() !== null,
+    quriLoginUnreadable: cloudAuth.storedLoginUnreadable(),
     chatgpt: {
       signed_in: chatgpt?.signed_in === true,
       model: typeof chatgpt?.model === "string" ? chatgpt.model : "",
