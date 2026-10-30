@@ -8,13 +8,17 @@ function element<T extends HTMLElement>(id: string): T {
   return found as T;
 }
 
+function quriStatusText(signedIn: boolean, loginUnreadable: boolean): string {
+  if (signedIn) return "ログイン済み";
+  if (loginUnreadable) {
+    return "保存したログイン情報を読めませんでした（キーチェーンの使用が許可されなかったなど）。もう一度ログインしてください。";
+  }
+  return "ログインしていません";
+}
+
 async function refresh(): Promise<void> {
   const { quriSignedIn, quriLoginUnreadable, chatgpt } = await bridge.status();
-  element("quri-status").textContent = quriSignedIn
-    ? "ログイン済み"
-    : quriLoginUnreadable
-      ? "保存したログイン情報を読めませんでした（キーチェーンの使用が許可されなかったなど）。もう一度ログインしてください。"
-      : "ログインしていません";
+  element("quri-status").textContent = quriStatusText(quriSignedIn, quriLoginUnreadable);
   element("quri-login").hidden = quriSignedIn;
   element("chatgpt-status").textContent = chatgpt.signed_in
     ? `接続済み（モデル ${chatgpt.model}）`
