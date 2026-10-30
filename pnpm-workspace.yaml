@@ -3,5 +3,9 @@ packages:
   - 'packages/*'
 allowBuilds:
   browser-tabs-lock: true
+  # Electron 本体は初回の起動時に取得する（CI の install では取得しない）
+  electron: false
+  # electron-builder の依存（Windows の Squirrel 用）。dmg・NSIS の作成には使わない
+  electron-winstaller: false
   esbuild: true
   msw: true

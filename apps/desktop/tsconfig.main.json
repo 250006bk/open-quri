@@ -1,0 +1,12 @@
+{
+  // main と preload（Node.js・Electron 側。CommonJS で出力する）
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "esModuleInterop": true,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  },
+  "include": ["src/main", "src/preload", "src/types"]
+}

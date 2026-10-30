@@ -1,0 +1,103 @@
+# Quri デスクトップアプリ（検証用）
+
+講座と教材はクラウドの Quri から読み込み、AI への質問は受講生の ChatGPT のプランを使って PC の中で処理する
+デスクトップアプリの試作です。製品のコードではありません。
+
+## 構成
+
+```
+apps/desktop/
+├── src/
+│   ├── main/       # main プロセス。要求の振り分け、クラウドへのログイン、バックエンドの起動
+│   ├── preload/    # 準備画面にだけ公開する操作
+│   └── renderer/   # 準備画面（ログインと ChatGPT への接続）。学習の画面は learning-app を使う
+└── backend/        # Python のバックエンド（uv のプロジェクト）
+```
+
+```
+learning-app（app://quri/。ローカル demo-api モードでビルドし、learning-app のコードは変えない）
+   │ app://quri/v1/*
+   ▼
+Electron の main（src/main/router.ts）
+   ├─ /v1/chat・/v1/threads・/v1/messages → バックエンド（標準入出力でつなぎ、ポートを開かない）
+   └─ そのほかの /v1/*                       → クラウドの Quri。main が Auth0 のトークンを付ける
+```
+
+バックエンドは、`packages/chat-core` と `apps/demo-api` のチャット・スレッドの部品を、Pydantic AI の
+`openai-chatgpt` provider（Sign in with ChatGPT）で動かします。講座・講義の名前は、main にクラウドへの取得を頼みます。
+
+クラウドの Quri のトークンは main だけが持ち、OS の暗号化（`safeStorage`）で保存します。ChatGPT の資格情報は
+バックエンドだけが持ちます。learning-app の画面には、どちらも渡しません。ログインとサインインは OS のブラウザで行います。
+
+## 起動
+
+uv と Node.js 24、pnpm が要ります。リポジトリのルートで `pnpm install` を済ませてから、次を実行します。
+
+```bash
+cd apps/desktop/backend && uv sync
+cd ..
+pnpm build:web   # learning-app を web-dist/ にビルドする
+pnpm start       # TypeScript をビルドして起動する（初回は Electron 本体を取得する）
+pnpm typecheck   # 型検査だけ
+```
+
+接続先は環境変数で渡します。足りないか正しくないと、起動時に知らせて終了します。
+
+| 環境変数 | 内容 |
+| --- | --- |
+| `QURI_CLOUD_API_URL` | クラウドの Quri の API の URL |
+| `QURI_CLOUD_MATERIALS_ORIGIN` | 教材ファイルの配信元のオリジン |
+| `QURI_CLOUD_AUTH0_DOMAIN` | Auth0 のテナントのドメイン |
+| `QURI_CLOUD_AUTH0_CLIENT_ID` | Device Authorization Flow を許可した Native Application の client_id |
+| `QURI_CLOUD_AUTH0_AUDIENCE` | API の audience |
+| `QURI_DESKTOP_MODEL` | 回答するモデル（任意。既定 `gpt-6.1-sol`。ChatGPT のプラン経由では `gpt-5.4` は使えない） |
+
+準備画面で次の 2 つを済ませると、「Quri を開く」で learning-app が開きます。
+
+1. **Quri にログイン**: OS のブラウザで Auth0 が開きます。表示されたコードを確かめて承認してください
+   （Refresh Token は要求しないので、期限が切れたらログインし直します）
+2. **ChatGPT に接続**: **個人の Plus / Pro** のアカウントで「Quri Desktop (dev)」にプランの利用を許可してください。
+   組織のワークスペース（Business・Enterprise・Edu）は `3p_delegated_access_policy_denied` で断られることがあります
+
+資格情報は OS のアプリのデータの場所に保存します（mac では `~/Library/Application Support/` の下）。
+
+## 配布用のアプリを作る（mac・Apple Silicon）
+
+```bash
+pnpm dist:mac            # release/Quri Desktop-<版>-arm64.dmg を作る（証明書があれば署名する）
+pnpm dist:mac:unsigned   # 証明書があっても署名しない（手元で確かめるだけのとき）
+```
+
+TypeScript、learning-app、Python（`scripts/build-backend.sh`）の順にビルドし、electron-builder で dmg にします。
+アプリには次のものを同梱し、受講生の PC に Python や Node.js がなくても動きます。
+
+- `Contents/Resources/python`: 単体で動く Python（python-build-standalone）に、バックエンドのロックファイルどおりの依存と
+  バックエンドを入れたもの
+- `Contents/Resources/demo-api`: バックエンドが使う demo-api の部品
+- `Contents/Resources/web-dist`: learning-app のビルド
+- `Contents/Resources/config.json`（任意）: 接続先の設定。キーは環境変数と同じ。リポジトリには置かず、ビルドする側が
+  `build/config.json` を用意する（Finder から起動したアプリには環境変数が渡らないため）
+
+electron-builder は依存を調べるために `pnpm` コマンドを呼ぶので、`pnpm` を PATH に通しておきます
+（`corepack enable` など）。
+
+手元で確かめるだけなら、Apple Developer Program の証明書は要りません。証明書がなければ署名せずに作り、
+作った Mac ではそのまま起動できます。ほかの Mac で開くには、署名と公証が要ります（ないと Gatekeeper に止められます）。
+
+- 署名: キーチェーンに Developer ID Application の証明書があれば、アプリ（同梱した Python を含む）と dmg に
+  hardened runtime で署名します。権限は `resources/entitlements.mac.plist`（V8 の JIT だけ）です。署名のときに
+  キーチェーンの確認が出たら「常に許可」を選びます（ファイルごとに聞かれるため）
+- 公証: 環境変数 `APPLE_KEYCHAIN_PROFILE` に、`xcrun notarytool store-credentials` で登録した資格情報の名前を渡すと、
+  electron-builder がアプリを公証します。dmg の公証と staple は、ビルドする側で行います
+
+## 試作での回避（製品では直すもの）
+
+- **教材検索なし**: クラウドに、AI が教材を検索するための API がまだないため、回答は講座名・講義名を踏まえた一般知識
+- **教材ファイルの CORS**: 教材の配信元がアプリのオリジンを許可していないため、main が応答に app://quri を許可する
+  ヘッダーを足している（製品では配信元の CORS にアプリのオリジンを足すか、main 経由で取得する）
+- **PDF の表示部品**: material-viewer が `//unpkg.com/...` から読むため、main が app://unpkg.com を https に回している
+  （製品では部品を同梱する）
+- **demo-api の利用（暫定）**: チャット・スレッド・フィードバックの API と会話の保存（SQLite）に、learning-app の
+  動作確認用の demo-api の部品を流用している。demo-api はパッケージとしてインストールできないため、バックエンドが
+  パスを通して読み込み、配布用のアプリにはその部品を同梱している（製品では、この部分を demo-api から独立した
+  パッケージに切り出し、demo-api とデスクトップアプリの両方から使う）

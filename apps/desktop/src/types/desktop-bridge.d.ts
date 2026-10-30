@@ -1,0 +1,20 @@
+// 準備画面に preload が公開する操作（main・preload・準備画面で共有する型）
+
+interface SetupStatus {
+  quriSignedIn: boolean;
+  // 保存したログイン情報を読めなかった（キーチェーンの確認で拒否されたなど）
+  quriLoginUnreadable: boolean;
+  chatgpt: { signed_in: boolean; model: string };
+}
+
+interface DesktopBridge {
+  status(): Promise<SetupStatus>;
+  quriLogin(): Promise<void>;
+  chatgptLogin(): Promise<void>;
+  openApp(): Promise<void>;
+  onQuriCode(callback: (code: string) => void): void;
+}
+
+interface Window {
+  desktop: DesktopBridge;
+}

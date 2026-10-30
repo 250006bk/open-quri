@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'"
+    />
+    <title>Quri</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Quri デスクトップ（検証版）</h1>
+      <p class="lead">
+        講座と教材はクラウドの Quri（staging）から読み込み、AI への質問はあなたの ChatGPT のプランで、この PC で処理します。
+      </p>
+
+      <section>
+        <h2>1. Quri にログイン</h2>
+        <p id="quri-status">確認しています…</p>
+        <p id="quri-code" class="code" hidden></p>
+        <button id="quri-login" type="button" hidden>ブラウザで Quri にログイン</button>
+        <p class="note">ログイン情報は、キーチェーンの鍵で暗号化してこの Mac に保存されます。</p>
+      </section>
+
+      <section>
+        <h2>2. ChatGPT に接続</h2>
+        <p id="chatgpt-status">確認しています…</p>
+        <button id="chatgpt-login" type="button" hidden>ブラウザで ChatGPT にサインイン</button>
+        <p class="note">個人の Plus / Pro のアカウントで、「Quri Desktop (dev)」にプランの利用を許可してください。</p>
+      </section>
+
+      <button id="open-app" type="button" class="primary" disabled>Quri を開く</button>
+      <p id="error" class="error" role="alert"></p>
+    </main>
+    <script src="setup.js"></script>
+  </body>
+</html>
