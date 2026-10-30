@@ -133,7 +133,7 @@ export function CourseScreen({
         {closed && (
           <p
             role="status"
-            className="rounded-xl border border-border bg-muted/50 px-4 py-3 text-sm text-muted-foreground"
+            className="rounded-xl border border-border bg-background px-4 py-3 text-sm text-muted-foreground"
           >
             {t('course_closed_notice')}
           </p>
