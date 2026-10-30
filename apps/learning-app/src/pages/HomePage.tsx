@@ -7,6 +7,7 @@ import { useChatStream } from '@/features/chat'
 import { useRecommendedQuestions } from '@/features/recommendations'
 import { t } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
+import { isCourseClosed } from '@/lib/course-closure'
 
 export default function HomePage() {
   const navigate = useNavigate()
@@ -48,6 +49,7 @@ export default function HomePage() {
         courseSlug: course.slug,
         courseTitle: course.title,
         totalLectures: course.lectures.length,
+        closed: isCourseClosed(course.closes_at, now),
         pastLecture: past
           ? { slug: past.slug, title: past.title, scheduledAt: past.scheduled_at! }
           : undefined,

@@ -40,6 +40,8 @@ export type SidebarCourse = {
   slug: string
   title: string
   lectures?: SidebarLecture[]
+  /** 提供終了済み。「提供終了したコース」の折りたたみ領域に表示する */
+  closed?: boolean
 }
 
 export type SidebarChat = {
@@ -194,6 +196,53 @@ function CourseTree({
   )
 }
 
+/**
+ * 提供終了したコースの折りたたみ領域。通常の一覧から外しつつ、履歴へ辿れるようにする。
+ * 表示中のコースが終了コースのときは、現在地が隠れないよう開いた状態で始める。
+ */
+function ClosedCourses({
+  courses,
+  activeCourseSlug,
+  activeLectureSlug,
+  onCourseClick,
+  onLectureClick,
+}: {
+  courses: SidebarCourse[]
+  activeCourseSlug?: string
+  activeLectureSlug?: string
+  onCourseClick?: (slug: string) => void
+  onLectureClick?: (courseSlug: string, lectureSlug: string) => void
+}) {
+  const [expanded, setExpanded] = useState(courses.some((c) => c.slug === activeCourseSlug))
+
+  return (
+    <div className="mt-6">
+      <button
+        onClick={() => setExpanded(!expanded)}
+        aria-expanded={expanded}
+        className="flex w-full items-center gap-1 rounded-lg px-3 py-1 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ChevronRight className={cn('size-3 transition-transform', expanded && 'rotate-90')} />
+        {t('nav_closed_courses')}
+      </button>
+      {expanded && (
+        <div className="mt-1 flex flex-col gap-0.5">
+          {courses.map((course) => (
+            <CourseTree
+              key={course.slug}
+              course={course}
+              activeCourseSlug={activeCourseSlug}
+              activeLectureSlug={activeLectureSlug}
+              onCourseClick={onCourseClick}
+              onLectureClick={onLectureClick}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function InstructorQuestionListItem({
   instructorQuestion,
   onClick,
@@ -315,6 +364,9 @@ function SidebarNav({
   | 'onRenameChat'
   | 'onInstructorQuestionClick'
 >) {
+  const activeCourses = courses.filter((c) => !c.closed)
+  const closedCourses = courses.filter((c) => c.closed)
+
   return (
     <div className="flex flex-col gap-0.5">
       {/* 新しいチャット */}
@@ -327,9 +379,9 @@ function SidebarNav({
       </button>
 
       {/* 受講中のコース */}
-      {courses.length > 0 && (
+      {activeCourses.length > 0 && (
         <SidebarSection label={t('nav_enrolled_courses')}>
-          {courses.map((course) => (
+          {activeCourses.map((course) => (
             <CourseTree
               key={course.slug}
               course={course}
@@ -340,6 +392,17 @@ function SidebarNav({
             />
           ))}
         </SidebarSection>
+      )}
+
+      {/* 提供終了したコース（折りたたみ） */}
+      {closedCourses.length > 0 && (
+        <ClosedCourses
+          courses={closedCourses}
+          activeCourseSlug={activeCourseSlug}
+          activeLectureSlug={activeLectureSlug}
+          onCourseClick={onCourseClick}
+          onLectureClick={onLectureClick}
+        />
       )}
 
       {/* 講師への質問（スレッド横断の一覧）。未読は常に表示し、既読は折りたたみ内に隠す。 */}

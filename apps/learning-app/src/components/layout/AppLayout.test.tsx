@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { stubMatchMedia } from '@/test/matchMedia'
-import { AppLayout, type SidebarChat } from './AppLayout'
+import { AppLayout, type SidebarChat, type SidebarCourse } from './AppLayout'
 
 const chats: SidebarChat[] = [
   { id: 'chat-1', title: 'Attention機構の直感的な理解' },
@@ -56,5 +56,72 @@ describe('AppLayout のサイドバー', () => {
     await user.type(input, '新しい名前{Enter}')
 
     expect(onRenameChat).toHaveBeenCalledWith(chats[0].id, '新しい名前')
+  })
+})
+
+describe('AppLayout のサイドバーの提供終了したコース', () => {
+  const courses: SidebarCourse[] = [
+    { slug: 'active', title: '継続中コース' },
+    { slug: 'closed', title: '終了コース', closed: true },
+  ]
+
+  function renderCourses(props: { activeCourseSlug?: string; onCourseClick?: () => void } = {}) {
+    stubMatchMedia(true)
+    render(
+      <AppLayout sidebarOpen onToggleSidebar={vi.fn()} courses={courses} {...props}>
+        <div>メインコンテンツ</div>
+      </AppLayout>
+    )
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('終了コースを受講中のコースに出さず、継続中コースだけを出す', () => {
+    renderCourses()
+
+    expect(screen.getByRole('button', { name: '継続中コース' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '終了コース' })).toBeNull()
+  })
+
+  it('終了コースがなければ折りたたみ領域を出さない', () => {
+    stubMatchMedia(true)
+    render(
+      <AppLayout
+        sidebarOpen
+        onToggleSidebar={vi.fn()}
+        courses={[{ slug: 'active', title: '継続中コース' }]}
+      >
+        <div>メインコンテンツ</div>
+      </AppLayout>
+    )
+
+    expect(screen.queryByRole('button', { name: /提供終了したコース/ })).toBeNull()
+  })
+
+  it('終了コースは既定で折りたたまれ、開くと選べる', async () => {
+    const user = userEvent.setup()
+    const onCourseClick = vi.fn()
+    renderCourses({ onCourseClick })
+
+    const toggle = screen.getByRole('button', { name: /提供終了したコース/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await user.click(screen.getByRole('button', { name: '終了コース' }))
+
+    expect(onCourseClick).toHaveBeenCalledWith('closed')
+  })
+
+  it('表示中のコースが終了コースなら、折りたたみ領域を開いた状態で出す', () => {
+    renderCourses({ activeCourseSlug: 'closed' })
+
+    expect(screen.getByRole('button', { name: /提供終了したコース/ })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    )
+    expect(screen.getByRole('button', { name: '終了コース' })).toBeInTheDocument()
   })
 })

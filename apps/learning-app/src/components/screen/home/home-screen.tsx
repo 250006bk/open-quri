@@ -5,7 +5,9 @@ import {
   PromptInputSubmit,
 } from '@/components/ui/prompt-input'
 import { ChatSuggestions, ChatSuggestion } from '@/components/ui/chat-suggestion'
-import { ArrowUp } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowUp, ChevronRight } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { t } from '@/i18n/messages'
 import type { LectureScheduleItem } from '../_shared/lecture-schedule-list'
 import { ScheduleTimeline, type TimelineEntry } from '../_shared/schedule-timeline'
@@ -21,6 +23,8 @@ export type CourseSchedule = {
   totalLectures: number
   pastLecture?: LectureScheduleItem
   nextLecture?: LectureScheduleItem
+  /** 提供終了済み。「提供終了したコース」の折りたたみ領域に表示する */
+  closed?: boolean
 }
 
 export type HomeScreenProps = {
@@ -44,6 +48,31 @@ export type HomeScreenProps = {
   onCourseClick?: (courseSlug: string) => void
 }
 
+function CourseList({
+  courses,
+  onCourseClick,
+}: {
+  courses: CourseSchedule[]
+  onCourseClick?: (courseSlug: string) => void
+}) {
+  return (
+    <div className="divide-y divide-border rounded-xl border border-border bg-card/80 backdrop-blur-sm">
+      {courses.map((course) => (
+        <button
+          key={course.courseSlug}
+          onClick={() => onCourseClick?.(course.courseSlug)}
+          className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left transition-colors hover:bg-muted/80 first:rounded-t-xl last:rounded-b-xl"
+        >
+          <span className="text-sm font-medium text-foreground">{course.courseTitle}</span>
+          <span className="text-xs text-muted-foreground">
+            {t('home_courses_lecture_total', { count: course.totalLectures })}
+          </span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
 /**
  * ホーム画面 — 新規チャットのウェルカム画面。
  * Presentational component: props で受け取った状態を描画するだけ。
@@ -59,9 +88,13 @@ export function HomeScreen({
   onLectureClick,
   onCourseClick,
 }: HomeScreenProps) {
-  // コース横断でタイムラインエントリを構築
+  const [closedExpanded, setClosedExpanded] = useState(false)
+  const activeCourses = courseSchedules.filter((c) => !c.closed)
+  const closedCourses = courseSchedules.filter((c) => c.closed)
+
+  // コース横断でタイムラインエントリを構築（提供終了したコースの講義は含めない）
   const timelineEntries: TimelineEntry[] = []
-  for (const course of courseSchedules) {
+  for (const course of activeCourses) {
     if (course.pastLecture?.scheduledAt) {
       timelineEntries.push({
         slug: course.pastLecture.slug,
@@ -125,29 +158,14 @@ export function HomeScreen({
           </PromptInput>
         </div>
 
-        {courseSchedules.length > 0 && (
+        {activeCourses.length > 0 && (
           <>
             {/* 受講中のコース */}
             <div>
               <p className="mb-2 text-xs font-medium text-muted-foreground">
                 {t('home_courses_heading')}
               </p>
-              <div className="divide-y divide-border rounded-xl border border-border bg-card/80 backdrop-blur-sm">
-                {courseSchedules.map((course) => (
-                  <button
-                    key={course.courseSlug}
-                    onClick={() => onCourseClick?.(course.courseSlug)}
-                    className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left transition-colors hover:bg-muted/80 first:rounded-t-xl last:rounded-b-xl"
-                  >
-                    <span className="text-sm font-medium text-foreground">
-                      {course.courseTitle}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {t('home_courses_lecture_total', { count: course.totalLectures })}
-                    </span>
-                  </button>
-                ))}
-              </div>
+              <CourseList courses={activeCourses} onCourseClick={onCourseClick} />
             </div>
 
             {/* 直近のスケジュール */}
@@ -164,6 +182,23 @@ export function HomeScreen({
               </div>
             )}
           </>
+        )}
+
+        {/* 提供終了したコース（折りたたみ） */}
+        {closedCourses.length > 0 && (
+          <div>
+            <button
+              onClick={() => setClosedExpanded(!closedExpanded)}
+              aria-expanded={closedExpanded}
+              className="mb-2 flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ChevronRight
+                className={cn('size-3 transition-transform', closedExpanded && 'rotate-90')}
+              />
+              {t('home_closed_courses_heading')}
+            </button>
+            {closedExpanded && <CourseList courses={closedCourses} onCourseClick={onCourseClick} />}
+          </div>
         )}
       </div>
 

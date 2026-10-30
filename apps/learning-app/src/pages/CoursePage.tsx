@@ -18,6 +18,7 @@ import { fileTypeLabel } from '@/lib/file-type-label'
 import { selectedMaterialDocument } from '@/lib/material-document'
 import { t } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
+import { isCourseClosed } from '@/lib/course-closure'
 import {
   MATERIAL_COVER_POLL_INTERVAL_MS,
   shouldPollMaterialCovers,
@@ -165,6 +166,7 @@ function CourseContent({ courseSlug }: { courseSlug: string }) {
   return (
     <CourseScreen
       title={course?.title ?? ''}
+      closed={isCourseClosed(course?.closes_at, new Date())}
       promptSuggestions={recommendedQuestions}
       lectures={lectures}
       nextLectureSlug={nextLectureSlug}

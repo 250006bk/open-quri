@@ -145,6 +145,22 @@ export const LecturesOnly: Story = {
   },
 }
 
+/**
+ * 提供終了したコース。案内を表示し、教材は空状態の文言にする。
+ * 過去のチャットと講義（理解度チェックの入口）への導線は残る。
+ *
+ * @summary 提供終了したコース
+ */
+export const Closed: Story = {
+  args: {
+    title: 'LLM講座 2026 Spring',
+    closed: true,
+    lectures: mockLectures,
+    chats: mockChats,
+    materials: [],
+  },
+}
+
 /** コンテンツなし（新規コース） */
 export const Empty: Story = {
   args: {

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { expect, userEvent } from 'storybook/test'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { HomeScreen } from './home-screen'
 import type { CourseSchedule } from './home-screen'
@@ -112,5 +113,28 @@ export const NoCourses: Story = {
   args: {
     greeting: '何について学びますか？',
     courseSchedules: [],
+  },
+}
+
+/** 提供終了したコースあり。通常の一覧には出ず、折りたたみ領域から開ける（既定は閉） */
+export const WithClosedCourse: Story = {
+  args: {
+    greeting: '何について学びますか？',
+    promptSuggestions: mockPromptSuggestions,
+    today: MOCK_TODAY,
+    courseSchedules: [
+      ...mockCourseSchedules,
+      {
+        courseSlug: 'nlp-2025f',
+        courseTitle: '自然言語処理 2025 Fall',
+        totalLectures: 8,
+        closed: true,
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole('button', { name: /自然言語処理 2025 Fall/ })).toBeNull()
+    await userEvent.click(canvas.getByRole('button', { name: /提供終了したコース/ }))
+    await expect(canvas.getByRole('button', { name: /自然言語処理 2025 Fall/ })).toBeVisible()
   },
 }

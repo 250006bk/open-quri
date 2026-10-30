@@ -13,6 +13,7 @@ import { useLayoutStore } from '@/stores/layoutStore'
 import { useLocaleStore } from '@/stores/localeStore'
 import { useThemeStore } from '@/stores/themeStore'
 import { useRenameThread } from '@/features/chat'
+import { isCourseClosed } from '@/lib/course-closure'
 import { CHANGELOG_PATH, UpdateShowcase, useChangelogNotification } from '@/features/changelog'
 import { SettingsDialog, useLocaleBootstrap } from '@/features/settings'
 
@@ -75,9 +76,11 @@ function AppShellContent() {
   })
 
   // コース一覧をサイドバー形式にマッピング（lectures は既にネスト済み）
+  const now = new Date()
   const courses: SidebarCourse[] = (coursesData ?? []).map((c) => ({
     slug: c.slug,
     title: c.title,
+    closed: isCourseClosed(c.closes_at, now),
     lectures: c.lectures.map((l) => ({ slug: l.slug, title: l.title })),
   }))
 

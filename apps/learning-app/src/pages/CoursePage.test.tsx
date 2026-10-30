@@ -190,6 +190,41 @@ describe('CoursePage', () => {
     expect(screen.queryByText(/改訂/)).not.toBeInTheDocument()
   })
 
+  describe('提供終了したコース', () => {
+    it('closes_at が過去なら提供終了の案内を表示する', async () => {
+      mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/courses/{course_slug}')
+          return Promise.resolve(mockResponse({ ...mockCourse, closes_at: '2020-01-01T00:00:00Z' }))
+        if (url === '/v1/courses/{course_slug}/materials') return Promise.resolve(mockResponse([]))
+        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        return Promise.resolve(mockResponse(null))
+      })
+
+      renderCoursePage()
+
+      expect(await screen.findByRole('status')).toHaveTextContent('このコースの提供は終了しました')
+      expect(screen.getByText('提供終了のため、教材は表示されません。')).toBeInTheDocument()
+    })
+
+    it.each([
+      { label: 'null', closesAt: null },
+      { label: '未来', closesAt: '2999-01-01T00:00:00Z' },
+    ])('closes_at が $label なら案内を表示しない', async ({ closesAt }) => {
+      mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/courses/{course_slug}')
+          return Promise.resolve(mockResponse({ ...mockCourse, closes_at: closesAt }))
+        if (url === '/v1/courses/{course_slug}/materials') return Promise.resolve(mockResponse([]))
+        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        return Promise.resolve(mockResponse(null))
+      })
+
+      renderCoursePage()
+
+      expect(await screen.findByText('LLM講座 2026 Spring')).toBeInTheDocument()
+      expect(screen.queryByRole('status')).toBeNull()
+    })
+  })
+
   it('コースタイトルを表示する', async () => {
     renderCoursePage()
 

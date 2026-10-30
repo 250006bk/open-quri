@@ -1,6 +1,7 @@
 import { http, HttpResponse, delay, passthrough } from 'msw'
 
 import { getCurrentLocale, resolveLocalized, type Localized } from './users'
+import { isCourseClosed } from '@/lib/course-closure'
 
 // コース・講義タイトルは ja/en を両持ちし、`resolveLocalized` (users.ts) で currentLocale に
 // 応じて解決する。実 backend は read 経路で `user_settings.display_locale` を解決し、副言語
@@ -13,6 +14,7 @@ import { getCurrentLocale, resolveLocalized, type Localized } from './users'
 // - ml-intro: en 主言語・日本語訳なしコース（ja 設定でも en 値＝逆方向フォールバック）
 // - machine-learning-101: 講師質問デモ用コース（instructor_question_enabled: true）
 // - ai-seminar-2026s: 理解度チェック無効デモ用コース（quiz_disabled: true）
+// - nlp-2025f: 提供終了デモ用コース（closes_at が過去。実 backend と同様に教材一覧は空で返す）
 const mockCourseList: Array<{
   slug: string
   titles: Localized
@@ -21,6 +23,8 @@ const mockCourseList: Array<{
   instructor_question_window_days?: number | null
   // 省略時は理解度チェックを利用する（レスポンスでは false を返す）
   quiz_disabled?: boolean
+  // 省略時は終了予定なし（レスポンスでは null を返す）
+  closes_at?: string | null
 }> = [
   {
     slug: 'llm-2026s',
@@ -57,6 +61,13 @@ const mockCourseList: Array<{
     start_date: '2026-05-01',
     instructor_question_enabled: false,
     quiz_disabled: true,
+  },
+  {
+    slug: 'nlp-2025f',
+    titles: { ja: '自然言語処理 2025 Fall', en: 'Natural Language Processing 2025 Fall' },
+    start_date: '2025-10-01',
+    instructor_question_enabled: false,
+    closes_at: '2026-03-31T23:59:59+09:00',
   },
 ]
 
@@ -127,6 +138,13 @@ const mockLectures: Record<
       slug: 'lecture-01',
       titles: { ja: '第1回 生成AIの活用事例', en: 'Lecture 1: Generative AI in Practice' },
       scheduled_at: '2026-05-08T15:00:00+09:00',
+    },
+  ],
+  'nlp-2025f': [
+    {
+      slug: 'lecture-01',
+      titles: { ja: '第1回 形態素解析', en: 'Lecture 1: Morphological Analysis' },
+      scheduled_at: '2025-10-08T10:00:00+09:00',
     },
   ],
   // 講師質問デモ用。各 slug で受付状態が異なる。
@@ -473,6 +491,7 @@ export const materialsHandlers = [
       slug: c.slug,
       title: resolveLocalized(c.titles),
       start_date: c.start_date,
+      closes_at: c.closes_at ?? null,
       lectures: (mockLectures[c.slug] ?? []).map((l) => ({
         slug: l.slug,
         title: resolveLocalized(l.titles),
@@ -560,11 +579,10 @@ export const materialsHandlers = [
       }
       const url = new URL(request.url)
       const visibleParam = url.searchParams.get('visible')
-      let materials = getMaterialsForLecture(
-        courseSlug,
-        lectureSlug,
-        resolveLocalized(lecture.titles)
-      )
+      const closesAt = mockCourseList.find((c) => c.slug === courseSlug)?.closes_at
+      let materials = isCourseClosed(closesAt, new Date())
+        ? []
+        : getMaterialsForLecture(courseSlug, lectureSlug, resolveLocalized(lecture.titles))
       if (visibleParam === 'true') {
         materials = materials.filter((m) => m.visible === true)
       } else if (visibleParam === 'false') {
@@ -622,6 +640,7 @@ export const materialsHandlers = [
         slug: course.slug,
         title: resolveLocalized(course.titles),
         start_date: course.start_date,
+        closes_at: course.closes_at ?? null,
         instructor_question_enabled: course.instructor_question_enabled,
         quiz_disabled: course.quiz_disabled ?? false,
         instructor_question_window_days: course.instructor_question_window_days ?? null,
