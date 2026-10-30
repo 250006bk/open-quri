@@ -14,6 +14,8 @@ const WEB_DIR = app.isPackaged
   ? path.join(process.resourcesPath, "web-dist")
   : path.resolve(__dirname, "../../web-dist");
 const LOCAL_API = /^\/v1\/(chat|threads|messages)(\/|$)/;
+// 本文を持てない応答の status
+const NULL_BODY_STATUSES = new Set([101, 204, 205, 304]);
 // learning-app（material-viewer）が「//unpkg.com/...」で読む PDF の部品。app:// の画面では
 // app://unpkg.com/... になるため、この部品だけ https で取りに行く（製品では部品をアプリに同梱する）
 const PDF_WORKER_HOST = "unpkg.com";
@@ -48,12 +50,13 @@ async function forwardToCloud(
   request: Request,
   url: URL,
   accessToken: () => string | null,
-  onUnauthorized: () => void,
+  onLoginRequired: () => void,
+  onTokenRejected: () => void,
 ): Promise<Response> {
   const token = accessToken();
   if (!token) {
     // ログインしていない（期限切れ、保存した情報を読めないなど）なら、クラウドに送らず準備画面へ戻す
-    onUnauthorized();
+    onLoginRequired();
     return Response.json({ detail: "Quri にログインしてください。" }, { status: 401 });
   }
   const headers = new Headers();
@@ -67,7 +70,8 @@ async function forwardToCloud(
     headers,
     body: hasBody ? await request.arrayBuffer() : undefined,
   });
-  if (response.status === 401) onUnauthorized();
+  // 期限内でもクラウドに拒否された（取り消された、署名の鍵が変わったなど）トークンは使えない
+  if (response.status === 401) onTokenRejected();
   return response;
 }
 
@@ -76,11 +80,20 @@ async function forwardToBackend(request: Request, url: URL, backend: Backend): P
   return new Promise((resolve, reject) => {
     let controller!: ReadableStreamDefaultController<Uint8Array>;
     let requestId = "";
+    // 本文を閉じたあと（画面が読むのをやめた、本文を持たない応答だった）は、遅れて届く
+    // バックエンドの通知で controller を操作しない（閉じたストリームの操作は例外になる）
+    let closed = false;
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      controller.close();
+    };
     const body = new ReadableStream<Uint8Array>({
       start(c) {
         controller = c;
       },
       cancel() {
+        closed = true;
         backend.cancel(requestId);
       },
     });
@@ -95,25 +108,32 @@ async function forwardToBackend(request: Request, url: URL, backend: Backend): P
       },
       (message) => {
         switch (message.event) {
-          case "http_start":
-            resolve(
-              new Response(body, {
-                status: Number(message.status),
-                headers: message.headers as [string, string][],
-              }),
-            );
+          case "http_start": {
+            const status = Number(message.status);
+            const headers = message.headers as [string, string][];
+            if (NULL_BODY_STATUSES.has(status)) {
+              // 204 などの応答は本文を持てない（Response に本文を渡すと例外になる）
+              close();
+              resolve(new Response(null, { status, headers }));
+            } else {
+              resolve(new Response(body, { status, headers }));
+            }
             break;
+          }
           case "http_body":
-            controller.enqueue(Buffer.from(String(message.data), "base64"));
+            if (!closed) controller.enqueue(Buffer.from(String(message.data), "base64"));
             break;
           case "done":
           case "cancelled":
-            controller.close();
+            close();
             break;
           case "error": {
             const error = new Error(String(message.message));
             reject(error);
-            controller.error(error);
+            if (!closed) {
+              closed = true;
+              controller.error(error);
+            }
             break;
           }
         }
@@ -125,9 +145,12 @@ async function forwardToBackend(request: Request, url: URL, backend: Backend): P
 export function createHandler(options: {
   backend: Backend;
   accessToken: () => string | null;
-  onUnauthorized: () => void;
+  // ログインしていないとき
+  onLoginRequired: () => void;
+  // クラウドがトークンを拒否したとき（401）
+  onTokenRejected: () => void;
 }): (request: Request) => Promise<Response> {
-  const { backend, accessToken, onUnauthorized } = options;
+  const { backend, accessToken, onLoginRequired, onTokenRejected } = options;
   return async (request) => {
     const url = new URL(request.url);
     if (url.host === PDF_WORKER_HOST) {
@@ -137,6 +160,6 @@ export function createHandler(options: {
     if (url.host !== "quri") return new Response("not found", { status: 404 });
     if (!url.pathname.startsWith("/v1/")) return serveStatic(url.pathname);
     if (LOCAL_API.test(url.pathname)) return forwardToBackend(request, url, backend);
-    return forwardToCloud(request, url, accessToken, onUnauthorized);
+    return forwardToCloud(request, url, accessToken, onLoginRequired, onTokenRejected);
   };
 }

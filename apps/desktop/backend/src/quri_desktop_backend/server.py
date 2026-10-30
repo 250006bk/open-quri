@@ -56,16 +56,21 @@ def _plan_usage_granted() -> bool:
 class CloudBridge:
     """外殻に、クラウドの Quri への GET を頼む"""
 
-    def __init__(self) -> None:
+    def __init__(self, timeout: float = 30) -> None:
         self._pending: dict[str, asyncio.Future[dict[str, Any]]] = {}
         self._ids = itertools.count(1)
+        self._timeout = timeout
 
     async def get(self, path: str) -> dict[str, Any] | None:
         request_id = f"c{next(self._ids)}"
         future: asyncio.Future[dict[str, Any]] = asyncio.get_running_loop().create_future()
         self._pending[request_id] = future
         _emit({"event": "cloud_get", "request_id": request_id, "path": path})
-        result = await asyncio.wait_for(future, timeout=30)
+        try:
+            result = await asyncio.wait_for(future, timeout=self._timeout)
+        finally:
+            # 時間切れ・取り消しのあとに届いた応答は、resolve で読み捨てる
+            self._pending.pop(request_id, None)
         if result["status"] == 404:
             return None
         if result["status"] != 200:
@@ -75,7 +80,8 @@ class CloudBridge:
         return result["body"]
 
     def resolve(self, params: dict[str, Any]) -> None:
-        if future := self._pending.pop(str(params["request_id"]), None):
+        future = self._pending.pop(str(params["request_id"]), None)
+        if future is not None and not future.done():
             future.set_result(params)
 
 

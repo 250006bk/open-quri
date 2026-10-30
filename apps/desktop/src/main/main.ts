@@ -49,6 +49,13 @@ function showSetup(): void {
   void mainWindow.loadFile(path.join(__dirname, "..", "renderer", "setup", "setup.html"));
 }
 
+// クラウドがトークンを拒否したら、保存したログイン情報を捨て、準備画面でログインし直してもらう
+// （捨てないと、ローカルの有効期限内は「ログイン済み」と表示され、ログインのボタンが出ない）
+function rejectCloudLogin(): void {
+  cloudAuth.logout();
+  setTimeout(showSetup, 0);
+}
+
 // バックエンドがクラウドの Quri を読むとき（講座・講義の名前など）は、main がトークンを付けて取りに行く
 async function cloudGet({ request_id, path: apiPath }: CloudGetRequest): Promise<void> {
   let result: { request_id: string; status: number; body: unknown };
@@ -58,6 +65,7 @@ async function cloudGet({ request_id, path: apiPath }: CloudGetRequest): Promise
     const response = await net.fetch(target.toString(), {
       headers: { authorization: `Bearer ${cloudAuth.accessToken()}` },
     });
+    if (response.status === 401) rejectCloudLogin();
     result = {
       request_id,
       status: response.status,
@@ -177,8 +185,9 @@ void app.whenReady().then(() => {
     createHandler({
       backend,
       accessToken: () => cloudAuth.accessToken(),
-      // クラウドのトークンが切れたら、準備画面に戻ってログインし直してもらう
-      onUnauthorized: () => setTimeout(showSetup, 0),
+      // ログインしていなければ、準備画面に戻ってログインしてもらう
+      onLoginRequired: () => setTimeout(showSetup, 0),
+      onTokenRejected: rejectCloudLogin,
     }),
   );
   createWindow();
