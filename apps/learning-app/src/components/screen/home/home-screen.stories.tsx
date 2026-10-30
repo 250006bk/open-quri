@@ -7,7 +7,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { mockSidebarProps } from '../_shared/mock-sidebar-data'
 
 const meta = {
-  title: 'Screen/HomeScreen',
+  title: 'Screens/HomeScreen',
   component: HomeScreen,
   tags: ['autodocs'],
   parameters: { layout: 'fullscreen' },

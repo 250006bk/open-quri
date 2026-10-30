@@ -213,7 +213,15 @@ function ClosedCourses({
   onCourseClick?: (slug: string) => void
   onLectureClick?: (courseSlug: string, lectureSlug: string) => void
 }) {
-  const [expanded, setExpanded] = useState(courses.some((c) => c.slug === activeCourseSlug))
+  const containsActive = courses.some((c) => c.slug === activeCourseSlug)
+  const [expanded, setExpanded] = useState(containsActive)
+  // AppLayout は画面遷移で再マウントされないため、初期値だけでは、ホームの折りたたみ領域から
+  // 終了コースを開いたときに現在地が隠れたままになる。表示中のコースが変わったら開く。
+  const [prevActiveCourseSlug, setPrevActiveCourseSlug] = useState(activeCourseSlug)
+  if (prevActiveCourseSlug !== activeCourseSlug) {
+    setPrevActiveCourseSlug(activeCourseSlug)
+    if (containsActive) setExpanded(true)
+  }
 
   return (
     <div className="mt-6">

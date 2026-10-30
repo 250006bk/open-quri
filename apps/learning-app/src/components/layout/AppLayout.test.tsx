@@ -124,4 +124,31 @@ describe('AppLayout のサイドバーの提供終了したコース', () => {
     )
     expect(screen.getByRole('button', { name: '終了コース' })).toBeInTheDocument()
   })
+
+  it('サイドバーを開いたまま表示中のコースが終了コースへ変わると、折りたたみ領域を開く', () => {
+    stubMatchMedia(true)
+    const layout = (activeCourseSlug: string) => (
+      <AppLayout
+        sidebarOpen
+        onToggleSidebar={vi.fn()}
+        courses={courses}
+        activeCourseSlug={activeCourseSlug}
+      >
+        <div>メインコンテンツ</div>
+      </AppLayout>
+    )
+    const { rerender } = render(layout('active'))
+    expect(screen.getByRole('button', { name: /提供終了したコース/ })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    )
+
+    rerender(layout('closed'))
+
+    expect(screen.getByRole('button', { name: /提供終了したコース/ })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    )
+    expect(screen.getByRole('button', { name: '終了コース' })).toBeInTheDocument()
+  })
 })
