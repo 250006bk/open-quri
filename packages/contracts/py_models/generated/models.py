@@ -42,6 +42,12 @@ class CourseDetail(BaseModel):
             examples=[7],
         ),
     ] = None
+    closes_at: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="提供終了予定日時。この時刻以降、受講生への教材提供・チャットの根拠・付与 AI 利用枠を終了する。\nコース自体と過去の履歴は残る。\nnull は終了予定なし。現在以前の日時なら提供終了済み。\n予定時刻であり、変更・解除できる。\n"
+        ),
+    ] = None
 
 
 class LectureListItem(BaseModel):
@@ -572,6 +578,12 @@ class CourseWithLectures(BaseModel):
     ]
     start_date: Annotated[
         date | None, Field(description="コース開始日", examples=["2026-04-01"])
+    ] = None
+    closes_at: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="提供終了予定日時。この時刻以降、受講生への教材提供・チャットの根拠・付与 AI 利用枠を終了する。\nコース自体と過去の履歴は残る。\nnull は終了予定なし。現在以前の日時なら提供終了済み。\n予定時刻であり、変更・解除できる。\n"
+        ),
     ] = None
     lectures: Annotated[
         list[LectureListItem], Field(description="コースに属する講義一覧")

@@ -669,6 +669,14 @@ export interface components {
              * @example 7
              */
             instructor_question_window_days?: number | null;
+            /**
+             * Format: date-time
+             * @description 提供終了予定日時。この時刻以降、受講生への教材提供・チャットの根拠・付与 AI 利用枠を終了する。
+             *     コース自体と過去の履歴は残る。
+             *     null は終了予定なし。現在以前の日時なら提供終了済み。
+             *     予定時刻であり、変更・解除できる。
+             */
+            closes_at?: string | null;
         };
         /** @description コースと講義一覧をネストで返すスキーマ。サイドバーやスコープ選択ツリー用。 */
         CourseWithLectures: {
@@ -688,6 +696,14 @@ export interface components {
              * @example 2026-04-01
              */
             start_date?: string | null;
+            /**
+             * Format: date-time
+             * @description 提供終了予定日時。この時刻以降、受講生への教材提供・チャットの根拠・付与 AI 利用枠を終了する。
+             *     コース自体と過去の履歴は残る。
+             *     null は終了予定なし。現在以前の日時なら提供終了済み。
+             *     予定時刻であり、変更・解除できる。
+             */
+            closes_at?: string | null;
             /** @description コースに属する講義一覧 */
             lectures: components["schemas"]["LectureListItem"][];
         };

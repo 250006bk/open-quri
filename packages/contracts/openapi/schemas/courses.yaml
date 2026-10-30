@@ -42,6 +42,15 @@ CourseDetail:
         講義回ごとの開始/終了日時で上書きでき、null は期間制限なしを表す。
         新規コースの既定は 7（1週間）。
       example: 7
+    closes_at:
+      type: string
+      format: date-time
+      nullable: true
+      description: |
+        提供終了予定日時。この時刻以降、受講生への教材提供・チャットの根拠・付与 AI 利用枠を終了する。
+        コース自体と過去の履歴は残る。
+        null は終了予定なし。現在以前の日時なら提供終了済み。
+        予定時刻であり、変更・解除できる。
 CourseWithLectures:
   type: object
   required:
@@ -63,6 +72,15 @@ CourseWithLectures:
       nullable: true
       description: コース開始日
       example: '2026-04-01'
+    closes_at:
+      type: string
+      format: date-time
+      nullable: true
+      description: |
+        提供終了予定日時。この時刻以降、受講生への教材提供・チャットの根拠・付与 AI 利用枠を終了する。
+        コース自体と過去の履歴は残る。
+        null は終了予定なし。現在以前の日時なら提供終了済み。
+        予定時刻であり、変更・解除できる。
     lectures:
       type: array
       items:
