@@ -218,6 +218,9 @@ export interface paths {
         /**
          * コースに紐づく教材一覧を取得する
          * @description 指定されたコースに紐づく教材一覧を返す。
+         *
+         *     提供終了したコース（`closes_at` 以前）の教材は、受講生には一覧に含めず空配列を返す。
+         *     運営（コースの管理者）は提供終了後も一覧できる。
          */
         get: operations["listCourseMaterials"];
         put?: never;
@@ -238,6 +241,9 @@ export interface paths {
         /**
          * 講義に紐づく教材一覧を取得する
          * @description 指定された講義に紐づく教材一覧を返す。
+         *
+         *     提供終了したコース（`closes_at` 以前）の教材は、受講生には一覧に含めず空配列を返す。
+         *     運営（コースの管理者）は提供終了後も一覧できる。
          */
         get: operations["listLectureMaterials"];
         put?: never;
@@ -264,6 +270,9 @@ export interface paths {
          *     `document_type` / `file_type` / `content_url` などは選択されたドキュメントの値。
          *     閲覧可能なドキュメントがない場合も同じ順序で選び、`content_url` は null になる。
          *     特定のドキュメントを開く場合は `getMaterialDocument` を使う。
+         *
+         *     提供終了したコース（`closes_at` 以前）の教材は、受講生には 404 を返す。
+         *     運営（コースの管理者）は提供終了後も取得できる。
          */
         get: operations["getMaterial"];
         put?: never;
@@ -287,8 +296,9 @@ export interface paths {
          *     チャット引用・添付参照を開く場合と、特定ドキュメントのダウンロードに使う。
          *     親の教材は応答の `material_id` から辿る。
          *
-         *     指定したドキュメントが存在しない、削除済み、アクセス範囲外、教材ごと削除済みの場合は、
-         *     別のドキュメントへ置き換えず 404 `document_not_found` を返す。
+         *     指定したドキュメントが存在しない、削除済み、アクセス範囲外（受講生に対して提供終了したコースの教材を含む）、
+         *     教材ごと削除済みの場合は、別のドキュメントへ置き換えず 404 `document_not_found` を返す。
+         *     運営（コースの管理者）は提供終了後も取得できる。
          */
         get: operations["getMaterialDocument"];
         put?: never;
@@ -2324,7 +2334,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 指定された教材が存在しない */
+            /** @description 指定された教材が存在しない、または受講生に対して提供終了したコースの教材 */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2367,8 +2377,8 @@ export interface operations {
                 };
             };
             /**
-             * @description ドキュメントが存在しない、削除済み、アクセス範囲外、教材ごと削除済み（`error_code: document_not_found`）。
-             *     これらは区別しない
+             * @description ドキュメントが存在しない、削除済み、アクセス範囲外、受講生に対して提供終了したコースの教材、
+             *     教材ごと削除済み（`error_code: document_not_found`）。これらは区別しない
              */
             404: {
                 headers: {
