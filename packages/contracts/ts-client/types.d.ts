@@ -219,7 +219,7 @@ export interface paths {
          * コースに紐づく教材一覧を取得する
          * @description 指定されたコースに紐づく教材一覧を返す。
          *
-         *     提供終了したコース（`closes_at` 以前）の教材は、受講生には一覧に含めず空配列を返す。
+         *     提供終了したコース（`closes_at` が現在時刻以前）の教材は、受講生には一覧に含めず空配列を返す。
          *     運営（コースの管理者）は提供終了後も一覧できる。
          */
         get: operations["listCourseMaterials"];
@@ -242,7 +242,7 @@ export interface paths {
          * 講義に紐づく教材一覧を取得する
          * @description 指定された講義に紐づく教材一覧を返す。
          *
-         *     提供終了したコース（`closes_at` 以前）の教材は、受講生には一覧に含めず空配列を返す。
+         *     提供終了したコース（`closes_at` が現在時刻以前）の教材は、受講生には一覧に含めず空配列を返す。
          *     運営（コースの管理者）は提供終了後も一覧できる。
          */
         get: operations["listLectureMaterials"];
@@ -271,7 +271,7 @@ export interface paths {
          *     閲覧可能なドキュメントがない場合も同じ順序で選び、`content_url` は null になる。
          *     特定のドキュメントを開く場合は `getMaterialDocument` を使う。
          *
-         *     提供終了したコース（`closes_at` 以前）の教材は、受講生には 404 を返す。
+         *     提供終了したコース（`closes_at` が現在時刻以前）の教材は、受講生には 404 を返す。
          *     運営（コースの管理者）は提供終了後も取得できる。
          */
         get: operations["getMaterial"];
