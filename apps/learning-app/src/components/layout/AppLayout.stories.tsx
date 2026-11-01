@@ -170,14 +170,31 @@ const mockCoursesWithClosed: SidebarCourse[] = [
 
 /**
  * 提供終了したコースがある状態。通常の「受講中のコース」から外し、折りたたみの
- * 「提供終了したコース」に入れる。既定は折りたたみで、開くと履歴へ辿れる。
+ * 「提供終了したコース」に入れる。既定は折りたたみ。見出しの文字は他のセクション見出しと
+ * 同じ位置から始まり、chevron は右端に置く。
  *
  * @summary 「提供終了したコース」の折りたたみ領域（既定は閉）
  */
 export const WithClosedCourses: Story = {
   render: () => <InteractiveAppLayout courses={mockCoursesWithClosed} />,
   play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: /提供終了したコース/ })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    )
     await expect(canvas.queryByRole('button', { name: '自然言語処理 2025 Fall' })).toBeNull()
+  },
+}
+
+/**
+ * 「提供終了したコース」を開いた状態。終了コースの行は見出しより 1 段右に下がり、
+ * 他のセクションでコースの下に講義が入るのと同じ段差（縦線つき）で並ぶ。
+ *
+ * @summary 「提供終了したコース」を展開した状態
+ */
+export const ClosedCoursesExpanded: Story = {
+  render: () => <InteractiveAppLayout courses={mockCoursesWithClosed} />,
+  play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole('button', { name: /提供終了したコース/ }))
     await expect(canvas.getByRole('button', { name: '自然言語処理 2025 Fall' })).toBeVisible()
   },

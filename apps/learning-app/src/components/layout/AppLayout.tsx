@@ -228,13 +228,17 @@ function ClosedCourses({
       <button
         onClick={() => setExpanded(!expanded)}
         aria-expanded={expanded}
-        className="flex w-full items-center gap-1 rounded-lg px-3 py-1 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+        className="flex w-full items-center justify-between gap-1 rounded-lg px-3 py-1 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
       >
-        <ChevronRight className={cn('size-3 transition-transform', expanded && 'rotate-90')} />
+        {/* 見出しの文字を他のセクション見出しと同じ px-3 から始めるため、chevron は右端に置く */}
         {t('nav_closed_courses')}
+        <ChevronRight
+          className={cn('size-3 shrink-0 transition-transform', expanded && 'rotate-90')}
+        />
       </button>
       {expanded && (
-        <div className="mt-1 flex flex-col gap-0.5">
+        // コースの下に講義が入るのと同じ段差で、見出しの配下であることを示す
+        <div className="mt-1 ml-[9px] flex flex-col gap-0.5 border-l border-border pl-[15px]">
           {courses.map((course) => (
             <CourseTree
               key={course.slug}
