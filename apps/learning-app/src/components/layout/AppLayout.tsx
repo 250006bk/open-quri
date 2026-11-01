@@ -228,16 +228,17 @@ function ClosedCourses({
       <button
         onClick={() => setExpanded(!expanded)}
         aria-expanded={expanded}
-        className="flex w-full items-center justify-between gap-1 rounded-lg px-3 py-1 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+        className="flex w-full items-center gap-1 rounded-lg px-3 py-1 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
       >
-        {/* 見出しの文字を他のセクション見出しと同じ px-3 から始めるため、chevron は右端に置く */}
-        {t('nav_closed_courses')}
+        {/* chevron の左端を他のセクション見出しの文字の左端（px-3）に揃え、文字はその右に続ける */}
         <ChevronRight
           className={cn('size-3 shrink-0 transition-transform', expanded && 'rotate-90')}
         />
+        {t('nav_closed_courses')}
       </button>
       {expanded && (
-        // コースの下に講義が入るのと同じ段差で、見出しの配下であることを示す
+        // コースの下に講義が入るのと同じ段差（縦線つき）で、見出しの配下であることを示す。
+        // コース行の文字は見出しの文字の開始位置より右から始まる
         <div className="mt-1 ml-[9px] flex flex-col gap-0.5 border-l border-border pl-[15px]">
           {courses.map((course) => (
             <CourseTree
