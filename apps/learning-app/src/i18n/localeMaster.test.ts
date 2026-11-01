@@ -13,6 +13,7 @@ describe('言語マスタ locales.json', () => {
       // 空白だけのラベルも不可
       global_label: expect.stringMatching(/\S/),
       local_label: expect.stringMatching(/\S/),
+      direction: expect.stringMatching(/^(ltr|rtl)$/),
       has_ui_dictionary: expect.any(Boolean),
     })
   })
@@ -24,5 +25,11 @@ describe('言語マスタ locales.json', () => {
 
   it.each(['ja', 'en'])('%s が存在し、辞書がある', (code) => {
     expect(locales.find((e) => e.code === code)).toMatchObject({ has_ui_dictionary: true })
+  })
+
+  it('ar だけが rtl で、他の言語は ltr', () => {
+    for (const entry of locales) {
+      expect(entry.direction).toBe(entry.code === 'ar' ? 'rtl' : 'ltr')
+    }
   })
 })

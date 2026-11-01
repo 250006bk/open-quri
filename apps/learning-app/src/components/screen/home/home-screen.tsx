@@ -8,7 +8,7 @@ import { ChatSuggestions, ChatSuggestion } from '@/components/ui/chat-suggestion
 import { useState } from 'react'
 import { ArrowUp, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import type { LectureScheduleItem } from '../_shared/lecture-schedule-list'
 import { ScheduleTimeline, type TimelineEntry } from '../_shared/schedule-timeline'
 
@@ -55,6 +55,7 @@ function CourseList({
   courses: CourseSchedule[]
   onCourseClick?: (courseSlug: string) => void
 }) {
+  const t = useTranslation()
   return (
     <div className="divide-y divide-border rounded-xl border border-border bg-card/80 backdrop-blur-sm">
       {courses.map((course) => (
@@ -79,7 +80,7 @@ function CourseList({
  */
 export function HomeScreen({
   greeting,
-  placeholder = t('home_prompt_placeholder'),
+  placeholder,
   promptSuggestions = [],
   courseSchedules = [],
   today,
@@ -91,6 +92,8 @@ export function HomeScreen({
   const [closedExpanded, setClosedExpanded] = useState(false)
   const activeCourses = courseSchedules.filter((c) => !c.closed)
   const closedCourses = courseSchedules.filter((c) => c.closed)
+  const t = useTranslation()
+  const promptPlaceholder = placeholder ?? t('home_prompt_placeholder')
 
   // コース横断でタイムラインエントリを構築（提供終了したコースの講義は含めない）
   const timelineEntries: TimelineEntry[] = []
@@ -148,7 +151,7 @@ export function HomeScreen({
               }
             }}
           >
-            <PromptInputTextarea placeholder={placeholder} />
+            <PromptInputTextarea placeholder={promptPlaceholder} />
             <PromptInputActions>
               <PromptInputSubmit>
                 <ArrowUp className="size-4" />

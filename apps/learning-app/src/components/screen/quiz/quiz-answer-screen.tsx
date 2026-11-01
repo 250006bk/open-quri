@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { QuestionCard, QuizTimer, QuizProgressBar } from '@/features/quiz'
 import type { QuizQuestionItem } from '@/features/quiz'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { useLocaleStore } from '@/stores/localeStore'
 import { resolveTopicName } from '@/lib/i18n'
 
@@ -28,9 +28,8 @@ export default function QuizAnswerScreen({
   onStartQuestion,
   onComplete,
 }: QuizAnswerScreenProps) {
-  // §事前合意 7 反映: 受験中の回答 state を保持したまま locale 切替で再 render する
-  // ため `useLocaleStore` を直接購読する (AppShell の key={locale} で reset され
-  // ないよう、QuizPage は AppShell 配下から外している)。
+  const t = useTranslation()
+  // トピック名は表示 UI の翻訳とは別に、設定された display locale で解決する。
   const locale = useLocaleStore((s) => s.locale)
   const [selectedAnswers, setSelectedAnswers] = useState<string[]>([])
   const [timerKey, setTimerKey] = useState(0)

@@ -1,5 +1,5 @@
 import { Loader2 } from 'lucide-react'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import type { StreamingPhase } from '../stores/chatStore'
 
 export type StreamingStatusProps = {
@@ -17,6 +17,7 @@ export type StreamingStatusProps = {
  * （重複表示を避ける）。
  */
 export function StreamingStatus({ phase }: StreamingStatusProps) {
+  const t = useTranslation()
   if (phase === 'tool' || phase === 'generating') return null
 
   return (

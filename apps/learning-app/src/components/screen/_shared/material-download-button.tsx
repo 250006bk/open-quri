@@ -1,6 +1,6 @@
 import { AlertCircle, Check, Download, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { MaterialDownloadState, MaterialDownloadErrorReason } from '@/features/course'
 
@@ -43,6 +43,7 @@ export function MaterialDownloadButton({
   /** ボタン押下時のコールバック */
   onDownload: () => void
 }) {
+  const t = useTranslation()
   const busy = state === 'downloading' || state === 'queued'
   const button = (
     <button

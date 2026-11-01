@@ -9,6 +9,8 @@ export interface LocaleMasterEntry {
   global_label: string
   /** 現地語名 */
   local_label: string
+  /** UI の文字方向 */
+  direction: 'ltr' | 'rtl'
   /**
    * learning-app の静的 UI ラベルの辞書（`apps/learning-app/src/i18n/locales/<code>.json`）があるか。
    * true の言語は辞書が無いとテストが落ちる。API は新規ユーザーの初期表示言語の候補にこれを使う。

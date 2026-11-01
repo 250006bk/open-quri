@@ -2,7 +2,7 @@ import { RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import ErrorCard from '@/components/ErrorCard'
 import type { FallbackProps } from 'react-error-boundary'
-import { t } from '@/i18n/messages'
+import { t, useTranslation } from '@/i18n/messages'
 
 function isApiError(error: unknown): error is { detail: string } {
   return (
@@ -32,6 +32,7 @@ function getUserMessage(error: unknown): string {
 }
 
 export default function ErrorFallback({ error, resetErrorBoundary }: FallbackProps) {
+  const t = useTranslation()
   return (
     <ErrorCard message={getUserMessage(error)}>
       <Button className="w-full" onClick={resetErrorBoundary}>

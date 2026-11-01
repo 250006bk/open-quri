@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react'
 import { cn } from '@/lib/utils'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import {
   BookOpen,
   PanelLeftClose,
@@ -136,6 +136,7 @@ function CourseTree({
   onCourseClick?: (slug: string) => void
   onLectureClick?: (courseSlug: string, lectureSlug: string) => void
 }) {
+  const t = useTranslation()
   const isActiveCourse = course.slug === activeCourseSlug
   const hasLectures = course.lectures && course.lectures.length > 0
   const [expanded, setExpanded] = useState(isActiveCourse)
@@ -213,6 +214,7 @@ function ClosedCourses({
   onCourseClick?: (slug: string) => void
   onLectureClick?: (courseSlug: string, lectureSlug: string) => void
 }) {
+  const t = useTranslation()
   const containsActive = courses.some((c) => c.slug === activeCourseSlug)
   const [expanded, setExpanded] = useState(containsActive)
   // AppLayout は画面遷移で再マウントされないため、初期値だけでは、ホームの折りたたみ領域から
@@ -263,6 +265,7 @@ function InstructorQuestionListItem({
   instructorQuestion: SidebarInstructorQuestion
   onClick?: (id: string) => void
 }) {
+  const t = useTranslation()
   const answered = instructorQuestion.status === 'answered'
   const StatusIcon = answered ? CircleCheck : Clock
   return (
@@ -307,6 +310,7 @@ function InstructorQuestionInbox({
   instructorQuestions: SidebarInstructorQuestion[]
   onInstructorQuestionClick?: (id: string) => void
 }) {
+  const t = useTranslation()
   const unread = instructorQuestions.filter((q) => q.unread)
   const read = instructorQuestions.filter((q) => !q.unread)
   const [readExpanded, setReadExpanded] = useState(false)
@@ -380,6 +384,7 @@ function SidebarNav({
   const activeCourses = courses.filter((c) => !c.closed)
   const closedCourses = courses.filter((c) => c.closed)
 
+  const t = useTranslation()
   return (
     <div className="flex flex-col gap-0.5">
       {/* 新しいチャット */}
@@ -462,6 +467,7 @@ function SidebarUserFooter({
   | 'onChangelogClick'
   | 'onLogout'
 >) {
+  const t = useTranslation()
   if (!user) return null
 
   return (
@@ -552,6 +558,7 @@ function SidebarPanel({
     | 'onLogout'
   >
 }) {
+  const t = useTranslation()
   return (
     <>
       {/* ブランドヘッダー + 折りたたみボタン */}
@@ -625,6 +632,7 @@ export function AppLayout({
   onToggleTheme,
   onLogout,
 }: AppLayoutProps) {
+  const t = useTranslation()
   const navProps = {
     courses,
     activeCourseSlug,

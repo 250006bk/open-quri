@@ -3,7 +3,7 @@ import { Navigate, Outlet, useParams } from 'react-router-dom'
 import { ErrorBoundary } from 'react-error-boundary'
 import ErrorFallback from '@/components/ErrorFallback'
 import { useApi } from '@/lib/api-context'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 function QuizEnabledCheck({
   courseSlug,
@@ -28,6 +28,7 @@ function QuizEnabledCheck({
 
 /** quiz 関連ルートを束ねる layout route。コースの quiz_disabled が true なら講義画面へ戻す */
 export default function QuizEnabledGuard() {
+  const t = useTranslation()
   const { courseSlug, lectureSlug } = useParams<{ courseSlug: string; lectureSlug: string }>()
 
   if (!courseSlug || !lectureSlug) return null

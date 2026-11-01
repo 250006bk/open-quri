@@ -43,6 +43,7 @@ const entry = {
   code,
   global_label: 'Locale addition check',
   local_label: 'Locale addition check',
+  direction: 'ltr',
   has_ui_dictionary: true,
 }
 // 既存の「1 エントリ 1 行」形式を保つ

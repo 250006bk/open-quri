@@ -39,7 +39,7 @@ import {
 import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { ScrollToBottomButton } from '@/components/ui/scroll-to-bottom-button'
 import { InstructorQuestionDetailPanel } from './InstructorQuestionDetailPanel'
 import { InstructorQuestionCoachmark } from './InstructorQuestionCoachmark'
@@ -156,6 +156,7 @@ function ScopePopover({
   onCourseClick?: (slug: string) => void
   onLectureClick?: (courseSlug: string, lectureSlug: string) => void
 }) {
+  const t = useTranslation()
   const [open, setOpen] = useState(false)
   const isAllSelected = !activeCourseSlug
 
@@ -292,6 +293,7 @@ function InstructorQuestionStatusMarker({
   status: 'sent' | 'answered'
   onClick?: () => void
 }) {
+  const t = useTranslation()
   const Icon = status === 'answered' ? CircleCheck : Send
   const label =
     status === 'answered'
@@ -314,6 +316,7 @@ function InstructorQuestionStatusMarker({
 
 /** アシスタントメッセージ本文を 2 秒間クリップボードにコピー。内部状態（copied）で完結する。 */
 function CopyButton({ content }: { content: string }) {
+  const t = useTranslation()
   const [copied, setCopied] = useState(false)
 
   const handleCopy = useCallback(async () => {
@@ -341,6 +344,7 @@ function FeedbackButtons({
   onFeedback: (messageId: string, next: 'good' | 'bad' | null) => void
   disabled: boolean
 }) {
+  const t = useTranslation()
   const isGoodSelected = feedback === 'good'
   const isBadSelected = feedback === 'bad'
 
@@ -394,6 +398,7 @@ function UserMessage({
   onSubmitEdit?: () => void
   onSwitchVersion?: (messageId: string, direction: 'prev' | 'next') => void
 }) {
+  const t = useTranslation()
   const siblingCount = message.siblingCount ?? 1
   const siblingIndex = message.siblingIndex ?? 0
   const hasVersions = siblingCount > 1
@@ -518,7 +523,7 @@ export function ChatConversation({
   suggestions = [],
   emptyPrompt,
   emptyStateFooter,
-  placeholder = t('chat_input_placeholder'),
+  placeholder,
   inputPrefix,
   onFeedback,
   pendingFeedbackMessageIds,
@@ -533,6 +538,8 @@ export function ChatConversation({
   instructorQuestion,
   instructorQuestionDetail,
 }: ChatConversationProps) {
+  const t = useTranslation()
+  const inputPlaceholder = placeholder ?? t('chat_input_placeholder')
   const hasMessages = messages.length > 0
   const containerRef = useRef<HTMLDivElement>(null)
   const latestConversationMessageIndex = messages.reduce(
@@ -765,7 +772,7 @@ export function ChatConversation({
             <PromptInput onSubmit={handleSubmit} disabled={isLoading || isSwitchingVersion}>
               <PromptInputContextChips items={attachedContexts} onRemove={onDetachContext} />
               <PromptInputTextarea
-                placeholder={placeholder}
+                placeholder={inputPlaceholder}
                 value={inputValue}
                 onChange={(e) => onInputChange(e.target.value)}
               />

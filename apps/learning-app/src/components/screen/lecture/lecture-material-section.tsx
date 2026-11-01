@@ -1,6 +1,6 @@
 import { BadgeCheck, Download } from 'lucide-react'
 import type { MaterialDownloadState, MaterialDownloadErrorReason } from '@/features/course'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { ContentCard } from '../_shared/content-card'
 import type { MaterialFileType } from '../_shared/material-card'
 import { MaterialGrid, MaterialListItem } from '../_shared/material-list-card'
@@ -72,6 +72,7 @@ export function LectureMaterialSection({
   supportsBulkDownload = true,
   showQuizUnavailableCard = false,
 }: LectureMaterialSectionProps) {
+  const t = useTranslation()
   // downloadable は外部リンク教材にも立つため、実体のあるファイル教材だけに絞る
   const downloadableMaterials = materials.filter((m) => m.downloadable && m.documentType === 'file')
   const canDownload = onDownloadMaterials != null && downloadableMaterials.length > 0

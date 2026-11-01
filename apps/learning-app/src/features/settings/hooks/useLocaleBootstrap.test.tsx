@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
-import { useApi } from '@/lib/api-context'
 import { TestApiProvider } from '@/test/api-test-utils'
 
 const mockApiGet = vi.fn()
@@ -38,26 +37,22 @@ function mockResponse(data: unknown, status = 200) {
 }
 
 function Probe() {
-  // useLocaleBootstrap と同じ query を subscribe し、fetch 完了を DOM で
-  // 観測できるようにする (TanStack Query が同一 key を dedupe するので
-  // fetch は 1 回)。
-  const $api = useApi()
-  const { data } = $api.useQuery('get', '/v1/users/me/settings')
-  useLocaleBootstrap()
-  return <div data-testid="probe">{data ? 'fetched' : 'pending'}</div>
+  const ready = useLocaleBootstrap()
+  return <div data-testid="probe">{ready ? 'ready' : 'pending'}</div>
 }
 
 function renderProbe() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
-  return render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <TestApiProvider>
         <Probe />
       </TestApiProvider>
     </QueryClientProvider>
   )
+  return { ...view, queryClient }
 }
 
 describe('useLocaleBootstrap', () => {
@@ -75,16 +70,45 @@ describe('useLocaleBootstrap', () => {
       await waitFor(() => {
         expect(applyLocaleSpy).toHaveBeenCalledWith(locale)
       })
+      expect(await screen.findByText('ready')).toBeInTheDocument()
     }
   )
 
-  it('応答が不正な形式の locale なら applyLocale を呼ばない', async () => {
+  it('応答が不正な locale なら en を適用して gate を解除する', async () => {
     mockApiGet.mockResolvedValue(mockResponse({ display_locale: 'fr-FR' }))
 
     renderProbe()
 
     // fetch 完了 → re-render → useEffect commit までを DOM で観測してから assert
-    await screen.findByText('fetched')
-    expect(applyLocaleSpy).not.toHaveBeenCalled()
+    await screen.findByText('ready')
+    expect(applyLocaleSpy).toHaveBeenCalledWith('en')
+  })
+
+  it('初回 GET が失敗したら en を適用して gate を解除する', async () => {
+    mockApiGet.mockResolvedValue({
+      data: undefined,
+      error: { detail: 'failed' },
+      response: new Response(null, { status: 500 }),
+    })
+
+    renderProbe()
+
+    expect(await screen.findByText('ready')).toBeInTheDocument()
+    expect(applyLocaleSpy).toHaveBeenCalledWith('en')
+  })
+
+  it('ready 後の背景 refetch は locale を上書きしない', async () => {
+    let calls = 0
+    mockApiGet.mockImplementation(async () => {
+      calls += 1
+      return mockResponse({ display_locale: calls === 1 ? 'ja' : 'en' })
+    })
+    const { queryClient } = renderProbe()
+
+    await screen.findByText('ready')
+    await queryClient.refetchQueries({ queryKey: ['get', '/v1/users/me/settings'] })
+
+    expect(applyLocaleSpy).toHaveBeenCalledTimes(1)
+    expect(applyLocaleSpy).toHaveBeenLastCalledWith('ja')
   })
 })

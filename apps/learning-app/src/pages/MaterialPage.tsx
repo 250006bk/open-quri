@@ -37,7 +37,7 @@ import {
   useColabOpenedStore,
   useMaterialLastPageStore,
 } from '@/features/course'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
 import { useFireOnce } from '@/lib/useFireOnce'
 import { materialDownloadFileName, selectedMaterialDocument } from '@/lib/material-document'
@@ -84,6 +84,7 @@ function joinHeaderActions(...groups: ReactNode[]) {
 }
 
 function MaterialContent({ courseSlug, materialId }: { courseSlug: string; materialId: string }) {
+  const t = useTranslation()
   const navigate = useNavigate()
   const $api = useApi()
   const [inputValue, setInputValue] = useState('')
@@ -478,6 +479,7 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
 }
 
 export default function MaterialPage() {
+  const t = useTranslation()
   const { courseSlug, materialId } = useParams<{
     courseSlug: string
     materialId: string

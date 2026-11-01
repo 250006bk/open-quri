@@ -5,7 +5,7 @@ import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 import type { HighlighterCore } from 'shiki/core'
 import { Check, Copy, Code } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 export interface CodeBlockProps {
   /** ハイライト対象のソースコード（末尾改行はトリム済みで渡す想定） */
@@ -80,6 +80,7 @@ function PlainCodeFallback({ code }: { code: string }) {
  * @summary 言語別ハイライト＋ヘッダー＋コピーアイコン付きコードブロック
  */
 export function CodeBlock({ code, language }: CodeBlockProps) {
+  const t = useTranslation()
   const [copied, setCopied] = useState(false)
   const [highlighter, setHighlighter] = useState<HighlighterCore | null>(null)
 

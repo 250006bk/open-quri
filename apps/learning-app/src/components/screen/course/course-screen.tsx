@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/prompt-input'
 import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { ChatSuggestions, ChatSuggestion } from '@/components/ui/chat-suggestion'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { ChatHistoryList } from '../_shared/chat-history-list'
 import { LectureScheduleList } from '../_shared/lecture-schedule-list'
 import type { LectureScheduleItem } from '../_shared/lecture-schedule-list'
@@ -96,7 +96,7 @@ export type CourseScreenProps = {
 export function CourseScreen({
   title,
   closed = false,
-  placeholder = t('course_prompt_placeholder'),
+  placeholder,
   promptSuggestions = [],
   attachedContexts = [],
   availableContexts = [],
@@ -116,6 +116,8 @@ export function CourseScreen({
   onThumbnailError,
   materialCardLayout = false,
 }: CourseScreenProps) {
+  const t = useTranslation()
+  const promptPlaceholder = placeholder ?? t('course_prompt_placeholder')
   return (
     <div className="relative flex h-full flex-col overflow-y-auto px-6">
       {/* 上部スペーサー */}
@@ -161,7 +163,7 @@ export function CourseScreen({
             }}
           >
             <PromptInputContextChips items={attachedContexts} onRemove={onDetachContext} />
-            <PromptInputTextarea placeholder={placeholder} />
+            <PromptInputTextarea placeholder={promptPlaceholder} />
             <PromptInputActions>
               <PromptInputContextPicker
                 attached={attachedContexts}

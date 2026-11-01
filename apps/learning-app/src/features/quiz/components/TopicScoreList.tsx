@@ -1,5 +1,5 @@
 import { Badge } from '@quri/ui/badge'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 export interface TopicScoreItem {
   slug: string
@@ -13,6 +13,7 @@ interface TopicScoreListProps {
 }
 
 export default function TopicScoreList({ topics }: TopicScoreListProps) {
+  const t = useTranslation()
   if (topics.length === 0) return null
 
   return (

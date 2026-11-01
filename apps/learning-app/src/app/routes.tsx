@@ -14,9 +14,10 @@ import QuizResultDetailPage from '@/pages/QuizResultDetailPage'
 import ErrorFallback from '@/components/ErrorFallback'
 import { CHANGELOG_PATH } from '@/features/changelog'
 import { useApi } from '@/lib/api-context'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 function CourseRedirect() {
+  const t = useTranslation()
   const $api = useApi()
   const { data } = $api.useSuspenseQuery('get', '/v1/users/me/courses')
 
@@ -35,6 +36,7 @@ function CourseRedirect() {
 }
 
 function CourseRedirectWithSuspense() {
+  const t = useTranslation()
   return (
     <ErrorBoundary FallbackComponent={ErrorFallback}>
       <Suspense

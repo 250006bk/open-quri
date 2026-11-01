@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import ChatPage from './ChatPage'
 import { TestApiProvider } from '@/test/api-test-utils'
 import { useChatStore, useInstructorQuestionCoachmarkStore } from '@/features/chat'
+import { applyLocale } from '@/lib/i18n'
 
 const mockTrackEvent = vi.fn()
 vi.mock('@/lib/analytics', () => ({
@@ -122,6 +123,7 @@ function setupThreadVersionSwitches() {
 
 describe('ChatPage', () => {
   beforeEach(() => {
+    applyLocale('ja')
     useChatStore.setState({
       threads: new Map(),
     })
@@ -314,6 +316,13 @@ describe('ChatPage', () => {
       expect(useChatStore.getState().threads.get('thread-edit-props')!.editingMessageId).toBe('u-1')
     })
     expect(lastChatScreenProps.editDraft).toBe('original question')
+
+    const onEditDraftChange = lastChatScreenProps.onEditDraftChange as (value: string) => void
+    act(() => onEditDraftChange('edited draft'))
+    act(() => applyLocale('en'))
+    await waitFor(() => {
+      expect(lastChatScreenProps.editDraft).toBe('edited draft')
+    })
 
     const onEditCancel = lastChatScreenProps.onCancelEdit as () => void
     act(() => {

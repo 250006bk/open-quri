@@ -8,7 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { INSTRUCTOR_QUESTION_COACHMARK_TITLE_ID } from './InstructorQuestionCoachmark'
 
 export type InstructorQuestionPopoverProps = {
@@ -66,6 +66,7 @@ export function InstructorQuestionPopover({
   submitted = false,
   highlighted = false,
 }: InstructorQuestionPopoverProps) {
+  const t = useTranslation()
   const [questionText, setQuestionText] = useState(initialQuestion)
 
   // 開いた瞬間に既定値へリセットする (前回の編集を持ち越さない)。effect ではなく

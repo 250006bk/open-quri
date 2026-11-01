@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Ban, ExternalLink, FileText } from 'lucide-react'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { ContentCard } from './content-card'
 import { MaterialCard } from './material-card'
 import type { MaterialCardProps } from './material-card'
@@ -83,6 +83,7 @@ export function MaterialListItem({
   onLinkClick,
   onThumbnailError,
 }: MaterialListItemProps) {
+  const t = useTranslation()
   const notice = material.isIndexingSkipped ? (
     <>
       {!materialCardLayout && <Ban className="size-3 shrink-0" aria-hidden="true" />}

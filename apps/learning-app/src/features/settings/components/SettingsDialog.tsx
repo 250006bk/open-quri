@@ -18,7 +18,7 @@ import { Label } from '@/components/ui/label'
 import { useApi } from '@/lib/api-context'
 import { isApiError } from '@/lib/api'
 import { applyLocale, invalidateLocalizedReads, isLocale, type Locale } from '@/lib/i18n'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { buildLocaleOptions } from '../localeOptions'
 
 type ErrorKind = 'unsupported' | 'server' | 'generic'
@@ -62,6 +62,7 @@ interface SettingsDialogProps {
  * SettingsForm の saving indicator + radio disabled で見せる。
  */
 export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
+  const t = useTranslation()
   const [busy, setBusy] = useState(false)
   return (
     <Dialog
@@ -99,6 +100,7 @@ function SettingsLoadingFallback() {
 }
 
 function SettingsLoadErrorFallback({ resetErrorBoundary }: FallbackProps) {
+  const t = useTranslation()
   // QueryErrorResetBoundary と onReset で結線しているため、resetErrorBoundary は
   // ErrorBoundary 自身の reset に加えて useSuspenseQuery の cache error も同時に
   // 捨てる。children 再 mount 時の useSuspenseQuery は新規 fetch を試みる。
@@ -115,6 +117,7 @@ function SettingsLoadErrorFallback({ resetErrorBoundary }: FallbackProps) {
 }
 
 function SettingsForm({ onBusyChange }: { onBusyChange: (busy: boolean) => void }) {
+  const t = useTranslation()
   const $api = useApi()
   const queryClient = useQueryClient()
   // waterfall を避けるため、suspense する settings より先に available-locales を呼んで
@@ -252,6 +255,7 @@ function SettingsErrorDialog({
   kind: ErrorKind | null
   onDismiss: () => void
 }) {
+  const t = useTranslation()
   // unsupported は inline error として表示するため Dialog は開かない。
   const open = kind === 'server' || kind === 'generic'
   const title = kind === 'server' ? t('error_server_title') : t('error_generic_title')

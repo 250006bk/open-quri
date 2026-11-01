@@ -1,7 +1,7 @@
 import { Hand, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 /** 同時に 2 つ出すと id が重複し、aria-describedby の参照先が壊れる。 */
 export const INSTRUCTOR_QUESTION_COACHMARK_TITLE_ID = 'instructor-question-coachmark-title'
@@ -11,6 +11,7 @@ export type InstructorQuestionCoachmarkProps = {
 }
 
 export function InstructorQuestionCoachmark({ onDismiss }: InstructorQuestionCoachmarkProps) {
+  const t = useTranslation()
   return (
     <div
       role="note"

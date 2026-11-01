@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { cn } from '@/lib/utils'
 
 export const EDITABLE_TITLE_MAX_LENGTH = 100
@@ -28,6 +28,7 @@ function TitleInput({
   ariaLabel: string
   className?: string
 }) {
+  const t = useTranslation()
   const [draft, setDraft] = React.useState(initialValue)
   const [isSaving, setIsSaving] = React.useState(false)
   const [showSubmitError, setShowSubmitError] = React.useState(false)

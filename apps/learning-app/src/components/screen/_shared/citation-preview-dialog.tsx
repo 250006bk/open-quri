@@ -3,7 +3,7 @@ import { ErrorBoundary, type FallbackProps } from 'react-error-boundary'
 import type { CitationSourceItem } from '@/components/ui/citation-sources'
 import { MaterialPreview } from '@/features/course'
 import { isDocumentNotFoundError } from '@/lib/api'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { ContentPreviewDialog } from './content-preview-dialog'
 
 export type CitationPreviewDialogProps = {
@@ -19,6 +19,7 @@ const PREVIEW_MESSAGE_CLASS = 'flex h-64 items-center justify-center text-sm tex
  * 読み込み失敗とは分けて案内する。
  */
 function CitationPreviewErrorFallback({ error }: FallbackProps) {
+  const t = useTranslation()
   return (
     <div className={PREVIEW_MESSAGE_CLASS}>
       {isDocumentNotFoundError(error)
@@ -33,6 +34,7 @@ function CitationPreviewErrorFallback({ error }: FallbackProps) {
  * 表示言語を変えた後も引用のドキュメント・箇所を開き、別のドキュメントへは置き換えない。
  */
 export function CitationPreviewDialog({ source, onClose }: CitationPreviewDialogProps) {
+  const t = useTranslation()
   return (
     <ContentPreviewDialog
       open={source !== null}

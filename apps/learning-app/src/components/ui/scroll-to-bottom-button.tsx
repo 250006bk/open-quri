@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 interface ScrollToBottomButtonProps {
   scrollContainerRef: React.RefObject<HTMLDivElement | null>
@@ -11,6 +11,7 @@ interface ScrollToBottomButtonProps {
 }
 
 function ScrollToBottomButton({ scrollContainerRef, threshold = 150 }: ScrollToBottomButtonProps) {
+  const t = useTranslation()
   const sentinelRef = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(false)
 

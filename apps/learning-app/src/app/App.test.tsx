@@ -1,8 +1,10 @@
+import { act } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
 import { CHANGELOG_VERSION, useChangelogSeenStore } from '@/features/changelog'
+import { useLocaleStore } from '@/stores/localeStore'
 
 const mockApiGet = vi.fn()
 const mockApiPut = vi.fn()
@@ -60,6 +62,9 @@ describe('App', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     window.history.pushState({}, '', '/')
+    useLocaleStore.setState({ locale: 'ja' })
+    document.documentElement.lang = 'ja'
+    document.documentElement.dir = 'ltr'
     // ローカルモードテストで LocalApiProvider が呼ぶ PUT のデフォルト応答
     mockApiPut.mockResolvedValue({ data: undefined, error: undefined })
   })
@@ -68,6 +73,9 @@ describe('App', () => {
     mockApiGet.mockImplementation((url: string) => {
       if (url === '/v1/users/me/courses') return Promise.resolve(mockResponse([]))
       if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+      if (url === '/v1/users/me/settings') {
+        return Promise.resolve(mockResponse({ display_locale: 'ja' }))
+      }
       return Promise.resolve(mockResponse([]))
     })
 
@@ -76,6 +84,31 @@ describe('App', () => {
     await waitFor(() => {
       expect(screen.getByTestId('home-page')).toBeInTheDocument()
     })
+  })
+
+  it('本番 App 配線でも settings 解決までは画面を出さず locale 属性を揃える', async () => {
+    let resolveSettings!: (response: ReturnType<typeof mockResponse>) => void
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/users/me/settings') {
+        return new Promise((resolve) => {
+          resolveSettings = resolve
+        })
+      }
+      if (url === '/v1/users/me/courses') return Promise.resolve(mockResponse([]))
+      if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+      return Promise.resolve(mockResponse([]))
+    })
+
+    render(<App />)
+
+    expect(screen.queryByTestId('home-page')).not.toBeInTheDocument()
+    await act(async () => {
+      resolveSettings(mockResponse({ display_locale: 'en' }))
+    })
+
+    expect(await screen.findByTestId('home-page')).toBeInTheDocument()
+    expect(document.documentElement.lang).toBe('en')
+    expect(document.documentElement.dir).toBe('ltr')
   })
 
   it('/courses でコースを取得し最初のコースにリダイレクトする', async () => {
@@ -90,6 +123,9 @@ describe('App', () => {
         )
       }
       if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+      if (url === '/v1/users/me/settings') {
+        return Promise.resolve(mockResponse({ display_locale: 'ja' }))
+      }
       return Promise.resolve(mockResponse([]))
     })
 
@@ -110,6 +146,9 @@ describe('App', () => {
       mockApiGet.mockImplementation((url: string) => {
         if (url === '/v1/users/me/courses') return Promise.resolve(mockResponse([]))
         if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        if (url === '/v1/users/me/settings') {
+          return Promise.resolve(mockResponse({ display_locale: 'ja' }))
+        }
         return Promise.resolve(mockResponse([]))
       })
 
@@ -125,6 +164,9 @@ describe('App', () => {
       mockApiGet.mockImplementation((url: string) => {
         if (url === '/v1/users/me/courses') return Promise.resolve(mockResponse([]))
         if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        if (url === '/v1/users/me/settings') {
+          return Promise.resolve(mockResponse({ display_locale: 'ja' }))
+        }
         return Promise.resolve(mockResponse([]))
       })
 
@@ -155,6 +197,9 @@ describe('App', () => {
     mockApiGet.mockImplementation((url: string) => {
       if (url === '/v1/users/me/courses') return Promise.resolve(mockResponse([]))
       if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+      if (url === '/v1/users/me/settings') {
+        return Promise.resolve(mockResponse({ display_locale: 'ja' }))
+      }
       return Promise.resolve(mockResponse([]))
     })
 
@@ -176,9 +221,9 @@ describe('App', () => {
     // TanStack Query のデフォルトリトライ (3回) 完了後に ErrorBoundary がエラーを受け取る
     await waitFor(
       () => {
-        expect(screen.getByText('エラーが発生しました')).toBeInTheDocument()
-        expect(screen.getByText('予期しないエラーが発生しました。')).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: '再試行' })).toBeInTheDocument()
+        expect(screen.getByText('Something went wrong')).toBeInTheDocument()
+        expect(screen.getByText('An unexpected error occurred.')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
       },
       { timeout: 10000 }
     )
@@ -195,6 +240,9 @@ describe('App', () => {
       mockApiGet.mockImplementation((url: string) => {
         if (url === '/v1/users/me/courses') return Promise.resolve(mockResponse([]))
         if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+        if (url === '/v1/users/me/settings') {
+          return Promise.resolve(mockResponse({ display_locale: 'ja' }))
+        }
         return Promise.resolve(mockResponse([]))
       })
 

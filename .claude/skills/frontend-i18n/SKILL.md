@@ -18,7 +18,7 @@ Keep translation keys predictable and aligned with the UI surface that owns them
 - Sub-prefix rules (e.g., `quiz_start_`, `quiz_result_`) must not be undermined by also allowing the bare parent prefix (`quiz_`).
 - `ja.json` is the key base and `en.json` (the fallback) must have exactly the same key set. Other dictionaries may be partial; missing keys fall back to `en` per key.
 - When adding a key, add it to both `ja.json` and `en.json`. Other dictionaries do not need to be updated in the same change.
-- To add a UI language, add `src/i18n/locales/<code>.json` and set `has_ui_dictionary: true` for that code in `packages/contracts/locales/locales.json`. Do not hard-code language lists; `src/i18n/dictionaries.ts` registers dictionaries via `import.meta.glob`, and `dictionaries.test.ts` fails on a mismatch with the master, extra keys, placeholder mismatches, or RTL languages.
+- To add a UI language, add `src/i18n/locales/<code>.json` and set `has_ui_dictionary: true` for that code in `packages/contracts/locales/locales.json`. Do not hard-code language lists; `src/i18n/dictionaries.ts` registers dictionaries via `import.meta.glob`, and `dictionaries.test.ts` validates master parity, extra keys, and placeholder mismatches. Text direction comes from each master entry's `direction` field; RTL dictionaries are supported by the locale registry.
 - Static labels, including same-text labels like `PDF`, should still come from the dictionary when the surrounding UI is localized.
 - Remove obsolete i18n tool references when replacing an i18n implementation.
 

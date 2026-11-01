@@ -1,6 +1,7 @@
-import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { beforeEach, describe, it, expect, vi } from 'vitest'
+import { act, render, screen, fireEvent } from '@testing-library/react'
 import QuizAnswerScreen from './quiz-answer-screen'
+import { applyLocale } from '@/lib/i18n'
 
 const mockQuestions = [
   {
@@ -41,6 +42,8 @@ function renderScreen(overrides: Partial<Parameters<typeof QuizAnswerScreen>[0]>
 }
 
 describe('QuizAnswerScreen', () => {
+  beforeEach(() => applyLocale('ja'))
+
   describe('回答フロー', () => {
     it('currentIndex に対応する問題が表示される', () => {
       renderScreen({ currentIndex: 0 })
@@ -60,6 +63,16 @@ describe('QuizAnswerScreen', () => {
       fireEvent.click(screen.getByText('はい'))
 
       expect(screen.getByRole('button', { name: '回答' })).not.toBeDisabled()
+    })
+
+    it('locale 切替後も選択中の回答を保持する', () => {
+      const props = renderScreen()
+
+      fireEvent.click(screen.getByRole('button', { name: 'はい' }))
+      act(() => applyLocale('en'))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Answer' }))
+      expect(props.onRecordAnswer).toHaveBeenCalledWith('q-1', 'yes')
     })
 
     it('「回答」ボタンを押すと onRecordAnswer と onNextQuestion が呼ばれる', () => {

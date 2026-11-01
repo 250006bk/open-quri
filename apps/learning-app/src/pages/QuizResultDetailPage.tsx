@@ -12,7 +12,7 @@ import {
   QuizSessionAccessDeniedScreen,
 } from '@/components/screen/quiz/quiz-error-screen'
 import ErrorFallback from '@/components/ErrorFallback'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 interface QuizResultDetailContentProps {
   courseSlug: string
@@ -47,6 +47,7 @@ function QuizResultDetailContent({
 }
 
 export default function QuizResultDetailPage() {
+  const t = useTranslation()
   const navigate = useNavigate()
   const { courseSlug, lectureSlug, sessionId } = useParams<{
     courseSlug: string

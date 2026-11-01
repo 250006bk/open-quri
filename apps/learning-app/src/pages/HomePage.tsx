@@ -4,11 +4,12 @@ import type { CourseSchedule } from '@/components/screen/home/home-screen'
 import { useApi } from '@/lib/api-context'
 import { useChatStream } from '@/features/chat'
 import { useRecommendedQuestions } from '@/features/recommendations'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
 import { isCourseClosed } from '@/lib/course-closure'
 
 export default function HomePage() {
+  const t = useTranslation()
   const navigate = useNavigate()
   const $api = useApi()
   const { sendMessage } = useChatStream()

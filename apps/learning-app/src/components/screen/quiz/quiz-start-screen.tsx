@@ -1,7 +1,7 @@
 import { Info } from 'lucide-react'
 
 import { Button } from '@quri/ui/button'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 interface QuizStartScreenProps {
   questionCount: number
@@ -16,6 +16,7 @@ export default function QuizStartScreen({
   onStart,
   onBack,
 }: QuizStartScreenProps) {
+  const t = useTranslation()
   return (
     <div className="flex h-full items-center justify-center p-4">
       <div className="flex w-full max-w-md flex-col gap-4 rounded-xl border bg-card p-8 shadow-sm">

@@ -1,7 +1,7 @@
 import { AlertCircle, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import ErrorDiagnostic from '@/components/ErrorDiagnostic'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 interface EnsureUserErrorScreenProps {
   /**
@@ -21,6 +21,7 @@ interface EnsureUserErrorScreenProps {
  * / ネットワーク・CORS」を切り分けられるようにする。
  */
 export function EnsureUserErrorScreen({ errorDetail, onRetry }: EnsureUserErrorScreenProps) {
+  const t = useTranslation()
   return (
     <div className="flex min-h-dvh items-center justify-center px-4">
       <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-xl bg-card p-6 text-center">

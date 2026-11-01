@@ -4,7 +4,7 @@ import { ChatMessage, ChatMessageLoading } from '@/components/ui/chat-message'
 import { ChatMarkdown } from '@/components/ui/chat-markdown'
 import { ChatMessageActions, ChatMessageAction } from '@/components/ui/chat-message-actions'
 import { InstructorQuestionPopover } from '@/features/chat'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { ThumbsUp, ThumbsDown, Copy } from 'lucide-react'
 
 const meta = {
@@ -254,7 +254,12 @@ function AskInstructorStory() {
  * @summary スコープ未設定で押せない（理由を tooltip 表示）
  */
 export const AskInstructorNoScope: StoryObj = {
-  render: () => (
+  render: () => <AskInstructorNoScopeStory />,
+}
+
+function AskInstructorNoScopeStory() {
+  const t = useTranslation()
+  return (
     <AskInstructorActions
       popover={
         <InstructorQuestionPopover
@@ -267,7 +272,7 @@ export const AskInstructorNoScope: StoryObj = {
         />
       }
     />
-  ),
+  )
 }
 
 /**
@@ -277,7 +282,12 @@ export const AskInstructorNoScope: StoryObj = {
  * @summary 回答待ち中で押せない（理由を tooltip 表示）
  */
 export const AskInstructorPending: StoryObj = {
-  render: () => (
+  render: () => <AskInstructorPendingStory />,
+}
+
+function AskInstructorPendingStory() {
+  const t = useTranslation()
+  return (
     <AskInstructorActions
       popover={
         <InstructorQuestionPopover
@@ -290,7 +300,7 @@ export const AskInstructorPending: StoryObj = {
         />
       }
     />
-  ),
+  )
 }
 
 // --- Conversation ---

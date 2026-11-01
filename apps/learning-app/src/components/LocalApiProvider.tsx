@@ -14,7 +14,7 @@ import { ApiProvider } from '@/lib/api-context'
 import { AuthUserProvider } from '@/lib/auth-context'
 import { useLocaleStore } from '@/stores/localeStore'
 import { Button } from '@/components/ui/button'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 type EnsureUserState = 'pending' | 'ready' | 'failed'
 
@@ -28,6 +28,7 @@ const noop = () => {}
  * 失敗時は retry UI を表示し、ユーザーが進めないようにする。
  */
 export default function LocalApiProvider({ children }: { children: ReactNode }) {
+  const t = useTranslation()
   const [ensureState, setEnsureState] = useState<EnsureUserState>('pending')
   const [retryCount, setRetryCount] = useState(0)
 

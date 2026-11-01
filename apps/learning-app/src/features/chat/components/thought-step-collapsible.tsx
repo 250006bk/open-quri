@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Brain, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 export type ThoughtStepCollapsibleProps = {
   content: string
@@ -12,6 +12,7 @@ export type ThoughtStepCollapsibleProps = {
  * ヘッダーに「考えました」、展開時に推論テキストを表示する。
  */
 export function ThoughtStepCollapsible({ content }: ThoughtStepCollapsibleProps) {
+  const t = useTranslation()
   const [expanded, setExpanded] = useState(false)
 
   return (

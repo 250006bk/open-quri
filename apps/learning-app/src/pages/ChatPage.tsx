@@ -26,10 +26,11 @@ import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { selectedMaterialDocument } from '@/lib/material-document'
 import type { ScopeRef } from '@/features/context'
 import { useApi, useClient } from '@/lib/api-context'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
 
 export default function ChatPage() {
+  const t = useTranslation()
   const { threadId } = useParams<{ threadId: string }>()
   const [inputValue, setInputValue] = useState('')
   const [isScopePending, setIsScopePending] = useState(false)
@@ -97,7 +98,7 @@ export default function ChatPage() {
     if (effectiveScope.type === 'course') return course?.title ?? effectiveScope.courseSlug
     const lecture = course?.lectures.find((l) => l.slug === effectiveScope.lectureSlug)
     return lecture?.title ?? effectiveScope.lectureSlug
-  }, [effectiveScope, coursesData])
+  }, [effectiveScope, coursesData, t])
 
   const scopeCourses = useMemo(() => {
     return (coursesData ?? []).map((c) => ({
@@ -181,18 +182,22 @@ export default function ChatPage() {
       useChatStore.getState().threads.get(threadId)?.versionSwitchIsPending === true)
 
   useEffect(() => {
-    const entry = threadId != null ? useChatStore.getState().threads.get(threadId) : undefined
-    const versionStateIsStale = entry?.versionStateIsStale === true
     setEditDraft('')
-    setLocalActionError(versionStateIsStale ? t('chat_version_switch_reload_error') : null)
     referenceLabelCacheRef.current = new Map()
   }, [threadId])
+
+  useEffect(() => {
+    const entry = threadId != null ? useChatStore.getState().threads.get(threadId) : undefined
+    setLocalActionError(
+      entry?.versionStateIsStale === true ? t('chat_version_switch_reload_error') : null
+    )
+  }, [threadId, t])
 
   useEffect(() => {
     if (thread?.versionStateIsStale === true) {
       setLocalActionError(t('chat_version_switch_reload_error'))
     }
-  }, [thread?.versionStateIsStale])
+  }, [thread?.versionStateIsStale, t])
 
   useEffect(() => {
     const editingMessageId = thread?.editingMessageId

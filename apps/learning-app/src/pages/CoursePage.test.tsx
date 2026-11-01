@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { act, render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom'
 import CoursePage from './CoursePage'
 import { TestApiProvider } from '@/test/api-test-utils'
+import { applyLocale } from '@/lib/i18n'
 
 const mockApiGet = vi.fn()
 const mockTrackEvent = vi.fn()
@@ -139,6 +140,7 @@ describe('CoursePage', () => {
   })
 
   beforeEach(() => {
+    applyLocale('ja')
     vi.clearAllMocks()
     mockTrackEvent.mockReset()
     mockApiGet.mockImplementation((url: string) => {
@@ -223,6 +225,37 @@ describe('CoursePage', () => {
       expect(await screen.findByText('LLM講座 2026 Spring')).toBeInTheDocument()
       expect(screen.queryByRole('status')).toBeNull()
     })
+  })
+
+  it('同じ教材データを表示したまま locale 切替後に description の翻訳を更新する', async () => {
+    vi.stubEnv('VITE_MATERIAL_CARD_LAYOUT_ENABLED', 'true')
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
+      if (url === '/v1/courses/{course_slug}/materials') {
+        return Promise.resolve(
+          mockResponse([
+            {
+              id: 'mat-text',
+              title: 'テキスト教材',
+              document_type: 'file',
+              file_type: 'txt',
+              external_url: null,
+              indexing_status: 'indexed',
+              revised_at: '2026-03-01T10:00:00+09:00',
+            },
+          ])
+        )
+      }
+      if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+      return Promise.resolve(mockResponse(null))
+    })
+
+    renderCoursePage()
+
+    expect(await screen.findByText('テキスト')).toBeInTheDocument()
+    act(() => applyLocale('en'))
+
+    expect(await screen.findByText('Text')).toBeInTheDocument()
   })
 
   it('コースタイトルを表示する', async () => {
