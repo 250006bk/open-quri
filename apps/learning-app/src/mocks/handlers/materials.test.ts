@@ -37,6 +37,29 @@ describe('Materials API Handler', () => {
     expect(data).toHaveProperty('quiz_disabled', false)
   })
 
+  it('提供終了デモ用コースは過去の closes_at を返し、コース・講義の教材は空で返す', async () => {
+    const list = await (await fetch('/v1/users/me/courses')).json()
+    const detail = await (await fetch('/v1/courses/nlp-2025f')).json()
+    const materials = await (await fetch('/v1/courses/nlp-2025f/materials?visible=true')).json()
+    const lectureMaterials = await (
+      await fetch('/v1/courses/nlp-2025f/lectures/lecture-01/materials?visible=true')
+    ).json()
+
+    const closes = list.find((c: { slug: string }) => c.slug === 'nlp-2025f').closes_at
+    expect(new Date(closes).getTime()).toBeLessThan(Date.now())
+    expect(detail.closes_at).toBe(closes)
+    expect(materials).toEqual([])
+    expect(lectureMaterials).toEqual([])
+  })
+
+  it('継続中コースの closes_at は null を返す', async () => {
+    const list = await (await fetch('/v1/users/me/courses')).json()
+    const detail = await (await fetch('/v1/courses/llm-2026s')).json()
+
+    expect(list.find((c: { slug: string }) => c.slug === 'llm-2026s').closes_at).toBeNull()
+    expect(detail.closes_at).toBeNull()
+  })
+
   it('理解度チェック無効デモ用コースは quiz_disabled: true を返す', async () => {
     const response = await fetch('/v1/courses/ai-seminar-2026s')
     const data = await response.json()

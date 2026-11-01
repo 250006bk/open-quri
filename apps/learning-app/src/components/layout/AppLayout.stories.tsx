@@ -65,10 +65,14 @@ function InteractiveAppLayout({
   defaultOpen = true,
   instructorQuestions,
   renameable = false,
+  courses = mockCourses,
+  activeCourseSlug = 'llm-2026s',
 }: {
   defaultOpen?: boolean
   instructorQuestions?: SidebarInstructorQuestion[]
   renameable?: boolean
+  courses?: SidebarCourse[]
+  activeCourseSlug?: string
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(defaultOpen)
   const [recentChats, setRecentChats] = useState(mockChats)
@@ -77,8 +81,8 @@ function InteractiveAppLayout({
       sidebarOpen={sidebarOpen}
       onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
       renderHomeLink={(props) => <a href="/" {...props} />}
-      courses={mockCourses}
-      activeCourseSlug="llm-2026s"
+      courses={courses}
+      activeCourseSlug={activeCourseSlug}
       recentChats={recentChats}
       onRenameChat={
         renameable
@@ -151,6 +155,59 @@ export const WithReadInstructorQuestionsOnly: Story = {
       defaultOpen={true}
       instructorQuestions={mockInstructorQuestions.map((q) => ({ ...q, unread: false }))}
     />
+  ),
+}
+
+const mockCoursesWithClosed: SidebarCourse[] = [
+  ...mockCourses,
+  {
+    slug: 'nlp-2025f',
+    title: '自然言語処理 2025 Fall',
+    closed: true,
+    lectures: [{ slug: 'lecture-01', title: '第1回: 形態素解析' }],
+  },
+]
+
+/**
+ * 提供終了したコースがある状態。通常の「受講中のコース」から外し、折りたたみの
+ * 「提供終了したコース」に入れる。既定は折りたたみ。見出しは chevron → 文字の順で、
+ * chevron の左端が他のセクション見出しの文字の左端に揃う。
+ *
+ * @summary 「提供終了したコース」の折りたたみ領域（既定は閉）
+ */
+export const WithClosedCourses: Story = {
+  render: () => <InteractiveAppLayout courses={mockCoursesWithClosed} />,
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: /提供終了したコース/ })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    )
+    await expect(canvas.queryByRole('button', { name: '自然言語処理 2025 Fall' })).toBeNull()
+  },
+}
+
+/**
+ * 「提供終了したコース」を開いた状態。終了コースの行は見出しの文字の開始位置より右から始まり、
+ * 他のセクションでコースの下に講義が入るのと同じ段差（縦線つき）で並ぶ。
+ *
+ * @summary 「提供終了したコース」を展開した状態
+ */
+export const ClosedCoursesExpanded: Story = {
+  render: () => <InteractiveAppLayout courses={mockCoursesWithClosed} />,
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole('button', { name: /提供終了したコース/ }))
+    await expect(canvas.getByRole('button', { name: '自然言語処理 2025 Fall' })).toBeVisible()
+  },
+}
+
+/**
+ * 表示中のコースが提供終了のとき。現在地が隠れないよう、折りたたみ領域を開いた状態で始める。
+ *
+ * @summary 終了コースを表示中は折りたたみ領域が開く
+ */
+export const ClosedCourseActive: Story = {
+  render: () => (
+    <InteractiveAppLayout courses={mockCoursesWithClosed} activeCourseSlug="nlp-2025f" />
   ),
 }
 

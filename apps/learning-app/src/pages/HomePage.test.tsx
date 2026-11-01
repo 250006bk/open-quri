@@ -41,7 +41,7 @@ function renderHomePage() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
-  return render(
+  const tree = () => (
     <QueryClientProvider client={queryClient}>
       <TestApiProvider>
         <MemoryRouter initialEntries={['/']}>
@@ -59,6 +59,9 @@ function renderHomePage() {
       </TestApiProvider>
     </QueryClientProvider>
   )
+  const result = render(tree())
+  // 同じキャッシュのまま再描画する（API のコース情報は変わらない）
+  return { ...result, rerenderWithSameData: () => result.rerender(tree()) }
 }
 
 describe('HomePage', () => {
@@ -111,6 +114,68 @@ describe('HomePage', () => {
       expect(Object.keys(params)).not.toContain('thread_id')
       expect(Object.keys(params)).not.toContain('course_slug')
       expect(Object.keys(params)).not.toContain('lecture_slug')
+    })
+  })
+
+  describe('提供終了したコース', () => {
+    const lectures = [{ slug: 'lecture-01', title: '第1回', scheduled_at: null }]
+
+    it('closes_at が過去のコースだけを折りたたみ領域に入れる', async () => {
+      mockApiGet.mockImplementation((url: string) => {
+        if (url === '/v1/users/me/courses')
+          return Promise.resolve(
+            mockResponse([
+              { slug: 'active', title: '継続中コース', closes_at: null, lectures },
+              {
+                slug: 'future',
+                title: '終了予定のコース',
+                closes_at: '2999-01-01T00:00:00Z',
+                lectures,
+              },
+              { slug: 'closed', title: '終了コース', closes_at: '2020-01-01T00:00:00Z', lectures },
+            ])
+          )
+        return Promise.resolve(mockResponse(null))
+      })
+
+      renderHomePage()
+
+      expect(await screen.findByRole('button', { name: /継続中コース/ })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /終了予定のコース/ })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /終了コース/ })).toBeNull()
+
+      fireEvent.click(screen.getByRole('button', { name: /提供終了したコース/ }))
+      expect(screen.getByRole('button', { name: /終了コース/ })).toBeInTheDocument()
+    })
+
+    it('API のコース情報が変わらなくても、再描画時に現在時刻で終了を再判定する', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-01T00:00:00Z') })
+      try {
+        mockApiGet.mockImplementation((url: string) => {
+          if (url === '/v1/users/me/courses')
+            return Promise.resolve(
+              mockResponse([
+                {
+                  slug: 'soon',
+                  title: 'まもなく終了',
+                  closes_at: '2026-06-01T01:00:00Z',
+                  lectures,
+                },
+              ])
+            )
+          return Promise.resolve(mockResponse(null))
+        })
+        const { rerenderWithSameData } = renderHomePage()
+        expect(await screen.findByRole('button', { name: /まもなく終了/ })).toBeInTheDocument()
+
+        vi.setSystemTime(new Date('2026-06-01T02:00:00Z'))
+        rerenderWithSameData()
+
+        expect(screen.queryByText('受講中のコース')).toBeNull()
+        expect(screen.getByRole('button', { name: /提供終了したコース/ })).toBeInTheDocument()
+      } finally {
+        vi.useRealTimers()
+      }
     })
   })
 })

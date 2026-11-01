@@ -47,6 +47,8 @@ export type CourseLectureItem = LectureScheduleItem
 export type CourseScreenProps = {
   /** コースタイトル */
   title: string
+  /** 提供終了済み。案内を表示し、教材の空状態を終了向けの文言にする */
+  closed?: boolean
   /** プロンプト入力のプレースホルダ */
   placeholder?: string
   /** 入力欄の上に表示するプロンプトサジェスト */
@@ -93,6 +95,7 @@ export type CourseScreenProps = {
  */
 export function CourseScreen({
   title,
+  closed = false,
   placeholder = t('course_prompt_placeholder'),
   promptSuggestions = [],
   attachedContexts = [],
@@ -125,6 +128,16 @@ export function CourseScreen({
           <p className="text-xs font-medium text-muted-foreground">{t('course_label')}</p>
           <h1 className="text-2xl font-medium tracking-tight text-foreground">{title}</h1>
         </div>
+
+        {/* 提供終了の案内 */}
+        {closed && (
+          <p
+            role="status"
+            className="rounded-xl border border-border bg-background px-4 py-3 text-sm text-muted-foreground"
+          >
+            {t('course_closed_notice')}
+          </p>
+        )}
 
         {/* プロンプトサジェスト + 入力 */}
         <div className="space-y-4">
@@ -178,12 +191,15 @@ export function CourseScreen({
           </div>
         )}
 
-        {/* 資料カード（コンテキスト候補） */}
-        {materials.length > 0 && (
+        {/* 資料カード（コンテキスト候補）。提供終了後はサーバーが空で返すため、空状態を示す */}
+        {(materials.length > 0 || closed) && (
           <div>
             <p className="mb-2 text-xs font-medium text-muted-foreground">
               {t('course_materials_heading')}
             </p>
+            {materials.length === 0 && (
+              <p className="text-sm text-muted-foreground">{t('course_materials_closed_empty')}</p>
+            )}
             <MaterialGrid materialCardLayout={materialCardLayout}>
               {materials.map((material) => (
                 <MaterialListItem

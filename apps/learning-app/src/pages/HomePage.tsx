@@ -1,4 +1,3 @@
-import { useMemo } from 'react'
 import { useViewTransitionNavigate as useNavigate } from '@/lib/useViewTransitionNavigate'
 import { HomeScreen } from '@/components/screen/home/home-screen'
 import type { CourseSchedule } from '@/components/screen/home/home-screen'
@@ -7,6 +6,7 @@ import { useChatStream } from '@/features/chat'
 import { useRecommendedQuestions } from '@/features/recommendations'
 import { t } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
+import { isCourseClosed } from '@/lib/course-closure'
 
 export default function HomePage() {
   const navigate = useNavigate()
@@ -28,35 +28,36 @@ export default function HomePage() {
   // AppShell が既にフェッチ済みなので TanStack Query のキャッシュから取得（追加リクエストなし）
   const { data: coursesData } = $api.useSuspenseQuery('get', '/v1/users/me/courses')
 
-  // 各コースの直近の過去講義1件 + 未来講義1件を抽出
-  const courseSchedules: CourseSchedule[] = useMemo(() => {
-    const now = new Date()
-    return (coursesData ?? []).map((course) => {
-      const scheduled = course.lectures
-        .filter((l) => l.scheduled_at != null)
-        .map((l) => ({ ...l, scheduledAt: new Date(l.scheduled_at!) }))
-        .sort((a, b) => a.scheduledAt.getTime() - b.scheduledAt.getTime())
+  // 各コースの直近の過去講義1件 + 未来講義1件を抽出。
+  // 提供終了・過去/未来の判定は現在時刻に依存するため、コース一覧が変わらなくても描画のたびに
+  // 再計算する（メモ化すると、開いたままの画面で closes_at を過ぎても終了扱いにならない）。
+  const now = new Date()
+  const courseSchedules: CourseSchedule[] = (coursesData ?? []).map((course) => {
+    const scheduled = course.lectures
+      .filter((l) => l.scheduled_at != null)
+      .map((l) => ({ ...l, scheduledAt: new Date(l.scheduled_at!) }))
+      .sort((a, b) => a.scheduledAt.getTime() - b.scheduledAt.getTime())
 
-      // 一番近い過去の講義（now以前で最も新しいもの）
-      const pastLectures = scheduled.filter((l) => l.scheduledAt.getTime() <= now.getTime())
-      const past = pastLectures.length > 0 ? pastLectures[pastLectures.length - 1] : undefined
+    // 一番近い過去の講義（now以前で最も新しいもの）
+    const pastLectures = scheduled.filter((l) => l.scheduledAt.getTime() <= now.getTime())
+    const past = pastLectures.length > 0 ? pastLectures[pastLectures.length - 1] : undefined
 
-      // 一番近い未来の講義（nowより後で最も古いもの）
-      const next = scheduled.find((l) => l.scheduledAt.getTime() > now.getTime())
+    // 一番近い未来の講義（nowより後で最も古いもの）
+    const next = scheduled.find((l) => l.scheduledAt.getTime() > now.getTime())
 
-      return {
-        courseSlug: course.slug,
-        courseTitle: course.title,
-        totalLectures: course.lectures.length,
-        pastLecture: past
-          ? { slug: past.slug, title: past.title, scheduledAt: past.scheduled_at! }
-          : undefined,
-        nextLecture: next
-          ? { slug: next.slug, title: next.title, scheduledAt: next.scheduled_at! }
-          : undefined,
-      }
-    })
-  }, [coursesData])
+    return {
+      courseSlug: course.slug,
+      courseTitle: course.title,
+      totalLectures: course.lectures.length,
+      closed: isCourseClosed(course.closes_at, now),
+      pastLecture: past
+        ? { slug: past.slug, title: past.title, scheduledAt: past.scheduled_at! }
+        : undefined,
+      nextLecture: next
+        ? { slug: next.slug, title: next.title, scheduledAt: next.scheduled_at! }
+        : undefined,
+    }
+  })
 
   const handleSubmit = (text: string) => {
     const requestToken = sendMessage(text)
