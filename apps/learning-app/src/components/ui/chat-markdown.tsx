@@ -1,4 +1,4 @@
-import ReactMarkdown from 'react-markdown'
+import ReactMarkdown, { type Components } from 'react-markdown'
 import { Children, createElement, isValidElement } from 'react'
 import type { ComponentProps, JSX, ReactElement } from 'react'
 import remarkGfm from 'remark-gfm'
@@ -24,21 +24,26 @@ function autoDirection<Tag extends keyof JSX.IntrinsicElements>(tag: Tag) {
   }
 }
 
-const AutoDirectionParagraph = autoDirection('p')
-const AutoDirectionHeading = autoDirection('h1')
-const AutoDirectionHeading2 = autoDirection('h2')
-const AutoDirectionHeading3 = autoDirection('h3')
-const AutoDirectionHeading4 = autoDirection('h4')
-const AutoDirectionHeading5 = autoDirection('h5')
-const AutoDirectionHeading6 = autoDirection('h6')
-const AutoDirectionList = autoDirection('ul')
-const AutoDirectionOrderedList = autoDirection('ol')
-const AutoDirectionListItem = autoDirection('li')
-const AutoDirectionBlockquote = autoDirection('blockquote')
-const AutoDirectionTableCell = autoDirection('td')
-const AutoDirectionTableHeader = autoDirection('th')
+const autoDirectionTags = [
+  'p',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'ul',
+  'ol',
+  'li',
+  'blockquote',
+  'table',
+  'th',
+  'td',
+] as const
 
-const AutoDirectionTable = autoDirection('table')
+const autoDirectionComponents = Object.fromEntries(
+  autoDirectionTags.map((tag) => [tag, autoDirection(tag)])
+) as Pick<Components, (typeof autoDirectionTags)[number]>
 
 /**
  * react-markdown の components.pre に渡すレンダラ。
@@ -112,20 +117,7 @@ export function ChatMarkdown({ children }: { children: string }) {
       remarkPlugins={[remarkGfm, remarkMath]}
       rehypePlugins={[rehypeKatex]}
       components={{
-        p: AutoDirectionParagraph,
-        h1: AutoDirectionHeading,
-        h2: AutoDirectionHeading2,
-        h3: AutoDirectionHeading3,
-        h4: AutoDirectionHeading4,
-        h5: AutoDirectionHeading5,
-        h6: AutoDirectionHeading6,
-        ul: AutoDirectionList,
-        ol: AutoDirectionOrderedList,
-        li: AutoDirectionListItem,
-        blockquote: AutoDirectionBlockquote,
-        table: AutoDirectionTable,
-        th: AutoDirectionTableHeader,
-        td: AutoDirectionTableCell,
+        ...autoDirectionComponents,
         a: LinkRenderer,
         span: SpanRenderer,
         code: InlineCodeRenderer,
