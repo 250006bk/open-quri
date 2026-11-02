@@ -1,4 +1,4 @@
-import { ArrowUp } from 'lucide-react'
+import { ArrowUp, Info } from 'lucide-react'
 import {
   PromptInput,
   PromptInputTextarea,
@@ -131,12 +131,14 @@ export function CourseScreen({
 
         {/* 提供終了の案内 */}
         {closed && (
-          <p
+          <div
             role="status"
-            className="rounded-xl border border-border bg-background px-4 py-3 text-sm text-muted-foreground"
+            className="flex items-start gap-2 rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground"
           >
-            {t('course_closed_notice')}
-          </p>
+            {/* 受講生の行動に関わる状態通知なので本文は補足色にせず、アイコンで通知だと示す（警告色は使わない） */}
+            <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <p>{t('course_closed_notice')}</p>
+          </div>
         )}
 
         {/* プロンプトサジェスト + 入力 */}

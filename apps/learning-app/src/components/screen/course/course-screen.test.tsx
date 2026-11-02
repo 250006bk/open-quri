@@ -41,6 +41,16 @@ describe('CourseScreen', () => {
       expect(screen.getByRole('status')).toHaveTextContent('このコースの提供は終了しました')
     })
 
+    it('案内は本文色で表示し、装飾の情報アイコンを先頭に添える', () => {
+      render(<CourseScreen title="サンプルコース" closed />)
+
+      const notice = screen.getByRole('status')
+      expect(notice).toHaveClass('text-foreground')
+      expect(notice).not.toHaveClass('text-muted-foreground')
+      expect(notice.firstElementChild?.tagName.toLowerCase()).toBe('svg')
+      expect(notice.firstElementChild).toHaveAttribute('aria-hidden', 'true')
+    })
+
     it('継続中のコースでは案内を表示しない', () => {
       render(<CourseScreen title="サンプルコース" />)
 
