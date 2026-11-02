@@ -268,13 +268,13 @@ export const NoScope: Story = {
 
 const mixedLanguageMessages: ChatMessageItem[] = [
   {
+    ...mockMessages[0],
     id: 'mixed-user',
-    role: 'user',
     content: 'مرحبا English (42) https://example.com',
   },
   {
+    ...mockMessages[1],
     id: 'mixed-assistant',
-    role: 'assistant',
     content: `هذا نص عربي مع [English link](https://example.com) ورمز \x60value = 42\x60 ومعادلة $x + y$.
 
 Start at https://example.com ثم تابع بالعربية.
@@ -293,9 +293,9 @@ const result = "hello"
 \x60\x60\x60`,
     citations: [
       {
+        ...mockMessages[1].citations![0],
         title: 'مصدر English',
         excerpt: 'اقتباس بالعربية مع English',
-        materialId: 'mixed-material',
         documentId: 'mixed-document',
         documentLocale: 'ar',
         pageNumber: 2,

@@ -155,6 +155,14 @@ describe('設定言語の失敗 rollback と入力状態', () => {
     const answerButton = screen.getByRole('button', { name: '回答' })
     expect(answerButton).not.toBeDisabled()
     await user.click(screen.getByRole('button', { name: '設定を開く' }))
+    const expectLocaleDirection = async (locale: 'ar' | 'ja', direction: 'rtl' | 'ltr') => {
+      await waitFor(() => {
+        expect(document.documentElement.lang).toBe(locale)
+        expect(document.documentElement.dir).toBe(direction)
+        expect(screen.getByTestId('radix-direction')).toHaveTextContent(direction)
+        expect(answerButton).not.toBeDisabled()
+      })
+    }
     let rejectPatch!: (response: ReturnType<typeof mockErrorResponse>) => void
     mockApiPatch.mockReturnValue(
       new Promise((resolve) => {
@@ -163,23 +171,13 @@ describe('設定言語の失敗 rollback と入力状態', () => {
     )
     await user.click(await screen.findByRole('radio', { name: 'العربية' }))
 
-    await waitFor(() => {
-      expect(document.documentElement.lang).toBe('ar')
-      expect(document.documentElement.dir).toBe('rtl')
-      expect(screen.getByTestId('radix-direction')).toHaveTextContent('rtl')
-      expect(answerButton).not.toBeDisabled()
-    })
+    await expectLocaleDirection('ar', 'rtl')
     await act(async () => {
       rejectPatch(mockErrorResponse())
     })
     await screen.findByText(jaMessages.error_unsupported_locale)
 
-    await waitFor(() => {
-      expect(document.documentElement.lang).toBe('ja')
-      expect(document.documentElement.dir).toBe('ltr')
-      expect(screen.getByTestId('radix-direction')).toHaveTextContent('ltr')
-      expect(answerButton).not.toBeDisabled()
-    })
+    await expectLocaleDirection('ja', 'ltr')
     expect(chatInput).toHaveValue(mixedChatDraft)
     expect(screen.getByDisplayValue('سؤال English (42)')).toBeInTheDocument()
   })

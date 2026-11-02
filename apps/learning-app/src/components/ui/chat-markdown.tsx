@@ -6,22 +6,20 @@ import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import { CodeBlock } from './code-block'
 
-type MarkdownElementProps<Tag extends keyof JSX.IntrinsicElements> = ComponentProps<Tag> & {
-  node?: unknown
-}
+type MarkdownElementProps<Tag extends keyof JSX.IntrinsicElements> = ComponentProps<Tag>
 
 function cleanMarkdownElementProps<Tag extends keyof JSX.IntrinsicElements>(
   props: MarkdownElementProps<Tag>
 ) {
   const cleanProps = { ...props }
   // react-markdown の AST メタデータを DOM へ渡さない。
-  if (cleanProps.node !== undefined) Reflect.deleteProperty(cleanProps, 'node')
+  Reflect.deleteProperty(cleanProps, 'node')
   return cleanProps
 }
 
 function autoDirection<Tag extends keyof JSX.IntrinsicElements>(tag: Tag) {
   return function AutoDirectionBlock(props: MarkdownElementProps<Tag>) {
-    const cleanProps = cleanMarkdownElementProps(props)
+    const cleanProps = cleanMarkdownElementProps<Tag>(props)
     return createElement(tag, { ...cleanProps, dir: 'auto', lang: '' })
   }
 }
@@ -82,7 +80,7 @@ function InlineCodeRenderer({
 }
 
 function LinkRenderer(props: MarkdownElementProps<'a'>) {
-  const cleanProps = cleanMarkdownElementProps(props)
+  const cleanProps = cleanMarkdownElementProps<'a'>(props)
   const { href, children, ...anchorProps } = cleanProps
   return (
     <a href={href} {...anchorProps}>
@@ -94,7 +92,7 @@ function LinkRenderer(props: MarkdownElementProps<'a'>) {
 }
 
 function SpanRenderer(props: MarkdownElementProps<'span'>) {
-  const cleanProps = cleanMarkdownElementProps(props)
+  const cleanProps = cleanMarkdownElementProps<'span'>(props)
   const { className, ...spanProps } = cleanProps
   const isMath = className?.split(/\s+/).some((name) => name.startsWith('katex')) ?? false
   return (
