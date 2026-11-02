@@ -2,43 +2,34 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { act, render } from '@testing-library/react'
 import { useDirection } from '@radix-ui/react-direction'
 
-import { LocaleProvider } from './LocaleProvider'
 import { applyLocale } from '@/lib/i18n'
-import { useLocaleStore } from '@/stores/localeStore'
+import { LocaleDirectionTestProviders } from '@/test/locale-direction-test-providers'
+import { resetLocaleDirectionTestState } from '@/test/locale-direction-test-utils'
 
 function DirectionProbe() {
   return <span>{useDirection()}</span>
 }
 
+function renderDirectionProbe() {
+  return render(
+    <LocaleDirectionTestProviders>
+      <DirectionProbe />
+    </LocaleDirectionTestProviders>
+  )
+}
+
 describe('LocaleProvider', () => {
   beforeEach(() => {
-    useLocaleStore.setState({ locale: 'ja' })
-    document.documentElement.lang = ''
-    document.documentElement.dir = ''
+    resetLocaleDirectionTestState()
   })
 
-  it('表示辞書のない ar は en/ltr を同期する', () => {
-    render(
-      <LocaleProvider>
-        <DirectionProbe />
-      </LocaleProvider>
-    )
+  it.each([
+    ['ar', '表示辞書のない locale'],
+    ['zz', '言語マスタにない locale'],
+  ])('%s (%s) は en/ltr を同期する', (locale) => {
+    renderDirectionProbe()
 
-    act(() => applyLocale('ar'))
-
-    expect(document.documentElement.lang).toBe('en')
-    expect(document.documentElement.dir).toBe('ltr')
-    expect(document.body.textContent).toBe('ltr')
-  })
-
-  it('言語マスタにない locale は en/ltr を同期する', () => {
-    render(
-      <LocaleProvider>
-        <DirectionProbe />
-      </LocaleProvider>
-    )
-
-    act(() => applyLocale('zz'))
+    act(() => applyLocale(locale))
 
     expect(document.documentElement.lang).toBe('en')
     expect(document.documentElement.dir).toBe('ltr')
@@ -46,11 +37,7 @@ describe('LocaleProvider', () => {
   })
 
   it('locale を切り替えると html と Radix direction を一緒に更新する', () => {
-    render(
-      <LocaleProvider>
-        <DirectionProbe />
-      </LocaleProvider>
-    )
+    renderDirectionProbe()
 
     act(() => applyLocale('en'))
 
