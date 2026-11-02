@@ -44,6 +44,24 @@ describe('InstructorQuestionDetailPanel', () => {
     expect(screen.getByText('講師の回答')).toBeInTheDocument()
   })
 
+  it('質問と回答の方向をそれぞれの本文から自動判定する', () => {
+    stubMatchMedia(true)
+    render(
+      <InstructorQuestionDetailPanel
+        open
+        onOpenChange={() => {}}
+        detail={{ ...detail, question: 'سؤال بالعربية', answer: 'Answer in English' }}
+      />
+    )
+
+    const question = screen.getByText('سؤال بالعربية').closest('[dir]')
+    const answer = screen.getByText('Answer in English').closest('[dir]')
+    expect(question).toHaveAttribute('dir', 'auto')
+    expect(question).toHaveAttribute('lang', '')
+    expect(answer).toHaveAttribute('dir', 'auto')
+    expect(answer).toHaveAttribute('lang', '')
+  })
+
   it('モバイル幅では既定で overlay で開く', () => {
     stubMatchMedia(false)
     render(<InstructorQuestionDetailPanel open onOpenChange={() => {}} detail={detail} />)

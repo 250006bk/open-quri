@@ -10,6 +10,17 @@ afterEach(() => {
 const HIGHLIGHT_TIMEOUT = 15000
 
 describe('ChatMarkdown — コードブロックとインラインコードの振り分け', () => {
+  it('各 Markdown 本文ブロックの方向を本文から自動判定する', () => {
+    const { container } = render(
+      <ChatMarkdown>{'عربي\n\n## English\n\n- مختلط\n\n> цитата'}</ChatMarkdown>
+    )
+
+    for (const block of container.querySelectorAll('p, h2, ul, li, blockquote')) {
+      expect(block).toHaveAttribute('dir', 'auto')
+      expect(block).toHaveAttribute('lang', '')
+    }
+  })
+
   describe('ブロックコード（fenced code block）', () => {
     it(
       '言語指定付きコードブロックが CodeBlock 要素として描画される',
@@ -61,6 +72,7 @@ describe('ChatMarkdown — コードブロックとインラインコードの�
 
       const inlineCode = screen.getByText('inlineCode')
       expect(inlineCode.tagName).toBe('CODE')
+      expect(inlineCode).toHaveAttribute('dir', 'ltr')
       expect(screen.queryByRole('button')).toBeNull()
     })
 
@@ -88,6 +100,7 @@ describe('ChatMarkdown — コードブロックとインラインコードの�
 
       const link = screen.getByRole('link', { name: 'リンク' })
       expect(link).toHaveAttribute('href', 'https://example.com')
+      expect(link.querySelector('bdi')).toHaveAttribute('dir', 'auto')
     })
 
     it(

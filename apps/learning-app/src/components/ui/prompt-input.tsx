@@ -104,6 +104,8 @@ function PromptInputTextarea({
   return (
     <textarea
       data-slot="prompt-input-textarea"
+      dir="auto"
+      lang=""
       disabled={disabled}
       onKeyDown={handleKeyDown}
       onInput={handleInput}

@@ -77,7 +77,11 @@ function PanelBody({
             <p className="text-xs font-medium text-secondary-foreground">
               {t('chat_instructor_question_header')}
             </p>
-            <div className="rounded-xl bg-secondary px-4 py-3 text-sm break-words text-foreground">
+            <div
+              dir="auto"
+              lang=""
+              className="rounded-xl bg-secondary px-4 py-3 text-sm break-words text-foreground"
+            >
               {detail.question}
             </div>
           </div>
@@ -87,7 +91,11 @@ function PanelBody({
               {t('chat_instructor_question_answer_header')}
             </p>
             {detail.answer ? (
-              <div className="chat-markdown rounded-xl border border-border bg-secondary/40 px-4 py-3 text-sm">
+              <div
+                dir="auto"
+                lang=""
+                className="chat-markdown rounded-xl border border-border bg-secondary/40 px-4 py-3 text-sm"
+              >
                 <ChatMarkdown>{detail.answer}</ChatMarkdown>
               </div>
             ) : (

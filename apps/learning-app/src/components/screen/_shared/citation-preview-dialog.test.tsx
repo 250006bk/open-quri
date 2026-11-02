@@ -66,7 +66,16 @@ describe('CitationPreviewDialog', () => {
     const viewer = await screen.findByTestId('material-viewer')
     expect(viewer).toHaveAttribute('data-url', 'https://example.com/en.pdf')
     expect(viewer).toHaveAttribute('data-page', '3')
-    expect(screen.getByText('抜粋')).toBeInTheDocument()
+    expect(screen.getByText('抜粋').closest('blockquote')).toHaveAttribute('dir', 'ltr')
+    expect(screen.getByText('抜粋').closest('blockquote')).toHaveAttribute('lang', 'en')
+  })
+
+  it('言語情報のない引用は抜粋の方向を自動判定する', () => {
+    renderDialog({ ...source, documentLocale: null })
+
+    const excerpt = screen.getByText('抜粋').closest('blockquote')
+    expect(excerpt).toHaveAttribute('dir', 'auto')
+    expect(excerpt).toHaveAttribute('lang', '')
   })
 
   it('引用元のドキュメントが削除されていれば、チャットは残したまま利用不可を案内する', async () => {

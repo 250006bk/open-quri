@@ -409,6 +409,8 @@ function UserMessage({
         <div className="w-full max-w-[85%] rounded-xl bg-secondary px-3 py-2">
           <textarea
             aria-label={t('chat_edit_input_label')}
+            dir="auto"
+            lang=""
             value={editDraft}
             onChange={(event) => onEditDraftChange?.(event.target.value)}
             rows={3}
@@ -436,7 +438,11 @@ function UserMessage({
   return (
     <div className="group flex w-full flex-col items-end">
       <div className="flex w-full justify-end">
-        <div className="max-w-[85%] break-words rounded-xl bg-secondary px-4 py-3 text-base text-foreground">
+        <div
+          dir="auto"
+          lang=""
+          className="max-w-[85%] break-words rounded-xl bg-secondary px-4 py-3 text-base text-foreground"
+        >
           {message.content}
         </div>
       </div>

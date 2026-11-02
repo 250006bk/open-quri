@@ -26,6 +26,13 @@ function Fixture({ value, onChange }: { value?: string; onChange?: (v: string) =
 const form = () => screen.getByPlaceholderText('質問を入力').closest('form')!
 
 describe('PromptInput', () => {
+  it('自由入力は UI 言語から独立して自動判定に任せる', () => {
+    render(<Fixture />)
+
+    expect(screen.getByPlaceholderText('質問を入力')).toHaveAttribute('dir', 'auto')
+    expect(screen.getByPlaceholderText('質問を入力')).toHaveAttribute('lang', '')
+  })
+
   it('改行が無いときはアクションを同じ行に置いたままにする', () => {
     render(<Fixture />)
 

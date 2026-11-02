@@ -4,6 +4,7 @@ import type { CitationSourceItem } from '@/components/ui/citation-sources'
 import { MaterialPreview } from '@/features/course'
 import { isDocumentNotFoundError } from '@/lib/api'
 import { useTranslation } from '@/i18n/messages'
+import { getLocaleDirection } from '@/stores/localeStore'
 import { ContentPreviewDialog } from './content-preview-dialog'
 
 export type CitationPreviewDialogProps = {
@@ -35,13 +36,23 @@ function CitationPreviewErrorFallback({ error }: FallbackProps) {
  */
 export function CitationPreviewDialog({ source, onClose }: CitationPreviewDialogProps) {
   const t = useTranslation()
+  const documentLocale = source?.documentLocale || null
+  const excerptDirection = documentLocale ? getLocaleDirection(documentLocale) : 'auto'
   return (
     <ContentPreviewDialog
       open={source !== null}
       onOpenChange={(open) => {
         if (!open) onClose()
       }}
-      title={source?.title ?? ''}
+      title={
+        source?.title ? (
+          <bdi dir={excerptDirection} lang={documentLocale ?? ''}>
+            {source.title}
+          </bdi>
+        ) : (
+          ''
+        )
+      }
       preview={
         source && (
           <ErrorBoundary
@@ -60,7 +71,11 @@ export function CitationPreviewDialog({ source, onClose }: CitationPreviewDialog
       }
       actions={
         source?.excerpt && (
-          <blockquote className="max-h-32 w-full overflow-y-auto border-l-2 border-muted-foreground/30 pl-3 text-sm text-foreground">
+          <blockquote
+            dir={excerptDirection}
+            lang={documentLocale ?? ''}
+            className="max-h-32 w-full overflow-y-auto border-s-2 border-muted-foreground/30 ps-3 text-sm text-foreground"
+          >
             {source.excerpt}
           </blockquote>
         )

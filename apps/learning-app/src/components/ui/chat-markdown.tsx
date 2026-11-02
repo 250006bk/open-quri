@@ -1,10 +1,71 @@
 import ReactMarkdown from 'react-markdown'
 import { Children, isValidElement } from 'react'
+import type { ComponentProps } from 'react'
 import type { ReactElement } from 'react'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import { CodeBlock } from './code-block'
+
+function AutoDirectionParagraph(props: ComponentProps<'p'>) {
+  return <p {...props} dir="auto" lang="" />
+}
+
+function AutoDirectionHeading(props: ComponentProps<'h1'>) {
+  return <h1 {...props} dir="auto" lang="" />
+}
+
+function AutoDirectionHeading2(props: ComponentProps<'h2'>) {
+  return <h2 {...props} dir="auto" lang="" />
+}
+
+function AutoDirectionHeading3(props: ComponentProps<'h3'>) {
+  return <h3 {...props} dir="auto" lang="" />
+}
+
+function AutoDirectionHeading4(props: ComponentProps<'h4'>) {
+  return <h4 {...props} dir="auto" lang="" />
+}
+
+function AutoDirectionHeading5(props: ComponentProps<'h5'>) {
+  return <h5 {...props} dir="auto" lang="" />
+}
+
+function AutoDirectionHeading6(props: ComponentProps<'h6'>) {
+  return <h6 {...props} dir="auto" lang="" />
+}
+
+function AutoDirectionList(props: ComponentProps<'ul'>) {
+  return <ul {...props} dir="auto" lang="" />
+}
+
+function AutoDirectionOrderedList(props: ComponentProps<'ol'>) {
+  return <ol {...props} dir="auto" lang="" />
+}
+
+function AutoDirectionListItem(props: ComponentProps<'li'>) {
+  return <li {...props} dir="auto" lang="" />
+}
+
+function AutoDirectionBlockquote(props: ComponentProps<'blockquote'>) {
+  return <blockquote {...props} dir="auto" lang="" />
+}
+
+function AutoDirectionTable(props: ComponentProps<'table'>) {
+  return <table {...props} dir="auto" lang="" />
+}
+
+function AutoDirectionTableRow(props: ComponentProps<'tr'>) {
+  return <tr {...props} dir="auto" lang="" />
+}
+
+function AutoDirectionTableCell(props: ComponentProps<'td'>) {
+  return <td {...props} dir="auto" lang="" />
+}
+
+function AutoDirectionTableHeader(props: ComponentProps<'th'>) {
+  return <th {...props} dir="auto" lang="" />
+}
 
 /**
  * react-markdown の components.pre に渡すレンダラ。
@@ -39,7 +100,21 @@ function InlineCodeRenderer({
   className?: string
   children?: React.ReactNode
 }) {
-  return <code className={className}>{children}</code>
+  return (
+    <code className={className} dir="ltr" lang="">
+      {children}
+    </code>
+  )
+}
+
+function LinkRenderer({ href, children, ...props }: ComponentProps<'a'>) {
+  return (
+    <a href={href} {...props}>
+      <bdi dir="auto" lang="">
+        {children}
+      </bdi>
+    </a>
+  )
 }
 
 /** チャットメッセージ用 Markdown レンダラー。remark-gfm / remark-math / rehype-katex を一元管理する。 */
@@ -49,6 +124,22 @@ export function ChatMarkdown({ children }: { children: string }) {
       remarkPlugins={[remarkGfm, remarkMath]}
       rehypePlugins={[rehypeKatex]}
       components={{
+        p: AutoDirectionParagraph,
+        h1: AutoDirectionHeading,
+        h2: AutoDirectionHeading2,
+        h3: AutoDirectionHeading3,
+        h4: AutoDirectionHeading4,
+        h5: AutoDirectionHeading5,
+        h6: AutoDirectionHeading6,
+        ul: AutoDirectionList,
+        ol: AutoDirectionOrderedList,
+        li: AutoDirectionListItem,
+        blockquote: AutoDirectionBlockquote,
+        table: AutoDirectionTable,
+        tr: AutoDirectionTableRow,
+        td: AutoDirectionTableCell,
+        th: AutoDirectionTableHeader,
+        a: LinkRenderer,
         code: InlineCodeRenderer,
         pre: PreRenderer,
       }}
