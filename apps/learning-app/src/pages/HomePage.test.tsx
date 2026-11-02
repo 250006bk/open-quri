@@ -14,26 +14,22 @@ import {
 } from '@/test/locale-direction-test-utils'
 import { LocaleDirectionTestProviders } from '@/test/locale-direction-test-providers'
 
-const mockApiGet = vi.fn()
-const mockApiPatch = vi.fn()
+const { mockApiGet, mockApiPatch } = vi.hoisted(() => ({
+  mockApiGet: vi.fn(),
+  mockApiPatch: vi.fn(),
+}))
 const mockTrackEvent = vi.fn()
 
 vi.mock('@/lib/api', async () => {
   const actual = await vi.importActual<typeof import('@/lib/api')>('@/lib/api')
-  return {
-    ...actual,
-    api: {
-      GET: (...args: unknown[]) => mockApiGet(...args),
-      PATCH: (...args: unknown[]) => mockApiPatch(...args),
-    },
-  }
+  const { createLocaleApiMockModule } = await import('@/test/locale-api-module-test-utils')
+  return createLocaleApiMockModule(actual, mockApiGet, mockApiPatch)
 })
 
 vi.mock('@/i18n/dictionaries', async () => {
   const actual = await vi.importActual<typeof import('@/i18n/dictionaries')>('@/i18n/dictionaries')
-  const { buildArabicFixtureRegistry } = await import('@/test/dictionary-test-utils')
-  const registry = buildArabicFixtureRegistry(actual, { home_title: 'الرئيسية' })
-  return { ...actual, ...registry }
+  const { createArabicFixtureDictionaryModule } = await import('@/test/dictionary-test-utils')
+  return createArabicFixtureDictionaryModule(actual, { home_title: 'الرئيسية' })
 })
 
 vi.mock('@/lib/analytics', () => ({

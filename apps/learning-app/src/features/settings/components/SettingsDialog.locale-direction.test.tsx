@@ -11,25 +11,21 @@ import {
 import { LocaleDirectionTestProviders } from '@/test/locale-direction-test-providers'
 import jaMessages from '@/i18n/locales/ja.json'
 
-const mockApiGet = vi.fn()
-const mockApiPatch = vi.fn()
+const { mockApiGet, mockApiPatch } = vi.hoisted(() => ({
+  mockApiGet: vi.fn(),
+  mockApiPatch: vi.fn(),
+}))
 
 vi.mock('@/lib/api', async () => {
   const actual = await vi.importActual<typeof import('@/lib/api')>('@/lib/api')
-  return {
-    ...actual,
-    api: {
-      GET: (...args: unknown[]) => mockApiGet(...args),
-      PATCH: (...args: unknown[]) => mockApiPatch(...args),
-    },
-  }
+  const { createLocaleApiMockModule } = await import('@/test/locale-api-module-test-utils')
+  return createLocaleApiMockModule(actual, mockApiGet, mockApiPatch)
 })
 
 vi.mock('@/i18n/dictionaries', async () => {
   const actual = await vi.importActual<typeof import('@/i18n/dictionaries')>('@/i18n/dictionaries')
-  const { buildArabicFixtureRegistry } = await import('@/test/dictionary-test-utils')
-  const registry = buildArabicFixtureRegistry(actual, { settings_dialog_title: 'إعداد اللغة' })
-  return { ...actual, ...registry }
+  const { createArabicFixtureDictionaryModule } = await import('@/test/dictionary-test-utils')
+  return createArabicFixtureDictionaryModule(actual, { settings_dialog_title: 'إعداد اللغة' })
 })
 
 import { SettingsDialog } from './SettingsDialog'
