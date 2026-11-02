@@ -90,7 +90,7 @@ export default function QuestionCard({
             <button
               type="button"
               key={value}
-              className={`w-full cursor-pointer rounded-lg border p-4 text-left text-sm transition-colors ${
+              className={`w-full cursor-pointer rounded-lg border p-4 text-start text-sm transition-colors ${
                 selectedAnswers.includes(value)
                   ? 'border-primary bg-primary/5 font-medium text-primary'
                   : 'hover:bg-accent'
@@ -109,7 +109,7 @@ export default function QuestionCard({
             <button
               type="button"
               key={idx}
-              className={`w-full cursor-pointer rounded-lg border p-4 text-left text-sm transition-colors ${
+              className={`w-full cursor-pointer rounded-lg border p-4 text-start text-sm transition-colors ${
                 selectedAnswers.includes(option)
                   ? 'border-primary bg-primary/5 font-medium text-primary'
                   : 'hover:bg-accent'

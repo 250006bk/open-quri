@@ -35,7 +35,7 @@ export function LectureScheduleList({
           <button
             key={lecture.slug}
             onClick={() => onLectureClick?.(lecture)}
-            className="col-span-3 grid cursor-pointer grid-cols-subgrid items-center gap-5 px-4 py-3 text-left transition-colors hover:bg-muted/80 first:rounded-t-xl last:rounded-b-xl"
+            className="col-span-3 grid cursor-pointer grid-cols-subgrid items-center gap-5 px-4 py-3 text-start transition-colors hover:bg-muted/80 first:rounded-t-xl last:rounded-b-xl"
           >
             {schedule ? (
               <span className="flex items-center gap-1 whitespace-nowrap text-xs tabular-nums text-foreground/70">

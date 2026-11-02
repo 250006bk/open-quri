@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Provider as DirectionProvider } from '@radix-ui/react-direction'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { AppLayout } from './AppLayout'
@@ -67,37 +68,43 @@ function InteractiveAppLayout({
   renameable = false,
   courses = mockCourses,
   activeCourseSlug = 'llm-2026s',
+  direction = 'ltr',
 }: {
   defaultOpen?: boolean
   instructorQuestions?: SidebarInstructorQuestion[]
   renameable?: boolean
   courses?: SidebarCourse[]
   activeCourseSlug?: string
+  direction?: 'ltr' | 'rtl'
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(defaultOpen)
   const [recentChats, setRecentChats] = useState(mockChats)
   return (
-    <AppLayout
-      sidebarOpen={sidebarOpen}
-      onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
-      renderHomeLink={(props) => <a href="/" {...props} />}
-      courses={courses}
-      activeCourseSlug={activeCourseSlug}
-      recentChats={recentChats}
-      onRenameChat={
-        renameable
-          ? (id, title) =>
-              setRecentChats((prev) => prev.map((c) => (c.id === id ? { ...c, title } : c)))
-          : undefined
-      }
-      instructorQuestions={instructorQuestions}
-      user={mockUser}
-      theme="light"
-    >
-      <div className="flex h-full items-center justify-center">
-        <p className="text-muted-foreground">メインコンテンツ領域</p>
+    <DirectionProvider dir={direction}>
+      <div dir={direction} className="contents">
+        <AppLayout
+          sidebarOpen={sidebarOpen}
+          onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
+          renderHomeLink={(props) => <a href="/" {...props} />}
+          courses={courses}
+          activeCourseSlug={activeCourseSlug}
+          recentChats={recentChats}
+          onRenameChat={
+            renameable
+              ? (id, title) =>
+                  setRecentChats((prev) => prev.map((c) => (c.id === id ? { ...c, title } : c)))
+              : undefined
+          }
+          instructorQuestions={instructorQuestions}
+          user={mockUser}
+          theme="light"
+        >
+          <div className="flex h-full items-center justify-center">
+            <p className="text-muted-foreground">メインコンテンツ領域</p>
+          </div>
+        </AppLayout>
       </div>
-    </AppLayout>
+    </DirectionProvider>
   )
 }
 
@@ -107,6 +114,25 @@ export const SidebarOpen: Story = {
 
 export const SidebarClosed: Story = {
   render: () => <InteractiveAppLayout defaultOpen={false} />,
+}
+
+/** ナビゲーションが開始側へ移り、サイドバー階層も右から読む状態。 */
+export const RightToLeft: Story = {
+  render: () => <InteractiveAppLayout direction="rtl" />,
+}
+
+export const MobileRightToLeft: Story = {
+  globals: { viewport: { value: 'iphoneSE' } },
+  render: () => <InteractiveAppLayout direction="rtl" defaultOpen={false} />,
+  play: async ({ canvas, canvasElement }) => {
+    const trigger = canvas.getByRole('button', { name: 'メニュー' })
+    await userEvent.click(trigger)
+    const portal = within(canvasElement.ownerDocument.body)
+    await expect(portal.getByRole('dialog')).toHaveAttribute('dir', 'rtl')
+    await expect(portal.getByRole('button', { name: 'LLM講座 2026 Spring' })).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await expect(trigger).toHaveFocus()
+  },
 }
 
 /**

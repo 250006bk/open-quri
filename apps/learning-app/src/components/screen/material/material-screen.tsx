@@ -169,7 +169,7 @@ export function MaterialChatPanel({
             className="inline-flex rounded-full border border-border glass p-2 text-secondary-foreground transition-colors hover:text-foreground tap-target"
             aria-label={t('material_chat_close')}
           >
-            <PanelRightClose className="size-4" />
+            <PanelRightClose className="size-4 rtl:-scale-x-100" />
           </button>
         )}
       </ChatPanelHeader>
@@ -238,7 +238,9 @@ export function MaterialScreen({
     (currentPage != null && totalPages != null ? (
       <>
         <span className="text-xs tabular-nums text-secondary-foreground">
-          {currentPage} / {totalPages}
+          <bdi dir="ltr">
+            {currentPage} / {totalPages}
+          </bdi>
         </span>
         {onDownload && (
           <button

@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { Provider as DirectionProvider } from '@radix-ui/react-direction'
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect, userEvent, within } from 'storybook/test'
 import { ImmersiveLayout } from './ImmersiveLayout'
 import {
   ChatPanel,
@@ -25,7 +27,7 @@ import {
 } from 'lucide-react'
 
 const meta = {
-  title: 'Layout/ImmersiveLayout',
+  title: 'Components/layout/ImmersiveLayout',
   component: ImmersiveLayout,
   tags: ['autodocs'],
   parameters: { layout: 'fullscreen' },
@@ -84,38 +86,69 @@ function MockChatPanel({ onClose }: { onClose?: () => void }) {
 
 // --- 教材閲覧（チャットパネル付き） ---
 
-function MaterialViewerStory() {
-  const [panelOpen, setPanelOpen] = useState(true)
+function MaterialViewerStory({
+  direction = 'ltr',
+  initiallyOpen = true,
+}: {
+  direction?: 'ltr' | 'rtl'
+  initiallyOpen?: boolean
+}) {
+  const [panelOpen, setPanelOpen] = useState(initiallyOpen)
   return (
-    <ImmersiveLayout
-      onClose={() => {}}
-      headerActions={
-        <>
-          <button className="p-2 text-secondary-foreground hover:text-foreground transition-colors">
-            <ChevronLeft className="size-4" />
-          </button>
-          <span className="text-xs text-secondary-foreground">3 / 12</span>
-          <button className="p-2 text-secondary-foreground hover:text-foreground transition-colors">
-            <ChevronRight className="size-4" />
-          </button>
-          <button className="p-2 text-secondary-foreground hover:text-foreground transition-colors">
-            <Download className="size-4" />
-          </button>
-        </>
-      }
-      sidePanel={<MockChatPanel onClose={() => setPanelOpen(false)} />}
-      sidePanelOpen={panelOpen}
-      onToggleSidePanel={() => setPanelOpen(!panelOpen)}
-    >
-      <div className="flex h-full items-center justify-center text-muted-foreground">
-        PDF ビューア領域
+    <DirectionProvider dir={direction}>
+      <div dir={direction} className="contents">
+        <ImmersiveLayout
+          onClose={() => {}}
+          headerActions={
+            <>
+              <button className="p-2 text-secondary-foreground hover:text-foreground transition-colors">
+                <ChevronLeft className="size-4 rtl:-scale-x-100" />
+              </button>
+              <span className="text-xs text-secondary-foreground">
+                <bdi dir="ltr">3 / 12</bdi>
+              </span>
+              <button className="p-2 text-secondary-foreground hover:text-foreground transition-colors">
+                <ChevronRight className="size-4 rtl:-scale-x-100" />
+              </button>
+              <button className="p-2 text-secondary-foreground hover:text-foreground transition-colors">
+                <Download className="size-4" />
+              </button>
+            </>
+          }
+          sidePanel={<MockChatPanel onClose={() => setPanelOpen(false)} />}
+          sidePanelOpen={panelOpen}
+          onToggleSidePanel={() => setPanelOpen(!panelOpen)}
+        >
+          <div className="flex h-full items-center justify-center text-muted-foreground">
+            PDF ビューア領域
+          </div>
+        </ImmersiveLayout>
       </div>
-    </ImmersiveLayout>
+    </DirectionProvider>
   )
 }
 
 export const MaterialViewer: Story = {
   render: () => <MaterialViewerStory />,
+}
+
+/** RTL ではメイン教材の右側を開始側にし、チャットを左の終了側に置く。 */
+export const RightToLeft: Story = {
+  render: () => <MaterialViewerStory direction="rtl" />,
+}
+
+export const MobileRightToLeft: Story = {
+  globals: { viewport: { value: 'iphoneSE' } },
+  render: () => <MaterialViewerStory direction="rtl" initiallyOpen={false} />,
+  play: async ({ canvas, canvasElement }) => {
+    const trigger = canvas.getByRole('button', { name: 'パネルを開く' })
+    await userEvent.click(trigger)
+    const portal = within(canvasElement.ownerDocument.body)
+    await expect(portal.getByRole('dialog')).toHaveAttribute('dir', 'rtl')
+    await userEvent.keyboard('{Escape}')
+    await expect(portal.queryByRole('dialog')).toBeNull()
+    await expect(trigger).toHaveFocus()
+  },
 }
 
 /**

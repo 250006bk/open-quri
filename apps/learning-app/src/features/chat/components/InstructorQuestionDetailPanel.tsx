@@ -121,7 +121,7 @@ export function InstructorQuestionDetailPanel({
     return (
       <aside
         aria-label={t('chat_instructor_question_header')}
-        className="flex h-full w-96 shrink-0 flex-col border-l border-border bg-background"
+        className="flex h-full w-96 shrink-0 flex-col border-s border-border bg-background"
       >
         <PanelBody detail={detail} onOpenChange={onOpenChange} />
       </aside>
@@ -132,7 +132,7 @@ export function InstructorQuestionDetailPanel({
     <OverlayPanel
       open={open}
       onOpenChange={onOpenChange}
-      side="right"
+      side="end"
       ariaLabel={t('chat_instructor_question_header')}
       className="w-96"
     >

@@ -1,9 +1,10 @@
 import * as React from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
+import { useDirection } from '@radix-ui/react-direction'
 
 import { cn } from '@/lib/utils'
 
-type OverlayPanelSide = 'left' | 'right'
+type OverlayPanelSide = 'start' | 'end'
 
 /**
  * モバイル（<lg）の overlay サイドパネル primitive。
@@ -27,6 +28,7 @@ function OverlayPanel({
   ariaLabel,
   className,
   children,
+  restoreFocusRef,
 }: {
   /** 開閉状態 */
   open: boolean
@@ -38,12 +40,25 @@ function OverlayPanel({
   ariaLabel: string
   className?: string
   children: React.ReactNode
+  /** パネルを閉じた後にフォーカスを戻す要素 */
+  restoreFocusRef?: React.RefObject<HTMLElement | null>
 }) {
+  const direction = useDirection()
+  const physicalSide =
+    side === 'start'
+      ? direction === 'rtl'
+        ? 'right'
+        : 'left'
+      : direction === 'rtl'
+        ? 'left'
+        : 'right'
+
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-20 bg-foreground/20" />
         <DialogPrimitive.Content
+          dir={direction}
           // Radix は外側 aria-hidden + body[data-scroll-locked] でモーダル隔離するため
           // aria-modal を付けないが、設計方針どおり明示的に付与してモーダルであることを宣言する。
           aria-modal="true"
@@ -56,13 +71,19 @@ function OverlayPanel({
             e.preventDefault()
             onOpenChange(false)
           }}
+          onCloseAutoFocus={(e) => {
+            if (restoreFocusRef?.current) {
+              e.preventDefault()
+              restoreFocusRef.current.focus()
+            }
+          }}
           className={cn(
             'fixed inset-y-0 z-20 flex w-72 max-w-[calc(100%-2rem)] flex-col bg-background shadow outline-none',
+            side === 'start' ? 'start-0 border-e' : 'end-0 border-s',
             // 上下端・寄せた辺の safe-area を確保（ノッチ / ホームインジケータ / 横向きノッチ回避）。
             // フローティング操作 UI 側と上端の扱いを揃える。env() は非該当環境では 0。
-            side === 'left'
-              ? 'left-0 border-r border-border pt-safe pb-safe pl-safe'
-              : 'right-0 border-l border-border pt-safe pb-safe pr-safe',
+            'border-border pt-safe pb-safe',
+            physicalSide === 'left' ? 'pl-safe' : 'pr-safe',
             className
           )}
         >

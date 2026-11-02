@@ -271,7 +271,7 @@ export function LectureScreen({
                     return (
                       <button
                         key={session.sessionId}
-                        className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left transition-colors hover:bg-muted/80 first:rounded-t-xl last:rounded-b-xl"
+                        className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-start transition-colors hover:bg-muted/80 first:rounded-t-xl last:rounded-b-xl"
                         onClick={() => onSessionClick?.(session.sessionId)}
                       >
                         <span className="text-sm font-medium text-foreground tabular-nums">
@@ -279,7 +279,7 @@ export function LectureScreen({
                             score: session.score,
                             total: session.totalQuestions,
                           })}
-                          <span className="ml-1 text-xs font-normal text-muted-foreground">
+                          <span className="ms-1 text-xs font-normal text-muted-foreground">
                             ({pct}%)
                           </span>
                         </span>
