@@ -1,4 +1,5 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { useState } from 'react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useDirection } from '@radix-ui/react-direction'
@@ -8,6 +9,10 @@ import { TestApiProvider } from '@/test/api-test-utils'
 import { LocaleProvider } from '@/app/LocaleProvider'
 import { useLocaleStore } from '@/stores/localeStore'
 import jaMessages from '@/i18n/locales/ja.json'
+import { QuestionCard } from '@/features/quiz'
+import type { QuizQuestionItem } from '@/features/quiz'
+import QuizAnswerScreen from '@/components/screen/quiz/quiz-answer-screen'
+import { ChatScreen } from '@/components/screen/chat/chat-screen'
 
 const mockApiGet = vi.fn()
 const mockApiPatch = vi.fn()
@@ -69,6 +74,57 @@ function renderDialog() {
         </LocaleProvider>
       </TestApiProvider>
     </QueryClientProvider>
+  )
+}
+
+const quizQuestions: QuizQuestionItem[] = [
+  {
+    id: 'question-1',
+    question_text: 'Question wording belongs to its source locale',
+    question_type: 'yes_no',
+    topics: [],
+  },
+]
+
+function PreservationHarness() {
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [chatDraft, setChatDraft] = useState('')
+  const [quizDraft, setQuizDraft] = useState('سؤال English (42)')
+
+  return (
+    <>
+      <DirectionProbe />
+      <button type="button" onClick={() => setSettingsOpen(true)}>
+        設定を開く
+      </button>
+      <ChatScreen
+        messages={[]}
+        inputValue={chatDraft}
+        onInputChange={setChatDraft}
+        onSubmit={() => {}}
+      />
+      <QuestionCard
+        questionNumber={1}
+        questionType="text"
+        questionText="Question wording belongs to its source locale"
+        selectedAnswers={[]}
+        textAnswer={quizDraft}
+        onTextChange={setQuizDraft}
+        onAnswerChange={() => {}}
+      />
+      <QuizAnswerScreen
+        questions={quizQuestions}
+        currentIndex={0}
+        questionStartTime={null}
+        answeredQuestionIds={[]}
+        onRecordAnswer={() => {}}
+        onSkipQuestion={() => {}}
+        onNextQuestion={() => {}}
+        onStartQuestion={() => {}}
+        onComplete={() => {}}
+      />
+      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
+    </>
   )
 }
 
@@ -151,5 +207,59 @@ describe('SettingsDialog locale direction', () => {
       '/v1/users/me/settings',
       expect.objectContaining({ body: { display_locale: 'ja' } })
     )
+  })
+
+  it('PATCH failure が RTL UI を元に戻してもチャットと Quiz の draft・選択を保つ', async () => {
+    const user = userEvent.setup()
+    const mixedChatDraft = 'مرحبا English (42) https://example.com'
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TestApiProvider>
+          <LocaleProvider>
+            <PreservationHarness />
+          </LocaleProvider>
+        </TestApiProvider>
+      </QueryClientProvider>
+    )
+
+    const chatInput = screen.getByPlaceholderText('質問を入力…')
+    fireEvent.change(chatInput, { target: { value: mixedChatDraft } })
+    fireEvent.change(screen.getByPlaceholderText('回答を入力してください...'), {
+      target: { value: 'سؤال English (42)' },
+    })
+    await user.click(screen.getByRole('button', { name: 'はい' }))
+    const answerButton = screen.getByRole('button', { name: '回答' })
+    expect(answerButton).not.toBeDisabled()
+    await user.click(screen.getByRole('button', { name: '設定を開く' }))
+
+    const expectLocaleDirection = async (locale: 'ar' | 'ja', direction: 'rtl' | 'ltr') => {
+      await waitFor(() => {
+        expect(document.documentElement.lang).toBe(locale)
+        expect(document.documentElement.dir).toBe(direction)
+        expect(screen.getByTestId('direction')).toHaveTextContent(direction)
+        expect(answerButton).not.toBeDisabled()
+      })
+    }
+    let rejectPatch!: (response: ReturnType<typeof mockErrorResponse>) => void
+    mockApiPatch.mockReturnValue(
+      new Promise((resolve) => {
+        rejectPatch = resolve
+      })
+    )
+    await user.click(await screen.findByRole('radio', { name: 'العربية' }))
+
+    await expectLocaleDirection('ar', 'rtl')
+    await act(async () => {
+      rejectPatch(mockErrorResponse({ detail: 'unsupported', status: 422 }, 422))
+    })
+    await screen.findByText(jaMessages.error_unsupported_locale)
+
+    await expectLocaleDirection('ja', 'ltr')
+    expect(chatInput).toHaveValue(mixedChatDraft)
+    expect(screen.getByDisplayValue('سؤال English (42)')).toBeInTheDocument()
   })
 })
