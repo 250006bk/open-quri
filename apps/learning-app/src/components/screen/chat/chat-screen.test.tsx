@@ -477,18 +477,12 @@ describe('ChatScreen message editing', () => {
       return (
         <ChatScreen
           messages={[
-            {
-              id: 'u-1',
-              role: 'user',
-              content: 'original question',
-              sequenceId: 'seq-1',
-              parentSequenceId: 'seq-parent',
-            },
+            { id: 'u-error', role: 'user', content: 'original question', sequenceId: 'seq-error' },
           ]}
           inputValue=""
           onInputChange={() => {}}
           onSubmit={() => {}}
-          editingMessageId="u-1"
+          editingMessageId="u-error"
           editDraft={editDraft}
           onEditDraftChange={setEditDraft}
           onSubmitEdit={() => setShowError(true)}

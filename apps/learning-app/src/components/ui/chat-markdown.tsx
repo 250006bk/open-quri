@@ -13,9 +13,9 @@ type MarkdownElementProps<Tag extends keyof JSX.IntrinsicElements> = ComponentPr
 function cleanMarkdownElementProps<Tag extends keyof JSX.IntrinsicElements>(
   props: MarkdownElementProps<Tag>
 ) {
-  const { node, ...cleanProps } = props
+  const cleanProps = { ...props }
   // react-markdown の AST メタデータを DOM へ渡さない。
-  void node
+  if (cleanProps.node !== undefined) Reflect.deleteProperty(cleanProps, 'node')
   return cleanProps
 }
 

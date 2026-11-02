@@ -163,11 +163,11 @@ function PromptInputContextOption({
   item,
   attached,
   onSelect,
-}: {
+}: Readonly<{
   item: PromptInputContextItem
   attached: boolean
   onSelect: () => void
-}) {
+}>) {
   return (
     <button
       type="button"
