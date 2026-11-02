@@ -7,10 +7,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { LocaleProvider } from '@/app/LocaleProvider'
 import { QuestionCard } from '@/features/quiz'
+import type { QuizQuestionItem } from '@/features/quiz'
 import { SettingsDialog } from '@/features/settings'
 import { useLocaleStore } from '@/stores/localeStore'
 import { TestApiProvider } from '@/test/api-test-utils'
 import jaMessages from '@/i18n/locales/ja.json'
+import QuizAnswerScreen from '../quiz/quiz-answer-screen'
 import { ChatScreen } from './chat-screen'
 
 const mockApiGet = vi.fn()
@@ -58,6 +60,15 @@ function mockErrorResponse() {
   }
 }
 
+const quizQuestions: QuizQuestionItem[] = [
+  {
+    id: 'question-1',
+    question_text: 'Question wording belongs to its source locale',
+    question_type: 'yes_no',
+    topics: [],
+  },
+]
+
 function DirectionProbe() {
   return <output data-testid="radix-direction">{useDirection()}</output>
 }
@@ -66,7 +77,6 @@ function PreservationHarness() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [chatDraft, setChatDraft] = useState('')
   const [quizDraft, setQuizDraft] = useState('سؤال English (42)')
-  const [selectedAnswers, setSelectedAnswers] = useState(['yes'])
 
   return (
     <>
@@ -89,13 +99,16 @@ function PreservationHarness() {
         onTextChange={setQuizDraft}
         onAnswerChange={() => {}}
       />
-      <output data-testid="selected-answers">{selectedAnswers.join(',')}</output>
-      <QuestionCard
-        questionNumber={2}
-        questionType="yes_no"
-        questionText="Question wording belongs to its source locale"
-        selectedAnswers={selectedAnswers}
-        onAnswerChange={setSelectedAnswers}
+      <QuizAnswerScreen
+        questions={quizQuestions}
+        currentIndex={0}
+        questionStartTime={null}
+        answeredQuestionIds={[]}
+        onRecordAnswer={() => {}}
+        onSkipQuestion={() => {}}
+        onNextQuestion={() => {}}
+        onStartQuestion={() => {}}
+        onComplete={() => {}}
       />
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
     </>
@@ -138,6 +151,9 @@ describe('設定言語の失敗 rollback と入力状態', () => {
     fireEvent.change(screen.getByPlaceholderText('回答を入力してください...'), {
       target: { value: 'سؤال English (42)' },
     })
+    await user.click(screen.getByRole('button', { name: 'はい' }))
+    const answerButton = screen.getByRole('button', { name: '回答' })
+    expect(answerButton).not.toBeDisabled()
     await user.click(screen.getByRole('button', { name: '設定を開く' }))
     let rejectPatch!: (response: ReturnType<typeof mockErrorResponse>) => void
     mockApiPatch.mockReturnValue(
@@ -151,6 +167,7 @@ describe('設定言語の失敗 rollback と入力状態', () => {
       expect(document.documentElement.lang).toBe('ar')
       expect(document.documentElement.dir).toBe('rtl')
       expect(screen.getByTestId('radix-direction')).toHaveTextContent('rtl')
+      expect(answerButton).not.toBeDisabled()
     })
     await act(async () => {
       rejectPatch(mockErrorResponse())
@@ -161,9 +178,9 @@ describe('設定言語の失敗 rollback と入力状態', () => {
       expect(document.documentElement.lang).toBe('ja')
       expect(document.documentElement.dir).toBe('ltr')
       expect(screen.getByTestId('radix-direction')).toHaveTextContent('ltr')
+      expect(answerButton).not.toBeDisabled()
     })
     expect(chatInput).toHaveValue(mixedChatDraft)
     expect(screen.getByDisplayValue('سؤال English (42)')).toBeInTheDocument()
-    expect(screen.getByTestId('selected-answers')).toHaveTextContent('yes')
   })
 })
