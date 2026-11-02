@@ -10,10 +10,18 @@ type MarkdownElementProps<Tag extends keyof JSX.IntrinsicElements> = ComponentPr
   node?: unknown
 }
 
+function cleanMarkdownElementProps<Tag extends keyof JSX.IntrinsicElements>(
+  props: MarkdownElementProps<Tag>
+) {
+  const { node, ...cleanProps } = props
+  // react-markdown の AST メタデータを DOM へ渡さない。
+  void node
+  return cleanProps
+}
+
 function autoDirection<Tag extends keyof JSX.IntrinsicElements>(tag: Tag) {
   return function AutoDirectionBlock(props: MarkdownElementProps<Tag>) {
-    const cleanProps = { ...props }
-    delete cleanProps.node
+    const cleanProps = cleanMarkdownElementProps(props)
     return createElement(tag, { ...cleanProps, dir: 'auto', lang: '' })
   }
 }
@@ -32,11 +40,7 @@ const AutoDirectionBlockquote = autoDirection('blockquote')
 const AutoDirectionTableCell = autoDirection('td')
 const AutoDirectionTableHeader = autoDirection('th')
 
-const AutoDirectionTable = (props: MarkdownElementProps<'table'>) => {
-  const cleanProps = { ...props }
-  delete cleanProps.node
-  return <table {...cleanProps} dir="auto" lang="" />
-}
+const AutoDirectionTable = autoDirection('table')
 
 /**
  * react-markdown の components.pre に渡すレンダラ。
@@ -78,8 +82,7 @@ function InlineCodeRenderer({
 }
 
 function LinkRenderer(props: MarkdownElementProps<'a'>) {
-  const cleanProps = { ...props }
-  delete cleanProps.node
+  const cleanProps = cleanMarkdownElementProps(props)
   const { href, children, ...anchorProps } = cleanProps
   return (
     <a href={href} {...anchorProps}>
@@ -91,8 +94,7 @@ function LinkRenderer(props: MarkdownElementProps<'a'>) {
 }
 
 function SpanRenderer(props: MarkdownElementProps<'span'>) {
-  const cleanProps = { ...props }
-  delete cleanProps.node
+  const cleanProps = cleanMarkdownElementProps(props)
   const { className, ...spanProps } = cleanProps
   const isMath = className?.split(/\s+/).some((name) => name.startsWith('katex')) ?? false
   return (

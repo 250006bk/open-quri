@@ -159,6 +159,45 @@ function PromptInputSubmit({ className, children, ...props }: React.ComponentPro
 
 // --- Context Picker ---
 
+function PromptInputContextOption({
+  item,
+  attached,
+  onSelect,
+}: {
+  item: PromptInputContextItem
+  attached: boolean
+  onSelect: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start transition-colors hover:bg-muted"
+    >
+      <FileText className="size-3.5 shrink-0 text-muted-foreground" />
+      <div className="min-w-0 flex-1">
+        <bdi
+          dir="auto"
+          lang=""
+          className="block truncate text-start text-xs font-medium text-foreground"
+        >
+          {item.title}
+        </bdi>
+        {item.description && (
+          <bdi
+            dir="auto"
+            lang=""
+            className="block truncate text-start text-[10px] text-muted-foreground"
+          >
+            {item.description}
+          </bdi>
+        )}
+      </div>
+      {attached && <Check className="size-3.5 shrink-0 text-foreground" />}
+    </button>
+  )
+}
+
 function PromptInputContextPicker({
   attached = [],
   available = [],
@@ -229,35 +268,12 @@ function PromptInputContextPicker({
                 {t('prompt_input_attached_heading')}
               </p>
               {attached.map((item) => (
-                <button
+                <PromptInputContextOption
                   key={item.id}
-                  type="button"
-                  onClick={() => {
-                    onDetach?.(item.id)
-                  }}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start transition-colors hover:bg-muted"
-                >
-                  <FileText className="size-3.5 shrink-0 text-muted-foreground" />
-                  <div className="min-w-0 flex-1">
-                    <bdi
-                      dir="auto"
-                      lang=""
-                      className="block truncate text-start text-xs font-medium text-foreground"
-                    >
-                      {item.title}
-                    </bdi>
-                    {item.description && (
-                      <bdi
-                        dir="auto"
-                        lang=""
-                        className="block truncate text-start text-[10px] text-muted-foreground"
-                      >
-                        {item.description}
-                      </bdi>
-                    )}
-                  </div>
-                  <Check className="size-3.5 shrink-0 text-foreground" />
-                </button>
+                  item={item}
+                  attached
+                  onSelect={() => onDetach?.(item.id)}
+                />
               ))}
             </div>
           )}
@@ -271,34 +287,12 @@ function PromptInputContextPicker({
                 </p>
               )}
               {filtered.map((item) => (
-                <button
+                <PromptInputContextOption
                   key={item.id}
-                  type="button"
-                  onClick={() => {
-                    onAttach?.(item)
-                  }}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start transition-colors hover:bg-muted"
-                >
-                  <FileText className="size-3.5 shrink-0 text-muted-foreground" />
-                  <div className="min-w-0 flex-1">
-                    <bdi
-                      dir="auto"
-                      lang=""
-                      className="block truncate text-start text-xs font-medium text-foreground"
-                    >
-                      {item.title}
-                    </bdi>
-                    {item.description && (
-                      <bdi
-                        dir="auto"
-                        lang=""
-                        className="block truncate text-start text-[10px] text-muted-foreground"
-                      >
-                        {item.description}
-                      </bdi>
-                    )}
-                  </div>
-                </button>
+                  item={item}
+                  attached={false}
+                  onSelect={() => onAttach?.(item)}
+                />
               ))}
             </div>
           )}
