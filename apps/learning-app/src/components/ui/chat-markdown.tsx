@@ -1,82 +1,55 @@
 import ReactMarkdown from 'react-markdown'
-import { Children, isValidElement } from 'react'
-import type { ComponentProps } from 'react'
-import type { ReactElement } from 'react'
+import { Children, createElement, isValidElement } from 'react'
+import type { ComponentProps, JSX, ReactElement } from 'react'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import { CodeBlock } from './code-block'
 
-function AutoDirectionParagraph(props: ComponentProps<'p'>) {
-  return <p {...props} dir="auto" lang="" />
+type MarkdownElementProps<Tag extends keyof JSX.IntrinsicElements> = ComponentProps<Tag> & {
+  node?: unknown
 }
 
-function AutoDirectionHeading(props: ComponentProps<'h1'>) {
-  return <h1 {...props} dir="auto" lang="" />
+function autoDirection<Tag extends keyof JSX.IntrinsicElements>(tag: Tag) {
+  return function AutoDirectionBlock(props: MarkdownElementProps<Tag>) {
+    const cleanProps = { ...props }
+    delete cleanProps.node
+    return createElement(tag, { ...cleanProps, dir: 'auto', lang: '' })
+  }
 }
 
-function AutoDirectionHeading2(props: ComponentProps<'h2'>) {
-  return <h2 {...props} dir="auto" lang="" />
-}
+const AutoDirectionParagraph = autoDirection('p')
+const AutoDirectionHeading = autoDirection('h1')
+const AutoDirectionHeading2 = autoDirection('h2')
+const AutoDirectionHeading3 = autoDirection('h3')
+const AutoDirectionHeading4 = autoDirection('h4')
+const AutoDirectionHeading5 = autoDirection('h5')
+const AutoDirectionHeading6 = autoDirection('h6')
+const AutoDirectionList = autoDirection('ul')
+const AutoDirectionOrderedList = autoDirection('ol')
+const AutoDirectionListItem = autoDirection('li')
+const AutoDirectionBlockquote = autoDirection('blockquote')
+const AutoDirectionTableCell = autoDirection('td')
+const AutoDirectionTableHeader = autoDirection('th')
 
-function AutoDirectionHeading3(props: ComponentProps<'h3'>) {
-  return <h3 {...props} dir="auto" lang="" />
-}
-
-function AutoDirectionHeading4(props: ComponentProps<'h4'>) {
-  return <h4 {...props} dir="auto" lang="" />
-}
-
-function AutoDirectionHeading5(props: ComponentProps<'h5'>) {
-  return <h5 {...props} dir="auto" lang="" />
-}
-
-function AutoDirectionHeading6(props: ComponentProps<'h6'>) {
-  return <h6 {...props} dir="auto" lang="" />
-}
-
-function AutoDirectionList(props: ComponentProps<'ul'>) {
-  return <ul {...props} dir="auto" lang="" />
-}
-
-function AutoDirectionOrderedList(props: ComponentProps<'ol'>) {
-  return <ol {...props} dir="auto" lang="" />
-}
-
-function AutoDirectionListItem(props: ComponentProps<'li'>) {
-  return <li {...props} dir="auto" lang="" />
-}
-
-function AutoDirectionBlockquote(props: ComponentProps<'blockquote'>) {
-  return <blockquote {...props} dir="auto" lang="" />
-}
-
-function AutoDirectionTable(props: ComponentProps<'table'>) {
-  return <table {...props} dir="auto" lang="" />
-}
-
-function AutoDirectionTableRow(props: ComponentProps<'tr'>) {
-  return <tr {...props} dir="auto" lang="" />
-}
-
-function AutoDirectionTableCell(props: ComponentProps<'td'>) {
-  return <td {...props} dir="auto" lang="" />
-}
-
-function AutoDirectionTableHeader(props: ComponentProps<'th'>) {
-  return <th {...props} dir="auto" lang="" />
+const AutoDirectionTable = (props: MarkdownElementProps<'table'>) => {
+  const cleanProps = { ...props }
+  delete cleanProps.node
+  return <table {...cleanProps} dir="auto" lang="" />
 }
 
 /**
  * react-markdown の components.pre に渡すレンダラ。
  * fenced code block は <pre><code class="language-xxx">...</code></pre> で来るので、
  * 子要素から言語とコード本文を抽出して CodeBlock に委譲する。
- * react-markdown は fenced code block にしか <pre> を生成しないため、
- * 子要素の type を確認せず CodeBlock に引き渡す。
- * rehypeInlineCodeProperty プラグインなしでブロック/インラインを振り分け可能。
  */
 function PreRenderer({ children }: { children?: React.ReactNode }) {
-  if (!isValidElement(children)) return <pre>{children}</pre>
+  if (!isValidElement(children))
+    return (
+      <pre dir="ltr" lang="">
+        {children}
+      </pre>
+    )
   const codeEl = children as ReactElement
   const props = codeEl.props as Record<string, unknown>
   const className = props.className as string | undefined
@@ -89,10 +62,7 @@ function PreRenderer({ children }: { children?: React.ReactNode }) {
   return <CodeBlock code={code} language={language} />
 }
 
-/**
- * react-markdown の components.code に渡すレンダラ。
- * インラインコードのみがここを通る（fenced code block は PreRenderer が捕捉する）。
- */
+/** インラインコードは本文の方向から独立した LTR のまとまりにする。 */
 function InlineCodeRenderer({
   className,
   children,
@@ -107,9 +77,12 @@ function InlineCodeRenderer({
   )
 }
 
-function LinkRenderer({ href, children, ...props }: ComponentProps<'a'>) {
+function LinkRenderer(props: MarkdownElementProps<'a'>) {
+  const cleanProps = { ...props }
+  delete cleanProps.node
+  const { href, children, ...anchorProps } = cleanProps
   return (
-    <a href={href} {...props}>
+    <a href={href} {...anchorProps}>
       <bdi dir="auto" lang="">
         {children}
       </bdi>
@@ -117,7 +90,22 @@ function LinkRenderer({ href, children, ...props }: ComponentProps<'a'>) {
   )
 }
 
-/** チャットメッセージ用 Markdown レンダラー。remark-gfm / remark-math / rehype-katex を一元管理する。 */
+function SpanRenderer(props: MarkdownElementProps<'span'>) {
+  const cleanProps = { ...props }
+  delete cleanProps.node
+  const { className, ...spanProps } = cleanProps
+  const isMath = className?.split(/\s+/).some((name) => name.startsWith('katex')) ?? false
+  return (
+    <span
+      className={className}
+      {...spanProps}
+      dir={isMath ? 'ltr' : undefined}
+      lang={isMath ? '' : undefined}
+    />
+  )
+}
+
+/** チャットメッセージ用 Markdown レンダラー。 */
 export function ChatMarkdown({ children }: { children: string }) {
   return (
     <ReactMarkdown
@@ -136,10 +124,10 @@ export function ChatMarkdown({ children }: { children: string }) {
         li: AutoDirectionListItem,
         blockquote: AutoDirectionBlockquote,
         table: AutoDirectionTable,
-        tr: AutoDirectionTableRow,
-        td: AutoDirectionTableCell,
         th: AutoDirectionTableHeader,
+        td: AutoDirectionTableCell,
         a: LinkRenderer,
+        span: SpanRenderer,
         code: InlineCodeRenderer,
         pre: PreRenderer,
       }}

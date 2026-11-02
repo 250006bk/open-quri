@@ -31,3 +31,21 @@ export const UnidentifiedDocument: Story = {
     },
   },
 }
+
+/**
+ * documentLocale が判明しているアラビア語文書の抜粋。UI が LTR でも元文書の言語を使う。
+ *
+ * @summary 元文書の言語に合わせた引用抜粋
+ */
+export const ArabicDocumentExcerpt: Story = {
+  args: {
+    source: {
+      title: 'مصدر المحاضرة',
+      excerpt: 'تعمل الشبكات العصبية على التعلّم باستخدام الانتشار العكسي للخطأ.',
+      materialId: 'mat-1',
+      documentId: 'doc-ar',
+      documentLocale: 'ar',
+      pageNumber: 12,
+    },
+  },
+}

@@ -72,6 +72,8 @@ export default function QuestionCard({
           </Label>
           <Textarea
             id="text-answer"
+            dir="auto"
+            lang=""
             value={textAnswer}
             onChange={(e) => onTextChange?.(e.target.value)}
             placeholder={t('quiz_answer_text_placeholder')}

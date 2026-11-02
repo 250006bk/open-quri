@@ -176,12 +176,12 @@ function ScopePopover({
               setOpen(false)
             }}
             className={cn(
-              'flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted',
+              'flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-start transition-colors hover:bg-muted',
               isAllSelected ? 'font-medium text-foreground' : 'text-secondary-foreground'
             )}
           >
             <span>{t('chat_scope_all_courses')}</span>
-            {isAllSelected && <Check className="ml-auto size-3.5 shrink-0 text-foreground" />}
+            {isAllSelected && <Check className="ms-auto size-3.5 shrink-0 text-foreground" />}
           </button>
           {courses.map((course) => (
             <ScopeTreeItem
@@ -231,22 +231,27 @@ function ScopeTreeItem({
             onClick={() => setExpanded(!expanded)}
             className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground"
           >
-            <ChevronRight className={cn('size-3 transition-transform', expanded && 'rotate-90')} />
+            <ChevronRight
+              className={cn(
+                'size-3 transition-transform',
+                expanded ? 'rotate-90' : 'rtl:rotate-180'
+              )}
+            />
           </button>
         ) : null}
         <button
           onClick={() => onCourseClick?.(course.slug)}
           className={cn(
-            'flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted',
+            'flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-2 py-1.5 text-start transition-colors hover:bg-muted',
             isCourseSelected ? 'font-medium text-foreground' : 'text-secondary-foreground'
           )}
         >
           <span className="truncate">{course.title}</span>
-          {isCourseSelected && <Check className="ml-auto size-3.5 shrink-0 text-foreground" />}
+          {isCourseSelected && <Check className="ms-auto size-3.5 shrink-0 text-foreground" />}
         </button>
       </div>
       {expanded && hasLectures && (
-        <div className="ml-[9px] flex flex-col gap-0.5 border-l border-border pl-[15px]">
+        <div className="ms-[9px] flex flex-col gap-0.5 border-s border-border ps-[15px]">
           {course.lectures!.map((lecture) => {
             const isActive = isActiveCourse && lecture.slug === activeLectureSlug
             return (
@@ -254,12 +259,12 @@ function ScopeTreeItem({
                 key={lecture.slug}
                 onClick={() => onLectureClick?.(course.slug, lecture.slug)}
                 className={cn(
-                  'flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted',
+                  'flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-start transition-colors hover:bg-muted',
                   isActive ? 'font-medium text-foreground' : 'text-secondary-foreground'
                 )}
               >
                 <span className="truncate">{lecture.title}</span>
-                {isActive && <Check className="ml-auto size-3.5 shrink-0 text-foreground" />}
+                {isActive && <Check className="ms-auto size-3.5 shrink-0 text-foreground" />}
               </button>
             )
           })}
@@ -308,7 +313,7 @@ function InstructorQuestionStatusMarker({
       >
         <Icon className="size-3.5 shrink-0" aria-hidden="true" />
         <span>{label}</span>
-        <ChevronRight className="size-3.5 shrink-0 opacity-60" aria-hidden="true" />
+        <ChevronRight className="size-3.5 shrink-0 opacity-60 rtl:rotate-180" aria-hidden="true" />
       </button>
     </div>
   )
@@ -480,7 +485,7 @@ function UserMessage({
                 onClick={() => onSwitchVersion?.(message.id, 'prev')}
                 className="tap-target rounded p-0.5 transition-colors hover:text-foreground disabled:opacity-40"
               >
-                <ChevronLeft className="size-3.5" />
+                <ChevronLeft className="size-3.5 rtl:rotate-180" />
               </button>
               <span>
                 {t('chat_version_position', { current: siblingIndex + 1, total: siblingCount })}
@@ -492,7 +497,7 @@ function UserMessage({
                 onClick={() => onSwitchVersion?.(message.id, 'next')}
                 className="tap-target rounded p-0.5 transition-colors hover:text-foreground disabled:opacity-40"
               >
-                <ChevronRight className="size-3.5" />
+                <ChevronRight className="size-3.5 rtl:rotate-180" />
               </button>
             </div>
           )}
@@ -565,7 +570,7 @@ export function ChatConversation({
       <div className="relative flex h-full min-w-0 flex-1 flex-col bg-background">
         {/* スコープ表示（フロート） */}
         {courses.length > 0 && (
-          <div className="absolute right-4 top-3 z-10">
+          <div className="absolute end-4 top-3 z-10">
             <ScopePopover
               label={scopeLabel}
               courses={courses}

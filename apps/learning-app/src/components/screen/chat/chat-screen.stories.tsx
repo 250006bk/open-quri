@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, within } from 'storybook/test'
 import { ChatScreen } from './chat-screen'
+import { applyLocale } from '@/lib/i18n'
 import type {
   ChatInstructorQuestionConfig,
   ChatMessageItem,
@@ -11,7 +12,7 @@ import { AppLayout, type SidebarInstructorQuestion } from '@/components/layout/A
 import { mockSidebarProps } from '../_shared/mock-sidebar-data'
 
 const meta = {
-  title: 'Screen/ChatScreen',
+  title: 'Screens/ChatScreen',
   component: ChatScreen,
   tags: ['autodocs'],
   parameters: { layout: 'fullscreen' },
@@ -263,6 +264,93 @@ function NoScopeStory() {
 
 export const NoScope: Story = {
   render: () => <NoScopeStory />,
+}
+
+const mixedLanguageMessages: ChatMessageItem[] = [
+  {
+    id: 'mixed-user',
+    role: 'user',
+    content: 'مرحبا English (42) https://example.com',
+  },
+  {
+    id: 'mixed-assistant',
+    role: 'assistant',
+    content: `هذا نص عربي مع [English link](https://example.com) ورمز \x60value = 42\x60 ومعادلة $x + y$.
+
+Start at https://example.com ثم تابع بالعربية.
+
+## English heading
+
+- قائمة عربية
+- English list item
+
+| عربية | English |
+| --- | --- |
+| قيمة | value |
+
+\x60\x60\x60javascript
+const result = "hello"
+\x60\x60\x60`,
+    citations: [
+      {
+        title: 'مصدر English',
+        excerpt: 'اقتباس بالعربية مع English',
+        materialId: 'mixed-material',
+        documentId: 'mixed-document',
+        documentLocale: 'ar',
+        pageNumber: 2,
+      },
+    ],
+  },
+]
+
+/**
+ * RTL UI に英語リンク・コード・数式・表を含む回答と、混在言語の自由入力を表示する。
+ *
+ * @summary RTL UI で混在言語のチャットを確認する
+ */
+function MixedLanguageStory() {
+  const [input, setInput] = useState('مرحبا English (42) https://example.com')
+  const [submitted, setSubmitted] = useState<string | null>(null)
+  const messages = submitted
+    ? [...mixedLanguageMessages, { id: 'submitted', role: 'user' as const, content: submitted }]
+    : mixedLanguageMessages
+
+  return (
+    <ChatLayout>
+      <ChatScreen
+        messages={messages}
+        inputValue={input}
+        inputPrefix={
+          <div className="flex items-center gap-2 py-1">
+            <button
+              type="button"
+              className="rounded border px-2 py-1 text-xs"
+              onClick={() => applyLocale('ar')}
+            >
+              Arabic UI
+            </button>
+            <button
+              type="button"
+              className="rounded border px-2 py-1 text-xs"
+              onClick={() => applyLocale('en')}
+            >
+              English UI
+            </button>
+          </div>
+        }
+        onInputChange={setInput}
+        onSubmit={(value) => {
+          setSubmitted(value)
+          setInput('')
+        }}
+      />
+    </ChatLayout>
+  )
+}
+
+export const MixedLanguage: Story = {
+  render: () => <MixedLanguageStory />,
 }
 
 /** 空状態（サジェストあり） */

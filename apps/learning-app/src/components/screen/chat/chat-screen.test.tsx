@@ -1,7 +1,11 @@
-import { render, screen, fireEvent } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { act, render, screen, fireEvent } from '@testing-library/react'
+import { useState } from 'react'
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 import { ChatScreen } from './chat-screen'
 import type { ChatInstructorQuestionConfig, ChatMessageItem, ToolStep } from '@/features/chat'
+import { applyLocale } from '@/lib/i18n'
+
+afterEach(() => applyLocale('ja'))
 
 const mockWriteText = vi.fn().mockResolvedValue(undefined)
 
@@ -34,7 +38,7 @@ describe('ChatScreen コピーボタン', () => {
       />
     )
 
-    expect(screen.getByText('abc')).toBeInTheDocument()
+    expect(screen.getByText('abc').closest('[dir]')).toHaveAttribute('dir', 'auto')
   })
 
   it('アシスタントメッセージにコピーボタンが表示される', () => {
@@ -123,6 +127,76 @@ describe('ChatScreen コピーボタン', () => {
     )
     const copyButtons = screen.getAllByRole('button', { name: 'コピー' })
     expect(copyButtons).toHaveLength(1)
+  })
+})
+
+describe('ChatScreen の混在言語入力', () => {
+  it('locale の切替後も draft を保ち、混在テキストをそのまま送信する', () => {
+    const onSubmit = vi.fn()
+    const mixedText = 'مرحبا English (42) https://example.com'
+
+    function ControlledChat() {
+      const [inputValue, setInputValue] = useState('')
+      return (
+        <ChatScreen
+          messages={[]}
+          inputValue={inputValue}
+          onInputChange={setInputValue}
+          onSubmit={onSubmit}
+        />
+      )
+    }
+
+    render(<ControlledChat />)
+    const input = screen.getByPlaceholderText('質問を入力…')
+    expect(input).toHaveAttribute('dir', 'auto')
+    expect(input).toHaveAttribute('lang', '')
+    fireEvent.change(input, { target: { value: mixedText } })
+
+    act(() => applyLocale('ar'))
+    expect(screen.getByRole('textbox')).toHaveValue(mixedText)
+    act(() => applyLocale('ja'))
+    expect(screen.getByRole('textbox')).toHaveValue(mixedText)
+    fireEvent.submit(input.closest('form')!)
+
+    expect(onSubmit).toHaveBeenCalledWith(mixedText)
+  })
+})
+
+describe('ChatScreen の講師への質問入力', () => {
+  it('入力の方向を自動判定し、混在テキストをそのまま送信する', () => {
+    const onSubmit = vi.fn()
+    const mixedText = 'هل يمكنك شرح attention؟ English 42'
+
+    function InstructorQuestionChat() {
+      const [openForMessageId, setOpenForMessageId] = useState<string | null>(null)
+      const instructorQuestion: ChatInstructorQuestionConfig = {
+        canAskInstructor: true,
+        openForMessageId,
+        onOpenChange: (messageId, open) => setOpenForMessageId(open ? messageId : null),
+        onSubmit,
+      }
+      return (
+        <ChatScreen
+          messages={[{ id: 'a1', role: 'assistant', content: '回答' }]}
+          inputValue=""
+          onInputChange={() => {}}
+          onSubmit={() => {}}
+          instructorQuestion={instructorQuestion}
+        />
+      )
+    }
+
+    render(<InstructorQuestionChat />)
+
+    fireEvent.click(screen.getByRole('button', { name: '講師にも質問する' }))
+    const textarea = screen.getByRole('textbox', { name: '質問文' })
+    expect(textarea).toHaveAttribute('dir', 'auto')
+    expect(textarea).toHaveAttribute('lang', '')
+    fireEvent.change(textarea, { target: { value: mixedText } })
+    fireEvent.click(screen.getAllByRole('button', { name: '送信' }).at(-1)!)
+
+    expect(onSubmit).toHaveBeenCalledWith('a1', mixedText)
   })
 })
 
@@ -382,6 +456,8 @@ describe('ChatScreen message editing', () => {
 
     const textarea = screen.getByRole('textbox', { name: '編集内容' })
     expect(textarea).toHaveValue('original question')
+    expect(textarea).toHaveAttribute('dir', 'auto')
+    expect(textarea).toHaveAttribute('lang', '')
     fireEvent.change(textarea, { target: { value: 'edited question' } })
     expect(onEditDraftChange).toHaveBeenCalledWith('edited question')
     fireEvent.click(screen.getByRole('button', { name: '編集を送信' }))
@@ -390,6 +466,55 @@ describe('ChatScreen message editing', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '編集をキャンセル' }))
     expect(onEditCancel).toHaveBeenCalled()
+  })
+
+  it('locale の切替と編集保存失敗の後も混在言語の draft を保つ', () => {
+    const mixedDraft = 'سؤال English (42)'
+
+    function FailedEditChat() {
+      const [editDraft, setEditDraft] = useState('original question')
+      const [showError, setShowError] = useState(false)
+      return (
+        <ChatScreen
+          messages={[
+            {
+              id: 'u-1',
+              role: 'user',
+              content: 'original question',
+              sequenceId: 'seq-1',
+              parentSequenceId: 'seq-parent',
+            },
+          ]}
+          inputValue=""
+          onInputChange={() => {}}
+          onSubmit={() => {}}
+          editingMessageId="u-1"
+          editDraft={editDraft}
+          onEditDraftChange={setEditDraft}
+          onSubmitEdit={() => setShowError(true)}
+          operationError={
+            showError
+              ? { message: '保存に失敗しました', onDismiss: () => setShowError(false) }
+              : null
+          }
+        />
+      )
+    }
+
+    render(<FailedEditChat />)
+    const textarea = screen.getByRole('textbox', { name: '編集内容' })
+    expect(textarea).toHaveAttribute('dir', 'auto')
+    expect(textarea).toHaveAttribute('lang', '')
+    fireEvent.change(textarea, { target: { value: mixedDraft } })
+    act(() => applyLocale('ar'))
+    act(() => applyLocale('ja'))
+    expect(screen.getByRole('textbox', { name: '編集内容' })).toHaveValue(mixedDraft)
+    fireEvent.click(screen.getByRole('button', { name: '編集を送信' }))
+
+    const errorDialog = screen.getByRole('dialog')
+    expect(errorDialog).toHaveTextContent('保存に失敗しました')
+    fireEvent.click(screen.getByRole('button', { name: '閉じる' }))
+    expect(screen.getByRole('textbox', { name: '編集内容' })).toHaveValue(mixedDraft)
   })
 
   it('renders version navigation at the end of a versioned sequence', () => {

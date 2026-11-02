@@ -78,6 +78,20 @@ describe('CitationPreviewDialog', () => {
     expect(excerpt).toHaveAttribute('lang', '')
   })
 
+  it('アラビア語の引用は documentLocale の言語と方向で表示する', () => {
+    renderDialog({
+      ...source,
+      title: 'ملف English',
+      excerpt: 'مقتطف English',
+      documentLocale: 'ar',
+    })
+
+    const excerpt = screen.getByText('مقتطف English').closest('blockquote')
+    expect(excerpt).toHaveAttribute('dir', 'rtl')
+    expect(excerpt).toHaveAttribute('lang', 'ar')
+    expect(screen.getByText('ملف English').closest('bdi')).toHaveAttribute('lang', 'ar')
+  })
+
   it('引用元のドキュメントが削除されていれば、チャットは残したまま利用不可を案内する', async () => {
     mockApiGet.mockResolvedValue({
       data: undefined,

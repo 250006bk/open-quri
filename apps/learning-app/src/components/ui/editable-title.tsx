@@ -65,6 +65,8 @@ function TitleInput({
       <input
         ref={inputRef}
         autoFocus
+        dir="auto"
+        lang=""
         value={draft}
         // 保存中にフォーカスが失われるため disabled は採らない
         readOnly={isSaving}
@@ -135,7 +137,13 @@ export function EditableTitle({
   className?: string
 }) {
   if (!isEditing) {
-    return <span className={cn('min-w-0 flex-1 truncate', className)}>{value}</span>
+    return (
+      <span className={cn('min-w-0 flex-1 truncate', className)}>
+        <bdi dir="auto" lang="">
+          {value}
+        </bdi>
+      </span>
+    )
   }
   return (
     <TitleInput

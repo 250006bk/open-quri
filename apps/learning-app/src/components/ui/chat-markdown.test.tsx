@@ -21,6 +21,45 @@ describe('ChatMarkdown — コードブロックとインラインコードの�
     }
   })
 
+  it('ストリーミングで本文が更新されても既存段落要素を維持する', () => {
+    const { container, rerender } = render(<ChatMarkdown>{'عربي'}</ChatMarkdown>)
+    const paragraph = container.querySelector('p')
+
+    rerender(<ChatMarkdown>{'عربي English'}</ChatMarkdown>)
+
+    expect(container.querySelector('p')).toBe(paragraph)
+  })
+
+  it('表の列順を保ち、セル本文の方向だけを自動判定する', () => {
+    const { container } = render(
+      <ChatMarkdown>{'| العربية | English |\n| --- | --- |\n| قيمة | value |'}</ChatMarkdown>
+    )
+
+    const table = container.querySelector('table')
+    expect(table).toHaveAttribute('dir', 'auto')
+    expect(Array.from(table!.querySelectorAll('th')).map((cell) => cell.textContent)).toEqual([
+      'العربية',
+      'English',
+    ])
+    expect(
+      Array.from(table!.querySelectorAll('tr')[1].querySelectorAll('td')).map(
+        (cell) => cell.textContent
+      )
+    ).toEqual(['قيمة', 'value'])
+    expect(table!.querySelectorAll('tr')[0]).not.toHaveAttribute('dir')
+    expect(table!.querySelectorAll('tr')[1]).not.toHaveAttribute('dir')
+    for (const cell of table!.querySelectorAll('th, td')) {
+      expect(cell).toHaveAttribute('dir', 'auto')
+      expect(cell).toHaveAttribute('lang', '')
+    }
+  })
+
+  it('数式は LTR の分離されたまとまりとして描画する', () => {
+    const { container } = render(<ChatMarkdown>{'عربي $x + y$ عربي'}</ChatMarkdown>)
+
+    expect(container.querySelector('.katex')).toHaveAttribute('dir', 'ltr')
+  })
+
   describe('ブロックコード（fenced code block）', () => {
     it(
       '言語指定付きコードブロックが CodeBlock 要素として描画される',
@@ -29,6 +68,14 @@ describe('ChatMarkdown — コードブロックとインラインコードの�
         const { container } = render(<ChatMarkdown>{'```python\nprint(1)\n```'}</ChatMarkdown>)
 
         await waitFor(() => expect(container.textContent).toContain('print(1)'), { timeout: 10000 })
+        expect(container.querySelector('.chat-shiki, .code-block-plain')).toHaveAttribute(
+          'dir',
+          'ltr'
+        )
+        expect(container.querySelector('.chat-shiki, .code-block-plain')).toHaveAttribute(
+          'lang',
+          ''
+        )
 
         // コピーボタンが存在する（CodeBlock 由来）
         const copyButton = screen.getByRole('button')

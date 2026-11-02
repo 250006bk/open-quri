@@ -6,6 +6,7 @@ import {
   PromptInputTextarea,
   PromptInputActions,
   PromptInputSubmit,
+  PromptInputContextPicker,
 } from './prompt-input'
 
 /** 折返しは flex そのもので jsdom には無いため、flex に委ねられない改行の分岐だけを見る。 */
@@ -31,6 +32,19 @@ describe('PromptInput', () => {
 
     expect(screen.getByPlaceholderText('質問を入力')).toHaveAttribute('dir', 'auto')
     expect(screen.getByPlaceholderText('質問を入力')).toHaveAttribute('lang', '')
+  })
+
+  it('教材検索の自由入力にも自動方向を設定する', async () => {
+    render(
+      <PromptInput>
+        <PromptInputContextPicker available={[{ id: 'doc-1', title: 'ملف English' }]} />
+      </PromptInput>
+    )
+    fireEvent.click(screen.getByRole('button'))
+
+    const search = await screen.findByPlaceholderText('情報源を検索…')
+    expect(search).toHaveAttribute('dir', 'auto')
+    expect(search).toHaveAttribute('lang', '')
   })
 
   it('改行が無いときはアクションを同じ行に置いたままにする', () => {
