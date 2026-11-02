@@ -86,7 +86,7 @@
   "course_recent_chats_heading": "Recent chats",
   "course_lecture_next_badge": "Up next",
   "course_lecture_date_unknown": "TBD",
-  "course_closed_notice": "This course is no longer offered. Its materials can no longer be used, including as a basis for chat answers, but you can still review your past chats and understanding check history.",
+  "course_closed_notice": "This course is no longer offered. You can no longer view its materials, and the AI chat will no longer refer to them. You can still review your past chats and understanding check history.",
 
   "lecture_label": "Lecture",
   "lecture_prompt_placeholder": "Ask about this lecture...",

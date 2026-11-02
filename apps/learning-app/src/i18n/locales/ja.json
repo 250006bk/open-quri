@@ -86,7 +86,7 @@
   "course_recent_chats_heading": "最近のチャット",
   "course_lecture_next_badge": "次回",
   "course_lecture_date_unknown": "未定",
-  "course_closed_notice": "このコースの提供は終了しました。教材やチャットの根拠としての利用はできませんが、過去のチャットや理解度チェックの履歴は引き続き確認できます。",
+  "course_closed_notice": "このコースの提供は終了しました。教材は閲覧できなくなり、AI チャットもこのコースの教材を参照しません。過去のチャットや理解度チェックの履歴は引き続き確認できます。",
 
   "lecture_label": "講義",
   "lecture_prompt_placeholder": "この講義について質問...",
