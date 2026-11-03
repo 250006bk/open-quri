@@ -137,6 +137,7 @@ export const RightToLeft: Story = {
   render: () => <MaterialViewerStory direction="rtl" />,
 }
 
+/** モバイル幅のRTLで補助パネルの配置と、閉じた後のトリガーへのフォーカス復帰を確認する。 */
 export const MobileRightToLeft: Story = {
   globals: { viewport: { value: 'iphoneSE' } },
   render: () => <MaterialViewerStory direction="rtl" initiallyOpen={false} />,
