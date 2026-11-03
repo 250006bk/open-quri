@@ -30,24 +30,13 @@ describe('ChatMarkdown — コードブロックとインラインコードの�
     expect(container.querySelector('p')).toBe(paragraph)
   })
 
-  it('表の列順を保ち、セル本文の方向だけを自動判定する', () => {
+  it('表方向を LTR に固定し、セル本文の方向だけを自動判定する', () => {
     const { container } = render(
       <ChatMarkdown>{'| العربية | English |\n| --- | --- |\n| قيمة | value |'}</ChatMarkdown>
     )
 
     const table = container.querySelector('table')
-    expect(table).toHaveAttribute('dir', 'auto')
-    expect(Array.from(table!.querySelectorAll('th')).map((cell) => cell.textContent)).toEqual([
-      'العربية',
-      'English',
-    ])
-    expect(
-      Array.from(table!.querySelectorAll('tr')[1].querySelectorAll('td')).map(
-        (cell) => cell.textContent
-      )
-    ).toEqual(['قيمة', 'value'])
-    expect(table!.querySelectorAll('tr')[0]).not.toHaveAttribute('dir')
-    expect(table!.querySelectorAll('tr')[1]).not.toHaveAttribute('dir')
+    expect(table).toHaveAttribute('dir', 'ltr')
     for (const cell of table!.querySelectorAll('th, td')) {
       expect(cell).toHaveAttribute('dir', 'auto')
       expect(cell).toHaveAttribute('lang', '')

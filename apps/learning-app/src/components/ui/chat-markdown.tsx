@@ -24,6 +24,11 @@ function autoDirection<Tag extends keyof JSX.IntrinsicElements>(tag: Tag) {
   }
 }
 
+function TableRenderer(props: MarkdownElementProps<'table'>) {
+  const cleanProps = cleanMarkdownElementProps<'table'>(props)
+  return <table {...cleanProps} dir="ltr" lang="" />
+}
+
 const autoDirectionTags = [
   'p',
   'h1',
@@ -36,7 +41,6 @@ const autoDirectionTags = [
   'ol',
   'li',
   'blockquote',
-  'table',
   'th',
   'td',
 ] as const
@@ -122,6 +126,7 @@ export function ChatMarkdown({ children }: { children: string }) {
         span: SpanRenderer,
         code: InlineCodeRenderer,
         pre: PreRenderer,
+        table: TableRenderer,
       }}
     >
       {children}

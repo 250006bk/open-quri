@@ -46,9 +46,9 @@ export function CitationPreviewDialog({ source, onClose }: CitationPreviewDialog
       }}
       title={
         source?.title ? (
-          <bdi dir={excerptDirection} lang={documentLocale ?? ''}>
+          <span dir={excerptDirection} lang={documentLocale ?? ''}>
             {source.title}
-          </bdi>
+          </span>
         ) : (
           ''
         )

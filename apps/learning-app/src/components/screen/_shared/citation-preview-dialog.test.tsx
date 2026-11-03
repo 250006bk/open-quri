@@ -89,7 +89,10 @@ describe('CitationPreviewDialog', () => {
     const excerpt = screen.getByText('مقتطف English').closest('blockquote')
     expect(excerpt).toHaveAttribute('dir', 'rtl')
     expect(excerpt).toHaveAttribute('lang', 'ar')
-    expect(screen.getByText('ملف English').closest('bdi')).toHaveAttribute('lang', 'ar')
+    const title = screen.getByText('ملف English')
+    expect(title).toHaveAttribute('dir', 'rtl')
+    expect(title).toHaveAttribute('lang', 'ar')
+    expect(title.closest('bdi')).toBeNull()
   })
 
   it('引用元のドキュメントが削除されていれば、チャットは残したまま利用不可を案内する', async () => {
