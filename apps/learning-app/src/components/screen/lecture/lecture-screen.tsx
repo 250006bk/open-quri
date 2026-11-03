@@ -91,7 +91,7 @@ export type LectureScreenProps = Pick<
  * 講義画面 — 講義スコープの会話空間。
  * Presentational component: props で受け取った状態を描画するだけ。
  */
-export function LectureScreen(props: LectureScreenProps) {
+export function LectureScreen(props: Readonly<LectureScreenProps>) {
   const {
     title,
     materials,

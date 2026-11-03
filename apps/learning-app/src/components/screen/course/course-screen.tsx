@@ -85,7 +85,7 @@ export type CourseScreenProps = {
  * コース画面 — コーススコープの会話空間。
  * Presentational component: props で受け取った状態を描画するだけ。
  */
-export function CourseScreen(props: CourseScreenProps) {
+export function CourseScreen(props: Readonly<CourseScreenProps>) {
   const {
     title,
     closed = false,
