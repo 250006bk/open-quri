@@ -291,7 +291,7 @@ function InstructorQuestionStatusMarker({
   onClick,
 }: {
   status: 'sent' | 'answered'
-  onClick?: () => void
+  onClick?: (trigger: HTMLButtonElement) => void
 }) {
   const t = useTranslation()
   const Icon = status === 'answered' ? CircleCheck : Send
@@ -303,7 +303,7 @@ function InstructorQuestionStatusMarker({
     <div className="flex justify-center">
       <button
         type="button"
-        onClick={onClick}
+        onClick={(event) => onClick?.(event.currentTarget)}
         className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-secondary/40 px-3 py-1 text-xs text-secondary-foreground transition-colors hover:bg-secondary hover:text-foreground"
       >
         <Icon className="size-3.5 shrink-0" aria-hidden="true" />
@@ -542,6 +542,7 @@ export function ChatConversation({
   const inputPlaceholder = placeholder ?? t('chat_input_placeholder')
   const hasMessages = messages.length > 0
   const containerRef = useRef<HTMLDivElement>(null)
+  const instructorQuestionDetailTriggerRef = useRef<HTMLButtonElement>(null)
   const latestConversationMessageIndex = messages.reduce(
     (latest, message, index) => (message.role === 'instructor_question_status' ? latest : index),
     -1
@@ -627,7 +628,10 @@ export function ChatConversation({
                           status={msg.instructorQuestionStatus ?? 'sent'}
                           onClick={
                             instructorQuestionId && instructorQuestionDetail
-                              ? () => instructorQuestionDetail.onOpen(instructorQuestionId)
+                              ? (trigger) => {
+                                  instructorQuestionDetailTriggerRef.current = trigger
+                                  instructorQuestionDetail.onOpen(instructorQuestionId)
+                                }
                               : undefined
                           }
                         />
@@ -800,6 +804,7 @@ export function ChatConversation({
           onOpenChange={instructorQuestionDetail.onOpenChange}
           detail={instructorQuestionDetail.detail}
           forceOverlay={instructorQuestionDetail.forceOverlay}
+          restoreFocusRef={instructorQuestionDetailTriggerRef}
         />
       )}
       <Dialog

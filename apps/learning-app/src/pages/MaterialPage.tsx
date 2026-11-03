@@ -379,7 +379,9 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
     totalPages != null ? (
       <>
         <span className="whitespace-nowrap text-xs tabular-nums text-secondary-foreground">
-          {currentPage} / {totalPages}
+          <bdi dir="ltr">
+            {currentPage} / {totalPages}
+          </bdi>
         </span>
         <div className="mx-1 h-4 w-px bg-secondary-foreground/30" />
         <button
