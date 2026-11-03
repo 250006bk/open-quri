@@ -90,8 +90,8 @@ function MaterialViewerStory({
   direction = 'ltr',
   initiallyOpen = true,
 }: {
-  direction?: 'ltr' | 'rtl'
-  initiallyOpen?: boolean
+  readonly direction?: 'ltr' | 'rtl'
+  readonly initiallyOpen?: boolean
 }) {
   const [panelOpen, setPanelOpen] = useState(initiallyOpen)
   return (

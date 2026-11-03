@@ -3,7 +3,7 @@ import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu'
 import { useDirection } from '@radix-ui/react-direction'
 import { CheckIcon, ChevronRightIcon, CircleIcon } from 'lucide-react'
 
-import { cn } from '../lib/utils.ts'
+import { cn, withDir } from '../lib/utils.ts'
 
 function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
   return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
@@ -26,9 +26,7 @@ function DropdownMenuContent({
   sideOffset = 4,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
-  const direction = useDirection()
-  // Radix の型は dir を公開しないが、実行時は Content まで属性を渡す。
-  const directionalProps = { ...props, dir: direction } as React.ComponentProps<
+  const directionalProps = withDir(props, useDirection()) as React.ComponentProps<
     typeof DropdownMenuPrimitive.Content
   >
 
@@ -202,9 +200,7 @@ function DropdownMenuSubContent({
   className,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
-  const direction = useDirection()
-  // Radix の型は dir を公開しないが、実行時は SubContent まで属性を渡す。
-  const directionalProps = { ...props, dir: direction } as React.ComponentProps<
+  const directionalProps = withDir(props, useDirection()) as React.ComponentProps<
     typeof DropdownMenuPrimitive.SubContent
   >
 
