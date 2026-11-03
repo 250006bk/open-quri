@@ -3,7 +3,11 @@ import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu'
 import { useDirection } from '@radix-ui/react-direction'
 import { CheckIcon, ChevronRightIcon, CircleIcon } from 'lucide-react'
 
-import { cn, withDir } from '../lib/utils.ts'
+import { cn } from '../lib/utils.ts'
+
+function withDirection<T extends object>(props: T, dir: 'ltr' | 'rtl'): T {
+  return { ...props, dir } as T
+}
 
 function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
   return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
@@ -26,12 +30,10 @@ function DropdownMenuContent({
   sideOffset = 4,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
-  const directionalProps = withDir(props, useDirection()) as React.ComponentProps<
-    typeof DropdownMenuPrimitive.Content
-  >
+  const directionalProps = withDirection(props, useDirection())
 
   return (
-    <DropdownMenuPrimitive.Portal>
+    <DropdownMenuPortal>
       <DropdownMenuPrimitive.Content
         {...directionalProps}
         data-slot="dropdown-menu-content"
@@ -41,7 +43,7 @@ function DropdownMenuContent({
           className
         )}
       />
-    </DropdownMenuPrimitive.Portal>
+    </DropdownMenuPortal>
   )
 }
 
@@ -200,9 +202,7 @@ function DropdownMenuSubContent({
   className,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
-  const directionalProps = withDir(props, useDirection()) as React.ComponentProps<
-    typeof DropdownMenuPrimitive.SubContent
-  >
+  const directionalProps = withDirection(props, useDirection())
 
   return (
     <DropdownMenuPrimitive.SubContent

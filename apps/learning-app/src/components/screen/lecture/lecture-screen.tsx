@@ -6,6 +6,7 @@ import { useLocaleStore } from '@/stores/localeStore'
 import { formatScheduleParts } from '@/lib/date'
 import { ChatHistoryList } from '../_shared/chat-history-list'
 import { ChatPromptComposer } from '../_shared/chat-prompt-composer'
+import { createChatPromptComposerProps } from '../_shared/chat-prompt-composer-props'
 import type { ChatHistoryItem } from '../_shared/types'
 import { LectureMaterialSection } from './lecture-material-section'
 import type { LectureMaterialSectionProps, MaterialItem } from './lecture-material-section'
@@ -90,35 +91,29 @@ export type LectureScreenProps = Pick<
  * 講義画面 — 講義スコープの会話空間。
  * Presentational component: props で受け取った状態を描画するだけ。
  */
-export function LectureScreen({
-  title,
-  materials,
-  quizSummary,
-  quizSessions = [],
-  isQuizAvailable,
-  isQuizDisabled,
-  placeholder,
-  promptSuggestions = [],
-  attachedContexts = [],
-  availableContexts = [],
-  chats = [],
-  onAttachContext,
-  onDetachContext,
-  onMaterialClick,
-  onLinkMaterialClick,
-  onThumbnailError,
-  materialCardLayout,
-  downloadStates,
-  downloadErrorReasons,
-  onDownloadMaterials,
-  supportsBulkDownload,
-  onQuizClick,
-  onSessionClick,
-  onSubmit,
-  onPromptSuggestionClick,
-  onChatClick,
-  onRenameChat,
-}: LectureScreenProps) {
+export function LectureScreen(props: LectureScreenProps) {
+  const {
+    title,
+    materials,
+    quizSummary,
+    quizSessions = [],
+    isQuizAvailable,
+    isQuizDisabled,
+    placeholder,
+    chats = [],
+    onMaterialClick,
+    onLinkMaterialClick,
+    onThumbnailError,
+    materialCardLayout,
+    downloadStates,
+    downloadErrorReasons,
+    onDownloadMaterials,
+    supportsBulkDownload,
+    onQuizClick,
+    onSessionClick,
+    onChatClick,
+    onRenameChat,
+  } = props
   const t = useTranslation()
   const promptPlaceholder = placeholder ?? t('lecture_prompt_placeholder')
   const locale = useLocaleStore((s) => s.locale)
@@ -148,15 +143,7 @@ export function LectureScreen({
 
         {/* プロンプトサジェスト + 入力 */}
         <ChatPromptComposer
-          placeholder={promptPlaceholder}
-          submitLabel={t('common_send')}
-          promptSuggestions={promptSuggestions}
-          attachedContexts={attachedContexts}
-          availableContexts={availableContexts}
-          onAttachContext={onAttachContext}
-          onDetachContext={onDetachContext}
-          onSubmit={onSubmit}
-          onPromptSuggestionClick={onPromptSuggestionClick}
+          {...createChatPromptComposerProps(props, promptPlaceholder, t('common_send'))}
         />
 
         {/* コンテンツカード（教材 + 理解度チェック） */}

@@ -2,6 +2,7 @@ import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { useTranslation } from '@/i18n/messages'
 import { ChatHistoryList } from '../_shared/chat-history-list'
 import { ChatPromptComposer } from '../_shared/chat-prompt-composer'
+import { createChatPromptComposerProps } from '../_shared/chat-prompt-composer-props'
 import { LectureScheduleList } from '../_shared/lecture-schedule-list'
 import type { LectureScheduleItem } from '../_shared/lecture-schedule-list'
 import type { MaterialFileType } from '../_shared/material-card'
@@ -84,29 +85,23 @@ export type CourseScreenProps = {
  * コース画面 — コーススコープの会話空間。
  * Presentational component: props で受け取った状態を描画するだけ。
  */
-export function CourseScreen({
-  title,
-  closed = false,
-  placeholder,
-  promptSuggestions = [],
-  attachedContexts = [],
-  availableContexts = [],
-  lectures = [],
-  nextLectureSlug,
-  chats = [],
-  materials = [],
-  onAttachContext,
-  onDetachContext,
-  onSubmit,
-  onPromptSuggestionClick,
-  onChatClick,
-  onRenameChat,
-  onLectureClick,
-  onMaterialClick,
-  onLinkMaterialClick,
-  onThumbnailError,
-  materialCardLayout = false,
-}: CourseScreenProps) {
+export function CourseScreen(props: CourseScreenProps) {
+  const {
+    title,
+    closed = false,
+    placeholder,
+    lectures = [],
+    nextLectureSlug,
+    chats = [],
+    materials = [],
+    onChatClick,
+    onRenameChat,
+    onLectureClick,
+    onMaterialClick,
+    onLinkMaterialClick,
+    onThumbnailError,
+    materialCardLayout = false,
+  } = props
   const t = useTranslation()
   const promptPlaceholder = placeholder ?? t('course_prompt_placeholder')
   return (
@@ -134,15 +129,7 @@ export function CourseScreen({
 
         {/* プロンプトサジェスト + 入力 */}
         <ChatPromptComposer
-          placeholder={promptPlaceholder}
-          submitLabel={t('common_send')}
-          promptSuggestions={promptSuggestions}
-          attachedContexts={attachedContexts}
-          availableContexts={availableContexts}
-          onAttachContext={onAttachContext}
-          onDetachContext={onDetachContext}
-          onSubmit={onSubmit}
-          onPromptSuggestionClick={onPromptSuggestionClick}
+          {...createChatPromptComposerProps(props, promptPlaceholder, t('common_send'))}
         />
 
         {/* 講義スケジュール */}
