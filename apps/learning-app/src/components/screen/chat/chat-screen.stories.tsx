@@ -57,7 +57,7 @@ function ChatLayout({
  * 全 story 共通の「講師にも質問する」設定（送信可）。どの story でも AI 回答下の
  * アイコンボタンから Popover を開き、送信 → 確認ビューまで試せる。
  * ボタンが押せない状態（スコープ未設定 / 回答待ち）のバリエーションは
- * screen ではなく UI/ChatMessage 側の story で表現する。
+ * screen ではなく Components/ui/ChatMessage 側の story で表現する。
  */
 function useAskInstructor(
   scopeLabel?: string,

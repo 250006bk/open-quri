@@ -21,7 +21,8 @@
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\"",
     "preview": "vite preview",
     "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build"
+    "build-storybook": "storybook build",
+    "test:math-layout": "node scripts/check-chat-math-layout.mjs"
   },
   "dependencies": {
     "@auth0/auth0-react": "^2.15.0",
@@ -81,6 +82,7 @@
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
     "jsdom": "^27.4.0",
+    "playwright-core": "1.58.2",
     "prettier": "^3.7.4",
     "storybook": "^10.3.3",
     "tailwindcss": "^4.1.18",
