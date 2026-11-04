@@ -2,6 +2,7 @@ import { act, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  mockLocaleApiErrorResponse,
   mockLocaleApiResponse,
   resetLocaleDirectionTestState,
 } from '@/test/locale-direction-test-utils'
@@ -45,6 +46,7 @@ describe('LocaleBootstrapGate', () => {
     renderGate()
 
     expect(screen.queryByText('main ui')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('ja')
 
     await act(async () => {
@@ -52,16 +54,13 @@ describe('LocaleBootstrapGate', () => {
     })
 
     expect(await screen.findByText('main ui')).toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(document.documentElement.lang).toBe('en')
     expect(document.documentElement.dir).toBe('ltr')
   })
 
   it('settings GET 失敗時は en/ltr で main UI を mount する', async () => {
-    mockApiGet.mockResolvedValue({
-      data: undefined,
-      error: { detail: 'failed' },
-      response: new Response(null, { status: 500 }),
-    })
+    mockApiGet.mockResolvedValue(mockLocaleApiErrorResponse({ detail: 'failed' }, 500))
 
     renderGate()
 

@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import type { components } from '@quri/contracts/types'
 import type { ScopeRef } from '@/features/context'
 import { useClient } from '@/lib/api-context'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import type { InstructorQuestionDetailItem } from '../components/InstructorQuestionDetailPanel'
 import { useChatStore, type InstructorQuestionEntry } from '../stores/chatStore'
 import { useInstructorQuestionCoachmarkStore } from '../stores/instructorQuestionCoachmarkStore'
@@ -97,6 +97,7 @@ export function useInstructorQuestionFlow({
   serverInstructorQuestions,
   ensureStoreThread,
 }: UseInstructorQuestionFlowOptions): UseInstructorQuestionFlowResult {
+  const t = useTranslation()
   const client = useClient()
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -242,7 +243,7 @@ export function useInstructorQuestionFlow({
         .getState()
         .addInstructorQuestion(threadId, mapServerInstructorQuestion(created.instructor_question))
     },
-    [threadId, client, ensureStoreThread]
+    [threadId, client, ensureStoreThread, t]
   )
 
   // 詳細パネルで開く質問 ID は URL（?instructorQuestion=<id>）が single source of truth。

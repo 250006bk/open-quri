@@ -4,7 +4,8 @@ import { type ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { TestApiProvider } from '@/test/api-test-utils'
-import { t } from '@/i18n/messages'
+import { t, translate } from '@/i18n/messages'
+import { useLocaleStore } from '@/stores/localeStore'
 import {
   mergeInstructorQuestionMarkers,
   useInstructorQuestionFlow,
@@ -161,6 +162,22 @@ describe('useInstructorQuestionFlow', () => {
     await waitFor(() => expect(result.current.instructorQuestion?.canAskInstructor).toBe(true))
     expect(result.current.instructorQuestion?.disabledReason).toBeUndefined()
     expect(result.current.instructorQuestion?.scopeLabel).toBe('ML 101')
+  })
+
+  it('言語を切り替えると disabledReason も切り替わる', () => {
+    const key = 'chat_ask_instructor_scope_required'
+    useLocaleStore.getState().setLocale('en')
+
+    try {
+      const { result } = renderFlow({ scope: null })
+      expect(result.current.instructorQuestion?.disabledReason).toBe(translate('en', key))
+
+      act(() => useLocaleStore.getState().setLocale('ja'))
+
+      expect(result.current.instructorQuestion?.disabledReason).toBe(translate('ja', key))
+    } finally {
+      useLocaleStore.getState().setLocale('ja')
+    }
   })
 
   it('コースが許可していなければボタン自体を出さない', async () => {

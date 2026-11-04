@@ -75,6 +75,17 @@ function Auth0ProviderWithNavigate({
   )
 }
 
+/** すべての API モードで locale を解決してから route を表示する。 */
+function LocaleBootstrappedAppRoutes() {
+  return (
+    <LocaleProvider>
+      <LocaleBootstrapGate>
+        <AppRoutes />
+      </LocaleBootstrapGate>
+    </LocaleProvider>
+  )
+}
+
 function App() {
   const t = useTranslation()
   const mode = resolveApiMode()
@@ -85,11 +96,7 @@ function App() {
       <BrowserRouter>
         <AppProvider>
           <MswApiProvider>
-            <LocaleProvider>
-              <LocaleBootstrapGate>
-                <AppRoutes />
-              </LocaleBootstrapGate>
-            </LocaleProvider>
+            <LocaleBootstrappedAppRoutes />
           </MswApiProvider>
         </AppProvider>
       </BrowserRouter>
@@ -102,11 +109,7 @@ function App() {
       <BrowserRouter>
         <AppProvider>
           <LocalApiProvider>
-            <LocaleProvider>
-              <LocaleBootstrapGate>
-                <AppRoutes />
-              </LocaleBootstrapGate>
-            </LocaleProvider>
+            <LocaleBootstrappedAppRoutes />
           </LocalApiProvider>
         </AppProvider>
       </BrowserRouter>
@@ -133,11 +136,7 @@ function App() {
         <AppProvider>
           <AuthGuard>
             <AuthApiProvider>
-              <LocaleProvider>
-                <LocaleBootstrapGate>
-                  <AppRoutes />
-                </LocaleBootstrapGate>
-              </LocaleProvider>
+              <LocaleBootstrappedAppRoutes />
             </AuthApiProvider>
           </AuthGuard>
         </AppProvider>
