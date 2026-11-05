@@ -29,21 +29,26 @@ const ERROR_REASON_KEY = {
 
 /**
  * 教材カードの右端に置くダウンロードボタン。
- * `state` に応じてアイコンと読み上げラベルが変わり、失敗時は押し直しで再試行できる。
+ * 通常はstateに応じてアイコンと読み上げラベルが変わり、失敗時は押し直しで再試行できる。
+ * 一括保存の対象中は個別保存を受け付けない。
  */
 export function MaterialDownloadButton({
   state = 'idle',
   errorReason,
+  includedInArchive = false,
   onDownload,
 }: {
   /** ダウンロード進行状態 */
   state?: MaterialDownloadState
-  /** 失敗の理由。error 状態のときホバーで表示する（未指定なら汎用の失敗文言） */
+  /** 一括対象中を除き、error状態のホバーとフォーカスで表示する失敗理由（未指定なら汎用文言） */
   errorReason?: MaterialDownloadErrorReason
+  /** 一括保存の対象に含まれる間、個別保存を止める */
+  includedInArchive?: boolean
   /** ボタン押下時のコールバック */
   onDownload: () => void
 }) {
-  const busy = state === 'downloading' || state === 'queued'
+  const busy = includedInArchive || state === 'downloading' || state === 'queued'
+  const displayState = includedInArchive && state === 'error' ? 'idle' : state
   const button = (
     <button
       type="button"
@@ -51,30 +56,40 @@ export function MaterialDownloadButton({
       // キーボード利用者の位置を保つ目的で aria-disabled + クリック無視にしている
       onClick={busy ? undefined : onDownload}
       aria-disabled={busy || undefined}
-      aria-label={t(STATE_LABEL_KEY[state])}
+      aria-label={t(
+        includedInArchive && displayState === 'idle'
+          ? 'material_download_included_in_archive'
+          : STATE_LABEL_KEY[displayState]
+      )}
       className={cn(
         'rounded-full p-2 text-muted-foreground/50 transition-colors tap-target',
         'hover:bg-secondary hover:text-foreground dark:hover:bg-secondary/80',
         // disabled にしないぶん、hover の反応を打ち消して「押せない」を見た目でも伝える
         busy &&
           'text-muted-foreground cursor-not-allowed hover:bg-transparent dark:hover:bg-transparent hover:text-muted-foreground',
-        state === 'started' && 'text-primary',
-        state === 'error' && 'text-destructive hover:text-destructive'
+        displayState === 'started' && 'text-primary',
+        !busy && state === 'error' && 'text-destructive hover:text-destructive'
       )}
     >
-      {STATE_ICON[state]}
+      {STATE_ICON[displayState]}
     </button>
   )
 
-  if (state !== 'error') return button
-
-  // 小さな赤アイコンだけでは理由が伝わらないため、失敗時だけホバーで理由を出す
+  // 操作できない理由や失敗理由を、ホバーとフォーカスでも伝える。
   return (
     <Tooltip>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent>
-        {t(errorReason != null ? ERROR_REASON_KEY[errorReason] : 'material_download_error')}
-      </TooltipContent>
+      {(includedInArchive || state === 'error') && (
+        <TooltipContent>
+          {t(
+            includedInArchive
+              ? 'material_download_included_in_archive'
+              : errorReason != null
+                ? ERROR_REASON_KEY[errorReason]
+                : 'material_download_error'
+          )}
+        </TooltipContent>
+      )}
     </Tooltip>
   )
 }

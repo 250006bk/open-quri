@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen, fireEvent, within, waitFor, act } from '@testing-library/react'
+import { useLocaleStore } from '@/stores/localeStore'
 import { LectureScreen } from './lecture-screen'
 import type { MaterialItem } from './lecture-screen'
 
@@ -163,6 +164,7 @@ describe('LectureScreen', () => {
           materials={[downloadableFile('mat-1'), downloadableLink('mat-2')]}
           quizSummary={null}
           onDownloadMaterials={() => {}}
+          onDownloadAllMaterials={() => {}}
         />
       )
       expect(screen.queryByRole('button', { name: '一括ダウンロード' })).not.toBeInTheDocument()
@@ -175,13 +177,15 @@ describe('LectureScreen', () => {
           materials={[downloadableFile('mat-1'), downloadableFile('mat-2')]}
           quizSummary={null}
           onDownloadMaterials={() => {}}
+          onDownloadAllMaterials={() => {}}
         />
       )
       expect(screen.getByRole('button', { name: '一括ダウンロード' })).toBeInTheDocument()
     })
 
     it('一括ダウンロードは外部リンク教材を対象に含めない', () => {
-      const received: string[][] = []
+      const individualReceived: string[][] = []
+      const archiveReceived: string[][] = []
       render(
         <LectureScreen
           title="サンプル講義"
@@ -191,41 +195,26 @@ describe('LectureScreen', () => {
             downloadableFile('mat-3'),
           ]}
           quizSummary={null}
-          onDownloadMaterials={(targets) => received.push(targets.map((t) => t.id))}
+          onDownloadMaterials={(targets) => individualReceived.push(targets.map((t) => t.id))}
+          onDownloadAllMaterials={(targets) => archiveReceived.push(targets.map((t) => t.id))}
         />
       )
       fireEvent.click(screen.getByRole('button', { name: '一括ダウンロード' }))
-      expect(received).toEqual([['mat-1', 'mat-3']])
+      expect(archiveReceived).toEqual([['mat-1', 'mat-3']])
+      expect(individualReceived).toEqual([])
     })
 
-    it('一括ダウンロードを提供できない環境ではボタンを出さない', () => {
+    it('ZIP用コールバックがないときは旧式の複数保存へフォールバックしない', () => {
       render(
         <LectureScreen
           title="サンプル講義"
           materials={[downloadableFile('mat-1'), downloadableFile('mat-2')]}
           quizSummary={null}
           onDownloadMaterials={() => {}}
-          supportsBulkDownload={false}
         />
       )
       expect(screen.queryByRole('button', { name: '一括ダウンロード' })).not.toBeInTheDocument()
-    })
-
-    it('一括ダウンロードを提供できない環境でも、カードごとのダウンロードは残す', () => {
-      const received: string[][] = []
-      render(
-        <LectureScreen
-          title="サンプル講義"
-          materials={[downloadableFile('mat-1'), downloadableFile('mat-2')]}
-          quizSummary={null}
-          onDownloadMaterials={(targets) => received.push(targets.map((t) => t.id))}
-          supportsBulkDownload={false}
-        />
-      )
-      const buttons = screen.getAllByRole('button', { name: 'ダウンロード' })
-      expect(buttons).toHaveLength(2)
-      fireEvent.click(buttons[0]!)
-      expect(received).toEqual([['mat-1']])
+      expect(screen.getAllByRole('button', { name: 'ダウンロード' })).toHaveLength(2)
     })
   })
 
@@ -242,11 +231,9 @@ describe('LectureScreen', () => {
       downloadableFile('mat-3'),
     ]
 
-    // 保存開始後の進捗・取り消しはブラウザ標準のダウンロード UI に委ねる方針のため、
-    // アプリ内には進捗行・中止ボタンを持たない。
-    // NOTE: 現実装には該当要素が無いので、これは「仕様として持たない」ことを固定し
-    // 将来の再導入に気づくための意図的な negative spec（実装の分岐は検証していない）
-    it('処理中でも進捗行・中止ボタンを出さない（カードの状態表示だけ）', () => {
+    // 保存開始後の進捗・中止はブラウザに委ねるため、個別処理には進捗行・中止ボタンを設けない。
+    // 内部の分岐ではなく、この非表示仕様を固定し、将来の再導入を検知する。
+    it('個別処理ではカードの状態だけを表示し、保存完了を示す進捗は出さない', () => {
       render(
         <LectureScreen
           title="サンプル講義"
@@ -260,19 +247,231 @@ describe('LectureScreen', () => {
       expect(screen.queryByRole('button', { name: '中止' })).not.toBeInTheDocument()
     })
 
-    it('処理中でも一括ダウンロードは押せる（重複は待ち行列側で除外される）', () => {
+    it('個別処理中は一括ダウンロードを押せて、全対象をコールバックへ渡す', () => {
       const received: string[][] = []
       render(
         <LectureScreen
           title="サンプル講義"
           materials={materials}
           quizSummary={null}
-          onDownloadMaterials={(targets) => received.push(targets.map((t) => t.id))}
+          onDownloadMaterials={() => {}}
+          onDownloadAllMaterials={(targets) => received.push(targets.map((t) => t.id))}
           downloadStates={{ 'mat-1': 'downloading', 'mat-2': 'queued' }}
         />
       )
       fireEvent.click(screen.getByRole('button', { name: '一括ダウンロード' }))
       expect(received).toEqual([['mat-1', 'mat-2', 'mat-3']])
+    })
+
+    it.each([
+      ['ja', 'downloading', false, '一括ダウンロード', '一括ダウンロードに含まれています'],
+      ['ja', 'creating_zip', false, 'ZIPを作成中…', '一括ダウンロードに含まれています'],
+      ['en', 'downloading', false, 'Download all', 'Included in the bulk download'],
+      ['en', 'creating_zip', false, 'Creating ZIP…', 'Included in the bulk download'],
+      ['ja', 'downloading', true, '一括ダウンロード', '一括ダウンロードに含まれています'],
+      ['ja', 'creating_zip', true, 'ZIPを作成中…', '一括ダウンロードに含まれています'],
+      ['en', 'downloading', true, 'Download all', 'Included in the bulk download'],
+      ['en', 'creating_zip', true, 'Creating ZIP…', 'Included in the bulk download'],
+    ] as const)(
+      '一括処理中（%s・%s・新レイアウト=%s）は対象ファイルだけ個別操作を止める',
+      (locale, phase, materialCardLayout, label, individualLabel) => {
+        const previousLocale = useLocaleStore.getState().locale
+        act(() => useLocaleStore.setState({ locale }))
+        try {
+          const received: string[][] = []
+          const onDownloadMaterials = vi.fn()
+          const onLinkMaterialClick = vi.fn()
+          const externalMaterial: MaterialItem = {
+            ...baseMaterial,
+            id: 'external',
+            title: '外部リンク',
+            documentType: 'link',
+            externalUrl: 'https://example.com/ref',
+            downloadable: true,
+          }
+          render(
+            <LectureScreen
+              title="サンプル講義"
+              materials={[...materials, externalMaterial]}
+              materialCardLayout={materialCardLayout}
+              onDownloadMaterials={onDownloadMaterials}
+              onLinkMaterialClick={onLinkMaterialClick}
+              onDownloadAllMaterials={(targets) => received.push(targets.map((m) => m.id))}
+              archiveDownload={{ phase }}
+            />
+          )
+          const bulk = screen.getByRole('button', { name: label })
+          expect(bulk).toHaveAttribute('aria-busy', 'true')
+          expect(bulk).toHaveAttribute('aria-disabled', 'true')
+          fireEvent.click(bulk)
+          expect(received).toEqual([])
+          const individualButtons = screen.getAllByRole('button', { name: individualLabel })
+          expect(individualButtons).toHaveLength(3)
+          for (const button of individualButtons) {
+            expect(button).toHaveAttribute('aria-disabled', 'true')
+            fireEvent.click(button)
+          }
+          expect(onDownloadMaterials).not.toHaveBeenCalled()
+          const externalLink = screen.getByRole('link', { name: /外部リンク/ })
+          expect(externalLink).not.toHaveAttribute('aria-disabled')
+          expect(externalLink).toHaveAttribute('href', externalMaterial.externalUrl)
+          fireEvent.click(externalLink)
+          expect(onLinkMaterialClick).toHaveBeenCalledExactlyOnceWith(externalMaterial)
+          expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+          expect(screen.queryByRole('status')).not.toBeInTheDocument()
+          expect(screen.queryByText(/教材を取得中/)).not.toBeInTheDocument()
+        } finally {
+          act(() => useLocaleStore.setState({ locale: previousLocale }))
+        }
+      }
+    )
+
+    it.each([
+      { phase: 'started', failedIds: [] },
+      { phase: 'started', failedIds: ['mat-1'] },
+      { phase: 'error', reason: 'fetch', failedIds: ['mat-1'] },
+      { phase: 'error', reason: 'too_large', failedIds: ['mat-1'] },
+      { phase: 'error', reason: 'archive', failedIds: ['mat-1'] },
+    ] as const)('一括結果 $phase/$reason の後は個別保存を再開できる', async (archiveDownload) => {
+      const onDownloadMaterials = vi.fn()
+      const props = {
+        title: 'サンプル講義',
+        materials,
+        onDownloadMaterials,
+        onDownloadAllMaterials: vi.fn(),
+      }
+      const { rerender } = render(
+        <LectureScreen {...props} archiveDownload={{ phase: 'downloading' }} />
+      )
+      const individualButtons = screen.getAllByRole('button', {
+        name: '一括ダウンロードに含まれています',
+      })
+      expect(individualButtons).toHaveLength(3)
+      for (const button of individualButtons) {
+        expect(button).toHaveAttribute('aria-disabled', 'true')
+      }
+
+      rerender(<LectureScreen {...props} archiveDownload={archiveDownload} />)
+      const dialog = screen.queryByRole('dialog')
+      if (dialog) {
+        fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      }
+      const button = screen.getAllByRole('button', { name: 'ダウンロード' })[0]!
+      expect(button).not.toHaveAttribute('aria-disabled')
+      fireEvent.click(button)
+      expect(onDownloadMaterials).toHaveBeenCalledExactlyOnceWith([materials[0]])
+    })
+
+    it('ZIPの保存をブラウザへ渡した後は一括ボタンで開始を知らせ、個別ボタンは変えない', () => {
+      const received: string[][] = []
+      render(
+        <LectureScreen
+          title="サンプル講義"
+          materials={materials}
+          onDownloadMaterials={() => {}}
+          onDownloadAllMaterials={(targets) => received.push(targets.map((m) => m.id))}
+          archiveDownload={{ phase: 'started', failedIds: [] }}
+        />
+      )
+      expect(
+        screen.getByRole('button', { name: 'ダウンロードを開始しました' })
+      ).not.toHaveAttribute('aria-busy')
+      expect(screen.getAllByRole('button', { name: 'ダウンロード' })).toHaveLength(3)
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+      expect(screen.queryByText('ダウンロードが完了しました')).not.toBeInTheDocument()
+      const started = screen.getByRole('button', { name: 'ダウンロードを開始しました' })
+      expect(started).toHaveAttribute('aria-disabled', 'true')
+      fireEvent.click(started)
+      expect(received).toEqual([])
+    })
+
+    it('開始表示を5秒後に通常の一括操作へ戻す', () => {
+      vi.useFakeTimers()
+      try {
+        const received: string[][] = []
+        render(
+          <LectureScreen
+            title="サンプル講義"
+            materials={materials}
+            onDownloadAllMaterials={(targets) => received.push(targets.map((m) => m.id))}
+            archiveDownload={{ phase: 'started', failedIds: [] }}
+          />
+        )
+        act(() => vi.advanceTimersByTime(5000))
+        const button = screen.getByRole('button', { name: '一括ダウンロード' })
+        expect(button).not.toHaveAttribute('aria-disabled')
+        fireEvent.click(button)
+        expect(received).toEqual([['mat-1', 'mat-2', 'mat-3']])
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('部分失敗は既存のダイアログで欠落した教材だけ知らせ、閉じた後は再表示しない', async () => {
+      const result = { phase: 'started' as const, failedIds: ['mat-3'] }
+      const props = {
+        title: 'サンプル講義',
+        materials,
+        onDownloadMaterials: () => {},
+        onDownloadAllMaterials: () => {},
+      }
+      const { rerender } = render(<LectureScreen {...props} archiveDownload={result} />)
+      const dialog = screen.getByRole('dialog', {
+        name: '一部の教材をダウンロードできませんでした',
+      })
+      expect(dialog).toHaveTextContent('取得できた教材を含むZIPの保存を開始しました。')
+      expect(
+        within(dialog)
+          .getAllByRole('listitem')
+          .map((item) => item.textContent)
+      ).toEqual(['ファイル mat-3'])
+      expect(within(dialog).getAllByRole('button')).toHaveLength(1)
+      fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(screen.getByRole('button', { name: '一括ダウンロード' })).toHaveFocus()
+      rerender(
+        <LectureScreen {...props} archiveDownload={result} downloadStates={{ 'mat-1': 'queued' }} />
+      )
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      rerender(
+        <LectureScreen
+          {...props}
+          archiveDownload={{ phase: 'error', reason: 'fetch', failedIds: ['mat-2'] }}
+        />
+      )
+      expect(
+        within(screen.getByRole('dialog'))
+          .getAllByRole('listitem')
+          .map((item) => item.textContent)
+      ).toEqual(['ファイル mat-2'])
+    })
+
+    it.each([
+      ['fetch', '教材を取得できず、保存を開始できませんでした。'],
+      ['too_large', '一括ダウンロードは合計100MBまでです。ZIPの保存は開始されていません。'],
+      ['archive', 'ZIPの作成・保存準備に失敗しました。ZIPの保存は開始されていません。'],
+    ] as const)('一括失敗（%s）は理由と保存できなかった教材名だけ知らせる', (reason, message) => {
+      render(
+        <LectureScreen
+          title="サンプル講義"
+          materials={materials}
+          onDownloadMaterials={() => {}}
+          onDownloadAllMaterials={() => {}}
+          archiveDownload={{ phase: 'error', reason, failedIds: ['mat-1', 'mat-2', 'mat-3'] }}
+        />
+      )
+      const dialog = screen.getByRole('dialog', { name: '一括ダウンロードに失敗しました' })
+      expect(dialog).toHaveTextContent(message)
+      expect(
+        within(dialog)
+          .getAllByRole('listitem')
+          .map((item) => item.textContent)
+      ).toEqual(['ファイル mat-1', 'ファイル mat-2', 'ファイル mat-3'])
+      expect(within(dialog).getAllByRole('button')).toHaveLength(1)
+      expect(within(dialog).getByRole('button', { name: '閉じる' })).toBeInTheDocument()
+      expect(within(dialog).queryByText(/個別ダウンロード|再試行/)).not.toBeInTheDocument()
     })
   })
 })

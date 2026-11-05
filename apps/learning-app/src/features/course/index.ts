@@ -13,6 +13,7 @@ export { useColabOpenedStore } from './stores/colabOpenedStore'
 export { useMaterialLastPageStore } from './stores/materialLastPageStore'
 export { useMaterialDownloadQueue } from './hooks/useMaterialDownloadQueue'
 export type {
+  ArchiveDownloadState,
   MaterialDownloadState,
   MaterialDownloadErrorReason,
 } from './hooks/useMaterialDownloadQueue'
