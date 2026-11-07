@@ -6,7 +6,6 @@ import { useLocaleStore } from '@/stores/localeStore'
 import { formatScheduleParts } from '@/lib/date'
 import { ChatHistoryList } from '../_shared/chat-history-list'
 import { ChatPromptComposer } from '../_shared/chat-prompt-composer'
-import { createChatPromptComposerProps } from '../_shared/chat-prompt-composer-props'
 import type { ChatHistoryItem } from '../_shared/types'
 import { LectureMaterialSection } from './lecture-material-section'
 import type { LectureMaterialSectionProps, MaterialItem } from './lecture-material-section'
@@ -143,7 +142,15 @@ export function LectureScreen(props: Readonly<LectureScreenProps>) {
 
         {/* プロンプトサジェスト + 入力 */}
         <ChatPromptComposer
-          {...createChatPromptComposerProps(props, promptPlaceholder, t('common_send'))}
+          placeholder={promptPlaceholder}
+          submitLabel={t('common_send')}
+          promptSuggestions={props.promptSuggestions}
+          attachedContexts={props.attachedContexts}
+          availableContexts={props.availableContexts}
+          onAttachContext={props.onAttachContext}
+          onDetachContext={props.onDetachContext}
+          onSubmit={props.onSubmit}
+          onPromptSuggestionClick={props.onPromptSuggestionClick}
         />
 
         {/* コンテンツカード（教材 + 理解度チェック） */}

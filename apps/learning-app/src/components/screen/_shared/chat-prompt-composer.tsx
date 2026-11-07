@@ -7,18 +7,28 @@ import {
   PromptInputContextPicker,
   PromptInputSubmit,
   PromptInputTextarea,
+  type PromptInputContextItem,
 } from '@/components/ui/prompt-input'
 import { ChatSuggestion, ChatSuggestions } from '@/components/ui/chat-suggestion'
-import type { ChatPromptComposerProps } from './chat-prompt-composer-props'
 
-export type { ChatPromptComposerProps } from './chat-prompt-composer-props'
+export type ChatPromptComposerProps = Readonly<{
+  placeholder: string
+  submitLabel: string
+  promptSuggestions?: string[]
+  attachedContexts?: PromptInputContextItem[]
+  availableContexts?: PromptInputContextItem[]
+  onAttachContext?: (item: PromptInputContextItem) => void
+  onDetachContext?: (id: string) => void
+  onSubmit?: (value: string) => void
+  onPromptSuggestionClick?: (text: string) => void
+}>
 
 export function ChatPromptComposer({
   placeholder,
   submitLabel,
-  promptSuggestions,
-  attachedContexts,
-  availableContexts,
+  promptSuggestions = [],
+  attachedContexts = [],
+  availableContexts = [],
   onAttachContext,
   onDetachContext,
   onSubmit,

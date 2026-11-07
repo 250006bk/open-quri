@@ -2,7 +2,6 @@ import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { useTranslation } from '@/i18n/messages'
 import { ChatHistoryList } from '../_shared/chat-history-list'
 import { ChatPromptComposer } from '../_shared/chat-prompt-composer'
-import { createChatPromptComposerProps } from '../_shared/chat-prompt-composer-props'
 import { LectureScheduleList } from '../_shared/lecture-schedule-list'
 import type { LectureScheduleItem } from '../_shared/lecture-schedule-list'
 import type { MaterialFileType } from '../_shared/material-card'
@@ -129,7 +128,15 @@ export function CourseScreen(props: Readonly<CourseScreenProps>) {
 
         {/* プロンプトサジェスト + 入力 */}
         <ChatPromptComposer
-          {...createChatPromptComposerProps(props, promptPlaceholder, t('common_send'))}
+          placeholder={promptPlaceholder}
+          submitLabel={t('common_send')}
+          promptSuggestions={props.promptSuggestions}
+          attachedContexts={props.attachedContexts}
+          availableContexts={props.availableContexts}
+          onAttachContext={props.onAttachContext}
+          onDetachContext={props.onDetachContext}
+          onSubmit={props.onSubmit}
+          onPromptSuggestionClick={props.onPromptSuggestionClick}
         />
 
         {/* 講義スケジュール */}
