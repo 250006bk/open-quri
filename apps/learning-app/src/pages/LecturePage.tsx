@@ -16,7 +16,6 @@ import { toMaterialReference, type ContextReference } from '@/features/context'
 import { useMaterialDownloadQueue } from '@/features/course'
 import { isMaterialCardLayoutEnabled } from '@/lib/materialCardLayoutFlag'
 import { useRecommendedQuestions } from '@/features/recommendations'
-import { supportsBulkDownload } from '@/lib/bulkDownloadSupport'
 import { fileTypeLabel } from '@/lib/file-type-label'
 import { selectedMaterialDocument } from '@/lib/material-document'
 import { useTranslation } from '@/i18n/messages'
@@ -39,12 +38,6 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
   const [attachedContexts, setAttachedContexts] = useState<PromptInputContextItem[]>([])
 
   const { questions: recommendedQuestions } = useRecommendedQuestions({ courseSlug, lectureSlug })
-  const { downloadStates, downloadErrorReasons, downloadMaterials } = useMaterialDownloadQueue({
-    screenName: 'lecture_detail',
-    courseSlug,
-    lectureSlug,
-  })
-
   // 相互依存のない 3 クエリを並列 fetch する。$api.useSuspenseQuery を並べると
   // 先頭の suspend で後続の fetch が始まらず直列 waterfall になるため 1 hook に集約
   const [{ data: course }, { data: lecture }, { data: materialsData, refetch: refetchMaterials }] =
@@ -72,6 +65,19 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
         ),
       ],
     })
+  const {
+    downloadStates,
+    downloadErrorReasons,
+    archiveDownload,
+    downloadMaterials,
+    downloadMaterialsAsArchive,
+  } = useMaterialDownloadQueue({
+    screenName: 'lecture_detail',
+    courseSlug,
+    lectureSlug,
+    courseTitle: course.title,
+    lectureTitle: lecture.title,
+  })
   const refreshMaterialCoversOnError = useRefreshMaterialCoversOnError(
     refetchMaterials,
     `lecture:${courseSlug}/${lectureSlug}`
@@ -261,8 +267,9 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
       onLinkMaterialClick={handleLinkMaterialClick}
       downloadStates={downloadStates}
       downloadErrorReasons={downloadErrorReasons}
+      archiveDownload={archiveDownload}
       onDownloadMaterials={downloadMaterials}
-      supportsBulkDownload={supportsBulkDownload()}
+      onDownloadAllMaterials={downloadMaterialsAsArchive}
       onThumbnailError={refreshMaterialCoversOnError}
       materialCardLayout={isMaterialCardLayoutEnabled()}
     />

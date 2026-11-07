@@ -40,8 +40,9 @@ export type LectureScreenProps = Pick<
   | 'materialCardLayout'
   | 'downloadStates'
   | 'downloadErrorReasons'
+  | 'archiveDownload'
   | 'onDownloadMaterials'
-  | 'supportsBulkDownload'
+  | 'onDownloadAllMaterials'
 > & {
   /** 講義タイトル */
   title: string
@@ -90,29 +91,36 @@ export type LectureScreenProps = Pick<
  * 講義画面 — 講義スコープの会話空間。
  * Presentational component: props で受け取った状態を描画するだけ。
  */
-export function LectureScreen(props: Readonly<LectureScreenProps>) {
-  const {
-    title,
-    materials,
-    quizSummary,
-    quizSessions = [],
-    isQuizAvailable,
-    isQuizDisabled,
-    placeholder,
-    chats = [],
-    onMaterialClick,
-    onLinkMaterialClick,
-    onThumbnailError,
-    materialCardLayout,
-    downloadStates,
-    downloadErrorReasons,
-    onDownloadMaterials,
-    supportsBulkDownload,
-    onQuizClick,
-    onSessionClick,
-    onChatClick,
-    onRenameChat,
-  } = props
+export function LectureScreen({
+  title,
+  materials,
+  quizSummary,
+  quizSessions = [],
+  isQuizAvailable,
+  isQuizDisabled,
+  placeholder,
+  promptSuggestions = [],
+  attachedContexts = [],
+  availableContexts = [],
+  chats = [],
+  onAttachContext,
+  onDetachContext,
+  onMaterialClick,
+  onLinkMaterialClick,
+  onThumbnailError,
+  materialCardLayout,
+  downloadStates,
+  downloadErrorReasons,
+  archiveDownload,
+  onDownloadMaterials,
+  onDownloadAllMaterials,
+  onQuizClick,
+  onSessionClick,
+  onSubmit,
+  onPromptSuggestionClick,
+  onChatClick,
+  onRenameChat,
+}: LectureScreenProps) {
   const t = useTranslation()
   const promptPlaceholder = placeholder ?? t('lecture_prompt_placeholder')
   const locale = useLocaleStore((s) => s.locale)
@@ -144,13 +152,13 @@ export function LectureScreen(props: Readonly<LectureScreenProps>) {
         <ChatPromptComposer
           placeholder={promptPlaceholder}
           submitLabel={t('common_send')}
-          promptSuggestions={props.promptSuggestions}
-          attachedContexts={props.attachedContexts}
-          availableContexts={props.availableContexts}
-          onAttachContext={props.onAttachContext}
-          onDetachContext={props.onDetachContext}
-          onSubmit={props.onSubmit}
-          onPromptSuggestionClick={props.onPromptSuggestionClick}
+          promptSuggestions={promptSuggestions}
+          attachedContexts={attachedContexts}
+          availableContexts={availableContexts}
+          onAttachContext={onAttachContext}
+          onDetachContext={onDetachContext}
+          onSubmit={onSubmit}
+          onPromptSuggestionClick={onPromptSuggestionClick}
         />
 
         {/* コンテンツカード（教材 + 理解度チェック） */}
@@ -162,8 +170,9 @@ export function LectureScreen(props: Readonly<LectureScreenProps>) {
           materialCardLayout={materialCardLayout}
           downloadStates={downloadStates}
           downloadErrorReasons={downloadErrorReasons}
+          archiveDownload={archiveDownload}
           onDownloadMaterials={onDownloadMaterials}
-          supportsBulkDownload={supportsBulkDownload}
+          onDownloadAllMaterials={onDownloadAllMaterials}
           showQuizUnavailableCard={showQuizUnavailableCard}
         />
 

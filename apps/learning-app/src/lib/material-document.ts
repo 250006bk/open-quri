@@ -32,6 +32,10 @@ export function selectedMaterialDocument(
   return { id: null, locale: null, title: material.title, revisedAt: material.revised_at }
 }
 
+function replaceInvalidFileNameCharacters(value: string) {
+  return value.replace(/[\\/:*?"<>|]/g, '_')
+}
+
 const FILE_EXTENSION: Record<string, string> = { pdf: '.pdf', ipynb: '.ipynb', txt: '.txt' }
 
 /**
@@ -41,8 +45,76 @@ const FILE_EXTENSION: Record<string, string> = { pdf: '.pdf', ipynb: '.ipynb', t
 export function materialDownloadFileName(title: string, fileType: string | null): string {
   const base = title.trim()
   if (base === '') return ''
-  const safe = base.replace(/[\\/:*?"<>|]/g, '_')
+  const safe = replaceInvalidFileNameCharacters(base)
   const extension = fileType ? FILE_EXTENSION[fileType] : undefined
   if (!extension || safe.toLowerCase().endsWith(extension)) return safe
   return `${safe}${extension}`
+}
+
+const MAX_ARCHIVE_FILE_NAME_BYTES = 255
+const WINDOWS_RESERVED_NAME = /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³]) *(?:\.|$)/i
+const fileNameEncoder = new TextEncoder()
+
+function safeFileName(title: string) {
+  const trimmedTitle = replaceInvalidFileNameCharacters(title)
+    .replace(/[^\x20-\uFFFF]/g, '_')
+    .trim()
+  let titleEnd = trimmedTitle.length
+  while (
+    titleEnd > 0 &&
+    (trimmedTitle[titleEnd - 1] === '.' || trimmedTitle[titleEnd - 1] === ' ')
+  ) {
+    titleEnd -= 1
+  }
+  const normalizedTitle = trimmedTitle.slice(0, titleEnd)
+  return WINDOWS_RESERVED_NAME.test(normalizedTitle)
+    ? `_${normalizedTitle}`
+    : normalizedTitle || 'material'
+}
+
+function truncateFileName(value: string, maxBytes: number) {
+  let result = ''
+  let bytes = 0
+  // UTF-16の途中で切ると絵文字が壊れるため、コードポイント単位でUTF-8の長さを測る。
+  for (const character of value) {
+    bytes += fileNameEncoder.encode(character).byteLength
+    if (bytes > maxBytes) break
+    result += character
+  }
+  return result
+}
+
+function fitFileName(name: string, suffix: string) {
+  const dot = name.lastIndexOf('.')
+  let base = dot > 0 ? name.slice(0, dot) : name
+  let extension = dot > 0 ? name.slice(dot) : ''
+  if (fileNameEncoder.encode(suffix + extension).byteLength >= MAX_ARCHIVE_FILE_NAME_BYTES) {
+    // 拡張子だけで上限に達する不明形式は、名前全体を短縮して連番の余地を残す。
+    base = name
+    extension = ''
+  }
+  const tail = suffix + extension
+  const maxBaseBytes = MAX_ARCHIVE_FILE_NAME_BYTES - fileNameEncoder.encode(tail).byteLength
+  let fittedBase = truncateFileName(base, maxBaseBytes)
+  if (!tail) fittedBase = fittedBase.replace(/[. ]+$/, '')
+  if (!fittedBase) fittedBase = maxBaseBytes >= 8 ? 'material' : '_'
+  if (WINDOWS_RESERVED_NAME.test(fittedBase + tail)) {
+    fittedBase = '_' + truncateFileName(fittedBase, maxBaseBytes - 1)
+  }
+  return fittedBase + tail
+}
+
+/** ZIPの保存名・内包名を補正し、拡張子・連番を含め255 UTF-8バイト以内にする。 */
+export function archiveFileName(fileName: string, usedNames = new Set<string>()) {
+  const safeName = safeFileName(fileName)
+  const dot = safeName.lastIndexOf('.')
+  const name = dot > 0 ? safeFileName(safeName.slice(0, dot)) + safeName.slice(dot) : safeName
+  let candidate = fitFileName(name, '')
+  let suffix = 2
+  while (usedNames.has(candidate.toLowerCase())) {
+    candidate = fitFileName(name, ` (${suffix})`)
+    suffix += 1
+  }
+  usedNames.add(candidate.toLowerCase())
+  return candidate
 }

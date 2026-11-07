@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { materialDownloadFileName, selectedMaterialDocument } from './material-document'
+import {
+  archiveFileName,
+  materialDownloadFileName,
+  selectedMaterialDocument,
+} from './material-document'
 
 describe('selectedMaterialDocument', () => {
   const legacy = {
@@ -56,5 +60,70 @@ describe('materialDownloadFileName', () => {
 
   it('空のタイトルなら保存名を決めず空文字を返す（ブラウザの既定名に任せる）', () => {
     expect(materialDownloadFileName('  ', 'pdf')).toBe('')
+  })
+})
+
+describe('archiveFileName', () => {
+  it.each([
+    ['', 'material.pdf'],
+    ['CON.pdf', '_CON.pdf'],
+    ['CON .pdf', '_CON.pdf'],
+    ['LPT¹ .PDF', '_LPT¹.PDF'],
+    ['com2  .pdf', '_com2.pdf'],
+    ['CONsole .pdf', 'CONsole.pdf'],
+    ['COM¹.pdf', '_COM¹.pdf'],
+    ['com².PDF', '_com².PDF'],
+    ['CoM³.pdf', '_CoM³.pdf'],
+    ['LPT¹.PDF', '_LPT¹.PDF'],
+    ['lpt².pdf', '_lpt².pdf'],
+    ['LpT³.PDF', '_LpT³.PDF'],
+    ...Array.from({ length: 32 }, (_, code) => [
+      `資料${String.fromCharCode(code)}続き`,
+      '資料_続き.pdf',
+    ]),
+    ['資料. .  ', '資料.pdf'],
+    ['資料' + '. '.repeat(2000), '資料.pdf'],
+    ['資料' + '.'.repeat(2000) + '続き', '資料' + '.'.repeat(245) + '.pdf'],
+    ['第1回/基礎: "概要"?', '第1回_基礎_ _概要__.pdf'],
+  ])('ZIP内の空名・予約名・制御文字・末尾と長さを補正する（ケース%#）', (title, name) => {
+    const fileName =
+      materialDownloadFileName(title, 'pdf') || materialDownloadFileName('material', 'pdf')
+    expect(archiveFileName(fileName)).toBe(name)
+  })
+
+  it.each(['a'.repeat(252), '資料'.repeat(100), '😀'.repeat(100)])(
+    '長い教材名も拡張子・連番込みで255 UTF-8バイト以内にし、短縮後の衝突を防ぐ（ケース%#）',
+    (title) => {
+      const usedNames = new Set<string>()
+      const names = [title, title, `${title}別名`].map((name) =>
+        archiveFileName(materialDownloadFileName(name, 'pdf'), usedNames)
+      )
+      expect(new Set(names.map((name) => name.toLowerCase())).size).toBe(3)
+      expect(names[1]).toMatch(/ \(2\)\.pdf$/)
+      expect(names[2]).toMatch(/ \(3\)\.pdf$/)
+      for (const name of names) {
+        expect(new TextEncoder().encode(name).byteLength).toBeLessThanOrEqual(255)
+        expect(name).toMatch(/\.pdf$/)
+        expect(name).not.toContain('\uFFFD')
+      }
+    }
+  )
+
+  it('同名・大文字小文字違いの教材を重複しない名前にする', () => {
+    const usedNames = new Set<string>()
+    expect(
+      ['資料', '資料', '資料 (2)', '資料.PDF'].map((title) =>
+        archiveFileName(materialDownloadFileName(title, 'pdf'), usedNames)
+      )
+    ).toEqual(['資料.pdf', '資料 (2).pdf', '資料 (2) (2).pdf', '資料 (3).PDF'])
+  })
+
+  it('ZIP本体にも禁止文字・予約名の補正と拡張子を保つ短縮を適用する', () => {
+    expect(archiveFileName('CON.zip')).toBe('_CON.zip')
+    expect(archiveFileName('コース/講義:入門.zip')).toBe('コース_講義_入門.zip')
+    const name = archiveFileName(`${'😀'.repeat(100)}.zip`)
+    expect(new TextEncoder().encode(name).byteLength).toBeLessThanOrEqual(255)
+    expect(name).toMatch(/\.zip$/)
+    expect(name).not.toContain('\uFFFD')
   })
 })
