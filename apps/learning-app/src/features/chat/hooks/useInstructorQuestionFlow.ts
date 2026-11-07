@@ -111,8 +111,9 @@ export function useInstructorQuestionFlow({
   const [openForMessageId, setOpenForMessageId] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
-  const [validationErrorKey, setValidationErrorKey] =
-    useState<InstructorQuestionErrorKey | null>(null)
+  const [validationErrorKey, setValidationErrorKey] = useState<InstructorQuestionErrorKey | null>(
+    null
+  )
   const [errorDialogMessageKey, setErrorDialogMessageKey] =
     useState<InstructorQuestionErrorKey | null>(null)
   const validationError = validationErrorKey ? t(validationErrorKey) : null
@@ -254,7 +255,7 @@ export function useInstructorQuestionFlow({
         .getState()
         .addInstructorQuestion(threadId, mapServerInstructorQuestion(created.instructor_question))
     },
-    [threadId, client, ensureStoreThread, t]
+    [threadId, client, ensureStoreThread]
   )
 
   // 詳細パネルで開く質問 ID は URL（?instructorQuestion=<id>）が single source of truth。
