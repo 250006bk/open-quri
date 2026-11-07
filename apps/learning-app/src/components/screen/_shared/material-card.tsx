@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { AlertCircle, ExternalLink, FileText, NotebookText } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { fileTypeLabel } from '@/lib/file-type-label'
 
 export type MaterialFileType = 'pdf' | 'ipynb' | 'txt' | null
@@ -27,6 +27,7 @@ function MaterialTypeIcon({
   documentType,
   fileType,
 }: Pick<MaterialCardProps, 'documentType' | 'fileType'>) {
+  const t = useTranslation()
   const iconClassName = 'size-10'
   const label = fileTypeLabel(documentType, fileType) ?? t('material_filetype_file')
 
@@ -75,6 +76,7 @@ export function MaterialCard({
   onClick,
   onThumbnailError,
 }: MaterialCardProps) {
+  const t = useTranslation()
   const bodyTag = href ? 'a' : onClick ? 'button' : 'div'
   const isPointerDown = useRef(false)
   const titleRef = useRef<HTMLDivElement>(null)

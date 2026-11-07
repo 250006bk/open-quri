@@ -4,7 +4,7 @@ import { ImmersiveLayout } from '@/components/layout/ImmersiveLayout'
 import { ChatPanel, ChatPanelHeader } from '@/components/ui/chat'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ChatConversation, type ChatConversationProps } from '@/features/chat'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { ChatHistoryList } from '../_shared/chat-history-list'
 import type { ChatHistoryItem } from '../_shared/types'
 
@@ -97,10 +97,12 @@ export function MaterialChatPanel({
   onInputChange = noop,
   onSubmit = noop,
   messages = [],
-  placeholder = t('material_chat_placeholder'),
+  placeholder,
   instructorQuestionDetail,
   ...chatProps
 }: MaterialChatPanelProps) {
+  const t = useTranslation()
+  const inputPlaceholder = placeholder ?? t('material_chat_placeholder')
   const [historyOpen, setHistoryOpen] = useState(false)
   const historyEditingRef = useRef(false)
   const recentChats =
@@ -180,7 +182,7 @@ export function MaterialChatPanel({
           inputValue={inputValue}
           onInputChange={onInputChange}
           onSubmit={onSubmit}
-          placeholder={placeholder}
+          placeholder={inputPlaceholder}
           emptyPrompt={t('material_chat_empty')}
           emptyStateFooter={recentChats}
           // 教材サイドバーでは詳細を overlay で開く。
@@ -216,6 +218,7 @@ export function MaterialScreen({
   onRenameChat,
   ...chatProps
 }: MaterialScreenProps) {
+  const t = useTranslation()
   const [panelOpen, setPanelOpen] = useState(chatPanelOpen)
 
   useEffect(() => {

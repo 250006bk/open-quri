@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
 
-import { toUiLocale, useLocaleStore, type Locale } from '@/stores/localeStore'
+import { useLocaleStore, type Locale } from '@/stores/localeStore'
 
 export type { Locale } from '@/stores/localeStore'
 // 型ガードは純粋なため localeStore に置く。本 module はその re-export で
@@ -45,22 +45,10 @@ export function resolveTopicName(
 }
 
 /**
- * 現在の表示ロケールを Zustand store と `<html lang>` に反映する。
- *
- * locale 切替後の再 render は AppShell の `<div key={locale}>` による subtree
- * remount で全画面に伝播する。AppShell 外 (Quiz / Material 等) で再 render を
- * 起こしたい場合は、各 component で `useLocaleStore` を直接 subscribe する。
- *
- * `<html lang>` には生の locale ではなく UI ラベルの言語 (`toUiLocale`) を入れる。
- * 辞書の無い locale (fr 等) の静的ラベルは en にフォールバックするため、生の
- * locale を入れると英語ラベルを fr と誤って宣言してしまう。コンテンツ本文の
- * 言語は FE では不明なため、要素単位の `lang` 付与は将来対応とする。
+ * 現在の表示ロケールを store に反映する。HTML 属性とRadix方向はLocaleProviderが同期する。
  */
 export function applyLocale(locale: Locale): void {
   useLocaleStore.getState().setLocale(locale)
-  if (typeof document !== 'undefined') {
-    document.documentElement.lang = toUiLocale(locale)
-  }
 }
 
 /**

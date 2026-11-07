@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react'
 import { Badge } from '@quri/ui/badge'
 import type { components } from '@quri/contracts/types'
-import { t } from '@/i18n/messages'
+import { t, useTranslation } from '@/i18n/messages'
 import { useLocaleStore } from '@/stores/localeStore'
 import { resolveTopicName } from '@/lib/i18n'
 
@@ -36,6 +36,7 @@ export default function AnswerReviewCard({
   correctAnswer,
   explanation,
 }: AnswerReviewCardProps) {
+  const t = useTranslation()
   const locale = useLocaleStore((s) => s.locale)
   return (
     <div className="rounded-xl border border-border bg-card/80 backdrop-blur-sm">

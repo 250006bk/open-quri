@@ -11,7 +11,7 @@ import { QuizScreen } from '@/components/screen/quiz/quiz-screen'
 import type { QuizView } from '@/components/screen/quiz/quiz-screen'
 import ErrorFallback from '@/components/ErrorFallback'
 import type { components } from '@quri/contracts/types'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
 
 type QuizSessionResponse = components['schemas']['QuizSessionResponse']
@@ -25,6 +25,7 @@ interface QuizContentProps {
 }
 
 function QuizContent({ courseSlug, lectureSlug }: QuizContentProps) {
+  const t = useTranslation()
   const navigate = useNavigate()
   const $api = useApi()
   const client = useClient()

@@ -5,7 +5,7 @@ import { ChatMarkdown } from '@/components/ui/chat-markdown'
 import { OverlayPanel } from '@/components/ui/overlay-panel'
 import { useIsDesktop } from '@/lib/useMediaQuery'
 import { cn } from '@/lib/utils'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 export type InstructorQuestionDetailItem = {
   id: string
@@ -33,6 +33,7 @@ function PanelBody({
   detail,
   onOpenChange,
 }: Pick<InstructorQuestionDetailPanelProps, 'detail' | 'onOpenChange'>) {
+  const t = useTranslation()
   const answered = detail?.status === 'answered'
   return (
     <>
@@ -111,6 +112,7 @@ export function InstructorQuestionDetailPanel({
   detail,
   forceOverlay = false,
 }: InstructorQuestionDetailPanelProps) {
+  const t = useTranslation()
   const isDesktop = useIsDesktop()
 
   if (isDesktop && !forceOverlay) {

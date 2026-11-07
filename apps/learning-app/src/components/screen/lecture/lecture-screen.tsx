@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/prompt-input'
 import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { ChatSuggestions, ChatSuggestion } from '@/components/ui/chat-suggestion'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { useLocaleStore } from '@/stores/localeStore'
 import { formatScheduleParts } from '@/lib/date'
 import { ChatHistoryList } from '../_shared/chat-history-list'
@@ -107,7 +107,7 @@ export function LectureScreen({
   quizSessions = [],
   isQuizAvailable,
   isQuizDisabled,
-  placeholder = t('lecture_prompt_placeholder'),
+  placeholder,
   promptSuggestions = [],
   attachedContexts = [],
   availableContexts = [],
@@ -130,6 +130,8 @@ export function LectureScreen({
   onChatClick,
   onRenameChat,
 }: LectureScreenProps) {
+  const t = useTranslation()
+  const promptPlaceholder = placeholder ?? t('lecture_prompt_placeholder')
   const locale = useLocaleStore((s) => s.locale)
 
   const bestPct =
@@ -177,7 +179,7 @@ export function LectureScreen({
             }}
           >
             <PromptInputContextChips items={attachedContexts} onRemove={onDetachContext} />
-            <PromptInputTextarea placeholder={placeholder} />
+            <PromptInputTextarea placeholder={promptPlaceholder} />
             <PromptInputActions>
               <PromptInputContextPicker
                 attached={attachedContexts}

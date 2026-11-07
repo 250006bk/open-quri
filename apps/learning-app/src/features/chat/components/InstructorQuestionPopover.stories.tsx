@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { InstructorQuestionCoachmark } from './InstructorQuestionCoachmark'
 import {
   InstructorQuestionPopover,
@@ -18,7 +18,7 @@ const SAMPLE_SCOPE = '機械学習入門 / 第3回 ニューラルネットワ�
  * 理由を示す。送信・エラー処理は ChatPage が担う presentational コンポーネント。
  */
 const meta = {
-  title: 'Chat/InstructorQuestionPopover',
+  title: 'Components/chat/InstructorQuestionPopover',
   component: InstructorQuestionPopover,
   tags: ['autodocs'],
   parameters: { layout: 'centered' },
@@ -107,24 +107,32 @@ export const Open: Story = {
 
 /** スコープ未設定: 押せず、tooltip で理由を表示する (hover/focus で表示)。 */
 export const DisabledScopeMissing: Story = {
-  render: (args) => <Harness {...args} />,
+  render: (args) => <DisabledScopeMissingHarness {...args} />,
   args: {
     canAskInstructor: false,
-    disabledReason: t('chat_ask_instructor_scope_required'),
     initialQuestion: SAMPLE_QUESTION,
     onSubmit: () => {},
   },
 }
 
+function DisabledScopeMissingHarness(args: InstructorQuestionPopoverProps) {
+  const t = useTranslation()
+  return <Harness {...args} disabledReason={t('chat_ask_instructor_scope_required')} />
+}
+
 /** オープンな質問あり (1スレッド1オープン): 押せず、回答待ちの旨を tooltip で表示する。 */
 export const DisabledPending: Story = {
-  render: (args) => <Harness {...args} />,
+  render: (args) => <DisabledPendingHarness {...args} />,
   args: {
     canAskInstructor: false,
-    disabledReason: t('chat_ask_instructor_pending_reason'),
     initialQuestion: SAMPLE_QUESTION,
     onSubmit: () => {},
   },
+}
+
+function DisabledPendingHarness(args: InstructorQuestionPopoverProps) {
+  const t = useTranslation()
+  return <Harness {...args} disabledReason={t('chat_ask_instructor_pending_reason')} />
 }
 
 /** 送信中: 入力・送信を無効化し、閉じさせない。 */

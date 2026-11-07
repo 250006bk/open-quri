@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { MessageCircle } from 'lucide-react'
 
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { cn } from '@/lib/utils'
 import { ChatRenameMenu } from '@/components/ui/chat-rename-menu'
 import { EditableTitle } from '@/components/ui/editable-title'
@@ -31,6 +31,7 @@ export function EditableChatList<T extends EditableChatItem>({
   onEditingChange?: (editing: boolean) => void
   className?: string
 }) {
+  const t = useTranslation()
   const [editingId, setEditingId] = React.useState<string | null>(null)
   const titleButtonRefs = React.useRef(new Map<string, HTMLButtonElement>())
 

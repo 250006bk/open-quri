@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 interface ErrorDiagnosticProps {
   /** 診断コード (formatErrorDiagnostic の結果)。null のときは何も表示しない。 */
@@ -15,6 +15,7 @@ interface ErrorDiagnosticProps {
  * ErrorBoundary など複数のエラー表示で再利用する。
  */
 export default function ErrorDiagnostic({ errorDetail }: ErrorDiagnosticProps) {
+  const t = useTranslation()
   const [copied, setCopied] = useState(false)
 
   if (errorDetail === null) return null

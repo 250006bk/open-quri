@@ -2,7 +2,7 @@ import { Badge } from '@quri/ui/badge'
 import { Button } from '@quri/ui/button'
 import { Textarea } from '@quri/ui/textarea'
 import { Label } from '@quri/ui/label'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 export type QuestionType = 'text' | 'yes_no' | 'single_choice' | 'multiple_choice'
 
 interface QuestionCardProps {
@@ -34,6 +34,7 @@ export default function QuestionCard({
   confirmDisabled,
   onSkip,
 }: QuestionCardProps) {
+  const t = useTranslation()
   const handleSingleSelect = (value: string) => {
     onAnswerChange(selectedAnswers.includes(value) ? [] : [value])
   }

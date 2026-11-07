@@ -1,7 +1,7 @@
 import { formatTimeClock } from '../format'
 import TopicScoreList from './TopicScoreList'
 import type { TopicScoreItem } from './TopicScoreList'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 interface ResultSummaryProps {
   totalQuestions: number
@@ -16,6 +16,7 @@ export default function ResultSummary({
   totalElapsedMs,
   topicScores,
 }: ResultSummaryProps) {
+  const t = useTranslation()
   const percentage = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0
 
   return (

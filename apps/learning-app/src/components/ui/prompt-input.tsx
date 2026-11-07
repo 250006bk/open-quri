@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Check, FileText, Paperclip, Search, X } from 'lucide-react'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 // --- Context ---
 
@@ -170,6 +170,7 @@ function PromptInputContextPicker({
   onDetach?: (id: string) => void
   className?: string
 }) {
+  const t = useTranslation()
   const [open, setOpen] = React.useState(false)
   const [query, setQuery] = React.useState('')
   const inputRef = React.useRef<HTMLInputElement>(null)

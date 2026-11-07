@@ -57,33 +57,23 @@ describe('辞書の中身', () => {
   })
 })
 
-// 現状は RTL (右から左) レイアウト未対応のため、辞書は左から右の言語に限る。
-function textDirection(code: string): string | undefined {
-  const locale = new Intl.Locale(code)
-  return (locale.getTextInfo?.() ?? locale.textInfo)?.direction
-}
-
-describe('辞書言語の文字方向', () => {
-  // 文字方向 API が無いランタイムでは undefined になり、ここで落ちてガードが効かないことを示す
-  it('ar が rtl と判定される (ガードがこのランタイムで機能する)', () => {
-    expect(textDirection('ar')).toBe('rtl')
-  })
-
-  it.each([...dictionaries.keys()])('%s は左から右の言語である (RTL は未対応)', (code) => {
-    expect(textDirection(code)).toBe('ltr')
-  })
-})
-
 describe('buildDictionaries (偽の辞書で挙動を検証)', () => {
   const fake = buildDictionaries({
     './locales/ja.json': { home_greeting: '日本語の挨拶', changelog_title: '日本語のみ' },
     './locales/en.json': { home_greeting: 'English greeting', changelog_title: 'only en' },
     './locales/fr.json': { home_greeting: 'Salutation française' },
+    './locales/ar.json': { home_greeting: 'مرحبًا' },
   })
 
   it('辞書がある言語はそのまま、無い言語は en に倒す', () => {
     expect(fake.toUiLocale('fr')).toBe('fr')
     expect(fake.toUiLocale('de')).toBe('en')
+  })
+
+  it('ar の辞書を登録した場合、UI locale と翻訳解決に同じ登録簿を使う', () => {
+    expect(fake.toUiLocale('ar')).toBe('ar')
+    expect(fake.resolveMessage('ar', 'home_greeting')).toBe('مرحبًا')
+    expect(fake.toUiLocale('zz')).toBe('en')
   })
 
   it('一部のキーだけの辞書は、持っているキーはその言語、無いキーは en で解決する', () => {
@@ -92,7 +82,7 @@ describe('buildDictionaries (偽の辞書で挙動を検証)', () => {
   })
 
   it('UI_LOCALES 相当はマスタ順に並び、辞書のある言語だけを含む', () => {
-    expect(fake.uiLocales).toEqual(['ja', 'en', 'fr'])
+    expect(fake.uiLocales).toEqual(['ja', 'en', 'fr', 'ar'])
   })
 
   it('文字列以外を含む辞書は拒否する', () => {

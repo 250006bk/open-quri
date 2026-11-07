@@ -1,6 +1,6 @@
 import { Button } from '@quri/ui/button'
 import { ResultSummary, AnswerReviewCard } from '@/features/quiz'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { resolveTopicName } from '@/lib/i18n'
 import { useLocaleStore } from '@/stores/localeStore'
 
@@ -40,8 +40,8 @@ interface QuizResultScreenProps {
 }
 
 export default function QuizResultScreen({ result, onRetry, onBack }: QuizResultScreenProps) {
-  // §事前合意 7 反映: 受験完了後の状態を保持したまま locale 切替で再 render する
-  // ため `useLocaleStore` を直接購読。
+  const t = useTranslation()
+  // トピック名は UI 文言とは別に、設定された display locale で解決する。
   const locale = useLocaleStore((s) => s.locale)
   return (
     <div className="h-full overflow-y-auto p-4 pt-10">

@@ -1,9 +1,15 @@
 import { create } from 'zustand'
+import locales from '@quri/contracts/locales'
 
 import { toUiLocale } from '@/i18n/dictionaries'
 
 // 辞書の有無は辞書登録簿が持つ。既存の import 先を変えないよう再公開する。
 export { toUiLocale }
+
+/** 言語マスタにない locale は左から右として扱う。 */
+export function getLocaleDirection(locale: string): 'ltr' | 'rtl' {
+  return locales.find((entry) => entry.code === locale)?.direction ?? 'ltr'
+}
 
 /** ISO 639-1 小文字 2 文字の言語コード (例: `ja` / `en` / `fr`)。 */
 export type Locale = string

@@ -3,19 +3,18 @@ import { Link, Outlet, useLocation, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useViewTransitionNavigate as useNavigate } from '@/lib/useViewTransitionNavigate'
 import { ErrorBoundary } from 'react-error-boundary'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { AppLayout } from '@/components/layout/AppLayout'
 import type { SidebarCourse, SidebarInstructorQuestion } from '@/components/layout/AppLayout'
 import ErrorFallback from '@/components/ErrorFallback'
 import { useApi } from '@/lib/api-context'
 import { useAuthUser } from '@/lib/auth-context'
 import { useLayoutStore } from '@/stores/layoutStore'
-import { useLocaleStore } from '@/stores/localeStore'
 import { useThemeStore } from '@/stores/themeStore'
 import { useRenameThread } from '@/features/chat'
 import { isCourseClosed } from '@/lib/course-closure'
 import { CHANGELOG_PATH, UpdateShowcase, useChangelogNotification } from '@/features/changelog'
-import { SettingsDialog, useLocaleBootstrap } from '@/features/settings'
+import { SettingsDialog } from '@/features/settings'
 
 function AppShellContent() {
   const $api = useApi()
@@ -59,15 +58,6 @@ function AppShellContent() {
   })
   // 講師への質問インボックス（回答が届いた質問のみ・横断一覧）
   const { data: inboxData } = $api.useQuery('get', '/v1/users/me/instructor-questions')
-
-  // 起動時に DB 上の言語設定を Zustand / <html lang> に反映する。
-  // 詳細は useLocaleBootstrap docstring を参照。
-  useLocaleBootstrap()
-
-  // 設定モーダルで言語切替された瞬間に画面全体を再 render させるため、
-  // locale を購読して Outlet を <div key={locale}> でラップする。
-  // 詳細は story_static-text-i18n.md §事前合意 7 を参照。
-  const locale = useLocaleStore((s) => s.locale)
 
   const activeCourseSlug = params.courseSlug
   const activeChangelog = location.pathname === CHANGELOG_PATH
@@ -134,7 +124,7 @@ function AppShellContent() {
         onToggleTheme={toggleTheme}
         onLogout={onLogout}
       >
-        <div key={locale} className="h-full">
+        <div className="h-full">
           <Outlet />
         </div>
       </AppLayout>
@@ -145,6 +135,7 @@ function AppShellContent() {
 }
 
 export default function AppShell() {
+  const t = useTranslation()
   return (
     <ErrorBoundary FallbackComponent={ErrorFallback}>
       <Suspense

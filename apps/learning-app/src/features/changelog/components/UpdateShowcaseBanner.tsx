@@ -1,5 +1,5 @@
 import { ArrowRight, Rocket, X } from 'lucide-react'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 type UpdateShowcaseBannerProps = {
   title: string
@@ -8,6 +8,7 @@ type UpdateShowcaseBannerProps = {
 }
 
 export function UpdateShowcaseBanner({ title, onOpen, onDismiss }: UpdateShowcaseBannerProps) {
+  const t = useTranslation()
   return (
     /* lg+ の bottom を下げるとサイドバー下端のユーザー行に被る */
     /* fill-mode-backwards を外すと、遅延中にバナーが最終位置で見えてしまう */

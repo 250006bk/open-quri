@@ -16,7 +16,7 @@ import { isMaterialCardLayoutEnabled } from '@/lib/materialCardLayoutFlag'
 import { useRecommendedQuestions } from '@/features/recommendations'
 import { fileTypeLabel } from '@/lib/file-type-label'
 import { selectedMaterialDocument } from '@/lib/material-document'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
 import { isCourseClosed } from '@/lib/course-closure'
 import {
@@ -26,6 +26,7 @@ import {
 } from '@/lib/material-cover-refresh'
 
 function CourseContent({ courseSlug }: { courseSlug: string }) {
+  const t = useTranslation()
   const navigate = useNavigate()
   const $api = useApi()
   const { sendMessage } = useChatStream()
@@ -91,12 +92,12 @@ function CourseContent({ courseSlug }: { courseSlug: string }) {
           documentType: m.document_type as 'file' | 'link',
           fileType: m.file_type ?? null,
           thumbnailUrl: m.thumbnail_url ?? null,
-          description: fileTypeLabel(m.document_type, m.file_type),
+          description: fileTypeLabel(m.document_type, m.file_type, t),
           externalUrl: m.external_url ?? null,
           isIndexingSkipped: m.indexing_status === 'skipped',
         }
       }),
-    [materialsData]
+    [materialsData, t]
   )
 
   // コーススコープでフィルタリングしたチャット履歴
@@ -190,6 +191,7 @@ function CourseContent({ courseSlug }: { courseSlug: string }) {
 }
 
 export default function CoursePage() {
+  const t = useTranslation()
   const { courseSlug } = useParams<{ courseSlug: string }>()
 
   if (!courseSlug) return null

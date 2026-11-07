@@ -1,19 +1,36 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { act, render, screen, waitFor, fireEvent } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { Suspense } from 'react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Route, Routes } from 'react-router-dom'
 import HomePage from './HomePage'
-import { TestApiProvider } from '@/test/api-test-utils'
+import { applyLocale } from '@/lib/i18n'
+import { SettingsDialog } from '@/features/settings/components/SettingsDialog'
+import {
+  mockLocaleApiErrorResponse,
+  mockLocaleApiResponse,
+  resetLocaleDirectionTestState,
+} from '@/test/locale-direction-test-utils'
+import { LocaleDirectionTestProviders } from '@/test/locale-direction-test-providers'
 
-const mockApiGet = vi.fn()
+const { mockApiGet, mockApiPatch } = vi.hoisted(() => ({
+  mockApiGet: vi.fn(),
+  mockApiPatch: vi.fn(),
+}))
 const mockTrackEvent = vi.fn()
 
-vi.mock('@/lib/api', () => ({
-  api: {
-    GET: (...args: unknown[]) => mockApiGet(...args),
-  },
-}))
+vi.mock('@/lib/api', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/api')>('@/lib/api')
+  const { createLocaleApiMockModule } = await import('@/test/locale-api-module-test-utils')
+  return createLocaleApiMockModule(actual, mockApiGet, mockApiPatch)
+})
+
+vi.mock('@/i18n/dictionaries', async () => {
+  const actual = await vi.importActual<typeof import('@/i18n/dictionaries')>('@/i18n/dictionaries')
+  const { createArabicFixtureDictionaryModule } = await import('@/test/dictionary-test-utils')
+  return createArabicFixtureDictionaryModule(actual, { home_title: 'الرئيسية' })
+})
 
 vi.mock('@/lib/analytics', () => ({
   trackEvent: (...args: unknown[]) => mockTrackEvent(...args),
@@ -29,48 +46,110 @@ vi.mock('@/features/chat/hooks/useChatStream', () => ({
   }),
 }))
 
-function mockResponse(data: unknown, status = 200) {
-  return {
-    data,
-    error: undefined,
-    response: new Response(null, { status, headers: { 'Content-Length': '1' } }),
-  }
-}
-
 function renderHomePage() {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  })
   const tree = () => (
-    <QueryClientProvider client={queryClient}>
-      <TestApiProvider>
-        <MemoryRouter initialEntries={['/']}>
-          <Routes>
-            <Route
-              path="/"
-              element={
-                <Suspense fallback={null}>
-                  <HomePage />
-                </Suspense>
-              }
-            />
-          </Routes>
-        </MemoryRouter>
-      </TestApiProvider>
-    </QueryClientProvider>
+    <LocaleDirectionTestProviders route="/">
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <Suspense fallback={null}>
+              <HomePage />
+            </Suspense>
+          }
+        />
+      </Routes>
+    </LocaleDirectionTestProviders>
   )
   const result = render(tree())
   // 同じキャッシュのまま再描画する（API のコース情報は変わらない）
   return { ...result, rerenderWithSameData: () => result.rerender(tree()) }
 }
 
+function renderHomePageWithSettings() {
+  return render(
+    <LocaleDirectionTestProviders route="/">
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <Suspense fallback={null}>
+              <HomePage />
+            </Suspense>
+          }
+        />
+      </Routes>
+      <SettingsDialogHarness />
+    </LocaleDirectionTestProviders>
+  )
+}
+
+function SettingsDialogHarness() {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button onClick={() => setOpen(true)}>設定を開く</button>
+      <SettingsDialog open={open} onOpenChange={setOpen} />
+    </>
+  )
+}
+
 describe('HomePage', () => {
   beforeEach(() => {
+    resetLocaleDirectionTestState()
     vi.clearAllMocks()
     mockTrackEvent.mockReset()
+    mockApiPatch.mockReset()
     mockApiGet.mockImplementation((url: string) => {
-      if (url === '/v1/users/me/courses') return Promise.resolve(mockResponse([]))
-      return Promise.resolve(mockResponse(null))
+      if (url === '/v1/users/me/courses') return Promise.resolve(mockLocaleApiResponse([]))
+      if (url === '/v1/users/me/available-locales') {
+        return Promise.resolve(mockLocaleApiResponse({ locales: ['ar', 'en', 'ja'] }))
+      }
+      if (url === '/v1/users/me/settings')
+        return Promise.resolve(mockLocaleApiResponse({ display_locale: 'ja' }))
+      return Promise.resolve(mockLocaleApiResponse(null))
+    })
+  })
+
+  it('locale 切替後も未送信の質問を保持する', async () => {
+    renderHomePage()
+    const textarea = await screen.findByRole('textbox')
+    fireEvent.change(textarea, { target: { value: '未送信の質問' } })
+
+    act(() => applyLocale('en'))
+
+    expect(screen.getByRole('textbox')).toHaveValue('未送信の質問')
+    expect(screen.getByRole('textbox')).toHaveAttribute('placeholder', 'Type your question...')
+  })
+
+  it('設定 PATCH 失敗の rollback 中も未送信の質問を保持する', async () => {
+    const user = userEvent.setup()
+    let rejectPatch!: (response: ReturnType<typeof mockLocaleApiErrorResponse>) => void
+    mockApiPatch.mockReturnValue(
+      new Promise((resolve) => {
+        rejectPatch = resolve
+      })
+    )
+
+    renderHomePageWithSettings()
+    const textarea = await screen.findByRole('textbox')
+    fireEvent.change(textarea, { target: { value: '未送信の質問を保持する' } })
+    await user.click(screen.getByRole('button', { name: '設定を開く' }))
+    await user.click(await screen.findByRole('radio', { name: 'العربية' }))
+
+    await waitFor(() => {
+      expect(document.documentElement.lang).toBe('ar')
+      expect(document.documentElement.dir).toBe('rtl')
+      expect(document.querySelector('textarea')).toHaveValue('未送信の質問を保持する')
+    })
+    await act(async () => {
+      rejectPatch(mockLocaleApiErrorResponse({ detail: 'unsupported' }, 422))
+    })
+
+    await waitFor(() => {
+      expect(document.documentElement.lang).toBe('ja')
+      expect(document.documentElement.dir).toBe('ltr')
+      expect(document.querySelector('textarea')).toHaveValue('未送信の質問を保持する')
     })
   })
 
@@ -124,7 +203,7 @@ describe('HomePage', () => {
       mockApiGet.mockImplementation((url: string) => {
         if (url === '/v1/users/me/courses')
           return Promise.resolve(
-            mockResponse([
+            mockLocaleApiResponse([
               { slug: 'active', title: '継続中コース', closes_at: null, lectures },
               {
                 slug: 'future',
@@ -135,7 +214,7 @@ describe('HomePage', () => {
               { slug: 'closed', title: '終了コース', closes_at: '2020-01-01T00:00:00Z', lectures },
             ])
           )
-        return Promise.resolve(mockResponse(null))
+        return Promise.resolve(mockLocaleApiResponse(null))
       })
 
       renderHomePage()
@@ -154,7 +233,7 @@ describe('HomePage', () => {
         mockApiGet.mockImplementation((url: string) => {
           if (url === '/v1/users/me/courses')
             return Promise.resolve(
-              mockResponse([
+              mockLocaleApiResponse([
                 {
                   slug: 'soon',
                   title: 'まもなく終了',
@@ -163,7 +242,7 @@ describe('HomePage', () => {
                 },
               ])
             )
-          return Promise.resolve(mockResponse(null))
+          return Promise.resolve(mockLocaleApiResponse(null))
         })
         const { rerenderWithSameData } = renderHomePage()
         expect(await screen.findByRole('button', { name: /まもなく終了/ })).toBeInTheDocument()

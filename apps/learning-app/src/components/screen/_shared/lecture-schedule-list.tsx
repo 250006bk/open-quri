@@ -1,7 +1,7 @@
 import { Badge } from '@/components/ui/badge'
 import { formatScheduleParts } from '@/lib/date'
 import { useLocaleStore } from '@/stores/localeStore'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { Calendar } from 'lucide-react'
 
 export type LectureScheduleItem = {
@@ -20,6 +20,7 @@ export function LectureScheduleList({
   nextSlug?: string
   onLectureClick?: (lecture: LectureScheduleItem) => void
 }) {
+  const t = useTranslation()
   const locale = useLocaleStore((s) => s.locale)
   if (lectures.length === 0) return null
 

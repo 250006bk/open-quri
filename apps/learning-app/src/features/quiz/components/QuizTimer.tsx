@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Clock } from 'lucide-react'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 interface QuizTimerProps {
   startedAt: number
@@ -14,6 +14,7 @@ function formatElapsed(ms: number): string {
 }
 
 export default function QuizTimer({ startedAt }: QuizTimerProps) {
+  const t = useTranslation()
   const [elapsed, setElapsed] = useState(0)
 
   useEffect(() => {

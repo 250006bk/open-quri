@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { Provider as DirectionProvider } from '@radix-ui/react-direction'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -7,6 +8,9 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuSubContent,
 } from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
 import {
@@ -24,7 +28,7 @@ import {
 } from 'lucide-react'
 
 const meta = {
-  title: 'UI/DropdownMenu',
+  title: 'Components/ui/DropdownMenu',
   component: DropdownMenu,
   tags: ['autodocs'],
   parameters: { layout: 'centered' },
@@ -161,5 +165,27 @@ export const Destructive: Story = {
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  ),
+}
+
+/** RTL 画面のメニューとサブメニューを確認する例。 */
+export const RightToLeft: Story = {
+  render: () => (
+    <DirectionProvider dir="rtl">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline">القائمة</Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem>العنصر الأول</DropdownMenuItem>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>المزيد</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              <DropdownMenuItem>إجراء فرعي</DropdownMenuItem>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </DirectionProvider>
   ),
 }

@@ -18,7 +18,7 @@ import { isMaterialCardLayoutEnabled } from '@/lib/materialCardLayoutFlag'
 import { useRecommendedQuestions } from '@/features/recommendations'
 import { fileTypeLabel } from '@/lib/file-type-label'
 import { selectedMaterialDocument } from '@/lib/material-document'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
 import { resolveTopicName } from '@/lib/i18n'
 import { useLocaleStore } from '@/stores/localeStore'
@@ -29,6 +29,7 @@ import {
 } from '@/lib/material-cover-refresh'
 
 function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectureSlug: string }) {
+  const t = useTranslation()
   const navigate = useNavigate()
   const $api = useApi()
   const { sendMessage } = useChatStream()
@@ -118,13 +119,13 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
           documentType: m.document_type as 'file' | 'link',
           fileType: m.file_type ?? null,
           thumbnailUrl: m.thumbnail_url ?? null,
-          description: fileTypeLabel(m.document_type, m.file_type),
+          description: fileTypeLabel(m.document_type, m.file_type, t),
           externalUrl: m.external_url ?? null,
           isIndexingSkipped: m.indexing_status === 'skipped',
           downloadable: m.downloadable,
         }
       }),
-    [materialsData]
+    [materialsData, t]
   )
 
   // 受験サマリをマッピング（未受験または取得失敗時は null）
@@ -276,6 +277,7 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
 }
 
 export default function LecturePage() {
+  const t = useTranslation()
   const { courseSlug, lectureSlug } = useParams<{
     courseSlug: string
     lectureSlug: string

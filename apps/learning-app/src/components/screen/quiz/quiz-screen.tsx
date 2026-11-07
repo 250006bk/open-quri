@@ -15,7 +15,7 @@ import type { QuizQuestionItem } from '@/features/quiz'
 import { QuizInsufficientQuestionsScreen, QuizNotFoundScreen } from './quiz-error-screen'
 import ErrorFallback from '@/components/ErrorFallback'
 import type { QuizResultData } from './quiz-result-screen'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 // --- QuizView discriminated union ---
 
@@ -69,6 +69,7 @@ export type QuizScreenProps = {
 }
 
 function QuizScreenContent({ view }: { view: QuizView }) {
+  const t = useTranslation()
   switch (view.kind) {
     case 'loading':
       return (
@@ -123,6 +124,7 @@ function QuizScreenContent({ view }: { view: QuizView }) {
  * Presentational component: QuizPage が組み立てた view state を描画する。
  */
 export function QuizScreen({ onClose, view }: QuizScreenProps) {
+  const t = useTranslation()
   return (
     <ImmersiveLayout onClose={onClose}>
       <div className="h-full">

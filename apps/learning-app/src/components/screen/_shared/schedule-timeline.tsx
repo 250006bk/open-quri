@@ -1,6 +1,6 @@
 import { formatScheduleParts } from '@/lib/date'
 import { useLocaleStore } from '@/stores/localeStore'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { Circle, Clock } from 'lucide-react'
 import type { Locale } from '@/stores/localeStore'
 
@@ -116,6 +116,7 @@ export function ScheduleTimeline({ entries, today, onLectureClick }: ScheduleTim
 }
 
 function TodayMarker() {
+  const t = useTranslation()
   return (
     <div className="relative flex items-center py-4">
       <div className="relative z-10 size-2.5 shrink-0 rounded-full bg-accent ring-2 ring-accent/30" />
@@ -132,6 +133,7 @@ function DateGroupRow({
   group: DateGroup
   onLectureClick?: (courseSlug: string, lectureSlug: string) => void
 }) {
+  const t = useTranslation()
   const locale = useLocaleStore((s) => s.locale)
   return (
     <div className={group.isToday ? 'py-4' : ''}>

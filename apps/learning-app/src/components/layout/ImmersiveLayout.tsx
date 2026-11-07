@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect } from 'react'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { X, PanelRight } from 'lucide-react'
 import { OverlayPanel } from '@/components/ui/overlay-panel'
 import { useIsDesktop } from '@/lib/useMediaQuery'
@@ -40,6 +40,7 @@ export function ImmersiveLayout({
   sidePanelOpen = false,
   onToggleSidePanel,
 }: ImmersiveLayoutProps) {
+  const t = useTranslation()
   // <lg では右パネルを Radix overlay（モーダル）として描画する。lg+ では下のインライン版を使う。
   const isDesktop = useIsDesktop()
 
