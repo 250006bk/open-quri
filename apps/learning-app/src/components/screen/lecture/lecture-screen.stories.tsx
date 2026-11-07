@@ -265,6 +265,98 @@ export const MaterialDownload: Story = {
     chats: mockChats,
     promptSuggestions: mockPromptSuggestions,
     onDownloadMaterials: () => {},
+    onDownloadAllMaterials: () => {},
+  },
+}
+
+const bulkTargetIds = ['mat-1', 'mat-5', 'mat-3', 'mat-6']
+const bulkDownloadArgs = {
+  title: '第1回: 大規模言語モデルの基礎',
+  materials: mockDownloadableMaterials,
+  isQuizDisabled: true,
+  onDownloadMaterials: fn(),
+  onDownloadAllMaterials: fn(),
+}
+
+/**
+ * 教材取得中は対象の個別保存を止め、読み上げとツールチップで理由を伝える。
+ * 外部リンクの閲覧は引き続き利用できる。
+ * @summary 一括処理中
+ */
+export const BulkDownloadInProgress: Story = {
+  args: { ...bulkDownloadArgs, archiveDownload: { phase: 'downloading' } },
+}
+
+/**
+ * 先に押した個別保存の準備中・順番待ちの表示を保ち、一括対象から重複して保存を開始しない。
+ * @summary 個別保存後の一括処理待ち
+ */
+export const BulkDownloadWaiting: Story = {
+  args: {
+    ...bulkDownloadArgs,
+    archiveDownload: { phase: 'downloading' },
+    downloadStates: { 'mat-1': 'downloading', 'mat-5': 'queued' },
+  },
+}
+
+/**
+ * 取得した教材をZIPへまとめている間、一括ボタンでZIP作成中と知らせる。
+ * 対象の個別保存は引き続き操作を止める。
+ * @summary ZIP作成中
+ */
+export const BulkDownloadCreatingZip: Story = {
+  args: { ...bulkDownloadArgs, archiveDownload: { phase: 'creating_zip' } },
+}
+
+/**
+ * ZIP保存をブラウザへ渡したことを一括ボタンで知らせる。保存完了とは表示しない。
+ * @summary 保存開始
+ */
+export const BulkDownloadStarted: Story = {
+  args: { ...bulkDownloadArgs, archiveDownload: { phase: 'started', failedIds: [] } },
+}
+
+/**
+ * 成功分のZIP保存を開始し、含まれなかった教材名だけを既存のダイアログで知らせる。
+ * @summary 部分失敗
+ */
+export const BulkDownloadPartialFailure: Story = {
+  args: {
+    ...bulkDownloadArgs,
+    archiveDownload: { phase: 'started', failedIds: ['mat-3', 'mat-6'] },
+  },
+}
+
+/**
+ * 全件取得できなかったため、保存未開始と教材名を知らせる。
+ * @summary 全件取得失敗
+ */
+export const BulkDownloadAllFailed: Story = {
+  args: {
+    ...bulkDownloadArgs,
+    archiveDownload: { phase: 'error', reason: 'fetch', failedIds: bulkTargetIds },
+  },
+}
+
+/**
+ * 本文取得後にZIP作成・保存準備に失敗し、ZIPを保存できなかったことを知らせる。
+ * @summary ZIP作成・保存準備失敗
+ */
+export const BulkDownloadArchiveFailed: Story = {
+  args: {
+    ...bulkDownloadArgs,
+    archiveDownload: { phase: 'error', reason: 'archive', failedIds: bulkTargetIds },
+  },
+}
+
+/**
+ * 合計100MBを超えたため保存を開始しなかったことを知らせる。追加の保存操作は置かない。
+ * @summary 容量超過
+ */
+export const BulkDownloadTooLarge: Story = {
+  args: {
+    ...bulkDownloadArgs,
+    archiveDownload: { phase: 'error', reason: 'too_large', failedIds: bulkTargetIds },
   },
 }
 

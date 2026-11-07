@@ -207,7 +207,7 @@ const lectureMaterials: Record<
 > = {
   'lecture-01': [
     { suffix: 'mat-1', title: '講義スライド', document_type: 'file', file_type: 'pdf' },
-    // 一括ダウンロード（順次処理）を確認するため、ダウンロードできる PDF を複数置く
+    // 一括ダウンロードを確認するため、ダウンロードできる PDF を複数置く
     { suffix: 'mat-pdf-2', title: '事前読解テキスト', document_type: 'file', file_type: 'pdf' },
     { suffix: 'mat-pdf-3', title: '補足資料', document_type: 'file', file_type: 'pdf' },
     { suffix: 'mat-pdf-4', title: '演習問題集', document_type: 'file', file_type: 'pdf' },

@@ -49,8 +49,9 @@ export type LectureScreenProps = Pick<
   | 'materialCardLayout'
   | 'downloadStates'
   | 'downloadErrorReasons'
+  | 'archiveDownload'
   | 'onDownloadMaterials'
-  | 'supportsBulkDownload'
+  | 'onDownloadAllMaterials'
 > & {
   /** 講義タイトル */
   title: string
@@ -119,8 +120,9 @@ export function LectureScreen({
   materialCardLayout,
   downloadStates,
   downloadErrorReasons,
+  archiveDownload,
   onDownloadMaterials,
-  supportsBulkDownload,
+  onDownloadAllMaterials,
   onQuizClick,
   onSessionClick,
   onSubmit,
@@ -202,8 +204,9 @@ export function LectureScreen({
           materialCardLayout={materialCardLayout}
           downloadStates={downloadStates}
           downloadErrorReasons={downloadErrorReasons}
+          archiveDownload={archiveDownload}
           onDownloadMaterials={onDownloadMaterials}
-          supportsBulkDownload={supportsBulkDownload}
+          onDownloadAllMaterials={onDownloadAllMaterials}
           showQuizUnavailableCard={showQuizUnavailableCard}
         />
 
