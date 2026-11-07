@@ -11,7 +11,7 @@ import { AppLayout, type SidebarInstructorQuestion } from '@/components/layout/A
 import { mockSidebarProps } from '../_shared/mock-sidebar-data'
 
 const meta = {
-  title: 'Screen/ChatScreen',
+  title: 'Screens/ChatScreen',
   component: ChatScreen,
   tags: ['autodocs'],
   parameters: { layout: 'fullscreen' },
