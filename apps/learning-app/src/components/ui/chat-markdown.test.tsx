@@ -136,7 +136,15 @@ describe('ChatMarkdown — コードブロックとインラインコードの�
 
       const link = screen.getByRole('link', { name: 'リンク' })
       expect(link).toHaveAttribute('href', 'https://example.com')
-      expect(link.querySelector('bdi')).toHaveAttribute('dir', 'auto')
+    })
+
+    it('段落の方向判定にリンク文言を含める', () => {
+      const { container } = render(<ChatMarkdown>{'[رابط](https://example.com)'}</ChatMarkdown>)
+      const paragraph = container.querySelector('p')
+      const link = screen.getByRole('link', { name: 'رابط' })
+
+      expect(paragraph).toHaveAttribute('dir', 'auto')
+      expect(link.querySelector('[dir]')).toBeNull()
     })
 
     it(

@@ -93,9 +93,7 @@ function LinkRenderer(props: MarkdownElementProps<'a'>) {
   const { href, children, ...anchorProps } = cleanProps
   return (
     <a href={href} {...anchorProps}>
-      <bdi dir="auto" lang="">
-        {children}
-      </bdi>
+      {children}
     </a>
   )
 }

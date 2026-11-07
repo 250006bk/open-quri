@@ -279,6 +279,8 @@ const mixedLanguageMessages: ChatMessageItem[] = [
 
 Start at https://example.com ثم تابع بالعربية.
 
+[رابط عربي](https://example.com)
+
 ## English heading
 
 - قائمة عربية
@@ -305,9 +307,9 @@ const result = "hello"
 ]
 
 /**
- * RTL UI に英語リンク・コード・数式・表を含む回答と、混在言語の自由入力を表示する。
+ * UI方向を切り替え、本文方向を判定するアラビア語リンクや英語リンク、コード、数式、表を含むチャットを確認する。
  *
- * @summary RTL UI で混在言語のチャットを確認する
+ * @summary UI方向と独立した混在言語チャット
  */
 function MixedLanguageStory() {
   const [input, setInput] = useState('مرحبا English (42) https://example.com')
