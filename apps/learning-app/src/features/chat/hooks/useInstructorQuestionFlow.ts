@@ -19,6 +19,13 @@ import { useScopeCourseDetail } from './useScopeCourseDetail'
 
 type ServerInstructorQuestion = components['schemas']['InstructorQuestionThreadItem']
 
+type InstructorQuestionErrorKey =
+  | 'chat_ask_instructor_validation_error'
+  | 'chat_ask_instructor_pending_reason'
+  | 'chat_ask_instructor_not_allowed_error'
+  | 'chat_thread_not_found_error'
+  | 'chat_ask_instructor_submit_error'
+
 /**
  * タイムラインに講師への質問のステータス行を差し込む。
  *
@@ -104,8 +111,12 @@ export function useInstructorQuestionFlow({
   const [openForMessageId, setOpenForMessageId] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
-  const [validationError, setValidationError] = useState<string | null>(null)
-  const [errorDialogMessage, setErrorDialogMessage] = useState<string | null>(null)
+  const [validationErrorKey, setValidationErrorKey] =
+    useState<InstructorQuestionErrorKey | null>(null)
+  const [errorDialogMessageKey, setErrorDialogMessageKey] =
+    useState<InstructorQuestionErrorKey | null>(null)
+  const validationError = validationErrorKey ? t(validationErrorKey) : null
+  const errorDialogMessage = errorDialogMessageKey ? t(errorDialogMessageKey) : null
   const coachmarkDismissed = useInstructorQuestionCoachmarkStore((state) => state.dismissed)
   const dismissCoachmark = useInstructorQuestionCoachmarkStore((state) => state.dismiss)
 
@@ -121,8 +132,8 @@ export function useInstructorQuestionFlow({
     setOpenForMessageId(null)
     setIsSubmitting(false)
     setSubmitted(false)
-    setValidationError(null)
-    setErrorDialogMessage(null)
+    setValidationErrorKey(null)
+    setErrorDialogMessageKey(null)
   }
 
   const courseSlug = scope?.type === 'course' || scope?.type === 'lecture' ? scope.courseSlug : null
@@ -185,7 +196,7 @@ export function useInstructorQuestionFlow({
       if (open) {
         dismissCoachmark()
         setSubmitted(false)
-        setValidationError(null)
+        setValidationErrorKey(null)
       }
     },
     [dismissCoachmark]
@@ -196,8 +207,8 @@ export function useInstructorQuestionFlow({
       if (!threadId) return
       setOpenForMessageId(messageId)
       setIsSubmitting(true)
-      setValidationError(null)
-      setErrorDialogMessage(null)
+      setValidationErrorKey(null)
+      setErrorDialogMessageKey(null)
 
       // try で囲むのは送信そのものだけに限る。成功後の処理まで含めると、ストア更新や
       // 再描画で投げられた例外まで「送信に失敗しました」に化け、サーバーには質問が
@@ -213,15 +224,15 @@ export function useInstructorQuestionFlow({
         if (!response.ok || !data) {
           setIsSubmitting(false)
           if (response.status === 422) {
-            setValidationError(t('chat_ask_instructor_validation_error'))
+            setValidationErrorKey('chat_ask_instructor_validation_error')
           } else if (response.status === 409) {
-            setErrorDialogMessage(t('chat_ask_instructor_pending_reason'))
+            setErrorDialogMessageKey('chat_ask_instructor_pending_reason')
           } else if (response.status === 403) {
-            setErrorDialogMessage(t('chat_ask_instructor_not_allowed_error'))
+            setErrorDialogMessageKey('chat_ask_instructor_not_allowed_error')
           } else if (response.status === 404) {
-            setErrorDialogMessage(t('chat_thread_not_found_error'))
+            setErrorDialogMessageKey('chat_thread_not_found_error')
           } else {
-            setErrorDialogMessage(t('chat_ask_instructor_submit_error'))
+            setErrorDialogMessageKey('chat_ask_instructor_submit_error')
           }
           return
         }
@@ -229,7 +240,7 @@ export function useInstructorQuestionFlow({
       } catch (err) {
         console.error('講師への質問の送信に失敗しました', err)
         setIsSubmitting(false)
-        setErrorDialogMessage(t('chat_ask_instructor_submit_error'))
+        setErrorDialogMessageKey('chat_ask_instructor_submit_error')
         return
       }
 
@@ -297,7 +308,7 @@ export function useInstructorQuestionFlow({
   )
 
   const clearDetailSelection = useCallback(() => setDetailQuestionId(null), [setDetailQuestionId])
-  const dismissErrorDialog = useCallback(() => setErrorDialogMessage(null), [])
+  const dismissErrorDialog = useCallback(() => setErrorDialogMessageKey(null), [])
 
   return {
     instructorQuestions,
