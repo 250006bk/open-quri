@@ -7,6 +7,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuShortcut,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
@@ -17,6 +18,10 @@ import {
   DropdownMenu as PublicDropdownMenu,
   DropdownMenuContent as PublicDropdownMenuContent,
   DropdownMenuItem as PublicDropdownMenuItem,
+  DropdownMenuShortcut as PublicDropdownMenuShortcut,
+  DropdownMenuSub as PublicDropdownMenuSub,
+  DropdownMenuSubContent as PublicDropdownMenuSubContent,
+  DropdownMenuSubTrigger as PublicDropdownMenuSubTrigger,
   DropdownMenuTrigger as PublicDropdownMenuTrigger,
 } from '@quri/ui/dropdown-menu'
 
@@ -27,7 +32,10 @@ function LearningAppMenu() {
         <button type="button">open app menu</button>
       </DropdownMenuTrigger>
       <DropdownMenuContent>
-        <DropdownMenuItem>First item</DropdownMenuItem>
+        <DropdownMenuItem>
+          First item
+          <DropdownMenuShortcut>⌘K</DropdownMenuShortcut>
+        </DropdownMenuItem>
         <DropdownMenuSub>
           <DropdownMenuSubTrigger>More actions</DropdownMenuSubTrigger>
           <DropdownMenuSubContent>
@@ -46,7 +54,16 @@ function PublicMenu() {
         <button type="button">open public menu</button>
       </PublicDropdownMenuTrigger>
       <PublicDropdownMenuContent>
-        <PublicDropdownMenuItem>Public item</PublicDropdownMenuItem>
+        <PublicDropdownMenuItem>
+          Public item
+          <PublicDropdownMenuShortcut>⌘K</PublicDropdownMenuShortcut>
+        </PublicDropdownMenuItem>
+        <PublicDropdownMenuSub>
+          <PublicDropdownMenuSubTrigger>More public actions</PublicDropdownMenuSubTrigger>
+          <PublicDropdownMenuSubContent>
+            <PublicDropdownMenuItem>Nested public action</PublicDropdownMenuItem>
+          </PublicDropdownMenuSubContent>
+        </PublicDropdownMenuSub>
       </PublicDropdownMenuContent>
     </PublicDropdownMenu>
   )
@@ -68,6 +85,10 @@ describe('RTL dropdown direction', () => {
       'dir',
       'rtl'
     )
+
+    const subTrigger = screen.getByRole('menuitem', { name: 'More actions' })
+    expect(subTrigger.querySelector('svg')).toHaveClass('ms-auto', 'rtl:-scale-x-100')
+    expect(screen.getByText('⌘K')).toHaveClass('ms-auto')
 
     await user.keyboard('{ArrowDown}{ArrowDown}')
     expect(document.activeElement).toHaveTextContent('More actions')
@@ -93,5 +114,9 @@ describe('RTL dropdown direction', () => {
       'dir',
       'rtl'
     )
+
+    const subTrigger = screen.getByRole('menuitem', { name: 'More public actions' })
+    expect(subTrigger.querySelector('svg')).toHaveClass('ms-auto', 'rtl:-scale-x-100')
+    expect(screen.getByText('⌘K')).toHaveClass('ms-auto')
   })
 })

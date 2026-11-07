@@ -23,6 +23,7 @@ export type ChatPromptComposerProps = Readonly<{
   onPromptSuggestionClick?: (text: string) => void
 }>
 
+/** 画面共通の質問入力欄。送信・候補選択・教材添付を統合して呼び出し元へ通知する。 */
 export function ChatPromptComposer({
   placeholder,
   submitLabel,

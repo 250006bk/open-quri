@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect, userEvent, within } from 'storybook/test'
 import { Provider as DirectionProvider } from '@radix-ui/react-direction'
 import {
   DropdownMenu,
@@ -188,4 +189,25 @@ export const RightToLeft: Story = {
       </DropdownMenu>
     </DirectionProvider>
   ),
+  play: async ({ canvas, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body)
+    await userEvent.click(canvas.getByRole('button', { name: 'القائمة' }))
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}')
+
+    const subTrigger = body.getByRole('menuitem', { name: 'المزيد' })
+    const icon = subTrigger.querySelector('svg')!
+    const window = subTrigger.ownerDocument.defaultView!
+    await expect(icon).toHaveClass('ms-auto', 'rtl:-scale-x-100')
+    await expect(window.getComputedStyle(icon).scale).toBe('-1 1')
+    await expect(
+      Number.parseFloat(window.getComputedStyle(icon).marginInlineStart)
+    ).toBeGreaterThan(0)
+    await expect(icon.getBoundingClientRect().left).toBeLessThan(
+      subTrigger.getBoundingClientRect().left + subTrigger.getBoundingClientRect().width / 2
+    )
+
+    await userEvent.keyboard('{ArrowLeft}')
+    const menus = body.getAllByRole('menu')
+    await expect(menus[1]).toHaveAttribute('data-side', 'left')
+  },
 }

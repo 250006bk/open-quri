@@ -26,6 +26,23 @@ function Fixture({ value, onChange }: { value?: string; onChange?: (v: string) =
 const form = () => screen.getByPlaceholderText('質問を入力').closest('form')!
 
 describe('PromptInput', () => {
+  it('空欄では親方向を継承し、入力すると内容から方向を自動判定する', () => {
+    render(
+      <div dir="rtl">
+        <Fixture />
+      </div>
+    )
+
+    const textarea = screen.getByPlaceholderText('質問を入力')
+    expect(textarea).not.toHaveAttribute('dir')
+
+    fireEvent.input(textarea, { target: { value: 'https://example.com' } })
+    expect(textarea).toHaveAttribute('dir', 'auto')
+
+    fireEvent.input(textarea, { target: { value: '' } })
+    expect(textarea).not.toHaveAttribute('dir')
+  })
+
   it('改行が無いときはアクションを同じ行に置いたままにする', () => {
     render(<Fixture />)
 
@@ -80,5 +97,8 @@ describe('PromptInput', () => {
 
     form().reset()
     await waitFor(() => expect(form()).not.toHaveAttribute('data-hard-break'))
+    await waitFor(() =>
+      expect(screen.getByPlaceholderText('質問を入力')).not.toHaveAttribute('dir')
+    )
   })
 })

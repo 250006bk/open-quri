@@ -6,6 +6,7 @@ type PageCountProps = Readonly<{
   className?: string
 }>
 
+/** ページ番号をLTRの一まとまりで表示し、RTL画面でも数字と区切りの順序を保つ。 */
 export function PageCount({ currentPage, totalPages, className }: PageCountProps) {
   return (
     <span className={cn('text-xs tabular-nums text-secondary-foreground', className)}>
