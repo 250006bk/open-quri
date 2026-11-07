@@ -8,7 +8,7 @@ import { useTranslation } from '@/i18n/messages'
 import { ThumbsUp, ThumbsDown, Copy } from 'lucide-react'
 
 const meta = {
-  title: 'UI/ChatMessage',
+  title: 'Components/ui/ChatMessage',
   component: ChatMessage,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },
