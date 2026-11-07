@@ -26,7 +26,7 @@ env:
   NODE_VERSION: '24'
 
 jobs:
-  # learning-app は jsdom でテストするためブラウザ不要。host runner 上で実行する。
+  # 通常のテストは jsdom、数式レイアウトは Chromium で検証する。
   learning-app:
     name: Code Quality Checks (learning-app)
     runs-on: ubuntu-latest
@@ -69,6 +69,13 @@ jobs:
           name: coverage-learning-app
           path: apps/learning-app/coverage/
           retention-days: 7
+
+      - name: Verify chat math layout in Chromium
+        env:
+          CHROMIUM_EXECUTABLE_PATH: /usr/bin/chromium
+        run: |
+          "$CHROMIUM_EXECUTABLE_PATH" --version
+          pnpm --filter learning-app test:math-layout
 
       - name: Verify production build
         run: pnpm --filter learning-app build

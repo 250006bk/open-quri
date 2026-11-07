@@ -44,14 +44,8 @@ function OverlayPanel({
   restoreFocusRef?: React.RefObject<HTMLElement | null>
 }) {
   const direction = useDirection()
-  const physicalSide =
-    side === 'start'
-      ? direction === 'rtl'
-        ? 'right'
-        : 'left'
-      : direction === 'rtl'
-        ? 'left'
-        : 'right'
+  const physicalSide: 'left' | 'right' =
+    (side === 'start') === (direction === 'rtl') ? 'right' : 'left'
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>

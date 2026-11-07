@@ -1,11 +1,10 @@
 import { useLayoutEffect, type ReactNode } from 'react'
 import { Provider as DirectionProvider } from '@radix-ui/react-direction'
 
-import { useUiLocale } from '@/stores/localeStore'
-import { getLocaleDirection } from '@/stores/localeStore'
+import { getLocaleDirection, useUiLocale } from '@/stores/localeStore'
 
 /** 表示辞書の locale、HTML 属性、Radix primitive の文字方向を同期する。 */
-export function LocaleProvider({ children }: { children: ReactNode }) {
+export function LocaleProvider({ children }: Readonly<{ children: ReactNode }>) {
   const locale = useUiLocale()
   const direction = getLocaleDirection(locale)
 

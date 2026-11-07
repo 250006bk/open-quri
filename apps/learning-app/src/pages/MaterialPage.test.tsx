@@ -170,7 +170,9 @@ describe('MaterialPage', () => {
 
     // ヘッダに read-only の現在ページ / 総ページ数が表示される（初期 currentPage=1）
     await waitFor(() => {
-      expect(screen.getByText('1 / 10')).toBeInTheDocument()
+      const pageCount = screen.getByText('1 / 10')
+      expect(pageCount).toBeInTheDocument()
+      expect(pageCount.closest('bdi[dir="ltr"]')).toBeInTheDocument()
     })
   })
 

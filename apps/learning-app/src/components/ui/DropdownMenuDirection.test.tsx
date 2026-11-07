@@ -64,6 +64,10 @@ describe('RTL dropdown direction', () => {
     await user.click(screen.getByRole('button', { name: 'open app menu' }))
     const menu = screen.getByRole('menu')
     expect(menu).toHaveAttribute('dir', 'rtl')
+    expect(document.querySelector('[data-radix-popper-content-wrapper]')).toHaveAttribute(
+      'dir',
+      'rtl'
+    )
 
     await user.keyboard('{ArrowDown}{ArrowDown}')
     expect(document.activeElement).toHaveTextContent('More actions')
@@ -85,5 +89,9 @@ describe('RTL dropdown direction', () => {
     await user.click(screen.getByRole('button', { name: 'open public menu' }))
 
     expect(screen.getByRole('menu')).toHaveAttribute('dir', 'rtl')
+    expect(document.querySelector('[data-radix-popper-content-wrapper]')).toHaveAttribute(
+      'dir',
+      'rtl'
+    )
   })
 })

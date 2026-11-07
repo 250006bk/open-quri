@@ -1,3 +1,4 @@
+import type { RefObject } from 'react'
 import { GraduationCap, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -26,6 +27,8 @@ export type InstructorQuestionDetailPanelProps = {
   detail: InstructorQuestionDetailItem | null
   /** 画面幅に関わらず overlay で開く。`useIsDesktop()` はウィンドウ幅で判定するため、教材サイドバーのような狭い容器では true を渡す。 */
   forceOverlay?: boolean
+  /** overlay を閉じた後にフォーカスを戻す操作元。 */
+  restoreFocusRef?: RefObject<HTMLElement | null>
 }
 
 /** ヘッダ + 本文。インライン側パネル / overlay の両方で同じ中身を描画する。 */
@@ -119,6 +122,7 @@ export function InstructorQuestionDetailPanel({
   onOpenChange,
   detail,
   forceOverlay = false,
+  restoreFocusRef,
 }: InstructorQuestionDetailPanelProps) {
   const t = useTranslation()
   const isDesktop = useIsDesktop()
@@ -143,6 +147,7 @@ export function InstructorQuestionDetailPanel({
       side="end"
       ariaLabel={t('chat_instructor_question_header')}
       className="w-96"
+      restoreFocusRef={restoreFocusRef}
     >
       <PanelBody detail={detail} onOpenChange={onOpenChange} />
     </OverlayPanel>

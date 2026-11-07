@@ -45,9 +45,8 @@ function DialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
 }) {
-  const direction = useDirection(
-    props.dir === 'rtl' ? 'rtl' : props.dir === 'ltr' ? 'ltr' : undefined
-  )
+  const explicitDirection = props.dir === 'rtl' || props.dir === 'ltr' ? props.dir : undefined
+  const direction = useDirection(explicitDirection)
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />

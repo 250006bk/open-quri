@@ -121,6 +121,7 @@ export const RightToLeft: Story = {
   render: () => <InteractiveAppLayout direction="rtl" />,
 }
 
+/** モバイル幅のRTLでメニューの右配置と、閉じた後のトリガーへのフォーカス復帰を確認する。 */
 export const MobileRightToLeft: Story = {
   globals: { viewport: { value: 'iphoneSE' } },
   render: () => <InteractiveAppLayout direction="rtl" defaultOpen={false} />,

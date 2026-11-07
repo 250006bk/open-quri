@@ -10,7 +10,8 @@ import { setCurrentLocale } from '../src/mocks/handlers/users'
 import { LocaleProvider } from '../src/app/LocaleProvider'
 import { dictionaries, type MessageDict } from '../src/i18n/dictionaries'
 
-// RTL の Storybook 確認用。製品辞書が追加された場合はそちらを優先する。
+// PR #216 が製品辞書を追加するまで、RTL の Storybook 確認用に部分辞書を補う。
+// #216 のマージ時にこの一時辞書を削除する。
 if (!dictionaries.has('ar')) {
   dictionaries.set('ar', {
     common_close: 'إغلاق',

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { applyLocale } from '@/lib/i18n'
 import { useTranslation } from '@/i18n/messages'
 
@@ -31,11 +31,10 @@ describe('useTranslation — 現在 locale の文字列を返す', () => {
   })
 
   it('locale 切替で同じ component の表示を更新する', () => {
-    const { rerender } = render(<ProbeChild />)
+    render(<ProbeChild />)
     expect(screen.getByTestId('probe').textContent).toBe('何について学びますか？')
 
-    applyLocale('en')
-    rerender(<ProbeChild />)
+    act(() => applyLocale('en'))
 
     expect(screen.getByTestId('probe').textContent).toBe('What would you like to learn?')
   })

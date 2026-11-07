@@ -118,6 +118,54 @@ describe('Materials API Handler', () => {
     expect(data).toHaveProperty('detail', 'Lecture not found')
   })
 
+  it.each([
+    {
+      lectureSlug: 'lecture-01',
+      expectedFiles: [
+        ['mat-1', '/sample_landscape.pdf'],
+        ['mat-pdf-2', '/sample_portrait.pdf'],
+        ['mat-pdf-3', '/sample_portrait.pdf'],
+        ['mat-pdf-4', '/sample_portrait.pdf'],
+      ],
+    },
+    {
+      lectureSlug: 'lecture-02',
+      expectedFiles: [
+        ['mat-1', '/sample_landscape.pdf'],
+        ['mat-3', '/sample_notebook.ipynb'],
+      ],
+    },
+  ])(
+    '$lectureSlug の可視ファイル教材は詳細でサンプルURLを返す',
+    async ({ lectureSlug, expectedFiles }) => {
+      const response = await fetch(
+        `/v1/courses/llm-2026s/lectures/${lectureSlug}/materials?visible=true`
+      )
+      const data = (await response.json()) as Array<{
+        id: string
+        document_type: string
+        downloadable: boolean
+      }>
+      const files = data.filter((material) => material.document_type === 'file')
+
+      expect(response.status).toBe(200)
+      expect(files.map((material) => material.id)).toEqual(
+        expectedFiles.map(([suffix]) => `llm-2026s-${lectureSlug}-${suffix}`)
+      )
+      expect(files.every((material) => material.downloadable)).toBe(true)
+      expect(files.every((material) => !('content_url' in material))).toBe(true)
+
+      const urls = await Promise.all(
+        files.map(async (material) => {
+          const detailResponse = await fetch(`/v1/materials/${material.id}`)
+          expect(detailResponse.status).toBe(200)
+          return ((await detailResponse.json()) as { content_url: string }).content_url
+        })
+      )
+      expect(urls).toEqual(expectedFiles.map(([, url]) => url))
+    }
+  )
+
   describe('locale 連動 (currentLocale)', () => {
     it('locale=en で英訳ありコースの title が英語になる', async () => {
       setCurrentLocale('en')

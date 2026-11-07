@@ -1,5 +1,7 @@
-import { render, screen } from '@testing-library/react'
+import { useRef, useState } from 'react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+import userEvent from '@testing-library/user-event'
 import { stubMatchMedia } from '@/test/matchMedia'
 import {
   InstructorQuestionDetailPanel,
@@ -17,6 +19,29 @@ const detail: InstructorQuestionDetailItem = {
 /** インライン側パネルは aside、overlay は Radix Dialog（role=dialog）で描画される */
 function findInlinePanel() {
   return document.querySelector('aside')
+}
+
+function FocusRestoreHarness() {
+  const [open, setOpen] = useState(false)
+  const restoreFocusRef = useRef<HTMLButtonElement>(null)
+
+  return (
+    <>
+      <button ref={restoreFocusRef} type="button">
+        復帰先
+      </button>
+      <button type="button" onClick={() => setOpen(true)}>
+        詳細を開く
+      </button>
+      <InstructorQuestionDetailPanel
+        open={open}
+        onOpenChange={setOpen}
+        detail={detail}
+        forceOverlay
+        restoreFocusRef={restoreFocusRef}
+      />
+    </>
+  )
 }
 
 describe('InstructorQuestionDetailPanel', () => {
@@ -83,5 +108,19 @@ describe('InstructorQuestionDetailPanel', () => {
 
     expect(findInlinePanel()).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('overlay を閉じた後、指定された操作元へフォーカスを戻す', async () => {
+    stubMatchMedia(false)
+    const user = userEvent.setup()
+    render(<FocusRestoreHarness />)
+
+    const restoreTarget = screen.getByRole('button', { name: '復帰先' })
+    await user.click(screen.getByRole('button', { name: '詳細を開く' }))
+    const dialog = await screen.findByRole('dialog')
+
+    await user.click(within(dialog).getByRole('button'))
+
+    await waitFor(() => expect(restoreTarget).toHaveFocus())
   })
 })

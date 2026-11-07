@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import App from './App'
 import { CHANGELOG_VERSION, useChangelogSeenStore } from '@/features/changelog'
 import { useLocaleStore } from '@/stores/localeStore'
+import { mockLocaleApiResponse } from '@/test/locale-direction-test-utils'
 
 const mockApiGet = vi.fn()
 const mockApiPut = vi.fn()
@@ -48,14 +49,22 @@ vi.mock('@/pages/QuizPage', () => ({
 vi.mock('@/pages/ResultsPage', () => ({
   default: () => <div data-testid="results-page">ResultsPage</div>,
 }))
-// openapi-react-query の queryFn は response オブジェクトも参照するため、
-// モックレスポンスに response を含める
-function mockResponse(data: unknown, status = 200) {
-  return {
-    data,
-    error: undefined,
-    response: new Response(null, { status, headers: { 'Content-Length': '1' } }),
-  }
+function mockAppApiGet(courses: unknown[] = []) {
+  mockApiGet.mockImplementation((url: string) => {
+    if (url === '/v1/users/me/settings') {
+      return Promise.resolve(mockLocaleApiResponse({ display_locale: 'ja' }))
+    }
+    if (url === '/v1/users/me/courses') return Promise.resolve(mockLocaleApiResponse(courses))
+    if (url === '/v1/threads') return Promise.resolve(mockLocaleApiResponse({ threads: [] }))
+    return Promise.resolve(mockLocaleApiResponse([]))
+  })
+}
+
+async function renderAppPage(testId: string) {
+  render(<App />)
+  await waitFor(() => {
+    expect(screen.getByTestId(testId)).toBeInTheDocument()
+  })
 }
 
 describe('App', () => {
@@ -70,40 +79,28 @@ describe('App', () => {
   })
 
   it('/ でホーム画面を表示する', async () => {
-    mockApiGet.mockImplementation((url: string) => {
-      if (url === '/v1/users/me/courses') return Promise.resolve(mockResponse([]))
-      if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
-      if (url === '/v1/users/me/settings') {
-        return Promise.resolve(mockResponse({ display_locale: 'ja' }))
-      }
-      return Promise.resolve(mockResponse([]))
-    })
-
-    render(<App />)
-
-    await waitFor(() => {
-      expect(screen.getByTestId('home-page')).toBeInTheDocument()
-    })
+    mockAppApiGet()
+    await renderAppPage('home-page')
   })
 
   it('本番 App 配線でも settings 解決までは画面を出さず locale 属性を揃える', async () => {
-    let resolveSettings!: (response: ReturnType<typeof mockResponse>) => void
+    let resolveSettings!: (response: ReturnType<typeof mockLocaleApiResponse>) => void
     mockApiGet.mockImplementation((url: string) => {
       if (url === '/v1/users/me/settings') {
         return new Promise((resolve) => {
           resolveSettings = resolve
         })
       }
-      if (url === '/v1/users/me/courses') return Promise.resolve(mockResponse([]))
-      if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
-      return Promise.resolve(mockResponse([]))
+      if (url === '/v1/users/me/courses') return Promise.resolve(mockLocaleApiResponse([]))
+      if (url === '/v1/threads') return Promise.resolve(mockLocaleApiResponse({ threads: [] }))
+      return Promise.resolve(mockLocaleApiResponse([]))
     })
 
     render(<App />)
 
     expect(screen.queryByTestId('home-page')).not.toBeInTheDocument()
     await act(async () => {
-      resolveSettings(mockResponse({ display_locale: 'en' }))
+      resolveSettings(mockLocaleApiResponse({ display_locale: 'en' }))
     })
 
     expect(await screen.findByTestId('home-page')).toBeInTheDocument()
@@ -113,27 +110,11 @@ describe('App', () => {
 
   it('/courses でコースを取得し最初のコースにリダイレクトする', async () => {
     window.history.pushState({}, '', '/courses')
-    mockApiGet.mockImplementation((url: string) => {
-      if (url === '/v1/users/me/courses') {
-        return Promise.resolve(
-          mockResponse([
-            { slug: 'ml-101', title: '機械学習入門', lectures: [] },
-            { slug: 'dl-201', title: '深層学習応用', lectures: [] },
-          ])
-        )
-      }
-      if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
-      if (url === '/v1/users/me/settings') {
-        return Promise.resolve(mockResponse({ display_locale: 'ja' }))
-      }
-      return Promise.resolve(mockResponse([]))
-    })
-
-    render(<App />)
-
-    await waitFor(() => {
-      expect(screen.getByTestId('course-page')).toBeInTheDocument()
-    })
+    mockAppApiGet([
+      { slug: 'ml-101', title: '機械学習入門', lectures: [] },
+      { slug: 'dl-201', title: '深層学習応用', lectures: [] },
+    ])
+    await renderAppPage('course-page')
   })
 
   describe('changelog', () => {
@@ -143,38 +124,14 @@ describe('App', () => {
 
     it('/changelog でロードマップと更新履歴ページを表示する', async () => {
       window.history.pushState({}, '', '/changelog')
-      mockApiGet.mockImplementation((url: string) => {
-        if (url === '/v1/users/me/courses') return Promise.resolve(mockResponse([]))
-        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
-        if (url === '/v1/users/me/settings') {
-          return Promise.resolve(mockResponse({ display_locale: 'ja' }))
-        }
-        return Promise.resolve(mockResponse([]))
-      })
-
-      render(<App />)
-
-      await waitFor(() => {
-        expect(screen.getByTestId('changelog-page')).toBeInTheDocument()
-      })
+      mockAppApiGet()
+      await renderAppPage('changelog-page')
     })
 
     it('未読アップデートをユーザーメニューで示し、/changelog を開くと既読として保存する', async () => {
       const user = userEvent.setup()
-      mockApiGet.mockImplementation((url: string) => {
-        if (url === '/v1/users/me/courses') return Promise.resolve(mockResponse([]))
-        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
-        if (url === '/v1/users/me/settings') {
-          return Promise.resolve(mockResponse({ display_locale: 'ja' }))
-        }
-        return Promise.resolve(mockResponse([]))
-      })
-
-      render(<App />)
-
-      await waitFor(() => {
-        expect(screen.getByTestId('home-page')).toBeInTheDocument()
-      })
+      mockAppApiGet()
+      await renderAppPage('home-page')
       expect(screen.getByLabelText('未読のアップデートがあります')).toBeInTheDocument()
 
       await user.click(screen.getByRole('button', { name: /MSW モード/ }))
@@ -194,14 +151,7 @@ describe('App', () => {
 
   it('コースが0件の場合にエラーメッセージを表示する', async () => {
     window.history.pushState({}, '', '/courses')
-    mockApiGet.mockImplementation((url: string) => {
-      if (url === '/v1/users/me/courses') return Promise.resolve(mockResponse([]))
-      if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
-      if (url === '/v1/users/me/settings') {
-        return Promise.resolve(mockResponse({ display_locale: 'ja' }))
-      }
-      return Promise.resolve(mockResponse([]))
-    })
+    mockAppApiGet()
 
     render(<App />)
 
@@ -237,20 +187,8 @@ describe('App', () => {
     it('throw せずにホーム画面をレンダリングする', async () => {
       vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8001')
 
-      mockApiGet.mockImplementation((url: string) => {
-        if (url === '/v1/users/me/courses') return Promise.resolve(mockResponse([]))
-        if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
-        if (url === '/v1/users/me/settings') {
-          return Promise.resolve(mockResponse({ display_locale: 'ja' }))
-        }
-        return Promise.resolve(mockResponse([]))
-      })
-
-      render(<App />)
-
-      await waitFor(() => {
-        expect(screen.getByTestId('home-page')).toBeInTheDocument()
-      })
+      mockAppApiGet()
+      await renderAppPage('home-page')
     })
   })
 })

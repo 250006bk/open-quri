@@ -6,6 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ChatConversation, type ChatConversationProps } from '@/features/chat'
 import { useTranslation } from '@/i18n/messages'
 import { ChatHistoryList } from '../_shared/chat-history-list'
+import { PageCount } from '../_shared/page-count'
 import type { ChatHistoryItem } from '../_shared/types'
 
 // --- 型定義 ---
@@ -237,11 +238,7 @@ export function MaterialScreen({
     headerActions ??
     (currentPage != null && totalPages != null ? (
       <>
-        <span className="text-xs tabular-nums text-secondary-foreground">
-          <bdi dir="ltr">
-            {currentPage} / {totalPages}
-          </bdi>
-        </span>
+        <PageCount currentPage={currentPage} totalPages={totalPages} />
         {onDownload && (
           <button
             onClick={onDownload}

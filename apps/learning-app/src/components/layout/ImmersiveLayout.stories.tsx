@@ -90,8 +90,8 @@ function MaterialViewerStory({
   direction = 'ltr',
   initiallyOpen = true,
 }: {
-  direction?: 'ltr' | 'rtl'
-  initiallyOpen?: boolean
+  readonly direction?: 'ltr' | 'rtl'
+  readonly initiallyOpen?: boolean
 }) {
   const [panelOpen, setPanelOpen] = useState(initiallyOpen)
   return (
@@ -137,6 +137,7 @@ export const RightToLeft: Story = {
   render: () => <MaterialViewerStory direction="rtl" />,
 }
 
+/** モバイル幅のRTLで補助パネルの配置と、閉じた後のトリガーへのフォーカス復帰を確認する。 */
 export const MobileRightToLeft: Story = {
   globals: { viewport: { value: 'iphoneSE' } },
   render: () => <MaterialViewerStory direction="rtl" initiallyOpen={false} />,

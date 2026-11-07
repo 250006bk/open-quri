@@ -156,11 +156,12 @@ function CourseTree({
             className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground"
             aria-label={expanded ? t('nav_collapse') : t('nav_expand')}
           >
-            {expanded ? (
-              <ChevronDown className="size-3" />
-            ) : (
-              <ChevronRight className="size-3 rtl:-scale-x-100" />
-            )}
+            <ChevronRight
+              className={cn(
+                'size-3 transition-transform rtl:-scale-x-100',
+                expanded && 'rotate-90 rtl:-rotate-90'
+              )}
+            />
           </button>
         ) : (
           <span className="w-5" />
@@ -237,11 +238,12 @@ function ClosedCourses({
         className="flex w-full items-center gap-1 rounded-lg px-3 py-1 text-start text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
       >
         {/* chevron の左端を他のセクション見出しの文字の左端（px-3）に揃え、文字はその右に続ける */}
-        {expanded ? (
-          <ChevronDown className="size-3 shrink-0" />
-        ) : (
-          <ChevronRight className="size-3 shrink-0 rtl:-scale-x-100" />
-        )}
+        <ChevronRight
+          className={cn(
+            'size-3 shrink-0 transition-transform rtl:-scale-x-100',
+            expanded && 'rotate-90 rtl:-rotate-90'
+          )}
+        />
         {t('nav_closed_courses')}
       </button>
       {expanded && (

@@ -1,16 +1,7 @@
-import { ArrowUp } from 'lucide-react'
-import {
-  PromptInput,
-  PromptInputTextarea,
-  PromptInputActions,
-  PromptInputSubmit,
-  PromptInputContextPicker,
-  PromptInputContextChips,
-} from '@/components/ui/prompt-input'
 import type { PromptInputContextItem } from '@/components/ui/prompt-input'
-import { ChatSuggestions, ChatSuggestion } from '@/components/ui/chat-suggestion'
 import { useTranslation } from '@/i18n/messages'
 import { ChatHistoryList } from '../_shared/chat-history-list'
+import { ChatPromptComposer } from '../_shared/chat-prompt-composer'
 import { LectureScheduleList } from '../_shared/lecture-schedule-list'
 import type { LectureScheduleItem } from '../_shared/lecture-schedule-list'
 import type { MaterialFileType } from '../_shared/material-card'
@@ -93,29 +84,23 @@ export type CourseScreenProps = {
  * コース画面 — コーススコープの会話空間。
  * Presentational component: props で受け取った状態を描画するだけ。
  */
-export function CourseScreen({
-  title,
-  closed = false,
-  placeholder,
-  promptSuggestions = [],
-  attachedContexts = [],
-  availableContexts = [],
-  lectures = [],
-  nextLectureSlug,
-  chats = [],
-  materials = [],
-  onAttachContext,
-  onDetachContext,
-  onSubmit,
-  onPromptSuggestionClick,
-  onChatClick,
-  onRenameChat,
-  onLectureClick,
-  onMaterialClick,
-  onLinkMaterialClick,
-  onThumbnailError,
-  materialCardLayout = false,
-}: CourseScreenProps) {
+export function CourseScreen(props: Readonly<CourseScreenProps>) {
+  const {
+    title,
+    closed = false,
+    placeholder,
+    lectures = [],
+    nextLectureSlug,
+    chats = [],
+    materials = [],
+    onChatClick,
+    onRenameChat,
+    onLectureClick,
+    onMaterialClick,
+    onLinkMaterialClick,
+    onThumbnailError,
+    materialCardLayout = false,
+  } = props
   const t = useTranslation()
   const promptPlaceholder = placeholder ?? t('course_prompt_placeholder')
   return (
@@ -142,42 +127,17 @@ export function CourseScreen({
         )}
 
         {/* プロンプトサジェスト + 入力 */}
-        <div className="space-y-4">
-          {promptSuggestions.length > 0 && (
-            <ChatSuggestions className="justify-center">
-              {promptSuggestions.map((text) => (
-                <ChatSuggestion key={text} onClick={() => onPromptSuggestionClick?.(text)}>
-                  {text}
-                </ChatSuggestion>
-              ))}
-            </ChatSuggestions>
-          )}
-          <PromptInput
-            onSubmit={(e) => {
-              e.preventDefault()
-              const form = e.currentTarget
-              const textarea = form.querySelector('textarea')
-              if (textarea?.value && onSubmit) {
-                onSubmit(textarea.value)
-              }
-            }}
-          >
-            <PromptInputContextChips items={attachedContexts} onRemove={onDetachContext} />
-            <PromptInputTextarea placeholder={promptPlaceholder} />
-            <PromptInputActions>
-              <PromptInputContextPicker
-                attached={attachedContexts}
-                available={availableContexts}
-                onAttach={onAttachContext}
-                onDetach={onDetachContext}
-              />
-              <PromptInputSubmit>
-                <ArrowUp className="size-4" />
-                <span className="sr-only">{t('common_send')}</span>
-              </PromptInputSubmit>
-            </PromptInputActions>
-          </PromptInput>
-        </div>
+        <ChatPromptComposer
+          placeholder={promptPlaceholder}
+          submitLabel={t('common_send')}
+          promptSuggestions={props.promptSuggestions}
+          attachedContexts={props.attachedContexts}
+          availableContexts={props.availableContexts}
+          onAttachContext={props.onAttachContext}
+          onDetachContext={props.onDetachContext}
+          onSubmit={props.onSubmit}
+          onPromptSuggestionClick={props.onPromptSuggestionClick}
+        />
 
         {/* 講義スケジュール */}
         {lectures.length > 0 && (

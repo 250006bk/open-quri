@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import { TestApiProvider } from '@/test/api-test-utils'
+import { mockLocaleApiErrorResponse } from '@/test/locale-direction-test-utils'
 
 const mockApiGet = vi.fn()
 
@@ -84,17 +85,26 @@ describe('useLocaleBootstrap', () => {
     expect(applyLocaleSpy).toHaveBeenCalledWith('en')
   })
 
-  it('初回 GET が失敗したら en を適用して gate を解除する', async () => {
-    mockApiGet.mockResolvedValue({
-      data: undefined,
-      error: { detail: 'failed' },
-      response: new Response(null, { status: 500 }),
+  it('初回 GET 失敗後の再取得が成功したら DB の locale を適用する', async () => {
+    let calls = 0
+    mockApiGet.mockImplementation(async () => {
+      calls += 1
+      return calls === 1
+        ? mockLocaleApiErrorResponse({ detail: 'failed' }, 500)
+        : mockResponse({ display_locale: 'fr' })
     })
 
-    renderProbe()
+    const { queryClient } = renderProbe()
 
     expect(await screen.findByText('ready')).toBeInTheDocument()
-    expect(applyLocaleSpy).toHaveBeenCalledWith('en')
+    expect(applyLocaleSpy).toHaveBeenNthCalledWith(1, 'en')
+
+    await queryClient.refetchQueries({ queryKey: ['get', '/v1/users/me/settings'] })
+
+    await waitFor(() => {
+      expect(applyLocaleSpy).toHaveBeenLastCalledWith('fr')
+    })
+    expect(applyLocaleSpy).toHaveBeenCalledTimes(2)
   })
 
   it('ready 後の背景 refetch は locale を上書きしない', async () => {

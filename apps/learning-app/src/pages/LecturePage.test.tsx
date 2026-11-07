@@ -7,6 +7,11 @@ import { TestApiProvider } from '@/test/api-test-utils'
 
 const mockApiGet = vi.fn()
 const mockTrackEvent = vi.fn()
+const mockCreateZipArchive = vi.fn()
+
+vi.mock('@/lib/createZipArchive', () => ({
+  createZipArchive: (...args: unknown[]) => mockCreateZipArchive(...args),
+}))
 
 function MaterialPageProbe() {
   const { courseSlug, materialId } = useParams<{
@@ -190,6 +195,8 @@ function renderLecturePage(courseSlug = 'llm-2026s', lectureSlug = 'lecture-01')
 describe('LecturePage', () => {
   afterEach(() => {
     vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
 
   beforeEach(() => {
@@ -215,6 +222,61 @@ describe('LecturePage', () => {
 
     expect(screen.getByText('スライド')).toBeInTheDocument()
     expect(screen.getByText('参考資料')).toBeInTheDocument()
+  })
+
+  it('一括保存は教材全件を1つのZIPとして保存する', async () => {
+    const files = [
+      { ...mockMaterials[0], downloadable: true },
+      { ...mockMaterials[0], id: 'mat-3', title: '演習資料', downloadable: true },
+    ]
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
+      if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}')
+        return Promise.resolve(mockResponse(mockLecture))
+      if (url.endsWith('/materials')) return Promise.resolve(mockResponse(files))
+      if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+      return Promise.resolve(mockResponse(null))
+    })
+
+    renderLecturePage()
+    await screen.findByText('演習資料')
+
+    expect(screen.getByRole('button', { name: '一括ダウンロード' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'ダウンロード' })).toHaveLength(2)
+    for (const button of screen.getAllByRole('button', { name: 'ダウンロード' })) {
+      expect(button).not.toHaveAttribute('aria-disabled', 'true')
+    }
+
+    const clickedHrefs: string[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement
+    ) {
+      clickedHrefs.push(this.href)
+    })
+    mockCreateZipArchive.mockResolvedValue(new Blob(['zip']))
+    vi.stubGlobal('URL', class extends URL {})
+    URL.createObjectURL = vi.fn(() => 'blob:materials')
+    URL.revokeObjectURL = vi.fn()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = input instanceof Request ? input.url : String(input)
+      if (url.startsWith('https://example.com/')) return new Response('file')
+      const id = url.includes('mat-3') ? 'mat-3' : 'mat-1'
+      return new Response(
+        JSON.stringify({
+          ...mockMaterialDetail,
+          id,
+          content_url: `https://example.com/${id}.pdf`,
+        }),
+        {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }
+      )
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: '一括ダウンロード' }))
+    await waitFor(() => expect(clickedHrefs).toEqual(['blob:materials']))
+    expect(mockCreateZipArchive.mock.calls[0]?.[0]).toHaveLength(2)
   })
 
   it.each([

@@ -18,7 +18,7 @@ const SAMPLE_SCOPE = '機械学習入門 / 第3回 ニューラルネットワ�
  * 理由を示す。送信・エラー処理は ChatPage が担う presentational コンポーネント。
  */
 const meta = {
-  title: 'Chat/InstructorQuestionPopover',
+  title: 'Components/chat/InstructorQuestionPopover',
   component: InstructorQuestionPopover,
   tags: ['autodocs'],
   parameters: { layout: 'centered' },

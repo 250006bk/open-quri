@@ -5,6 +5,7 @@ import { useViewTransitionNavigate as useNavigate } from '@/lib/useViewTransitio
 import { ErrorBoundary } from 'react-error-boundary'
 import { Download, ExternalLink, FolderOpen, ZoomIn, ZoomOut } from 'lucide-react'
 import { MaterialScreen } from '@/components/screen/material/material-screen'
+import { PageCount } from '@/components/screen/_shared/page-count'
 import { CitationPreviewDialog } from '@/components/screen/_shared/citation-preview-dialog'
 import { Button } from '@/components/ui/button'
 import type { CitationSourceItem } from '@/components/ui/citation-sources'
@@ -378,9 +379,11 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
   const viewerActions =
     totalPages != null ? (
       <>
-        <span className="whitespace-nowrap text-xs tabular-nums text-secondary-foreground">
-          {currentPage} / {totalPages}
-        </span>
+        <PageCount
+          currentPage={currentPage}
+          totalPages={totalPages}
+          className="whitespace-nowrap"
+        />
         <div className="mx-1 h-4 w-px bg-secondary-foreground/30" />
         <button
           onClick={() => setZoom((z) => Math.max(0.25, z - 0.25))}

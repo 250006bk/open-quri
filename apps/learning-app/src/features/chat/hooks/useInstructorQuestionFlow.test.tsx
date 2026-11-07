@@ -4,7 +4,8 @@ import { type ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { TestApiProvider } from '@/test/api-test-utils'
-import { t } from '@/i18n/messages'
+import { t, translate } from '@/i18n/messages'
+import { useLocaleStore } from '@/stores/localeStore'
 import {
   mergeInstructorQuestionMarkers,
   useInstructorQuestionFlow,
@@ -163,6 +164,22 @@ describe('useInstructorQuestionFlow', () => {
     expect(result.current.instructorQuestion?.scopeLabel).toBe('ML 101')
   })
 
+  it('言語を切り替えると disabledReason も切り替わる', () => {
+    const key = 'chat_ask_instructor_scope_required'
+    useLocaleStore.getState().setLocale('en')
+
+    try {
+      const { result } = renderFlow({ scope: null })
+      expect(result.current.instructorQuestion?.disabledReason).toBe(translate('en', key))
+
+      act(() => useLocaleStore.getState().setLocale('ja'))
+
+      expect(result.current.instructorQuestion?.disabledReason).toBe(translate('ja', key))
+    } finally {
+      useLocaleStore.getState().setLocale('ja')
+    }
+  })
+
   it('コースが許可していなければボタン自体を出さない', async () => {
     mockApi({ instructorQuestionEnabled: false })
     const { result, rerender } = renderFlow()
@@ -236,6 +253,48 @@ describe('useInstructorQuestionFlow', () => {
     expect(result.current.errorDialogMessage).toBeNull()
     expect(result.current.instructorQuestions).toHaveLength(0)
     expect(result.current.instructorQuestion?.submitted).toBe(false)
+  })
+
+  it('送信中に言語を切り替えた後に届いた入力エラーは現在の言語で表示する', async () => {
+    useLocaleStore.getState().setLocale('ja')
+    const fetchSpy = mockApi()
+    let resolveResponse!: (response: Response) => void
+    const pendingResponse = new Promise<Response>((resolve) => {
+      resolveResponse = resolve
+    })
+    fetchSpy.mockReturnValue(pendingResponse)
+
+    const { result } = renderFlow()
+    await waitFor(() => expect(result.current.instructorQuestion?.canAskInstructor).toBe(true))
+
+    try {
+      let submit!: Promise<void>
+      await act(async () => {
+        submit = result.current.instructorQuestion!.onSubmit(
+          MESSAGE_ID,
+          '講師への質問'
+        ) as unknown as Promise<void>
+        await Promise.resolve()
+      })
+
+      act(() => useLocaleStore.getState().setLocale('en'))
+
+      await act(async () => {
+        resolveResponse(
+          new Response(JSON.stringify({ detail: 'invalid' }), {
+            status: 422,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        )
+        await submit
+      })
+
+      expect(result.current.instructorQuestion?.validationError).toBe(
+        translate('en', 'chat_ask_instructor_validation_error')
+      )
+    } finally {
+      act(() => useLocaleStore.getState().setLocale('ja'))
+    }
   })
 
   it('サーバーの質問を真実とし、まだ載っていないストアの質問だけを補完する', async () => {

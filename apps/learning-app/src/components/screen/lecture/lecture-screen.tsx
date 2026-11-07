@@ -1,20 +1,11 @@
-import { ArrowUp } from 'lucide-react'
 import { TopicScoreList } from '@/features/quiz'
 import type { MaterialDownloadState, MaterialDownloadErrorReason } from '@/features/course'
-import {
-  PromptInput,
-  PromptInputTextarea,
-  PromptInputActions,
-  PromptInputSubmit,
-  PromptInputContextPicker,
-  PromptInputContextChips,
-} from '@/components/ui/prompt-input'
 import type { PromptInputContextItem } from '@/components/ui/prompt-input'
-import { ChatSuggestions, ChatSuggestion } from '@/components/ui/chat-suggestion'
 import { useTranslation } from '@/i18n/messages'
 import { useLocaleStore } from '@/stores/localeStore'
 import { formatScheduleParts } from '@/lib/date'
 import { ChatHistoryList } from '../_shared/chat-history-list'
+import { ChatPromptComposer } from '../_shared/chat-prompt-composer'
 import type { ChatHistoryItem } from '../_shared/types'
 import { LectureMaterialSection } from './lecture-material-section'
 import type { LectureMaterialSectionProps, MaterialItem } from './lecture-material-section'
@@ -49,8 +40,9 @@ export type LectureScreenProps = Pick<
   | 'materialCardLayout'
   | 'downloadStates'
   | 'downloadErrorReasons'
+  | 'archiveDownload'
   | 'onDownloadMaterials'
-  | 'supportsBulkDownload'
+  | 'onDownloadAllMaterials'
 > & {
   /** 講義タイトル */
   title: string
@@ -119,8 +111,9 @@ export function LectureScreen({
   materialCardLayout,
   downloadStates,
   downloadErrorReasons,
+  archiveDownload,
   onDownloadMaterials,
-  supportsBulkDownload,
+  onDownloadAllMaterials,
   onQuizClick,
   onSessionClick,
   onSubmit,
@@ -156,42 +149,17 @@ export function LectureScreen({
         </div>
 
         {/* プロンプトサジェスト + 入力 */}
-        <div className="space-y-4">
-          {promptSuggestions.length > 0 && (
-            <ChatSuggestions className="justify-center">
-              {promptSuggestions.map((text) => (
-                <ChatSuggestion key={text} onClick={() => onPromptSuggestionClick?.(text)}>
-                  {text}
-                </ChatSuggestion>
-              ))}
-            </ChatSuggestions>
-          )}
-          <PromptInput
-            onSubmit={(e) => {
-              e.preventDefault()
-              const form = e.currentTarget
-              const textarea = form.querySelector('textarea')
-              if (textarea?.value && onSubmit) {
-                onSubmit(textarea.value)
-              }
-            }}
-          >
-            <PromptInputContextChips items={attachedContexts} onRemove={onDetachContext} />
-            <PromptInputTextarea placeholder={promptPlaceholder} />
-            <PromptInputActions>
-              <PromptInputContextPicker
-                attached={attachedContexts}
-                available={availableContexts}
-                onAttach={onAttachContext}
-                onDetach={onDetachContext}
-              />
-              <PromptInputSubmit>
-                <ArrowUp className="size-4" />
-                <span className="sr-only">{t('common_send')}</span>
-              </PromptInputSubmit>
-            </PromptInputActions>
-          </PromptInput>
-        </div>
+        <ChatPromptComposer
+          placeholder={promptPlaceholder}
+          submitLabel={t('common_send')}
+          promptSuggestions={promptSuggestions}
+          attachedContexts={attachedContexts}
+          availableContexts={availableContexts}
+          onAttachContext={onAttachContext}
+          onDetachContext={onDetachContext}
+          onSubmit={onSubmit}
+          onPromptSuggestionClick={onPromptSuggestionClick}
+        />
 
         {/* コンテンツカード（教材 + 理解度チェック） */}
         <LectureMaterialSection
@@ -202,8 +170,9 @@ export function LectureScreen({
           materialCardLayout={materialCardLayout}
           downloadStates={downloadStates}
           downloadErrorReasons={downloadErrorReasons}
+          archiveDownload={archiveDownload}
           onDownloadMaterials={onDownloadMaterials}
-          supportsBulkDownload={supportsBulkDownload}
+          onDownloadAllMaterials={onDownloadAllMaterials}
           showQuizUnavailableCard={showQuizUnavailableCard}
         />
 

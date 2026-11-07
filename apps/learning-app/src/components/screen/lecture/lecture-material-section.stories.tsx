@@ -107,6 +107,7 @@ export const WithBulkDownload: Story = {
   args: {
     materials: downloadableSet,
     onDownloadMaterials: () => {},
+    onDownloadAllMaterials: () => {},
   },
 }
 
@@ -120,20 +121,6 @@ export const SingleDownloadable: Story = {
   args: {
     materials: [slide, restricted, paperLink],
     onDownloadMaterials: () => {},
-  },
-}
-
-/**
- * タッチ主体の端末（iPhone / iPad / Android）で開いたときの見え方。
- * 一括ボタンだけを出さず、カードごとのダウンロードはそのまま残す。
- *
- * @summary タッチ端末では一括ボタンを出さない
- */
-export const BulkDownloadUnavailable: Story = {
-  args: {
-    materials: downloadableSet,
-    onDownloadMaterials: () => {},
-    supportsBulkDownload: false,
   },
 }
 
