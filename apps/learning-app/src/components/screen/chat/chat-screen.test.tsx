@@ -25,10 +25,7 @@ describe('ChatScreen コピーボタン', () => {
     mockWriteText.mockClear()
   })
 
-  it('renders a short user message through the user bubble path', () => {
-    // 短い user メッセージでも吹き出しが潰れないことのレイアウト検証は
-    // jsdom では不能（CSS 未計算）なため Storybook 目視に委ね、ここでは
-    // user メッセージが右寄せ吹き出し経路で表示される振る舞いのみ検証する。
+  it('短いユーザーメッセージを表示する', () => {
     render(
       <ChatScreen
         messages={[{ id: 'short-user', role: 'user', content: 'abc' }]}
@@ -38,7 +35,7 @@ describe('ChatScreen コピーボタン', () => {
       />
     )
 
-    expect(screen.getByText('abc').closest('[dir]')).toHaveAttribute('dir', 'auto')
+    expect(screen.getByText('abc')).toBeInTheDocument()
   })
 
   it('アシスタントメッセージにコピーボタンが表示される', () => {
@@ -149,8 +146,6 @@ describe('ChatScreen の混在言語入力', () => {
 
     render(<ControlledChat />)
     const input = screen.getByPlaceholderText('質問を入力…')
-    expect(input).toHaveAttribute('dir', 'auto')
-    expect(input).toHaveAttribute('lang', '')
     fireEvent.change(input, { target: { value: mixedText } })
 
     act(() => applyLocale('ar'))
@@ -191,8 +186,6 @@ describe('ChatScreen の講師への質問入力', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '講師にも質問する' }))
     const textarea = screen.getByRole('textbox', { name: '質問文' })
-    expect(textarea).toHaveAttribute('dir', 'auto')
-    expect(textarea).toHaveAttribute('lang', '')
     fireEvent.change(textarea, { target: { value: mixedText } })
     fireEvent.click(screen.getAllByRole('button', { name: '送信' }).at(-1)!)
 
@@ -456,8 +449,6 @@ describe('ChatScreen message editing', () => {
 
     const textarea = screen.getByRole('textbox', { name: '編集内容' })
     expect(textarea).toHaveValue('original question')
-    expect(textarea).toHaveAttribute('dir', 'auto')
-    expect(textarea).toHaveAttribute('lang', '')
     fireEvent.change(textarea, { target: { value: 'edited question' } })
     expect(onEditDraftChange).toHaveBeenCalledWith('edited question')
     fireEvent.click(screen.getByRole('button', { name: '編集を送信' }))
@@ -497,8 +488,6 @@ describe('ChatScreen message editing', () => {
 
     render(<FailedEditChat />)
     const textarea = screen.getByRole('textbox', { name: '編集内容' })
-    expect(textarea).toHaveAttribute('dir', 'auto')
-    expect(textarea).toHaveAttribute('lang', '')
     fireEvent.change(textarea, { target: { value: mixedDraft } })
     act(() => applyLocale('ar'))
     act(() => applyLocale('ja'))

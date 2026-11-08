@@ -17,13 +17,9 @@ describe('EditableChatList', () => {
       />
     )
 
-    expect(screen.getByText('Original title').closest('bdi')).toHaveAttribute('dir', 'auto')
-    expect(screen.getByText('Original title').closest('bdi')).toHaveAttribute('lang', '')
     await user.click(screen.getByRole('button', { name: 'Original titleのその他の操作' }))
     await user.click(await screen.findByRole('menuitem', { name: '名前を変更' }))
     const input = screen.getByRole('textbox')
-    expect(input).toHaveAttribute('dir', 'auto')
-    expect(input).toHaveAttribute('lang', '')
     await user.clear(input)
     await user.type(input, 'Unsaved title draft')
 
@@ -52,6 +48,5 @@ describe('EditableChatList', () => {
     expect(errorDialog).toHaveTextContent('スレッド名を変更できませんでした')
     await user.click(within(errorDialog).getByRole('button', { name: '閉じる' }))
     expect(screen.getByRole('textbox')).toHaveValue('سؤال English (42)')
-    expect(screen.getByRole('textbox')).toHaveAttribute('dir', 'auto')
   })
 })

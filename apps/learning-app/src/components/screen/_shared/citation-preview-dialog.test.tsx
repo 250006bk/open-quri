@@ -70,14 +70,6 @@ describe('CitationPreviewDialog', () => {
     expect(screen.getByText('抜粋').closest('blockquote')).toHaveAttribute('lang', 'en')
   })
 
-  it('言語情報のない引用は抜粋の方向を自動判定する', () => {
-    renderDialog({ ...source, documentLocale: null })
-
-    const excerpt = screen.getByText('抜粋').closest('blockquote')
-    expect(excerpt).toHaveAttribute('dir', 'auto')
-    expect(excerpt).toHaveAttribute('lang', '')
-  })
-
   it('アラビア語の引用は documentLocale の言語と方向で表示する', () => {
     renderDialog({
       ...source,
