@@ -11,7 +11,7 @@ const meta = {
 } satisfies Meta<typeof ChatMarkdown>
 
 export default meta
-type Story = StoryObj<typeof meta>
+type Story = StoryObj<typeof MixedDirectionListsStory>
 
 const listCases = [
   { title: '空行のない箇条書き', markdown: '- عنصر عربي\n- English item' },
@@ -55,7 +55,7 @@ export const MixedDirectionLists: Story = {
   play: async ({ canvas, canvasElement }) => {
     const window = canvasElement.ownerDocument.defaultView!
     for (const direction of ['LTR', 'RTL']) {
-      await userEvent.click(canvas.getByRole('button', { name: direction, exact: true }))
+      await userEvent.click(canvas.getByRole('button', { name: direction }))
       for (const { title } of listCases) {
         const section = canvas.getByRole('region', { name: title })
         for (const item of section.querySelectorAll('li')) {
