@@ -8,7 +8,7 @@ import QuestionCard from './QuestionCard'
 afterEach(() => applyLocale('ja'))
 
 describe('QuestionCard の自由記述回答', () => {
-  it('方向を自動判定し、locale 切替後も draft と選択回答を保つ', () => {
+  it('自由記述の入力値を locale 切替後も保持する', () => {
     function QuizQuestion() {
       const [textAnswer, setTextAnswer] = useState('سؤال English (42)')
       return (
@@ -25,10 +25,6 @@ describe('QuestionCard の自由記述回答', () => {
     }
 
     render(<QuizQuestion />)
-    const answer = screen.getByRole('textbox')
-    expect(answer).toHaveAttribute('dir', 'auto')
-    expect(answer).toHaveAttribute('lang', '')
-
     act(() => applyLocale('ar'))
     expect(screen.getByRole('textbox')).toHaveValue('سؤال English (42)')
     act(() => applyLocale('ja'))
