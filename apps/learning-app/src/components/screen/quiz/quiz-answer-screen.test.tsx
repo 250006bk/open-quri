@@ -148,13 +148,13 @@ describe('QuizAnswerScreen', () => {
     it('進捗数が表示される', () => {
       renderScreen()
 
-      expect(screen.getByText('1 / 3問')).toBeInTheDocument()
+      expect(screen.getByText('1 / 3').closest('span')).toHaveTextContent('1 / 3問')
     })
 
     it('currentIndex=1 のとき進捗数が更新される', () => {
       renderScreen({ currentIndex: 1 })
 
-      expect(screen.getByText('2 / 3問')).toBeInTheDocument()
+      expect(screen.getByText('2 / 3').closest('span')).toHaveTextContent('2 / 3問')
     })
   })
 })
