@@ -311,7 +311,7 @@ body::after {
   .chat-markdown ol {
     margin-top: 0.5em;
     margin-bottom: 0.5em;
-    padding-inline-start: 1.5em;
+    padding-inline: 0;
   }
 
   .chat-markdown ul {
@@ -325,6 +325,8 @@ body::after {
   .chat-markdown li {
     margin-top: 0.25em;
     margin-bottom: 0.25em;
+    /* 混在リストでも各項目の読み始める側にマーカーの余白を確保する。 */
+    margin-inline-start: 1.5em;
   }
 
   .chat-markdown strong {

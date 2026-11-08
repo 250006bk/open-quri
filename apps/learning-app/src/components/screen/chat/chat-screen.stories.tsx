@@ -375,16 +375,17 @@ export const MixedLanguage: Story = {
     for (const buttonName of ['Arabic UI', 'English UI']) {
       await userEvent.click(canvas.getByRole('button', { name: buttonName }))
       const currentParagraph = canvas.getByText('فقرة عربية')
-      const list = currentParagraph.closest('ul')!
-      const listStyle = window.getComputedStyle(list)
+      const arabicItem = currentParagraph.closest('li')!
+      const englishItem = canvas.getByText('English list item').closest('li')!
       const link = canvas.getByRole('link', { name: 'رابط عربي' })
       const linkParagraph = link.closest('p')!
 
-      await expect(listStyle.direction).toBe('rtl')
+      await expect(window.getComputedStyle(arabicItem).direction).toBe('rtl')
+      await expect(window.getComputedStyle(englishItem).direction).toBe('ltr')
       await expect(window.getComputedStyle(currentParagraph).direction).toBe('rtl')
-      await expect(Number.parseFloat(listStyle.paddingRight)).toBeGreaterThan(
-        Number.parseFloat(listStyle.paddingLeft)
-      )
+      await expect(
+        Number.parseFloat(window.getComputedStyle(arabicItem).marginRight)
+      ).toBeGreaterThan(Number.parseFloat(window.getComputedStyle(arabicItem).marginLeft))
       await expect(window.getComputedStyle(linkParagraph).direction).toBe('rtl')
     }
   },

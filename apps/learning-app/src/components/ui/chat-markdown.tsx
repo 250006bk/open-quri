@@ -24,7 +24,7 @@ function autoDirection<Tag extends keyof JSX.IntrinsicElements>(tag: Tag) {
     const cleanProps = cleanMarkdownElementProps<Tag>(props)
     const isInsideList = useContext(MarkdownListContext)
 
-    // 親リストの dir=auto が本文を判定できるよう、段落はリストの方向を継承する。
+    // 項目の dir=auto が本文を判定できるよう、段落は項目の方向を継承する。
     if (tag === 'p' && isInsideList) {
       return createElement(tag, { ...cleanProps, lang: '' })
     }
@@ -61,6 +61,7 @@ const autoDirectionTags = [
   'h4',
   'h5',
   'h6',
+  'li',
   'blockquote',
   'th',
   'td',

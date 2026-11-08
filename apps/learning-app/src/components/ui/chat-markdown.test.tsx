@@ -107,7 +107,7 @@ describe('ChatMarkdown — コードブロックとインラインコードの�
     it.each([
       { name: '箇条書き', marker: '-', tag: 'ul' },
       { name: '番号付きリスト', marker: '1.', tag: 'ol' },
-    ])('$name の段落をリストの方向判定に含める', ({ marker, tag }) => {
+    ])('$name の段落を項目の方向判定に含める', ({ marker, tag }) => {
       const markdown = `${marker} فقرة عربية\n\n${marker} فقرة أخرى\n\n${marker} English item`
       const { container } = render(<ChatMarkdown>{markdown}</ChatMarkdown>)
       const list = container.querySelector(tag)!
