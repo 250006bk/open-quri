@@ -170,18 +170,11 @@ describe('SettingsDialog locale direction', () => {
   it('PATCH failure が RTL UI を元に戻してもチャットと Quiz の draft・選択を保つ', async () => {
     const user = userEvent.setup()
     const mixedChatDraft = 'مرحبا English (42) https://example.com'
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-    })
 
     render(
-      <QueryClientProvider client={queryClient}>
-        <TestApiProvider>
-          <LocaleProvider>
-            <PreservationHarness />
-          </LocaleProvider>
-        </TestApiProvider>
-      </QueryClientProvider>
+      <LocaleDirectionTestProviders>
+        <PreservationHarness />
+      </LocaleDirectionTestProviders>
     )
 
     const chatInput = screen.getByPlaceholderText('質問を入力…')
@@ -202,7 +195,7 @@ describe('SettingsDialog locale direction', () => {
         expect(answerButton).not.toBeDisabled()
       })
     }
-    let rejectPatch!: (response: ReturnType<typeof mockErrorResponse>) => void
+    let rejectPatch!: (response: ReturnType<typeof mockLocaleApiErrorResponse>) => void
     mockApiPatch.mockReturnValue(
       new Promise((resolve) => {
         rejectPatch = resolve
@@ -212,7 +205,7 @@ describe('SettingsDialog locale direction', () => {
 
     await expectLocaleDirection('ar', 'rtl')
     await act(async () => {
-      rejectPatch(mockErrorResponse({ detail: 'unsupported', status: 422 }, 422))
+      rejectPatch(mockLocaleApiErrorResponse({ detail: 'unsupported', status: 422 }, 422))
     })
     await screen.findByText(jaMessages.error_unsupported_locale)
 
