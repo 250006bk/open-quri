@@ -1,5 +1,5 @@
 import ReactMarkdown, { type Components } from 'react-markdown'
-import { Children, createElement, isValidElement } from 'react'
+import { Children, createContext, createElement, isValidElement, useContext } from 'react'
 import type { ComponentProps, JSX, ReactElement } from 'react'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
@@ -7,6 +7,8 @@ import rehypeKatex from 'rehype-katex'
 import { CodeBlock } from './code-block'
 
 type MarkdownElementProps<Tag extends keyof JSX.IntrinsicElements> = ComponentProps<Tag>
+
+const MarkdownListContext = createContext(false)
 
 function cleanMarkdownElementProps<Tag extends keyof JSX.IntrinsicElements>(
   props: MarkdownElementProps<Tag>
@@ -20,9 +22,31 @@ function cleanMarkdownElementProps<Tag extends keyof JSX.IntrinsicElements>(
 function autoDirection<Tag extends keyof JSX.IntrinsicElements>(tag: Tag) {
   return function AutoDirectionBlock(props: MarkdownElementProps<Tag>) {
     const cleanProps = cleanMarkdownElementProps<Tag>(props)
+    const isInsideList = useContext(MarkdownListContext)
+
+    // 親リストの dir=auto が本文を判定できるよう、段落はリストの方向を継承する。
+    if (tag === 'p' && isInsideList) {
+      return createElement(tag, { ...cleanProps, lang: '' })
+    }
     return createElement(tag, { ...cleanProps, dir: 'auto', lang: '' })
   }
 }
+
+function listDirection<Tag extends 'ul' | 'ol'>(tag: Tag) {
+  return function MarkdownList(props: MarkdownElementProps<Tag>) {
+    const cleanProps = cleanMarkdownElementProps<Tag>(props)
+    return (
+      <MarkdownListContext.Provider value>
+        {createElement(tag, { ...cleanProps, dir: 'auto', lang: '' })}
+      </MarkdownListContext.Provider>
+    )
+  }
+}
+
+const listDirectionComponents = {
+  ul: listDirection('ul'),
+  ol: listDirection('ol'),
+} satisfies Pick<Components, 'ul' | 'ol'>
 
 function TableRenderer(props: MarkdownElementProps<'table'>) {
   const cleanProps = cleanMarkdownElementProps<'table'>(props)
@@ -37,9 +61,6 @@ const autoDirectionTags = [
   'h4',
   'h5',
   'h6',
-  'ul',
-  'ol',
-  'li',
   'blockquote',
   'th',
   'td',
@@ -120,6 +141,7 @@ export function ChatMarkdown({ children }: { children: string }) {
       rehypePlugins={[rehypeKatex]}
       components={{
         ...autoDirectionComponents,
+        ...listDirectionComponents,
         a: LinkRenderer,
         span: SpanRenderer,
         code: InlineCodeRenderer,

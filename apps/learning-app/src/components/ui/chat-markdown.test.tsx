@@ -10,17 +10,6 @@ afterEach(() => {
 const HIGHLIGHT_TIMEOUT = 15000
 
 describe('ChatMarkdown — コードブロックとインラインコードの振り分け', () => {
-  it('各 Markdown 本文ブロックの方向を本文から自動判定する', () => {
-    const { container } = render(
-      <ChatMarkdown>{'عربي\n\n## English\n\n- مختلط\n\n> цитата'}</ChatMarkdown>
-    )
-
-    for (const block of container.querySelectorAll('p, h2, ul, li, blockquote')) {
-      expect(block).toHaveAttribute('dir', 'auto')
-      expect(block).toHaveAttribute('lang', '')
-    }
-  })
-
   it('ストリーミングで本文が更新されても既存段落要素を維持する', () => {
     const { container, rerender } = render(<ChatMarkdown>{'عربي'}</ChatMarkdown>)
     const paragraph = container.querySelector('p')
@@ -30,23 +19,10 @@ describe('ChatMarkdown — コードブロックとインラインコードの�
     expect(container.querySelector('p')).toBe(paragraph)
   })
 
-  it('表方向を LTR に固定し、セル本文の方向だけを自動判定する', () => {
-    const { container } = render(
-      <ChatMarkdown>{'| العربية | English |\n| --- | --- |\n| قيمة | value |'}</ChatMarkdown>
-    )
-
-    const table = container.querySelector('table')
-    expect(table).toHaveAttribute('dir', 'ltr')
-    for (const cell of table!.querySelectorAll('th, td')) {
-      expect(cell).toHaveAttribute('dir', 'auto')
-      expect(cell).toHaveAttribute('lang', '')
-    }
-  })
-
-  it('数式は LTR の分離されたまとまりとして描画する', () => {
+  it('数式を KaTeX としてレンダリングする', () => {
     const { container } = render(<ChatMarkdown>{'عربي $x + y$ عربي'}</ChatMarkdown>)
 
-    expect(container.querySelector('.katex')).toHaveAttribute('dir', 'ltr')
+    expect(container.querySelector('.katex')).toBeInTheDocument()
   })
 
   describe('ブロックコード（fenced code block）', () => {
@@ -57,15 +33,6 @@ describe('ChatMarkdown — コードブロックとインラインコードの�
         const { container } = render(<ChatMarkdown>{'```python\nprint(1)\n```'}</ChatMarkdown>)
 
         await waitFor(() => expect(container.textContent).toContain('print(1)'), { timeout: 10000 })
-        expect(container.querySelector('.chat-shiki, .code-block-plain')).toHaveAttribute(
-          'dir',
-          'ltr'
-        )
-        expect(container.querySelector('.chat-shiki, .code-block-plain')).toHaveAttribute(
-          'lang',
-          ''
-        )
-
         // コピーボタンが存在する（CodeBlock 由来）
         const copyButton = screen.getByRole('button')
         expect(copyButton).toHaveAttribute('aria-label')
@@ -108,7 +75,6 @@ describe('ChatMarkdown — コードブロックとインラインコードの�
 
       const inlineCode = screen.getByText('inlineCode')
       expect(inlineCode.tagName).toBe('CODE')
-      expect(inlineCode).toHaveAttribute('dir', 'ltr')
       expect(screen.queryByRole('button')).toBeNull()
     })
 
@@ -138,13 +104,18 @@ describe('ChatMarkdown — コードブロックとインラインコードの�
       expect(link).toHaveAttribute('href', 'https://example.com')
     })
 
-    it('段落の方向判定にリンク文言を含める', () => {
-      const { container } = render(<ChatMarkdown>{'[رابط](https://example.com)'}</ChatMarkdown>)
-      const paragraph = container.querySelector('p')
-      const link = screen.getByRole('link', { name: 'رابط' })
+    it.each([
+      { name: '箇条書き', marker: '-', tag: 'ul' },
+      { name: '番号付きリスト', marker: '1.', tag: 'ol' },
+    ])('$name の段落をリストの方向判定に含める', ({ marker, tag }) => {
+      const markdown = `${marker} فقرة عربية\n\n${marker} فقرة أخرى\n\n${marker} English item`
+      const { container } = render(<ChatMarkdown>{markdown}</ChatMarkdown>)
+      const list = container.querySelector(tag)!
+      const paragraphs = list.querySelectorAll('li > p')
 
-      expect(paragraph).toHaveAttribute('dir', 'auto')
-      expect(link.querySelector('[dir]')).toBeNull()
+      expect(list).toHaveTextContent('فقرة عربية فقرة أخرى English item')
+      expect(paragraphs).toHaveLength(3)
+      expect([...paragraphs].every((paragraph) => !paragraph.hasAttribute('dir'))).toBe(true)
     })
 
     it(

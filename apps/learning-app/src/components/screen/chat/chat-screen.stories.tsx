@@ -283,7 +283,10 @@ Start at https://example.com ثم تابع بالعربية.
 
 ## English heading
 
-- قائمة عربية
+- فقرة عربية
+
+- فقرة أخرى
+
 - English list item
 
 | عربية | English |
@@ -314,45 +317,77 @@ const result = "hello"
 function MixedLanguageStory() {
   const [input, setInput] = useState('مرحبا English (42) https://example.com')
   const [submitted, setSubmitted] = useState<string | null>(null)
+  const [uiDirection, setUiDirection] = useState<'ltr' | 'rtl'>('ltr')
   const messages = submitted
     ? [...mixedLanguageMessages, { id: 'submitted', role: 'user' as const, content: submitted }]
     : mixedLanguageMessages
 
   return (
-    <ChatLayout>
-      <ChatScreen
-        messages={messages}
-        inputValue={input}
-        inputPrefix={
-          <div className="flex items-center gap-2 py-1">
-            <button
-              type="button"
-              className="rounded border px-2 py-1 text-xs"
-              onClick={() => applyLocale('ar')}
-            >
-              Arabic UI
-            </button>
-            <button
-              type="button"
-              className="rounded border px-2 py-1 text-xs"
-              onClick={() => applyLocale('en')}
-            >
-              English UI
-            </button>
-          </div>
-        }
-        onInputChange={setInput}
-        onSubmit={(value) => {
-          setSubmitted(value)
-          setInput('')
-        }}
-      />
-    </ChatLayout>
+    <div dir={uiDirection}>
+      <ChatLayout>
+        <ChatScreen
+          messages={messages}
+          inputValue={input}
+          inputPrefix={
+            <div className="flex items-center gap-2 py-1">
+              <button
+                type="button"
+                className="rounded border px-2 py-1 text-xs"
+                onClick={() => {
+                  applyLocale('ar')
+                  setUiDirection('rtl')
+                }}
+              >
+                Arabic UI
+              </button>
+              <button
+                type="button"
+                className="rounded border px-2 py-1 text-xs"
+                onClick={() => {
+                  applyLocale('en')
+                  setUiDirection('ltr')
+                }}
+              >
+                English UI
+              </button>
+            </div>
+          }
+          onInputChange={setInput}
+          onSubmit={(value) => {
+            setSubmitted(value)
+            setInput('')
+          }}
+        />
+      </ChatLayout>
+    </div>
   )
 }
 
+/**
+ * UI の LTR / RTL を切り替え、リンクと段落付きリストの本文方向・マーカー位置を確認する。
+ * @summary UI方向に左右されない混在言語の本文とリスト表示
+ */
 export const MixedLanguage: Story = {
   render: () => <MixedLanguageStory />,
+  play: async ({ canvas }) => {
+    const window = canvas.getByText('فقرة عربية').ownerDocument.defaultView!
+
+    for (const buttonName of ['Arabic UI', 'English UI']) {
+      await userEvent.click(canvas.getByRole('button', { name: buttonName }))
+      const currentParagraph = canvas.getByText('فقرة عربية')
+      const list = currentParagraph.closest('ul')!
+      const listStyle = window.getComputedStyle(list)
+      const link = canvas.getByRole('link', { name: 'رابط عربي' })
+      const linkParagraph = link.closest('p')!
+
+      await expect(listStyle.direction).toBe('rtl')
+      await expect(window.getComputedStyle(currentParagraph).direction).toBe('rtl')
+      await expect(Number.parseFloat(listStyle.paddingRight)).toBeGreaterThan(
+        Number.parseFloat(listStyle.paddingLeft)
+      )
+      await expect(window.getComputedStyle(linkParagraph).direction).toBe('rtl')
+    }
+  },
 }
 
 /** 空状態（サジェストあり） */
