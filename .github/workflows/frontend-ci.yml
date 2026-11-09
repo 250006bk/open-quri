@@ -26,7 +26,7 @@ env:
   NODE_VERSION: '24'
 
 jobs:
-  # 通常のテストは jsdom、数式レイアウトは Chromium で検証する。
+  # 通常のテストは jsdom、数式レイアウトと Storybook の play function は Chromium で検証する。
   learning-app:
     name: Code Quality Checks (learning-app)
     runs-on: ubuntu-latest
@@ -76,6 +76,13 @@ jobs:
         run: |
           "$CHROMIUM_EXECUTABLE_PATH" --version
           pnpm --filter learning-app test:math-layout
+
+      # hover・見切れ・要素の位置など、jsdom では計算されないレイアウトに依存する振る舞いを
+      # Storybook の play function で検証する。
+      - name: Run Storybook play functions in Chromium
+        env:
+          CHROMIUM_EXECUTABLE_PATH: /usr/bin/chromium
+        run: pnpm --filter learning-app test:storybook
 
       - name: Verify production build
         run: pnpm --filter learning-app build
