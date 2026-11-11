@@ -23,6 +23,18 @@ const listCases = [
     title: '言語の異なる入れ子リスト',
     markdown: '- عنصر عربي\n  - English nested item\n- English item\n  - عنصر متداخل',
   },
+  {
+    title: '同じ項目の異なる言語の段落',
+    markdown: '- English paragraph\n\n  فقرة عربية لاحقة',
+    itemDirections: ['ltr'],
+    paragraphDirections: ['ltr', 'rtl'],
+  },
+  {
+    title: 'アラビア語の見出しだけの項目',
+    markdown: '-\n  ### عنوان عربي',
+    itemDirections: ['rtl'],
+    headingDirections: ['rtl'],
+  },
 ]
 
 function MixedDirectionListsStory() {
@@ -56,19 +68,28 @@ export const MixedDirectionLists: Story = {
     const window = canvasElement.ownerDocument.defaultView!
     for (const direction of ['LTR', 'RTL']) {
       await userEvent.click(canvas.getByRole('button', { name: direction }))
-      for (const { title } of listCases) {
+      for (const { title, itemDirections, paragraphDirections, headingDirections } of listCases) {
         const section = canvas.getByRole('region', { name: title })
-        for (const item of section.querySelectorAll('li')) {
+        for (const [itemIndex, item] of [...section.querySelectorAll('li')].entries()) {
           const ownText = [...item.childNodes]
             .filter((child) => !(child instanceof window.HTMLElement && child.matches('ul, ol')))
             .map((child) => child.textContent)
             .join('')
             .trim()
-          const expectedDirection = ownText.startsWith('English') ? 'ltr' : 'rtl'
+          const expectedDirection =
+            itemDirections?.[itemIndex] ?? (ownText.startsWith('English') ? 'ltr' : 'rtl')
           await expect(window.getComputedStyle(item).direction).toBe(expectedDirection)
-          const paragraph = item.querySelector(':scope > p')
-          if (paragraph) {
-            await expect(window.getComputedStyle(paragraph).direction).toBe(expectedDirection)
+          const paragraphs = item.querySelectorAll(':scope > p')
+          for (const [paragraphIndex, paragraph] of [...paragraphs].entries()) {
+            const paragraphDirection = paragraphDirections?.[paragraphIndex] ?? expectedDirection
+            await expect(window.getComputedStyle(paragraph).direction).toBe(paragraphDirection)
+          }
+          const headings = item.querySelectorAll(
+            ':scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > h5, :scope > h6'
+          )
+          for (const [headingIndex, heading] of [...headings].entries()) {
+            const headingDirection = headingDirections?.[headingIndex] ?? expectedDirection
+            await expect(window.getComputedStyle(heading).direction).toBe(headingDirection)
           }
           const itemRect = item.getBoundingClientRect()
           const listRect = item.parentElement!.getBoundingClientRect()

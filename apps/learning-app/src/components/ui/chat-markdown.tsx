@@ -8,7 +8,9 @@ import { CodeBlock } from './code-block'
 
 type MarkdownElementProps<Tag extends keyof JSX.IntrinsicElements> = ComponentProps<Tag>
 
-const MarkdownListContext = createContext(false)
+type MarkdownListItemState = { hasDirectionSource: boolean }
+
+const MarkdownListContext = createContext<MarkdownListItemState | null>(null)
 
 function cleanMarkdownElementProps<Tag extends keyof JSX.IntrinsicElements>(
   props: MarkdownElementProps<Tag>
@@ -22,31 +24,42 @@ function cleanMarkdownElementProps<Tag extends keyof JSX.IntrinsicElements>(
 function autoDirection<Tag extends keyof JSX.IntrinsicElements>(tag: Tag) {
   return function AutoDirectionBlock(props: MarkdownElementProps<Tag>) {
     const cleanProps = cleanMarkdownElementProps<Tag>(props)
-    const isInsideList = useContext(MarkdownListContext)
+    const listItemState = useContext(MarkdownListContext)
 
-    // 項目の dir=auto が本文を判定できるよう、段落は項目の方向を継承する。
-    if (tag === 'p' && isInsideList) {
-      return createElement(tag, { ...cleanProps, lang: '' })
+    // 最初の段落または見出しは項目に方向を判定させ、後続ブロックは個別に判定する。
+    if (listItemState && (tag === 'p' || /^h[1-6]$/.test(tag))) {
+      const isFirstDirectionSource = !listItemState.hasDirectionSource
+      listItemState.hasDirectionSource = true
+      if (isFirstDirectionSource) {
+        return createElement(tag, { ...cleanProps, lang: '' })
+      }
     }
     return createElement(tag, { ...cleanProps, dir: 'auto', lang: '' })
   }
 }
 
+function MarkdownListItem(props: MarkdownElementProps<'li'>) {
+  const cleanProps = cleanMarkdownElementProps<'li'>(props)
+  const state = { hasDirectionSource: false }
+  return (
+    <MarkdownListContext.Provider value={state}>
+      <li {...cleanProps} dir="auto" lang="" />
+    </MarkdownListContext.Provider>
+  )
+}
+
 function listDirection<Tag extends 'ul' | 'ol'>(tag: Tag) {
   return function MarkdownList(props: MarkdownElementProps<Tag>) {
     const cleanProps = cleanMarkdownElementProps<Tag>(props)
-    return (
-      <MarkdownListContext.Provider value>
-        {createElement(tag, { ...cleanProps, dir: 'auto', lang: '' })}
-      </MarkdownListContext.Provider>
-    )
+    return createElement(tag, { ...cleanProps, dir: 'auto', lang: '' })
   }
 }
 
 const listDirectionComponents = {
   ul: listDirection('ul'),
   ol: listDirection('ol'),
-} satisfies Pick<Components, 'ul' | 'ol'>
+  li: MarkdownListItem,
+} satisfies Pick<Components, 'ul' | 'ol' | 'li'>
 
 function TableRenderer(props: MarkdownElementProps<'table'>) {
   const cleanProps = cleanMarkdownElementProps<'table'>(props)

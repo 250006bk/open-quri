@@ -90,6 +90,28 @@ describe('ChatMarkdown — コードブロックとインラインコードの�
   })
 
   describe('既存 Markdown 機能の回帰', () => {
+    it('同じリスト項目の各段落がそれぞれの本文から方向を判定する', () => {
+      const markdown = '- English paragraph\n\n  فقرة عربية لاحقة'
+      const { container } = render(<ChatMarkdown>{markdown}</ChatMarkdown>)
+      const item = container.querySelector('li')!
+      const paragraphs = item.querySelectorAll(':scope > p')
+
+      expect(paragraphs).toHaveLength(2)
+      expect(item).toHaveAttribute('dir', 'auto')
+      expect(paragraphs[0]).not.toHaveAttribute('dir')
+      expect(paragraphs[1]).toHaveAttribute('dir', 'auto')
+    })
+
+    it('アラビア語の見出しだけを含む項目も自動方向判定の対象にする', () => {
+      const { container } = render(<ChatMarkdown>{'-\n  ### عنوان عربي'}</ChatMarkdown>)
+      const item = container.querySelector('li')!
+      const heading = item.querySelector(':scope > h3')
+
+      expect(heading).toHaveTextContent('عنوان عربي')
+      expect(item).toHaveAttribute('dir', 'auto')
+      expect(heading).not.toHaveAttribute('dir')
+    })
+
     it('太字と斜体が正しくレンダリングされる', () => {
       render(<ChatMarkdown>{'**太字** と *斜体*'}</ChatMarkdown>)
 
@@ -107,15 +129,21 @@ describe('ChatMarkdown — コードブロックとインラインコードの�
     it.each([
       { name: '箇条書き', marker: '-', tag: 'ul' },
       { name: '番号付きリスト', marker: '1.', tag: 'ol' },
-    ])('$name の段落を項目の方向判定に含める', ({ marker, tag }) => {
+    ])('$name の各段落と項目に方向の自動判定を設定する', ({ marker, tag }) => {
       const markdown = `${marker} فقرة عربية\n\n${marker} فقرة أخرى\n\n${marker} English item`
       const { container } = render(<ChatMarkdown>{markdown}</ChatMarkdown>)
       const list = container.querySelector(tag)!
       const paragraphs = list.querySelectorAll('li > p')
+      const items = list.querySelectorAll(':scope > li')
 
       expect(list).toHaveTextContent('فقرة عربية فقرة أخرى English item')
       expect(paragraphs).toHaveLength(3)
-      expect([...paragraphs].every((paragraph) => !paragraph.hasAttribute('dir'))).toBe(true)
+      expect(items).toHaveLength(3)
+      expect([...items].every((item) => item.getAttribute('dir') === 'auto')).toBe(true)
+      expect(paragraphs[0]).not.toHaveAttribute('dir')
+      expect(paragraphs[1]).not.toHaveAttribute('dir')
+      expect(paragraphs[2]).not.toHaveAttribute('dir')
+      expect([...paragraphs].every((paragraph) => paragraph.getAttribute('lang') === '')).toBe(true)
     })
 
     it(
