@@ -112,6 +112,17 @@ describe('ChatMarkdown — コードブロックとインラインコードの�
       expect(heading).not.toHaveAttribute('dir')
     })
 
+    it('先行する英語項目があっても見出しだけのアラビア語項目を方向判定する', () => {
+      const { container } = render(<ChatMarkdown>{'- English item\n- ## عنوان عربي'}</ChatMarkdown>)
+      const items = container.querySelectorAll('li')
+      const heading = items[1].querySelector(':scope > h2')
+
+      expect(items).toHaveLength(2)
+      expect(heading).toHaveTextContent('عنوان عربي')
+      expect(items[1]).toHaveAttribute('dir', 'auto')
+      expect(heading).not.toHaveAttribute('dir')
+    })
+
     it('太字と斜体が正しくレンダリングされる', () => {
       render(<ChatMarkdown>{'**太字** と *斜体*'}</ChatMarkdown>)
 

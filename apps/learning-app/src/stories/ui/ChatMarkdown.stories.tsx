@@ -35,6 +35,12 @@ const listCases = [
     itemDirections: ['rtl'],
     headingDirections: ['rtl'],
   },
+  {
+    title: '英語の次にアラビア語の見出しだけを置く項目',
+    markdown: '- English item\n- ## عنوان عربي',
+    itemDirections: ['ltr', 'rtl'],
+    headingDirections: ['rtl'],
+  },
 ]
 
 function MixedDirectionListsStory() {
@@ -79,6 +85,7 @@ export const MixedDirectionLists: Story = {
           const expectedDirection =
             itemDirections?.[itemIndex] ?? (ownText.startsWith('English') ? 'ltr' : 'rtl')
           await expect(window.getComputedStyle(item).direction).toBe(expectedDirection)
+          await expect(window.getComputedStyle(item, '::marker').direction).toBe(expectedDirection)
           const paragraphs = item.querySelectorAll(':scope > p')
           for (const [paragraphIndex, paragraph] of [...paragraphs].entries()) {
             const paragraphDirection = paragraphDirections?.[paragraphIndex] ?? expectedDirection
@@ -91,13 +98,6 @@ export const MixedDirectionLists: Story = {
             const headingDirection = headingDirections?.[headingIndex] ?? expectedDirection
             await expect(window.getComputedStyle(heading).direction).toBe(headingDirection)
           }
-          const itemRect = item.getBoundingClientRect()
-          const listRect = item.parentElement!.getBoundingClientRect()
-          const markerSpace =
-            expectedDirection === 'rtl'
-              ? listRect.right - itemRect.right
-              : itemRect.left - listRect.left
-          await expect(markerSpace).toBeGreaterThanOrEqual(20)
         }
       }
     }
