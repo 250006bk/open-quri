@@ -1,4 +1,4 @@
-import ReactMarkdown, { type Components } from 'react-markdown'
+import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown'
 import { Children, createContext, createElement, isValidElement, useContext } from 'react'
 import type { ComponentProps, JSX, ReactElement } from 'react'
 import remarkGfm from 'remark-gfm'
@@ -6,9 +6,10 @@ import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import { CodeBlock } from './code-block'
 
-type MarkdownElementProps<Tag extends keyof JSX.IntrinsicElements> = ComponentProps<Tag>
+type MarkdownElementProps<Tag extends keyof JSX.IntrinsicElements> = ComponentProps<Tag> &
+  ExtraProps
 
-type MarkdownListItemState = { hasDirectionSource: boolean }
+type MarkdownListItemState = { firstDirectionSource: ExtraProps['node'] }
 
 const MarkdownListContext = createContext<MarkdownListItemState | null>(null)
 
@@ -21,18 +22,22 @@ function cleanMarkdownElementProps<Tag extends keyof JSX.IntrinsicElements>(
   return cleanProps
 }
 
+function findFirstDirectionSource(node: ExtraProps['node']) {
+  const source = node?.children.find(
+    (child) => child.type === 'element' && (child.tagName === 'p' || /^h[1-6]$/.test(child.tagName))
+  )
+  return source?.type === 'element' ? source : undefined
+}
+
 function autoDirection<Tag extends keyof JSX.IntrinsicElements>(tag: Tag) {
   return function AutoDirectionBlock(props: MarkdownElementProps<Tag>) {
+    const markdownNode = props.node
     const cleanProps = cleanMarkdownElementProps<Tag>(props)
     const listItemState = useContext(MarkdownListContext)
 
     // 最初の段落または見出しは項目に方向を判定させ、後続ブロックは個別に判定する。
-    if (listItemState && (tag === 'p' || /^h[1-6]$/.test(tag))) {
-      const isFirstDirectionSource = !listItemState.hasDirectionSource
-      listItemState.hasDirectionSource = true
-      if (isFirstDirectionSource) {
-        return createElement(tag, { ...cleanProps, lang: '' })
-      }
+    if (listItemState?.firstDirectionSource === markdownNode) {
+      return createElement(tag, { ...cleanProps, lang: '' })
     }
     return createElement(tag, { ...cleanProps, dir: 'auto', lang: '' })
   }
@@ -40,7 +45,7 @@ function autoDirection<Tag extends keyof JSX.IntrinsicElements>(tag: Tag) {
 
 function MarkdownListItem(props: MarkdownElementProps<'li'>) {
   const cleanProps = cleanMarkdownElementProps<'li'>(props)
-  const state = { hasDirectionSource: false }
+  const state = { firstDirectionSource: findFirstDirectionSource(props.node) }
   return (
     <MarkdownListContext.Provider value={state}>
       <li {...cleanProps} dir="auto" lang="" />

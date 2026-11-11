@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
+import { StrictMode } from 'react'
 import { render, screen, waitFor } from '@testing-library/react'
 
 import { ChatMarkdown } from './chat-markdown'
@@ -118,6 +119,20 @@ describe('ChatMarkdown — コードブロックとインラインコードの�
       const heading = items[1].querySelector(':scope > h2')
 
       expect(items).toHaveLength(2)
+      expect(heading).toHaveTextContent('عنوان عربي')
+      expect(items[1]).toHaveAttribute('dir', 'auto')
+      expect(heading).not.toHaveAttribute('dir')
+    })
+
+    it('StrictMode の再描画後も最初の見出しを項目の方向判定に使う', () => {
+      const { container } = render(
+        <StrictMode>
+          <ChatMarkdown>{'- English item\n- ## عنوان عربي'}</ChatMarkdown>
+        </StrictMode>
+      )
+      const items = container.querySelectorAll('li')
+      const heading = items[1].querySelector(':scope > h2')
+
       expect(heading).toHaveTextContent('عنوان عربي')
       expect(items[1]).toHaveAttribute('dir', 'auto')
       expect(heading).not.toHaveAttribute('dir')
