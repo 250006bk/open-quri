@@ -94,18 +94,37 @@ function PromptInputTextarea({
   dir,
   value,
   defaultValue,
+  ref: forwardedRef,
   ...props
 }: React.ComponentProps<'textarea'>) {
   const { disabled, syncHardBreak, formResetRevision } = React.useContext(PromptInputContext)
+  const textareaRef = React.useRef<HTMLTextAreaElement>(null)
   const [uncontrolledHasValue, setUncontrolledHasValue] = React.useState(
     () => String(value ?? defaultValue ?? '').length > 0
   )
   const hasValue = value === undefined ? uncontrolledHasValue : String(value ?? '').length > 0
   const direction = dir ?? (hasValue ? 'auto' : undefined)
+  const setTextareaRef = React.useCallback<React.RefCallback<HTMLTextAreaElement>>(
+    (textarea) => {
+      textareaRef.current = textarea
+      if (typeof forwardedRef === 'function') {
+        const cleanup = forwardedRef(textarea)
+        if (textarea !== null && typeof cleanup === 'function') {
+          return () => {
+            textareaRef.current = null
+            cleanup()
+          }
+        }
+      } else if (forwardedRef) {
+        forwardedRef.current = textarea
+      }
+    },
+    [forwardedRef]
+  )
 
   React.useEffect(() => {
     if (value === undefined) {
-      setUncontrolledHasValue(String(defaultValue ?? '').length > 0)
+      setUncontrolledHasValue(Boolean(textareaRef.current?.value))
     }
   }, [defaultValue, formResetRevision, value])
 
@@ -128,6 +147,7 @@ function PromptInputTextarea({
 
   return (
     <textarea
+      ref={setTextareaRef}
       data-slot="prompt-input-textarea"
       dir={direction}
       lang=""

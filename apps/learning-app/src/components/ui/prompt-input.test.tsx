@@ -62,6 +62,39 @@ describe('PromptInput', () => {
     expect(textarea).not.toHaveAttribute('dir')
   })
 
+  it('RTL中に入力したURLは defaultValue が空へ更新されても自動方向を保つ', async () => {
+    function ChangingDefaultValue() {
+      const [defaultValue, setDefaultValue] = useState('以前の下書き')
+
+      return (
+        <div dir="rtl">
+          <button type="button" onClick={() => setDefaultValue('')}>
+            下書きを空にする
+          </button>
+          <PromptInput onSubmit={(e) => e.preventDefault()}>
+            <PromptInputTextarea placeholder="質問を入力" defaultValue={defaultValue} />
+            <PromptInputActions>
+              <PromptInputSubmit>送信</PromptInputSubmit>
+            </PromptInputActions>
+          </PromptInput>
+        </div>
+      )
+    }
+
+    render(<ChangingDefaultValue />)
+    const textarea = screen.getByPlaceholderText('質問を入力')
+    const url = 'https://example.com'
+    fireEvent.input(textarea, { target: { value: url } })
+
+    expect(textarea).toHaveValue(url)
+    expect(textarea).toHaveAttribute('dir', 'auto')
+
+    fireEvent.click(screen.getByRole('button', { name: '下書きを空にする' }))
+
+    await waitFor(() => expect(textarea).toHaveValue(url))
+    expect(textarea).toHaveAttribute('dir', 'auto')
+  })
+
   it('改行が無いときはアクションを同じ行に置いたままにする', () => {
     render(<Fixture />)
 
