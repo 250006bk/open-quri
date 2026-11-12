@@ -146,7 +146,9 @@ export default defineConfig({
       {
         extends: true,
         plugins: [storybookTest({ configDir: path.join(__dirname, '.storybook') })],
-        // 実行中に依存の最適化が走るとページが再読み込みされ、キャッシュのない CI でテストが止まるため、事前に最適化しておく
+        // story は 1 ファイルずつ読み込まれるため、後の story が初めて import する依存は実行中に最適化され、
+        // ページの再読み込みでテストが中断される (キャッシュのない CI では毎回起きる)。
+        // ログに `new dependencies optimized: xxx` と `Vite unexpectedly reloaded a test` が出たら、xxx をここに足す
         optimizeDeps: { include: ['@auth0/auth0-react', '@radix-ui/react-radio-group'] },
         test: {
           name: 'storybook',
