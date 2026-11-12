@@ -150,6 +150,7 @@ function PromptInputTextarea({
       ref={setTextareaRef}
       data-slot="prompt-input-textarea"
       dir={direction}
+      lang=""
       disabled={disabled}
       value={value}
       defaultValue={defaultValue}
@@ -257,6 +258,8 @@ function PromptInputContextPicker({
           <Search className="size-3.5 shrink-0 text-muted-foreground" />
           <input
             ref={inputRef}
+            dir={query ? 'auto' : undefined}
+            lang=""
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t('prompt_input_search_placeholder')}
@@ -279,15 +282,25 @@ function PromptInputContextPicker({
                   onClick={() => {
                     onDetach?.(item.id)
                   }}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted"
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start transition-colors hover:bg-muted"
                 >
                   <FileText className="size-3.5 shrink-0 text-muted-foreground" />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs font-medium text-foreground">{item.title}</div>
+                    <bdi
+                      dir="auto"
+                      lang=""
+                      className="block truncate text-start text-xs font-medium text-foreground"
+                    >
+                      {item.title}
+                    </bdi>
                     {item.description && (
-                      <div className="truncate text-[10px] text-muted-foreground">
+                      <bdi
+                        dir="auto"
+                        lang=""
+                        className="block truncate text-start text-[10px] text-muted-foreground"
+                      >
                         {item.description}
-                      </div>
+                      </bdi>
                     )}
                   </div>
                   <Check className="size-3.5 shrink-0 text-foreground" />
@@ -311,15 +324,25 @@ function PromptInputContextPicker({
                   onClick={() => {
                     onAttach?.(item)
                   }}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted"
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start transition-colors hover:bg-muted"
                 >
                   <FileText className="size-3.5 shrink-0 text-muted-foreground" />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs font-medium text-foreground">{item.title}</div>
+                    <bdi
+                      dir="auto"
+                      lang=""
+                      className="block truncate text-start text-xs font-medium text-foreground"
+                    >
+                      {item.title}
+                    </bdi>
                     {item.description && (
-                      <div className="truncate text-[10px] text-muted-foreground">
+                      <bdi
+                        dir="auto"
+                        lang=""
+                        className="block truncate text-start text-[10px] text-muted-foreground"
+                      >
                         {item.description}
-                      </div>
+                      </bdi>
                     )}
                   </div>
                 </button>
@@ -363,7 +386,9 @@ function PromptInputContextChips({
           className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/50 px-2 py-0.5 text-xs text-secondary-foreground"
         >
           <FileText className="size-3 shrink-0 text-muted-foreground" />
-          <span className="max-w-[120px] truncate">{item.title}</span>
+          <bdi dir="auto" lang="" className="max-w-[120px] truncate">
+            {item.title}
+          </bdi>
           {onRemove && (
             <button
               type="button"

@@ -66,7 +66,25 @@ describe('CitationPreviewDialog', () => {
     const viewer = await screen.findByTestId('material-viewer')
     expect(viewer).toHaveAttribute('data-url', 'https://example.com/en.pdf')
     expect(viewer).toHaveAttribute('data-page', '3')
-    expect(screen.getByText('抜粋')).toBeInTheDocument()
+    expect(screen.getByText('抜粋').closest('blockquote')).toHaveAttribute('dir', 'ltr')
+    expect(screen.getByText('抜粋').closest('blockquote')).toHaveAttribute('lang', 'en')
+  })
+
+  it('アラビア語の引用は documentLocale の言語と方向で表示する', () => {
+    renderDialog({
+      ...source,
+      title: 'ملف English',
+      excerpt: 'مقتطف English',
+      documentLocale: 'ar',
+    })
+
+    const excerpt = screen.getByText('مقتطف English').closest('blockquote')
+    expect(excerpt).toHaveAttribute('dir', 'rtl')
+    expect(excerpt).toHaveAttribute('lang', 'ar')
+    const title = screen.getByText('ملف English')
+    expect(title).toHaveAttribute('dir', 'rtl')
+    expect(title).toHaveAttribute('lang', 'ar')
+    expect(title.closest('bdi')).toBeNull()
   })
 
   it('引用元のドキュメントが削除されていれば、チャットは残したまま利用不可を案内する', async () => {

@@ -6,6 +6,7 @@ import {
   PromptInputTextarea,
   PromptInputActions,
   PromptInputSubmit,
+  PromptInputContextPicker,
 } from './prompt-input'
 
 /** 折返しは flex そのもので jsdom には無いため、flex に委ねられない改行の分岐だけを見る。 */
@@ -26,6 +27,24 @@ function Fixture({ value, onChange }: { value?: string; onChange?: (v: string) =
 const form = () => screen.getByPlaceholderText('質問を入力').closest('form')!
 
 describe('PromptInput', () => {
+  it('教材検索欄は空欄で親方向を継承し、検索語から方向を自動判定する', async () => {
+    render(
+      <div dir="rtl">
+        <PromptInput>
+          <PromptInputContextPicker available={[{ id: 'doc-1', title: 'ملف English' }]} />
+        </PromptInput>
+      </div>
+    )
+    fireEvent.click(screen.getByRole('button'))
+
+    const search = await screen.findByPlaceholderText('情報源を検索…')
+    expect(search).not.toHaveAttribute('dir')
+
+    fireEvent.change(search, { target: { value: 'English' } })
+
+    expect(search).toHaveAttribute('dir', 'auto')
+  })
+
   it('空欄では親方向を継承し、入力すると内容から方向を自動判定する', () => {
     render(
       <div dir="rtl">

@@ -176,6 +176,8 @@ export function InstructorQuestionPopover({
               </Label>
               <Textarea
                 id="instructorQuestion-question"
+                dir="auto"
+                lang=""
                 value={questionText}
                 onChange={(event) => setQuestionText(event.target.value)}
                 placeholder={t('chat_ask_instructor_question_placeholder')}

@@ -13,7 +13,7 @@ export type ContentPreviewDialogProps = {
   /** 開閉状態の変更コールバック */
   onOpenChange: (open: boolean) => void
   /** 引用元教材のタイトル */
-  title: string
+  title: ReactNode
   /** 引用元教材のプレビュー */
   preview: ReactNode
   /** 引用箇所など、プレビュー下部に表示する補足 */

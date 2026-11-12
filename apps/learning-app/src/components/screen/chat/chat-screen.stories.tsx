@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, within } from 'storybook/test'
 import { ChatScreen } from './chat-screen'
+import { applyLocale } from '@/lib/i18n'
 import type {
   ChatInstructorQuestionConfig,
   ChatMessageItem,
@@ -263,6 +264,131 @@ function NoScopeStory() {
 
 export const NoScope: Story = {
   render: () => <NoScopeStory />,
+}
+
+const mixedLanguageMessages: ChatMessageItem[] = [
+  {
+    ...mockMessages[0],
+    id: 'mixed-user',
+    content: 'مرحبا English (42) https://example.com',
+  },
+  {
+    ...mockMessages[1],
+    id: 'mixed-assistant',
+    content: `هذا نص عربي مع [English link](https://example.com) ورمز \x60value = 42\x60 ومعادلة $x + y$.
+
+Start at https://example.com ثم تابع بالعربية.
+
+[رابط عربي](https://example.com)
+
+## English heading
+
+- فقرة عربية
+
+- فقرة أخرى
+
+- English list item
+
+| عربية | English |
+| --- | --- |
+| قيمة | value |
+
+\x60\x60\x60javascript
+const result = "hello"
+\x60\x60\x60`,
+    citations: [
+      {
+        ...mockMessages[1].citations![0],
+        title: 'مصدر English',
+        excerpt: 'اقتباس بالعربية مع English',
+        documentId: 'mixed-document',
+        documentLocale: 'ar',
+        pageNumber: 2,
+      },
+    ],
+  },
+]
+
+/**
+ * UI方向を切り替え、本文方向を判定するアラビア語リンクや英語リンク、コード、数式、表を含むチャットを確認する。
+ *
+ * @summary UI方向と独立した混在言語チャット
+ */
+function MixedLanguageStory() {
+  const [input, setInput] = useState('مرحبا English (42) https://example.com')
+  const [submitted, setSubmitted] = useState<string | null>(null)
+  const [uiDirection, setUiDirection] = useState<'ltr' | 'rtl'>('ltr')
+  const messages = submitted
+    ? [...mixedLanguageMessages, { id: 'submitted', role: 'user' as const, content: submitted }]
+    : mixedLanguageMessages
+
+  return (
+    <div dir={uiDirection}>
+      <ChatLayout>
+        <ChatScreen
+          messages={messages}
+          inputValue={input}
+          inputPrefix={
+            <div className="flex items-center gap-2 py-1">
+              <button
+                type="button"
+                className="rounded border px-2 py-1 text-xs"
+                onClick={() => {
+                  applyLocale('ar')
+                  setUiDirection('rtl')
+                }}
+              >
+                Arabic UI
+              </button>
+              <button
+                type="button"
+                className="rounded border px-2 py-1 text-xs"
+                onClick={() => {
+                  applyLocale('en')
+                  setUiDirection('ltr')
+                }}
+              >
+                English UI
+              </button>
+            </div>
+          }
+          onInputChange={setInput}
+          onSubmit={(value) => {
+            setSubmitted(value)
+            setInput('')
+          }}
+        />
+      </ChatLayout>
+    </div>
+  )
+}
+
+/**
+ * UI の LTR / RTL を切り替え、リンクと段落付きリストの本文方向・マーカー位置を確認する。
+ * @summary UI方向に左右されない混在言語の本文とリスト表示
+ */
+export const MixedLanguage: Story = {
+  render: () => <MixedLanguageStory />,
+  play: async ({ canvas }) => {
+    const window = canvas.getByText('فقرة عربية').ownerDocument.defaultView!
+
+    for (const buttonName of ['Arabic UI', 'English UI']) {
+      await userEvent.click(canvas.getByRole('button', { name: buttonName }))
+      const currentParagraph = canvas.getByText('فقرة عربية')
+      const arabicItem = currentParagraph.closest('li')!
+      const englishItem = canvas.getByText('English list item').closest('li')!
+      const link = canvas.getByRole('link', { name: 'رابط عربي' })
+      const linkParagraph = link.closest('p')!
+
+      await expect(window.getComputedStyle(arabicItem).direction).toBe('rtl')
+      await expect(window.getComputedStyle(englishItem).direction).toBe('ltr')
+      await expect(window.getComputedStyle(currentParagraph).direction).toBe('rtl')
+      await expect(
+        Number.parseFloat(window.getComputedStyle(arabicItem).marginRight)
+      ).toBeGreaterThan(Number.parseFloat(window.getComputedStyle(arabicItem).marginLeft))
+      await expect(window.getComputedStyle(linkParagraph).direction).toBe('rtl')
+    }
+  },
 }
 
 /** 空状態（サジェストあり） */

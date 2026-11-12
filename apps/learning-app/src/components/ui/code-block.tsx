@@ -64,8 +64,10 @@ function getHighlighter(): Promise<HighlighterCore> {
  */
 function PlainCodeFallback({ code }: { code: string }) {
   return (
-    <pre className="code-block-plain overflow-x-auto bg-muted p-4 text-sm">
-      <code style={{ fontFamily: 'var(--font-mono)' }}>{code}</code>
+    <pre dir="ltr" lang="" className="code-block-plain overflow-x-auto bg-muted p-4 text-sm">
+      <code dir="ltr" lang="" style={{ fontFamily: 'var(--font-mono)' }}>
+        {code}
+      </code>
     </pre>
   )
 }
@@ -151,6 +153,8 @@ export function CodeBlock({ code, language }: CodeBlockProps) {
       {highlightedHtml !== null ? (
         <ErrorBoundary resetKeys={[code]} fallback={<PlainCodeFallback code={code} />}>
           <div
+            dir="ltr"
+            lang=""
             className="chat-shiki text-sm"
             dangerouslySetInnerHTML={{ __html: highlightedHtml }}
           />
