@@ -1,7 +1,7 @@
 // 「言語マスタに言語を足し、辞書を置くだけで (コード変更なしで) UI 言語を追加できる」
 // という契約を CI で検証するガード。
 // 合成言語を一時的にマスタへ追加し、部分辞書を置いた状態で learning-app の
-// vitest を全件実行する。終了時は成否にかかわらずファイルを元に戻す。
+// vitest の jsdom 単体テスト (unit project) を実行する。終了時は成否にかかわらずファイルを元に戻す。
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -75,7 +75,7 @@ try {
   if (!existsSync(vitestCli)) {
     console.error(`check-locale-addition: vitest の CLI が見つかりません: ${vitestCli}`)
   } else {
-    const result = spawnSync(process.execPath, [vitestCli, 'run'], {
+    const result = spawnSync(process.execPath, [vitestCli, 'run', '--project', 'unit'], {
       cwd: appDir,
       stdio: 'inherit',
       env: process.env,

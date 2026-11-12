@@ -4,6 +4,8 @@ import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { storybookTest } from '@storybook/addon-vitest/vitest-plugin'
+import { playwright } from '@vitest/browser-playwright'
 
 function mockApiPlugin(): Plugin {
   const courses = [
@@ -130,9 +132,43 @@ export default defineConfig({
         : undefined,
   },
   test: {
-    globals: true,
-    environment: 'jsdom',
-    setupFiles: './src/test/setup.ts',
+    // jsdom の単体テストと、Storybook の play function を Chromium で実行するテストを分ける
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'unit',
+          globals: true,
+          environment: 'jsdom',
+          setupFiles: './src/test/setup.ts',
+        },
+      },
+      {
+        extends: true,
+        plugins: [storybookTest({ configDir: path.join(__dirname, '.storybook') })],
+        // story は 1 ファイルずつ読み込まれるため、後の story が初めて import する依存は実行中に最適化され、
+        // ページの再読み込みでテストが中断される (キャッシュのない CI では毎回起きる)。
+        // ログに `new dependencies optimized: xxx` と `Vite unexpectedly reloaded a test` が出たら、xxx をここに足す
+        optimizeDeps: { include: ['@auth0/auth0-react', '@radix-ui/react-radio-group'] },
+        test: {
+          name: 'storybook',
+          // 複数ファイルを同じページで並列に実行するとフォーカスを取り合い、フォーカスを確かめる play function が不安定になる
+          fileParallelism: false,
+          setupFiles: ['./.storybook/vitest.setup.ts'],
+          browser: {
+            enabled: true,
+            headless: true,
+            // CI では runner に入っている Chromium を使い、Playwright のブラウザのダウンロードを省く（手元では Playwright のキャッシュの Chromium を使う）
+            provider: playwright({
+              launchOptions: process.env.CHROMIUM_EXECUTABLE_PATH
+                ? { executablePath: process.env.CHROMIUM_EXECUTABLE_PATH }
+                : {},
+            }),
+            instances: [{ browser: 'chromium' }],
+          },
+        },
+      },
+    ],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'json'],

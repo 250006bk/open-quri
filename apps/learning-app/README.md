@@ -146,7 +146,17 @@ Storybook 10.3+ では MCP サーバーも同時に立ち上がる。エンド�
 - Storybook を起動した状態で MCP を使う
 - UI 実装前に `list-all-documentation` / `get-documentation` で既存コンポーネントを確認する
 - story の更新前に `get-storybook-story-instructions` を参照する
-- Storybook Test を有効化した後は、利用可能な Storybook test workflow で検証する
+
+### play function のテスト
+
+story の play function は、CI と同じく Chromium で実行する。hover・見切れ・フォーカス・要素の位置など、jsdom ではレイアウトが計算されず確かめられない振る舞いはここで検証する。
+
+```bash
+pnpm exec playwright install chromium   # 初回のみ
+pnpm test:storybook
+```
+
+`pnpm test` / `pnpm test:coverage` は jsdom の単体テスト（Vitest の `unit` project）だけを実行し、story は含まない。
 
 ストーリーの配置:
 

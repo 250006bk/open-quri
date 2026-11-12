@@ -35,11 +35,22 @@ export function EditableChatList<T extends EditableChatItem>({
   const [editingId, setEditingId] = React.useState<string | null>(null)
   const titleButtonRefs = React.useRef(new Map<string, HTMLButtonElement>())
 
+  // 名前変更は await の後に確定されるため、再レンダリングが requestAnimationFrame より
+  // 後にずれ込み、タイトルボタンが未マウントのままフォーカスが失われることがある。
+  // そのためコミット後の effect でフォーカスを戻す。
+  const focusAfterEditRef = React.useRef<string | null>(null)
+
   const endEditing = (chatId: string) => {
+    focusAfterEditRef.current = chatId
     setEditingId(null)
     onEditingChange?.(false)
-    requestAnimationFrame(() => titleButtonRefs.current.get(chatId)?.focus())
   }
+
+  React.useEffect(() => {
+    if (editingId !== null || focusAfterEditRef.current === null) return
+    titleButtonRefs.current.get(focusAfterEditRef.current)?.focus()
+    focusAfterEditRef.current = null
+  }, [editingId])
 
   const isSidebar = variant === 'sidebar'
 
