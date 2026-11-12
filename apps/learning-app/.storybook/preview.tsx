@@ -8,6 +8,20 @@ import '../src/index.css'
 import { applyLocale, isLocale } from '../src/lib/i18n'
 import { setCurrentLocale } from '../src/mocks/handlers/users'
 import { LocaleProvider } from '../src/app/LocaleProvider'
+import { dictionaries, type MessageDict } from '../src/i18n/dictionaries'
+
+// PR #216 が製品辞書を追加するまで、RTL の Storybook 確認用に部分辞書を補う。
+// #216 のマージ時にこの一時辞書を削除する。
+if (!dictionaries.has('ar')) {
+  dictionaries.set('ar', {
+    common_close: 'إغلاق',
+    nav_menu: 'القائمة',
+    nav_panel_open: 'فتح اللوحة',
+    nav_side_panel: 'اللوحة الجانبية',
+    nav_sidebar_close: 'إغلاق القائمة',
+    nav_sidebar_open: 'فتح القائمة',
+  } as Partial<MessageDict>)
+}
 
 const preview: Preview = {
   globalTypes: {

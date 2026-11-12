@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect, userEvent } from 'storybook/test'
 import {
   PromptInput,
   PromptInputTextarea,
@@ -14,7 +15,7 @@ import { ArrowUp, Paperclip } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 const meta = {
-  title: 'UI/PromptInput',
+  title: 'Components/ui/PromptInput',
   component: PromptInput,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },
@@ -44,6 +45,72 @@ export const Default: Story = {
       </PromptInputActions>
     </PromptInput>
   ),
+}
+
+/** RTL の空欄では右から入力を始め、英字を入力するとLTRへ切り替わる動きを確認します。 */
+export const RightToLeft: Story = {
+  render: () => (
+    <div dir="rtl">
+      <PromptInput onSubmit={(e) => e.preventDefault()}>
+        <PromptInputTextarea placeholder="اسأل عن هذه المحاضرة..." />
+        <PromptInputActions>
+          <PromptInputSubmit>
+            <ArrowUp className="size-4" />
+            <span className="sr-only">إرسال</span>
+          </PromptInputSubmit>
+        </PromptInputActions>
+      </PromptInput>
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const textarea = canvas.getByPlaceholderText('اسأل عن هذه المحاضرة...')
+    const window = textarea.ownerDocument.defaultView!
+
+    await textarea.focus()
+    await expect(window.getComputedStyle(textarea).direction).toBe('rtl')
+
+    await userEvent.type(textarea, 'https://example.com')
+    await expect(window.getComputedStyle(textarea).direction).toBe('ltr')
+  },
+}
+
+function RightToLeftDefaultValueResetPlayground() {
+  const [defaultValue, setDefaultValue] = useState('以前の下書き')
+
+  return (
+    <div dir="rtl">
+      <button type="button" onClick={() => setDefaultValue('')}>
+        下書きを空にする
+      </button>
+      <PromptInput onSubmit={(e) => e.preventDefault()}>
+        <PromptInputTextarea placeholder="質問を入力..." defaultValue={defaultValue} />
+        <PromptInputActions>
+          <PromptInputSubmit>
+            <ArrowUp className="size-4" />
+            <span className="sr-only">送信</span>
+          </PromptInputSubmit>
+        </PromptInputActions>
+      </PromptInput>
+    </div>
+  )
+}
+
+/** RTL中のURL入力後、親の defaultValue が空に更新される場面を再現します。 */
+export const RightToLeftDefaultValueReset: Story = {
+  render: () => <RightToLeftDefaultValueResetPlayground />,
+  play: async ({ canvas }) => {
+    const textarea = canvas.getByPlaceholderText('質問を入力...')
+    const url = 'https://example.com'
+
+    await userEvent.clear(textarea)
+    await userEvent.type(textarea, url)
+    await expect(textarea).toHaveValue(url)
+    await expect(textarea).toHaveAttribute('dir', 'auto')
+
+    await userEvent.click(canvas.getByRole('button', { name: '下書きを空にする' }))
+    await expect(textarea).toHaveValue(url)
+    await expect(textarea).toHaveAttribute('dir', 'auto')
+  },
 }
 
 // --- With Text ---

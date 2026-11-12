@@ -109,7 +109,7 @@ export function MaterialCard({
             onPointerLeave={() => {
               if (!isTitleOverflowing) setIsTitleTooltipOpen(false)
             }}
-            className={actions ? 'pr-10' : undefined}
+            className={actions ? 'pe-10' : undefined}
           >
             <div
               ref={titleRef}
@@ -117,7 +117,7 @@ export function MaterialCard({
               className={cn(
                 'overflow-hidden text-sm font-medium whitespace-nowrap text-foreground',
                 isTitleOverflowing &&
-                  '[mask-image:linear-gradient(to_right,black_calc(100%_-_1.5rem),transparent)]'
+                  '[mask-image:linear-gradient(to_right,black_calc(100%_-_1.5rem),transparent)] rtl:[mask-image:linear-gradient(to_left,black_calc(100%_-_1.5rem),transparent)]'
               )}
             >
               {title}
@@ -127,8 +127,8 @@ export function MaterialCard({
         <div
           className={cn(
             'mt-1 grid min-h-4 content-start text-xs text-muted-foreground max-lg:min-h-7',
-            notice && 'pl-5 max-lg:pl-9',
-            actions && 'pr-10'
+            notice && 'ps-5 max-lg:ps-9',
+            actions && 'pe-10'
           )}
         >
           <span className="flex min-h-lh items-center">{description}</span>
@@ -159,7 +159,7 @@ export function MaterialCard({
 
   const bodyInteraction = {
     className:
-      'col-start-1 row-span-3 row-start-1 grid size-full grid-rows-subgrid cursor-pointer text-left',
+      'col-start-1 row-span-3 row-start-1 grid size-full grid-rows-subgrid cursor-pointer text-start',
     onClick: () => {
       setIsTitleTooltipOpen(false)
       onClick?.()
@@ -206,19 +206,19 @@ export function MaterialCard({
         ) : (
           <div
             data-card-body
-            className="col-start-1 row-span-3 row-start-1 grid size-full grid-rows-subgrid text-left"
+            className="col-start-1 row-span-3 row-start-1 grid size-full grid-rows-subgrid text-start"
           >
             {content}
           </div>
         )}
         {notice && (
-          <div className="z-10 col-start-1 row-start-2 mt-1 ml-4 self-start justify-self-start text-xs">
+          <div className="z-10 col-start-1 row-start-2 mt-1 ms-4 self-start justify-self-start text-xs">
             <Tooltip open={isNoticeOpen} onOpenChange={setIsNoticeOpen}>
               <TooltipTrigger asChild>
                 <button
                   type="button"
                   aria-label={t('material_warning_aria')}
-                  className="-m-1 flex rounded-full p-1 text-muted-foreground transition-colors hover:text-foreground max-lg:-ml-3 max-lg:mt-0 max-lg:items-start max-lg:justify-start max-lg:px-3 max-lg:py-0 tap-target"
+                  className="-m-1 flex rounded-full p-1 text-muted-foreground transition-colors hover:text-foreground max-lg:-ms-3 max-lg:mt-0 max-lg:items-start max-lg:justify-start max-lg:px-3 max-lg:py-0 tap-target"
                   onClick={(event) => {
                     event.preventDefault()
                     setIsNoticeOpen(true)
@@ -233,7 +233,7 @@ export function MaterialCard({
             </Tooltip>
           </div>
         )}
-        {actions && <div className="absolute top-3 right-3">{actions}</div>}
+        {actions && <div className="absolute top-3 end-3">{actions}</div>}
       </div>
       {isTitleOverflowing && (
         <TooltipContent side="top" className="whitespace-normal [overflow-wrap:anywhere]">

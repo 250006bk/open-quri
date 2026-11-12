@@ -1,20 +1,11 @@
-import { ArrowUp } from 'lucide-react'
 import { TopicScoreList } from '@/features/quiz'
 import type { MaterialDownloadState, MaterialDownloadErrorReason } from '@/features/course'
-import {
-  PromptInput,
-  PromptInputTextarea,
-  PromptInputActions,
-  PromptInputSubmit,
-  PromptInputContextPicker,
-  PromptInputContextChips,
-} from '@/components/ui/prompt-input'
 import type { PromptInputContextItem } from '@/components/ui/prompt-input'
-import { ChatSuggestions, ChatSuggestion } from '@/components/ui/chat-suggestion'
 import { useTranslation } from '@/i18n/messages'
 import { useLocaleStore } from '@/stores/localeStore'
 import { formatScheduleParts } from '@/lib/date'
 import { ChatHistoryList } from '../_shared/chat-history-list'
+import { ChatPromptComposer } from '../_shared/chat-prompt-composer'
 import type { ChatHistoryItem } from '../_shared/types'
 import { LectureMaterialSection } from './lecture-material-section'
 import type { LectureMaterialSectionProps, MaterialItem } from './lecture-material-section'
@@ -158,42 +149,17 @@ export function LectureScreen({
         </div>
 
         {/* プロンプトサジェスト + 入力 */}
-        <div className="space-y-4">
-          {promptSuggestions.length > 0 && (
-            <ChatSuggestions className="justify-center">
-              {promptSuggestions.map((text) => (
-                <ChatSuggestion key={text} onClick={() => onPromptSuggestionClick?.(text)}>
-                  {text}
-                </ChatSuggestion>
-              ))}
-            </ChatSuggestions>
-          )}
-          <PromptInput
-            onSubmit={(e) => {
-              e.preventDefault()
-              const form = e.currentTarget
-              const textarea = form.querySelector('textarea')
-              if (textarea?.value && onSubmit) {
-                onSubmit(textarea.value)
-              }
-            }}
-          >
-            <PromptInputContextChips items={attachedContexts} onRemove={onDetachContext} />
-            <PromptInputTextarea placeholder={promptPlaceholder} />
-            <PromptInputActions>
-              <PromptInputContextPicker
-                attached={attachedContexts}
-                available={availableContexts}
-                onAttach={onAttachContext}
-                onDetach={onDetachContext}
-              />
-              <PromptInputSubmit>
-                <ArrowUp className="size-4" />
-                <span className="sr-only">{t('common_send')}</span>
-              </PromptInputSubmit>
-            </PromptInputActions>
-          </PromptInput>
-        </div>
+        <ChatPromptComposer
+          placeholder={promptPlaceholder}
+          submitLabel={t('common_send')}
+          promptSuggestions={promptSuggestions}
+          attachedContexts={attachedContexts}
+          availableContexts={availableContexts}
+          onAttachContext={onAttachContext}
+          onDetachContext={onDetachContext}
+          onSubmit={onSubmit}
+          onPromptSuggestionClick={onPromptSuggestionClick}
+        />
 
         {/* コンテンツカード（教材 + 理解度チェック） */}
         <LectureMaterialSection
@@ -274,7 +240,7 @@ export function LectureScreen({
                     return (
                       <button
                         key={session.sessionId}
-                        className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left transition-colors hover:bg-muted/80 first:rounded-t-xl last:rounded-b-xl"
+                        className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-start transition-colors hover:bg-muted/80 first:rounded-t-xl last:rounded-b-xl"
                         onClick={() => onSessionClick?.(session.sessionId)}
                       >
                         <span className="text-sm font-medium text-foreground tabular-nums">
@@ -282,7 +248,7 @@ export function LectureScreen({
                             score: session.score,
                             total: session.totalQuestions,
                           })}
-                          <span className="ml-1 text-xs font-normal text-muted-foreground">
+                          <span className="ms-1 text-xs font-normal text-muted-foreground">
                             ({pct}%)
                           </span>
                         </span>

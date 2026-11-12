@@ -88,10 +88,10 @@ export function ScheduleTimeline({ entries, today, onLectureClick }: ScheduleTim
   if (dateGroups.length === 0) return null
 
   return (
-    <div className="relative rounded-xl border border-border bg-card/80 py-4 pl-4 pr-2 backdrop-blur-sm">
+    <div className="relative rounded-xl border border-border bg-card/80 py-4 ps-4 pe-2 backdrop-blur-sm">
       {/* 全体を通る縦線 */}
       <div
-        className="absolute left-[calc(1rem+4.5px)] top-4 bottom-4 w-px"
+        className="absolute start-[calc(1rem+4.5px)] top-4 bottom-4 w-px"
         style={{
           background:
             'linear-gradient(to bottom, transparent, var(--color-border) 10%, var(--color-border) 90%, transparent)',
@@ -120,8 +120,8 @@ function TodayMarker() {
   return (
     <div className="relative flex items-center py-4">
       <div className="relative z-10 size-2.5 shrink-0 rounded-full bg-accent ring-2 ring-accent/30" />
-      <span className="ml-3 text-xs font-medium text-accent">{t('home_schedule_today')}</span>
-      <div className="ml-3 h-px flex-1 bg-gradient-to-r from-accent/20 via-accent/20 via-90% to-transparent" />
+      <span className="ms-3 text-xs font-medium text-accent">{t('home_schedule_today')}</span>
+      <div className="ms-3 h-px flex-1 bg-gradient-to-r from-accent/20 via-accent/20 via-90% to-transparent rtl:bg-gradient-to-l" />
     </div>
   )
 }
@@ -144,11 +144,11 @@ function DateGroupRow({
         ) : (
           <Circle className="relative z-10 size-2.5 shrink-0 fill-foreground text-foreground" />
         )}
-        <p className="ml-3 text-xs font-medium tabular-nums text-foreground/70">
+        <p className="ms-3 text-xs font-medium tabular-nums text-foreground/70">
           {group.isToday ? t('home_schedule_today') : group.dateLabel}
         </p>
         {group.isToday && (
-          <div className="ml-3 h-px flex-1 bg-gradient-to-r from-accent/20 via-accent/20 via-90% to-transparent" />
+          <div className="ms-3 h-px flex-1 bg-gradient-to-r from-accent/20 via-accent/20 via-90% to-transparent rtl:bg-gradient-to-l" />
         )}
       </div>
 
@@ -158,7 +158,7 @@ function DateGroupRow({
           <div key={`${entry.courseSlug}-${entry.slug}`} className="flex">
             <button
               onClick={() => onLectureClick?.(entry.courseSlug, entry.slug)}
-              className="ml-3.5 flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/80"
+              className="ms-3.5 flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-md px-2 py-1.5 text-start transition-colors hover:bg-muted/80"
             >
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-foreground">

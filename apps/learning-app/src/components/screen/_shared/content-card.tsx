@@ -40,16 +40,16 @@ export function ContentCard({
           type="button"
           data-card-body
           onClick={onClick}
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 p-4 text-left"
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 p-4 text-start"
         >
           {content}
         </button>
       ) : (
-        <div data-card-body className="flex min-w-0 flex-1 items-center gap-3 p-4 text-left">
+        <div data-card-body className="flex min-w-0 flex-1 items-center gap-3 p-4 text-start">
           {content}
         </div>
       )}
-      {actions && <div className="shrink-0 py-4 pr-4">{actions}</div>}
+      {actions && <div className="shrink-0 py-4 pe-4">{actions}</div>}
     </div>
   )
 }

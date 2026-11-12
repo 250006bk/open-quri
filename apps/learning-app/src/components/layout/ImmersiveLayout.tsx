@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
+import { useDirection } from '@radix-ui/react-direction'
 import { useTranslation } from '@/i18n/messages'
 import { X, PanelRight } from 'lucide-react'
 import { OverlayPanel } from '@/components/ui/overlay-panel'
@@ -11,17 +12,17 @@ interface ImmersiveLayoutProps {
   /** アクション領域（ページ送り・ダウンロード等）。パネルトグルと同じピル内に並ぶ */
   headerActions?: ReactNode
   /**
-   * ピルの外（左隣）に独立して置くアクション。
+   * ピルの外に独立して置くアクション。
    * ラベル付きボタン等、アイコン列のピルに同居させると見た目が崩れるものに使う
    */
   headerStandaloneActions?: ReactNode
   /** メインコンテンツ領域 */
   children: ReactNode
-  /** 右パネルのコンテンツ（チャット等） */
+  /** 補助パネルのコンテンツ（チャット等） */
   sidePanel?: ReactNode
-  /** 右パネルの開閉状態 */
+  /** 補助パネルの開閉状態 */
   sidePanelOpen?: boolean
-  /** 右パネル開閉トグル */
+  /** 補助パネル開閉トグル */
   onToggleSidePanel?: () => void
 }
 
@@ -29,7 +30,7 @@ interface ImmersiveLayoutProps {
  * 没入レイアウト。
  * ヘッダーバーなし。コンテンツが全面を占め、操作UIはフローティングで重ねる。
  * 閉じるボタンと操作アクション（zoom/download/パネル開閉等）は常時表示。
- * lg+ ではメインと右パネルの境界をドラッグでリサイズできる。
+ * lg+ ではメイン領域と補助パネルの境界をドラッグでリサイズできる。
  */
 export function ImmersiveLayout({
   onClose,
@@ -41,7 +42,9 @@ export function ImmersiveLayout({
   onToggleSidePanel,
 }: ImmersiveLayoutProps) {
   const t = useTranslation()
-  // <lg では右パネルを Radix overlay（モーダル）として描画する。lg+ では下のインライン版を使う。
+  const direction = useDirection()
+  const panelToggleRef = useRef<HTMLButtonElement>(null)
+  // <lg では補助パネルを Radix overlay（モーダル）として描画する。lg+ では下のインライン版を使う。
   const isDesktop = useIsDesktop()
 
   // Escキーで全画面モードを閉じる（子コンポーネントが先に処理済みならスキップ）
@@ -75,19 +78,24 @@ export function ImmersiveLayout({
           </button>
         </div>
 
-        {/* 右: アクション + パネルトグル（常時表示。縦スクロール型PDFでは操作中に消えると致命的なため） */}
+        {/* アクション + パネルトグル（常時表示。縦スクロール型PDFでは操作中に消えると致命的なため） */}
         <div className="pointer-events-auto flex items-center gap-2">
           {headerStandaloneActions}
-          {(headerActions || (sidePanel && onToggleSidePanel && !sidePanelOpen)) && (
-            <span className="inline-flex items-center rounded-full border border-border glass px-1.5">
+          {(headerActions || (sidePanel && onToggleSidePanel)) && (
+            <span
+              hidden={!headerActions && sidePanelOpen}
+              className="inline-flex items-center rounded-full border border-border glass px-1.5"
+            >
               {headerActions}
-              {sidePanel && onToggleSidePanel && !sidePanelOpen && (
+              {sidePanel && onToggleSidePanel && (
                 <button
                   onClick={onToggleSidePanel}
+                  ref={panelToggleRef}
+                  hidden={sidePanelOpen}
                   className="p-2 text-secondary-foreground hover:text-foreground transition-colors tap-target"
                   aria-label={t('nav_panel_open')}
                 >
-                  <PanelRight className="size-4" />
+                  <PanelRight className="size-4 rtl:-scale-x-100" />
                 </button>
               )}
             </span>
@@ -99,12 +107,12 @@ export function ImmersiveLayout({
 
   return (
     <div className="flex h-dvh bg-background">
-      {/* メイン + 右パネル: lg+ リサイズ可能インライン。
+      {/* メイン + 補助パネル: lg+ リサイズ可能インライン。
           パネル開閉に関わらず Group とメインパネルは常にマウントしたままにし、
           右パネル（と Handle）だけを出し入れすることで、メイン側（react-pdf 等）の
           unmount/remount を避ける。 */}
       {isDesktop ? (
-        <ResizablePanelGroup orientation="horizontal">
+        <ResizablePanelGroup orientation="horizontal" dir={direction}>
           {/* react-resizable-panels v4 は数値の size 指定を px として解釈するため、％文字列で指定する */}
           <ResizablePanel id="main" minSize="50%">
             {mainContent}
@@ -113,7 +121,7 @@ export function ImmersiveLayout({
             <>
               <ResizableHandle withHandle />
               <ResizablePanel id="side" defaultSize="28%" minSize="20%" maxSize="50%">
-                <div className="flex h-full flex-col border-l border-border bg-background">
+                <div className="flex h-full flex-col border-s border-border bg-background">
                   {sidePanel}
                 </div>
               </ResizablePanel>
@@ -124,16 +132,17 @@ export function ImmersiveLayout({
         mainContent
       )}
 
-      {/* 右パネル: <lg オーバーレイ（Radix で scroll lock / focus trap / aria-modal を満たす） */}
+      {/* 補助パネル: <lg オーバーレイ（Radix で scroll lock / focus trap / aria-modal を満たす） */}
       {sidePanel && !isDesktop && (
         <OverlayPanel
           open={sidePanelOpen}
           onOpenChange={(open) => {
             if (!open) onToggleSidePanel?.()
           }}
-          side="right"
+          side="end"
           ariaLabel={t('nav_side_panel')}
           className="w-[360px]"
+          restoreFocusRef={panelToggleRef}
         >
           {sidePanel}
         </OverlayPanel>

@@ -6,6 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ChatConversation, type ChatConversationProps } from '@/features/chat'
 import { useTranslation } from '@/i18n/messages'
 import { ChatHistoryList } from '../_shared/chat-history-list'
+import { PageCount } from '../_shared/page-count'
 import type { ChatHistoryItem } from '../_shared/types'
 
 // --- 型定義 ---
@@ -169,7 +170,7 @@ export function MaterialChatPanel({
             className="inline-flex rounded-full border border-border glass p-2 text-secondary-foreground transition-colors hover:text-foreground tap-target"
             aria-label={t('material_chat_close')}
           >
-            <PanelRightClose className="size-4" />
+            <PanelRightClose className="size-4 rtl:-scale-x-100" />
           </button>
         )}
       </ChatPanelHeader>
@@ -237,9 +238,7 @@ export function MaterialScreen({
     headerActions ??
     (currentPage != null && totalPages != null ? (
       <>
-        <span className="text-xs tabular-nums text-secondary-foreground">
-          {currentPage} / {totalPages}
-        </span>
+        <PageCount currentPage={currentPage} totalPages={totalPages} />
         {onDownload && (
           <button
             onClick={onDownload}

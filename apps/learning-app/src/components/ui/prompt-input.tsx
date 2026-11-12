@@ -11,7 +11,8 @@ import { useTranslation } from '@/i18n/messages'
 const PromptInputContext = React.createContext<{
   disabled: boolean
   syncHardBreak: () => void
-}>({ disabled: false, syncHardBreak: () => {} })
+  formResetRevision: number
+}>({ disabled: false, syncHardBreak: () => {}, formResetRevision: 0 })
 
 // --- Types ---
 
@@ -41,6 +42,7 @@ function PromptInput({
 }) {
   const formRef = React.useRef<HTMLFormElement>(null)
   const [hardBreak, setHardBreak] = React.useState(false)
+  const [formResetRevision, setFormResetRevision] = React.useState(0)
 
   // textarea 内の明示改行では flex item が折り返されないため、アクションを下段へ送る
   const syncHardBreak = React.useCallback(() => {
@@ -54,11 +56,16 @@ function PromptInput({
   const handleReset = (e: React.FormEvent<HTMLFormElement>) => {
     onReset?.(e)
     // reset イベント中は復元後の値を読めないので、読み取りを遅らせる
-    queueMicrotask(syncHardBreak)
+    queueMicrotask(() => {
+      syncHardBreak()
+      if (!e.defaultPrevented) {
+        setFormResetRevision((revision) => revision + 1)
+      }
+    })
   }
 
   return (
-    <PromptInputContext.Provider value={{ disabled, syncHardBreak }}>
+    <PromptInputContext.Provider value={{ disabled, syncHardBreak, formResetRevision }}>
       <form
         ref={formRef}
         data-slot="prompt-input"
@@ -79,13 +86,47 @@ function PromptInput({
   )
 }
 
+/** 空欄では親の書字方向に合わせ、入力後は内容から文字方向を自動判定する。 */
 function PromptInputTextarea({
   className,
   onKeyDown,
   onInput,
+  dir,
+  value,
+  defaultValue,
+  ref: forwardedRef,
   ...props
 }: React.ComponentProps<'textarea'>) {
-  const { disabled, syncHardBreak } = React.useContext(PromptInputContext)
+  const { disabled, syncHardBreak, formResetRevision } = React.useContext(PromptInputContext)
+  const textareaRef = React.useRef<HTMLTextAreaElement>(null)
+  const [uncontrolledHasValue, setUncontrolledHasValue] = React.useState(
+    () => String(value ?? defaultValue ?? '').length > 0
+  )
+  const hasValue = value === undefined ? uncontrolledHasValue : String(value ?? '').length > 0
+  const direction = dir ?? (hasValue ? 'auto' : undefined)
+  const setTextareaRef = React.useCallback<React.RefCallback<HTMLTextAreaElement>>(
+    (textarea) => {
+      textareaRef.current = textarea
+      if (typeof forwardedRef === 'function') {
+        const cleanup = forwardedRef(textarea)
+        if (textarea !== null && typeof cleanup === 'function') {
+          return () => {
+            textareaRef.current = null
+            cleanup()
+          }
+        }
+      } else if (forwardedRef) {
+        forwardedRef.current = textarea
+      }
+    },
+    [forwardedRef]
+  )
+
+  React.useEffect(() => {
+    if (value === undefined) {
+      setUncontrolledHasValue(Boolean(textareaRef.current?.value))
+    }
+  }, [defaultValue, formResetRevision, value])
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
@@ -97,14 +138,21 @@ function PromptInputTextarea({
 
   // DOM に直接 listener を付けると React 本体より先に走り、onChange を落とす（改行が消える）
   const handleInput = (e: React.InputEvent<HTMLTextAreaElement>) => {
+    if (value === undefined) {
+      setUncontrolledHasValue(e.currentTarget.value.length > 0)
+    }
     onInput?.(e)
     syncHardBreak()
   }
 
   return (
     <textarea
+      ref={setTextareaRef}
       data-slot="prompt-input-textarea"
+      dir={direction}
       disabled={disabled}
+      value={value}
+      defaultValue={defaultValue}
       onKeyDown={handleKeyDown}
       onInput={handleInput}
       className={cn(
