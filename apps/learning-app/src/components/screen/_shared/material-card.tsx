@@ -103,7 +103,7 @@ export function MaterialCard({
 
   const content = (
     <>
-      <div className="row-span-2 grid min-w-0 grid-rows-subgrid p-4">
+      <div className="row-span-2 grid min-w-0 grid-cols-1 grid-rows-subgrid p-4">
         <TooltipTrigger asChild>
           <div
             onPointerLeave={() => {
