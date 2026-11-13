@@ -13,6 +13,9 @@ CourseDetail:
       type: string
       description: コースタイトル
       example: 機械学習入門
+    title_locale:
+      $ref: users.yaml#/DisplayLocale
+      description: 実際に返すコースタイトルの翻訳言語。受講生のUI表示言語とは独立し、フォールバック適用後に選択されたタイトルの言語を示す。省略時はタイトルの実言語が不明であり、UI表示言語から推定しない。
     start_date:
       type: string
       format: date
@@ -66,6 +69,9 @@ CourseWithLectures:
       type: string
       description: コースタイトル
       example: 機械学習入門
+    title_locale:
+      $ref: users.yaml#/DisplayLocale
+      description: 実際に返すコースタイトルの翻訳言語。受講生のUI表示言語とは独立し、フォールバック適用後に選択されたタイトルの言語を示す。省略時はタイトルの実言語が不明であり、UI表示言語から推定しない。
     start_date:
       type: string
       format: date

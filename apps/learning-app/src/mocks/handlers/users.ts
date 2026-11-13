@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { isLocale, type Locale } from '@/stores/localeStore'
 
 let currentLocale: Locale = 'ja'
-const DEFAULT_AVAILABLE_LOCALES = ['en', 'ja']
+const DEFAULT_AVAILABLE_LOCALES = ['ar', 'en', 'ja']
 let availableLocales: string[] = DEFAULT_AVAILABLE_LOCALES
 
 /** テスト用: インメモリ state をリセット */
@@ -35,8 +35,11 @@ export function setCurrentLocale(locale: Locale): void {
   currentLocale = locale
 }
 
-/** content handler (materials / quiz) の両言語持ち値。副言語は未登録があり得るため optional。 */
-export type Localized = { ja?: string; en?: string }
+/** content handler の翻訳本文。副言語は未登録があり得る。 */
+export type Localized = Partial<Record<string, string>>
+
+/** 選択された本文と言語。本文が欠落した場合、locale は補わない。 */
+export type LocalizedSelection = { text: string; locale?: Locale }
 
 /** テスト / Storybook 用: available-locales の応答を差し替える (実 backend 同様コード昇順で渡す) */
 export function setAvailableLocales(locales: string[]): void {
@@ -53,15 +56,19 @@ export function setAvailableLocales(locales: string[]): void {
  * 入るため `resolveTopicName` のように null へは倒さず、observability だけ
  * 揃える（黙って空タイトルを描画させない）。
  */
-export function resolveLocalized(values: Localized): string {
-  const locale = getCurrentLocale()
-  const own = locale === 'ja' ? values.ja : locale === 'en' ? values.en : undefined
-  const resolved = own ?? values.en ?? values.ja
-  if (resolved == null) {
-    console.warn('[resolveLocalized] 全 locale で値が欠落しています')
-    return ''
+export function resolveLocalizedSelection(values: Localized): LocalizedSelection {
+  const candidates = [getCurrentLocale(), 'en', 'ja']
+  for (const locale of candidates) {
+    const text = values[locale]
+    if (text != null) return { text, locale }
   }
-  return resolved
+  console.warn('[resolveLocalized] 全 locale で値が欠落しています')
+  return { text: '' }
+}
+
+/** 既存 handler 向けに本文だけを返す。 */
+export function resolveLocalized(values: Localized): string {
+  return resolveLocalizedSelection(values).text
 }
 
 /** テスト用固定値。実 backend の `users.external_id` (uuid) に相当する。 */

@@ -245,6 +245,55 @@ export const CourseScope: Story = {
   render: () => <CourseScopeStory />,
 }
 
+/** UI が英語でも、スコープのアラビア語コース名と講義名は RTL で表示される。 */
+function ArabicScopeTitlesStory() {
+  const [input, setInput] = useState('')
+  return (
+    <ChatLayout>
+      <ChatScreen
+        messages={mockMessages}
+        scopeLabel="Quri: مقدمة في النماذج اللغوية"
+        scopeLabelLocale="ar"
+        courses={[
+          {
+            slug: 'llm-2026s',
+            title: 'Quri: مقدمة في النماذج اللغوية',
+            titleLocale: 'ar',
+            lectures: [
+              {
+                slug: 'lecture-01',
+                title: '2026: أساسيات النماذج اللغوية',
+                titleLocale: 'ar',
+              },
+            ],
+          },
+        ]}
+        activeCourseSlug="llm-2026s"
+        inputValue={input}
+        onInputChange={setInput}
+        onSubmit={() => setInput('')}
+        instructorQuestion={useAskInstructor('Quri: مقدمة في النماذج اللغوية')}
+      />
+    </ChatLayout>
+  )
+}
+
+export const ArabicScopeTitles: Story = {
+  globals: { locale: 'en' },
+  render: () => <ArabicScopeTitlesStory />,
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Quri: مقدمة في النماذج اللغوية' }))
+    const portal = within(canvasElement.ownerDocument.body)
+    const popover = await portal.findByRole('dialog')
+    const courseTitle = within(popover).getByText('Quri: مقدمة في النماذج اللغوية')
+    const lectureTitle = within(popover).getByText('2026: أساسيات النماذج اللغوية')
+    await expect(courseTitle).toHaveAttribute('lang', 'ar')
+    await expect(courseTitle).toHaveAttribute('dir', 'rtl')
+    await expect(lectureTitle).toHaveAttribute('lang', 'ar')
+    await expect(lectureTitle).toHaveAttribute('dir', 'rtl')
+  },
+}
+
 /** 会話中（スコープなし — どのコース・講義にも紐づいていない） */
 function NoScopeStory() {
   const [input, setInput] = useState('')

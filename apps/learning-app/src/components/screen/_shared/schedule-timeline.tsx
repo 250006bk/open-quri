@@ -1,6 +1,7 @@
 import { formatScheduleParts } from '@/lib/date'
 import { useLocaleStore } from '@/stores/localeStore'
 import { useTranslation } from '@/i18n/messages'
+import { getContentLocaleAttributes } from '@/lib/content-locale'
 import { Circle, Clock } from 'lucide-react'
 import type { Locale } from '@/stores/localeStore'
 
@@ -11,6 +12,10 @@ export type TimelineEntry = {
   courseSlug: string
   title: string
   courseTitle: string
+  /** API が選んだ講義タイトル翻訳の locale。 */
+  titleLocale?: string
+  /** API が選んだコースタイトル翻訳の locale。 */
+  courseTitleLocale?: string
   /** ISO 8601 date-time */
   scheduledAt: string
 }
@@ -161,10 +166,16 @@ function DateGroupRow({
               className="ms-3.5 flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-md px-2 py-1.5 text-start transition-colors hover:bg-muted/80"
             >
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-foreground">
+                <span
+                  className="block truncate text-sm font-medium text-foreground"
+                  {...getContentLocaleAttributes(entry.titleLocale)}
+                >
                   {entry.title}
                 </span>
-                <span className="block truncate text-xs text-muted-foreground">
+                <span
+                  className="block truncate text-xs text-muted-foreground"
+                  {...getContentLocaleAttributes(entry.courseTitleLocale)}
+                >
                   {entry.courseTitle}
                 </span>
               </span>

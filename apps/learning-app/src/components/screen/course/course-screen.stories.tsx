@@ -267,3 +267,19 @@ export const MaterialCardLayoutWithoutMetadata: Story = {
     await expect(offsets[1]).toBeCloseTo(offsets[0], 1)
   },
 }
+
+/** アラビア語のコース名と英語へフォールバックした講義名は、それぞれの本文方向で表示される。 */
+export const ArabicCourseWithEnglishLecture: Story = {
+  globals: { locale: 'en' },
+  args: {
+    title: 'Quri: مقدمة في النماذج اللغوية',
+    titleLocale: 'ar',
+    lectures: [
+      {
+        slug: 'lecture-01',
+        title: 'Lecture 1: Fundamentals of Large Language Models',
+        titleLocale: 'en',
+      },
+    ],
+  },
+}

@@ -244,6 +244,7 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
   return (
     <LectureScreen
       title={lecture.title}
+      titleLocale={lecture.title_locale}
       promptSuggestions={recommendedQuestions}
       materials={materials}
       quizSummary={quizSummary}

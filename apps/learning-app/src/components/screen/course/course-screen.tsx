@@ -1,5 +1,6 @@
 import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { useTranslation } from '@/i18n/messages'
+import { getContentLocaleAttributes } from '@/lib/content-locale'
 import { ChatHistoryList } from '../_shared/chat-history-list'
 import { ChatPromptComposer } from '../_shared/chat-prompt-composer'
 import { LectureScheduleList } from '../_shared/lecture-schedule-list'
@@ -38,6 +39,8 @@ export type CourseLectureItem = LectureScheduleItem
 export type CourseScreenProps = {
   /** コースタイトル */
   title: string
+  /** API が選んだコースタイトル翻訳の locale。省略時は本文方向を自動判定する。 */
+  titleLocale?: string
   /** 提供終了済み。案内を表示し、教材の空状態を終了向けの文言にする */
   closed?: boolean
   /** プロンプト入力のプレースホルダ */
@@ -113,7 +116,12 @@ export function CourseScreen(props: Readonly<CourseScreenProps>) {
         {/* タイトル */}
         <div className="space-y-1 text-center">
           <p className="text-xs font-medium text-muted-foreground">{t('course_label')}</p>
-          <h1 className="text-2xl font-medium tracking-tight text-foreground">{title}</h1>
+          <h1
+            className="text-2xl font-medium tracking-tight text-foreground"
+            {...getContentLocaleAttributes(props.titleLocale)}
+          >
+            {title}
+          </h1>
         </div>
 
         {/* 提供終了の案内 */}

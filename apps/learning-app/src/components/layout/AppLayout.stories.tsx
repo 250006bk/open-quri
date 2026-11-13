@@ -112,6 +112,26 @@ export const SidebarOpen: Story = {
   render: () => <InteractiveAppLayout defaultOpen={true} />,
 }
 
+/** コース名と講義名の Arabic 翻訳はナビゲーション内でも右から左に表示される。 */
+export const LocalizedCourseTitles: Story = {
+  globals: { locale: 'en' },
+  render: () => (
+    <InteractiveAppLayout
+      activeCourseSlug="localized"
+      courses={[
+        {
+          slug: 'localized',
+          title: 'Quri: مقدمة في النماذج اللغوية',
+          titleLocale: 'ar',
+          lectures: [
+            { slug: 'lecture-01', title: '2026: أساسيات النماذج اللغوية', titleLocale: 'ar' },
+          ],
+        },
+      ]}
+    />
+  ),
+}
+
 export const SidebarClosed: Story = {
   render: () => <InteractiveAppLayout defaultOpen={false} />,
 }

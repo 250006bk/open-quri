@@ -651,6 +651,8 @@ export interface components {
              * @example 機械学習入門
              */
             title: string;
+            /** @description 実際に返すコースタイトルの翻訳言語。受講生のUI表示言語とは独立し、フォールバック適用後に選択されたタイトルの言語を示す。省略時はタイトルの実言語が不明であり、UI表示言語から推定しない。 */
+            title_locale?: components["schemas"]["DisplayLocale"];
             /**
              * Format: date
              * @description コース開始日
@@ -700,6 +702,8 @@ export interface components {
              * @example 機械学習入門
              */
             title: string;
+            /** @description 実際に返すコースタイトルの翻訳言語。受講生のUI表示言語とは独立し、フォールバック適用後に選択されたタイトルの言語を示す。省略時はタイトルの実言語が不明であり、UI表示言語から推定しない。 */
+            title_locale?: components["schemas"]["DisplayLocale"];
             /**
              * Format: date
              * @description コース開始日
@@ -728,6 +732,8 @@ export interface components {
              * @example 第1回 機械学習の基礎
              */
             title: string;
+            /** @description 実際に返す講義タイトルの翻訳言語。受講生のUI表示言語とは独立し、フォールバック適用後に選択されたタイトルの言語を示す。省略時はタイトルの実言語が不明であり、UI表示言語から推定しない。 */
+            title_locale?: components["schemas"]["DisplayLocale"];
             /**
              * Format: date-time
              * @description 講義開催日時
@@ -746,6 +752,8 @@ export interface components {
              * @example 第1回 機械学習の基礎
              */
             title: string;
+            /** @description 実際に返す講義タイトルの翻訳言語。受講生のUI表示言語とは独立し、フォールバック適用後に選択されたタイトルの言語を示す。省略時はタイトルの実言語が不明であり、UI表示言語から推定しない。 */
+            title_locale?: components["schemas"]["DisplayLocale"];
             /**
              * Format: date-time
              * @description 講義開催日時
@@ -923,6 +931,8 @@ export interface components {
             id: string;
             /** @description 問題文 */
             question_text: string;
+            /** @description 実際に返す問題文の翻訳言語。受講生のUI表示言語とは独立する。問題文と解説は同じ翻訳行から選び、解説だけ別言語へフォールバックしない。省略時は問題文の実言語が不明であり、UI表示言語から推定しない。 */
+            locale?: components["schemas"]["DisplayLocale"];
             /**
              * @description 問題タイプ
              * @enum {string}
@@ -1676,6 +1686,8 @@ export interface components {
             question_id: string;
             /** @description 問題文 */
             question_text: string;
+            /** @description 問題文と、設定されている場合は解説が属する選択済み翻訳行の実際の言語。受講生のUI表示言語とは独立する。解説を別言語から独立して選ばない。省略時は問題文の実言語が不明であり、UI表示言語から推定しない。 */
+            locale?: components["schemas"]["DisplayLocale"];
             /**
              * @description 問題タイプ
              * @enum {string}

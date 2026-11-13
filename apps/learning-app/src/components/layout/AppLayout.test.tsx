@@ -57,6 +57,33 @@ describe('AppLayout のサイドバー', () => {
 
     expect(onRenameChat).toHaveBeenCalledWith(chats[0].id, '新しい名前')
   })
+
+  it('サイドバーのコースと講義に API が選んだ言語を適用する', () => {
+    stubMatchMedia(true)
+    render(
+      <AppLayout
+        sidebarOpen
+        onToggleSidebar={vi.fn()}
+        activeCourseSlug="arabic"
+        courses={[
+          {
+            slug: 'arabic',
+            title: 'Quri: مقدمة في النماذج اللغوية',
+            titleLocale: 'ar',
+            lectures: [
+              { slug: 'lecture', title: '2026: أساسيات النماذج اللغوية', titleLocale: 'ar' },
+            ],
+          },
+        ]}
+      >
+        <div>メインコンテンツ</div>
+      </AppLayout>
+    )
+
+    expect(screen.getByText('Quri: مقدمة في النماذج اللغوية')).toHaveAttribute('lang', 'ar')
+    expect(screen.getByText('Quri: مقدمة في النماذج اللغوية')).toHaveAttribute('dir', 'rtl')
+    expect(screen.getByText('2026: أساسيات النماذج اللغوية')).toHaveAttribute('lang', 'ar')
+  })
 })
 
 describe('AppLayout のサイドバーの提供終了したコース', () => {

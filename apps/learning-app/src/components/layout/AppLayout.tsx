@@ -28,17 +28,22 @@ import {
 import { EditableChatList } from '@/components/ui/editable-chat-list'
 import { OverlayPanel } from '@/components/ui/overlay-panel'
 import { useIsDesktop } from '@/lib/useMediaQuery'
+import { getContentLocaleAttributes } from '@/lib/content-locale'
 
 // --- 型定義 ---
 
 export type SidebarLecture = {
   slug: string
   title: string
+  /** API が選んだタイトル翻訳の locale。省略時は本文方向を自動判定する。 */
+  titleLocale?: string
 }
 
 export type SidebarCourse = {
   slug: string
   title: string
+  /** API が選んだタイトル翻訳の locale。省略時は本文方向を自動判定する。 */
+  titleLocale?: string
   lectures?: SidebarLecture[]
   /** 提供終了済み。「提供終了したコース」の折りたたみ領域に表示する */
   closed?: boolean
@@ -175,7 +180,9 @@ function CourseTree({
               : 'text-secondary-foreground hover:bg-muted'
           )}
         >
-          <span className="truncate">{course.title}</span>
+          <span className="truncate" {...getContentLocaleAttributes(course.titleLocale)}>
+            {course.title}
+          </span>
         </button>
       </div>
 
@@ -193,7 +200,9 @@ function CourseTree({
                   : 'text-secondary-foreground hover:bg-muted'
               )}
             >
-              <span className="truncate">{lecture.title}</span>
+              <span className="truncate" {...getContentLocaleAttributes(lecture.titleLocale)}>
+                {lecture.title}
+              </span>
             </button>
           ))}
         </div>

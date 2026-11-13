@@ -199,6 +199,22 @@ describe('QuizPage', () => {
       expect(screen.getByText('問題1のテキスト')).toBeInTheDocument()
     })
 
+    it('QuizPage が API の question locale を回答カードまで引き継ぐ', async () => {
+      const questionText = 'https://example.com سؤال بالعربية'
+      setupMocks({
+        questionsResponse: [{ ...mockQuestions[0], question_text: questionText, locale: 'ar' }],
+      })
+
+      renderQuizPage()
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'チェックを開始' })).toBeInTheDocument()
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'チェックを開始' }))
+
+      expect(screen.getByText(questionText)).toHaveAttribute('lang', 'ar')
+      expect(screen.getByText(questionText)).toHaveAttribute('dir', 'rtl')
+    })
+
     it('全問回答すると送信フェーズに遷移する', async () => {
       setupMocks({ questionsResponse: [mockQuestions[0]] })
 

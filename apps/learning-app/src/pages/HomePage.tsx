@@ -49,13 +49,24 @@ export default function HomePage() {
     return {
       courseSlug: course.slug,
       courseTitle: course.title,
+      courseTitleLocale: course.title_locale,
       totalLectures: course.lectures.length,
       closed: isCourseClosed(course.closes_at, now),
       pastLecture: past
-        ? { slug: past.slug, title: past.title, scheduledAt: past.scheduled_at! }
+        ? {
+            slug: past.slug,
+            title: past.title,
+            titleLocale: past.title_locale,
+            scheduledAt: past.scheduled_at!,
+          }
         : undefined,
       nextLecture: next
-        ? { slug: next.slug, title: next.title, scheduledAt: next.scheduled_at! }
+        ? {
+            slug: next.slug,
+            title: next.title,
+            titleLocale: next.title_locale,
+            scheduledAt: next.scheduled_at!,
+          }
         : undefined,
     }
   })

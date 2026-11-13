@@ -17,6 +17,25 @@ const baseMaterial: MaterialItem = {
 }
 
 describe('LectureScreen', () => {
+  it('UI 言語が異なっても講義タイトルは翻訳 locale に従う', () => {
+    render(
+      <LectureScreen
+        title="https://example.com — هندسة بنية المحول"
+        titleLocale="ar"
+        materials={[baseMaterial]}
+      />
+    )
+
+    expect(screen.getByText('https://example.com — هندسة بنية المحول')).toHaveAttribute(
+      'lang',
+      'ar'
+    )
+    expect(screen.getByText('https://example.com — هندسة بنية المحول')).toHaveAttribute(
+      'dir',
+      'rtl'
+    )
+  })
+
   it('新レイアウト未指定なら資料カードを2列で表示し、種別アイコンを出さない', () => {
     render(<LectureScreen title="サンプル講義" materials={[baseMaterial]} />)
 

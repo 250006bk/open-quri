@@ -2,6 +2,7 @@ import { TopicScoreList } from '@/features/quiz'
 import type { MaterialDownloadState, MaterialDownloadErrorReason } from '@/features/course'
 import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { useTranslation } from '@/i18n/messages'
+import { getContentLocaleAttributes } from '@/lib/content-locale'
 import { useLocaleStore } from '@/stores/localeStore'
 import { formatScheduleParts } from '@/lib/date'
 import { ChatHistoryList } from '../_shared/chat-history-list'
@@ -46,6 +47,8 @@ export type LectureScreenProps = Pick<
 > & {
   /** 講義タイトル */
   title: string
+  /** API が選んだ講義タイトル翻訳の locale。省略時は本文方向を自動判定する。 */
+  titleLocale?: string
   /** 理解度テスト受験サマリ (null = 取得失敗/読み込み中) */
   quizSummary?: QuizSummary | null
   /** 受験履歴 */
@@ -93,6 +96,7 @@ export type LectureScreenProps = Pick<
  */
 export function LectureScreen({
   title,
+  titleLocale,
   materials,
   quizSummary,
   quizSessions = [],
@@ -145,7 +149,12 @@ export function LectureScreen({
         {/* タイトル */}
         <div className="space-y-1 text-center">
           <p className="text-xs font-medium text-muted-foreground">{t('lecture_label')}</p>
-          <h1 className="text-2xl font-medium tracking-tight text-foreground">{title}</h1>
+          <h1
+            className="text-2xl font-medium tracking-tight text-foreground"
+            {...getContentLocaleAttributes(titleLocale)}
+          >
+            {title}
+          </h1>
         </div>
 
         {/* プロンプトサジェスト + 入力 */}

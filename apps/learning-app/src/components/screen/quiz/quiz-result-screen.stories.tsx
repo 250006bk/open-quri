@@ -11,7 +11,7 @@ import { buildQuizResult } from './quiz-result-screen.fixtures'
  * 本 story 群はトピック名の locale 解決とフォールバックを焦点にする。
  */
 const meta = {
-  title: 'Screen/QuizResultScreen',
+  title: 'Screens/QuizResultScreen',
   component: QuizResultScreen,
   parameters: { layout: 'fullscreen' },
   args: {
@@ -123,4 +123,19 @@ export const MissingTopicNameHidden: Story = {
       { withSampleAnswer: true }
     ),
   },
+}
+
+const arabicQuestionResult = buildQuizResult([], { withSampleAnswer: true })
+arabicQuestionResult.answers[0] = {
+  ...arabicQuestionResult.answers[0],
+  question_text: 'https://example.com مدخل إلى التعلم الآلي',
+  locale: 'ar',
+  topics: [],
+  explanation: 'يمكن للمحول معالجة الرموز بالتوازي.',
+}
+
+/** 解答レビューでは問題文と解説に選択されたアラビア語が適用される。 */
+export const ArabicQuestionReview: Story = {
+  globals: { locale: 'en' },
+  args: { result: arabicQuestionResult },
 }

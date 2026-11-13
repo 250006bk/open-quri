@@ -9,6 +9,7 @@ import { useState } from 'react'
 import { ArrowUp, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useTranslation } from '@/i18n/messages'
+import { getContentLocaleAttributes } from '@/lib/content-locale'
 import type { LectureScheduleItem } from '../_shared/lecture-schedule-list'
 import { ScheduleTimeline, type TimelineEntry } from '../_shared/schedule-timeline'
 
@@ -19,6 +20,8 @@ export type { LectureScheduleItem }
 export type CourseSchedule = {
   courseSlug: string
   courseTitle: string
+  /** API が選んだコースタイトル翻訳の locale。 */
+  courseTitleLocale?: string
   /** 全講義数 */
   totalLectures: number
   pastLecture?: LectureScheduleItem
@@ -64,7 +67,12 @@ function CourseList({
           onClick={() => onCourseClick?.(course.courseSlug)}
           className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left transition-colors hover:bg-muted/80 first:rounded-t-xl last:rounded-b-xl"
         >
-          <span className="text-sm font-medium text-foreground">{course.courseTitle}</span>
+          <span
+            className="text-sm font-medium text-foreground"
+            {...getContentLocaleAttributes(course.courseTitleLocale)}
+          >
+            {course.courseTitle}
+          </span>
           <span className="text-xs text-muted-foreground">
             {t('home_courses_lecture_total', { count: course.totalLectures })}
           </span>
@@ -104,6 +112,8 @@ export function HomeScreen({
         courseSlug: course.courseSlug,
         title: course.pastLecture.title,
         courseTitle: course.courseTitle,
+        courseTitleLocale: course.courseTitleLocale,
+        titleLocale: course.pastLecture.titleLocale,
         scheduledAt: course.pastLecture.scheduledAt,
       })
     }
@@ -113,6 +123,8 @@ export function HomeScreen({
         courseSlug: course.courseSlug,
         title: course.nextLecture.title,
         courseTitle: course.courseTitle,
+        courseTitleLocale: course.courseTitleLocale,
+        titleLocale: course.nextLecture.titleLocale,
         scheduledAt: course.nextLecture.scheduledAt,
       })
     }

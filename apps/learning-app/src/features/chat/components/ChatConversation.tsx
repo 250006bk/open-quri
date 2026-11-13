@@ -40,6 +40,7 @@ import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import { useTranslation } from '@/i18n/messages'
+import { getContentLocaleAttributes } from '@/lib/content-locale'
 import { ScrollToBottomButton } from '@/components/ui/scroll-to-bottom-button'
 import { InstructorQuestionDetailPanel } from './InstructorQuestionDetailPanel'
 import { InstructorQuestionCoachmark } from './InstructorQuestionCoachmark'
@@ -59,11 +60,15 @@ import type { StreamingState } from '../stores/chatStore'
 export type ScopeLecture = {
   slug: string
   title: string
+  /** API が選んだタイトル翻訳の locale。 */
+  titleLocale?: string
 }
 
 export type ScopeCourse = {
   slug: string
   title: string
+  /** API が選んだタイトル翻訳の locale。 */
+  titleLocale?: string
   lectures?: ScopeLecture[]
 }
 
@@ -88,6 +93,10 @@ export type ChatConversationProps = {
   onSubmit: (value: string) => void
   /** チャットが属するスコープの表示名（例: コース名、講義名） */
   scopeLabel?: string
+  /** API で解決したスコープ名の実際の言語。保存済み旧ラベルでは未指定にする。 */
+  scopeLabelLocale?: string
+  /** 保存済みスコープ名など、UI 文言ではなくコンテンツ名として表示するか。 */
+  scopeLabelIsContent?: boolean
   /** スコープ選択用コースツリー */
   courses?: ScopeCourse[]
   /** 現在選択中のコーススラッグ */
@@ -141,6 +150,8 @@ export type ChatConversationProps = {
 
 function ScopePopover({
   label,
+  labelLocale,
+  labelIsContent,
   courses,
   activeCourseSlug,
   activeLectureSlug,
@@ -149,6 +160,8 @@ function ScopePopover({
   onLectureClick,
 }: {
   label?: string
+  labelLocale?: string
+  labelIsContent?: boolean
   courses: ScopeCourse[]
   activeCourseSlug?: string
   activeLectureSlug?: string
@@ -165,7 +178,11 @@ function ScopePopover({
       <PopoverTrigger asChild>
         <button className="inline-flex items-center gap-1.5 rounded-full border border-border glass p-2 text-xs text-secondary-foreground transition-colors hover:text-foreground tap-target-y">
           <MapPin className="size-4" />
-          {label && <span>{label}</span>}
+          {label && (
+            <span {...(labelIsContent ? getContentLocaleAttributes(labelLocale) : {})}>
+              {label}
+            </span>
+          )}
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 p-2 text-xs">
@@ -246,7 +263,9 @@ function ScopeTreeItem({
             isCourseSelected ? 'font-medium text-foreground' : 'text-secondary-foreground'
           )}
         >
-          <span className="truncate">{course.title}</span>
+          <span className="truncate" {...getContentLocaleAttributes(course.titleLocale)}>
+            {course.title}
+          </span>
           {isCourseSelected && <Check className="ms-auto size-3.5 shrink-0 text-foreground" />}
         </button>
       </div>
@@ -263,7 +282,9 @@ function ScopeTreeItem({
                   isActive ? 'font-medium text-foreground' : 'text-secondary-foreground'
                 )}
               >
-                <span className="truncate">{lecture.title}</span>
+                <span className="truncate" {...getContentLocaleAttributes(lecture.titleLocale)}>
+                  {lecture.title}
+                </span>
                 {isActive && <Check className="ms-auto size-3.5 shrink-0 text-foreground" />}
               </button>
             )
@@ -521,6 +542,8 @@ export function ChatConversation({
   onInputChange,
   onSubmit,
   scopeLabel,
+  scopeLabelLocale,
+  scopeLabelIsContent,
   courses = [],
   activeCourseSlug,
   activeLectureSlug,
@@ -574,6 +597,8 @@ export function ChatConversation({
           <div className="absolute end-4 top-3 z-10">
             <ScopePopover
               label={scopeLabel}
+              labelLocale={scopeLabelLocale}
+              labelIsContent={scopeLabelIsContent}
               courses={courses}
               activeCourseSlug={activeCourseSlug}
               activeLectureSlug={activeLectureSlug}

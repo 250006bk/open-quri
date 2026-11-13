@@ -132,6 +132,7 @@ export default function QuizAnswerScreen({
           questionNumber={currentIndex + 1}
           questionType={currentQuestion.question_type}
           questionText={currentQuestion.question_text}
+          contentLocale={currentQuestion.locale}
           topicName={
             currentQuestion.topics[0] != null
               ? (resolveTopicName(

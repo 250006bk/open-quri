@@ -70,8 +70,13 @@ function AppShellContent() {
   const courses: SidebarCourse[] = (coursesData ?? []).map((c) => ({
     slug: c.slug,
     title: c.title,
+    titleLocale: c.title_locale,
     closed: isCourseClosed(c.closes_at, now),
-    lectures: c.lectures.map((l) => ({ slug: l.slug, title: l.title })),
+    lectures: c.lectures.map((l) => ({
+      slug: l.slug,
+      title: l.title,
+      titleLocale: l.title_locale,
+    })),
   }))
 
   // スレッド一覧をサイドバー形式にマッピング（API 側で limit=50 済みなので slice 不要）

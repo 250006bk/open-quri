@@ -95,6 +95,7 @@ function QuizContent({ courseSlug, lectureSlug }: QuizContentProps) {
       (questions ?? []).map((q) => ({
         id: q.id,
         question_text: q.question_text,
+        locale: q.locale,
         question_type: q.question_type,
         topics: q.topics,
       })),
@@ -323,6 +324,7 @@ function QuizContent({ courseSlug, lectureSlug }: QuizContentProps) {
     view = {
       kind: 'start',
       lectureTitle: lecture.title,
+      lectureTitleLocale: lecture.title_locale,
       questionCount: quizQuestions.length,
       onStart: () => {
         resetQuizSessionCorrelationId()

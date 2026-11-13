@@ -2,11 +2,14 @@ import { Badge } from '@/components/ui/badge'
 import { formatScheduleParts } from '@/lib/date'
 import { useLocaleStore } from '@/stores/localeStore'
 import { useTranslation } from '@/i18n/messages'
+import { getContentLocaleAttributes } from '@/lib/content-locale'
 import { Calendar } from 'lucide-react'
 
 export type LectureScheduleItem = {
   slug: string
   title: string
+  /** API が選んだ講義タイトル翻訳の locale。省略時は本文方向を自動判定する。 */
+  titleLocale?: string
   /** ISO 8601 date-time */
   scheduledAt?: string
 }
@@ -48,7 +51,10 @@ export function LectureScheduleList({
                 {t('course_lecture_date_unknown')}
               </span>
             )}
-            <span className="min-w-0 truncate text-sm font-medium text-foreground">
+            <span
+              className="min-w-0 truncate text-sm font-medium text-foreground"
+              {...getContentLocaleAttributes(lecture.titleLocale)}
+            >
               {lecture.title}
             </span>
             {/* グリッド3列目のセルを維持 */}

@@ -4,12 +4,16 @@ import type { components } from '@quri/contracts/types'
 import { t, useTranslation } from '@/i18n/messages'
 import { useLocaleStore } from '@/stores/localeStore'
 import { resolveTopicName } from '@/lib/i18n'
+import { getContentLocaleAttributes } from '@/lib/content-locale'
 
 type QuestionTopicRef = components['schemas']['QuestionTopicRef']
 
 interface AnswerReviewCardProps {
   questionNumber: number
   questionText: string
+  /** 問題文と解説に共通する選択済み翻訳 locale。 */
+  /** 問題文と解説で共有する翻訳 locale。省略時は本文から方向を自動判定する。 */
+  contentLocale?: string
   topics: QuestionTopicRef[]
   isCorrect: boolean
   userAnswer: string | null
@@ -30,6 +34,7 @@ function formatAnswerLabel(answer: string): string {
 export default function AnswerReviewCard({
   questionNumber,
   questionText,
+  contentLocale,
   topics,
   isCorrect,
   userAnswer,
@@ -75,7 +80,12 @@ export default function AnswerReviewCard({
         </div>
 
         {/* Question */}
-        <p className="mb-4 text-base leading-relaxed">{questionText}</p>
+        <p
+          {...getContentLocaleAttributes(contentLocale)}
+          className="mb-4 text-base leading-relaxed"
+        >
+          {questionText}
+        </p>
 
         {/* Answer choices — yes_no タイプ固定。他タイプ対応時に拡張 */}
         <div className="grid grid-cols-2 gap-2" role="list">
@@ -126,7 +136,12 @@ export default function AnswerReviewCard({
             <p className="mb-1 text-xs font-medium text-muted-foreground">
               {t('quiz_result_explanation_heading')}
             </p>
-            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{explanation}</p>
+            <p
+              {...getContentLocaleAttributes(contentLocale)}
+              className="whitespace-pre-wrap break-words text-sm leading-relaxed"
+            >
+              {explanation}
+            </p>
           </div>
         )}
       </div>
