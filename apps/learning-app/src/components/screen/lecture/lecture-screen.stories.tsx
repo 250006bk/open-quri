@@ -394,5 +394,6 @@ export const ArabicUrlLeadingTitle: Story = {
   args: {
     title: 'https://example.com — هندسة بنية المحول',
     titleLocale: 'ar',
+    materials: [],
   },
 }
