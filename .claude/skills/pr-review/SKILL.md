@@ -32,6 +32,8 @@ REST `event: "PENDING"` fails — use `gh api graphql`:
 3. `addPullRequestReviewThread({pullRequestReviewId, body, path, line, side: RIGHT})`; `subjectType: FILE` (no `line`/`side`) for file-level
 4. Edit via `updatePullRequestReviewComment`; delete only if needed
 
+Every finding, Info included, goes in an inline thread (step 3). The pending review body is not shown in the GitHub UI until submit, so a finding written only there is invisible to the user who submits. Keep the body to a summary and verification results.
+
 `line` = file line (not diff hunk). `side: LEFT` for deleted lines.
 
 ## Phase 4: Submit
