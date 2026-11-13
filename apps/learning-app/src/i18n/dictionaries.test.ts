@@ -38,6 +38,11 @@ describe('辞書の中身', () => {
     expect(Object.keys(en).sort()).toEqual(Object.keys(jaDict).sort())
   })
 
+  it('ar は ja とまったく同じキー集合を持つ', () => {
+    const ar = dictionaries.get('ar') ?? {}
+    expect(Object.keys(ar).sort()).toEqual(Object.keys(jaDict).sort())
+  })
+
   it.each([...dictionaries.keys()])('%s は ja に無いキーを持たない', (code) => {
     const extra = Object.keys(dictionaries.get(code) ?? {}).filter((k) => !(k in jaDict))
     expect(extra).toEqual([])

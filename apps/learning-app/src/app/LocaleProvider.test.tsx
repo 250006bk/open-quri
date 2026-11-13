@@ -23,17 +23,24 @@ describe('LocaleProvider', () => {
     resetLocaleDirectionTestState()
   })
 
-  it.each([
-    ['ar', '表示辞書のない locale'],
-    ['zz', '言語マスタにない locale'],
-  ])('%s (%s) は en/ltr を同期する', (locale) => {
+  it('言語マスタにない locale は en/ltr にフォールバックする', () => {
     renderDirectionProbe()
 
-    act(() => applyLocale(locale))
+    act(() => applyLocale('zz'))
 
     expect(document.documentElement.lang).toBe('en')
     expect(document.documentElement.dir).toBe('ltr')
     expect(document.body.textContent).toBe('ltr')
+  })
+
+  it('ar はアラビア語辞書とRTL方向を適用する', () => {
+    renderDirectionProbe()
+
+    act(() => applyLocale('ar'))
+
+    expect(document.documentElement.lang).toBe('ar')
+    expect(document.documentElement.dir).toBe('rtl')
+    expect(document.body.textContent).toBe('rtl')
   })
 
   it('locale を切り替えると html と Radix direction を一緒に更新する', () => {
