@@ -1,0 +1,23 @@
+---
+name: review-as-operator
+description: Review a change from the standpoint of the person who runs and protects it. Use from pr-review, or when asked about security, performance, or operating cost of a change.
+---
+
+# Review as the operator
+
+Standpoint: the person who keeps the system running and safe. The question is whether it keeps running safely at a reasonable cost. Read the authorization paths, queries, external calls, and infrastructure the change touches.
+
+Reading the diff line by line finds bugs but not what is missing, so ask the questions below of the change as a whole. Raise a finding only where a question exposes a real problem; do not write one per question. Report findings in the format `pr-review` defines; this skill only says what to look for.
+
+
+| Viewpoint | Question |
+|-----------|----------|
+| **Security and personal data** | Who can read and who can change this? Can a request reach another user's data? Does untrusted input reach a query, a prompt, a shell, or a log? Do learners' personal data or answers leave for logs or external services such as an LLM API? |
+| **Performance** | What happens as rows, users, or payload size grow? Check query count, indexes, limits, and work done per request. |
+| **Operating cost** | Does this change what people must do to run it, or what it costs: new infrastructure, external API usage, manual steps, alerts nobody will notice? |
+
+Ask when the change touches the area:
+
+| Viewpoint | When | Question |
+|-----------|------|----------|
+| **Failure and concurrency** | Writes, external calls | What is left behind if it fails halfway? What if two requests act at once? |

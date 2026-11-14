@@ -14,40 +14,26 @@ Post pending review comments via GraphQL; user submits on GitHub. Input: PR numb
 
 ## Phase 2: Analyze
 
-These matter most, and equally. Spend the review on them; low-risk bugs and cosmetic points come after.
+Review from three standpoints. Each has its own skill with the questions to ask. They matter equally; low-risk bugs and cosmetic points come after all three.
 
-- The design is sound.
-- No bug with serious consequences.
-- No security risk.
-- No performance concern.
-- No marked change in operating cost.
+| Standpoint | Skill | Asks |
+|------------|-------|------|
+| The person who uses it | `review-as-user` | Does it do what was asked, correctly? |
+| The person who reads and changes it later | `review-as-developer` | Can it be understood and changed later? |
+| The person who runs and protects it | `review-as-operator` | Does it keep running safely at a reasonable cost? |
 
-Reading the diff line by line finds bugs but not the rest, because a diff shows what was written, not what is missing. So also ask the questions below of the change as a whole. Raise a finding only where a question exposes a real problem; do not write one per question.
+Choose how to run them from the size and nature of the PR:
 
-Always ask:
+- **One agent** — a small PR, or one that touches a single concern. Load the three skills and review from each standpoint in turn.
+- **One subagent per standpoint, in parallel** — a large PR, an ADR or design doc, a change to a public contract or DB schema, or a PR that spans several areas. Use your tool's subagent feature; if it has none, fall back to one agent.
 
-| Viewpoint | Question |
-|-----------|----------|
-| **Model** | Which concepts appear? Are kinds and rules stated explicitly, or inferred from which optional fields are present? |
-| **Language** | Do the UI, docs, code, and contract call the same thing by the same word? Look for two words for one thing and one word for two things. |
-| **Irreversible decisions** | What becomes a breaking change once the contract or schema ships? What can never be backfilled for existing data if added later? |
-| **Behavior the user sees** | What moves the sort order? What does the user see after surrounding data is updated or switched, and when a list is empty, a limit is hit, or a call fails? |
-| **Responsibility and boundaries** | Which layer or module should own this logic or data? Do dependencies point the right way? |
-| **Scope** | Does the change build more than the issue asks for? Would a simpler shape do? |
-| **Security** | Who can read and who can change this? Can a request reach another user's data? Does untrusted input reach a query, a prompt, a shell, or a log? |
-| **Performance** | What happens as rows, users, or payload size grow? Check query count, indexes, limits, and work done per request. |
-| **Operating cost** | Does this change what people must do to run it, or what it costs: new infrastructure, external API usage, manual steps, alerts nobody will notice? |
+Skip a standpoint only when it clearly does not apply (e.g. the operator standpoint for a typo fix in docs), and say which ones were skipped in the review body.
 
-Ask when the change touches the area:
+When using subagents:
 
-| Viewpoint | When | Question |
-|-----------|------|----------|
-| **Failure and concurrency** | Writes, external calls | What is left behind if it fails halfway? What if two requests act at once? |
-| **Migration and compatibility** | Schema or contract changes | What happens to existing data and old clients? Can it be rolled back? |
-| **Rejected alternatives** | ADRs, design docs | Does the stated reason for rejection still hold against the alternative as one would actually design it? |
-| **Prior art** | New user-facing features | How do products the users already know name and split the same things? |
-
-Keep a finding at the level of the decision under review: do not assume a particular DB schema when the PR decides concepts or a contract.
+- Give each one the PR number and exactly one standpoint skill. It reads the PR and surrounding code itself.
+- It returns findings only: path, line, level, the evidence, and a suggestion. It must not create, edit, or submit a review, and must not post comments.
+- Then consolidate. Check each finding against the code yourself, drop what the evidence does not support, merge findings that point at the same problem, and align the levels across standpoints. Write the single pending review in Phase 3.
 
 | Level | Scope |
 |-------|-------|
