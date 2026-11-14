@@ -31,5 +31,5 @@ Keep a finding at the level of the decision under review: do not assume a partic
 The questions above find where to look; the project's written rules say what is expected there. Cite the rule a finding rests on. Do not restate the rules here — read them at the source.
 
 - **Irreversible decisions** — the YAGNI section of the root `CLAUDE.md`: adding a field to a public contract later is non-breaking, removing one is not.
-- **Responsibility and boundaries** — the `CLAUDE.md` of each layer or package the change touches, `python-code-conventions`, and `frontend-component-structure`.
+- **Responsibility and boundaries** — the SOLID section of the root `CLAUDE.md`; check single responsibility on every change. Also the `CLAUDE.md` of each layer or package the change touches, `python-code-conventions`, and `frontend-component-structure`.
 - **All viewpoints** — rules the repository keeps under `.claude/rules/`, when it has them, matched against the changed files.
