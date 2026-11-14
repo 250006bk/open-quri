@@ -14,7 +14,9 @@ Post pending review comments via GraphQL; user submits on GitHub. Input: PR numb
 
 ## Phase 2: Analyze
 
-Review the design before hunting for bugs. A diff shows what was written, not what is missing, so ask these questions of the change as a whole. All of them apply to an ADR or a change to a public contract or DB schema; for a small fix, ask only the ones that apply.
+Two things matter most, and equally: the design is sound, and there is no bug with serious consequences. Spend the review on these two; low-risk bugs and cosmetic points come after.
+
+Reading the diff line by line finds bugs but not design problems, because a diff shows what was written, not what is missing. So also ask these questions of the change as a whole. All of them apply to an ADR or a change to a public contract or DB schema; for a small fix, ask only the ones that apply.
 
 1. **Model** — Which concepts appear? Are kinds and rules stated explicitly, or does the reader have to infer them from which optional fields are present?
 2. **Language** — Do the UI, docs, code, and contract call the same thing by the same word? Look for two words for one thing and one word for two things.
@@ -27,8 +29,8 @@ Keep a finding at the level of the decision under review: do not assume a partic
 
 | Level | Scope |
 |-------|-------|
-| **High** | Bugs, data integrity, security, a design problem that becomes a breaking change if fixed after merge |
-| **Medium** | Spec mismatch, test quality, other design problems |
+| **High** | Bugs with serious consequences, data integrity, security, a design problem that becomes a breaking change if fixed after merge |
+| **Medium** | Low-risk bugs, spec mismatch, test quality, other design problems |
 | **Low** | Cosmetic, naming, formatting |
 | **Info** | Non-blocking note or follow-up Issue link |
 
