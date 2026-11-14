@@ -22,3 +22,11 @@ Ask when the change touches the area:
 | Viewpoint | When | Question |
 |-----------|------|----------|
 | **Prior art** | New user-facing features | How do products the users already know name and split the same things? |
+
+## Project rules to judge against
+
+The questions above find where to look; the project's written rules say what is expected there. Cite the rule a finding rests on. Do not restate the rules here — read them at the source.
+
+- **Scope** — the YAGNI section of the root `CLAUDE.md`: implement only what the current requirement needs, and prefer omission in public contracts.
+- **Verification** — the TDD section of the root `CLAUDE.md` and the `testing-test-fidelity` skill.
+- **Behavior the user sees** — `frontend-error-handling` and `frontend-i18n` for UI changes.

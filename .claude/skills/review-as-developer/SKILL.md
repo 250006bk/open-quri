@@ -25,3 +25,11 @@ Ask when the change touches the area:
 | **Rejected alternatives** | ADRs, design docs | Does the stated reason for rejection still hold against the alternative as one would actually design it? |
 
 Keep a finding at the level of the decision under review: do not assume a particular DB schema when the PR decides concepts or a contract.
+
+## Project rules to judge against
+
+The questions above find where to look; the project's written rules say what is expected there. Cite the rule a finding rests on. Do not restate the rules here — read them at the source.
+
+- **Irreversible decisions** — the YAGNI section of the root `CLAUDE.md`: adding a field to a public contract later is non-breaking, removing one is not.
+- **Responsibility and boundaries** — the `CLAUDE.md` of each layer or package the change touches, `python-code-conventions`, and `frontend-component-structure`.
+- **All viewpoints** — rules the repository keeps under `.claude/rules/`, when it has them, matched against the changed files.

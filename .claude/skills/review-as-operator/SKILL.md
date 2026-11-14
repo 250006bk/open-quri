@@ -21,3 +21,10 @@ Ask when the change touches the area:
 | Viewpoint | When | Question |
 |-----------|------|----------|
 | **Failure and concurrency** | Writes, external calls | What is left behind if it fails halfway? What if two requests act at once? |
+
+## Project rules to judge against
+
+The questions above find where to look; the project's written rules say what is expected there. Cite the rule a finding rests on. Do not restate the rules here — read them at the source.
+
+- Rules the repository keeps under `.claude/rules/`, when it has them, matched against the changed files (authorization, deploy safety, infrastructure changes).
+- The `CLAUDE.md` of each layer or package the change touches.
