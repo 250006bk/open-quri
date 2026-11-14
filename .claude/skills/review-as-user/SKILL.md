@@ -13,7 +13,7 @@ Reading the diff line by line finds bugs but not what is missing, so ask the que
 | Viewpoint | Question |
 |-----------|----------|
 | **Fit to the request** | Does the change really meet each acceptance criterion of the issue? Does it build something different from what was asked? |
-| **Behavior the user sees** | What moves the sort order? What does the user see after surrounding data is updated or switched, and when a list is empty, a limit is hit, or a call fails? |
+| **Behavior the user sees** | What moves the sort order? What does the user see after surrounding data is updated or switched, and when a list is empty, a limit is hit, or a call fails? Does anything behave differently from what the user would naturally expect? |
 | **Scope** | Does the change build more than the issue asks for? Would a simpler shape do? |
 | **Verification** | If this broke, would a test fail or would someone notice? Judge by whether a break is caught, not by the number of tests. |
 

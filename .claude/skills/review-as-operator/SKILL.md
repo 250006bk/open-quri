@@ -12,7 +12,7 @@ Reading the diff line by line finds bugs but not what is missing, so ask the que
 
 | Viewpoint | Question |
 |-----------|----------|
-| **Security and personal data** | Who can read and who can change this? Can a request reach another user's data? Does untrusted input reach a query, a prompt, a shell, or a log? Do learners' personal data or answers leave for logs or external services such as an LLM API? |
+| **Security and personal data** | Who can read and who can change this? Can a request reach another user's data? Does untrusted input reach a query, a prompt, a shell, or a log? Do learners' personal data or answers leave for logs or external services such as an LLM API? Does each role, token, or job hold only the permissions it needs? |
 | **Performance** | What happens as rows, users, or payload size grow? Check query count, indexes, limits, and work done per request. |
 | **Operating cost** | Does this change what people must do to run it, or what it costs: new infrastructure, external API usage, manual steps, alerts nobody will notice? |
 
@@ -20,7 +20,7 @@ Ask when the change touches the area:
 
 | Viewpoint | When | Question |
 |-----------|------|----------|
-| **Failure and concurrency** | Writes, external calls | What is left behind if it fails halfway? What if two requests act at once? |
+| **Failure and concurrency** | Writes, external calls | What is left behind if it fails halfway? What if two requests act at once? Does the same request arriving twice (a retry or resend) leave the same result? |
 
 ## Project rules to judge against
 
