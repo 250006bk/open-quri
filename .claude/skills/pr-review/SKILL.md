@@ -14,22 +14,44 @@ Post pending review comments via GraphQL; user submits on GitHub. Input: PR numb
 
 ## Phase 2: Analyze
 
-Two things matter most, and equally: the design is sound, and there is no bug with serious consequences. Spend the review on these two; low-risk bugs and cosmetic points come after.
+These matter most, and equally. Spend the review on them; low-risk bugs and cosmetic points come after.
 
-Reading the diff line by line finds bugs but not design problems, because a diff shows what was written, not what is missing. So also ask these questions of the change as a whole. All of them apply to an ADR or a change to a public contract or DB schema; for a small fix, ask only the ones that apply.
+- The design is sound.
+- No bug with serious consequences.
+- No security risk.
+- No performance concern.
+- No marked change in operating cost.
 
-1. **Model** — Which concepts appear? Are kinds and rules stated explicitly, or does the reader have to infer them from which optional fields are present?
-2. **Language** — Do the UI, docs, code, and contract call the same thing by the same word? Look for two words for one thing and one word for two things.
-3. **Irreversible decisions** — What becomes a breaking change once the contract or schema ships? What can never be backfilled for existing data if it is added later?
-4. **Behavior the user sees** — What moves the sort order? What does the user see after the surrounding data is updated, replaced, or switched?
-5. **Rejected alternatives** — Does the stated reason for rejection still hold against the alternative as one would actually design it?
-6. **Prior art** — How do products the users already know name and split the same things?
+Reading the diff line by line finds bugs but not the rest, because a diff shows what was written, not what is missing. So also ask the questions below of the change as a whole. Raise a finding only where a question exposes a real problem; do not write one per question.
+
+Always ask:
+
+| Viewpoint | Question |
+|-----------|----------|
+| **Model** | Which concepts appear? Are kinds and rules stated explicitly, or inferred from which optional fields are present? |
+| **Language** | Do the UI, docs, code, and contract call the same thing by the same word? Look for two words for one thing and one word for two things. |
+| **Irreversible decisions** | What becomes a breaking change once the contract or schema ships? What can never be backfilled for existing data if added later? |
+| **Behavior the user sees** | What moves the sort order? What does the user see after surrounding data is updated or switched, and when a list is empty, a limit is hit, or a call fails? |
+| **Responsibility and boundaries** | Which layer or module should own this logic or data? Do dependencies point the right way? |
+| **Scope** | Does the change build more than the issue asks for? Would a simpler shape do? |
+| **Security** | Who can read and who can change this? Can a request reach another user's data? Does untrusted input reach a query, a prompt, a shell, or a log? |
+| **Performance** | What happens as rows, users, or payload size grow? Check query count, indexes, limits, and work done per request. |
+| **Operating cost** | Does this change what people must do to run it, or what it costs: new infrastructure, external API usage, manual steps, alerts nobody will notice? |
+
+Ask when the change touches the area:
+
+| Viewpoint | When | Question |
+|-----------|------|----------|
+| **Failure and concurrency** | Writes, external calls | What is left behind if it fails halfway? What if two requests act at once? |
+| **Migration and compatibility** | Schema or contract changes | What happens to existing data and old clients? Can it be rolled back? |
+| **Rejected alternatives** | ADRs, design docs | Does the stated reason for rejection still hold against the alternative as one would actually design it? |
+| **Prior art** | New user-facing features | How do products the users already know name and split the same things? |
 
 Keep a finding at the level of the decision under review: do not assume a particular DB schema when the PR decides concepts or a contract.
 
 | Level | Scope |
 |-------|-------|
-| **High** | Bugs with serious consequences, data integrity, security, a design problem that becomes a breaking change if fixed after merge |
+| **High** | Bugs with serious consequences, data integrity, security risks, significant performance or operating-cost problems, a design problem that becomes a breaking change if fixed after merge |
 | **Medium** | Low-risk bugs, spec mismatch, test quality, other design problems |
 | **Low** | Cosmetic, naming, formatting |
 | **Info** | Non-blocking note or follow-up Issue link |
