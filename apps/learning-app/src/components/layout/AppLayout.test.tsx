@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
+import { LocaleProvider } from '@/app/LocaleProvider'
+import { useLocaleStore } from '@/stores/localeStore'
 import { stubMatchMedia } from '@/test/matchMedia'
 import { AppLayout, type SidebarChat, type SidebarCourse } from './AppLayout'
 
@@ -33,6 +35,9 @@ async function startRenaming(user: ReturnType<typeof userEvent.setup>) {
 describe('AppLayout のサイドバー', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    act(() => useLocaleStore.setState({ locale: 'ja' }))
+    document.documentElement.lang = ''
+    document.documentElement.dir = ''
   })
 
   it('名前変更のコールバックがないときは操作メニューを表示しない', () => {
@@ -83,6 +88,26 @@ describe('AppLayout のサイドバー', () => {
     expect(screen.getByText('Quri: مقدمة في النماذج اللغوية')).toHaveAttribute('lang', 'ar')
     expect(screen.getByText('Quri: مقدمة في النماذج اللغوية')).toHaveAttribute('dir', 'rtl')
     expect(screen.getByText('2026: أساسيات النماذج اللغوية')).toHaveAttribute('lang', 'ar')
+  })
+
+  it('アラビア語 UI でもメールアドレスを LTR で表示する', () => {
+    stubMatchMedia(true)
+    act(() => useLocaleStore.setState({ locale: 'ar' }))
+    const email = 'very-long-student-address-that-overflows-the-sidebar@example.university.edu'
+
+    render(
+      <LocaleProvider>
+        <AppLayout sidebarOpen onToggleSidebar={vi.fn()} user={{ email }}>
+          <div>メインコンテンツ</div>
+        </AppLayout>
+      </LocaleProvider>
+    )
+
+    const emailValue = screen.getByText(email)
+    const emailTruncation = emailValue.closest('div')
+    expect(document.documentElement.dir).toBe('rtl')
+    expect(emailValue).toHaveTextContent(email)
+    expect(emailTruncation).toHaveAttribute('dir', 'ltr')
   })
 })
 

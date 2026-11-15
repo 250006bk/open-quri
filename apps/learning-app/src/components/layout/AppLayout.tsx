@@ -494,7 +494,12 @@ function SidebarUserFooter({
           <button className="flex w-full items-center gap-1.5 rounded-lg px-3 py-2 text-start transition-colors hover:bg-muted">
             <CircleUser className="size-4 shrink-0 text-muted-foreground" />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm text-secondary-foreground">{user.email}</div>
+              <div
+                dir="ltr"
+                className="truncate text-start text-sm text-secondary-foreground rtl:text-end"
+              >
+                {user.email}
+              </div>
             </div>
             {hasUnreadChangelogNotification && (
               <span
