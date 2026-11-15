@@ -10,7 +10,6 @@ interface QuestionCardProps {
   questionNumber: number
   questionType: QuestionType
   questionText: string
-  /** 問題文の選択済み翻訳 locale。 */
   /** 問題本文の翻訳 locale。省略時は本文から方向を自動判定する。 */
   contentLocale?: string
   topicName?: string

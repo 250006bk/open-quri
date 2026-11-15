@@ -11,7 +11,6 @@ type QuestionTopicRef = components['schemas']['QuestionTopicRef']
 interface AnswerReviewCardProps {
   questionNumber: number
   questionText: string
-  /** 問題文と解説に共通する選択済み翻訳 locale。 */
   /** 問題文と解説で共有する翻訳 locale。省略時は本文から方向を自動判定する。 */
   contentLocale?: string
   topics: QuestionTopicRef[]
