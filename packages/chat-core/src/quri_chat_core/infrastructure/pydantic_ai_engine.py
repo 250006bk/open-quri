@@ -52,6 +52,7 @@ from quri_chat_core.infrastructure.agent_run_state import (
     AnswerType,
     RetrievalToolFactory,
 )
+from quri_chat_core.infrastructure.figure_instructions import FIGURE_INSTRUCTIONS
 
 logger = logging.getLogger(__name__)
 
@@ -175,6 +176,7 @@ _BASE_SYSTEM_PROMPT = (
     "- Inline formulas: $...$ (e.g., $E = mc^2$)\n"
     "- Display (block) formulas: $$...$$ on their own line (e.g., $$\\frac{d}{dx}e^x = e^x$$)\n"
     "Never output raw LaTeX without delimiters or use plain-text approximations for math.\n\n"
+    f"{FIGURE_INSTRUCTIONS}\n\n"
     "Language rule: detect the language of the latest user message and respond in that same language. "
     "For any other language, respond in English."
 )
