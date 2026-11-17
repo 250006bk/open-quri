@@ -1,4 +1,6 @@
+import { useId } from 'react'
 import type { QuriFigure } from '@quri/contracts/figure'
+import { FigureCaptionIdContext } from './figure-caption-context'
 import { FigureBars } from './figure-bars'
 import { FigureFunctionPlot } from './figure-function-plot'
 import { FigureGrid } from './figure-grid'
@@ -42,13 +44,18 @@ function FigureBody({ figure, width }: Readonly<{ figure: QuriFigure; width: num
  */
 export function ChatFigure({ figure }: Readonly<{ figure: QuriFigure }>) {
   const [ref, width] = useElementWidth<HTMLDivElement>()
+  const captionId = useId()
   return (
     <figure className="my-3 min-w-0 rounded-xl border border-border bg-card p-3.5" dir="auto">
       {figure.title && <div className="mb-1.5 text-[13px] font-semibold">{figure.title}</div>}
       <div ref={ref} className="min-w-0">
-        <FigureBody figure={figure} width={width} />
+        <FigureCaptionIdContext.Provider value={captionId}>
+          <FigureBody figure={figure} width={width} />
+        </FigureCaptionIdContext.Provider>
       </div>
-      <figcaption className="mt-2 text-xs text-muted-foreground">{figure.caption}</figcaption>
+      <figcaption id={captionId} className="mt-2 text-xs text-muted-foreground">
+        {figure.caption}
+      </figcaption>
     </figure>
   )
 }

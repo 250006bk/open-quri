@@ -1,4 +1,5 @@
 import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown'
+import { ErrorBoundary } from 'react-error-boundary'
 import {
   Children,
   createContext,
@@ -125,9 +126,12 @@ function PreRenderer({ children }: { children?: React.ReactNode }) {
     .replace(/\n$/, '')
   if (className?.split(/\s+/).includes(FIGURE_LANGUAGE_CLASS)) {
     return (
-      <Suspense fallback={null}>
-        <ChatFigureBlock code={code} />
-      </Suspense>
+      // 図の読み込みや描画に失敗しても、図だけを出さずに回答の本文は読めるようにする
+      <ErrorBoundary resetKeys={[code]} fallback={null}>
+        <Suspense fallback={null}>
+          <ChatFigureBlock code={code} />
+        </Suspense>
+      </ErrorBoundary>
     )
   }
   const language = /language-(\w+)/.exec(className ?? '')?.[1]

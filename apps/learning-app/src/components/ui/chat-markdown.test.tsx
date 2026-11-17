@@ -235,21 +235,26 @@ describe('ChatMarkdown — 図の形式（quri-figure）', () => {
     expect(screen.getByText('続きの本文。')).toBeInTheDocument()
   })
 
-  it('図の形式に合わないときは、コードも図も出さずに本文だけを表示する', async () => {
-    const { container } = render(
-      <ChatMarkdown>{block(JSON.stringify({ ...figure, color: '#ff0000' }))}</ChatMarkdown>
-    )
+  // 図のコードは遅延読み込みなので、正しい図が出るのを待ってから「出ないもの」を確かめる
+  const withValidFigure = (rest: string) =>
+    `\`\`\`quri-figure\n${JSON.stringify(figure)}\n\`\`\`\n\n${rest}`
 
-    await screen.findByText('続きの本文。')
-    expect(screen.queryByRole('figure')).not.toBeInTheDocument()
+  it('図の形式に合わないときは、コードも図も出さずに本文だけを表示する', async () => {
+    const invalid = block(JSON.stringify({ ...figure, color: '#ff0000' }))
+    const { container } = render(<ChatMarkdown>{withValidFigure(invalid)}</ChatMarkdown>)
+
+    await screen.findByRole('img', { name: figure.caption })
+    expect(screen.getAllByRole('figure')).toHaveLength(1)
+    expect(screen.getByText('続きの本文。')).toBeInTheDocument()
     expect(container.textContent).not.toContain('#ff0000')
   })
 
   it('ストリーミングで閉じていない図の形式は、JSON を表示しない', async () => {
     const partial = `説明の本文。\n\n\`\`\`quri-figure\n${JSON.stringify(figure).slice(0, 40)}`
-    const { container } = render(<ChatMarkdown>{partial}</ChatMarkdown>)
+    const { container } = render(<ChatMarkdown>{withValidFigure(partial)}</ChatMarkdown>)
 
-    await screen.findByText('説明の本文。')
+    await screen.findByRole('img', { name: figure.caption })
+    expect(screen.getAllByRole('figure')).toHaveLength(1)
     expect(container.textContent).not.toContain('"kind"')
   })
 })

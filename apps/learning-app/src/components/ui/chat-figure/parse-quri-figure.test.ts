@@ -3,6 +3,13 @@ import { quriFigureExamples } from './chat-figure.fixtures'
 import { parseQuriFigure } from './parse-quri-figure'
 
 const json = (value: unknown) => JSON.stringify(value)
+const { function_plot: functionPlot } = quriFigureExamples
+
+/** 深さ depth、各節の子が width 個の木の根を作る。 */
+function treeRoot(depth: number, width: number): object {
+  if (depth === 1) return { label: '葉' }
+  return { label: '節', children: Array.from({ length: width }, () => treeRoot(depth - 1, width)) }
+}
 
 describe('parseQuriFigure', () => {
   it.each(Object.entries(quriFigureExamples))(
@@ -12,78 +19,169 @@ describe('parseQuriFigure', () => {
     }
   )
 
-  it('JSON として読めないときは null を返す', () => {
-    expect(parseQuriFigure('{"kind": "steps",')).toBeNull()
+  describe('形式に合わないものは null を返す', () => {
+    it.each([
+      ['JSON として読めない', '{"kind": "steps",'],
+      ['決めていない種類', json({ kind: 'pie', caption: '円グラフ' })],
+      ['決めていない項目（色の値）', json({ ...quriFigureExamples.bars, color: '#ff0000' })],
+      ['ネットワークの kernel が 4 より大きい', json(withKernel(5))],
+    ])('%s', (_, code) => {
+      expect(parseQuriFigure(code)).toBeNull()
+    })
+
+    it('図の説明（caption）がない', () => {
+      const figure: Record<string, unknown> = { ...quriFigureExamples.steps }
+      delete figure.caption
+      expect(parseQuriFigure(json(figure))).toBeNull()
+    })
   })
 
-  it('決めていない種類は null を返す', () => {
-    expect(parseQuriFigure(json({ kind: 'pie', caption: '円グラフ' }))).toBeNull()
-  })
+  describe('関数のグラフ', () => {
+    it('式の線があるのに x の範囲がないときは null を返す', () => {
+      expect(parseQuriFigure(json({ ...functionPlot, x: { label: '時間' } }))).toBeNull()
+    })
 
-  it('図の説明（caption）がないときは null を返す', () => {
-    const figure: Record<string, unknown> = { ...quriFigureExamples.steps }
-    delete figure.caption
-    expect(parseQuriFigure(json(figure))).toBeNull()
-  })
+    it('計算器で読めない式があるときは null を返す', () => {
+      const figure = { ...functionPlot, series: [{ label: '線', expr: 'alert(1)' }] }
+      expect(parseQuriFigure(json(figure))).toBeNull()
+    })
 
-  it('決めていない項目（色の値など）があるときは null を返す', () => {
-    expect(parseQuriFigure(json({ ...quriFigureExamples.bars, color: '#ff0000' }))).toBeNull()
-  })
+    it('線が 1 本もないときは null を返す', () => {
+      const figure: Record<string, unknown> = { ...functionPlot }
+      delete figure.series
+      expect(parseQuriFigure(json(figure))).toBeNull()
+    })
 
-  it('式の線があるのに x の範囲がないときは null を返す', () => {
-    const figure = { ...quriFigureExamples.function_plot, x: { label: '時間' } }
-    expect(parseQuriFigure(json(figure))).toBeNull()
-  })
+    it('式の線とデータの線が合わせて 4 本を超えるときは null を返す', () => {
+      const line = {
+        label: '線',
+        points: [
+          [1, 1],
+          [2, 2],
+        ],
+      }
+      const figure = { ...functionPlot, data: [line, line] }
+      expect(parseQuriFigure(json(figure))).toBeNull()
+    })
 
-  it('計算器で読めない式があるときは null を返す', () => {
-    const figure = {
-      ...quriFigureExamples.function_plot,
-      series: [{ label: '線', expr: 'alert(1)' }],
-    }
-    expect(parseQuriFigure(json(figure))).toBeNull()
-  })
+    it('描ける点が 1 つもない式の線があるときは null を返す', () => {
+      const figure = {
+        ...functionPlot,
+        x: { min: -2, max: -1 },
+        series: [{ label: '平方根', expr: 'sqrt(x)' }],
+      }
+      expect(parseQuriFigure(json(figure))).toBeNull()
+    })
 
-  it('対数の棒グラフに 0 以下の値があるときは null を返す', () => {
-    const figure = {
-      ...quriFigureExamples.bars,
-      y_scale: 'log',
-      items: [
-        { label: 'A', value: 0 },
-        { label: 'B', value: 10 },
+    it.each([
+      ['x の最小値が 0', { x: { min: 0, max: 100, log: true } }],
+      ['y の最小値が 0', { y: { min: 0, log: true } }],
+    ])('対数の軸で%sのときは null を返す', (_, axes) => {
+      expect(parseQuriFigure(json({ ...functionPlot, ...axes }))).toBeNull()
+    })
+
+    it.each([
+      [
+        'x',
+        { x: { log: true } },
+        [
+          [0, 2.3],
+          [10, 0.5],
+        ],
       ],
-    }
-    expect(parseQuriFigure(json(figure))).toBeNull()
+      [
+        'y',
+        { y: { log: true } },
+        [
+          [1, 0],
+          [10, 0.5],
+        ],
+      ],
+    ])('対数の %s 軸に 0 以下のデータの点があるときは null を返す', (_, axes, points) => {
+      const figure = {
+        kind: 'function_plot',
+        caption: '学習曲線',
+        ...axes,
+        data: [{ label: '損失', points }],
+      }
+      expect(parseQuriFigure(json(figure))).toBeNull()
+    })
+
+    it('学習曲線のようなデータの線だけの図は、x の範囲がなくても読み取れる', () => {
+      const figure = {
+        kind: 'function_plot',
+        caption: '損失はエポックとともに下がる。',
+        x: { label: 'エポック', log: true },
+        y: { label: '損失' },
+        data: [
+          {
+            label: '訓練',
+            points: [
+              [1, 2.3],
+              [10, 1.2],
+              [100, 0.5],
+            ],
+          },
+        ],
+      }
+      expect(parseQuriFigure(json(figure))).toEqual(figure)
+    })
   })
 
-  it('存在しない登場する側を指すやりとりは null を返す', () => {
-    const figure = {
-      ...quriFigureExamples.sequence,
-      messages: [{ from: 0, to: 9, label: '質問を送る' }],
-    }
-    expect(parseQuriFigure(json(figure))).toBeNull()
+  describe('対数の棒グラフ', () => {
+    it('0 以下の値があるときは null を返す', () => {
+      const figure = {
+        ...quriFigureExamples.bars,
+        y: { label: '個数', log: true },
+        items: [
+          { label: 'A', value: 0 },
+          { label: 'B', value: 10 },
+        ],
+      }
+      expect(parseQuriFigure(json(figure))).toBeNull()
+    })
   })
 
-  it('存在しないブロックを指す横の流れは null を返す', () => {
-    const figure = { ...quriFigureExamples.layers, skips: [{ from: 0, to: 6, label: '残差' }] }
-    expect(parseQuriFigure(json(figure))).toBeNull()
+  describe('木', () => {
+    it('深さが 4 段を超えるときは null を返す', () => {
+      const figure = { ...quriFigureExamples.tree, root: treeRoot(5, 1) }
+      expect(parseQuriFigure(json(figure))).toBeNull()
+    })
+
+    it('葉が 8 個を超えるときは null を返す', () => {
+      const figure = { ...quriFigureExamples.tree, root: treeRoot(3, 3) }
+      expect(parseQuriFigure(json(figure))).toBeNull()
+    })
   })
 
-  it('存在しない手順を指すくり返しは null を返す', () => {
-    const figure = { ...quriFigureExamples.steps, repeat: { from: 1, to: 4 } }
-    expect(parseQuriFigure(json(figure))).toBeNull()
-  })
-
-  it('存在しないマスを指す強調は null を返す', () => {
-    const figure = { ...quriFigureExamples.grid, highlight: [[3, 0]] }
-    expect(parseQuriFigure(json(figure))).toBeNull()
-  })
-
-  it('存在しないニューロンを指す止めたニューロンは null を返す', () => {
-    const [first, second] = quriFigureExamples.network.panels
-    const figure = {
-      ...quriFigureExamples.network,
-      panels: [{ ...first, dropped: [[1, 6]] }, second],
-    }
-    expect(parseQuriFigure(json(figure))).toBeNull()
+  describe('存在しない要素を指す番号は null を返す', () => {
+    it.each([
+      [
+        'やりとりの相手',
+        { ...quriFigureExamples.sequence, messages: [{ from: 0, to: 9, label: '質問を送る' }] },
+      ],
+      ['横の流れ', { ...quriFigureExamples.layers, skips: [{ from: 0, to: 6, label: '残差' }] }],
+      ['くり返す手順', { ...quriFigureExamples.steps, repeat: { from: 1, to: 4 } }],
+      [
+        '強調するマス',
+        {
+          ...quriFigureExamples.grid,
+          panels: [{ ...quriFigureExamples.grid.panels[0], highlight: [[3, 0]] }],
+        },
+      ],
+      ['止めたニューロン', withDropped([[1, 6]])],
+    ])('%s', (_, figure) => {
+      expect(parseQuriFigure(json(figure))).toBeNull()
+    })
   })
 })
+
+function withKernel(kernel: number) {
+  const [first, second] = quriFigureExamples.network.panels
+  return { ...quriFigureExamples.network, panels: [{ ...first, kernel }, second] }
+}
+
+function withDropped(dropped: number[][]) {
+  const [first, second] = quriFigureExamples.network.panels
+  return { ...quriFigureExamples.network, panels: [{ ...first, dropped }, second] }
+}

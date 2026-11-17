@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react'
-import type { SeriesStyle } from './layout'
+import { useContext, type ReactNode } from 'react'
+import { FigureCaptionIdContext } from './figure-caption-context'
+import { FOREGROUND, type SeriesStyle } from './figure-colors'
 
 /** 図の下に添える補足（縮尺や記号の意味）。 */
 export function FigureNote({ children }: Readonly<{ children: ReactNode }>) {
@@ -9,9 +10,9 @@ export function FigureNote({ children }: Readonly<{ children: ReactNode }>) {
 /** 線や点の集まりの凡例。 */
 export function FigureLegend({
   items,
-}: {
+}: Readonly<{
   items: (SeriesStyle & { label: string; symbol?: string })[]
-}) {
+}>) {
   return (
     <ul className="mt-1 flex flex-wrap gap-x-3.5 gap-y-1 text-xs">
       {items.map((item, index) => (
@@ -51,29 +52,32 @@ export function ArrowMarker({ id, color }: Readonly<{ id: string; color: string 
   )
 }
 
-/** 図の本体の SVG。図の説明を名前に持つ画像として読み上げさせる。 */
+/**
+ * 図の本体の SVG。図の下の説明を名前に持つ画像として読み上げさせる。
+ * 配置は左から右を前提に計算しているので、アラビア語の回答の中でも向きを固定する。
+ */
 export function FigureSvg({
   width,
   height,
-  caption,
   children,
   maxWidth,
 }: Readonly<{
   width: number
   height: number
-  caption: string
   children: ReactNode
   maxWidth?: number
 }>) {
+  const captionId = useContext(FigureCaptionIdContext)
   return (
     <svg
       role="img"
-      aria-label={caption}
+      aria-labelledby={captionId}
+      direction="ltr"
       viewBox={`0 0 ${width} ${height}`}
       className="block h-auto w-full overflow-visible"
       style={maxWidth ? { maxWidth } : undefined}
       fontSize={12}
-      fill="var(--foreground)"
+      fill={FOREGROUND}
     >
       {children}
     </svg>

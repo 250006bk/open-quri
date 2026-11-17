@@ -1,7 +1,8 @@
 import { useId } from 'react'
 import type { QuriFigureSequence } from '@quri/contracts/figure'
 import { ArrowMarker, FigureSvg } from './figure-parts'
-import { textWidth, wrapText } from './layout'
+import { MIN_FIGURE_WIDTH, textWidth, wrapText } from './layout'
+import { ACCENT, BORDER, emphasisColor, FOREGROUND, SURFACE } from './figure-colors'
 
 /** やりとりの順番。登場する側を横に並べ、上から下へ時間が進む。 */
 export function FigureSequence({
@@ -14,7 +15,7 @@ export function FigureSequence({
   const markerId = useId().replaceAll(':', '')
   const actors = figure.actors
   const messages = figure.messages
-  const width = Math.max(300, boxWidth)
+  const width = Math.max(MIN_FIGURE_WIDTH, boxWidth)
   const columnWidth = width / actors.length
   const ax = (i: number) => columnWidth * (i + 0.5)
   const heads = actors.map((actor) => wrapText(actor, columnWidth - 8, 12))
@@ -40,27 +41,27 @@ export function FigureSequence({
   }, headHeight + 12)
 
   return (
-    <FigureSvg width={width} height={height} caption={figure.caption}>
+    <FigureSvg width={width} height={height}>
       <defs>
-        <ArrowMarker id={`${markerId}-fg`} color="var(--foreground)" />
-        <ArrowMarker id={`${markerId}-accent`} color="var(--accent)" />
+        <ArrowMarker id={`${markerId}-fg`} color={FOREGROUND} />
+        <ArrowMarker id={`${markerId}-accent`} color={ACCENT} />
       </defs>
       {actors.map((_, i) => {
         const lines = heads[i]
-        const boxWidth = Math.min(
+        const actorWidth = Math.min(
           columnWidth - 8,
           Math.max(...lines.map((line) => textWidth(line))) + 20
         )
         return (
           <g key={`a${i}`}>
             <rect
-              x={ax(i) - boxWidth / 2}
+              x={ax(i) - actorWidth / 2}
               y={2}
-              width={boxWidth}
+              width={actorWidth}
               height={headHeight - 8}
               rx={8}
-              fill="var(--secondary)"
-              stroke="var(--border)"
+              fill={SURFACE}
+              stroke={BORDER}
             />
             {lines.map((line, k) => (
               <text key={k} x={ax(i)} y={20 + k * 14} textAnchor="middle" fontWeight={600}>
@@ -72,14 +73,14 @@ export function FigureSequence({
               x2={ax(i)}
               y1={headHeight - 6}
               y2={height - 4}
-              stroke="var(--border)"
+              stroke={BORDER}
               strokeDasharray="4 4"
             />
           </g>
         )
       })}
       {messages.map((message, k) => {
-        const color = message.emphasis ? 'var(--accent)' : 'var(--foreground)'
+        const color = emphasisColor(message.emphasis)
         const marker = `url(#${markerId}-${message.emphasis ? 'accent' : 'fg'})`
         const { from, to } = message
         if (from === to) {

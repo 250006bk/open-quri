@@ -26,10 +26,6 @@ export type QuriFigure =
  * @maxItems 2
  */
 export type QuriFigurePoint = [number, number];
-/**
- * 行列のマス目や表。変形の前と後を並べるときは panels を使う。
- */
-export type QuriFigureGrid = QuriFigureSingleGrid | QuriFigureGridPanels;
 
 /**
  * 順番のある手順・処理の流れ。番号はアプリが振る。
@@ -53,7 +49,7 @@ export interface QuriFigureSteps {
       /**
        * 手順の名前。番号は書かない
        */
-      title: string;
+      label: string;
       /**
        * 手順の補足
        */
@@ -63,7 +59,7 @@ export interface QuriFigureSteps {
       /**
        * 手順の名前。番号は書かない
        */
-      title: string;
+      label: string;
       /**
        * 手順の補足
        */
@@ -73,7 +69,7 @@ export interface QuriFigureSteps {
       /**
        * 手順の名前。番号は書かない
        */
-      title: string;
+      label: string;
       /**
        * 手順の補足
        */
@@ -111,35 +107,22 @@ export interface QuriFigureFunctionPlot {
    * 図が示すことを 1 文で書いたもの。図の下の説明と aria-label に使う
    */
   caption: string;
-  x: {
-    /**
-     * 軸の名前
-     */
-    label?: string;
-    min?: number;
-    max?: number;
-    /**
-     * 対数の目盛りにする
-     */
-    log?: boolean;
-  };
-  y?: {
-    /**
-     * 軸の名前
-     */
-    label?: string;
-    min?: number;
-    max?: number;
-    /**
-     * 対数の目盛りにする
-     */
-    log?: boolean;
-  };
+  x?: QuriFigureAxis;
+  y?: QuriFigureAxis;
   /**
+   * x の式で描く線
+   *
    * @minItems 1
    * @maxItems 4
    */
-  series: [QuriFigureExpressionSeries | QuriFigureDataSeries, ...(QuriFigureExpressionSeries | QuriFigureDataSeries)[]];
+  series?: [QuriFigureFunctionSeries, ...QuriFigureFunctionSeries[]];
+  /**
+   * 点を結んで描く線（学習曲線や時系列など）
+   *
+   * @minItems 1
+   * @maxItems 4
+   */
+  data?: [QuriFigureDataSeries, ...QuriFigureDataSeries[]];
   /**
    * 縦の補助線
    *
@@ -153,7 +136,19 @@ export interface QuriFigureFunctionPlot {
     label: string;
   }[];
 }
-export interface QuriFigureExpressionSeries {
+/**
+ * 軸。log は 10 のべき乗の対数の目盛り
+ */
+export interface QuriFigureAxis {
+  /**
+   * 軸の名前
+   */
+  label?: string;
+  min?: number;
+  max?: number;
+  log?: boolean;
+}
+export interface QuriFigureFunctionSeries {
   /**
    * 線の名前
    */
@@ -163,7 +158,7 @@ export interface QuriFigureExpressionSeries {
    */
   expr: string;
   /**
-   * 強調する要素。強調はアプリの色の変数で描く（モデルは色の値を書かない）。1 枚の図で 2 つまで
+   * 強調する要素。色はアプリが決める（モデルは色の値を書かない）。1 枚の図で 2 つまでを目安にする
    */
   emphasis?: boolean;
 }
@@ -178,7 +173,7 @@ export interface QuriFigureDataSeries {
    */
   points: [QuriFigurePoint, QuriFigurePoint, ...QuriFigurePoint[]];
   /**
-   * 強調する要素。強調はアプリの色の変数で描く（モデルは色の値を書かない）。1 枚の図で 2 つまで
+   * 強調する要素。色はアプリが決める（モデルは色の値を書かない）。1 枚の図で 2 つまでを目安にする
    */
   emphasis?: boolean;
 }
@@ -208,7 +203,7 @@ export interface QuriFigureVectors {
        */
       label?: string;
       /**
-       * 強調する要素。強調はアプリの色の変数で描く（モデルは色の値を書かない）。1 枚の図で 2 つまで
+       * 強調する要素。色はアプリが決める（モデルは色の値を書かない）。1 枚の図で 2 つまでを目安にする
        */
       emphasis?: boolean;
     },
@@ -220,7 +215,7 @@ export interface QuriFigureVectors {
        */
       label?: string;
       /**
-       * 強調する要素。強調はアプリの色の変数で描く（モデルは色の値を書かない）。1 枚の図で 2 つまで
+       * 強調する要素。色はアプリが決める（モデルは色の値を書かない）。1 枚の図で 2 つまでを目安にする
        */
       emphasis?: boolean;
     }[]
@@ -249,14 +244,16 @@ export interface QuriFigureBars {
    * 図が示すことを 1 文で書いたもの。図の下の説明と aria-label に使う
    */
   caption: string;
-  /**
-   * 縦軸の名前
-   */
-  y_label?: string;
-  /**
-   * 縦の目盛り。省略時は linear
-   */
-  y_scale?: "linear" | "log";
+  y?: {
+    /**
+     * 縦軸の名前
+     */
+    label?: string;
+    /**
+     * 10 のべき乗の対数の目盛りにする
+     */
+    log?: boolean;
+  };
   /**
    * @minItems 1
    * @maxItems 12
@@ -269,7 +266,7 @@ export interface QuriFigureBars {
       label: string;
       value: number;
       /**
-       * 強調する要素。強調はアプリの色の変数で描く（モデルは色の値を書かない）。1 枚の図で 2 つまで
+       * 強調する要素。色はアプリが決める（モデルは色の値を書かない）。1 枚の図で 2 つまでを目安にする
        */
       emphasis?: boolean;
     },
@@ -280,13 +277,16 @@ export interface QuriFigureBars {
       label: string;
       value: number;
       /**
-       * 強調する要素。強調はアプリの色の変数で描く（モデルは色の値を書かない）。1 枚の図で 2 つまで
+       * 強調する要素。色はアプリが決める（モデルは色の値を書かない）。1 枚の図で 2 つまでを目安にする
        */
       emphasis?: boolean;
     }[]
   ];
 }
-export interface QuriFigureSingleGrid {
+/**
+ * 行列のマス目や表。変形の前と後は、表を 2〜3 枚並べる。
+ */
+export interface QuriFigureGrid {
   kind: "grid";
   /**
    * 図の題
@@ -296,44 +296,14 @@ export interface QuriFigureSingleGrid {
    * 図が示すことを 1 文で書いたもの。図の下の説明と aria-label に使う
    */
   caption: string;
-  /**
-   * @maxItems 12
-   */
-  row_labels?: string[];
-  /**
-   * @maxItems 12
-   */
-  col_labels?: string[];
   /**
    * @minItems 1
-   * @maxItems 12
-   */
-  cells: [[string | number, ...(string | number)[]], ...[string | number, ...(string | number)[]][]];
-  /**
-   * 強調するマスの [行, 列]
-   *
-   * @maxItems 24
-   */
-  highlight?: [number, number][];
-}
-export interface QuriFigureGridPanels {
-  kind: "grid";
-  /**
-   * 図の題
-   */
-  title?: string;
-  /**
-   * 図が示すことを 1 文で書いたもの。図の下の説明と aria-label に使う
-   */
-  caption: string;
-  /**
-   * @minItems 2
    * @maxItems 3
    */
-  panels: [QuriFigureGridPanel, QuriFigureGridPanel, ...QuriFigureGridPanel[]];
+  panels: [QuriFigureGridPanel, ...QuriFigureGridPanel[]];
 }
 /**
- * 前と後を並べるときのマス目 1 枚
+ * マス目 1 枚。前と後を並べるときは 2〜3 枚にする
  */
 export interface QuriFigureGridPanel {
   /**
@@ -389,7 +359,7 @@ export interface QuriFigureNetwork {
        * @minItems 2
        * @maxItems 5
        */
-      layers: [number, number, ...number[]];
+      neurons: [number, number, ...number[]];
       /**
        * @maxItems 5
        */
@@ -399,7 +369,7 @@ export interface QuriFigureNetwork {
        */
       connect: "full" | "local";
       /**
-       * local のときにつなぐ数。省略時は 3
+       * local のときにつなぐ数。省略時は 3。共有する重みを色で見分けるため 4 まで
        */
       kernel?: number;
       /**
@@ -424,7 +394,7 @@ export interface QuriFigureNetwork {
        * @minItems 2
        * @maxItems 5
        */
-      layers: [number, number, ...number[]];
+      neurons: [number, number, ...number[]];
       /**
        * @maxItems 5
        */
@@ -434,7 +404,7 @@ export interface QuriFigureNetwork {
        */
       connect: "full" | "local";
       /**
-       * local のときにつなぐ数。省略時は 3
+       * local のときにつなぐ数。省略時は 3。共有する重みを色で見分けるため 4 まで
        */
       kernel?: number;
       /**
@@ -478,7 +448,7 @@ export interface QuriFigureLayers {
        */
       detail?: string;
       /**
-       * 強調する要素。強調はアプリの色の変数で描く（モデルは色の値を書かない）。1 枚の図で 2 つまで
+       * 強調する要素。色はアプリが決める（モデルは色の値を書かない）。1 枚の図で 2 つまでを目安にする
        */
       emphasis?: boolean;
     },
@@ -492,7 +462,7 @@ export interface QuriFigureLayers {
        */
       detail?: string;
       /**
-       * 強調する要素。強調はアプリの色の変数で描く（モデルは色の値を書かない）。1 枚の図で 2 つまで
+       * 強調する要素。色はアプリが決める（モデルは色の値を書かない）。1 枚の図で 2 つまでを目安にする
        */
       emphasis?: boolean;
     }[]
@@ -531,9 +501,9 @@ export interface QuriFigureTree {
    */
   caption: string;
   /**
-   * nested は子を親の箱の中に描く。tree は上から下へ枝分かれさせる
+   * nested は子を親の箱の中に描く。branches は上から下へ枝分かれさせる
    */
-  style: "nested" | "tree";
+  style: "nested" | "branches";
   root: QuriFigureTreeNode;
 }
 export interface QuriFigureTreeNode {
@@ -550,11 +520,11 @@ export interface QuriFigureTreeNode {
    */
   edge_label?: string;
   /**
-   * 強調する要素。強調はアプリの色の変数で描く（モデルは色の値を書かない）。1 枚の図で 2 つまで
+   * 強調する要素。色はアプリが決める（モデルは色の値を書かない）。1 枚の図で 2 つまでを目安にする
    */
   emphasis?: boolean;
   /**
-   * @maxItems 6
+   * @maxItems 8
    */
   children?: QuriFigureTreeNode[];
 }
@@ -603,7 +573,7 @@ export interface QuriFigureScatter {
        */
       points: [QuriFigurePoint, ...QuriFigurePoint[]];
       /**
-       * 強調する要素。強調はアプリの色の変数で描く（モデルは色の値を書かない）。1 枚の図で 2 つまで
+       * 強調する要素。色はアプリが決める（モデルは色の値を書かない）。1 枚の図で 2 つまでを目安にする
        */
       emphasis?: boolean;
     },
@@ -618,7 +588,7 @@ export interface QuriFigureScatter {
        */
       points: [QuriFigurePoint, ...QuriFigurePoint[]];
       /**
-       * 強調する要素。強調はアプリの色の変数で描く（モデルは色の値を書かない）。1 枚の図で 2 つまで
+       * 強調する要素。色はアプリが決める（モデルは色の値を書かない）。1 枚の図で 2 つまでを目安にする
        */
       emphasis?: boolean;
     }[]
@@ -635,7 +605,7 @@ export interface QuriFigureScatter {
     label?: string;
     dashed?: boolean;
     /**
-     * 強調する要素。強調はアプリの色の変数で描く（モデルは色の値を書かない）。1 枚の図で 2 つまで
+     * 強調する要素。色はアプリが決める（モデルは色の値を書かない）。1 枚の図で 2 つまでを目安にする
      */
     emphasis?: boolean;
   }[];
@@ -681,7 +651,7 @@ export interface QuriFigureSequence {
        */
       reply?: boolean;
       /**
-       * 強調する要素。強調はアプリの色の変数で描く（モデルは色の値を書かない）。1 枚の図で 2 つまで
+       * 強調する要素。色はアプリが決める（モデルは色の値を書かない）。1 枚の図で 2 つまでを目安にする
        */
       emphasis?: boolean;
     },
@@ -703,7 +673,7 @@ export interface QuriFigureSequence {
        */
       reply?: boolean;
       /**
-       * 強調する要素。強調はアプリの色の変数で描く（モデルは色の値を書かない）。1 枚の図で 2 つまで
+       * 強調する要素。色はアプリが決める（モデルは色の値を書かない）。1 枚の図で 2 つまでを目安にする
        */
       emphasis?: boolean;
     }[]

@@ -69,8 +69,7 @@ export const BarsOnLogScale: Story = {
       kind: 'bars',
       title: 'パラメータ数の比較（例）',
       caption: '畳み込み層のパラメータ数は、全結合層の約 700 分の 1 になる。',
-      y_label: 'パラメータ数',
-      y_scale: 'log',
+      y: { label: 'パラメータ数', log: true },
       items: [
         { label: '全結合層', value: 307300, emphasis: true },
         { label: '畳み込み層', value: 448 },
@@ -91,7 +90,7 @@ export const Grid: Story = { args: { figure: quriFigureExamples.grid } }
  *
  * @summary 表の変形の前と後
  */
-export const GridBeforeAndAfter: Story = { args: { figure: quriFigureExamples['grid-panels'] } }
+export const GridBeforeAndAfter: Story = { args: { figure: quriFigureExamples.grid_before_after } }
 
 /**
  * ニューロンのつながり方。2 つを並べ、線の本数でつなぎ方の差を見せる。

@@ -132,7 +132,7 @@ export const mockResponses: Record<string, MockResponse> = {
   "panels": [
     {
       "title": "畳み込み層（幅 3、重みの共有）",
-      "layers": [
+      "neurons": [
         6,
         6
       ],
@@ -146,7 +146,7 @@ export const mockResponses: Record<string, MockResponse> = {
     },
     {
       "title": "全結合層",
-      "layers": [
+      "neurons": [
         6,
         6
       ],

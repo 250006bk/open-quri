@@ -1,15 +1,17 @@
+import { Fragment } from 'react'
 import type { QuriFigureGrid, QuriFigureGridPanel } from '@quri/contracts/figure'
 import { cn } from '@/lib/utils'
 
-type Table = Omit<QuriFigureGridPanel, 'title'> & { title?: string }
+/** これより狭い場所では、表を縦に並べる。 */
+const SIDE_BY_SIDE_MIN_WIDTH = 520
 
-function GridTable({ table }: Readonly<{ table: Table }>) {
-  const highlighted = new Set((table.highlight ?? []).map(([row, col]) => `${row},${col}`))
-  const rowLabels = table.row_labels ?? []
-  const colLabels = table.col_labels ?? []
+function GridTable({ panel }: Readonly<{ panel: QuriFigureGridPanel }>) {
+  const highlighted = new Set((panel.highlight ?? []).map(([row, col]) => `${row},${col}`))
+  const rowLabels = panel.row_labels ?? []
+  const colLabels = panel.col_labels ?? []
   return (
     <div className="min-w-0 flex-1 basis-36">
-      {table.title && <div className="mb-1 text-xs font-semibold">{table.title}</div>}
+      {panel.title && <div className="mb-1 text-xs font-semibold">{panel.title}</div>}
       <table className="w-full border-collapse text-xs" dir="ltr">
         {colLabels.length > 0 && (
           <thead>
@@ -17,7 +19,7 @@ function GridTable({ table }: Readonly<{ table: Table }>) {
               {rowLabels.length > 0 && <th />}
               {colLabels.map((label, col) => (
                 <th
-                  key={col}
+                  key={`${col}-${label}`}
                   scope="col"
                   className="p-1.5 text-center font-semibold text-muted-foreground"
                 >
@@ -28,7 +30,8 @@ function GridTable({ table }: Readonly<{ table: Table }>) {
           </thead>
         )}
         <tbody>
-          {table.cells.map((row, rowIndex) => (
+          {panel.cells.map((row, rowIndex) => (
+            // 行と列は図の形式に書かれた順に並べるだけで、並べ替えや追加は起きない
             <tr key={rowIndex}>
               {rowLabels.length > 0 && (
                 <th scope="row" className="p-1.5 text-center font-semibold text-muted-foreground">
@@ -59,24 +62,22 @@ function GridTable({ table }: Readonly<{ table: Table }>) {
   )
 }
 
-/** マス目。変形の前と後は、表を矢印でつないで並べる。 */
+/** マス目。前と後の表は、矢印でつないで並べる。 */
 export function FigureGrid({ figure, width }: Readonly<{ figure: QuriFigureGrid; width: number }>) {
-  // 1 枚のときは図の題が表の題を兼ねるので、表には題を出さない
-  if (!('panels' in figure)) return <GridTable table={{ ...figure, title: undefined }} />
-  const vertical = figure.panels.length > 2 || width < 520
+  const vertical = figure.panels.length > 2 || width < SIDE_BY_SIDE_MIN_WIDTH
   return (
     <div
       className={cn('flex gap-2', vertical ? 'flex-col items-stretch' : 'flex-wrap items-center')}
     >
       {figure.panels.map((panel, index) => (
-        <div key={index} className={cn('contents')}>
+        <Fragment key={panel.title ?? index}>
           {index > 0 && (
             <div aria-hidden className="text-center text-xl text-muted-foreground">
               {vertical ? '↓' : '→'}
             </div>
           )}
-          <GridTable table={panel} />
-        </div>
+          <GridTable panel={panel} />
+        </Fragment>
       ))}
     </div>
   )

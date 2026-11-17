@@ -44,8 +44,7 @@
             "description": "ブロックの補足"
           },
           "emphasis": {
-            "type": "boolean",
-            "description": "強調する要素。強調はアプリの色の変数で描く（モデルは色の値を書かない）。1 枚の図で 2 つまで"
+            "$ref": "common.json#/$defs/emphasis"
           }
         }
       }

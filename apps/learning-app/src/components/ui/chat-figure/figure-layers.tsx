@@ -1,7 +1,17 @@
 import { useId } from 'react'
 import type { QuriFigureLayers } from '@quri/contracts/figure'
 import { ArrowMarker, FigureSvg } from './figure-parts'
-import { SECONDARY_COLOR, textWidth, wrapText } from './layout'
+import {
+  ACCENT,
+  BORDER,
+  emphasisColor,
+  FOREGROUND,
+  MUTED,
+  SECONDARY_LINE,
+  SOFT_ACCENT,
+  SURFACE,
+} from './figure-colors'
+import { MIN_FIGURE_WIDTH, textWidth, wrapText } from './layout'
 
 const GAP = 22
 
@@ -15,8 +25,9 @@ export function FigureLayers({
 }>) {
   const markerId = useId().replaceAll(':', '')
   const blocks = figure.blocks
-  const skips = (figure.skips ?? []).filter((s) => s.from < blocks.length && s.to < blocks.length)
-  const width = Math.max(300, boxWidth)
+  // 範囲外を指す横の流れは、読み取る関数ではじいている
+  const skips = figure.skips ?? []
+  const width = Math.max(MIN_FIGURE_WIDTH, boxWidth)
   const skipLabelWidth = Math.min(
     width * 0.3,
     Math.max(0, ...skips.map((s) => textWidth(s.label ?? '', 11)))
@@ -61,10 +72,10 @@ export function FigureLayers({
     }, [])
 
   return (
-    <FigureSvg width={width} height={height} caption={figure.caption}>
+    <FigureSvg width={width} height={height}>
       <defs>
-        <ArrowMarker id={`${markerId}-flow`} color="var(--muted-foreground)" />
-        <ArrowMarker id={`${markerId}-skip`} color={SECONDARY_COLOR} />
+        <ArrowMarker id={`${markerId}-flow`} color={MUTED} />
+        <ArrowMarker id={`${markerId}-skip`} color={SECONDARY_LINE} />
       </defs>
       {blocks.map((block, i) => {
         const top = tops[i]
@@ -76,12 +87,8 @@ export function FigureLayers({
               width={x1 - x0}
               height={heights[i]}
               rx={8}
-              fill={
-                block.emphasis
-                  ? 'color-mix(in oklch, var(--accent) 12%, transparent)'
-                  : 'var(--secondary)'
-              }
-              stroke={block.emphasis ? 'var(--accent)' : 'var(--border)'}
+              fill={block.emphasis ? SOFT_ACCENT : SURFACE}
+              stroke={block.emphasis ? ACCENT : BORDER}
             />
             {titleLines[i].map((line, k) => (
               <text
@@ -91,7 +98,7 @@ export function FigureLayers({
                 textAnchor="middle"
                 fontWeight={600}
                 fontSize={13}
-                fill={block.emphasis ? 'var(--accent)' : 'var(--foreground)'}
+                fill={emphasisColor(block.emphasis)}
               >
                 {line}
               </text>
@@ -103,7 +110,7 @@ export function FigureLayers({
                 y={top + 19 + titleLines[i].length * 16 + k * 14}
                 textAnchor="middle"
                 fontSize={11}
-                fill="var(--muted-foreground)"
+                fill={MUTED}
               >
                 {line}
               </text>
@@ -114,7 +121,7 @@ export function FigureLayers({
                 y1={top}
                 x2={(x0 + x1) / 2}
                 y2={top - GAP + 2}
-                stroke="var(--muted-foreground)"
+                stroke={MUTED}
                 markerEnd={`url(#${markerId}-flow)`}
               />
             )}
@@ -128,7 +135,7 @@ export function FigureLayers({
             key={`s${k}`}
             d={`M${x1},${centerY(skip.from)} H${x} V${centerY(skip.to)} H${x1 + 2}`}
             fill="none"
-            stroke={SECONDARY_COLOR}
+            stroke={SECONDARY_LINE}
             strokeWidth={1.5}
             markerEnd={`url(#${markerId}-skip)`}
           />
@@ -136,13 +143,7 @@ export function FigureLayers({
       })}
       {placedLabels.map(({ lines, top }, k) =>
         lines.map((line, j) => (
-          <text
-            key={`l${k}-${j}`}
-            x={labelX}
-            y={top + 4 + j * 14}
-            fill={SECONDARY_COLOR}
-            fontSize={11}
-          >
+          <text key={`l${k}-${j}`} x={labelX} y={top + 4 + j * 14} fill={FOREGROUND} fontSize={11}>
             {line}
           </text>
         ))

@@ -1,29 +1,46 @@
 /** 図の描画で共通に使う、目盛り・数の表示・文字の幅の計算。 */
 
+/** 図を描く最小の幅。これより狭い場所では、図を縮めて表示する。 */
+export const MIN_FIGURE_WIDTH = 300
+
+/** 目盛りの数の上限。範囲がとても狭いときや大きいときにも、計算を必ず止めるため。 */
+const MAX_TICKS = 20
+
 /** 1, 2, 2.5, 5 の 10 のべき乗倍で、count 個前後の切りのよい目盛りを返す。 */
 export function niceTicks(low: number, high: number, count = 5): number[] {
-  const span = high - low || 1
+  const span = high - low
+  if (!Number.isFinite(span) || span <= 0) return []
   const magnitude = 10 ** Math.floor(Math.log10(span / count))
   const step =
     [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((s) => span / s <= count) ?? 10 * magnitude
+  // 足し算をくり返すと、値に比べて step が小さいときに進まなくなるので、何番目かから求める
+  const first = Math.ceil(low / step - 1e-9)
   const ticks: number[] = []
-  for (let value = Math.ceil(low / step - 1e-9) * step; value <= high + 1e-9; value += step) {
-    ticks.push(Number(value.toFixed(10)))
+  for (let k = 0; k < MAX_TICKS; k++) {
+    const value = (first + k) * step
+    if (value > high + step * 1e-9) break
+    ticks.push(Number(value.toPrecision(12)))
   }
   return ticks
 }
 
-/** 10 のべき乗の目盛り（対数の軸用）。 */
+/** 10 のべき乗の目盛り（対数の軸用）。範囲に 0 以下を含むときは目盛りを返さない。 */
 export function logTicks(low: number, high: number): number[] {
-  const ticks: number[] = []
-  for (
-    let exponent = Math.round(Math.log10(low));
-    exponent <= Math.round(Math.log10(high));
-    exponent++
-  ) {
-    ticks.push(10 ** exponent)
-  }
-  return ticks
+  if (!(low > 0) || !Number.isFinite(high)) return []
+  const first = Math.round(Math.log10(low))
+  const last = Math.round(Math.log10(high))
+  return Array.from({ length: Math.min(last - first + 1, MAX_TICKS) }, (_, k) => 10 ** (first + k))
+}
+
+/**
+ * 範囲が潰れているとき（すべての値が同じ、または値に比べて差がとても小さいとき）に広げる。
+ * 潰れたまま描くと、位置の計算が 0 で割ることになる。
+ */
+export function ensureSpan(low: number, high: number): [number, number] {
+  const scale = Math.max(Math.abs(low), Math.abs(high))
+  if (high - low > scale * 1e-9) return [low, high]
+  const pad = scale * 0.1 || 1
+  return [low - pad, high + pad]
 }
 
 export function formatNumber(value: number): string {
@@ -66,30 +83,4 @@ export function wrapText(text: string, maxWidth: number, fontSize = 12): string[
     lines[last - 1] = previous.join('')
   }
   return lines
-}
-
-/**
- * 線の色。強調する線は --accent、それ以外は順にグラフ用の色の変数を使う。
- * --chart-1 はダークで --accent と同じ青になるため使わず、両方のモードで青から離れた色を選ぶ。
- */
-export const SERIES_COLORS = ['var(--accent)', 'var(--chart-2)', 'var(--chart-5)', 'var(--chart-4)']
-
-/** 主の流れとは別の線（残差などの横の流れ、枝の条件）に使う色。 */
-export const SECONDARY_COLOR = 'var(--chart-5)'
-
-export type SeriesStyle = { color: string; dash?: string }
-
-/**
- * 強調がある図では強調した線だけに色を付け、ほかは補助の色と点線で描く。
- * 強調がない図では、すべての線に順に色を付ける。
- */
-export function seriesStyles(series: { emphasis?: boolean }[]): SeriesStyle[] {
-  const anyEmphasis = series.some((s) => s.emphasis)
-  let colorIndex = 0
-  let dashIndex = 0
-  return series.map((s) =>
-    s.emphasis || !anyEmphasis
-      ? { color: SERIES_COLORS[colorIndex++ % SERIES_COLORS.length] }
-      : { color: 'var(--muted-foreground)', dash: ['5 4', '2 3', '8 3'][dashIndex++ % 3] }
-  )
 }

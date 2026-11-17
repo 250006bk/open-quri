@@ -59,7 +59,7 @@ describe('ChatFigure', () => {
   })
 
   it('変形の前と後のマス目は、表を並べて表示する', () => {
-    render(<ChatFigure figure={quriFigureExamples['grid-panels']} />)
+    render(<ChatFigure figure={quriFigureExamples.grid_before_after} />)
     expect(screen.getAllByRole('table')).toHaveLength(2)
     expect(screen.getByText('元の表')).toBeInTheDocument()
     expect(screen.getByText('部署ごとの平均')).toBeInTheDocument()
@@ -81,7 +81,7 @@ describe('ChatFigure', () => {
   it('対数の棒グラフは、縦の目盛りが対数であることを添える', () => {
     const figure = {
       ...quriFigureExamples.bars,
-      y_scale: 'log' as const,
+      y: { label: 'パラメータ数', log: true },
       items: [
         { label: '全結合層', value: 307300, emphasis: true },
         { label: '畳み込み層', value: 448 },
@@ -89,5 +89,50 @@ describe('ChatFigure', () => {
     }
     render(<ChatFigure figure={figure} />)
     expect(screen.getByText('縦の目盛りは対数（1 目盛りで 10 倍）')).toBeInTheDocument()
+  })
+
+  it.each(SVG_KINDS)('%s の図は、アラビア語の回答の中でも左から右の向きで描く', (kind) => {
+    render(<ChatFigure figure={quriFigureExamples[kind]} />)
+    expect(screen.getByRole('img')).toHaveAttribute('direction', 'ltr')
+  })
+
+  it('棒グラフは、負の値の棒も 0 から下向きに描く', () => {
+    const figure = {
+      ...quriFigureExamples.bars,
+      items: [
+        { label: '損失', value: -3 },
+        { label: '利益', value: 5 },
+      ],
+    }
+    render(<ChatFigure figure={figure} />)
+    const heights = [...screen.getByRole('img').querySelectorAll('rect')].map((rect) =>
+      Number(rect.getAttribute('height'))
+    )
+    expect(heights).toHaveLength(2)
+    expect(heights.every((height) => Number.isFinite(height) && height > 0)).toBe(true)
+  })
+
+  it('棒グラフは、値がすべて 0 でも座標が数になる', () => {
+    const figure = {
+      ...quriFigureExamples.bars,
+      items: [
+        { label: 'A', value: 0 },
+        { label: 'B', value: 0 },
+      ],
+    }
+    const { container } = render(<ChatFigure figure={figure} />)
+    expect(container.innerHTML).not.toContain('NaN')
+  })
+
+  it('関数のグラフは、値が跳ぶところで線を切る', () => {
+    const figure = {
+      kind: 'function_plot' as const,
+      caption: '1/x は x = 0 で定義されない。',
+      x: { min: -2, max: 2 },
+      series: [{ label: '1/x', expr: '1/x' }],
+    }
+    render(<ChatFigure figure={figure} />)
+    const path = screen.getByRole('img').querySelector('path')
+    expect(path?.getAttribute('d')?.match(/M/g)).toHaveLength(2)
   })
 })

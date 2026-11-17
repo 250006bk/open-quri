@@ -20,18 +20,21 @@
     "caption": {
       "$ref": "common.json#/$defs/caption"
     },
-    "y_label": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 80,
-      "description": "縦軸の名前"
-    },
-    "y_scale": {
-      "enum": [
-        "linear",
-        "log"
-      ],
-      "description": "縦の目盛り。省略時は linear"
+    "y": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "縦軸の名前"
+        },
+        "log": {
+          "type": "boolean",
+          "description": "10 のべき乗の対数の目盛りにする"
+        }
+      }
     },
     "items": {
       "type": "array",
@@ -55,8 +58,7 @@
             "type": "number"
           },
           "emphasis": {
-            "type": "boolean",
-            "description": "強調する要素。強調はアプリの色の変数で描く（モデルは色の値を書かない）。1 枚の図で 2 つまで"
+            "$ref": "common.json#/$defs/emphasis"
           }
         }
       }
@@ -64,12 +66,20 @@
   },
   "if": {
     "properties": {
-      "y_scale": {
-        "const": "log"
+      "y": {
+        "type": "object",
+        "properties": {
+          "log": {
+            "const": true
+          }
+        },
+        "required": [
+          "log"
+        ]
       }
     },
     "required": [
-      "y_scale"
+      "y"
     ]
   },
   "then": {

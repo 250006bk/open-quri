@@ -7,9 +7,7 @@
   "additionalProperties": false,
   "required": [
     "kind",
-    "caption",
-    "x",
-    "series"
+    "caption"
   ],
   "properties": {
     "kind": {
@@ -22,112 +20,75 @@
       "$ref": "common.json#/$defs/caption"
     },
     "x": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "label": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 80,
-          "description": "軸の名前"
-        },
-        "min": {
-          "type": "number"
-        },
-        "max": {
-          "type": "number"
-        },
-        "log": {
-          "type": "boolean",
-          "description": "対数の目盛りにする"
-        }
-      }
+      "$ref": "common.json#/$defs/axis"
     },
     "y": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "label": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 80,
-          "description": "軸の名前"
-        },
-        "min": {
-          "type": "number"
-        },
-        "max": {
-          "type": "number"
-        },
-        "log": {
-          "type": "boolean",
-          "description": "対数の目盛りにする"
-        }
-      }
+      "$ref": "common.json#/$defs/axis"
     },
     "series": {
       "type": "array",
       "minItems": 1,
       "maxItems": 4,
+      "description": "x の式で描く線",
       "items": {
-        "oneOf": [
-          {
-            "title": "QuriFigureExpressionSeries",
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "label",
-              "expr"
-            ],
-            "properties": {
-              "label": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 80,
-                "description": "線の名前"
-              },
-              "expr": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200,
-                "description": "x の式。使えるのは x、数、+ - * / **（^）、括弧、pi、e、sin cos tan exp log sqrt abs tanh min max だけ。アプリは eval を使わず、決めた記号だけを扱う計算器で評価する"
-              },
-              "emphasis": {
-                "type": "boolean",
-                "description": "強調する要素。強調はアプリの色の変数で描く（モデルは色の値を書かない）。1 枚の図で 2 つまで"
-              }
+        "title": "QuriFigureFunctionSeries",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label",
+          "expr"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "線の名前"
+          },
+          "expr": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "x の式。使えるのは x、数、+ - * / **（^）、括弧、pi、e、sin cos tan exp log sqrt abs tanh min max だけ。アプリは eval を使わず、決めた記号だけを扱う計算器で評価する"
+          },
+          "emphasis": {
+            "$ref": "common.json#/$defs/emphasis"
+          }
+        }
+      }
+    },
+    "data": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "description": "点を結んで描く線（学習曲線や時系列など）",
+      "items": {
+        "title": "QuriFigureDataSeries",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label",
+          "points"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "線の名前"
+          },
+          "points": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 200,
+            "items": {
+              "$ref": "common.json#/$defs/point"
             }
           },
-          {
-            "title": "QuriFigureDataSeries",
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "label",
-              "points"
-            ],
-            "properties": {
-              "label": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 80,
-                "description": "線の名前"
-              },
-              "points": {
-                "type": "array",
-                "minItems": 2,
-                "maxItems": 200,
-                "items": {
-                  "$ref": "common.json#/$defs/point"
-                }
-              },
-              "emphasis": {
-                "type": "boolean",
-                "description": "強調する要素。強調はアプリの色の変数で描く（モデルは色の値を書かない）。1 枚の図で 2 つまで"
-              }
-            }
+          "emphasis": {
+            "$ref": "common.json#/$defs/emphasis"
           }
-        ]
+        }
       }
     },
     "marks": {
@@ -156,19 +117,14 @@
     }
   },
   "if": {
-    "properties": {
-      "series": {
-        "type": "array",
-        "contains": {
-          "type": "object",
-          "required": [
-            "expr"
-          ]
-        }
-      }
-    }
+    "required": [
+      "series"
+    ]
   },
   "then": {
+    "required": [
+      "x"
+    ],
     "properties": {
       "x": {
         "type": "object",
@@ -179,5 +135,5 @@
       }
     }
   },
-  "$comment": "式の線は x の範囲がないと描けないので、式の線があるときは x.min と x.max を必須にする"
+  "$comment": "式の線は x の範囲がないと描けないので、series があるときは x.min と x.max を必須にする。線が 1 本以上あることと、series と data を合わせて 4 本までであることは、読み取る関数で確かめる"
 }

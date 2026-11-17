@@ -1,7 +1,34 @@
 import type { QuriFigureBars } from '@quri/contracts/figure'
 import { useTranslation } from '@/i18n/messages'
+import { AxisFrame, YAxisGrid, type PlotArea } from './figure-axes'
+import { ACCENT, MUTED } from './figure-colors'
 import { FigureNote, FigureSvg } from './figure-parts'
-import { formatNumber, niceTicks, textWidth } from './layout'
+import {
+  ensureSpan,
+  formatNumber,
+  logTicks,
+  MIN_FIGURE_WIDTH,
+  niceTicks,
+  textWidth,
+  wrapText,
+} from './layout'
+
+const LABEL_FONT_SIZE = 11
+const LABEL_LINE_HEIGHT = 13
+
+/** 縦の範囲。普通の目盛りは 0 を必ず含め、負の値の棒は 0 から下へ描く。 */
+function valueRange(values: number[], log: boolean): [number, number] {
+  if (log) {
+    return [
+      10 ** Math.floor(Math.log10(Math.min(...values))),
+      10 ** Math.ceil(Math.log10(Math.max(...values))),
+    ]
+  }
+  const low = Math.min(0, ...values)
+  const high = Math.max(0, ...values)
+  const pad = (high - low) * 0.12
+  return ensureSpan(low < 0 ? low - pad : low, high > 0 ? high + pad : high)
+}
 
 /** 棒グラフ。値の幅が広いときは、縦の目盛りを 10 のべき乗の対数にする。 */
 export function FigureBars({
@@ -10,97 +37,74 @@ export function FigureBars({
 }: Readonly<{ figure: QuriFigureBars; width: number }>) {
   const t = useTranslation()
   const items = figure.items
-  const log = figure.y_scale === 'log'
-  const width = Math.max(300, boxWidth)
-  const height = 260
-  const values = items.map((item) => item.value)
-  const maxValue = Math.max(...values)
-  const top = log ? 10 ** Math.ceil(Math.log10(maxValue)) : maxValue * 1.12
-  const bottom = log ? 10 ** Math.floor(Math.log10(Math.min(...values))) : 0
-  const margin = { left: 30 + textWidth(formatNumber(top)), right: 10, top: 20, bottom: 40 }
-  const plotWidth = width - margin.left - margin.right
-  const plotHeight = height - margin.top - margin.bottom
-  const sy = (v: number) =>
+  const log = !!figure.y?.log
+  const width = Math.max(MIN_FIGURE_WIDTH, boxWidth)
+  const [bottom, top] = valueRange(
+    items.map((item) => item.value),
     log
-      ? margin.top +
-        plotHeight *
-          (1 - (Math.log10(v) - Math.log10(bottom)) / (Math.log10(top) - Math.log10(bottom)))
-      : margin.top + plotHeight * (1 - v / top)
-  const ticks = log
-    ? Array.from({ length: Math.round(Math.log10(top / bottom)) + 1 }, (_, i) => bottom * 10 ** i)
-    : niceTicks(0, top)
-  const slot = plotWidth / items.length
+  )
+  const left = 30 + Math.max(textWidth(formatNumber(top)), textWidth(formatNumber(bottom)))
+  const slot = (width - left - 10) / items.length
+  // 名前は棒の幅で 2 行まで折り返す
+  const labels = items.map((item) => wrapText(item.label, slot - 4, LABEL_FONT_SIZE).slice(0, 2))
+  const labelHeight = Math.max(...labels.map((lines) => lines.length)) * LABEL_LINE_HEIGHT
+  const area: PlotArea = { left, top: 20, width: width - left - 10, height: 200 }
+  const height = area.top + area.height + 12 + labelHeight
+  const scale = (v: number) => (log ? Math.log10(v) : v)
+  const sy = (v: number) =>
+    area.top + area.height * (1 - (scale(v) - scale(bottom)) / (scale(top) - scale(bottom)))
+  // 棒の根もと。対数の目盛りでは一番下、普通の目盛りでは 0
+  const baseY = log ? area.top + area.height : sy(0)
   const anyEmphasis = items.some((item) => item.emphasis)
 
   return (
     <>
-      <FigureSvg width={width} height={height} caption={figure.caption}>
-        {ticks.map((tick) => (
-          <g key={tick}>
-            <line
-              x1={margin.left}
-              x2={margin.left + plotWidth}
-              y1={sy(tick)}
-              y2={sy(tick)}
-              stroke="var(--border)"
-            />
-            <text
-              x={margin.left - 8}
-              y={sy(tick) + 4}
-              textAnchor="end"
-              fill="var(--muted-foreground)"
-            >
-              {formatNumber(tick)}
-            </text>
-          </g>
-        ))}
+      <FigureSvg width={width} height={height}>
+        <YAxisGrid
+          ticks={log ? logTicks(bottom, top) : niceTicks(bottom, top)}
+          sy={sy}
+          area={area}
+        />
         {items.map((item, index) => {
-          const x = margin.left + index * slot + slot * 0.18
+          const x = area.left + index * slot + slot * 0.18
           const barWidth = slot * 0.64
           const y = sy(item.value)
           const highlighted = item.emphasis || !anyEmphasis
+          const negative = !log && item.value < 0
           return (
-            <g key={index}>
+            <g key={`${item.label}-${index}`}>
               <rect
                 x={x}
-                y={y}
+                y={Math.min(y, baseY)}
                 width={barWidth}
-                height={margin.top + plotHeight - y}
+                height={Math.max(Math.abs(baseY - y), 1)}
                 rx={4}
-                fill={highlighted ? 'var(--accent)' : 'var(--muted-foreground)'}
+                fill={highlighted ? ACCENT : MUTED}
                 opacity={highlighted ? 1 : 0.55}
               />
-              <text x={x + barWidth / 2} y={y - 6} textAnchor="middle">
+              <text x={x + barWidth / 2} y={negative ? y + 14 : y - 6} textAnchor="middle">
                 {formatNumber(item.value)}
               </text>
-              <text
-                x={x + barWidth / 2}
-                y={margin.top + plotHeight + 18}
-                textAnchor="middle"
-                fontSize={textWidth(item.label) > slot - 4 ? 10 : 12}
-              >
-                {item.label}
-              </text>
+              {labels[index].map((line, k) => (
+                <text
+                  key={line + k}
+                  x={x + barWidth / 2}
+                  y={area.top + area.height + 16 + k * LABEL_LINE_HEIGHT}
+                  textAnchor="middle"
+                  fontSize={LABEL_FONT_SIZE}
+                >
+                  {line}
+                </text>
+              ))}
             </g>
           )
         })}
-        <line
-          x1={margin.left}
-          x2={margin.left + plotWidth}
-          y1={margin.top + plotHeight}
-          y2={margin.top + plotHeight}
-          stroke="var(--muted-foreground)"
+        <AxisFrame
+          area={area}
+          zeroY={!log && bottom < 0 ? baseY : undefined}
+          yLabel={figure.y?.label}
+          xLabelY={height}
         />
-        {figure.y_label && (
-          <text
-            x={12}
-            y={margin.top + plotHeight / 2}
-            textAnchor="middle"
-            transform={`rotate(-90 12 ${margin.top + plotHeight / 2})`}
-          >
-            {figure.y_label}
-          </text>
-        )}
       </FigureSvg>
       {log && <FigureNote>{t('chat_figure_log_scale_y')}</FigureNote>}
     </>

@@ -2,10 +2,10 @@ import { useId, type ReactNode } from 'react'
 import type { QuriFigureVectors } from '@quri/contracts/figure'
 import { useTranslation } from '@/i18n/messages'
 import { ArrowMarker, FigureLegend, FigureNote, FigureSvg } from './figure-parts'
-import { formatNumber, niceTicks, textWidth } from './layout'
+import { boxesOverlap, boxHitsSegment, type Box, type LineSegment } from './label-placement'
+import { formatNumber, MIN_FIGURE_WIDTH, niceTicks, textWidth } from './layout'
+import { ACCENT, BORDER, emphasisColor, FOREGROUND, MUTED } from './figure-colors'
 
-type Box = { x: number; y: number; w: number; h: number }
-type Segment = [number, number, number, number]
 type Candidate = [dx: number, dy: number, anchor: 'start' | 'middle' | 'end']
 
 const MARKS = '①②③④⑤⑥⑦⑧⑨'
@@ -47,7 +47,7 @@ export function FigureVectors({
 }>) {
   const t = useTranslation()
   const markerId = useId().replaceAll(':', '')
-  const size = Math.min(400, Math.max(300, boxWidth))
+  const size = Math.min(400, Math.max(MIN_FIGURE_WIDTH, boxWidth))
   const margin = 36
   const vectors = figure.vectors
   const points = figure.points ?? []
@@ -64,7 +64,7 @@ export function FigureVectors({
   const sx = (x: number) => margin + (x - originX) * scale
   const sy = (y: number) => size - margin - (y - originY) * scale
 
-  const segments: Segment[] = vectors.map((v) => [
+  const segments: LineSegment[] = vectors.map((v) => [
     sx(v.from[0]),
     sy(v.from[1]),
     sx(v.to[0]),
@@ -90,17 +90,9 @@ export function FigureVectors({
   ]
   const notes: { mark: string; text: string; color: string }[] = []
   const labels: ReactNode[] = []
-  const inBox = (b: Box, x: number, y: number) =>
-    x > b.x - 3 && x < b.x + b.w + 3 && y > b.y - 2 && y < b.y + b.h + 2
-  const hitsSegment = (b: Box) =>
-    segments.some(([x1, y1, x2, y2]) => {
-      for (let k = 0; k <= 1; k += 0.02)
-        if (inBox(b, x1 + (x2 - x1) * k, y1 + (y2 - y1) * k)) return true
-      return false
-    })
   const hits = (b: Box) =>
-    placed.some((p) => b.x < p.x + p.w && b.x + b.w > p.x && b.y < p.y + p.h && b.y + b.h > p.y) ||
-    hitsSegment(b)
+    placed.some((p) => boxesOverlap(b, p)) ||
+    segments.some((segment) => boxHitsSegment(b, segment, 3))
 
   const placeLabel = (
     ax: number,
@@ -147,7 +139,7 @@ export function FigureVectors({
     notes.push({ mark, text, color })
   }
 
-  const vectorColor = (emphasis?: boolean) => (emphasis ? 'var(--accent)' : 'var(--foreground)')
+  const vectorColor = emphasisColor
   vectors.forEach((v) => {
     if (!v.label) return
     const [x1, y1, x2, y2] = [sx(v.from[0]), sy(v.from[1]), sx(v.to[0]), sy(v.to[1])]
@@ -158,7 +150,7 @@ export function FigureVectors({
   })
   for (const p of points) {
     if (!p.label) continue
-    placeLabel(sx(p.at[0]), sy(p.at[1]), p.label, 'var(--muted-foreground)', [
+    placeLabel(sx(p.at[0]), sy(p.at[1]), p.label, MUTED, [
       [8, -8, 'start'],
       [8, 16, 'start'],
       [-8, -8, 'end'],
@@ -172,25 +164,19 @@ export function FigureVectors({
 
   return (
     <>
-      <FigureSvg width={size} height={size} caption={figure.caption} maxWidth={size}>
+      <FigureSvg width={size} height={size} maxWidth={size}>
         <defs>
-          <ArrowMarker id={`${markerId}-fg`} color="var(--foreground)" />
-          <ArrowMarker id={`${markerId}-accent`} color="var(--accent)" />
+          <ArrowMarker id={`${markerId}-fg`} color={FOREGROUND} />
+          <ArrowMarker id={`${markerId}-accent`} color={ACCENT} />
         </defs>
         {xTicks.map((tick) => (
           <g key={`x${tick}`}>
-            <line
-              x1={sx(tick)}
-              x2={sx(tick)}
-              y1={margin}
-              y2={size - margin}
-              stroke="var(--border)"
-            />
+            <line x1={sx(tick)} x2={sx(tick)} y1={margin} y2={size - margin} stroke={BORDER} />
             <text
               x={sx(tick)}
               y={size - margin + 16}
               textAnchor="middle"
-              fill="var(--muted-foreground)"
+              fill={MUTED}
               fontSize={11}
             >
               {formatNumber(tick)}
@@ -199,20 +185,8 @@ export function FigureVectors({
         ))}
         {yTicks.map((tick) => (
           <g key={`y${tick}`}>
-            <line
-              x1={margin}
-              x2={size - margin}
-              y1={sy(tick)}
-              y2={sy(tick)}
-              stroke="var(--border)"
-            />
-            <text
-              x={margin - 6}
-              y={sy(tick) + 4}
-              textAnchor="end"
-              fill="var(--muted-foreground)"
-              fontSize={11}
-            >
+            <line x1={margin} x2={size - margin} y1={sy(tick)} y2={sy(tick)} stroke={BORDER} />
+            <text x={margin - 6} y={sy(tick) + 4} textAnchor="end" fill={MUTED} fontSize={11}>
               {formatNumber(tick)}
             </text>
           </g>
@@ -223,7 +197,7 @@ export function FigureVectors({
             x2={sx(0)}
             y1={margin}
             y2={size - margin}
-            stroke="var(--muted-foreground)"
+            stroke={MUTED}
             strokeWidth={0.8}
           />
         )}
@@ -233,7 +207,7 @@ export function FigureVectors({
             x2={size - margin}
             y1={sy(0)}
             y2={sy(0)}
-            stroke="var(--muted-foreground)"
+            stroke={MUTED}
             strokeWidth={0.8}
           />
         )}
@@ -250,13 +224,7 @@ export function FigureVectors({
           />
         ))}
         {points.map((p, index) => (
-          <circle
-            key={`p${index}`}
-            cx={sx(p.at[0])}
-            cy={sy(p.at[1])}
-            r={3.5}
-            fill="var(--foreground)"
-          />
+          <circle key={`p${index}`} cx={sx(p.at[0])} cy={sy(p.at[1])} r={3.5} fill={FOREGROUND} />
         ))}
         {labels}
       </FigureSvg>

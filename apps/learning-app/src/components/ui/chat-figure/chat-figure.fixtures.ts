@@ -1,6 +1,9 @@
 import type { QuriFigure } from '@quri/contracts/figure'
 
-/** モデルが回答に書いた図の形式の例。図の説明（caption）は後から足した。 */
+/**
+ * モデルが回答に書いた図の形式の例。図の説明（caption）は後から足した。
+ * 保存済みの回答の見本も兼ねるので、図の形式を変えてもこの例が読み取れ続けることをテストで守る。
+ */
 export const quriFigureExamples = {
   steps: {
     kind: 'steps',
@@ -8,20 +11,20 @@ export const quriFigureExamples = {
     caption: 'k-means は、割り当てと中心の更新を、変わらなくなるまでくり返す。',
     items: [
       {
-        title: '初期化',
         detail: 'クラスタ中心を k 個、仮に置く。',
+        label: '初期化',
       },
       {
-        title: '割り当て',
         detail: '各データ点を、最も近いクラスタ中心のクラスタに割り当てる。',
+        label: '割り当て',
       },
       {
-        title: '中心の更新',
         detail: '各クラスタに割り当てられたデータ点の平均を計算し、その平均を新しい中心にする。',
+        label: '中心の更新',
       },
       {
-        title: '収束の確認',
         detail: '割り当てや中心が変わらなくなるまで、割り当てと中心の更新をくり返す。',
+        label: '収束の確認',
       },
     ],
   },
@@ -99,7 +102,9 @@ export const quriFigureExamples = {
     kind: 'bars',
     title: '70億パラメータの重みメモリ（GB）',
     caption: 'FP32 から INT8 へ精度を下げると、重みのメモリは 4 分の 1 になる。',
-    y_label: 'メモリ（GB）',
+    y: {
+      label: 'メモリ（GB）',
+    },
     items: [
       {
         label: 'FP32',
@@ -120,19 +125,23 @@ export const quriFigureExamples = {
     kind: 'grid',
     title: 'Attention重みの模式図',
     caption: '「眠る」は「猫が」に最も強く注意を向けている。',
-    row_labels: ['猫が', 'マットで', '眠る'],
-    col_labels: ['猫が', 'マットで', '眠る'],
-    cells: [
-      ['0.60', '0.10', '0.30'],
-      ['0.15', '0.55', '0.30'],
-      ['0.50', '0.20', '0.30'],
-    ],
-    highlight: [
-      [2, 0],
-      [0, 2],
+    panels: [
+      {
+        row_labels: ['猫が', 'マットで', '眠る'],
+        col_labels: ['猫が', 'マットで', '眠る'],
+        cells: [
+          ['0.60', '0.10', '0.30'],
+          ['0.15', '0.55', '0.30'],
+          ['0.50', '0.20', '0.30'],
+        ],
+        highlight: [
+          [2, 0],
+          [0, 2],
+        ],
+      },
     ],
   },
-  'grid-panels': {
+  grid_before_after: {
     kind: 'grid',
     title: 'groupby と平均による表の変化',
     caption: 'groupby で部署ごとにまとめると、行は部署ごとに 1 行になり、値は平均になる。',
@@ -169,18 +178,18 @@ export const quriFigureExamples = {
     panels: [
       {
         title: '畳み込み層：局所接続＋重み共有',
-        layers: [6, 6],
         layer_labels: ['入力の位置', '出力の位置'],
         connect: 'local',
         kernel: 3,
         shared: true,
+        neurons: [6, 6],
       },
       {
         title: '全結合層：全接続',
-        layers: [6, 6],
         layer_labels: ['入力', '出力'],
         connect: 'full',
         shared: false,
+        neurons: [6, 6],
       },
     ],
   },
@@ -232,7 +241,7 @@ export const quriFigureExamples = {
     kind: 'tree',
     title: '決定木による果物の分類',
     caption: '決定木は、重さと色の条件で順に分けて果物を分類する。',
-    style: 'tree',
+    style: 'branches',
     root: {
       label: '重さは150g以上？',
       detail: '最初の条件分岐',

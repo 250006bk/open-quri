@@ -1,21 +1,55 @@
-import { validateQuriFigure, type QuriFigure } from '@quri/contracts/figure'
-import { compileExpression } from './expression'
+import {
+  validateQuriFigure,
+  type QuriFigure,
+  type QuriFigureFunctionPlot,
+  type QuriFigureTreeNode,
+} from '@quri/contracts/figure'
+import { dataSegments, expressionRange, expressionSegments } from './function-plot-layout'
+
+/** 関数のグラフで、式の線とデータの線を合わせた本数の上限。 */
+const MAX_LINES = 4
+/** 木の深さと葉の数の上限。これを超えると、スマホの幅で箱が描けなくなる。 */
+const MAX_TREE_DEPTH = 4
+const MAX_TREE_LEAVES = 8
 
 const inRange = (index: number, length: number) => index < length
 
-const cellInGrid = ([row, col]: number[], cells: unknown[][]) =>
-  inRange(row, cells.length) && inRange(col, cells[row].length)
+function isDrawableFunctionPlot(figure: QuriFigureFunctionPlot): boolean {
+  const series = figure.series ?? []
+  const data = figure.data ?? []
+  const lineCount = series.length + data.length
+  if (lineCount === 0 || lineCount > MAX_LINES) return false
+  const logX = !!figure.x?.log
+  const logY = !!figure.y?.log
+  const range = expressionRange(figure.x)
+  const seriesDrawable = series.every(
+    (s) => range !== null && expressionSegments(s.expr, range, logX, logY).length > 0
+  )
+  // 対数の軸では 0 以下の点を描けない。描けない点を黙って落とすと本文と食い違うので、図ごと出さない
+  const dataDrawable = data.every(
+    (d) => dataSegments(d.points, logX, logY).flat().length === d.points.length
+  )
+  return seriesDrawable && dataDrawable
+}
+
+function treeShape(node: QuriFigureTreeNode): { depth: number; leaves: number } {
+  const children = node.children ?? []
+  if (children.length === 0) return { depth: 1, leaves: 1 }
+  const shapes = children.map(treeShape)
+  return {
+    depth: 1 + Math.max(...shapes.map((s) => s.depth)),
+    leaves: shapes.reduce((sum, s) => sum + s.leaves, 0),
+  }
+}
 
 /**
- * JSON Schema では書けない、同じ図の中の番号の参照と、関数の式を確かめる。
- * 範囲外を指す図は、描くと要素が欠けたり別の要素を指したりするので描かない。
+ * JSON Schema では書けない条件を確かめる。同じ図の中の番号の参照、描ける点があるか、木の大きさ。
+ * 満たさない図は、描くと要素が欠けたり別の要素を指したりするので描かない。
  */
-function hasValidReferences(figure: QuriFigure): boolean {
+function isDrawable(figure: QuriFigure): boolean {
   switch (figure.kind) {
     case 'function_plot':
-      return figure.series.every(
-        (series) => !('expr' in series) || compileExpression(series.expr) !== null
-      )
+      return isDrawableFunctionPlot(figure)
     case 'steps':
       return (
         !figure.repeat ||
@@ -30,27 +64,39 @@ function hasValidReferences(figure: QuriFigure): boolean {
         (message) =>
           inRange(message.from, figure.actors.length) && inRange(message.to, figure.actors.length)
       )
-    case 'grid': {
-      const tables = 'panels' in figure ? figure.panels : [figure]
-      return tables.every((table) =>
-        (table.highlight ?? []).every((cell) => cellInGrid(cell, table.cells))
+    case 'grid':
+      return figure.panels.every((panel) =>
+        (panel.highlight ?? []).every(
+          ([row, col]) => inRange(row, panel.cells.length) && inRange(col, panel.cells[row].length)
+        )
       )
-    }
     case 'network':
       return figure.panels.every((panel) =>
         (panel.dropped ?? []).every(
           ([layer, neuron]) =>
-            inRange(layer, panel.layers.length) && inRange(neuron, panel.layers[layer])
+            inRange(layer, panel.neurons.length) && inRange(neuron, panel.neurons[layer])
         )
       )
-    default:
+    case 'tree': {
+      const { depth, leaves } = treeShape(figure.root)
+      return depth <= MAX_TREE_DEPTH && leaves <= MAX_TREE_LEAVES
+    }
+    case 'vectors':
+    case 'bars':
+    case 'scatter':
       return true
+    default:
+      return assertNever(figure)
   }
+}
+
+function assertNever(value: never): never {
+  throw new Error(`図の種類の確かめ漏れ: ${JSON.stringify(value)}`)
 }
 
 /**
  * 回答の quri-figure コードブロックの中身を、図の形式として読み取る。
- * 読めない、形式に合わない、参照が範囲外のときは null を返し、呼び出し側は図を出さない。
+ * 読めない、形式に合わない、描けないときは null を返し、呼び出し側は図を出さない。
  */
 export function parseQuriFigure(code: string): QuriFigure | null {
   let data: unknown
@@ -60,5 +106,5 @@ export function parseQuriFigure(code: string): QuriFigure | null {
     return null
   }
   if (!validateQuriFigure(data)) return null
-  return hasValidReferences(data) ? data : null
+  return isDrawable(data) ? data : null
 }

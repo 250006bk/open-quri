@@ -18,8 +18,8 @@ function connection(
   i: number,
   o: number
 ): { draw: boolean; offset: number } {
-  const from = panel.layers[layer]
-  const to = panel.layers[layer + 1]
+  const from = panel.neurons[layer]
+  const to = panel.neurons[layer + 1]
   if (panel.connect === 'full') return { draw: true, offset: 0 }
   const kernel = panel.kernel ?? DEFAULT_KERNEL
   // same: 入力と出力が同じ数（端を埋める畳み込み）、valid: 出力 = 入力 − 幅 + 1（端を埋めない畳み込み）
@@ -35,7 +35,10 @@ function connection(
 }
 
 /** 層 layer の番号 from から、次の層の番号 to へ引く線。offset は共有する重みの見分けに使う。 */
-export type Connection = { layer: number; from: number; to: number; offset: number }
+type Connection = { layer: number; from: number; to: number; offset: number }
+
+/** 局所接続で重みを共有するパネルか。共有する重みは色で見分けて描く。 */
+export const sharesWeights = (panel: Panel) => panel.connect === 'local' && !!panel.shared
 
 export const neuronKey = (layer: number, index: number) => `${layer},${index}`
 
@@ -43,8 +46,8 @@ export const neuronKey = (layer: number, index: number) => `${layer},${index}`
 export function listConnections(panel: Panel): Connection[] {
   const dropped = new Set((panel.dropped ?? []).map(([l, n]) => neuronKey(l, n)))
   const isActive = (layer: number, index: number) => !dropped.has(neuronKey(layer, index))
-  return panel.layers.slice(0, -1).flatMap((size, layer) =>
-    Array.from({ length: panel.layers[layer + 1] }, (_, to) =>
+  return panel.neurons.slice(0, -1).flatMap((size, layer) =>
+    Array.from({ length: panel.neurons[layer + 1] }, (_, to) =>
       Array.from({ length: size }, (_, from) => ({ from, ...connection(panel, layer, from, to) }))
         .filter((c) => c.draw && isActive(layer, c.from) && isActive(layer + 1, to))
         .map(({ from, offset }) => ({ layer, from, to, offset }))

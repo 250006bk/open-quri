@@ -24,9 +24,9 @@
     "style": {
       "enum": [
         "nested",
-        "tree"
+        "branches"
       ],
-      "description": "nested は子を親の箱の中に描く。tree は上から下へ枝分かれさせる"
+      "description": "nested は子を親の箱の中に描く。branches は上から下へ枝分かれさせる"
     },
     "root": {
       "$ref": "#/$defs/node"
@@ -59,12 +59,11 @@
           "description": "親からの線のラベル（確率や条件）"
         },
         "emphasis": {
-          "type": "boolean",
-          "description": "強調する要素。強調はアプリの色の変数で描く（モデルは色の値を書かない）。1 枚の図で 2 つまで"
+          "$ref": "common.json#/$defs/emphasis"
         },
         "children": {
           "type": "array",
-          "maxItems": 6,
+          "maxItems": 8,
           "items": {
             "$ref": "#/$defs/node"
           }
@@ -72,5 +71,6 @@
       },
       "title": "QuriFigureTreeNode"
     }
-  }
+  },
+  "$comment": "深さ 4 段・葉 8 個までは、JSON Schema で書けないので読み取る関数で確かめる"
 }

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 
 /** 測れないとき（テストの jsdom など）に使う、スマホの回答欄に近い幅。 */
-export const FALLBACK_WIDTH = 360
+const FALLBACK_WIDTH = 360
 
 /**
  * 図を置く場所の幅を測る。図は viewBox を実際の幅に合わせて描き、

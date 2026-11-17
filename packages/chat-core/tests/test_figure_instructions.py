@@ -1,38 +1,48 @@
 """図の書き方の指示（FIGURE_INSTRUCTIONS）のテスト"""
 
+import json
+import re
+from pathlib import Path
+
 import pytest
 
 from quri_chat_core.infrastructure.figure_instructions import FIGURE_INSTRUCTIONS
 from quri_chat_core.infrastructure.pydantic_ai_engine import _BASE_SYSTEM_PROMPT
 
-# learning-app が描ける図の種類。packages/contracts/figure/quri-figure.json と揃える
-FIGURE_KINDS = [
-    "steps",
-    "function_plot",
-    "vectors",
-    "bars",
-    "grid",
-    "network",
-    "layers",
-    "tree",
-    "scatter",
-    "sequence",
+# 図の形式の JSON Schema（learning-app が検証に使う契約）。プロンプトの例と食い違わないように照らし合わせる
+_FIGURE_SCHEMA_DIR = Path(__file__).resolve().parents[2] / "contracts" / "figure"
+
+
+def _kind_schemas() -> dict[str, dict]:
+    root = json.loads((_FIGURE_SCHEMA_DIR / "quri-figure.json").read_text())
+    schemas = [json.loads((_FIGURE_SCHEMA_DIR / ref["$ref"]).read_text()) for ref in root["oneOf"]]
+    return {schema["properties"]["kind"]["const"]: schema for schema in schemas}
+
+
+KIND_SCHEMAS = _kind_schemas()
+
+# プロンプトの中の、1 行で書いた図の形式の例
+EXAMPLES = [
+    json.loads(match)
+    for match in re.findall(r'(\{"kind": "\w+".*\})\s*$', FIGURE_INSTRUCTIONS, re.MULTILINE)
 ]
 
 
 class TestFigureInstructions:
     def test_図はquri_figureのコードブロックに書かせる(self) -> None:
-        assert "```quri-figure" in FIGURE_INSTRUCTIONS or "`quri-figure`" in FIGURE_INSTRUCTIONS
+        assert "fenced code block with the language `quri-figure`" in FIGURE_INSTRUCTIONS
 
-    @pytest.mark.parametrize("kind", FIGURE_KINDS)
-    def test_learning_appが描ける種類をすべて説明する(self, kind: str) -> None:
-        assert f'"kind": "{kind}"' in FIGURE_INSTRUCTIONS
+    def test_learning_appが描ける種類をすべて例で説明する(self) -> None:
+        assert sorted(example["kind"] for example in EXAMPLES) == sorted(KIND_SCHEMAS)
 
-    def test_図が示すことを1文で書く項目を求める(self) -> None:
-        assert '"caption"' in FIGURE_INSTRUCTIONS
+    @pytest.mark.parametrize("example", EXAMPLES, ids=lambda example: example["kind"])
+    def test_例の項目は図の形式のスキーマにある項目だけを使う(self, example: dict) -> None:
+        allowed = set(KIND_SCHEMAS[example["kind"]]["properties"])
+        assert set(example) <= allowed
 
-    def test_HTMLやSVGを書かせない(self) -> None:
-        assert "Do not write vega-lite, mermaid, svg, or html" in FIGURE_INSTRUCTIONS
+    @pytest.mark.parametrize("example", EXAMPLES, ids=lambda example: example["kind"])
+    def test_例はすべて図の説明を持つ(self, example: dict) -> None:
+        assert example["caption"]
 
     def test_システムプロンプトに含まれる(self) -> None:
         assert FIGURE_INSTRUCTIONS in _BASE_SYSTEM_PROMPT

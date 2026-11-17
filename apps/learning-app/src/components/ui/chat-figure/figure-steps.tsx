@@ -2,8 +2,8 @@ import type { QuriFigureSteps } from '@quri/contracts/figure'
 import { useTranslation } from '@/i18n/messages'
 import { cn } from '@/lib/utils'
 
-/** 番号はアプリが振るので、モデルが題の頭に書いた番号は外す。 */
-const stripNumber = (title: string) => title.replace(/^\s*\d+[.．、)]\s*/, '')
+/** 番号はアプリが振るので、モデルが名前の頭に書いた番号は外す。 */
+const stripNumber = (label: string) => label.replace(/^\s*\d+[.．、)]\s*/, '')
 
 /** 手順。番号付きのリストで描き、くり返す範囲には説明を添える。 */
 export function FigureSteps({ figure }: Readonly<{ figure: QuriFigureSteps }>) {
@@ -27,7 +27,7 @@ export function FigureSteps({ figure }: Readonly<{ figure: QuriFigureSteps }>) {
             />
           )}
           <div data-step-title className={cn('font-semibold', inRepeat(index) && 'text-accent')}>
-            {stripNumber(item.title)}
+            {stripNumber(item.label)}
           </div>
           {item.detail && <div className="text-xs text-muted-foreground">{item.detail}</div>}
           {repeat && index === repeat.to && (

@@ -1,12 +1,20 @@
 import type { QuriFigureTree, QuriFigureTreeNode } from '@quri/contracts/figure'
 import { FigureSvg } from './figure-parts'
-import { SECONDARY_COLOR, textWidth, wrapText } from './layout'
+import {
+  ACCENT,
+  BACKGROUND,
+  BORDER,
+  emphasisColor,
+  FOREGROUND,
+  MUTED,
+  SOFT_ACCENT,
+  SURFACE,
+} from './figure-colors'
+import { MIN_FIGURE_WIDTH, textWidth, wrapText } from './layout'
 
-const SOFT_ACCENT = 'color-mix(in oklch, var(--accent) 12%, transparent)'
-const nodeFill = (node: QuriFigureTreeNode) => (node.emphasis ? SOFT_ACCENT : 'var(--secondary)')
-const nodeStroke = (node: QuriFigureTreeNode) => (node.emphasis ? 'var(--accent)' : 'var(--border)')
-const nodeColor = (node: QuriFigureTreeNode) =>
-  node.emphasis ? 'var(--accent)' : 'var(--foreground)'
+const nodeFill = (node: QuriFigureTreeNode) => (node.emphasis ? SOFT_ACCENT : SURFACE)
+const nodeStroke = (node: QuriFigureTreeNode) => (node.emphasis ? ACCENT : BORDER)
+const nodeColor = (node: QuriFigureTreeNode) => emphasisColor(node.emphasis)
 
 type NestedBox = {
   node: QuriFigureTreeNode
@@ -75,7 +83,7 @@ function layoutBranches(root: QuriFigureTreeNode, width: number) {
   }
   walk(root, 0)
   const slot = width / leaves.length
-  const boxWidth = Math.min(slot - 10, 150)
+  const nodeWidth = Math.min(slot - 10, 150)
   leaves.forEach((leaf, i) => (leaf.x = slot * (i + 0.5)))
   // 子の位置が決まってから親を置くため、深い順に並べ直す
   ;[...boxes]
@@ -85,15 +93,15 @@ function layoutBranches(root: QuriFigureTreeNode, width: number) {
       if (children.length) box.x = (children[0].x + children[children.length - 1].x) / 2
     })
   boxes.forEach((box) => {
-    box.label = wrapText(box.node.label, boxWidth - 12, 12)
-    box.detail = box.node.detail ? wrapText(box.node.detail, boxWidth - 12, 11) : []
+    box.label = wrapText(box.node.label, nodeWidth - 12, 12)
+    box.detail = box.node.detail ? wrapText(box.node.detail, nodeWidth - 12, 11) : []
     box.h = 12 + box.label.length * 15 + box.detail.length * 13
   })
   const depth = Math.max(...boxes.map((b) => b.depth)) + 1
   const rowHeight = Math.max(...boxes.map((b) => b.h))
   const gapY = 46
   const top = (box: TreeBox) => 2 + box.depth * (rowHeight + gapY)
-  return { boxes, boxWidth, top, height: depth * rowHeight + (depth - 1) * gapY + 4 }
+  return { boxes, nodeWidth, top, height: depth * rowHeight + (depth - 1) * gapY + 4 }
 }
 
 /** 木。包含関係は入れ子の箱で、分類・決定木・確率の木は上から下への分岐で描く。 */
@@ -101,11 +109,11 @@ export function FigureTree({
   figure,
   width: boxWidth,
 }: Readonly<{ figure: QuriFigureTree; width: number }>) {
-  const width = Math.max(300, boxWidth)
+  const width = Math.max(MIN_FIGURE_WIDTH, boxWidth)
   if (figure.style === 'nested') {
     const { boxes, height } = layoutNested(figure.root, width)
     return (
-      <FigureSvg width={width} height={height} caption={figure.caption}>
+      <FigureSvg width={width} height={height}>
         {boxes.map(({ node, x, y, w, h, label, detail }, i) => (
           <g key={i}>
             <rect
@@ -135,7 +143,7 @@ export function FigureTree({
                 x={x + 12}
                 y={y + 18 + label.length * 16 + k * 14}
                 fontSize={11}
-                fill="var(--muted-foreground)"
+                fill={MUTED}
               >
                 {line}
               </text>
@@ -145,9 +153,9 @@ export function FigureTree({
       </FigureSvg>
     )
   }
-  const { boxes, boxWidth: nodeWidth, top, height } = layoutBranches(figure.root, width)
+  const { boxes, nodeWidth, top, height } = layoutBranches(figure.root, width)
   return (
-    <FigureSvg width={width} height={height} caption={figure.caption}>
+    <FigureSvg width={width} height={height}>
       {boxes
         .filter((box) => box.parent)
         .map((box, i) => {
@@ -165,7 +173,7 @@ export function FigureTree({
                 y1={y1}
                 x2={x2}
                 y2={y2}
-                stroke={box.node.emphasis ? 'var(--accent)' : 'var(--muted-foreground)'}
+                stroke={box.node.emphasis ? ACCENT : MUTED}
                 strokeWidth={box.node.emphasis ? 2 : 1.2}
               />
               {edgeLabel && (
@@ -176,14 +184,14 @@ export function FigureTree({
                     width={labelWidth}
                     height={16}
                     rx={4}
-                    fill="var(--background)"
+                    fill={BACKGROUND}
                   />
                   <text
                     x={(x1 + x2) / 2}
                     y={(y1 + y2) / 2 + 3}
                     textAnchor="middle"
                     fontSize={11}
-                    fill={SECONDARY_COLOR}
+                    fill={FOREGROUND}
                   >
                     {edgeLabel}
                   </text>
@@ -222,7 +230,7 @@ export function FigureTree({
               y={top(box) + 15 + box.label.length * 15 + k * 13}
               textAnchor="middle"
               fontSize={11}
-              fill="var(--muted-foreground)"
+              fill={MUTED}
             >
               {line}
             </text>

@@ -28,7 +28,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "layers",
+          "neurons",
           "connect"
         ],
         "properties": {
@@ -38,7 +38,7 @@
             "maxLength": 80,
             "description": "パネルの題"
           },
-          "layers": {
+          "neurons": {
             "type": "array",
             "minItems": 2,
             "maxItems": 5,
@@ -67,8 +67,8 @@
           "kernel": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 7,
-            "description": "local のときにつなぐ数。省略時は 3"
+            "maximum": 4,
+            "description": "local のときにつなぐ数。省略時は 3。共有する重みを色で見分けるため 4 まで"
           },
           "shared": {
             "type": "boolean",
