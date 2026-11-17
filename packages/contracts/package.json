@@ -24,7 +24,7 @@
     "lint:spec": "npx @stoplight/spectral-cli lint openapi/root.yaml",
     "generate:figure": "pnpm generate:figure:ts && pnpm generate:figure:validator",
     "generate:figure:ts": "npx json-schema-to-typescript --maxItems 0 --cwd figure figure/quri-figure.json > ts-client/figure.d.ts",
-    "generate:figure:validator": "node scripts/generate-figure-validator.mjs ts-client/figure-validator.mjs"
+    "generate:figure:validator": "node scripts/generate-figure-validator.mjs"
   },
   "devDependencies": {
     "ajv": "8.20.0",

@@ -97,7 +97,10 @@ function layoutBranches(root: QuriFigureTreeNode, width: number) {
 }
 
 /** 木。包含関係は入れ子の箱で、分類・決定木・確率の木は上から下への分岐で描く。 */
-export function FigureTree({ figure, width: boxWidth }: { figure: QuriFigureTree; width: number }) {
+export function FigureTree({
+  figure,
+  width: boxWidth,
+}: Readonly<{ figure: QuriFigureTree; width: number }>) {
   const width = Math.max(300, boxWidth)
   if (figure.style === 'nested') {
     const { boxes, height } = layoutNested(figure.root, width)

@@ -1,4 +1,3 @@
-/* eslint-disable */
 // 自動生成。figure/ の JSON Schema を変えたら pnpm generate:figure で作り直す。
 import type { QuriFigure } from './figure'
 

@@ -9,11 +9,11 @@ const GAP = 22
 export function FigureLayers({
   figure,
   width: boxWidth,
-}: {
+}: Readonly<{
   figure: QuriFigureLayers
   width: number
-}) {
-  const markerId = useId().replace(/:/g, '')
+}>) {
+  const markerId = useId().replaceAll(':', '')
   const blocks = figure.blocks
   const skips = (figure.skips ?? []).filter((s) => s.from < blocks.length && s.to < blocks.length)
   const width = Math.max(300, boxWidth)

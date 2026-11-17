@@ -12,7 +12,7 @@ export const SHARED_COLORS = [
 const DEFAULT_KERNEL = 3
 
 /** 層 j の i 番目から、層 j + 1 の o 番目へ線を引くかを、つなぎ方から決める。 */
-export function connection(
+function connection(
   panel: Panel,
   layer: number,
   i: number,
@@ -34,17 +34,20 @@ export function connection(
   return { draw: distance <= kernel / 2 / Math.max(from - 1, 1), offset: 0 }
 }
 
-/** 実際に引く線の本数。図の下に添え、全結合と局所のつなぎ方の差を数で見せる。 */
-export function countConnections(panel: Panel): number {
-  const dropped = new Set((panel.dropped ?? []).map(([l, n]) => `${l},${n}`))
-  let count = 0
-  for (let j = 0; j < panel.layers.length - 1; j++) {
-    for (let o = 0; o < panel.layers[j + 1]; o++) {
-      for (let i = 0; i < panel.layers[j]; i++) {
-        if (dropped.has(`${j},${i}`) || dropped.has(`${j + 1},${o}`)) continue
-        if (connection(panel, j, i, o).draw) count++
-      }
-    }
-  }
-  return count
+/** 層 layer の番号 from から、次の層の番号 to へ引く線。offset は共有する重みの見分けに使う。 */
+export type Connection = { layer: number; from: number; to: number; offset: number }
+
+export const neuronKey = (layer: number, index: number) => `${layer},${index}`
+
+/** 止めたニューロンに触れる線を除いて、実際に引く線を並べる。 */
+export function listConnections(panel: Panel): Connection[] {
+  const dropped = new Set((panel.dropped ?? []).map(([l, n]) => neuronKey(l, n)))
+  const isActive = (layer: number, index: number) => !dropped.has(neuronKey(layer, index))
+  return panel.layers.slice(0, -1).flatMap((size, layer) =>
+    Array.from({ length: panel.layers[layer + 1] }, (_, to) =>
+      Array.from({ length: size }, (_, from) => ({ from, ...connection(panel, layer, from, to) }))
+        .filter((c) => c.draw && isActive(layer, c.from) && isActive(layer + 1, to))
+        .map(({ from, offset }) => ({ layer, from, to, offset }))
+    ).flat()
+  )
 }

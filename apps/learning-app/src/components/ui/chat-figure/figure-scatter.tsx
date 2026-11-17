@@ -33,10 +33,10 @@ function Marker({
 export function FigureScatter({
   figure,
   width: boxWidth,
-}: {
+}: Readonly<{
   figure: QuriFigureScatter
   width: number
-}) {
+}>) {
   const t = useTranslation()
   const width = Math.max(300, boxWidth)
   const equal = !!figure.equal_axes

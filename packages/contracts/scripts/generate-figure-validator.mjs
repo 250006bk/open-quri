@@ -6,7 +6,10 @@ import { fileURLToPath } from 'node:url'
 import Ajv2020 from 'ajv/dist/2020.js'
 import standaloneCode from 'ajv/dist/standalone/index.js'
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'figure')
+const packageDir = join(dirname(fileURLToPath(import.meta.url)), '..')
+const root = join(packageDir, 'figure')
+// 出力先は固定する（引数から受け取らない）
+const out = join(packageDir, 'ts-client', 'figure-validator.mjs')
 const read = (path) => JSON.parse(readFileSync(path, 'utf8'))
 const schemaDir = join(root, 'schemas')
 const schemas = readdirSync(schemaDir).map((name) => read(join(schemaDir, name)))
@@ -23,8 +26,7 @@ const ajv = new Ajv2020({
 })
 ajv.addSchema(read(join(root, 'quri-figure.json')))
 const code = standaloneCode(ajv, { validateQuriFigure: 'quri-figure' })
-const header = '/* eslint-disable */\n// 自動生成。figure/ の JSON Schema を変えたら pnpm generate:figure で作り直す。\n'
-const out = process.argv[2]
+const header = '// 自動生成。figure/ の JSON Schema を変えたら pnpm generate:figure で作り直す。\n'
 writeFileSync(out, `${header}${code}`)
 writeFileSync(
   out.replace(/\.mjs$/, '.d.mts'),

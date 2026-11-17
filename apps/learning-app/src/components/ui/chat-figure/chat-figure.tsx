@@ -11,7 +11,7 @@ import { FigureTree } from './figure-tree'
 import { FigureVectors } from './figure-vectors'
 import { useElementWidth } from './use-element-width'
 
-function FigureBody({ figure, width }: { figure: QuriFigure; width: number }) {
+function FigureBody({ figure, width }: Readonly<{ figure: QuriFigure; width: number }>) {
   switch (figure.kind) {
     case 'steps':
       return <FigureSteps figure={figure} />
@@ -40,7 +40,7 @@ function FigureBody({ figure, width }: { figure: QuriFigure; width: number }) {
  * ChatBot の回答に書かれた図の形式を描く。見た目はアプリが決め、色は色の変数だけを使う。
  * 図の説明（caption）は図の下に表示し、SVG で描く図では読み上げの名前にも使う。
  */
-export function ChatFigure({ figure }: { figure: QuriFigure }) {
+export function ChatFigure({ figure }: Readonly<{ figure: QuriFigure }>) {
   const [ref, width] = useElementWidth<HTMLDivElement>()
   return (
     <figure className="my-3 min-w-0 rounded-xl border border-border bg-card p-3.5" dir="auto">

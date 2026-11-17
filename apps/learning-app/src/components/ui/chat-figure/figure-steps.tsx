@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 const stripNumber = (title: string) => title.replace(/^\s*\d+[.．、)]\s*/, '')
 
 /** 手順。番号付きのリストで描き、くり返す範囲には説明を添える。 */
-export function FigureSteps({ figure }: { figure: QuriFigureSteps }) {
+export function FigureSteps({ figure }: Readonly<{ figure: QuriFigureSteps }>) {
   const t = useTranslation()
   const { repeat } = figure
   const inRepeat = (index: number) => !!repeat && index >= repeat.from && index <= repeat.to

@@ -10,6 +10,30 @@ type Candidate = [dx: number, dy: number, anchor: 'start' | 'middle' | 'end']
 
 const MARKS = '①②③④⑤⑥⑦⑧⑨'
 
+/** 線の真ん中・7 割・3 割の位置から、線と直角の向きに少しずつ離した候補を、真ん中からの差で返す。 */
+function vectorLabelCandidates(x1: number, y1: number, x2: number, y2: number): Candidate[] {
+  const [dx, dy] = [x2 - x1, y2 - y1]
+  const length = Math.hypot(dx, dy) || 1
+  const [nx, ny] = [-dy / length, dx / length]
+  const anchorFor = (ox: number): Candidate[2] => {
+    if (Math.abs(ox) < 4) return 'middle'
+    return ox > 0 ? 'start' : 'end'
+  }
+  return [0.5, 0.7, 0.3].flatMap((k) =>
+    [10, -10, 20, -20, 32, -32].map((distance): Candidate => {
+      const [ox, oy] = [nx * distance, ny * distance]
+      return [dx * (k - 0.5) + ox, dy * (k - 0.5) + oy + 4, anchorFor(ox)]
+    })
+  )
+}
+
+/** 候補の位置と揃え方から、ラベルの左端を求める。 */
+function labelLeft(x: number, width: number, anchor: Candidate[2]) {
+  if (anchor === 'end') return x - width
+  if (anchor === 'middle') return x - width / 2
+  return x
+}
+
 /**
  * ベクトルと点。縦横の目盛りを常に同じ縮尺にして、向きと長さを正しく見せる。
  * ラベルは線やほかのラベルに重ならない位置を順に探し、置けないときは番号だけを置いて図の下に回す。
@@ -17,12 +41,12 @@ const MARKS = '①②③④⑤⑥⑦⑧⑨'
 export function FigureVectors({
   figure,
   width: boxWidth,
-}: {
+}: Readonly<{
   figure: QuriFigureVectors
   width: number
-}) {
+}>) {
   const t = useTranslation()
-  const markerId = useId().replace(/:/g, '')
+  const markerId = useId().replaceAll(':', '')
   const size = Math.min(400, Math.max(300, boxWidth))
   const margin = 36
   const vectors = figure.vectors
@@ -88,7 +112,7 @@ export function FigureVectors({
     const w = textWidth(text)
     const h = 14
     for (const [dx, dy, anchor] of candidates) {
-      const x = anchor === 'end' ? ax + dx - w : anchor === 'middle' ? ax + dx - w / 2 : ax + dx
+      const x = labelLeft(ax + dx, w, anchor)
       const box = { x, y: ay + dy - 11, w, h }
       if (!hits(box) && box.x > 0 && box.x + w < size && box.y > 0 && box.y + h < size) {
         placed.push(box)
@@ -129,29 +153,7 @@ export function FigureVectors({
     const [x1, y1, x2, y2] = [sx(v.from[0]), sy(v.from[1]), sx(v.to[0]), sy(v.to[1])]
     const mx = (x1 + x2) / 2
     const my = (y1 + y2) / 2
-    const dx = x2 - x1
-    const dy = y2 - y1
-    const length = Math.hypot(dx, dy) || 1
-    const nx = -dy / length
-    const ny = dx / length
-    const candidates: Candidate[] = []
-    for (const [ax, ay] of [
-      [mx, my],
-      [x1 + dx * 0.7, y1 + dy * 0.7],
-      [x1 + dx * 0.3, y1 + dy * 0.3],
-    ]) {
-      for (const distance of [10, 20, 32]) {
-        for (const sign of [1, -1]) {
-          const ox = nx * distance * sign
-          const oy = ny * distance * sign
-          candidates.push([
-            ax - mx + ox,
-            ay - my + oy + 4,
-            Math.abs(ox) < 4 ? 'middle' : ox > 0 ? 'start' : 'end',
-          ])
-        }
-      }
-    }
+    const candidates = vectorLabelCandidates(x1, y1, x2, y2)
     placeLabel(mx, my, v.label, vectorColor(v.emphasis), candidates)
   })
   for (const p of points) {

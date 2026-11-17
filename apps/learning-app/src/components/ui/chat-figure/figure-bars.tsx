@@ -4,7 +4,10 @@ import { FigureNote, FigureSvg } from './figure-parts'
 import { formatNumber, niceTicks, textWidth } from './layout'
 
 /** 棒グラフ。値の幅が広いときは、縦の目盛りを 10 のべき乗の対数にする。 */
-export function FigureBars({ figure, width: boxWidth }: { figure: QuriFigureBars; width: number }) {
+export function FigureBars({
+  figure,
+  width: boxWidth,
+}: Readonly<{ figure: QuriFigureBars; width: number }>) {
   const t = useTranslation()
   const items = figure.items
   const log = figure.y_scale === 'log'

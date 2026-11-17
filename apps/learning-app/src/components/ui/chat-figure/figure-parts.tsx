@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { SeriesStyle } from './layout'
 
 /** 図の下に添える補足（縮尺や記号の意味）。 */
-export function FigureNote({ children }: { children: ReactNode }) {
+export function FigureNote({ children }: Readonly<{ children: ReactNode }>) {
   return <p className="mt-1.5 text-xs text-muted-foreground">{children}</p>
 }
 
@@ -35,7 +35,7 @@ export function FigureLegend({
 }
 
 /** 矢印の先。id は同じ画面の別の図とぶつからないように、呼び出し側で一意にする。 */
-export function ArrowMarker({ id, color }: { id: string; color: string }) {
+export function ArrowMarker({ id, color }: Readonly<{ id: string; color: string }>) {
   return (
     <marker
       id={id}
@@ -58,13 +58,13 @@ export function FigureSvg({
   caption,
   children,
   maxWidth,
-}: {
+}: Readonly<{
   width: number
   height: number
   caption: string
   children: ReactNode
   maxWidth?: number
-}) {
+}>) {
   return (
     <svg
       role="img"

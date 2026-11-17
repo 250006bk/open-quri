@@ -7,11 +7,11 @@ import { textWidth, wrapText } from './layout'
 export function FigureSequence({
   figure,
   width: boxWidth,
-}: {
+}: Readonly<{
   figure: QuriFigureSequence
   width: number
-}) {
-  const markerId = useId().replace(/:/g, '')
+}>) {
+  const markerId = useId().replaceAll(':', '')
   const actors = figure.actors
   const messages = figure.messages
   const width = Math.max(300, boxWidth)

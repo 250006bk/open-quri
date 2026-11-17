@@ -35,7 +35,7 @@ export function formatNumber(value: number): string {
 /** 描画の前に文字の幅を見積もる。全角は 1 文字、半角は 0.58 文字の幅とする。 */
 export function textWidth(text: string, fontSize = 12): number {
   return [...text].reduce(
-    (width, char) => width + (char.charCodeAt(0) > 255 ? 1 : 0.58) * fontSize,
+    (width, char) => width + ((char.codePointAt(0) ?? 0) > 255 ? 1 : 0.58) * fontSize,
     0
   )
 }

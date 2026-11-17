@@ -7,15 +7,52 @@ import { formatNumber, logTicks, niceTicks, seriesStyles, textWidth } from './la
 const SAMPLES = 300
 
 type Point = [number, number]
+type Series = QuriFigureFunctionPlot['series'][number]
+type Axis = { min?: number; max?: number } | undefined
+
+const toScale = (value: number, log: boolean) => (log ? Math.log10(value) : value)
+
+/** データ点の線は描ける点だけを残し、式の線は x の範囲から点を計算する。 */
+function seriesPoints(series: Series, [x0, x1]: Point, logX: boolean, logY: boolean): Point[] {
+  const drawable = ([x, y]: Point) =>
+    Number.isFinite(y) && Math.abs(y) < 1e12 && (!logX || x > 0) && (!logY || y > 0)
+  if ('points' in series) return (series.points as Point[]).filter(drawable)
+  const fn = compileExpression(series.expr)
+  if (!fn) return []
+  const [s0, s1] = [toScale(x0, logX), toScale(x1, logX)]
+  return Array.from({ length: SAMPLES + 1 }, (_, k): Point => {
+    const scaled = s0 + ((s1 - s0) * k) / SAMPLES
+    const x = logX ? 10 ** scaled : scaled
+    return [x, fn(x)]
+  }).filter(drawable)
+}
+
+/**
+ * 軸の範囲。対数の軸は 10 のべき乗に広げる。普通の軸は、指定がない側だけ少し余白を取る。
+ */
+function axisRange([low, high]: Point, axis: Axis, log: boolean, padRatio: number): Point {
+  const lo = axis?.min ?? low
+  const hi = axis?.max ?? high
+  if (log) return [10 ** Math.floor(Math.log10(lo)), 10 ** Math.ceil(Math.log10(hi))]
+  const pad = (hi - lo) * padRatio || (padRatio ? 1 : 0)
+  return [axis?.min === undefined ? lo - pad : lo, axis?.max === undefined ? hi + pad : hi]
+}
+
+function logScaleNote(logX: boolean, logY: boolean) {
+  if (logX && logY) return 'chat_figure_log_scale_xy'
+  if (logX) return 'chat_figure_log_scale_x'
+  if (logY) return 'chat_figure_log_scale_y'
+  return null
+}
 
 /** 関数のグラフ。式の線は x の範囲から点を計算し、データ点の線は点を結んで描く。 */
 export function FigureFunctionPlot({
   figure,
   width: boxWidth,
-}: {
+}: Readonly<{
   figure: QuriFigureFunctionPlot
   width: number
-}) {
+}>) {
   const t = useTranslation()
   const width = Math.max(300, boxWidth)
   const height = Math.round(Math.min(300, width * 0.62))
@@ -24,47 +61,18 @@ export function FigureFunctionPlot({
   const plotHeight = height - margin.top - margin.bottom
   const logX = !!figure.x.log
   const logY = !!figure.y?.log
-  const toScale = (value: number, log: boolean) => (log ? Math.log10(value) : value)
   const series = figure.series
   const styles = seriesStyles(series)
 
   const dataPoints = series.flatMap((s) => ('points' in s ? s.points : []))
-  let x0 = figure.x.min ?? Math.min(...dataPoints.map((p) => p[0]))
-  let x1 = figure.x.max ?? Math.max(...dataPoints.map((p) => p[0]))
-
-  const lines: Point[][] = series.map((s) => {
-    if ('points' in s) {
-      return s.points.filter(
-        ([x, y]) => Number.isFinite(y) && (!logX || x > 0) && (!logY || y > 0)
-      ) as Point[]
-    }
-    const fn = compileExpression(s.expr)
-    if (!fn) return []
-    const points: Point[] = []
-    for (let k = 0; k <= SAMPLES; k++) {
-      const tx = toScale(x0, logX) + ((toScale(x1, logX) - toScale(x0, logX)) * k) / SAMPLES
-      const x = logX ? 10 ** tx : tx
-      const y = fn(x)
-      if (Number.isFinite(y) && Math.abs(y) < 1e12 && (!logY || y > 0)) points.push([x, y])
-    }
-    return points
-  })
-
+  const rawX: [number, number] = [
+    figure.x.min ?? Math.min(...dataPoints.map((p) => p[0])),
+    figure.x.max ?? Math.max(...dataPoints.map((p) => p[0])),
+  ]
+  const lines = series.map((s) => seriesPoints(s, rawX, logX, logY))
+  const [x0, x1] = axisRange(rawX, figure.x, logX, 0)
   const ys = lines.flat().map((p) => p[1])
-  let y0 = figure.y?.min ?? Math.min(...ys)
-  let y1 = figure.y?.max ?? Math.max(...ys)
-  if (logY) {
-    y0 = 10 ** Math.floor(Math.log10(y0))
-    y1 = 10 ** Math.ceil(Math.log10(y1))
-  } else {
-    const pad = (y1 - y0) * 0.06 || 1
-    if (figure.y?.min === undefined) y0 -= pad
-    if (figure.y?.max === undefined) y1 += pad
-  }
-  if (logX) {
-    x0 = 10 ** Math.floor(Math.log10(x0))
-    x1 = 10 ** Math.ceil(Math.log10(x1))
-  }
+  const [y0, y1] = axisRange([Math.min(...ys), Math.max(...ys)], figure.y, logY, 0.06)
 
   const sx = (x: number) =>
     margin.left +
@@ -81,12 +89,7 @@ export function FigureFunctionPlot({
   const drawOrder = [...lines.keys()].sort(
     (a, b) => Number(!!series[a].emphasis) - Number(!!series[b].emphasis)
   )
-  const logNote =
-    logX && logY
-      ? 'chat_figure_log_scale_xy'
-      : logX
-        ? 'chat_figure_log_scale_x'
-        : 'chat_figure_log_scale_y'
+  const logNote = logScaleNote(logX, logY)
 
   return (
     <>
@@ -212,7 +215,7 @@ export function FigureFunctionPlot({
       {series.length > 1 && (
         <FigureLegend items={series.map((s, i) => ({ label: s.label, ...styles[i] }))} />
       )}
-      {(logX || logY) && <FigureNote>{t(logNote)}</FigureNote>}
+      {logNote && <FigureNote>{t(logNote)}</FigureNote>}
     </>
   )
 }

@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils'
 
 type Table = Omit<QuriFigureGridPanel, 'title'> & { title?: string }
 
-function GridTable({ table }: { table: Table }) {
+function GridTable({ table }: Readonly<{ table: Table }>) {
   const highlighted = new Set((table.highlight ?? []).map(([row, col]) => `${row},${col}`))
   const rowLabels = table.row_labels ?? []
   const colLabels = table.col_labels ?? []
@@ -60,7 +60,7 @@ function GridTable({ table }: { table: Table }) {
 }
 
 /** マス目。変形の前と後は、表を矢印でつないで並べる。 */
-export function FigureGrid({ figure, width }: { figure: QuriFigureGrid; width: number }) {
+export function FigureGrid({ figure, width }: Readonly<{ figure: QuriFigureGrid; width: number }>) {
   // 1 枚のときは図の題が表の題を兼ねるので、表には題を出さない
   if (!('panels' in figure)) return <GridTable table={{ ...figure, title: undefined }} />
   const vertical = figure.panels.length > 2 || width < 520
