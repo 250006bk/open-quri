@@ -1,0 +1,81 @@
+import type { ReactNode } from 'react'
+import type { SeriesStyle } from './layout'
+
+/** 図の下に添える補足（縮尺や記号の意味）。 */
+export function FigureNote({ children }: { children: ReactNode }) {
+  return <p className="mt-1.5 text-xs text-muted-foreground">{children}</p>
+}
+
+/** 線や点の集まりの凡例。 */
+export function FigureLegend({
+  items,
+}: {
+  items: (SeriesStyle & { label: string; symbol?: string })[]
+}) {
+  return (
+    <ul className="mt-1 flex flex-wrap gap-x-3.5 gap-y-1 text-xs">
+      {items.map((item, index) => (
+        <li key={index} className="inline-flex items-center gap-1.5">
+          {item.symbol ? (
+            <span aria-hidden style={{ color: item.color }}>
+              {item.symbol}
+            </span>
+          ) : (
+            <span
+              aria-hidden
+              className="inline-block w-4 border-t-2"
+              style={{ borderColor: item.color, borderTopStyle: item.dash ? 'dashed' : 'solid' }}
+            />
+          )}
+          {item.label}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** 矢印の先。id は同じ画面の別の図とぶつからないように、呼び出し側で一意にする。 */
+export function ArrowMarker({ id, color }: { id: string; color: string }) {
+  return (
+    <marker
+      id={id}
+      viewBox="0 0 10 10"
+      refX={9}
+      refY={5}
+      markerWidth={7}
+      markerHeight={7}
+      orient="auto-start-reverse"
+    >
+      <path d="M0,0 L10,5 L0,10 z" fill={color} />
+    </marker>
+  )
+}
+
+/** 図の本体の SVG。図の説明を名前に持つ画像として読み上げさせる。 */
+export function FigureSvg({
+  width,
+  height,
+  caption,
+  children,
+  maxWidth,
+}: {
+  width: number
+  height: number
+  caption: string
+  children: ReactNode
+  maxWidth?: number
+}) {
+  return (
+    <svg
+      role="img"
+      aria-label={caption}
+      viewBox={`0 0 ${width} ${height}`}
+      className="block h-auto w-full overflow-visible"
+      style={maxWidth ? { maxWidth } : undefined}
+      fontSize={12}
+      fill="var(--foreground)"
+    >
+      {children}
+    </svg>
+  )
+}

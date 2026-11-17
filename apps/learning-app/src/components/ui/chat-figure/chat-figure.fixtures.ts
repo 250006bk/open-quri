@@ -1,0 +1,350 @@
+import type { QuriFigure } from '@quri/contracts/figure'
+
+/** モデルが回答に書いた図の形式の例。図の説明（caption）は後から足した。 */
+export const quriFigureExamples = {
+  steps: {
+    kind: 'steps',
+    title: 'k-means の反復手順',
+    caption: 'k-means は、割り当てと中心の更新を、変わらなくなるまでくり返す。',
+    items: [
+      {
+        title: '初期化',
+        detail: 'クラスタ中心を k 個、仮に置く。',
+      },
+      {
+        title: '割り当て',
+        detail: '各データ点を、最も近いクラスタ中心のクラスタに割り当てる。',
+      },
+      {
+        title: '中心の更新',
+        detail: '各クラスタに割り当てられたデータ点の平均を計算し、その平均を新しい中心にする。',
+      },
+      {
+        title: '収束の確認',
+        detail: '割り当てや中心が変わらなくなるまで、割り当てと中心の更新をくり返す。',
+      },
+    ],
+  },
+  function_plot: {
+    kind: 'function_plot',
+    title: 'トレンドと季節性の模式図',
+    caption: '観測値は、右上がりのトレンドに周期的な季節性が重なった形になる。',
+    x: {
+      label: '時間',
+      min: 0,
+      max: 8,
+    },
+    y: {
+      label: '値',
+    },
+    series: [
+      {
+        label: 'トレンド',
+        expr: 'x/2',
+        emphasis: true,
+      },
+      {
+        label: '季節性',
+        expr: '2*sin(2*pi*x)',
+        emphasis: true,
+      },
+      {
+        label: '観測値の例',
+        expr: 'x/2+2*sin(2*pi*x)',
+      },
+    ],
+  },
+  vectors: {
+    kind: 'vectors',
+    title: '元の軸と主成分軸の模式図',
+    caption: '主成分分析は、データが最も広がる向きを第1主成分軸として、新しい軸を取り直す。',
+    vectors: [
+      {
+        from: [0, 0],
+        to: [1, 0],
+        label: '元の軸 x₁',
+        emphasis: false,
+      },
+      {
+        from: [0, 0],
+        to: [0, 1],
+        label: '元の軸 x₂',
+        emphasis: false,
+      },
+      {
+        from: [0, 0],
+        to: [1, 1],
+        label: '第1主成分軸 PC1',
+        emphasis: true,
+      },
+      {
+        from: [0, 0],
+        to: [-1, 1],
+        label: '第2主成分軸 PC2',
+        emphasis: true,
+      },
+    ],
+    points: [
+      {
+        at: [0.5, 0.5],
+        label: 'データ',
+      },
+      {
+        at: [1, 1],
+        label: 'データ',
+      },
+    ],
+  },
+  bars: {
+    kind: 'bars',
+    title: '70億パラメータの重みメモリ（GB）',
+    caption: 'FP32 から INT8 へ精度を下げると、重みのメモリは 4 分の 1 になる。',
+    y_label: 'メモリ（GB）',
+    items: [
+      {
+        label: 'FP32',
+        value: 28,
+        emphasis: true,
+      },
+      {
+        label: 'FP16',
+        value: 14,
+      },
+      {
+        label: 'INT8',
+        value: 7,
+      },
+    ],
+  },
+  grid: {
+    kind: 'grid',
+    title: 'Attention重みの模式図',
+    caption: '「眠る」は「猫が」に最も強く注意を向けている。',
+    row_labels: ['猫が', 'マットで', '眠る'],
+    col_labels: ['猫が', 'マットで', '眠る'],
+    cells: [
+      ['0.60', '0.10', '0.30'],
+      ['0.15', '0.55', '0.30'],
+      ['0.50', '0.20', '0.30'],
+    ],
+    highlight: [
+      [2, 0],
+      [0, 2],
+    ],
+  },
+  'grid-panels': {
+    kind: 'grid',
+    title: 'groupby と平均による表の変化',
+    caption: 'groupby で部署ごとにまとめると、行は部署ごとに 1 行になり、値は平均になる。',
+    panels: [
+      {
+        title: '元の表',
+        row_labels: ['A・1月', 'A・2月', 'B・1月'],
+        col_labels: ['部署', '月', '売上', '人数'],
+        cells: [
+          ['A', '1月', '100', '10'],
+          ['A', '2月', '140', '12'],
+          ['B', '1月', '80', '8'],
+        ],
+      },
+      {
+        title: '部署ごとの平均',
+        row_labels: ['A', 'B'],
+        col_labels: ['部署', '売上の平均', '人数の平均'],
+        cells: [
+          ['A', '120', '11'],
+          ['B', '80', '8'],
+        ],
+        highlight: [
+          [0, 1],
+          [0, 2],
+        ],
+      },
+    ],
+  },
+  network: {
+    kind: 'network',
+    title: '畳み込み層と全結合層の接続の違い（縮小した模式図）',
+    caption: '畳み込み層は近くの入力だけに同じ重みでつなぐため、全結合層より線と重みが少ない。',
+    panels: [
+      {
+        title: '畳み込み層：局所接続＋重み共有',
+        layers: [6, 6],
+        layer_labels: ['入力の位置', '出力の位置'],
+        connect: 'local',
+        kernel: 3,
+        shared: true,
+      },
+      {
+        title: '全結合層：全接続',
+        layers: [6, 6],
+        layer_labels: ['入力', '出力'],
+        connect: 'full',
+        shared: false,
+      },
+    ],
+  },
+  layers: {
+    kind: 'layers',
+    title: 'Transformer エンコーダ 1 層',
+    caption:
+      'エンコーダの 1 層は、自己注意とフィードフォワードの後に、それぞれ残差を足して正規化する。',
+    blocks: [
+      {
+        label: '入力',
+        detail: '系列表現 X',
+      },
+      {
+        label: 'マルチヘッド自己注意',
+        detail: '系列内のトークン同士の関係を計算',
+      },
+      {
+        label: '残差接続 + LayerNorm',
+        detail: '入力を足し合わせて正規化',
+      },
+      {
+        label: 'フィードフォワードネットワーク',
+        detail: '各位置に同じ全結合ネットワークを適用',
+      },
+      {
+        label: '残差接続 + LayerNorm',
+        detail: '注意機構側の出力を足し合わせて正規化',
+      },
+      {
+        label: '出力',
+        detail: '次のエンコーダ層へ',
+      },
+    ],
+    skips: [
+      {
+        from: 0,
+        to: 2,
+        label: '残差',
+      },
+      {
+        from: 2,
+        to: 4,
+        label: '残差',
+      },
+    ],
+  },
+  tree: {
+    kind: 'tree',
+    title: '決定木による果物の分類',
+    caption: '決定木は、重さと色の条件で順に分けて果物を分類する。',
+    style: 'tree',
+    root: {
+      label: '重さは150g以上？',
+      detail: '最初の条件分岐',
+      emphasis: true,
+      children: [
+        {
+          label: 'はい',
+          edge_label: 'はい',
+          children: [
+            {
+              label: '色は赤？',
+              children: [
+                {
+                  label: 'りんご',
+                  edge_label: 'はい',
+                },
+                {
+                  label: 'その他の果物',
+                  edge_label: 'いいえ',
+                },
+              ],
+            },
+          ],
+        },
+        {
+          label: 'いいえ',
+          edge_label: 'いいえ',
+          children: [
+            {
+              label: 'みかん',
+              detail: '予測結果',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  scatter: {
+    kind: 'scatter',
+    title: '回帰直線の模式図',
+    caption: '回帰直線は、点の集まりの真ん中を通るように引かれる。',
+    x: {
+      label: 'x',
+    },
+    y: {
+      label: 'y',
+    },
+    groups: [
+      {
+        label: 'データ点',
+        points: [
+          [1, 2],
+          [2, 3],
+          [3, 2.5],
+          [4, 5],
+          [5, 4],
+          [6, 6],
+        ],
+        emphasis: true,
+      },
+    ],
+    lines: [
+      {
+        from: [1, 1.7],
+        to: [6, 5.3],
+        label: '回帰直線',
+        dashed: false,
+      },
+    ],
+    equal_axes: false,
+  },
+  sequence: {
+    kind: 'sequence',
+    title: 'RAGの基本的なやりとり',
+    caption: 'RAG アプリは、検索システムから関連文書を受け取り、質問と一緒に LLM へ渡す。',
+    actors: ['ユーザー', 'RAGアプリ', '検索システム', 'LLM'],
+    messages: [
+      {
+        from: 0,
+        to: 1,
+        label: '質問を送る',
+        emphasis: true,
+      },
+      {
+        from: 1,
+        to: 2,
+        label: '質問に関連する文書を検索',
+      },
+      {
+        from: 2,
+        to: 1,
+        label: '関連文書の断片を返す',
+        reply: true,
+      },
+      {
+        from: 1,
+        to: 3,
+        label: '質問＋検索結果を渡す',
+      },
+      {
+        from: 3,
+        to: 1,
+        label: '回答を生成して返す',
+        reply: true,
+      },
+      {
+        from: 1,
+        to: 0,
+        label: '回答を表示',
+        reply: true,
+        emphasis: true,
+      },
+    ],
+  },
+} satisfies Record<string, QuriFigure>

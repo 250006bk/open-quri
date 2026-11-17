@@ -1,10 +1,24 @@
 import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown'
-import { Children, createContext, createElement, isValidElement, useContext } from 'react'
+import {
+  Children,
+  createContext,
+  createElement,
+  isValidElement,
+  lazy,
+  Suspense,
+  useContext,
+} from 'react'
 import type { ComponentProps, JSX, ReactElement } from 'react'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import { CodeBlock } from './code-block'
+
+/** 図の検証と描画のコードは、回答に図が出たときにだけ読み込む。 */
+const ChatFigureBlock = lazy(() => import('./chat-figure/chat-figure-block'))
+
+/** モデルが図の形式（JSON）を書くコードブロックの言語名。 */
+const FIGURE_LANGUAGE_CLASS = 'language-quri-figure'
 
 type MarkdownElementProps<Tag extends keyof JSX.IntrinsicElements> = ComponentProps<Tag> &
   ExtraProps
@@ -105,11 +119,18 @@ function PreRenderer({ children }: { children?: React.ReactNode }) {
   const props = codeEl.props as Record<string, unknown>
   const className = props.className as string | undefined
   const codeChildren = props.children as React.ReactNode
-  const language = /language-(\w+)/.exec(className ?? '')?.[1]
   const code = Children.toArray(codeChildren)
     .filter((c): c is string => typeof c === 'string')
     .join('')
     .replace(/\n$/, '')
+  if (className?.split(/\s+/).includes(FIGURE_LANGUAGE_CLASS)) {
+    return (
+      <Suspense fallback={null}>
+        <ChatFigureBlock code={code} />
+      </Suspense>
+    )
+  }
+  const language = /language-(\w+)/.exec(className ?? '')?.[1]
   return <CodeBlock code={code} language={language} />
 }
 
