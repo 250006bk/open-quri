@@ -121,6 +121,47 @@ export const mockResponses: Record<string, MockResponse> = {
       },
     ],
   },
+  convolution: {
+    response: `畳み込み層は、出力の 1 つを入力の近くの数個だけから計算し、その重みをすべての位置で使い回します。全結合層は、出力の 1 つごとに入力のすべてと別々の重みでつなぎます。
+
+\`\`\`quri-figure
+{
+  "kind": "network",
+  "title": "畳み込み層と全結合層のつなぎ方（縮小した模式図）",
+  "caption": "畳み込み層は近くの入力だけに同じ重みでつなぐため、全結合層より線と重みが少ない。",
+  "panels": [
+    {
+      "title": "畳み込み層（幅 3、重みの共有）",
+      "layers": [
+        6,
+        6
+      ],
+      "layer_labels": [
+        "入力",
+        "出力"
+      ],
+      "connect": "local",
+      "kernel": 3,
+      "shared": true
+    },
+    {
+      "title": "全結合層",
+      "layers": [
+        6,
+        6
+      ],
+      "layer_labels": [
+        "入力",
+        "出力"
+      ],
+      "connect": "full"
+    }
+  ]
+}
+\`\`\`
+
+図は入力と出力を 6 個ずつに縮めた模式図です。畳み込み層では、同じ色の線が同じ重みを表します。実際の画像では入力が何万個にもなるため、パラメータ数の差はさらに大きくなります。`,
+  },
   attention: {
     response: `Attention機構は、Transformerモデルの中核をなすメカニズムです。
 
@@ -374,6 +415,11 @@ export function getMockResponse(message: string): MockResponse {
 
   if (lowerMessage.includes('loss') || lowerMessage.includes('損失')) {
     return mockResponses.loss
+  }
+
+  // 図の形式（quri-figure）を含む回答の表示確認用
+  if (lowerMessage.includes('畳み込み') || lowerMessage.includes('convolution')) {
+    return mockResponses.convolution
   }
 
   if (
