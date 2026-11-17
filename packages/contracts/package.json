@@ -9,17 +9,25 @@
     "./locales": {
       "types": "./locales/locales.d.ts",
       "default": "./locales/locales.json"
+    },
+    "./figure": {
+      "types": "./ts-client/figure-validator.d.mts",
+      "default": "./ts-client/figure-validator.mjs"
     }
   },
   "scripts": {
-    "generate": "pnpm generate:openapi && pnpm generate:openapi:py && pnpm generate:sse",
+    "generate": "pnpm generate:openapi && pnpm generate:openapi:py && pnpm generate:sse && pnpm generate:figure",
     "generate:openapi": "openapi-typescript openapi/root.yaml -o ts-client/types.d.ts",
     "generate:openapi:py": "uv run --extra dev datamodel-codegen",
     "generate:sse": "pnpm generate:sse:ts",
     "generate:sse:ts": "npx json-schema-to-typescript --cwd sse sse/chat-stream-event.json > ts-client/sse.d.ts",
-    "lint:spec": "npx @stoplight/spectral-cli lint openapi/root.yaml"
+    "lint:spec": "npx @stoplight/spectral-cli lint openapi/root.yaml",
+    "generate:figure": "pnpm generate:figure:ts && pnpm generate:figure:validator",
+    "generate:figure:ts": "npx json-schema-to-typescript --maxItems 0 --cwd figure figure/quri-figure.json > ts-client/figure.d.ts",
+    "generate:figure:validator": "node scripts/generate-figure-validator.mjs ts-client/figure-validator.mjs"
   },
   "devDependencies": {
+    "ajv": "8.20.0",
     "json-schema-to-typescript": "^15.0.0",
     "openapi-typescript": "^7.6.1"
   },

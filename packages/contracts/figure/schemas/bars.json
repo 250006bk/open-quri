@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/bars.json",
+  "title": "QuriFigureBars",
+  "description": "量の比較。値の幅が広いときは対数の目盛りにする。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "caption",
+    "items"
+  ],
+  "properties": {
+    "kind": {
+      "const": "bars"
+    },
+    "title": {
+      "$ref": "common.json#/$defs/title"
+    },
+    "caption": {
+      "$ref": "common.json#/$defs/caption"
+    },
+    "y_label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "description": "縦軸の名前"
+    },
+    "y_scale": {
+      "enum": [
+        "linear",
+        "log"
+      ],
+      "description": "縦の目盛り。省略時は linear"
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label",
+          "value"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "棒の名前"
+          },
+          "value": {
+            "type": "number"
+          },
+          "emphasis": {
+            "type": "boolean",
+            "description": "強調する要素。強調はアプリの色の変数で描く（モデルは色の値を書かない）。1 枚の図で 2 つまで"
+          }
+        }
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "y_scale": {
+        "const": "log"
+      }
+    },
+    "required": [
+      "y_scale"
+    ]
+  },
+  "then": {
+    "properties": {
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        }
+      }
+    }
+  },
+  "$comment": "対数の目盛りでは 0 以下の値を描けない"
+}

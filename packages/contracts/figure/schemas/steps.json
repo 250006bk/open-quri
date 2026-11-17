@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/steps.json",
+  "title": "QuriFigureSteps",
+  "description": "順番のある手順・処理の流れ。番号はアプリが振る。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "caption",
+    "items"
+  ],
+  "properties": {
+    "kind": {
+      "const": "steps"
+    },
+    "title": {
+      "$ref": "common.json#/$defs/title"
+    },
+    "caption": {
+      "$ref": "common.json#/$defs/caption"
+    },
+    "items": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 7,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "手順の名前。番号は書かない"
+          },
+          "detail": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "手順の補足"
+          }
+        }
+      }
+    },
+    "repeat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to"
+      ],
+      "description": "くり返す手順の範囲（items の番号）",
+      "properties": {
+        "from": {
+          "$ref": "common.json#/$defs/index"
+        },
+        "to": {
+          "$ref": "common.json#/$defs/index"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "くり返しの説明"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/network.json",
+  "title": "QuriFigureNetwork",
+  "description": "ニューロンを丸、つながりを線で描く。2 枚並べて比べられる。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "caption",
+    "panels"
+  ],
+  "properties": {
+    "kind": {
+      "const": "network"
+    },
+    "title": {
+      "$ref": "common.json#/$defs/title"
+    },
+    "caption": {
+      "$ref": "common.json#/$defs/caption"
+    },
+    "panels": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "layers",
+          "connect"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "パネルの題"
+          },
+          "layers": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 5,
+            "description": "入力から出力へ、層ごとのニューロンの数",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            }
+          },
+          "layer_labels": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          "connect": {
+            "enum": [
+              "full",
+              "local"
+            ],
+            "description": "full は次の層の全部へ、local は近い kernel 個へつなぐ"
+          },
+          "kernel": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7,
+            "description": "local のときにつなぐ数。省略時は 3"
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "local のつながりが同じ重みを共有するか"
+          },
+          "dropped": {
+            "type": "array",
+            "maxItems": 20,
+            "description": "止めたニューロンの [層, 番号]",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "common.json#/$defs/index"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        }
+      }
+    }
+  }
+}

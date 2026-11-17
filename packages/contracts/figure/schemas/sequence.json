@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/sequence.json",
+  "title": "QuriFigureSequence",
+  "description": "誰が誰に何を渡すかを、時間の順に上から下へ描く。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "caption",
+    "actors",
+    "messages"
+  ],
+  "properties": {
+    "kind": {
+      "const": "sequence"
+    },
+    "title": {
+      "$ref": "common.json#/$defs/title"
+    },
+    "caption": {
+      "$ref": "common.json#/$defs/caption"
+    },
+    "actors": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 5,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 30
+      }
+    },
+    "messages": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to",
+          "label"
+        ],
+        "properties": {
+          "from": {
+            "$ref": "common.json#/$defs/index"
+          },
+          "to": {
+            "$ref": "common.json#/$defs/index"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "渡すもの"
+          },
+          "reply": {
+            "type": "boolean",
+            "description": "返事を点線の矢印で描く"
+          },
+          "emphasis": {
+            "type": "boolean",
+            "description": "強調する要素。強調はアプリの色の変数で描く（モデルは色の値を書かない）。1 枚の図で 2 つまで"
+          }
+        }
+      }
+    }
+  }
+}

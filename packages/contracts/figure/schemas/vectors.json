@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/vectors.json",
+  "title": "QuriFigureVectors",
+  "description": "2 次元のベクトルと点。縦横の目盛りは常に同じ縮尺で描く。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "caption",
+    "vectors"
+  ],
+  "properties": {
+    "kind": {
+      "const": "vectors"
+    },
+    "title": {
+      "$ref": "common.json#/$defs/title"
+    },
+    "caption": {
+      "$ref": "common.json#/$defs/caption"
+    },
+    "vectors": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "$ref": "common.json#/$defs/point"
+          },
+          "to": {
+            "$ref": "common.json#/$defs/point"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "ベクトルの名前"
+          },
+          "emphasis": {
+            "type": "boolean",
+            "description": "強調する要素。強調はアプリの色の変数で描く（モデルは色の値を書かない）。1 枚の図で 2 つまで"
+          }
+        }
+      }
+    },
+    "points": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "$ref": "common.json#/$defs/point"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "点の名前"
+          }
+        }
+      }
+    }
+  }
+}

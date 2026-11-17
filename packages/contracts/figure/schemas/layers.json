@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/layers.json",
+  "title": "QuriFigureLayers",
+  "description": "モデルのブロックの並び。下が入力、上が出力。残差などの横の流れも描く。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "caption",
+    "blocks"
+  ],
+  "properties": {
+    "kind": {
+      "const": "layers"
+    },
+    "title": {
+      "$ref": "common.json#/$defs/title"
+    },
+    "caption": {
+      "$ref": "common.json#/$defs/caption"
+    },
+    "blocks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "ブロックの名前"
+          },
+          "detail": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "ブロックの補足"
+          },
+          "emphasis": {
+            "type": "boolean",
+            "description": "強調する要素。強調はアプリの色の変数で描く（モデルは色の値を書かない）。1 枚の図で 2 つまで"
+          }
+        }
+      }
+    },
+    "skips": {
+      "type": "array",
+      "maxItems": 6,
+      "description": "残差やスキップ接続のような横の流れ（blocks の番号）",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "$ref": "common.json#/$defs/index"
+          },
+          "to": {
+            "$ref": "common.json#/$defs/index"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "横の流れの名前"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/function-plot.json",
+  "title": "QuriFigureFunctionPlot",
+  "description": "関数の形、変化、分布、学習曲線のようなデータの線。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "caption",
+    "x",
+    "series"
+  ],
+  "properties": {
+    "kind": {
+      "const": "function_plot"
+    },
+    "title": {
+      "$ref": "common.json#/$defs/title"
+    },
+    "caption": {
+      "$ref": "common.json#/$defs/caption"
+    },
+    "x": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "軸の名前"
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "log": {
+          "type": "boolean",
+          "description": "対数の目盛りにする"
+        }
+      }
+    },
+    "y": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "軸の名前"
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "log": {
+          "type": "boolean",
+          "description": "対数の目盛りにする"
+        }
+      }
+    },
+    "series": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": {
+        "oneOf": [
+          {
+            "title": "QuriFigureExpressionSeries",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "expr"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "線の名前"
+              },
+              "expr": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "x の式。使えるのは x、数、+ - * / **（^）、括弧、pi、e、sin cos tan exp log sqrt abs tanh min max だけ。アプリは eval を使わず、決めた記号だけを扱う計算器で評価する"
+              },
+              "emphasis": {
+                "type": "boolean",
+                "description": "強調する要素。強調はアプリの色の変数で描く（モデルは色の値を書かない）。1 枚の図で 2 つまで"
+              }
+            }
+          },
+          {
+            "title": "QuriFigureDataSeries",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "points"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "線の名前"
+              },
+              "points": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 200,
+                "items": {
+                  "$ref": "common.json#/$defs/point"
+                }
+              },
+              "emphasis": {
+                "type": "boolean",
+                "description": "強調する要素。強調はアプリの色の変数で描く（モデルは色の値を書かない）。1 枚の図で 2 つまで"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "marks": {
+      "type": "array",
+      "maxItems": 4,
+      "description": "縦の補助線",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "x",
+          "label"
+        ],
+        "properties": {
+          "x": {
+            "type": "number"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "補助線の説明"
+          }
+        }
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "series": {
+        "type": "array",
+        "contains": {
+          "type": "object",
+          "required": [
+            "expr"
+          ]
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "x": {
+        "type": "object",
+        "required": [
+          "min",
+          "max"
+        ]
+      }
+    }
+  },
+  "$comment": "式の線は x の範囲がないと描けないので、式の線があるときは x.min と x.max を必須にする"
+}

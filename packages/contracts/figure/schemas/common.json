@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/common.json",
+  "title": "QuriFigureCommon",
+  "description": "図の種類をまたいで使う定義。",
+  "$defs": {
+    "point": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "title": "QuriFigurePoint",
+      "description": "座標 [x, y]"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "description": "図の題"
+    },
+    "caption": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "図が示すことを 1 文で書いたもの。図の下の説明と aria-label に使う"
+    },
+    "index": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "同じ図の中の要素を指す 0 始まりの番号"
+    }
+  }
+}
