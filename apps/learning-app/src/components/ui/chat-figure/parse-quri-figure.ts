@@ -1,10 +1,6 @@
-import {
-  validateQuriFigure,
-  type QuriFigure,
-  type QuriFigureFunctionPlot,
-  type QuriFigureTreeNode,
-} from '@quri/contracts/figure'
+import type { QuriFigure, QuriFigureFunctionPlot, QuriFigureTreeNode } from '@quri/contracts/figure'
 import { dataSegments, expressionRange, expressionSegments } from './function-plot-layout'
+import { validateQuriFigure } from './validate-quri-figure'
 
 /** 関数のグラフで、式の線とデータの線を合わせた本数の上限。 */
 const MAX_LINES = 4

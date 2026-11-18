@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "@auth0/auth0-react": "^2.15.0",
+    "@cfworker/json-schema": "4.1.1",
     "@quri/contracts": "workspace:*",
     "@quri/material-viewer": "workspace:*",
     "@quri/ui": "workspace:*",

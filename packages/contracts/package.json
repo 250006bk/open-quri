@@ -10,9 +10,10 @@
       "types": "./locales/locales.d.ts",
       "default": "./locales/locales.json"
     },
-    "./figure": {
-      "types": "./ts-client/figure-validator.d.mts",
-      "default": "./ts-client/figure-validator.mjs"
+    "./figure": "./ts-client/figure.d.ts",
+    "./figure/*.json": {
+      "types": "./figure/json-schema.d.ts",
+      "default": "./figure/*.json"
     }
   },
   "scripts": {
@@ -22,12 +23,10 @@
     "generate:sse": "pnpm generate:sse:ts",
     "generate:sse:ts": "npx json-schema-to-typescript --cwd sse sse/chat-stream-event.json > ts-client/sse.d.ts",
     "lint:spec": "npx @stoplight/spectral-cli lint openapi/root.yaml",
-    "generate:figure": "pnpm generate:figure:ts && pnpm generate:figure:validator",
-    "generate:figure:ts": "npx json-schema-to-typescript --maxItems 0 --cwd figure figure/quri-figure.json > ts-client/figure.d.ts",
-    "generate:figure:validator": "node scripts/generate-figure-validator.mjs"
+    "generate:figure": "pnpm generate:figure:ts",
+    "generate:figure:ts": "npx json-schema-to-typescript --maxItems 0 --cwd figure figure/quri-figure.json > ts-client/figure.d.ts"
   },
   "devDependencies": {
-    "ajv": "8.20.0",
     "json-schema-to-typescript": "^15.0.0",
     "openapi-typescript": "^7.6.1"
   },

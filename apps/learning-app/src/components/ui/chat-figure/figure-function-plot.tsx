@@ -98,13 +98,15 @@ export function FigureFunctionPlot({
           .join('')
       )
       .join('')
+  // 狭い画面では x の目盛りを減らし、数字どうしが重ならないようにする
+  const xTickCount = width < 420 ? 4 : 6
 
   return (
     <>
       <FigureSvg width={width} height={height}>
         <YAxisGrid ticks={logY ? logTicks(y0, y1) : niceTicks(y0, y1)} sy={sy} area={area} />
         <XAxisTicks
-          ticks={logX ? logTicks(x0, x1) : niceTicks(x0, x1, width < 420 ? 4 : 6)}
+          ticks={logX ? logTicks(x0, x1) : niceTicks(x0, x1, xTickCount)}
           sx={sx}
           area={area}
         />
