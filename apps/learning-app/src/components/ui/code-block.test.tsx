@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { CodeBlock } from './code-block'
@@ -185,5 +185,24 @@ describe('CodeBlock', () => {
         { timeout: 5000, interval: 500 }
       )
     })
+
+    it(
+      'コピー済みの表示中に画面から消えたら、表示を戻すためのタイマーを残さない',
+      { timeout: HIGHLIGHT_TIMEOUT },
+      async () => {
+        const { container, unmount } = render(<CodeBlock code="code" language="typescript" />)
+        await waitFor(() => expect(container.textContent).toContain('code'), { timeout: 10000 })
+
+        vi.useFakeTimers()
+        try {
+          await act(async () => fireEvent.click(screen.getByRole('button')))
+          unmount()
+
+          expect(vi.getTimerCount()).toBe(0)
+        } finally {
+          vi.useRealTimers()
+        }
+      }
+    )
   })
 })
