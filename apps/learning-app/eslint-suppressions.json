@@ -1,359 +1,359 @@
 {
   ".storybook/preview.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   ".storybook/vitest.setup.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/__tests__/i18n-rendering.test.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/__tests__/messages_consistency.test.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/app/App.auth0-redirect.test.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/app/App.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/app/AppShell.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/app/QuizEnabledGuard.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/components/AuthApiProvider.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/components/ErrorDiagnostic.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/components/LocalApiProvider.test.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/components/LocalApiProvider.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/components/RootErrorFallback.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/components/layout/AppLayout.stories.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 6
     }
   },
   "src/components/layout/AppLayout.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 7
     }
   },
   "src/components/layout/ImmersiveLayout.stories.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/components/layout/ImmersiveLayout.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 4
     }
   },
   "src/components/screen/_shared/citation-preview-dialog.test.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/components/screen/_shared/citation-preview-dialog.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/components/screen/_shared/content-card.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/components/screen/_shared/material-card.stories.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/components/screen/_shared/material-download-button.test.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 3
     }
   },
   "src/components/screen/_shared/material-download-button.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 3
     }
   },
   "src/components/screen/_shared/material-list-card.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/components/screen/_shared/schedule-timeline.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/components/screen/auth/ensure-user-error-screen.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/components/screen/chat/chat-screen.stories.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 8
     }
   },
   "src/components/screen/chat/chat-screen.test.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/components/screen/course/course-screen.stories.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 4
     }
   },
   "src/components/screen/course/course-screen.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 3
     }
   },
   "src/components/screen/home/home-screen.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/components/screen/lecture/lecture-material-section.stories.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 8
     }
   },
   "src/components/screen/lecture/lecture-material-section.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 3
     }
   },
   "src/components/screen/lecture/lecture-screen.stories.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 12
     }
   },
   "src/components/screen/lecture/lecture-screen.test.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/components/screen/lecture/lecture-screen.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/components/screen/login/login-screen.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/components/screen/material/material-screen.stories.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 4
     }
   },
   "src/components/screen/material/material-screen.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 4
     }
   },
   "src/components/screen/quiz/quiz-result-screen.fixtures.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/components/screen/quiz/quiz-result-screen.stories.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 4
     }
   },
   "src/components/screen/quiz/quiz-result-screen.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/components/screen/quiz/quiz-screen.stories.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/components/screen/quiz/quiz-screen.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/components/ui/chat-markdown.tsx": {
-    "local/no-multiline-comment": {
+    "no-warning-comments": {
       "count": 1
     },
-    "no-warning-comments": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/components/ui/chat-message.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/components/ui/chat.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/components/ui/citation-sources.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 6
     }
   },
   "src/components/ui/code-block-highlighter-failure.test.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/components/ui/code-block.test.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 3
     }
   },
   "src/components/ui/code-block.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 6
     }
   },
   "src/components/ui/editable-chat-list.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/components/ui/overlay-panel.test.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/components/ui/overlay-panel.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 4
     }
   },
   "src/components/ui/prompt-input.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/features/changelog/components/UpdateShowcaseBanner.stories.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 4
     }
   },
   "src/features/changelog/components/UpdateShowcaseBanner.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/features/changelog/components/UpdateShowcaseDialog.stories.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 8
     }
   },
   "src/features/changelog/components/UpdateShowcaseDialog.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/features/changelog/content.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/features/chat/components/ChatConversation.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 6
     }
   },
   "src/features/chat/components/InstructorQuestionDetailPanel.stories.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/features/chat/components/InstructorQuestionDetailPanel.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/features/chat/components/InstructorQuestionPopover.stories.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/features/chat/components/InstructorQuestionPopover.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 9
     }
   },
   "src/features/chat/components/streaming-status.test.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/features/chat/components/streaming-status.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/features/chat/components/thought-step-collapsible.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/features/chat/components/tool-labels.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/features/chat/components/tool-step-collapsible.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/features/chat/hooks/useChatStream.test.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 6
     }
   },
@@ -361,177 +361,177 @@
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
     },
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 18
     }
   },
   "src/features/chat/hooks/useInstructorQuestionAcceptance.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/features/chat/hooks/useInstructorQuestionFlow.test.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/features/chat/hooks/useInstructorQuestionFlow.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 11
     }
   },
   "src/features/chat/hooks/useMarkInstructorQuestionReadOnOpen.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/features/chat/hooks/useMessageFeedback.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/features/chat/lib/server-mappers.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 3
     }
   },
   "src/features/chat/stores/chatStore.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 12
     }
   },
   "src/features/chat/utils/instructorQuestionWindow.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 3
     }
   },
   "src/features/chat/utils/weeklyUsageLimitReset.test.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/features/chat/utils/weeklyUsageLimitReset.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/features/context/types.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 3
     }
   },
   "src/features/course/colab.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/features/course/components/MaterialPreview.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 3
     }
   },
   "src/features/course/hooks/useMaterialDownloadQueue.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 12
     }
   },
   "src/features/course/stores/colabOpenedStore.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/features/course/stores/materialLastPageStore.test.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 5
     }
   },
   "src/features/course/stores/materialLastPageStore.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 5
     }
   },
   "src/features/quiz/components/AnswerReviewCard.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/features/quiz/format.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/features/recommendations/components/RecommendedQuestionsCard.stories.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 6
     }
   },
   "src/features/recommendations/components/RecommendedQuestionsCard.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/features/recommendations/featureFlags.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/features/recommendations/hooks/useRecommendedQuestions.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/features/recommendations/types.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/features/settings/components/SettingsDialog.test.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/features/settings/components/SettingsDialog.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 6
     }
   },
   "src/features/settings/hooks/useLocaleBootstrap.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/features/settings/localeOptions.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/i18n/dictionaries.test.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/i18n/dictionaries.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/i18n/localeMaster.test.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/i18n/messages.test.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/i18n/messages.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 3
     }
   },
   "src/index.css.test.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
@@ -539,7 +539,7 @@
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
     },
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 7
     }
   },
@@ -547,221 +547,221 @@
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
     },
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/lib/api.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 4
     }
   },
   "src/lib/apiMode.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/lib/course-closure.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/lib/date.test.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/lib/date.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/lib/diagnostics.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/lib/file-type-label.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/lib/i18n.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 5
     }
   },
   "src/lib/material-document.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/lib/materialCardLayoutFlag.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/lib/returnTo.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/lib/useFireOnce.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/lib/useMediaQuery.test.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/lib/useMediaQuery.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/lib/useViewTransitionNavigate.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/main.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/mocks/handlers/chat.test.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 3
     }
   },
   "src/mocks/handlers/chat.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 3
     }
   },
   "src/mocks/handlers/materials.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 11
     }
   },
   "src/mocks/handlers/quiz.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 6
     }
   },
   "src/mocks/handlers/recommendations.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/mocks/handlers/users.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 3
     }
   },
   "src/pages/ChatPage.test.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 11
     }
   },
   "src/pages/ChatPage.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/pages/HomePage.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/pages/LecturePage.test.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 4
     }
   },
   "src/pages/LecturePage.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/pages/LoginPage.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/pages/MaterialPage.test.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 5
     }
   },
   "src/pages/MaterialPage.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 6
     }
   },
   "src/pages/QuizPage.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/stores/localeStore.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/stories/screen/_shared/CitationPreviewDialog.stories.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/stories/screen/_shared/ContentPreviewDialog.stories.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 3
     }
   },
   "src/stories/ui/ChatMessage.stories.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 12
     }
   },
   "src/stories/ui/CitationSources.stories.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 6
     }
   },
   "src/stories/ui/PromptInput.stories.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/test/api-test-utils.tsx": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 2
     }
   },
   "src/test/auth-helpers.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/test/matchMedia.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "src/test/setup.ts": {
-    "local/no-multiline-comment": {
+    "quri/no-multiline-comment": {
       "count": 1
     }
   },
   "vite.config.ts": {
-    "local/no-multiline-comment": {
-      "count": 3
-    },
     "no-warning-comments": {
       "count": 2
+    },
+    "quri/no-multiline-comment": {
+      "count": 3
     }
   }
 }

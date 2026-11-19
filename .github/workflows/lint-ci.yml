@@ -1,0 +1,64 @@
+name: Lint CI
+
+# コメントの lint は TypeScript の全パッケージに掛かるため、パッケージごとのジョブではなくここでまとめて実行する。
+on:
+  pull_request:
+    paths:
+      - 'apps/learning-app/**'
+      - 'apps/desktop/**'
+      - 'packages/ui/**'
+      - 'packages/material-viewer/**'
+      - 'packages/contracts/**'
+      - 'packages/eslint-config/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/lint-ci.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'apps/learning-app/**'
+      - 'apps/desktop/**'
+      - 'packages/ui/**'
+      - 'packages/material-viewer/**'
+      - 'packages/contracts/**'
+      - 'packages/eslint-config/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/lint-ci.yml'
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '24'
+
+jobs:
+  lint:
+    name: Lint (TypeScript packages)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Setup pnpm package manager
+        uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
+
+      - name: Setup Node.js environment
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install project dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Test shared ESLint rules
+        run: pnpm --filter @quri/eslint-config test:run
+
+      - name: Lint all TypeScript packages
+        run: pnpm lint

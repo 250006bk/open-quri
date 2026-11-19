@@ -59,11 +59,11 @@ MSW モックモードで教材ビューア（PDF / Jupyter Notebook）を手元
 
 ```bash
 pnpm test           # 各ワークスペースの単体テスト
-pnpm lint           # learning-app の ESLint
+pnpm lint           # TypeScript の各パッケージの ESLint
 pnpm format         # Prettier
 ```
 
-learning-app の lint はコメントの塊を 1 行までに制限しています。既存の違反は `apps/learning-app/eslint-suppressions.json` で凍結しており、凍結した違反を消したときは `pnpm --filter learning-app exec eslint . --prune-suppressions` で記録を更新してください。
+TypeScript の各パッケージの lint は、コメントの塊を 1 行までに制限しています（ルールは [`packages/eslint-config`](packages/eslint-config/README.md)）。既存の違反は各パッケージの `eslint-suppressions.json` で凍結しています。
 
 ## 貢献・脆弱性の報告
 
