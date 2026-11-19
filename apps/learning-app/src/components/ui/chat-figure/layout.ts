@@ -43,6 +43,16 @@ export function ensureSpan(low: number, high: number): [number, number] {
   return [low - pad, high + pad]
 }
 
+/**
+ * 対数の軸の範囲。10 のべき乗まで広げる。値が 1 つの 10 のべき乗だけだと上下が同じになり、
+ * 位置の計算が 0 で割ることになるので、上を 1 桁広げる。
+ */
+export function logRange(low: number, high: number): [number, number] {
+  const lo = 10 ** Math.floor(Math.log10(low))
+  const hi = 10 ** Math.ceil(Math.log10(high))
+  return [lo, hi > lo ? hi : lo * 10]
+}
+
 export function formatNumber(value: number): string {
   return Math.abs(value) >= 10000
     ? value.toLocaleString('en-US')

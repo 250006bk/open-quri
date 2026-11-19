@@ -6,6 +6,7 @@ import { FigureNote, FigureSvg } from './figure-parts'
 import {
   ensureSpan,
   formatNumber,
+  logRange,
   logTicks,
   MIN_FIGURE_WIDTH,
   niceTicks,
@@ -18,12 +19,7 @@ const LABEL_LINE_HEIGHT = 13
 
 /** 縦の範囲。普通の目盛りは 0 を必ず含め、負の値の棒は 0 から下へ描く。 */
 function valueRange(values: number[], log: boolean): [number, number] {
-  if (log) {
-    return [
-      10 ** Math.floor(Math.log10(Math.min(...values))),
-      10 ** Math.ceil(Math.log10(Math.max(...values))),
-    ]
-  }
+  if (log) return logRange(Math.min(...values), Math.max(...values))
   const low = Math.min(0, ...values)
   const high = Math.max(0, ...values)
   const pad = (high - low) * 0.12

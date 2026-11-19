@@ -15,8 +15,18 @@ import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import { CodeBlock } from './code-block'
 
-/** 図の検証と描画のコードは、回答に図が出たときにだけ読み込む。 */
-const ChatFigureBlock = lazy(() => import('./chat-figure/chat-figure-block'))
+/**
+ * 図の検証と描画のコードは、回答に図が出たときにだけ読み込む。
+ * lazy は失敗した読み込みを覚え続けるので、失敗したら作り直し、次に図を描くときに読み込み直す。
+ */
+const loadChatFigureBlock = () =>
+  lazy(() =>
+    import('./chat-figure/chat-figure-block').catch((error: unknown) => {
+      ChatFigureBlock = loadChatFigureBlock()
+      throw error
+    })
+  )
+let ChatFigureBlock = loadChatFigureBlock()
 
 /** モデルが図の形式（JSON）を書くコードブロックの言語名。 */
 const FIGURE_LANGUAGE_CLASS = 'language-quri-figure'
@@ -107,7 +117,7 @@ const autoDirectionComponents = Object.fromEntries(
 /**
  * react-markdown の components.pre に渡すレンダラ。
  * fenced code block は <pre><code class="language-xxx">...</code></pre> で来るので、
- * 子要素から言語とコード本文を抽出して CodeBlock に委譲する。
+ * 子要素から言語とコード本文を抽出し、図の形式は図に、それ以外は CodeBlock に委譲する。
  */
 function PreRenderer({ children }: { children?: React.ReactNode }) {
   if (!isValidElement(children))

@@ -22,11 +22,14 @@ describe('ChatFigure', () => {
     expect(within(element).getByText(figure.caption)).toBeInTheDocument()
   })
 
-  it.each(SVG_KINDS)('%s の図は、図の説明を名前に持つ画像として読み上げる', (kind) => {
-    const figure = quriFigureExamples[kind]
-    render(<ChatFigure figure={figure} />)
-    expect(screen.getByRole('img', { name: figure.caption })).toBeInTheDocument()
-  })
+  it.each(SVG_KINDS)(
+    '%s の図は、図の説明を名前に持つ画像として、アラビア語の回答の中でも左から右の向きで描く',
+    (kind) => {
+      const figure = quriFigureExamples[kind]
+      render(<ChatFigure figure={figure} />)
+      expect(screen.getByRole('img', { name: figure.caption })).toHaveAttribute('direction', 'ltr')
+    }
+  )
 
   it('手順は番号付きのリストとして、書かれた順に表示する', () => {
     render(<ChatFigure figure={quriFigureExamples.steps} />)
@@ -97,11 +100,6 @@ describe('ChatFigure', () => {
     expect(screen.getByText('縦の目盛りは対数（1 目盛りで 10 倍）')).toBeInTheDocument()
   })
 
-  it.each(SVG_KINDS)('%s の図は、アラビア語の回答の中でも左から右の向きで描く', (kind) => {
-    render(<ChatFigure figure={quriFigureExamples[kind]} />)
-    expect(screen.getByRole('img')).toHaveAttribute('direction', 'ltr')
-  })
-
   it('棒グラフは、負の値の棒も 0 から下向きに描く', () => {
     const figure = {
       ...quriFigureExamples.bars,
@@ -111,11 +109,13 @@ describe('ChatFigure', () => {
       ],
     }
     render(<ChatFigure figure={figure} />)
-    const heights = [...screen.getByRole('img').querySelectorAll('rect')].map((rect) =>
-      Number(rect.getAttribute('height'))
-    )
-    expect(heights).toHaveLength(2)
-    expect(heights.every((height) => Number.isFinite(height) && height > 0)).toBe(true)
+    const [loss, profit] = [...screen.getByRole('img').querySelectorAll('rect')].map((rect) => ({
+      top: Number(rect.getAttribute('y')),
+      bottom: Number(rect.getAttribute('y')) + Number(rect.getAttribute('height')),
+    }))
+    // 正の棒の下端と負の棒の上端が、どちらも 0 の線にそろう
+    expect(loss.top).toBeCloseTo(profit.bottom)
+    expect(loss.bottom).toBeGreaterThan(loss.top)
   })
 
   it('棒グラフは、値がすべて 0 でも座標が数になる', () => {
@@ -134,11 +134,92 @@ describe('ChatFigure', () => {
     const figure = {
       kind: 'function_plot' as const,
       caption: '1/x は x = 0 で定義されない。',
-      x: { min: -2, max: 2 },
+      // 計算する点が x = 0 にちょうど乗らない範囲にして、値の跳びで線を切ることを確かめる
+      x: { min: -2, max: 2.1 },
       series: [{ label: '1/x', expr: '1/x' }],
     }
     render(<ChatFigure figure={figure} />)
     const path = screen.getByRole('img').querySelector('path')
     expect(path?.getAttribute('d')?.match(/M/g)).toHaveLength(2)
+  })
+
+  it('手順の名前の頭の番号は外し、小数で始まる名前はそのまま表示する', () => {
+    const figure = {
+      ...quriFigureExamples.steps,
+      items: [{ label: '1. 初期化' }, { label: '0.5 を掛ける' }],
+    }
+    render(<ChatFigure figure={figure} />)
+    const items = within(screen.getByRole('list')).getAllByRole('listitem')
+    expect(items.map((item) => item.querySelector('[data-step-title]')?.textContent)).toEqual([
+      '初期化',
+      '0.5 を掛ける',
+    ])
+  })
+
+  const dataPlot = (
+    points: [number, number][],
+    y: { min?: number; max?: number; log?: boolean }
+  ) => ({
+    kind: 'function_plot' as const,
+    caption: 'データの線。',
+    y,
+    data: [{ label: '値', points }],
+  })
+
+  it('関数のグラフのデータの線は、値が大きく変わっても点を順に結ぶ', () => {
+    render(
+      <ChatFigure
+        figure={dataPlot(
+          [
+            [0, 0],
+            [1, 1],
+          ],
+          {}
+        )}
+      />
+    )
+    const path = screen.getByRole('img').querySelector('path[d^="M"]')
+    expect(path?.getAttribute('d')).toMatch(/^M[\d.]+,[\d.]+L[\d.]+,[\d.]+$/)
+  })
+
+  it('関数のグラフで軸の範囲の外にある値は、別の値の位置に寄せず、描く範囲で切り取る', () => {
+    const { container } = render(
+      <ChatFigure
+        figure={dataPlot(
+          [
+            [0, 2],
+            [1, 2],
+          ],
+          { min: 0, max: 1 }
+        )}
+      />
+    )
+    const path = container.querySelector('path[d^="M"]')
+    const y = Number(path?.getAttribute('d')?.match(/^M[\d.]+,(-?[\d.]+)/)?.[1])
+    const top = Math.min(
+      ...[...container.querySelectorAll('line')].map((l) => Number(l.getAttribute('y1')))
+    )
+    expect(y).toBeLessThan(top)
+    expect(path?.closest('[clip-path]')).not.toBeNull()
+  })
+
+  it.each([
+    [
+      '関数のグラフ',
+      dataPlot(
+        [
+          [1, 10],
+          [2, 10],
+        ],
+        { log: true }
+      ),
+    ],
+    [
+      '棒グラフ',
+      { ...quriFigureExamples.bars, y: { log: true }, items: [{ label: 'A', value: 10 }] },
+    ],
+  ])('%s は、対数の軸で値が 1 つだけでも座標が数になる', (_, figure) => {
+    const { container } = render(<ChatFigure figure={figure} />)
+    expect(container.innerHTML).not.toContain('NaN')
   })
 })
