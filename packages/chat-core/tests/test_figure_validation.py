@@ -1,0 +1,110 @@
+"""図の形式の検証（figure_problems）のテスト"""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from quri_chat_core.infrastructure.figure_validation import (
+    FIGURE_SCHEMA_PATH,
+    bundle_figure_schemas,
+    figure_problems,
+)
+
+# 図の形式の JSON Schema の正（learning-app が検証に使う契約）
+_CONTRACTS_FIGURE_DIR = Path(__file__).resolve().parents[2] / "contracts" / "figure"
+
+LAYERS = {
+    "kind": "layers",
+    "title": "Transformer のエンコーダ",
+    "caption": "注意機構と全結合層を、残差接続をはさんで 6 回重ねる。",
+    "blocks": [
+        {"label": "入力の埋め込み"},
+        {"label": "自己注意"},
+        {"label": "足し算と正規化"},
+        {"label": "全結合層"},
+        {"label": "足し算と正規化"},
+    ],
+    "skips": [{"from": 0, "to": 2, "label": "残差"}],
+    "repeat": {"from": 1, "to": 4, "label": "× 6"},
+}
+
+STEPS = {
+    "kind": "steps",
+    "title": "k-means の反復手順",
+    "caption": "割り当てと中心の更新を、変わらなくなるまでくり返す。",
+    "items": [{"label": "初期化"}, {"label": "割り当て"}, {"label": "中心の更新"}],
+}
+
+
+def _with(figure: dict, **changes: object) -> dict:
+    return {**figure, **changes}
+
+
+def _tree(depth: int) -> dict:
+    node: dict = {"label": f"段{depth}"}
+    for level in range(depth - 1, 0, -1):
+        node = {"label": f"段{level}", "children": [node]}
+    return {
+        "kind": "tree",
+        "title": "木",
+        "caption": "木の深さ。",
+        "style": "branches",
+        "root": node,
+    }
+
+
+class TestBundledSchema:
+    def test_同梱したスキーマはcontractsのスキーマと同じ(self) -> None:
+        bundled = json.loads(FIGURE_SCHEMA_PATH.read_text())
+        assert bundled == bundle_figure_schemas(_CONTRACTS_FIGURE_DIR), (
+            "packages/contracts/figure を変えたら、"
+            "uv run python -m quri_chat_core.infrastructure.figure_validation で同梱し直す"
+        )
+
+
+class TestFigureProblems:
+    @pytest.mark.parametrize("figure", [LAYERS, STEPS, _tree(4)], ids=["layers", "steps", "tree"])
+    def test_描ける図には問題がない(self, figure: dict) -> None:
+        assert figure_problems(figure) == []
+
+    @pytest.mark.parametrize(
+        "figure",
+        [
+            _with(STEPS, kind="pie"),
+            _with(STEPS, colors=["red"]),
+            {k: v for k, v in STEPS.items() if k != "caption"},
+            "steps",
+        ],
+        ids=["知らない種類", "決めていない項目", "図の説明がない", "オブジェクトでない"],
+    )
+    def test_スキーマに合わない図は問題を返す(self, figure: object) -> None:
+        problems = figure_problems(figure)
+        assert problems
+        assert all(isinstance(problem, str) and problem for problem in problems)
+
+    @pytest.mark.parametrize(
+        "figure",
+        [
+            _with(LAYERS, skips=[{"from": 0, "to": 5}]),
+            _with(LAYERS, repeat={"from": 3, "to": 1, "label": "× 2"}),
+            _with(STEPS, repeat={"from": 0, "to": 3}),
+            _tree(5),
+        ],
+        ids=["残差の番号が範囲外", "くり返しが逆順", "くり返しが範囲外", "木が深すぎる"],
+    )
+    def test_スキーマに合っても描けない図は問題を返す(self, figure: dict) -> None:
+        assert figure_problems(figure)
+
+    def test_対数の軸に0以下の点がある図は描けない(self) -> None:
+        figure = {
+            "kind": "function_plot",
+            "title": "損失",
+            "caption": "損失は学習とともに下がる。",
+            "x": {"label": "エポック", "min": 0, "max": 3},
+            "y": {"label": "損失", "log": True},
+            "data": [{"label": "損失", "points": [[0, 1], [1, 0.1], [2, 0]]}],
+        }
+        assert figure_problems(figure)
+        figure["data"][0]["points"][-1] = [2, 0.01]
+        assert figure_problems(figure) == []

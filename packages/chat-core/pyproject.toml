@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Quri chat subdomain core - domain model and LLM chat engine with a pluggable Retriever boundary"
 requires-python = ">=3.13"
 dependencies = [
+    "jsonschema>=4.26.0",
     "openai>=2.0.0",
     "pydantic>=2.12.5",
     "pydantic-ai>=2.21.0,<3.0.0",
