@@ -1,0 +1,41 @@
+name: バグ報告
+description: 期待と異なる動作を報告する
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        バグ報告ありがとうございます。同じ内容の Issue がすでにないか、先に検索してください。
+        脆弱性はここには書かず、[セキュリティポリシー](https://github.com/matsuolab/open-quri/blob/main/SECURITY.md)の手順で非公開で報告してください。
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 起きたこと
+      description: 何が起きたかを書いてください。エラーメッセージやスクリーンショットがあれば貼ってください。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期待した動作
+      description: 本来どうなるべきだと考えたかを書いてください。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 再現手順
+      description: 同じ現象を起こすための手順を書いてください。
+      placeholder: |
+        1. `pnpm dev:mock` で起動する
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 環境
+      description: 起動方法（モックモード / RAG agent モード）、コミット、OS、ブラウザ、Node.js のバージョンなど、分かる範囲で書いてください。
+    validations:
+      required: false
