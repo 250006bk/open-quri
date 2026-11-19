@@ -7,7 +7,10 @@ from pathlib import Path
 import pytest
 
 from quri_chat_core.infrastructure.figure_instructions import FIGURE_INSTRUCTIONS
-from quri_chat_core.infrastructure.pydantic_ai_engine import _BASE_SYSTEM_PROMPT
+from quri_chat_core.infrastructure.pydantic_ai_engine import (
+    _BASE_SYSTEM_PROMPT,
+    PydanticAIChatEngine,
+)
 
 # 図の形式の JSON Schema（learning-app が検証に使う契約）。プロンプトの例と食い違わないように照らし合わせる
 _FIGURE_SCHEMA_DIR = Path(__file__).resolve().parents[2] / "contracts" / "figure"
@@ -44,5 +47,11 @@ class TestFigureInstructions:
     def test_例はすべて図の説明を持つ(self, example: dict) -> None:
         assert example["caption"]
 
-    def test_システムプロンプトに含まれる(self) -> None:
-        assert FIGURE_INSTRUCTIONS in _BASE_SYSTEM_PROMPT
+    def test_既定ではシステムプロンプトに含めない(self) -> None:
+        assert FIGURE_INSTRUCTIONS not in _BASE_SYSTEM_PROMPT
+        assert FIGURE_INSTRUCTIONS not in PydanticAIChatEngine._build_system_prompt(None)
+
+    def test_図を有効にすると言語の決まりの前に含める(self) -> None:
+        prompt = PydanticAIChatEngine._build_system_prompt(None, figures_enabled=True)
+        assert FIGURE_INSTRUCTIONS in prompt
+        assert prompt.index(FIGURE_INSTRUCTIONS) < prompt.index("Language rule:")

@@ -35,6 +35,7 @@ from quri_chat_core.infrastructure.agent_run_state import (
     RetrievalTool,
     RetrievalToolFactory,
 )
+from quri_chat_core.infrastructure.figure_instructions import FIGURE_INSTRUCTIONS
 from quri_chat_core.infrastructure.pydantic_ai_engine import (
     _ANSWER_BASIS_TOOL_NAME,
     _BASE_SYSTEM_PROMPT,
@@ -108,6 +109,7 @@ def _make_engine(
     call_tools に tool 名のリストを指定すると、それらのツールを順に呼ぶ。
     """
     engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+    engine._figures_enabled = False
     engine._model = TestModel(
         call_tools=call_tools or [],
         custom_output_text=result_text,
@@ -128,6 +130,7 @@ def _make_scripted_engine(
     """検索と回答根拠申告を行う scripted engine を作る。"""
     tool_factories = _make_tool_factories(blocks, [search_tool_name])
     engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+    engine._figures_enabled = False
     engine._model = make_scripted_chat_model(
         search_tool_name=search_tool_name,
         answer_type=answer_type,
@@ -175,11 +178,38 @@ class TestBuildSystemPrompt:
         assert "講義『線形回帰』" in result
 
 
+class TestFiguresEnabled:
+    """図の指示を入れるかの引数（figures_enabled）のテスト"""
+
+    async def _instructions_sent(self, engine: PydanticAIChatEngine) -> str:
+        sent: list[str] = []
+
+        async def capture(  # pragma: no cover
+            messages: list[ModelMessage], info: AgentInfo
+        ) -> AsyncIterator[str]:
+            sent.append(info.instructions or "")
+            yield "回答"
+
+        engine._model = FunctionModel(stream_function=capture)  # type: ignore[assignment]
+        async for _ in engine.stream_response("質問", (), resolved_scope=None):
+            pass
+        return sent[0]
+
+    async def test_既定では図の指示をモデルに渡さない(self) -> None:
+        engine = PydanticAIChatEngine(model=TestModel())
+        assert FIGURE_INSTRUCTIONS not in await self._instructions_sent(engine)
+
+    async def test_有効にすると図の指示をモデルに渡す(self) -> None:
+        engine = PydanticAIChatEngine(model=TestModel(), figures_enabled=True)
+        assert FIGURE_INSTRUCTIONS in await self._instructions_sent(engine)
+
+
 class TestConvertHistory:
     """_convert_history のユニットテスト"""
 
     def test_user_message_becomes_model_request(self) -> None:
         engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+        engine._figures_enabled = False
         result = engine._convert_history((_make_message(MessageRole.USER, "こんにちは"),))
         assert len(result) == 1
         assert isinstance(result[0], ModelRequest)
@@ -188,6 +218,7 @@ class TestConvertHistory:
 
     def test_assistant_message_becomes_model_response(self) -> None:
         engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+        engine._figures_enabled = False
         result = engine._convert_history((_make_message(MessageRole.ASSISTANT, "AIの回答"),))
         assert len(result) == 1
         assert isinstance(result[0], ModelResponse)
@@ -196,6 +227,7 @@ class TestConvertHistory:
 
     def test_mixed_history_order_preserved(self) -> None:
         engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+        engine._figures_enabled = False
         history = (
             _make_message(MessageRole.USER, "Q1"),
             _make_message(MessageRole.ASSISTANT, "A1"),
@@ -209,6 +241,7 @@ class TestConvertHistory:
 
     def test_system_and_tool_messages_are_skipped(self) -> None:
         engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+        engine._figures_enabled = False
         history = (
             _make_message(MessageRole.SYSTEM, "system"),
             _make_message(MessageRole.TOOL, "tool_result"),
@@ -618,6 +651,8 @@ class TestStreamResponseWithToolFactories:
                 yield chunk
 
         engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+
+        engine._figures_enabled = False
         engine._model = FunctionModel(stream_function=streaming_text)  # type: ignore[assignment]
         engine._tool_factories = ()
         engine._usage_limits = DEFAULT_USAGE_LIMITS
@@ -650,6 +685,8 @@ class TestStreamResponseWithToolFactories:
                 yield chunk
 
         engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+
+        engine._figures_enabled = False
         engine._model = FunctionModel(stream_function=streaming_text)  # type: ignore[assignment]
         engine._tool_factories = ()
         engine._usage_limits = DEFAULT_USAGE_LIMITS
@@ -678,6 +715,8 @@ class TestStreamResponseWithToolFactories:
                 yield chunk
 
         engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+
+        engine._figures_enabled = False
         engine._model = FunctionModel(stream_function=streaming_text)  # type: ignore[assignment]
         engine._tool_factories = ()
         engine._usage_limits = DEFAULT_USAGE_LIMITS
@@ -713,6 +752,8 @@ class TestStreamResponseWithToolFactories:
                 yield chunk
 
         engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+
+        engine._figures_enabled = False
         engine._model = FunctionModel(stream_function=streaming_text)  # type: ignore[assignment]
         engine._tool_factories = ()
         engine._usage_limits = DEFAULT_USAGE_LIMITS

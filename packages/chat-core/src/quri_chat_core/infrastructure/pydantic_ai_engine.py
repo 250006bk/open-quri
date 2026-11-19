@@ -145,7 +145,7 @@ def _media_type_from_source_uri(source_uri: str) -> str:
     return "application/octet-stream"
 
 
-_BASE_SYSTEM_PROMPT = (
+_ANSWER_RULES = (
     "You are an educational assistant. Answer students' questions carefully.\n"
     "If a learning context (course/lecture) is specified, answer within that scope "
     "and mention the course or lecture name in your response.\n"
@@ -176,10 +176,12 @@ _BASE_SYSTEM_PROMPT = (
     "- Inline formulas: $...$ (e.g., $E = mc^2$)\n"
     "- Display (block) formulas: $$...$$ on their own line (e.g., $$\\frac{d}{dx}e^x = e^x$$)\n"
     "Never output raw LaTeX without delimiters or use plain-text approximations for math.\n\n"
-    f"{FIGURE_INSTRUCTIONS}\n\n"
+)
+_LANGUAGE_RULE = (
     "Language rule: detect the language of the latest user message and respond in that same language. "
     "For any other language, respond in English."
 )
+_BASE_SYSTEM_PROMPT = _ANSWER_RULES + _LANGUAGE_RULE
 
 
 def _build_source_documents(
@@ -242,10 +244,13 @@ class PydanticAIChatEngine:
         model: Model,
         tool_factories: Sequence[RetrievalToolFactory] = (),
         usage_limits: UsageLimits | None = None,
+        figures_enabled: bool = False,
     ):
         self._model = model
         self._tool_factories = tool_factories
         self._usage_limits = usage_limits or DEFAULT_USAGE_LIMITS
+        # 図を書かせる指示は環境ごとに有効にする（quri#2041 の ADR）。既定では入れない
+        self._figures_enabled = figures_enabled
 
     async def stream_response(
         self,
@@ -265,7 +270,9 @@ class PydanticAIChatEngine:
             最後に TokenUsage を1回だけ yield する
         """
         logger.info("AnswerAgent 起動: model=%s", self._model.model_name)
-        instructions = self._build_system_prompt(resolved_scope)
+        instructions = self._build_system_prompt(
+            resolved_scope, figures_enabled=self._figures_enabled
+        )
 
         tools = [factory(resolved_scope) for factory in self._tool_factories]
         deps = AgentRunState()
@@ -435,10 +442,17 @@ class PydanticAIChatEngine:
         yield TokenUsage(input_tokens=usage.input_tokens, output_tokens=usage.output_tokens)
 
     @staticmethod
-    def _build_system_prompt(resolved_scope: ResolvedScope | None) -> str:
+    def _build_system_prompt(
+        resolved_scope: ResolvedScope | None, *, figures_enabled: bool = False
+    ) -> str:
         """スコープ情報を含むシステムプロンプトを構築する"""
+        base = (
+            f"{_ANSWER_RULES}{FIGURE_INSTRUCTIONS}\n\n{_LANGUAGE_RULE}"
+            if figures_enabled
+            else _BASE_SYSTEM_PROMPT
+        )
         if resolved_scope is None:
-            return _BASE_SYSTEM_PROMPT
+            return base
 
         if resolved_scope.lecture_name is not None:
             scope_line = (
@@ -449,7 +463,7 @@ class PydanticAIChatEngine:
         else:
             scope_line = f"\n\n現在の学習コンテキスト: コース『{resolved_scope.course_name}』"
 
-        return _BASE_SYSTEM_PROMPT + scope_line
+        return base + scope_line
 
     def _convert_history(self, history: tuple[Message, ...]) -> list[ModelRequest | ModelResponse]:
         """ドメインメッセージを Pydantic AI メッセージ履歴に変換する"""
