@@ -25,7 +25,7 @@ from pydantic_ai.messages import (
     UserPromptPart,
 )
 from pydantic_ai.models import Model
-from pydantic_ai.usage import UsageLimits
+from pydantic_ai.usage import RunUsage, UsageLimits
 
 from quri_chat_core.application.chat_engine_event import (
     ChatEngineEvent,
@@ -298,6 +298,7 @@ class PydanticAIChatEngine:
         emitted_text_length = 0
         citation_marker_filter = _CitationMarkerFilter()
         # 図を書かせるときは、回答の図を出す前に見直す（quri#2041 の ADR）
+        review_usage = RunUsage()
         figure_blocks = (
             FigureBlockReviewer(
                 lambda answer_before, figure_json: review_figure(
@@ -305,6 +306,7 @@ class PydanticAIChatEngine:
                     question=message,
                     answer_before=answer_before,
                     figure_json=figure_json,
+                    usage=review_usage,
                 )
             )
             if self._figures_enabled
@@ -420,10 +422,9 @@ class PydanticAIChatEngine:
                     continue
                 if isinstance(ev, TextDelta) and figure_blocks is not None:
                     # 見直しを待つ間も、モデルは続きを書き、キューにたまる
-                    content = await figure_blocks.feed(ev.content)
-                    if not content:
-                        continue
-                    ev = TextDelta(content=content)
+                    async for text in figure_blocks.feed(ev.content):
+                        yield TextDelta(content=text)
+                    continue
                 yield ev
         finally:
             if not run_task.done():
@@ -455,17 +456,22 @@ class PydanticAIChatEngine:
         if emitted_text_length < len(final_text):
             filtered_tail = citation_marker_filter.feed(final_text[emitted_text_length:])
             if filtered_tail and figure_blocks is not None:
-                filtered_tail = await figure_blocks.feed(filtered_tail)
-            if filtered_tail:
+                async for text in figure_blocks.feed(filtered_tail):
+                    yield TextDelta(content=text)
+            elif filtered_tail:
                 yield TextDelta(content=filtered_tail)
-        if figure_blocks is not None and (rest := figure_blocks.flush()):
-            yield TextDelta(content=rest)
+        if figure_blocks is not None:
+            async for text in figure_blocks.finish():
+                yield TextDelta(content=text)
 
         for source_doc in _build_source_documents(deps.collected_blocks, deps.used_block_ids):
             yield source_doc
 
         usage = result.usage
-        yield TokenUsage(input_tokens=usage.input_tokens, output_tokens=usage.output_tokens)
+        yield TokenUsage(
+            input_tokens=usage.input_tokens + review_usage.input_tokens,
+            output_tokens=usage.output_tokens + review_usage.output_tokens,
+        )
 
     @staticmethod
     def _build_system_prompt(

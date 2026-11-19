@@ -1,7 +1,7 @@
 """図の形式（quri-figure）を、learning-app が描く前と同じ条件で確かめる。
 
 図の見直しでモデルが直した図を、回答に出す前に確かめるために使う。
-スキーマの正は packages/contracts/figure にある。quri の API のイメージには chat-core だけが入るので、
+スキーマの正は packages/contracts/figure にある。chat-core だけで動くように、
 同じスキーマを figure_schema.json に同梱し、テストで contracts と同じであることを守る。
 同梱し直すときは、chat-core のディレクトリで次を実行する。
 
@@ -52,7 +52,7 @@ def figure_problems(figure: Any) -> list[str]:
         return ["The figure must be a JSON object."]
     validators = _validators()
     kind = figure.get("kind")
-    if kind not in validators:
+    if not isinstance(kind, str) or kind not in validators:
         return [f"`kind` must be one of: {', '.join(sorted(validators))}."]
     errors = sorted(validators[kind].iter_errors(figure), key=lambda error: list(error.path))
     if errors:
@@ -91,14 +91,14 @@ def _drawing_problems(figure: dict[str, Any]) -> list[str]:
             return [
                 f"panels/{p}/highlight: [{row}, {col}] is outside the cells."
                 for p, panel in enumerate(figure["panels"])
-                for row, col in panel.get("highlight", [])
+                for row, col in _indexes(panel.get("highlight", []))
                 if row >= len(panel["cells"]) or col >= len(panel["cells"][row])
             ]
         case "network":
             return [
                 f"panels/{p}/dropped: [{layer}, {neuron}] is not a neuron of the panel."
                 for p, panel in enumerate(figure["panels"])
-                for layer, neuron in panel.get("dropped", [])
+                for layer, neuron in _indexes(panel.get("dropped", []))
                 if layer >= len(panel["neurons"]) or neuron >= panel["neurons"][layer]
             ]
         case "tree":
@@ -111,6 +111,11 @@ def _drawing_problems(figure: dict[str, Any]) -> list[str]:
             return []
         case _:
             return []
+
+
+def _indexes(pairs: list[list[float]]) -> list[tuple[int, int]]:
+    # JSON Schema の integer は 1.0 も受け入れるので、リストの番号に使う前に整数にする
+    return [(int(first), int(second)) for first, second in pairs]
 
 
 def _repeat_problems(repeat: dict[str, Any] | None, count: int, items: str) -> list[str]:

@@ -5,6 +5,7 @@ from collections.abc import Iterator
 
 from pydantic_ai.messages import ModelMessage, ModelResponse, RetryPromptPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.usage import RunUsage
 
 from quri_chat_core.infrastructure.figure_review import FigureBlockReviewer, review_figure
 
@@ -18,38 +19,44 @@ FIXED = {**STEPS, "repeat": {"from": 1, "to": 2, "label": "変わらなくなる
 UNDRAWABLE = {**STEPS, "repeat": {"from": 1, "to": 9}}
 
 
-def _reviewer_model(*outputs: dict, seen: list[list[ModelMessage]] | None = None) -> FunctionModel:
+def _reviewer_model(
+    *outputs: tuple[str, dict], seen: list[list[ModelMessage]] | None = None
+) -> FunctionModel:
     """見直しの結果を順に返すモデル。seen を渡すと、モデルが受け取ったメッセージを残す。"""
-    replies: Iterator[dict] = iter(outputs)
+    replies: Iterator[tuple[str, dict]] = iter(outputs)
 
     def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         if seen is not None:
             seen.append(list(messages))
-        return ModelResponse(
-            parts=[ToolCallPart(tool_name=info.output_tools[0].name, args=next(replies))]
-        )
+        kind, args = next(replies)
+        tool = next(tool for tool in info.output_tools if tool.name.endswith(kind))
+        return ModelResponse(parts=[ToolCallPart(tool_name=tool.name, args=args)])
 
     return FunctionModel(function=respond)
 
 
-def _no_errors() -> dict:
-    return {"has_errors": False, "problems": [], "fixed_figure": None}
+def _correct() -> tuple[str, dict]:
+    return "FigureCorrect", {}
 
 
-def _fixed(figure: dict) -> dict:
-    return {
-        "has_errors": True,
+def _fixed(figure: dict) -> tuple[str, dict]:
+    return "FigureFixed", {
         "problems": ["くり返しが描かれていない"],
         "fixed_figure": json.dumps(figure, ensure_ascii=False),
     }
 
 
-async def _review(model: FunctionModel, figure: dict) -> str | None:
+def _unfixable() -> tuple[str, dict]:
+    return "FigureUnfixable", {"problems": ["別の図が要る"]}
+
+
+async def _review(model: FunctionModel, figure: dict, usage: RunUsage | None = None) -> str | None:
     return await review_figure(
         model,
         question="k-means の手順を図で説明して",
         answer_before="k-means は、割り当てと中心の更新をくり返します。",
         figure_json=json.dumps(figure, ensure_ascii=False),
+        usage=usage or RunUsage(),
     )
 
 
@@ -57,10 +64,11 @@ class TestReviewFigure:
     async def test_誤りがなければ元の図をそのまま出す(self) -> None:
         figure_json = json.dumps(STEPS, ensure_ascii=False)
         result = await review_figure(
-            _reviewer_model(_no_errors()),
+            _reviewer_model(_correct()),
             question="質問",
             answer_before="本文",
             figure_json=figure_json,
+            usage=RunUsage(),
         )
         assert result == figure_json
 
@@ -86,13 +94,10 @@ class TestReviewFigure:
         assert await _review(model, STEPS) is None
 
     async def test_この種類では直せないとされたら図を外す(self) -> None:
-        model = _reviewer_model(
-            {"has_errors": True, "problems": ["別の図が要る"], "fixed_figure": None}
-        )
-        assert await _review(model, STEPS) is None
+        assert await _review(_reviewer_model(_unfixable()), STEPS) is None
 
     async def test_元の図が描けないのに誤りなしとされたら直させる(self) -> None:
-        result = await _review(_reviewer_model(_no_errors(), _fixed(FIXED)), UNDRAWABLE)
+        result = await _review(_reviewer_model(_correct(), _fixed(FIXED)), UNDRAWABLE)
         assert result is not None
         assert json.loads(result) == FIXED
 
@@ -101,6 +106,12 @@ class TestReviewFigure:
             raise RuntimeError("接続できない")
 
         assert await _review(FunctionModel(function=fail), STEPS) is None
+
+    async def test_直させた回数も含めて使ったトークンを数える(self) -> None:
+        usage = RunUsage()
+        await _review(_reviewer_model(_fixed(UNDRAWABLE), _fixed(FIXED)), STEPS, usage)
+        assert usage.requests == 2
+        assert usage.input_tokens > 0
 
 
 def _block(figure: dict) -> str:
@@ -120,16 +131,16 @@ class _RecordingReview:
 
 
 async def _stream(reviewer: FigureBlockReviewer, chunks: list[str]) -> str:
-    out = [await reviewer.feed(chunk) for chunk in chunks]
-    return "".join(out) + reviewer.flush()
+    out = [piece for chunk in chunks async for piece in reviewer.feed(chunk)]
+    out += [piece async for piece in reviewer.finish()]
+    return "".join(out)
 
 
 class TestFigureBlockReviewer:
     async def test_図のない回答はそのまま流す(self) -> None:
         review = _RecordingReview(None)
-        reviewer = FigureBlockReviewer(review)
-        assert await reviewer.feed("学習率が") == "学習率が"
-        assert await _stream(reviewer, ["大きいと", "発散します。"]) == "大きいと発散します。"
+        text = "学習率が大きいと発散します。"
+        assert await _stream(FigureBlockReviewer(review), [text[:4], text[4:]]) == text
         assert review.calls == []
 
     async def test_図のブロックは見直しの結果に差し替える(self) -> None:
@@ -150,23 +161,42 @@ class TestFigureBlockReviewer:
         result = await _stream(FigureBlockReviewer(_RecordingReview(None)), [text])
         assert result == "手順です。\n\n\n\n以上です。"
 
+    async def test_見直しを待つ前に図より前の本文を出す(self) -> None:
+        reviewer = FigureBlockReviewer(_RecordingReview(None))
+        pieces = reviewer.feed(f"前です。\n{_block(STEPS)}\n後です。")
+        assert await anext(pieces) == "前です。\n"
+        assert [piece async for piece in pieces] == ["\n後です。"]
+
     async def test_見直しが終わるまで図の後の本文を出さない(self) -> None:
         reviewer = FigureBlockReviewer(_RecordingReview(None))
-        assert await reviewer.feed("前です。\n```quri-figure\n{") == "前です。\n"
-        assert await reviewer.feed('"kind": "steps"}') == ""
-        assert await reviewer.feed("\n```\n後です。") == "\n後です。"
+        assert await _stream_one(reviewer, "前です。\n```quri-figure\n{") == "前です。\n"
+        assert await _stream_one(reviewer, '"kind": "steps"}') == ""
+        assert await _stream_one(reviewer, "\n```\n後です。") == "\n後です。"
 
-    async def test_閉じていない図のブロックは最後にそのまま出す(self) -> None:
+    async def test_チルダで囲んだ図のブロックも見直す(self) -> None:
         review = _RecordingReview(None)
-        reviewer = FigureBlockReviewer(review)
-        assert (
-            await _stream(reviewer, ["前です。\n```quri-figure\n{"])
-            == "前です。\n```quri-figure\n{"
-        )
+        text = f"前です。\n~~~quri-figure\n{json.dumps(STEPS)}\n~~~\n後です。"
+        assert await _stream(FigureBlockReviewer(review), [text]) == "前です。\n\n後です。"
+        assert len(review.calls) == 1
+
+    async def test_閉じていない図のブロックは見直さずに外す(self) -> None:
+        # 閉じていなくても learning-app は描けるので、見直していない図を出さない
+        review = _RecordingReview(None)
+        text = f"前です。\n```quri-figure\n{json.dumps(STEPS)}"
+        assert await _stream(FigureBlockReviewer(review), [text]) == "前です。\n"
         assert review.calls == []
 
-    async def test_ほかの言語のコードブロックは見直さない(self) -> None:
+    async def test_回答の最後で閉じた図のブロックも見直す(self) -> None:
+        review = _RecordingReview(json.dumps(FIXED, ensure_ascii=False))
+        result = await _stream(FigureBlockReviewer(review), [f"前です。\n{_block(STEPS)}"])
+        assert result == f"前です。\n```quri-figure\n{json.dumps(FIXED, ensure_ascii=False)}\n```"
+
+    async def test_行の途中やほかの言語のコードブロックは見直さない(self) -> None:
         review = _RecordingReview(None)
-        text = "例です。\n```python\nprint(1)\n```\n"
+        text = "書き方は ```quri-figure です。\n```python\nprint(1)\n```\n"
         assert await _stream(FigureBlockReviewer(review), [text]) == text
         assert review.calls == []
+
+
+async def _stream_one(reviewer: FigureBlockReviewer, chunk: str) -> str:
+    return "".join([piece async for piece in reviewer.feed(chunk)])

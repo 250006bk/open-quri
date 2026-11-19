@@ -73,8 +73,15 @@ class TestFigureProblems:
             _with(STEPS, colors=["red"]),
             {k: v for k, v in STEPS.items() if k != "caption"},
             "steps",
+            {"kind": []},
         ],
-        ids=["知らない種類", "決めていない項目", "図の説明がない", "オブジェクトでない"],
+        ids=[
+            "知らない種類",
+            "決めていない項目",
+            "図の説明がない",
+            "オブジェクトでない",
+            "種類が文字列でない",
+        ],
     )
     def test_スキーマに合わない図は問題を返す(self, figure: object) -> None:
         problems = figure_problems(figure)
@@ -106,3 +113,14 @@ class TestFigureProblems:
         assert figure_problems(figure)
         figure["data"][0]["points"][-1] = [2, 0.01]
         assert figure_problems(figure) == []
+
+    def test_番号が小数点付きで書かれていても確かめられる(self) -> None:
+        # JSON Schema の integer は 1.0 も受け入れるので、番号として使う前に整数にする
+        figure = {
+            "kind": "grid",
+            "caption": "右上のマスを強調する。",
+            "panels": [{"cells": [["a", "b"], ["c", "d"]], "highlight": [[0.0, 1.0]]}],
+        }
+        assert figure_problems(figure) == []
+        figure["panels"][0]["highlight"] = [[2.0, 0.0]]
+        assert figure_problems(figure)

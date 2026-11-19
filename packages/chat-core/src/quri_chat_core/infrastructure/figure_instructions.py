@@ -17,7 +17,7 @@ FIGURE_INSTRUCTIONS = """Figures:
 - Every figure has "caption": one sentence (at most 200 characters) that states what the figure shows. It is shown under the figure and read aloud to students who cannot see it. "title" is optional.
 - Indexes such as `from`, `to`, `repeat`, `skips`, `dropped`, and `highlight` count from 0.
 - Choose one `kind`:
-  - `steps`: an ordered process. {"kind": "steps", "title": "...", "caption": "...", "items": [{"label": "...", "detail": "..."}], "repeat": {"from": 1, "to": 2, "label": "..."}}
+  - `steps`: an ordered process. {"kind": "steps", "title": "...", "caption": "...", "items": [{"label": "...", "detail": "..."}, {"label": "..."}, {"label": "..."}], "repeat": {"from": 1, "to": 2, "label": "..."}}
     - 2 to 7 items. Do not put numbers in the labels; the app numbers them. `repeat` (optional) marks a loop over items by index (training loops, the agent-environment loop, a lifecycle).
   - `function_plot`: shapes of functions, changes, distributions, or data lines. {"kind": "function_plot", "title": "...", "caption": "...", "x": {"label": "...", "min": 0, "max": 2}, "y": {"label": "..."}, "series": [{"label": "...", "expr": "sin(2*pi*x)", "emphasis": true}], "data": [{"label": "...", "points": [[0.5, 1], [1, 2]]}], "marks": [{"x": 1, "label": "..."}]}
     - `series` are lines of an expression of x. `expr` uses only x, numbers, + - * / **, parentheses, pi, e, and sin cos tan exp log sqrt abs tanh min max. When there are `series`, give x.min and x.max.
@@ -32,7 +32,7 @@ FIGURE_INSTRUCTIONS = """Figures:
     - `neurons` lists the number of neurons per layer from the input (first) to the output (last): 2 to 5 layers, at most 8 neurons each. Draw a small example and say in the text that it is reduced.
     - `connect`: "full" (each neuron to every neuron of the next layer) or "local" (each neuron to `kernel` neighbors in the next layer, `kernel` 1 to 4). `shared`: true if the local connections share the same weights.
     - `dropped` (optional): [layer index, neuron index] pairs of neurons switched off. Use 1 panel, or 2 panels to compare.
-  - `layers`: a stack of blocks of a model architecture, from the input (first) to the output (last). {"kind": "layers", "title": "...", "caption": "...", "blocks": [{"label": "...", "detail": "...", "emphasis": true}], "skips": [{"from": 0, "to": 2, "label": "残差"}], "repeat": {"from": 1, "to": 4, "label": "× 6"}}
+  - `layers`: a stack of blocks of a model architecture, from the input (first) to the output (last). {"kind": "layers", "title": "...", "caption": "...", "blocks": [{"label": "...", "detail": "...", "emphasis": true}, {"label": "..."}, {"label": "..."}], "skips": [{"from": 0, "to": 2, "label": "残差"}], "repeat": {"from": 1, "to": 2, "label": "× 6"}}
     - At most 8 blocks. `skips` (optional) are side paths such as residual or skip connections, by block index.
     - `repeat` (optional) marks blocks that are stacked a number of times, such as N encoder layers. Draw the stacked blocks once; `label` is only the count, such as "× 6" or "× N", matching the text. Do not also write the count in a block label.
   - `tree`: inclusion of concepts, classifications, decision trees, or probability trees. {"kind": "tree", "title": "...", "caption": "...", "style": "branches", "root": {"label": "...", "detail": "...", "emphasis": true, "children": [{"label": "...", "edge_label": "1/3", "children": []}]}}

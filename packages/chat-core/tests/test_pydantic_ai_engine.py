@@ -205,15 +205,7 @@ class TestFiguresEnabled:
         engine = PydanticAIChatEngine(model=TestModel(), figures_enabled=True)
         assert FIGURE_INSTRUCTIONS in await self._instructions_sent(engine)
 
-    async def test_有効にすると回答の図を見直した図に差し替える(self) -> None:
-        figure = {
-            "kind": "steps",
-            "caption": "割り当てと中心の更新をくり返す。",
-            "items": [{"label": "割り当て"}, {"label": "中心の更新"}],
-        }
-        fixed = {**figure, "repeat": {"from": 0, "to": 1}}
-        answer = f"手順です。\n\n```quri-figure\n{json.dumps(figure, ensure_ascii=False)}\n```\n\n以上です。"
-
+    async def _stream_with_review(self, answer: str, fixed: dict) -> list[object]:
         async def stream_answer(  # pragma: no cover
             messages: list[ModelMessage], info: AgentInfo
         ) -> AsyncIterator[str]:
@@ -221,24 +213,43 @@ class TestFiguresEnabled:
                 yield answer[i : i + 5]
 
         def review(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
-            output = {
-                "has_errors": True,
-                "problems": ["くり返しがない"],
-                "fixed_figure": json.dumps(fixed, ensure_ascii=False),
-            }
-            return ModelResponse(
-                parts=[ToolCallPart(tool_name=info.output_tools[0].name, args=output)]
-            )
+            tool = next(tool for tool in info.output_tools if tool.name.endswith("FigureFixed"))
+            output = {"problems": ["くり返しがない"], "fixed_figure": json.dumps(fixed)}
+            return ModelResponse(parts=[ToolCallPart(tool_name=tool.name, args=output)])
 
         engine = PydanticAIChatEngine(
             model=FunctionModel(function=review, stream_function=stream_answer),
             figures_enabled=True,
         )
-        events = [event async for event in engine.stream_response("質問", (), resolved_scope=None)]
+        return [event async for event in engine.stream_response("質問", (), resolved_scope=None)]
+
+    async def test_有効にすると回答の図を見直した図に差し替える(self) -> None:
+        figure = {
+            "kind": "steps",
+            "caption": "割り当てと中心の更新をくり返す。",
+            "items": [{"label": "割り当て"}, {"label": "中心の更新"}],
+        }
+        fixed = {**figure, "repeat": {"from": 0, "to": 1}}
+        answer = f"手順です。\n\n```quri-figure\n{json.dumps(figure)}\n```\n\n以上です。"
+
+        events = await self._stream_with_review(answer, fixed)
+
         text = "".join(event.content for event in events if isinstance(event, TextDelta))
-        assert text == answer.replace(
-            json.dumps(figure, ensure_ascii=False), json.dumps(fixed, ensure_ascii=False)
+        assert text == answer.replace(json.dumps(figure), json.dumps(fixed))
+
+    async def test_見直しで使ったトークンも回答の使用量に含める(self) -> None:
+        figure = {"kind": "steps", "caption": "手順。", "items": [{"label": "a"}, {"label": "b"}]}
+        without_figure = "手順です。"
+
+        with_review = await self._stream_with_review(
+            f"{without_figure}\n```quri-figure\n{json.dumps(figure)}\n```\n", figure
         )
+        no_review = await self._stream_with_review(without_figure, figure)
+
+        usage = next(event for event in with_review if isinstance(event, TokenUsage))
+        baseline = next(event for event in no_review if isinstance(event, TokenUsage))
+        # 見直しには質問・本文・図の JSON を渡すので、入力のトークンが増える
+        assert usage.input_tokens > baseline.input_tokens + 20
 
 
 class TestConvertHistory:
@@ -246,7 +257,6 @@ class TestConvertHistory:
 
     def test_user_message_becomes_model_request(self) -> None:
         engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
-        engine._figures_enabled = False
         result = engine._convert_history((_make_message(MessageRole.USER, "こんにちは"),))
         assert len(result) == 1
         assert isinstance(result[0], ModelRequest)
@@ -255,7 +265,6 @@ class TestConvertHistory:
 
     def test_assistant_message_becomes_model_response(self) -> None:
         engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
-        engine._figures_enabled = False
         result = engine._convert_history((_make_message(MessageRole.ASSISTANT, "AIの回答"),))
         assert len(result) == 1
         assert isinstance(result[0], ModelResponse)
@@ -264,7 +273,6 @@ class TestConvertHistory:
 
     def test_mixed_history_order_preserved(self) -> None:
         engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
-        engine._figures_enabled = False
         history = (
             _make_message(MessageRole.USER, "Q1"),
             _make_message(MessageRole.ASSISTANT, "A1"),
@@ -278,7 +286,6 @@ class TestConvertHistory:
 
     def test_system_and_tool_messages_are_skipped(self) -> None:
         engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
-        engine._figures_enabled = False
         history = (
             _make_message(MessageRole.SYSTEM, "system"),
             _make_message(MessageRole.TOOL, "tool_result"),

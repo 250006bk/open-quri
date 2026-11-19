@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from quri_chat_core.infrastructure.figure_instructions import FIGURE_INSTRUCTIONS
+from quri_chat_core.infrastructure.figure_validation import figure_problems
 from quri_chat_core.infrastructure.pydantic_ai_engine import (
     _BASE_SYSTEM_PROMPT,
     PydanticAIChatEngine,
@@ -42,13 +43,9 @@ class TestFigureInstructions:
         assert sorted(example["kind"] for example in EXAMPLES) == sorted(KIND_SCHEMAS)
 
     @pytest.mark.parametrize("example", EXAMPLES, ids=lambda example: example["kind"])
-    def test_例の項目は図の形式のスキーマにある項目だけを使う(self, example: dict) -> None:
-        allowed = set(KIND_SCHEMAS[example["kind"]]["properties"])
-        assert set(example) <= allowed
-
-    @pytest.mark.parametrize("example", EXAMPLES, ids=lambda example: example["kind"])
-    def test_例はすべて図の説明を持つ(self, example: dict) -> None:
-        assert example["caption"]
+    def test_例はそのまま描ける図になっている(self, example: dict) -> None:
+        # モデルは例を写して書くので、例が描けないと回答の図も描けなくなる
+        assert figure_problems(example) == []
 
     def test_既定ではシステムプロンプトに含めない(self) -> None:
         assert FIGURE_INSTRUCTIONS not in _BASE_SYSTEM_PROMPT
