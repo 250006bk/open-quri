@@ -139,14 +139,13 @@ export function FigureVectors({
     notes.push({ mark, text, color })
   }
 
-  const vectorColor = emphasisColor
   vectors.forEach((v) => {
     if (!v.label) return
     const [x1, y1, x2, y2] = [sx(v.from[0]), sy(v.from[1]), sx(v.to[0]), sy(v.to[1])]
     const mx = (x1 + x2) / 2
     const my = (y1 + y2) / 2
     const candidates = vectorLabelCandidates(x1, y1, x2, y2)
-    placeLabel(mx, my, v.label, vectorColor(v.emphasis), candidates)
+    placeLabel(mx, my, v.label, emphasisColor(v.emphasis), candidates)
   })
   for (const p of points) {
     if (!p.label) continue
@@ -218,7 +217,7 @@ export function FigureVectors({
             y1={sy(v.from[1])}
             x2={sx(v.to[0])}
             y2={sy(v.to[1])}
-            stroke={vectorColor(v.emphasis)}
+            stroke={emphasisColor(v.emphasis)}
             strokeWidth={2}
             markerEnd={`url(#${markerId}-${v.emphasis ? 'accent' : 'fg'})`}
           />

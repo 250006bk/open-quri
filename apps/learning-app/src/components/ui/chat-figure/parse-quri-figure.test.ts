@@ -25,6 +25,8 @@ describe('parseQuriFigure', () => {
       ['決めていない種類', json({ kind: 'pie', caption: '円グラフ' })],
       ['決めていない項目（色の値）', json({ ...quriFigureExamples.bars, color: '#ff0000' })],
       ['ネットワークの kernel が 4 より大きい', json(withKernel(5))],
+      ['全結合なのに重みの共有を指定する', json(withFullPanel({ shared: true }))],
+      ['全結合なのに局所接続の幅を指定する', json(withFullPanel({ kernel: 2 }))],
     ])('%s', (_, code) => {
       expect(parseQuriFigure(code)).toBeNull()
     })
@@ -185,4 +187,9 @@ function withKernel(kernel: number) {
 function withDropped(dropped: number[][]) {
   const [first, second] = quriFigureExamples.network.panels
   return { ...quriFigureExamples.network, panels: [{ ...first, dropped }, second] }
+}
+
+function withFullPanel(change: { shared?: boolean; kernel?: number }) {
+  const [first, second] = quriFigureExamples.network.panels
+  return { ...quriFigureExamples.network, panels: [first, { ...second, ...change }] }
 }

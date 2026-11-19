@@ -43,7 +43,7 @@ function FigureBody({ figure, width }: Readonly<{ figure: QuriFigure; width: num
  * 図の説明（caption）は図の下に表示し、SVG で描く図では読み上げの名前にも使う。
  */
 export function ChatFigure({ figure }: Readonly<{ figure: QuriFigure }>) {
-  const [ref, width] = useElementWidth<HTMLDivElement>()
+  const [ref, width] = useElementWidth()
   const captionId = useId()
   return (
     <figure className="my-3 min-w-0 rounded-xl border border-border bg-card p-3.5" dir="auto">

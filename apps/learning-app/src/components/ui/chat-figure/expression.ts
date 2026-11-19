@@ -17,6 +17,9 @@ const FUNCTIONS: Record<string, (...args: number[]) => number> = {
   max: Math.max,
 }
 
+/** 引数を 2 つ取る関数。ほかは 1 つ。log(x, 10) のような余分な引数を黙って捨てないため。 */
+const TWO_ARGUMENT_FUNCTIONS = new Set(['min', 'max'])
+
 const CONSTANTS: Record<string, number> = { pi: Math.PI, e: Math.E }
 
 const TOKEN = /\s*(\d+\.?\d*(?:e[+-]?\d+)?|\.\d+(?:e[+-]?\d+)?|[a-z]+|\*\*|[-+*/^(),])/iy
@@ -72,6 +75,7 @@ function parse(tokens: string[]): Expression {
         args.push(additive())
       }
       expect(')')
+      if (args.length !== (TWO_ARGUMENT_FUNCTIONS.has(token) ? 2 : 1)) throw new ParseError(token)
       return (x) => fn(...args.map((arg) => arg(x)))
     }
     throw new ParseError(token)

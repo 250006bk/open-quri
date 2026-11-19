@@ -2,8 +2,8 @@ import type { QuriFigureSteps } from '@quri/contracts/figure'
 import { useTranslation } from '@/i18n/messages'
 import { cn } from '@/lib/utils'
 
-/** 番号はアプリが振るので、モデルが名前の頭に書いた番号は外す。 */
-const stripNumber = (label: string) => label.replace(/^\s*\d+[.．、)]\s*/, '')
+/** 番号はアプリが振るので、モデルが名前の頭に書いた番号は外す。「0.5 を掛ける」の小数は残す。 */
+const stripNumber = (label: string) => label.replace(/^\s*\d+[.．、)](?!\d)\s*/, '')
 
 /** 手順。番号付きのリストで描き、くり返す範囲には説明を添える。 */
 export function FigureSteps({ figure }: Readonly<{ figure: QuriFigureSteps }>) {

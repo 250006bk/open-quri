@@ -3,6 +3,7 @@ import type {
   QuriFigureFunctionPlot,
   QuriFigurePoint,
 } from '@quri/contracts/figure'
+import { useId } from 'react'
 import { useTranslation } from '@/i18n/messages'
 import { AxisFrame, XAxisTicks, YAxisGrid, type PlotArea } from './figure-axes'
 import { MUTED, seriesStyles } from './figure-colors'
@@ -14,9 +15,10 @@ import {
   splitAtJumps,
   type Segment,
 } from './function-plot-layout'
-import { ensureSpan, logTicks, MIN_FIGURE_WIDTH, niceTicks, textWidth } from './layout'
+import { ensureSpan, logRange, logTicks, MIN_FIGURE_WIDTH, niceTicks, textWidth } from './layout'
 
-type Line = { label: string; emphasis?: boolean; segments: Segment[] }
+/** fromExpression は式の線。データの線は点を書かれた順に結び、式の線だけ値の跳びで切る。 */
+type Line = { label: string; emphasis?: boolean; segments: Segment[]; fromExpression: boolean }
 
 /**
  * 軸の範囲。対数の軸は 10 のべき乗まで広げる。普通の軸は、指定がない側だけ少し余白を取る。
@@ -28,7 +30,7 @@ function axisRange(
 ): QuriFigurePoint {
   const lo = axis?.min ?? low
   const hi = axis?.max ?? high
-  if (axis?.log) return [10 ** Math.floor(Math.log10(lo)), 10 ** Math.ceil(Math.log10(hi))]
+  if (axis?.log) return logRange(lo, hi)
   const pad = (hi - lo) * padRatio
   return ensureSpan(
     axis?.min === undefined ? lo - pad : lo,
@@ -52,6 +54,7 @@ export function FigureFunctionPlot({
   width: number
 }>) {
   const t = useTranslation()
+  const clipId = useId()
   const width = Math.max(MIN_FIGURE_WIDTH, boxWidth)
   const height = Math.round(Math.min(300, width * 0.62))
   const area: PlotArea = { left: 52, top: 26, width: width - 66, height: height - 68 }
@@ -64,8 +67,13 @@ export function FigureFunctionPlot({
     ...(figure.series ?? []).map((s) => ({
       ...s,
       segments: range ? expressionSegments(s.expr, range, logX, logY) : [],
+      fromExpression: true,
     })),
-    ...(figure.data ?? []).map((d) => ({ ...d, segments: dataSegments(d.points, logX, logY) })),
+    ...(figure.data ?? []).map((d) => ({
+      ...d,
+      segments: dataSegments(d.points, logX, logY),
+      fromExpression: false,
+    })),
   ]
   const points = lines.flatMap((line) => line.segments.flat())
   const xs = points.map((p) => p[0])
@@ -81,7 +89,6 @@ export function FigureFunctionPlot({
     area.top +
     (1 - (toScale(y, logY) - toScale(y0, logY)) / (toScale(y1, logY) - toScale(y0, logY))) *
       area.height
-  const clampY = (y: number) => sy(Math.min(Math.max(y, y0), y1))
 
   const styles = seriesStyles(lines)
   // 強調した線を最後に描いて、ほかの線の上に出す
@@ -91,10 +98,10 @@ export function FigureFunctionPlot({
   const logNote = logScaleNote(logX, logY)
   const pathOf = (line: Line) =>
     line.segments
-      .flatMap((segment) => splitAtJumps(segment, y1 - y0))
+      .flatMap((segment) => (line.fromExpression ? splitAtJumps(segment, y1 - y0) : [segment]))
       .map((segment) =>
         segment
-          .map((p, k) => `${k ? 'L' : 'M'}${sx(p[0]).toFixed(1)},${clampY(p[1]).toFixed(1)}`)
+          .map((p, k) => `${k ? 'L' : 'M'}${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`)
           .join('')
       )
       .join('')
@@ -138,30 +145,38 @@ export function FigureFunctionPlot({
             </g>
           )
         })}
-        {drawOrder.map((index) => (
-          <g key={lines[index].label + index}>
-            <path
-              d={pathOf(lines[index])}
-              fill="none"
-              stroke={styles[index].color}
-              strokeWidth={lines[index].emphasis ? 2.4 : 1.8}
-              strokeDasharray={styles[index].dash}
-              strokeLinejoin="round"
-            />
-            {index >= (figure.series ?? []).length &&
-              lines[index].segments
-                .flat()
-                .map(([x, y]) => (
-                  <circle
-                    key={`${x},${y}`}
-                    cx={sx(x)}
-                    cy={clampY(y)}
-                    r={3}
-                    fill={styles[index].color}
-                  />
-                ))}
-          </g>
-        ))}
+        <defs>
+          <clipPath id={clipId}>
+            <rect x={area.left} y={area.top} width={area.width} height={area.height} />
+          </clipPath>
+        </defs>
+        {/* 軸の範囲の外の値は、端の値として描かずに切り取る */}
+        <g clipPath={`url(#${clipId})`}>
+          {drawOrder.map((index) => (
+            <g key={lines[index].label + index}>
+              <path
+                d={pathOf(lines[index])}
+                fill="none"
+                stroke={styles[index].color}
+                strokeWidth={lines[index].emphasis ? 2.4 : 1.8}
+                strokeDasharray={styles[index].dash}
+                strokeLinejoin="round"
+              />
+              {!lines[index].fromExpression &&
+                lines[index].segments
+                  .flat()
+                  .map(([x, y]) => (
+                    <circle
+                      key={`${x},${y}`}
+                      cx={sx(x)}
+                      cy={sy(y)}
+                      r={3}
+                      fill={styles[index].color}
+                    />
+                  ))}
+            </g>
+          ))}
+        </g>
       </FigureSvg>
       {lines.length > 1 && (
         <FigureLegend items={lines.map((line, i) => ({ label: line.label, ...styles[i] }))} />

@@ -27,7 +27,10 @@ describe('compileExpression', () => {
     ['x + 1)'],
     ['x +'],
     [''],
-  ])('決めた記号と関数以外を含む %s は null を返す', (source) => {
+    ['log(x, 10)'],
+    ['sin(x, 1)'],
+    ['max(x)'],
+  ])('決めた記号と関数以外や、引数の数が合わない %s は null を返す', (source) => {
     expect(compileExpression(source)).toBeNull()
   })
 })
