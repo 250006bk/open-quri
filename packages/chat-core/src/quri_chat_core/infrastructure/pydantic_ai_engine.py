@@ -53,6 +53,7 @@ from quri_chat_core.infrastructure.agent_run_state import (
     RetrievalToolFactory,
 )
 from quri_chat_core.infrastructure.figure_instructions import FIGURE_INSTRUCTIONS
+from quri_chat_core.infrastructure.figure_review import FigureBlockReviewer, review_figure
 
 logger = logging.getLogger(__name__)
 
@@ -296,6 +297,19 @@ class PydanticAIChatEngine:
         collected_reasoning: dict[str, list[str]] = {}
         emitted_text_length = 0
         citation_marker_filter = _CitationMarkerFilter()
+        # 図を書かせるときは、回答の図を出す前に見直す（quri#2041 の ADR）
+        figure_blocks = (
+            FigureBlockReviewer(
+                lambda answer_before, figure_json: review_figure(
+                    self._model,
+                    question=message,
+                    answer_before=answer_before,
+                    figure_json=figure_json,
+                )
+            )
+            if self._figures_enabled
+            else None
+        )
 
         async def _event_handler(
             _ctx: RunContext[AgentRunState],
@@ -398,11 +412,19 @@ class PydanticAIChatEngine:
             while not run_task.done() or not event_queue.empty():
                 try:
                     ev = await asyncio.wait_for(event_queue.get(), timeout=0.05)
-                    if ev is not None:
-                        yield ev
                 except TimeoutError:
                     if run_task.done() and event_queue.empty():
                         break
+                    continue
+                if ev is None:
+                    continue
+                if isinstance(ev, TextDelta) and figure_blocks is not None:
+                    # 見直しを待つ間も、モデルは続きを書き、キューにたまる
+                    content = await figure_blocks.feed(ev.content)
+                    if not content:
+                        continue
+                    ev = TextDelta(content=content)
+                yield ev
         finally:
             if not run_task.done():
                 run_task.cancel()
@@ -432,8 +454,12 @@ class PydanticAIChatEngine:
         # TextPartDelta が emit されなかった場合（TestModel等）のフォールバック
         if emitted_text_length < len(final_text):
             filtered_tail = citation_marker_filter.feed(final_text[emitted_text_length:])
+            if filtered_tail and figure_blocks is not None:
+                filtered_tail = await figure_blocks.feed(filtered_tail)
             if filtered_tail:
                 yield TextDelta(content=filtered_tail)
+        if figure_blocks is not None and (rest := figure_blocks.flush()):
+            yield TextDelta(content=rest)
 
         for source_doc in _build_source_documents(deps.collected_blocks, deps.used_block_ids):
             yield source_doc

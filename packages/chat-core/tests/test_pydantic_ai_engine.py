@@ -1,5 +1,6 @@
 """PydanticAIChatEngine のテスト"""
 
+import json
 from collections.abc import AsyncIterator, Sequence
 from datetime import UTC, datetime
 from unittest.mock import MagicMock
@@ -11,6 +12,7 @@ from pydantic_ai.messages import (
     ModelRequest,
     ModelResponse,
     TextPart,
+    ToolCallPart,
     UserPromptPart,
 )
 from pydantic_ai.models.function import AgentInfo, FunctionModel
@@ -202,6 +204,41 @@ class TestFiguresEnabled:
     async def test_有効にすると図の指示をモデルに渡す(self) -> None:
         engine = PydanticAIChatEngine(model=TestModel(), figures_enabled=True)
         assert FIGURE_INSTRUCTIONS in await self._instructions_sent(engine)
+
+    async def test_有効にすると回答の図を見直した図に差し替える(self) -> None:
+        figure = {
+            "kind": "steps",
+            "caption": "割り当てと中心の更新をくり返す。",
+            "items": [{"label": "割り当て"}, {"label": "中心の更新"}],
+        }
+        fixed = {**figure, "repeat": {"from": 0, "to": 1}}
+        answer = f"手順です。\n\n```quri-figure\n{json.dumps(figure, ensure_ascii=False)}\n```\n\n以上です。"
+
+        async def stream_answer(  # pragma: no cover
+            messages: list[ModelMessage], info: AgentInfo
+        ) -> AsyncIterator[str]:
+            for i in range(0, len(answer), 5):
+                yield answer[i : i + 5]
+
+        def review(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+            output = {
+                "has_errors": True,
+                "problems": ["くり返しがない"],
+                "fixed_figure": json.dumps(fixed, ensure_ascii=False),
+            }
+            return ModelResponse(
+                parts=[ToolCallPart(tool_name=info.output_tools[0].name, args=output)]
+            )
+
+        engine = PydanticAIChatEngine(
+            model=FunctionModel(function=review, stream_function=stream_answer),
+            figures_enabled=True,
+        )
+        events = [event async for event in engine.stream_response("質問", (), resolved_scope=None)]
+        text = "".join(event.content for event in events if isinstance(event, TextDelta))
+        assert text == answer.replace(
+            json.dumps(figure, ensure_ascii=False), json.dumps(fixed, ensure_ascii=False)
+        )
 
 
 class TestConvertHistory:
