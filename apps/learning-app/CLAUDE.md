@@ -60,6 +60,10 @@ Feature-local stores:
 - When mocking a re-exported feature component, mock the underlying file path rather than the barrel
 - Vitest has two projects: `unit` (jsdom, `src/**/*.test.tsx`) and `storybook` (story play functions in Chromium). `pnpm test` runs only `unit`; layout-dependent behavior (hover, truncation, focus, element positions) belongs in a story play function and runs via `pnpm test:storybook`, which CI also runs
 
+## Comments
+
+Lint limits each comment block to one line (`local/no-multiline-comment` in `eslint-rules/`), and rejects `TODO`-style comments and `eslint-disable` without a `-- reason`. Existing violations are frozen in `eslint-suppressions.json`. When you remove a frozen violation, run `pnpm exec eslint . --prune-suppressions`; never add new entries to that file.
+
 ## Commands
 
 ```bash

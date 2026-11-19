@@ -6,6 +6,8 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 import prettierConfig from 'eslint-config-prettier'
 import prettierPlugin from 'eslint-plugin-prettier'
+import eslintComments from '@eslint-community/eslint-plugin-eslint-comments'
+import noMultilineComment from './eslint-rules/no-multiline-comment.js'
 
 export default defineConfig([
   globalIgnores([
@@ -25,9 +27,20 @@ export default defineConfig([
     ],
     plugins: {
       prettier: prettierPlugin,
+      '@eslint-community/eslint-comments': eslintComments,
+      local: { rules: { 'no-multiline-comment': noMultilineComment } },
+    },
+    linterOptions: {
+      reportUnusedDisableDirectives: 'error',
     },
     rules: {
       'prettier/prettier': 'error',
+      'no-warning-comments': [
+        'error',
+        { terms: ['todo', 'fixme', 'hack', 'xxx'], location: 'anywhere' },
+      ],
+      '@eslint-community/eslint-comments/require-description': 'error',
+      'local/no-multiline-comment': 'error',
       // Allow variant exports in UI components (shadcn/ui pattern)
       'react-refresh/only-export-components': [
         'warn',

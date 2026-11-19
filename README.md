@@ -63,6 +63,8 @@ pnpm lint           # learning-app の ESLint
 pnpm format         # Prettier
 ```
 
+learning-app の lint はコメントの塊を 1 行までに制限しています。既存の違反は `apps/learning-app/eslint-suppressions.json` で凍結しており、凍結した違反を消したときは `pnpm --filter learning-app exec eslint . --prune-suppressions` で記録を更新してください。
+
 ## 貢献・脆弱性の報告
 
 - 現在、メンテナー以外からの Pull Request は受け付けていません。提案やバグ報告は Issue で受け付けています。詳しくは [CONTRIBUTING.md](CONTRIBUTING.md) を参照してください。
