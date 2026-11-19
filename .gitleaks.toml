@@ -21,7 +21,9 @@ targetRules = ["aws-access-token"]
 condition = "AND"
 paths = ['''^apps/desktop/src/main/terminal/sanitize\.test\.ts$''']
 regexTarget = "secret"
-regexes = ['''^AKIAABCDEFGHIJKLMNOP$''']
+# テストの値 1 つだけに一致する。値を続けて書くと SonarCloud の秘密情報の検出が
+# この設定ファイル自体を鍵の漏洩として扱うため、グループで区切って書く。
+regexes = ['''^AKIA(?:ABCDEFGHIJKLMNOP)$''']
 
 [[allowlists]]
 description = "テストの ID に使う、RFC 4122 の例として広く知られた UUID（550e8400-e29b-41d4-a716-446655440000）を連番にした値"
