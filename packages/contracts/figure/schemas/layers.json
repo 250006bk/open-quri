@@ -75,6 +75,30 @@
           }
         }
       }
+    },
+    "repeat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to",
+        "label"
+      ],
+      "description": "何回も重ねるブロックの範囲（blocks の番号）。重ねるブロックは 1 回だけ描く",
+      "properties": {
+        "from": {
+          "$ref": "common.json#/$defs/index"
+        },
+        "to": {
+          "$ref": "common.json#/$defs/index"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "重ねる回数（例: × 6）"
+        }
+      }
     }
   }
 }

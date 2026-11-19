@@ -10,6 +10,10 @@ const MAX_TREE_LEAVES = 8
 
 const inRange = (index: number, length: number) => index < length
 
+/** くり返す範囲は、前から後ろの順で、要素の中に収まっていること。 */
+const isRepeatInRange = (repeat: { from: number; to: number } | undefined, length: number) =>
+  !repeat || (repeat.from <= repeat.to && inRange(repeat.to, length))
+
 function isDrawableFunctionPlot(figure: QuriFigureFunctionPlot): boolean {
   const series = figure.series ?? []
   const data = figure.data ?? []
@@ -47,13 +51,14 @@ function isDrawable(figure: QuriFigure): boolean {
     case 'function_plot':
       return isDrawableFunctionPlot(figure)
     case 'steps':
-      return (
-        !figure.repeat ||
-        (figure.repeat.from <= figure.repeat.to && inRange(figure.repeat.to, figure.items.length))
-      )
+      return isRepeatInRange(figure.repeat, figure.items.length)
     case 'layers':
-      return (figure.skips ?? []).every(
-        (skip) => inRange(skip.from, figure.blocks.length) && inRange(skip.to, figure.blocks.length)
+      return (
+        isRepeatInRange(figure.repeat, figure.blocks.length) &&
+        (figure.skips ?? []).every(
+          (skip) =>
+            inRange(skip.from, figure.blocks.length) && inRange(skip.to, figure.blocks.length)
+        )
       )
     case 'sequence':
       return figure.messages.every(

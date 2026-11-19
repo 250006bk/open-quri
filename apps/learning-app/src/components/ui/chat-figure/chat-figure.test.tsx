@@ -48,6 +48,12 @@ describe('ChatFigure', () => {
     expect(screen.getByText('変わらなくなるまでくり返す')).toBeInTheDocument()
   })
 
+  it('ブロックの並びで重ねる範囲に、重ねる回数を添える', () => {
+    const figure = { ...quriFigureExamples.layers, repeat: { from: 1, to: 4, label: '× 6' } }
+    render(<ChatFigure figure={figure} />)
+    expect(screen.getByText('× 6')).toBeInTheDocument()
+  })
+
   it('マス目は表として表示し、強調したマスを強調する', () => {
     render(<ChatFigure figure={quriFigureExamples.grid} />)
     const table = screen.getByRole('table')

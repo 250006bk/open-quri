@@ -107,6 +107,22 @@ export const Network: Story = { args: { figure: quriFigureExamples.network } }
 export const Layers: Story = { args: { figure: quriFigureExamples.layers } }
 
 /**
+ * 同じブロックを何回も重ねるモデル。重ねるブロックは 1 回だけ描き、左の括弧に回数を書く。
+ *
+ * @summary Transformer の N 層のような重ね
+ */
+export const StackedLayers: Story = {
+  args: {
+    figure: {
+      ...quriFigureExamples.layers,
+      title: 'Transformer エンコーダ',
+      caption: '自己注意とフィードフォワードからなる層を 6 回重ねる。',
+      repeat: { from: 1, to: 4, label: '× 6' },
+    },
+  },
+}
+
+/**
  * 分類や決定木。条件や確率を枝のラベルに書く。
  *
  * @summary 分類、決定木、確率の木

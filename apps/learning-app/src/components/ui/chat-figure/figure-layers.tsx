@@ -33,7 +33,12 @@ export function FigureLayers({
     Math.max(0, ...skips.map((s) => textWidth(s.label ?? '', 11)))
   )
   const skipWidth = skips.length ? 20 + 14 * skips.length + skipLabelWidth : 0
-  const x0 = 8
+  // 範囲外を指すくり返しも、読み取る関数ではじいている
+  const repeat = figure.repeat
+  const repeatLabelWidth = repeat ? Math.min(width * 0.2, textWidth(repeat.label, 12)) : 0
+  const repeatLines = repeat ? wrapText(repeat.label, repeatLabelWidth, 12) : []
+  // くり返しは左側に括弧で描き、横の流れ（右側）と交わらないようにする
+  const x0 = 8 + (repeat ? repeatLabelWidth + 16 : 0)
   const x1 = width - skipWidth - 8
   const inner = x1 - x0 - 16
   const titleLines = blocks.map((b) => wrapText(b.label, inner, 13))
@@ -141,6 +146,33 @@ export function FigureLayers({
           />
         )
       })}
+      {repeat && (
+        <g>
+          <path
+            d={`M${x0 - 3},${tops[repeat.to]} H${x0 - 9} V${tops[repeat.from] + heights[repeat.from]} H${x0 - 3}`}
+            fill="none"
+            stroke={ACCENT}
+            strokeWidth={1.5}
+          />
+          {repeatLines.map((line, k) => (
+            <text
+              key={`r${k}`}
+              x={x0 - 13}
+              y={
+                (tops[repeat.to] + tops[repeat.from] + heights[repeat.from]) / 2 +
+                4 +
+                (k - (repeatLines.length - 1) / 2) * 15
+              }
+              textAnchor="end"
+              fontWeight={600}
+              fontSize={12}
+              fill={ACCENT}
+            >
+              {line}
+            </text>
+          ))}
+        </g>
+      )}
       {placedLabels.map(({ lines, top }, k) =>
         lines.map((line, j) => (
           <text key={`l${k}-${j}`} x={labelX} y={top + 4 + j * 14} fill={FOREGROUND} fontSize={11}>

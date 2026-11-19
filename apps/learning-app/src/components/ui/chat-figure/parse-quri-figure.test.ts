@@ -162,6 +162,7 @@ describe('parseQuriFigure', () => {
       ],
       ['横の流れ', { ...quriFigureExamples.layers, skips: [{ from: 0, to: 6, label: '残差' }] }],
       ['くり返す手順', { ...quriFigureExamples.steps, repeat: { from: 1, to: 4 } }],
+      ['重ねる層', { ...quriFigureExamples.layers, repeat: { from: 1, to: 6, label: '× 6' } }],
       [
         '強調するマス',
         {
