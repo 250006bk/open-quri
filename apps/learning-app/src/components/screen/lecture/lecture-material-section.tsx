@@ -167,7 +167,7 @@ export function LectureMaterialSection({
       >
         <DialogContent
           showCloseButton={false}
-          className="max-h-[85svh] overflow-y-auto"
+          className="max-h-[85svh]"
           onCloseAutoFocus={(event) => {
             // 非同期に開く通知にはDialogTriggerがないため、一括ボタンへ戻す。
             event.preventDefault()
