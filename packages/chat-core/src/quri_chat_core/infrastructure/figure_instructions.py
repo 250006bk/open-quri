@@ -12,6 +12,7 @@ FIGURE_INSTRUCTIONS = """Figures:
 - Draw the mechanism, not its name: show the parts the explanation hinges on (which neurons connect, the path data takes, what changes between two options). Label every arrow and line with what it means. One figure makes one point.
 - Write all text in the figure in the student's language, in plain text. Do not use LaTeX or Markdown inside a figure; use Unicode such as ‖v‖₂, γ, √d, x².
 - Explain in the text what the figure shows, and make every number, symbol, and label in the figure match the text exactly. Do not draw diagrams with plain-text characters in ```text blocks.
+- Put the figure after the explanation, as a supplement. The text must read well without the figure, because the figure may be left out after it is checked; do not write sentences such as "see the figure below" that only make sense with it.
 - Draw figures only as a fenced code block with the language `quri-figure` that contains one JSON object. Do not write vega-lite, mermaid, svg, or html. The app draws the figure from the JSON and chooses the colors; do not write colors.
 - Every figure has "caption": one sentence (at most 200 characters) that states what the figure shows. It is shown under the figure and read aloud to students who cannot see it. "title" is optional.
 - Indexes such as `from`, `to`, `repeat`, `skips`, `dropped`, and `highlight` count from 0.

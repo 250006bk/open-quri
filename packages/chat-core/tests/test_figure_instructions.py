@@ -35,6 +35,9 @@ class TestFigureInstructions:
     def test_図はquri_figureのコードブロックに書かせる(self) -> None:
         assert "fenced code block with the language `quri-figure`" in FIGURE_INSTRUCTIONS
 
+    def test_図がなくても読める本文を書かせる(self) -> None:
+        assert "The text must read well without the figure" in FIGURE_INSTRUCTIONS
+
     def test_learning_appが描ける種類をすべて例で説明する(self) -> None:
         assert sorted(example["kind"] for example in EXAMPLES) == sorted(KIND_SCHEMAS)
 
