@@ -29,9 +29,6 @@ on:
       - 'pnpm-workspace.yaml'
       - '.github/workflows/lint-ci.yml'
 
-permissions:
-  contents: read
-
 env:
   NODE_VERSION: '24'
 
@@ -39,6 +36,8 @@ jobs:
   lint:
     name: Lint (TypeScript packages)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 10
 
     steps:
