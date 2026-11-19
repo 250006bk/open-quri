@@ -28,9 +28,9 @@ FIGURE_INSTRUCTIONS = """Figures:
     - At most 12 bars. Use "y": {"label": "...", "log": true} when the values differ by orders of magnitude; then every value must be above 0.
   - `grid`: tables of cells with highlights. {"kind": "grid", "title": "...", "caption": "...", "panels": [{"title": "...", "row_labels": ["..."], "col_labels": ["..."], "cells": [["a", "b"], ["c", "d"]], "highlight": [[0, 1]]}]}
     - Use 1 table for a matrix, or 2 to 3 tables to show a table before and after an operation (merge, groupby, pivot, a step of a calculation). At most 12 rows and 12 columns, 40 characters per cell.
-  - `network`: neurons as circles and their connections. {"kind": "network", "title": "...", "caption": "...", "panels": [{"title": "...", "neurons": [5, 5], "layer_labels": ["入力", "出力"], "connect": "full", "kernel": 3, "shared": false, "dropped": [[1, 2]]}]}
+  - `network`: neurons as circles and their connections. {"kind": "network", "title": "...", "caption": "...", "panels": [{"title": "...", "neurons": [5, 5], "layer_labels": ["入力", "出力"], "connect": "full", "dropped": [[1, 2]]}]}
     - `neurons` lists the number of neurons per layer from the input (first) to the output (last): 2 to 5 layers, at most 8 neurons each. Draw a small example and say in the text that it is reduced.
-    - `connect`: "full" (each neuron to every neuron of the next layer) or "local" (each neuron to `kernel` neighbors in the next layer, `kernel` 1 to 4). `shared`: true if the local connections share the same weights.
+    - `connect`: "full" (each neuron to every neuron of the next layer) or "local" (each neuron to `kernel` neighbors in the next layer, `kernel` 1 to 4). `shared`: true if the local connections share the same weights. Use `kernel` and `shared` only with "local".
     - `dropped` (optional): [layer index, neuron index] pairs of neurons switched off. Use 1 panel, or 2 panels to compare.
   - `layers`: a stack of blocks of a model architecture, from the input (first) to the output (last). {"kind": "layers", "title": "...", "caption": "...", "blocks": [{"label": "...", "detail": "...", "emphasis": true}, {"label": "..."}, {"label": "..."}], "skips": [{"from": 0, "to": 2, "label": "残差"}], "repeat": {"from": 1, "to": 2, "label": "× 6"}}
     - At most 8 blocks. `skips` (optional) are side paths such as residual or skip connections, by block index.

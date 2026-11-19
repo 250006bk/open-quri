@@ -655,6 +655,35 @@
                 "maxItems": 2
               }
             }
+          },
+          "if": {
+            "properties": {
+              "connect": {
+                "const": "full"
+              }
+            }
+          },
+          "then": {
+            "$comment": "全結合では kernel と重みの共有を描けないので、指定させない",
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "kernel"
+                  ]
+                },
+                {
+                  "required": [
+                    "shared"
+                  ],
+                  "properties": {
+                    "shared": {
+                      "const": true
+                    }
+                  }
+                }
+              ]
+            }
           }
         }
       }
