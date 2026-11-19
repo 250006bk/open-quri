@@ -63,8 +63,6 @@ pnpm lint           # TypeScript の各パッケージの ESLint
 pnpm format         # Prettier
 ```
 
-TypeScript の各パッケージの lint は、コメントの塊を 1 行までに制限しています（ルールは [`packages/eslint-config`](packages/eslint-config/README.md)）。既存の違反は各パッケージの `eslint-suppressions.json` で凍結しています。
-
 ## 貢献・脆弱性の報告
 
 - 現在、メンテナー以外からの Pull Request は受け付けていません。提案やバグ報告は Issue で受け付けています。詳しくは [CONTRIBUTING.md](CONTRIBUTING.md) を参照してください。
