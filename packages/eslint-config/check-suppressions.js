@@ -16,28 +16,46 @@ export function findIncreases(base, head) {
   )
 }
 
-function git(args, cwd) {
-  return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+const GIT_NAME = /^[A-Za-z0-9_./][A-Za-z0-9_./-]*$/
+
+function assertGitName(value) {
+  if (!GIT_NAME.test(value)) {
+    console.error(`Refusing to pass ${JSON.stringify(value)} to git.`)
+    process.exit(2)
+  }
+  return value
+}
+
+function git(args, cwd, input = '') {
+  return execFileSync('git', args, {
+    cwd,
+    input,
+    encoding: 'utf8',
+    stdio: ['pipe', 'pipe', 'ignore'],
+  })
 }
 
 function resolveCommit(ref, root) {
-  return git(['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`], root).trim()
+  const [commit, type] = git(['cat-file', '--batch-check'], root, `${ref}^{commit}\n`).split(' ')
+  if (type !== 'commit') {
+    console.error(`Base commit not found: ${ref}`)
+    process.exit(2)
+  }
+  return assertGitName(commit)
 }
 
 function readBase(baseCommit, path, root) {
-  try {
-    return JSON.parse(git(['show', `${baseCommit}:${path}`], root))
-  } catch {
-    return undefined
-  }
+  const [, , blob] = git(['ls-tree', baseCommit, '--', path], root).split(/\s+/)
+  return blob ? JSON.parse(git(['cat-file', 'blob', assertGitName(blob)], root)) : undefined
 }
 
 function main(baseRef) {
   const root = git(['rev-parse', '--show-toplevel']).trim()
-  const baseCommit = resolveCommit(baseRef, root)
+  const baseCommit = resolveCommit(assertGitName(baseRef), root)
   const paths = git(['ls-files', '-z', '--', ':(glob)**/eslint-suppressions.json'], root)
     .split('\0')
     .filter(Boolean)
+    .map(assertGitName)
 
   let failed = false
   for (const path of paths) {
