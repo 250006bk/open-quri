@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo } from 'react'
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 import { createHighlighterCore } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
@@ -85,6 +85,9 @@ export function CodeBlock({ code, language }: CodeBlockProps) {
   const t = useTranslation()
   const [copied, setCopied] = useState(false)
   const [highlighter, setHighlighter] = useState<HighlighterCore | null>(null)
+  const copiedResetTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+
+  useEffect(() => () => clearTimeout(copiedResetTimerRef.current), [])
 
   useEffect(() => {
     let cancelled = false
@@ -124,7 +127,8 @@ export function CodeBlock({ code, language }: CodeBlockProps) {
       // クリップボード API 非対応または拒否。成功時と同じフィードバックを返す。
     }
     setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    clearTimeout(copiedResetTimerRef.current)
+    copiedResetTimerRef.current = setTimeout(() => setCopied(false), 2000)
   }, [code])
 
   return (
