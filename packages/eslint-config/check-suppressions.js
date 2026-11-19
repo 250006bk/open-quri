@@ -20,9 +20,13 @@ function git(args, cwd) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
 }
 
-function readBase(baseRef, path, root) {
+function resolveCommit(ref, root) {
+  return git(['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`], root).trim()
+}
+
+function readBase(baseCommit, path, root) {
   try {
-    return JSON.parse(git(['show', `${baseRef}:${path}`], root))
+    return JSON.parse(git(['show', `${baseCommit}:${path}`], root))
   } catch {
     return undefined
   }
@@ -30,6 +34,7 @@ function readBase(baseRef, path, root) {
 
 function main(baseRef) {
   const root = git(['rev-parse', '--show-toplevel']).trim()
+  const baseCommit = resolveCommit(baseRef, root)
   const paths = git(['ls-files', '-z', '--', ':(glob)**/eslint-suppressions.json'], root)
     .split('\0')
     .filter(Boolean)
@@ -37,7 +42,7 @@ function main(baseRef) {
   let failed = false
   for (const path of paths) {
     // base にない記録は、その記録を導入する変更なので比べる相手がない
-    const base = readBase(baseRef, path, root)
+    const base = readBase(baseCommit, path, root)
     if (!base) continue
     const head = JSON.parse(readFileSync(join(root, path), 'utf8'))
     for (const increase of findIncreases(base, head)) {
