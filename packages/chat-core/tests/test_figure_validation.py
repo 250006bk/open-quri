@@ -5,11 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from quri_chat_core.infrastructure.figure_validation import (
-    FIGURE_SCHEMA_PATH,
-    bundle_figure_schemas,
-    figure_problems,
-)
+from quri_chat_core.infrastructure.figure_validation import FIGURE_SCHEMA_PATH, figure_problems
 
 # 図の形式の JSON Schema の正（learning-app が検証に使う契約）
 _CONTRACTS_FIGURE_DIR = Path(__file__).resolve().parents[2] / "contracts" / "figure"
@@ -56,11 +52,13 @@ def _tree(depth: int) -> dict:
 
 class TestBundledSchema:
     def test_同梱したスキーマはcontractsのスキーマと同じ(self) -> None:
+        contracts = [
+            json.loads(path.read_text()) for path in sorted(_CONTRACTS_FIGURE_DIR.rglob("*.json"))
+        ]
         bundled = json.loads(FIGURE_SCHEMA_PATH.read_text())
-        assert bundled == bundle_figure_schemas(_CONTRACTS_FIGURE_DIR), (
-            "packages/contracts/figure を変えたら、"
-            "uv run python -m quri_chat_core.infrastructure.figure_validation で同梱し直す"
-        )
+        assert {schema["$id"]: schema for schema in bundled} == {
+            schema["$id"]: schema for schema in contracts
+        }, "packages/contracts/figure を変えたら、figure_validation.py の手順で同梱し直す"
 
 
 class TestFigureProblems:

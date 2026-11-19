@@ -5,11 +5,11 @@
 同じスキーマを figure_schema.json に同梱し、テストで contracts と同じであることを守る。
 同梱し直すときは、chat-core のディレクトリで次を実行する。
 
-    uv run python -m quri_chat_core.infrastructure.figure_validation
+    jq -s . ../contracts/figure/quri-figure.json ../contracts/figure/schemas/*.json \
+      > src/quri_chat_core/infrastructure/figure_schema.json
 """
 
 import json
-import sys
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -19,18 +19,10 @@ from referencing import Registry, Resource
 
 FIGURE_SCHEMA_PATH = Path(__file__).with_name("figure_schema.json")
 
-_ROOT_SCHEMA = "quri-figure.json"
-
 # learning-app の parse-quri-figure.ts と同じ上限。超えるとスマホの幅で描けない
 _MAX_LINES = 4
 _MAX_TREE_DEPTH = 4
 _MAX_TREE_LEAVES = 8
-
-
-def bundle_figure_schemas(figure_dir: Path) -> list[dict[str, Any]]:
-    """contracts の図の形式のスキーマを、1 つのリストにまとめる。"""
-    paths = [figure_dir / _ROOT_SCHEMA, *sorted((figure_dir / "schemas").glob("*.json"))]
-    return [json.loads(path.read_text()) for path in paths]
 
 
 @cache
@@ -40,7 +32,7 @@ def _validators() -> dict[str, Draft202012Validator]:
     registry: Registry = Registry().with_resources(
         (schema["$id"], Resource.from_contents(schema)) for schema in schemas
     )
-    root = schemas[0]
+    root = next(schema for schema in schemas if schema["$id"] == "quri-figure")
     validators = {}
     for ref in root["oneOf"]:
         schema = registry.contents(ref["$ref"])
@@ -148,11 +140,3 @@ def _tree_shape(node: dict[str, Any]) -> tuple[int, int]:
         return 1, 1
     shapes = [_tree_shape(child) for child in children]
     return 1 + max(depth for depth, _ in shapes), sum(leaves for _, leaves in shapes)
-
-
-if __name__ == "__main__":
-    contracts_dir = Path(__file__).resolve().parents[4] / "contracts" / "figure"
-    FIGURE_SCHEMA_PATH.write_text(
-        json.dumps(bundle_figure_schemas(contracts_dir), ensure_ascii=False, indent=2) + "\n"
-    )
-    sys.stdout.write(f"{FIGURE_SCHEMA_PATH} を書き直しました\n")
