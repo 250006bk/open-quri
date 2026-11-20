@@ -124,7 +124,7 @@
   },
   "src/components/ui/editable-chat-list.tsx": {
     "quri/no-multiline-comment": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/ui/overlay-panel.test.tsx": {
