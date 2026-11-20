@@ -9,6 +9,7 @@
 import asyncio
 import json
 import logging
+import math
 import re
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -149,15 +150,24 @@ def _log_outcome(outcome: str, started: float, problem_count: int = 0) -> None:
 
 
 def _json_problems(figure_json: str, name: str) -> list[str]:
-    """図の JSON を読み、形式の問題を返す。ブラウザの JSON.parse が拒む NaN なども問題にする。"""
+    """図の JSON を読み、形式の問題を返す。ブラウザの JSON.parse が拒む NaN と、無限大になる 1e400 なども問題にする。"""
     try:
-        return figure_problems(json.loads(figure_json, parse_constant=_reject_constant))
+        return figure_problems(
+            json.loads(figure_json, parse_constant=_reject_constant, parse_float=_finite_float)
+        )
     except (ValueError, RecursionError):
         return [f"{name} is not valid JSON."]
 
 
 def _reject_constant(name: str) -> float:
     raise ValueError(f"{name} is not valid JSON.")
+
+
+def _finite_float(text: str) -> float:
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError(f"{text} is not a finite number.")
+    return value
 
 
 # react-markdown（CommonMark）と同じく、0〜3 字下げの ``` か ~~~ に続く最初の語が quri-figure の行

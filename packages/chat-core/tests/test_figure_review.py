@@ -21,6 +21,10 @@ FIXED = {**STEPS, "repeat": {"from": 1, "to": 2, "label": "変わらなくなる
 UNDRAWABLE = {**STEPS, "repeat": {"from": 1, "to": 9}}
 # ブラウザの JSON.parse が読めない NaN を含む図
 BARS_WITH_NAN = '{"kind": "bars", "caption": "c", "items": [{"label": "A", "value": NaN}]}'
+# JSON の文法には合うが、Python でもブラウザでも無限大になる数を含む図
+BARS_WITH_HUGE_NUMBER = (
+    '{"kind": "bars", "caption": "c", "items": [{"label": "A", "value": 1e400}]}'
+)
 
 
 def _reviewer_model(
@@ -139,10 +143,12 @@ class TestReviewFigure:
         [
             (BARS_WITH_NAN, [_correct(), _fixed(FIXED)]),
             (json.dumps(STEPS), [_fixed_json(BARS_WITH_NAN), _fixed(FIXED)]),
+            (BARS_WITH_HUGE_NUMBER, [_correct(), _fixed(FIXED)]),
+            (json.dumps(STEPS), [_fixed_json(BARS_WITH_HUGE_NUMBER), _fixed(FIXED)]),
         ],
-        ids=["元の図", "直した図"],
+        ids=["NaNの元の図", "NaNの直した図", "1e400の元の図", "1e400の直した図"],
     )
-    async def test_JSONの標準にないNaNを含む図は描けない図として直させる(
+    async def test_ブラウザで読めない数を含む図は描けない図として直させる(
         self, figure_json: str, outputs: list[tuple[str, dict]]
     ) -> None:
         result = await review_figure(
