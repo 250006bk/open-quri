@@ -26,7 +26,19 @@ type NestedBox = {
   detail: string[]
 }
 
-/** 入れ子の箱。外側が広い概念で、子は親の箱の中に横に並べる。 */
+/** 入れ子の子の箱の幅の下限。これより狭くなるなら、子を横ではなく縦に並べる。 */
+const MIN_NESTED_WIDTH = 80
+
+/** 子の箱の幅と並べ方。親の箱の内側に、左右 12・子の間 10 の余白を取る。 */
+function nestedChildren(width: number, count: number) {
+  const inner = width - 24
+  const across = (inner - 10 * (count - 1)) / count
+  return across >= MIN_NESTED_WIDTH
+    ? { childWidth: across, stacked: false }
+    : { childWidth: inner, stacked: true }
+}
+
+/** 入れ子の箱。外側が広い概念で、子は親の箱の中に横に並べ、狭ければ縦に並べる。 */
 function layoutNested(
   root: QuriFigureTreeNode,
   width: number
@@ -34,27 +46,35 @@ function layoutNested(
   const measure = (
     node: QuriFigureTreeNode,
     maxWidth: number
-  ): { h: number; label: string[]; detail: string[] } => {
+  ): { h: number; head: number; label: string[]; detail: string[]; childHeights: number[] } => {
     const label = wrapText(node.label, maxWidth - 20, 13)
     const detail = node.detail ? wrapText(node.detail, maxWidth - 20, 11) : []
     const head = 12 + label.length * 16 + detail.length * 14 + 6
     const children = node.children ?? []
-    if (!children.length) return { h: head + 6, label, detail }
-    const childWidth = (maxWidth - 24 - 10 * (children.length - 1)) / children.length
-    const childHeight = Math.max(...children.map((c) => measure(c, childWidth).h))
-    return { h: head + childHeight + 12, label, detail }
+    if (!children.length) return { h: head + 6, head, label, detail, childHeights: [] }
+    const { childWidth, stacked } = nestedChildren(maxWidth, children.length)
+    const childHeights = children.map((c) => measure(c, childWidth).h)
+    const childrenHeight = stacked
+      ? childHeights.reduce((sum, h) => sum + h, 0) + 10 * (children.length - 1)
+      : Math.max(...childHeights)
+    return { h: head + childrenHeight + 12, head, label, detail, childHeights }
   }
   const boxes: NestedBox[] = []
   const place = (node: QuriFigureTreeNode, x: number, y: number, w: number) => {
-    const { h, label, detail } = measure(node, w)
+    const { h, head, label, detail, childHeights } = measure(node, w)
     boxes.push({ node, x, y, w, h, label, detail })
     const children = node.children ?? []
     if (!children.length) return
-    const head = 12 + label.length * 16 + detail.length * 14 + 6
-    const childWidth = (w - 24 - 10 * (children.length - 1)) / children.length
-    children.forEach((child, i) =>
-      place(child, x + 12 + i * (childWidth + 10), y + head, childWidth)
-    )
+    const { childWidth, stacked } = nestedChildren(w, children.length)
+    let top = y + head
+    children.forEach((child, i) => {
+      if (stacked) {
+        place(child, x + 12, top, childWidth)
+        top += childHeights[i] + 10
+      } else {
+        place(child, x + 12 + i * (childWidth + 10), y + head, childWidth)
+      }
+    })
   }
   place(root, 1, 1, width - 2)
   return { boxes, height: boxes[0].h + 2 }
