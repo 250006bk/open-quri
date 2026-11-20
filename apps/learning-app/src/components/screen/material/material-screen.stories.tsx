@@ -358,8 +358,9 @@ export const NotebookWithGoogleDriveLink: Story = {
   },
 }
 
-/** <lg でチャットパネルが全高の overlay になる挙動の確認用（iPhone 幅。iOS 固有の挙動は Chromium で再現しないので、実挙動は iOS Simulator で見る） */
+/** モバイル幅（iPhone SE）ではチャットパネルが全高の overlay として教材に重なる */
 export const Mobile: Story = {
+  // iOS 固有の dvh・safe-area・仮想キーボードは Chromium で再現しないため、実挙動は iOS Simulator で確かめる
   globals: { viewport: { value: 'iphoneSE' } },
   render: () => <WithChatPanelStory />,
 }
