@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type ReactNode } from 'react'
+import { useState, useRef, type ReactNode } from 'react'
 import { Download, History, PanelRightClose, Plus } from 'lucide-react'
 import { ImmersiveLayout } from '@/components/layout/ImmersiveLayout'
 import { ChatPanel, ChatPanelHeader } from '@/components/ui/chat'
@@ -212,10 +212,6 @@ export function MaterialScreen({
 }: MaterialScreenProps) {
   const t = useTranslation()
   const [panelOpen, setPanelOpen] = useState(chatPanelOpen)
-
-  useEffect(() => {
-    setPanelOpen(chatPanelOpen)
-  }, [chatPanelOpen])
 
   const handleTogglePanel = () => {
     if (onToggleChatPanel) {
