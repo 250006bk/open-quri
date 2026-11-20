@@ -192,6 +192,12 @@
   "src/components/screen/material/material-screen.tsx": {
     "quri/no-multiline-comment": {
       "count": 4
+    },
+    "react-you-might-not-need-an-effect/no-derived-state": {
+      "count": 1
+    },
+    "react-you-might-not-need-an-effect/no-reset-all-state-on-prop-change": {
+      "count": 1
     }
   },
   "src/components/screen/quiz/quiz-result-screen.fixtures.ts": {
@@ -260,6 +266,9 @@
   "src/components/ui/editable-chat-list.tsx": {
     "quri/no-multiline-comment": {
       "count": 2
+    },
+    "react-you-might-not-need-an-effect/no-event-handler": {
+      "count": 1
     }
   },
   "src/components/ui/overlay-panel.test.tsx": {
@@ -274,6 +283,15 @@
   },
   "src/components/ui/prompt-input.tsx": {
     "quri/no-multiline-comment": {
+      "count": 2
+    },
+    "react-you-might-not-need-an-effect/no-adjust-state-on-prop-change": {
+      "count": 1
+    },
+    "react-you-might-not-need-an-effect/no-chain-state-updates": {
+      "count": 1
+    },
+    "react-you-might-not-need-an-effect/no-event-handler": {
       "count": 2
     }
   },
@@ -299,6 +317,11 @@
   },
   "src/features/changelog/content.ts": {
     "quri/no-multiline-comment": {
+      "count": 1
+    }
+  },
+  "src/features/changelog/hooks/useChangelogNotification.ts": {
+    "react-you-might-not-need-an-effect/no-event-handler": {
       "count": 1
     }
   },
@@ -383,6 +406,9 @@
   "src/features/chat/hooks/useMarkInstructorQuestionReadOnOpen.ts": {
     "quri/no-multiline-comment": {
       "count": 2
+    },
+    "react-you-might-not-need-an-effect/no-event-handler": {
+      "count": 3
     }
   },
   "src/features/chat/hooks/useMessageFeedback.ts": {
@@ -493,6 +519,9 @@
   "src/features/settings/components/SettingsDialog.tsx": {
     "quri/no-multiline-comment": {
       "count": 6
+    },
+    "react-you-might-not-need-an-effect/no-pass-data-to-parent": {
+      "count": 1
     }
   },
   "src/features/settings/hooks/useLocaleBootstrap.ts": {
@@ -609,6 +638,9 @@
   "src/lib/useFireOnce.ts": {
     "quri/no-multiline-comment": {
       "count": 2
+    },
+    "react-you-might-not-need-an-effect/no-event-handler": {
+      "count": 1
     }
   },
   "src/lib/useMediaQuery.test.ts": {

@@ -48,6 +48,9 @@
   "src/PdfViewer.tsx": {
     "quri/no-multiline-comment": {
       "count": 34
+    },
+    "react-you-might-not-need-an-effect/no-event-handler": {
+      "count": 3
     }
   },
   "src/test/setup.ts": {
