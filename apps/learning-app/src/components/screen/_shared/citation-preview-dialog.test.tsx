@@ -42,7 +42,7 @@ describe('CitationPreviewDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     stubMatchMedia(true)
-    // 通常閲覧は別言語の版を返し、引用の版へ置き換わらないことを確かめる
+    // 通常閲覧は別言語の版を返すので、引用の版がそれに置き換わらないことを確かめられる
     mockApiGet.mockImplementation((path: string) => {
       if (path === '/v1/materials/{material_id}') {
         return Promise.resolve({
