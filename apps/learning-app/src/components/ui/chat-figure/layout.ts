@@ -56,14 +56,9 @@ export function formatNumber(value: number, digits = 4): string {
     : String(Number(value.toPrecision(digits)))
 }
 
-/** 目盛りの数を、隣どうしを見分けられる最小の有効桁数で表す。 */
-export function formatTicks(ticks: number[]): string[] {
-  for (let digits = 4; digits < 12; digits++) {
-    const labels = ticks.map((tick) => formatNumber(tick, digits))
-    if (new Set(labels).size === labels.length) return labels
-  }
-  return ticks.map((tick) => formatNumber(tick, 12))
-}
+/** 目盛りの数を表す。目盛りは 12 桁で丸めてあり、4 桁で丸めると 1.0001 と 1.0002 のような隣どうしが同じ表示になる。 */
+export const formatTicks = (ticks: number[]): string[] =>
+  ticks.map((tick) => formatNumber(tick, 12))
 
 /** 描画の前に文字の幅を見積もる。全角は 1 文字、半角は 0.58 文字の幅とする。 */
 export function textWidth(text: string, fontSize = 12): number {

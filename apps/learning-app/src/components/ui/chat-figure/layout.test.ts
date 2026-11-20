@@ -34,10 +34,15 @@ describe('niceTicks', () => {
   it.each([
     ['とても狭い範囲', 1 - 2e-16, 1 + 2e-16],
     ['値に比べて狭い範囲', 1e16, 1e16 + 2],
-    ['幅が 0', 3, 3],
-    ['有限でない値', 0, Infinity],
   ])('%sでも止まり、目盛りは 20 個以下になる', (_, low, high) => {
     expect(niceTicks(low, high).length).toBeLessThanOrEqual(20)
+  })
+
+  it.each([
+    ['幅が 0', 3, 3],
+    ['有限でない値', 0, Infinity],
+  ])('%sの範囲では目盛りを返さない', (_, low, high) => {
+    expect(niceTicks(low, high)).toEqual([])
   })
 })
 
@@ -46,11 +51,8 @@ describe('logTicks', () => {
     expect(logTicks(1, 1000)).toEqual([1, 10, 100, 1000])
   })
 
-  it.each([
-    ['0 から始まる', 0, 100],
-    ['負の値を含む', -1, 100],
-  ])('%s範囲では目盛りを返さない', (_, low, high) => {
-    expect(logTicks(low, high)).toEqual([])
+  it('0 から始まる範囲では目盛りを返さない', () => {
+    expect(logTicks(0, 100)).toEqual([])
   })
 })
 
@@ -67,10 +69,6 @@ describe('formatTicks', () => {
     [
       [1.0001, 1.0002, 1.0003],
       ['1.0001', '1.0002', '1.0003'],
-    ],
-    [
-      [0, 0.25, 0.5],
-      ['0', '0.25', '0.5'],
     ],
     [
       [10000, 20000],

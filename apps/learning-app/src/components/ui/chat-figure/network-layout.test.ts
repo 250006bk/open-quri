@@ -5,7 +5,7 @@ const count = (panel: Parameters<typeof listConnections>[0]) => listConnections(
 
 describe('listConnections', () => {
   it('全結合は、隣の層のすべての組をつなぐ', () => {
-    expect(count({ neurons: [6, 6], connect: 'full' })).toBe(36)
+    expect(count({ neurons: [3, 4, 2], connect: 'full' })).toBe(3 * 4 + 4 * 2)
   })
 
   it('入力と出力が同じ数の局所接続は、端を埋める畳み込みとして幅の分だけつなぐ', () => {
@@ -18,17 +18,31 @@ describe('listConnections', () => {
   })
 
   it.each([
-    [[5, 2], 3],
-    [[5, 3], 2],
+    [
+      [5, 2],
+      3,
+      [
+        [0, 1, 2],
+        [2, 3, 4],
+      ],
+    ],
+    [
+      [5, 3],
+      2,
+      [
+        [0, 1],
+        [2, 3],
+        [3, 4],
+      ],
+    ],
   ])(
     '数が合わない局所接続 %j は、出力ごとに位置の近い入力を幅 %i の数だけつなぐ',
-    (neurons, kernel) => {
+    (neurons, kernel, expected) => {
       const connections = listConnections({ neurons, connect: 'local', kernel })
-      for (let to = 0; to < neurons[1]; to++) {
-        const inputs = connections.filter((c) => c.to === to).map((c) => c.from)
-        expect(inputs).toHaveLength(kernel)
-        expect(inputs.at(-1)! - inputs[0]).toBe(kernel - 1)
-      }
+      const inputs = expected.map((_, to) =>
+        connections.filter((c) => c.to === to).map((c) => c.from)
+      )
+      expect(inputs).toEqual(expected)
     }
   )
 
