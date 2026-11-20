@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react'
 import { Badge } from '@quri/ui/badge'
 import type { components } from '@quri/contracts/types'
-import { t } from '@/i18n/messages'
+import { t, useTranslation } from '@/i18n/messages'
 import { useLocaleStore } from '@/stores/localeStore'
 import { resolveTopicName } from '@/lib/i18n'
 
@@ -36,6 +36,7 @@ export default function AnswerReviewCard({
   correctAnswer,
   explanation,
 }: AnswerReviewCardProps) {
+  const t = useTranslation()
   const locale = useLocaleStore((s) => s.locale)
   return (
     <div className="rounded-xl border border-border bg-card/80 backdrop-blur-sm">
@@ -114,7 +115,7 @@ export default function AnswerReviewCard({
                 className={`relative inline-flex items-center justify-center rounded-lg border px-4 py-2 text-sm ${style}`}
               >
                 {label}
-                {icon && <span className="absolute right-3">{icon}</span>}
+                {icon && <span className="absolute end-3">{icon}</span>}
               </span>
             )
           })}

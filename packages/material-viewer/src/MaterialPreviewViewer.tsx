@@ -23,7 +23,7 @@ export type MaterialPreviewViewerProps = {
   theme?: 'light' | 'dark'
   /**
    * タップによるページ送り領域を有効にする（モバイル想定）。
-   * 画面左半分タップで前ページ、右半分タップで次ページに移動する。PDF のみ対応。
+   * 画面の開始側半分タップで前ページ、終了側半分タップで次ページに移動する。PDF のみ対応。
    */
   tapNavigation?: boolean
 }

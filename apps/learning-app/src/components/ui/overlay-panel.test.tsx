@@ -1,34 +1,43 @@
 import { describe, it, expect, vi } from 'vitest'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { OverlayPanel } from './overlay-panel'
+import { Provider as DirectionProvider } from '@radix-ui/react-direction'
 
 function ControlledHarness({
   initialOpen = false,
   onOpenChange,
+  direction = 'ltr',
+  side = 'start',
 }: {
   initialOpen?: boolean
   onOpenChange?: (open: boolean) => void
+  direction?: 'ltr' | 'rtl'
+  side?: 'start' | 'end'
 }) {
   const [open, setOpen] = useState(initialOpen)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   return (
-    <div>
-      <button type="button" onClick={() => setOpen(true)}>
-        パネルを開く
-      </button>
-      <OverlayPanel
-        open={open}
-        onOpenChange={(next) => {
-          setOpen(next)
-          onOpenChange?.(next)
-        }}
-        side="left"
-        ariaLabel="ナビゲーション"
-      >
-        <button type="button">パネル内ボタン</button>
-      </OverlayPanel>
-    </div>
+    <DirectionProvider dir={direction}>
+      <div dir={direction}>
+        <button ref={triggerRef} type="button" onClick={() => setOpen(true)}>
+          パネルを開く
+        </button>
+        <OverlayPanel
+          open={open}
+          onOpenChange={(next) => {
+            setOpen(next)
+            onOpenChange?.(next)
+          }}
+          side={side}
+          ariaLabel="ナビゲーション"
+          restoreFocusRef={triggerRef}
+        >
+          <button type="button">パネル内ボタン</button>
+        </OverlayPanel>
+      </div>
+    </DirectionProvider>
   )
 }
 
@@ -42,6 +51,12 @@ describe('OverlayPanel', () => {
     render(<ControlledHarness initialOpen={true} />)
     const dialog = screen.getByRole('dialog', { name: 'ナビゲーション' })
     expect(dialog).toHaveAttribute('aria-modal', 'true')
+  })
+
+  it('RTL の direction を Portal 内のダイアログへ渡す', () => {
+    render(<ControlledHarness initialOpen direction="rtl" />)
+    const dialog = screen.getByRole('dialog', { name: 'ナビゲーション' })
+    expect(dialog).toHaveAttribute('dir', 'rtl')
   })
 
   it('開いている間は背後スクロールをロックし、閉じると解除する', async () => {
@@ -68,6 +83,17 @@ describe('OverlayPanel', () => {
 
     expect(onOpenChange).toHaveBeenCalledWith(false)
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('閉じるとフォーカスを開くボタンへ戻す', async () => {
+    const user = userEvent.setup()
+    render(<ControlledHarness />)
+    const trigger = screen.getByRole('button', { name: 'パネルを開く' })
+    await user.click(trigger)
+    await screen.findByRole('dialog')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(trigger).toHaveFocus()
   })
 
   it('Esc は preventDefault され、親の window Escape ハンドラを通さない', () => {

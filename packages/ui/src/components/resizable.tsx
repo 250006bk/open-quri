@@ -3,13 +3,6 @@ import { Group, Panel, Separator } from 'react-resizable-panels'
 import { GripVertical } from 'lucide-react'
 import { cn } from '../lib/utils'
 
-// --- ResizablePanelGroup ---
-
-/**
- * リサイズ可能なパネルグループ。
- * `react-resizable-panels` v4 の `Group` の薄いラッパ。
- * 方向は `orientation="horizontal" | "vertical"` で指定する（デフォルトは horizontal）。
- */
 export function ResizablePanelGroup({ className, ...props }: ComponentProps<typeof Group>) {
   return (
     <Group
@@ -20,24 +13,10 @@ export function ResizablePanelGroup({ className, ...props }: ComponentProps<type
   )
 }
 
-// --- ResizablePanel ---
-
-/**
- * リサイズ可能なパネル。
- * `defaultSize` に初期サイズ（パーセント）を指定する。
- * `minSize` / `maxSize` で制約をかけられる。
- */
 export function ResizablePanel({ className, ...props }: ComponentProps<typeof Panel>) {
   return <Panel data-slot="resizable-panel" className={cn('overflow-auto', className)} {...props} />
 }
 
-// --- ResizableHandle ---
-
-/**
- * パネル間のドラッグハンドル。
- * 細い境界線を表示し、ホバー/フォーカス時にアクティブ表示になる。
- * `withHandle` でグリップアイコンを表示可能。
- */
 export function ResizableHandle({
   className,
   withHandle,

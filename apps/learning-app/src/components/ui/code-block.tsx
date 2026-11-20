@@ -5,7 +5,8 @@ import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 import type { HighlighterCore } from 'shiki/core'
 import { Check, Copy, Code } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { t } from '@/i18n/messages'
+import { useCopiedFlag } from '@/lib/useCopiedFlag'
+import { useTranslation } from '@/i18n/messages'
 
 export interface CodeBlockProps {
   /** ハイライト対象のソースコード（末尾改行はトリム済みで渡す想定） */
@@ -64,8 +65,10 @@ function getHighlighter(): Promise<HighlighterCore> {
  */
 function PlainCodeFallback({ code }: { code: string }) {
   return (
-    <pre className="code-block-plain overflow-x-auto bg-muted p-4 text-sm">
-      <code style={{ fontFamily: 'var(--font-mono)' }}>{code}</code>
+    <pre dir="ltr" lang="" className="code-block-plain overflow-x-auto bg-muted p-4 text-sm">
+      <code dir="ltr" lang="" style={{ fontFamily: 'var(--font-mono)' }}>
+        {code}
+      </code>
     </pre>
   )
 }
@@ -80,7 +83,8 @@ function PlainCodeFallback({ code }: { code: string }) {
  * @summary 言語別ハイライト＋ヘッダー＋コピーアイコン付きコードブロック
  */
 export function CodeBlock({ code, language }: CodeBlockProps) {
-  const [copied, setCopied] = useState(false)
+  const t = useTranslation()
+  const [copied, markCopied] = useCopiedFlag()
   const [highlighter, setHighlighter] = useState<HighlighterCore | null>(null)
 
   useEffect(() => {
@@ -120,9 +124,8 @@ export function CodeBlock({ code, language }: CodeBlockProps) {
     } catch {
       // クリップボード API 非対応または拒否。成功時と同じフィードバックを返す。
     }
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }, [code])
+    markCopied()
+  }, [code, markCopied])
 
   return (
     <div className="my-3 overflow-hidden rounded-lg border border-border">
@@ -150,6 +153,8 @@ export function CodeBlock({ code, language }: CodeBlockProps) {
       {highlightedHtml !== null ? (
         <ErrorBoundary resetKeys={[code]} fallback={<PlainCodeFallback code={code} />}>
           <div
+            dir="ltr"
+            lang=""
             className="chat-shiki text-sm"
             dangerouslySetInnerHTML={{ __html: highlightedHtml }}
           />

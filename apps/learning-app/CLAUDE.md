@@ -58,6 +58,7 @@ Feature-local stores:
 - Mock API calls with MSW
 - Use `TestApiProvider` for tests that need `ApiContext`
 - When mocking a re-exported feature component, mock the underlying file path rather than the barrel
+- Vitest has two projects: `unit` (jsdom, `src/**/*.test.tsx`) and `storybook` (story play functions in Chromium). `pnpm test` runs only `unit`; layout-dependent behavior (hover, truncation, focus, element positions) belongs in a story play function and runs via `pnpm test:storybook`, which CI also runs
 
 ## Commands
 
@@ -66,5 +67,6 @@ pnpm dev
 pnpm test
 pnpm test src/path/to/file.test.tsx
 pnpm test -- --run
+pnpm test:storybook   # first time: pnpm exec playwright install chromium
 pnpm lint:fix && pnpm format
 ```

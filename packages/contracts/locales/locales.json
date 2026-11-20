@@ -1,8 +1,8 @@
 [
-  { "code": "ja", "global_label": "Japanese", "local_label": "日本語", "has_ui_dictionary": true },
-  { "code": "en", "global_label": "English", "local_label": "English", "has_ui_dictionary": true },
-  { "code": "es", "global_label": "Spanish", "local_label": "Español", "has_ui_dictionary": true },
-  { "code": "fr", "global_label": "French", "local_label": "Français", "has_ui_dictionary": true },
-  { "code": "ar", "global_label": "Arabic", "local_label": "العربية", "has_ui_dictionary": false },
-  { "code": "hi", "global_label": "Hindi", "local_label": "हिन्दी", "has_ui_dictionary": true }
+  { "code": "ja", "global_label": "Japanese", "local_label": "日本語", "direction": "ltr", "has_ui_dictionary": true },
+  { "code": "en", "global_label": "English", "local_label": "English", "direction": "ltr", "has_ui_dictionary": true },
+  { "code": "es", "global_label": "Spanish", "local_label": "Español", "direction": "ltr", "has_ui_dictionary": true },
+  { "code": "fr", "global_label": "French", "local_label": "Français", "direction": "ltr", "has_ui_dictionary": true },
+  { "code": "ar", "global_label": "Arabic", "local_label": "العربية", "direction": "rtl", "has_ui_dictionary": true },
+  { "code": "hi", "global_label": "Hindi", "local_label": "हिन्दी", "direction": "ltr", "has_ui_dictionary": true }
 ]

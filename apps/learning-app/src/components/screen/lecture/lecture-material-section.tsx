@@ -1,6 +1,21 @@
-import { BadgeCheck, Download } from 'lucide-react'
-import type { MaterialDownloadState, MaterialDownloadErrorReason } from '@/features/course'
-import { t } from '@/i18n/messages'
+import { useEffect, useRef, useState } from 'react'
+import { BadgeCheck, Check, Download, Loader2 } from 'lucide-react'
+import { Button } from '@quri/ui/button'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import type {
+  ArchiveDownloadState,
+  MaterialDownloadState,
+  MaterialDownloadErrorReason,
+} from '@/features/course'
+import { useTranslation } from '@/i18n/messages'
 import { ContentCard } from '../_shared/content-card'
 import type { MaterialFileType } from '../_shared/material-card'
 import { MaterialGrid, MaterialListItem } from '../_shared/material-list-card'
@@ -16,16 +31,9 @@ export type MaterialItem = {
   thumbnailUrl: string | null
   /** 補助テキスト（例: 'PDF · 42ページ', '外部リンク'） */
   description?: string
-  /**
-   * LinkDocument の外部 URL。HTTP(S) リンクのときに設定される。
-   * 非 HTTP(S) の LinkDocument の場合は null（クリック不可として表示）。
-   * FileDocument の場合も null。
-   */
+  /** HTTP(S) の LinkDocument の外部 URL。非 HTTP(S) のリンク（クリック不可）と FileDocument は null */
   externalUrl: string | null
-  /**
-   * インデックス処理が skipped かどうか。true の場合、受講生に
-   * 「この資料に対する質問は現在サポートされていません」の補助テキストを表示する。
-   */
+  /** インデックス処理が skipped か。true なら質問に対応していない旨の補助テキストを出す */
   isIndexingSkipped: boolean
   /** 配布を許可するか（外部リンク教材にも立ちうる） */
   downloadable: boolean
@@ -43,23 +51,19 @@ export type LectureMaterialSectionProps = {
   materialCardLayout?: boolean
   /** 教材 ID ごとのダウンロード進行状態。未設定の教材は idle 扱い */
   downloadStates?: Record<string, MaterialDownloadState>
-  /** 失敗した教材 ID → 理由。error 状態のボタンのホバー表示に使う */
+  /** 個別ダウンロードで失敗した教材 ID → 理由。error 状態のボタンのホバー表示に使う */
   downloadErrorReasons?: Record<string, MaterialDownloadErrorReason>
-  /** ダウンロード開始時のコールバック。カードのボタンは 1 件、一括ボタンは全件を渡す */
+  /** 一括処理の待機状態と結果。保存開始後の転送完了は含まない */
+  archiveDownload?: ArchiveDownloadState | null
+  /** 個別ダウンロード開始時のコールバック。押されたカードの教材1件を配列で渡す */
   onDownloadMaterials?: (materials: MaterialItem[]) => void
-  /**
-   * 一括ダウンロードを提供できる環境か（既定は `true`）。`false` のとき一括ボタンだけを
-   * 出さず、カードごとのダウンロードは残す。判定の理由は `lib/bulkDownloadSupport` を参照。
-   */
-  supportsBulkDownload?: boolean
+  /** 一括ダウンロード時のコールバック。ダウンロード可能なファイル教材全件を渡す */
+  onDownloadAllMaterials?: (materials: MaterialItem[]) => void
   /** 理解度チェックの「準備中」カードを教材と同じグリッドに並べるか */
   showQuizUnavailableCard?: boolean
 }
 
-/**
- * 講義画面の教材カード領域。
- * Presentational component: props で受け取った状態を描画するだけ。
- */
+/** 教材・ダウンロード状態は props で受け取り、一括結果の表示・開閉だけを内部で管理する */
 export function LectureMaterialSection({
   materials,
   onMaterialClick,
@@ -68,15 +72,48 @@ export function LectureMaterialSection({
   materialCardLayout = false,
   downloadStates = {},
   downloadErrorReasons = {},
+  archiveDownload,
   onDownloadMaterials,
-  supportsBulkDownload = true,
+  onDownloadAllMaterials,
   showQuizUnavailableCard = false,
 }: LectureMaterialSectionProps) {
+  const t = useTranslation()
   // downloadable は外部リンク教材にも立つため、実体のあるファイル教材だけに絞る
   const downloadableMaterials = materials.filter((m) => m.downloadable && m.documentType === 'file')
   const canDownload = onDownloadMaterials != null && downloadableMaterials.length > 0
   // 1 件だけならカード単体のボタンと変わらないので一括は出さない
-  const showDownloadAll = canDownload && supportsBulkDownload && downloadableMaterials.length >= 2
+  const showDownloadAll = onDownloadAllMaterials != null && downloadableMaterials.length >= 2
+  const downloadAllRef = useRef<HTMLButtonElement>(null)
+  // 閉じた結果は再描画で開き直さず、次の一括結果だけ通知する。
+  const [dismissedArchive, setDismissedArchive] = useState<ArchiveDownloadState | null>(null)
+  const preparingArchive =
+    archiveDownload?.phase === 'downloading' || archiveDownload?.phase === 'creating_zip'
+  const failedIds = new Set(
+    archiveDownload && 'failedIds' in archiveDownload ? archiveDownload.failedIds : []
+  )
+  const failedMaterials = downloadableMaterials.filter((material) => failedIds.has(material.id))
+  const archiveStarted =
+    archiveDownload?.phase === 'started' &&
+    failedIds.size === 0 &&
+    archiveDownload !== dismissedArchive
+  const archiveHasErrors = archiveDownload != null && !preparingArchive && failedIds.size > 0
+  const archiveMessage =
+    archiveDownload?.phase === 'error'
+      ? t(
+          archiveDownload.reason === 'too_large'
+            ? 'lecture_materials_download_too_large'
+            : archiveDownload.reason === 'archive'
+              ? 'lecture_materials_download_archive_failed'
+              : 'lecture_materials_download_all_failed'
+        )
+      : t('lecture_materials_download_partial')
+
+  useEffect(() => {
+    if (archiveDownload?.phase !== 'started' || archiveDownload.failedIds.length > 0) return
+    // 開始表示を再実行ボタンにせず、個別保存と同じ5秒後に通常の操作へ戻す。
+    const timer = setTimeout(() => setDismissedArchive(archiveDownload), 5000)
+    return () => clearTimeout(timer)
+  }, [archiveDownload])
 
   if (materials.length === 0 && !showQuizUnavailableCard) return null
 
@@ -84,17 +121,74 @@ export function LectureMaterialSection({
     <div className="space-y-3">
       {showDownloadAll && (
         <div className="flex justify-end">
-          {/* 実行中の再押下は待ち行列側の重複除外で no-op になるため、disabled は不要 */}
           <button
+            ref={downloadAllRef}
             type="button"
-            onClick={() => onDownloadMaterials?.(downloadableMaterials)}
-            className="flex items-center gap-1.5 text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+            aria-busy={preparingArchive || undefined}
+            onClick={
+              preparingArchive || archiveStarted
+                ? undefined
+                : () => onDownloadAllMaterials(downloadableMaterials)
+            }
+            aria-disabled={preparingArchive || archiveStarted || undefined}
+            className="flex items-center gap-1.5 text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline aria-disabled:cursor-not-allowed aria-disabled:no-underline"
           >
-            <Download className="size-3.5" aria-hidden="true" />
-            {t('lecture_materials_download_all')}
+            {preparingArchive ? (
+              <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+            ) : archiveStarted ? (
+              <Check className="size-3.5" aria-hidden="true" />
+            ) : (
+              <Download className="size-3.5" aria-hidden="true" />
+            )}
+            {t(
+              archiveStarted
+                ? 'material_download_started'
+                : archiveDownload?.phase === 'creating_zip'
+                  ? 'lecture_materials_download_creating_zip'
+                  : 'lecture_materials_download_all'
+            )}
           </button>
         </div>
       )}
+
+      <Dialog
+        open={archiveHasErrors && archiveDownload !== dismissedArchive}
+        onOpenChange={(open) => !open && setDismissedArchive(archiveDownload ?? null)}
+      >
+        <DialogContent
+          showCloseButton={false}
+          className="max-h-[85svh] overflow-y-auto"
+          onCloseAutoFocus={(event) => {
+            // 非同期に開く通知にはDialogTriggerがないため、一括ボタンへ戻す。
+            event.preventDefault()
+            downloadAllRef.current?.focus()
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>
+              {t(
+                archiveDownload?.phase === 'started'
+                  ? 'lecture_materials_download_partial_title'
+                  : 'lecture_materials_download_error_title'
+              )}
+            </DialogTitle>
+            <DialogDescription>{archiveMessage}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 text-sm">
+            <p>{t('lecture_materials_download_failed_materials')}</p>
+            <ul className="list-disc space-y-1 pl-5 break-words">
+              {failedMaterials.map((material) => (
+                <li key={material.id}>{material.title}</li>
+              ))}
+            </ul>
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button>{t('common_close')}</Button>
+            </DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <MaterialGrid materialCardLayout={materialCardLayout}>
         {materials.map((material) => (
@@ -107,6 +201,9 @@ export function LectureMaterialSection({
                 <MaterialDownloadButton
                   state={downloadStates[material.id] ?? 'idle'}
                   errorReason={downloadErrorReasons[material.id]}
+                  includedInArchive={
+                    preparingArchive && material.documentType === 'file' && material.downloadable
+                  }
                   onDownload={() => onDownloadMaterials?.([material])}
                 />
               ) : undefined

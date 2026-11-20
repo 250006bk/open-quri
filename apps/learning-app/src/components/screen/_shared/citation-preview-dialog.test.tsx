@@ -42,8 +42,7 @@ describe('CitationPreviewDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     stubMatchMedia(true)
-    // 表示言語を切り替えても、回答が参照した版・箇所を開くことを確かめたいので、
-    // 呼び出しごとに「別言語の版を返す通常閲覧」を用意しておく。
+    // 通常閲覧は別言語の版を返すので、引用の版がそれに置き換わらないことを確かめられる
     mockApiGet.mockImplementation((path: string) => {
       if (path === '/v1/materials/{material_id}') {
         return Promise.resolve({
@@ -66,7 +65,25 @@ describe('CitationPreviewDialog', () => {
     const viewer = await screen.findByTestId('material-viewer')
     expect(viewer).toHaveAttribute('data-url', 'https://example.com/en.pdf')
     expect(viewer).toHaveAttribute('data-page', '3')
-    expect(screen.getByText('抜粋')).toBeInTheDocument()
+    expect(screen.getByText('抜粋').closest('blockquote')).toHaveAttribute('dir', 'ltr')
+    expect(screen.getByText('抜粋').closest('blockquote')).toHaveAttribute('lang', 'en')
+  })
+
+  it('アラビア語の引用は documentLocale の言語と方向で表示する', () => {
+    renderDialog({
+      ...source,
+      title: 'ملف English',
+      excerpt: 'مقتطف English',
+      documentLocale: 'ar',
+    })
+
+    const excerpt = screen.getByText('مقتطف English').closest('blockquote')
+    expect(excerpt).toHaveAttribute('dir', 'rtl')
+    expect(excerpt).toHaveAttribute('lang', 'ar')
+    const title = screen.getByText('ملف English')
+    expect(title).toHaveAttribute('dir', 'rtl')
+    expect(title).toHaveAttribute('lang', 'ar')
+    expect(title.closest('bdi')).toBeNull()
   })
 
   it('引用元のドキュメントが削除されていれば、チャットは残したまま利用不可を案内する', async () => {

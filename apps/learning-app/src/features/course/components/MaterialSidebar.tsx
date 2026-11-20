@@ -22,7 +22,7 @@ import {
 import { useApi } from '@/lib/api-context'
 import { useAuthUser } from '@/lib/auth-context'
 import { cn } from '@/lib/utils'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 interface MaterialSidebarProps {
   courseSlug: string
@@ -53,6 +53,7 @@ function LectureAccordion({
   defaultExpanded: boolean
   onClose?: () => void
 }) {
+  const t = useTranslation()
   const handleMobileClose = useMobileClose(onClose)
   const $api = useApi()
   const { data: materials } = $api.useSuspenseQuery(
@@ -128,6 +129,7 @@ export default function MaterialSidebar({
   open = false,
   onClose,
 }: MaterialSidebarProps) {
+  const t = useTranslation()
   const $api = useApi()
   const { userName, onLogout } = useAuthUser()
   const { data: course } = $api.useSuspenseQuery('get', '/v1/courses/{course_slug}', {

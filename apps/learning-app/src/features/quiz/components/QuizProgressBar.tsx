@@ -1,4 +1,4 @@
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 interface QuizProgressBarProps {
   total: number
@@ -13,6 +13,7 @@ export default function QuizProgressBar({
   currentIndex,
   onNavigate,
 }: QuizProgressBarProps) {
+  const t = useTranslation()
   return (
     <div className="flex items-center gap-1.5">
       {Array.from({ length: total }, (_, i) => {

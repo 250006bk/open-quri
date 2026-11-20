@@ -82,6 +82,14 @@ export const LongJapaneseTitle: Story = {
     ...WithAction.args,
     title: '第1回 機械学習の基礎から応用までの講義スライドと演習の補足資料',
   },
+  decorators: [
+    // Vitest では layout: 'centered' が効かずカードが上端に寄り Tooltip が下に反転するため、上に余白を取る
+    (Story) => (
+      <div className="pt-24">
+        <Story />
+      </div>
+    ),
+  ],
   play: async ({ canvas, canvasElement, args }) => {
     const title = canvas.getByText(args.title)
     const page = within(canvasElement.ownerDocument.body)

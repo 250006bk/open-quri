@@ -10,21 +10,18 @@ import { resolveApiMode } from '@/lib/apiMode'
 import { ApiProvider } from '@/lib/api-context'
 import { AuthUserProvider } from '@/lib/auth-context'
 import { resolveReturnTo } from '@/lib/returnTo'
-import { t } from '@/i18n/messages'
-import { useLocaleStore } from '@/stores/localeStore'
+import { useTranslation } from '@/i18n/messages'
 import AppProvider from './provider'
 import AppRoutes from './routes'
+import { LocaleProvider } from './LocaleProvider'
+import { LocaleBootstrapGate } from './LocaleBootstrapGate'
 
 const mswNoopLogout = () => {}
 
 /** MSW モード用：認証なし client を ApiContext で提供 */
 function MswApiProvider({ children }: { children: React.ReactNode }) {
-  // MswApiProvider は AppShell の親側に位置しており、`<div key={locale}>` の
-  // remount は届かない。locale を直接購読することで、設定モーダルで言語を切り替
-  // えた瞬間に MswApiProvider 自身が再 render され、userName が新しい locale で
-  // 評価される。consumer はサイドバー footer のユーザー名のみのため、毎 render
-  // で新規 object を作るコストは無視できる (useMemo を外している)。
-  useLocaleStore((s) => s.locale)
+  const t = useTranslation()
+  // 表示名は locale 切替後に再評価する。
   const $api = useMemo(() => createQueryClient(api), [])
   const apiContextValue = useMemo(() => ({ api: $api, client: api }), [$api])
   const mswAuthUser = { userName: t('auth_msw_user_name'), onLogout: mswNoopLogout }
@@ -78,7 +75,19 @@ function Auth0ProviderWithNavigate({
   )
 }
 
+/** すべての API モードで locale を解決してから route を表示する。 */
+function LocaleBootstrappedAppRoutes() {
+  return (
+    <LocaleProvider>
+      <LocaleBootstrapGate>
+        <AppRoutes />
+      </LocaleBootstrapGate>
+    </LocaleProvider>
+  )
+}
+
 function App() {
+  const t = useTranslation()
   const mode = resolveApiMode()
 
   // MSW モード時（VITE_API_BASE_URL 未設定）は Auth0 をバイパスする
@@ -87,7 +96,7 @@ function App() {
       <BrowserRouter>
         <AppProvider>
           <MswApiProvider>
-            <AppRoutes />
+            <LocaleBootstrappedAppRoutes />
           </MswApiProvider>
         </AppProvider>
       </BrowserRouter>
@@ -100,7 +109,7 @@ function App() {
       <BrowserRouter>
         <AppProvider>
           <LocalApiProvider>
-            <AppRoutes />
+            <LocaleBootstrappedAppRoutes />
           </LocalApiProvider>
         </AppProvider>
       </BrowserRouter>
@@ -127,7 +136,7 @@ function App() {
         <AppProvider>
           <AuthGuard>
             <AuthApiProvider>
-              <AppRoutes />
+              <LocaleBootstrappedAppRoutes />
             </AuthApiProvider>
           </AuthGuard>
         </AppProvider>

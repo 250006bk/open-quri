@@ -39,7 +39,8 @@ import {
 import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
-import { t } from '@/i18n/messages'
+import { useCopiedFlag } from '@/lib/useCopiedFlag'
+import { useTranslation } from '@/i18n/messages'
 import { ScrollToBottomButton } from '@/components/ui/scroll-to-bottom-button'
 import { InstructorQuestionDetailPanel } from './InstructorQuestionDetailPanel'
 import { InstructorQuestionCoachmark } from './InstructorQuestionCoachmark'
@@ -156,6 +157,7 @@ function ScopePopover({
   onCourseClick?: (slug: string) => void
   onLectureClick?: (courseSlug: string, lectureSlug: string) => void
 }) {
+  const t = useTranslation()
   const [open, setOpen] = useState(false)
   const isAllSelected = !activeCourseSlug
 
@@ -175,12 +177,12 @@ function ScopePopover({
               setOpen(false)
             }}
             className={cn(
-              'flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted',
+              'flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-start transition-colors hover:bg-muted',
               isAllSelected ? 'font-medium text-foreground' : 'text-secondary-foreground'
             )}
           >
             <span>{t('chat_scope_all_courses')}</span>
-            {isAllSelected && <Check className="ml-auto size-3.5 shrink-0 text-foreground" />}
+            {isAllSelected && <Check className="ms-auto size-3.5 shrink-0 text-foreground" />}
           </button>
           {courses.map((course) => (
             <ScopeTreeItem
@@ -230,22 +232,27 @@ function ScopeTreeItem({
             onClick={() => setExpanded(!expanded)}
             className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground"
           >
-            <ChevronRight className={cn('size-3 transition-transform', expanded && 'rotate-90')} />
+            <ChevronRight
+              className={cn(
+                'size-3 transition-transform',
+                expanded ? 'rotate-90' : 'rtl:rotate-180'
+              )}
+            />
           </button>
         ) : null}
         <button
           onClick={() => onCourseClick?.(course.slug)}
           className={cn(
-            'flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted',
+            'flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-2 py-1.5 text-start transition-colors hover:bg-muted',
             isCourseSelected ? 'font-medium text-foreground' : 'text-secondary-foreground'
           )}
         >
           <span className="truncate">{course.title}</span>
-          {isCourseSelected && <Check className="ml-auto size-3.5 shrink-0 text-foreground" />}
+          {isCourseSelected && <Check className="ms-auto size-3.5 shrink-0 text-foreground" />}
         </button>
       </div>
       {expanded && hasLectures && (
-        <div className="ml-[9px] flex flex-col gap-0.5 border-l border-border pl-[15px]">
+        <div className="ms-[9px] flex flex-col gap-0.5 border-s border-border ps-[15px]">
           {course.lectures!.map((lecture) => {
             const isActive = isActiveCourse && lecture.slug === activeLectureSlug
             return (
@@ -253,12 +260,12 @@ function ScopeTreeItem({
                 key={lecture.slug}
                 onClick={() => onLectureClick?.(course.slug, lecture.slug)}
                 className={cn(
-                  'flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted',
+                  'flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-start transition-colors hover:bg-muted',
                   isActive ? 'font-medium text-foreground' : 'text-secondary-foreground'
                 )}
               >
                 <span className="truncate">{lecture.title}</span>
-                {isActive && <Check className="ml-auto size-3.5 shrink-0 text-foreground" />}
+                {isActive && <Check className="ms-auto size-3.5 shrink-0 text-foreground" />}
               </button>
             )
           })}
@@ -270,10 +277,7 @@ function ScopeTreeItem({
 
 // --- メッセージアクション ---
 
-/**
- * assistant メッセージ（index=idx）の直前にある自分の質問（user メッセージ）の本文を返す。
- * 講師への質問の既定質問文に使う。見つからなければ空文字。
- */
+/** 講師への質問の既定質問文に使う、直前の user メッセージの本文。なければ空文字。 */
 function precedingUserContent(messages: ChatMessageItem[], idx: number): string {
   for (let i = idx - 1; i >= 0; i--) {
     if (messages[i].role === 'user') return messages[i].content
@@ -281,17 +285,15 @@ function precedingUserContent(messages: ChatMessageItem[], idx: number): string 
   return ''
 }
 
-/**
- * タイムライン上の講師への質問のステータス行。講師とのやりとり本体（質問/回答）は
- * AI チャットに混ぜず、ここではステータスだけ出し、クリックで詳細パネルを開く。
- */
+/** 講師とのやりとり本体は AI チャットに混ぜず、タイムラインにはステータスだけ出す。 */
 function InstructorQuestionStatusMarker({
   status,
   onClick,
 }: {
   status: 'sent' | 'answered'
-  onClick?: () => void
+  onClick?: (trigger: HTMLButtonElement) => void
 }) {
+  const t = useTranslation()
   const Icon = status === 'answered' ? CircleCheck : Send
   const label =
     status === 'answered'
@@ -301,12 +303,12 @@ function InstructorQuestionStatusMarker({
     <div className="flex justify-center">
       <button
         type="button"
-        onClick={onClick}
+        onClick={(event) => onClick?.(event.currentTarget)}
         className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-secondary/40 px-3 py-1 text-xs text-secondary-foreground transition-colors hover:bg-secondary hover:text-foreground"
       >
         <Icon className="size-3.5 shrink-0" aria-hidden="true" />
         <span>{label}</span>
-        <ChevronRight className="size-3.5 shrink-0 opacity-60" aria-hidden="true" />
+        <ChevronRight className="size-3.5 shrink-0 opacity-60 rtl:rotate-180" aria-hidden="true" />
       </button>
     </div>
   )
@@ -314,13 +316,13 @@ function InstructorQuestionStatusMarker({
 
 /** アシスタントメッセージ本文を 2 秒間クリップボードにコピー。内部状態（copied）で完結する。 */
 function CopyButton({ content }: { content: string }) {
-  const [copied, setCopied] = useState(false)
+  const t = useTranslation()
+  const [copied, markCopied] = useCopiedFlag()
 
   const handleCopy = useCallback(async () => {
     await navigator.clipboard.writeText(content)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }, [content])
+    markCopied()
+  }, [content, markCopied])
 
   return (
     <ChatMessageAction label={t('chat_copy')} onClick={handleCopy}>
@@ -341,6 +343,7 @@ function FeedbackButtons({
   onFeedback: (messageId: string, next: 'good' | 'bad' | null) => void
   disabled: boolean
 }) {
+  const t = useTranslation()
   const isGoodSelected = feedback === 'good'
   const isBadSelected = feedback === 'bad'
 
@@ -394,6 +397,7 @@ function UserMessage({
   onSubmitEdit?: () => void
   onSwitchVersion?: (messageId: string, direction: 'prev' | 'next') => void
 }) {
+  const t = useTranslation()
   const siblingCount = message.siblingCount ?? 1
   const siblingIndex = message.siblingIndex ?? 0
   const hasVersions = siblingCount > 1
@@ -404,6 +408,8 @@ function UserMessage({
         <div className="w-full max-w-[85%] rounded-xl bg-secondary px-3 py-2">
           <textarea
             aria-label={t('chat_edit_input_label')}
+            dir="auto"
+            lang=""
             value={editDraft}
             onChange={(event) => onEditDraftChange?.(event.target.value)}
             rows={3}
@@ -431,7 +437,11 @@ function UserMessage({
   return (
     <div className="group flex w-full flex-col items-end">
       <div className="flex w-full justify-end">
-        <div className="max-w-[85%] break-words rounded-xl bg-secondary px-4 py-3 text-base text-foreground">
+        <div
+          dir="auto"
+          lang=""
+          className="max-w-[85%] break-words rounded-xl bg-secondary px-4 py-3 text-base text-foreground"
+        >
           {message.content}
         </div>
       </div>
@@ -469,7 +479,7 @@ function UserMessage({
                 onClick={() => onSwitchVersion?.(message.id, 'prev')}
                 className="tap-target rounded p-0.5 transition-colors hover:text-foreground disabled:opacity-40"
               >
-                <ChevronLeft className="size-3.5" />
+                <ChevronLeft className="size-3.5 rtl:rotate-180" />
               </button>
               <span>
                 {t('chat_version_position', { current: siblingIndex + 1, total: siblingCount })}
@@ -481,7 +491,7 @@ function UserMessage({
                 onClick={() => onSwitchVersion?.(message.id, 'next')}
                 className="tap-target rounded p-0.5 transition-colors hover:text-foreground disabled:opacity-40"
               >
-                <ChevronRight className="size-3.5" />
+                <ChevronRight className="size-3.5 rtl:rotate-180" />
               </button>
             </div>
           )}
@@ -518,7 +528,7 @@ export function ChatConversation({
   suggestions = [],
   emptyPrompt,
   emptyStateFooter,
-  placeholder = t('chat_input_placeholder'),
+  placeholder,
   inputPrefix,
   onFeedback,
   pendingFeedbackMessageIds,
@@ -533,8 +543,11 @@ export function ChatConversation({
   instructorQuestion,
   instructorQuestionDetail,
 }: ChatConversationProps) {
+  const t = useTranslation()
+  const inputPlaceholder = placeholder ?? t('chat_input_placeholder')
   const hasMessages = messages.length > 0
   const containerRef = useRef<HTMLDivElement>(null)
+  const instructorQuestionDetailTriggerRef = useRef<HTMLButtonElement>(null)
   const latestConversationMessageIndex = messages.reduce(
     (latest, message, index) => (message.role === 'instructor_question_status' ? latest : index),
     -1
@@ -552,7 +565,7 @@ export function ChatConversation({
       <div className="relative flex h-full min-w-0 flex-1 flex-col bg-background">
         {/* スコープ表示（フロート） */}
         {courses.length > 0 && (
-          <div className="absolute right-4 top-3 z-10">
+          <div className="absolute end-4 top-3 z-10">
             <ScopePopover
               label={scopeLabel}
               courses={courses}
@@ -565,8 +578,7 @@ export function ChatConversation({
           </div>
         )}
 
-        {/* メッセージ領域: スクロールバー出現で本文幅が変わらないよう gutter を先に確保する。
-            理由は ChatPanelMessages（components/ui/chat.tsx）の JSDoc を参照。 */}
+        {/* スクロールバー出現で本文幅が変わらないよう gutter を先に確保する */}
         <div
           ref={containerRef}
           data-slot="chat-screen-messages"
@@ -605,8 +617,7 @@ export function ChatConversation({
                       instructorQuestion?.canAskInstructor
                         ? instructorQuestion.coachmark
                         : undefined
-                    // text-start 後の in-flight assistant メッセージには、ストリーミング中の
-                    // ツールステップを本文の前にインライン配置して、復元時と同じ順序にそろえる。
+                    // 復元時と同じ順序にそろえるため、ストリーミング中のツールステップを本文の前に置く
                     const liveToolSteps =
                       isStreaming && msg.role === 'assistant'
                         ? (streamingStatus?.toolSteps ?? [])
@@ -620,7 +631,10 @@ export function ChatConversation({
                           status={msg.instructorQuestionStatus ?? 'sent'}
                           onClick={
                             instructorQuestionId && instructorQuestionDetail
-                              ? () => instructorQuestionDetail.onOpen(instructorQuestionId)
+                              ? (trigger) => {
+                                  instructorQuestionDetailTriggerRef.current = trigger
+                                  instructorQuestionDetail.onOpen(instructorQuestionId)
+                                }
                               : undefined
                           }
                         />
@@ -734,10 +748,7 @@ export function ChatConversation({
                         ))}
                       </div>
                     )}
-                  {/* ストリーミング中のステータス表示（ツールステップの後に表示）。
-                      streamingStatus 未着手（最初のトークン待ち）も phase=null として扱い、
-                      StreamingStatus に一本化する。応答ターンが完了するまで進行中表示が
-                      途切れないようにするため。 */}
+                  {/* 最初のトークン待ちも phase=null で表示し、応答ターン完了まで進行中表示を途切れさせない */}
                   {isLoading && <StreamingStatus phase={streamingStatus?.phase ?? null} />}
                 </div>
                 <ScrollToBottomButton scrollContainerRef={containerRef} />
@@ -753,9 +764,7 @@ export function ChatConversation({
           </div>
         )}
 
-        {/* 入力領域（pb は基準 1rem を保ちつつ、ホームインジケータ分まで拡張）。
-            safe-area を親コンテナが既に確保している入れ子（教材パネル）では二重適用に
-            なるため、data-slot 経由で親から pb を上書きできるようにしてある。 */}
+        {/* safe-area を確保済みの親（教材パネル）が data-slot 経由で pb を上書きできるようにしてある */}
         <div
           data-slot="chat-screen-footer"
           className="shrink-0 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
@@ -765,7 +774,7 @@ export function ChatConversation({
             <PromptInput onSubmit={handleSubmit} disabled={isLoading || isSwitchingVersion}>
               <PromptInputContextChips items={attachedContexts} onRemove={onDetachContext} />
               <PromptInputTextarea
-                placeholder={placeholder}
+                placeholder={inputPlaceholder}
                 value={inputValue}
                 onChange={(e) => onInputChange(e.target.value)}
               />
@@ -793,6 +802,7 @@ export function ChatConversation({
           onOpenChange={instructorQuestionDetail.onOpenChange}
           detail={instructorQuestionDetail.detail}
           forceOverlay={instructorQuestionDetail.forceOverlay}
+          restoreFocusRef={instructorQuestionDetailTriggerRef}
         />
       )}
       <Dialog

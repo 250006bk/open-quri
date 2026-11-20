@@ -11,7 +11,7 @@ import {
   type ChangelogEntry,
   type ShowcaseEntry,
 } from '@/features/changelog'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { useLocaleStore, useUiLocale } from '@/stores/localeStore'
 
 function getTypeIcon(type: ChangelogEntry['type']) {
@@ -35,6 +35,7 @@ function hasShowcase(entry: ChangelogEntry): entry is ShowcaseEntry {
 }
 
 export default function ChangelogPage() {
+  const t = useTranslation()
   const locale = useLocaleStore((s) => s.locale)
   const uiLocale = toChangelogLocale(useUiLocale())
   const replay = useChangelogShowcaseReplay()

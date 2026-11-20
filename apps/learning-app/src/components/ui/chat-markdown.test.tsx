@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
+import { StrictMode } from 'react'
 import { render, screen, waitFor } from '@testing-library/react'
 
 import { ChatMarkdown } from './chat-markdown'
@@ -10,6 +11,21 @@ afterEach(() => {
 const HIGHLIGHT_TIMEOUT = 15000
 
 describe('ChatMarkdown — コードブロックとインラインコードの振り分け', () => {
+  it('ストリーミングで本文が更新されても既存段落要素を維持する', () => {
+    const { container, rerender } = render(<ChatMarkdown>{'عربي'}</ChatMarkdown>)
+    const paragraph = container.querySelector('p')
+
+    rerender(<ChatMarkdown>{'عربي English'}</ChatMarkdown>)
+
+    expect(container.querySelector('p')).toBe(paragraph)
+  })
+
+  it('数式を KaTeX としてレンダリングする', () => {
+    const { container } = render(<ChatMarkdown>{'عربي $x + y$ عربي'}</ChatMarkdown>)
+
+    expect(container.querySelector('.katex')).toBeInTheDocument()
+  })
+
   describe('ブロックコード（fenced code block）', () => {
     it(
       '言語指定付きコードブロックが CodeBlock 要素として描画される',
@@ -18,7 +34,6 @@ describe('ChatMarkdown — コードブロックとインラインコードの�
         const { container } = render(<ChatMarkdown>{'```python\nprint(1)\n```'}</ChatMarkdown>)
 
         await waitFor(() => expect(container.textContent).toContain('print(1)'), { timeout: 10000 })
-
         // コピーボタンが存在する（CodeBlock 由来）
         const copyButton = screen.getByRole('button')
         expect(copyButton).toHaveAttribute('aria-label')
@@ -76,6 +91,53 @@ describe('ChatMarkdown — コードブロックとインラインコードの�
   })
 
   describe('既存 Markdown 機能の回帰', () => {
+    it('同じリスト項目の各段落がそれぞれの本文から方向を判定する', () => {
+      const markdown = '- English paragraph\n\n  فقرة عربية لاحقة'
+      const { container } = render(<ChatMarkdown>{markdown}</ChatMarkdown>)
+      const item = container.querySelector('li')!
+      const paragraphs = item.querySelectorAll(':scope > p')
+
+      expect(paragraphs).toHaveLength(2)
+      expect(item).toHaveAttribute('dir', 'auto')
+      expect(paragraphs[0]).not.toHaveAttribute('dir')
+      expect(paragraphs[1]).toHaveAttribute('dir', 'auto')
+    })
+
+    it('アラビア語の見出しだけを含む項目も自動方向判定の対象にする', () => {
+      const { container } = render(<ChatMarkdown>{'-\n  ### عنوان عربي'}</ChatMarkdown>)
+      const item = container.querySelector('li')!
+      const heading = item.querySelector(':scope > h3')
+
+      expect(heading).toHaveTextContent('عنوان عربي')
+      expect(item).toHaveAttribute('dir', 'auto')
+      expect(heading).not.toHaveAttribute('dir')
+    })
+
+    it('先行する英語項目があっても見出しだけのアラビア語項目を方向判定する', () => {
+      const { container } = render(<ChatMarkdown>{'- English item\n- ## عنوان عربي'}</ChatMarkdown>)
+      const items = container.querySelectorAll('li')
+      const heading = items[1].querySelector(':scope > h2')
+
+      expect(items).toHaveLength(2)
+      expect(heading).toHaveTextContent('عنوان عربي')
+      expect(items[1]).toHaveAttribute('dir', 'auto')
+      expect(heading).not.toHaveAttribute('dir')
+    })
+
+    it('StrictMode の再描画後も最初の見出しを項目の方向判定に使う', () => {
+      const { container } = render(
+        <StrictMode>
+          <ChatMarkdown>{'- English item\n- ## عنوان عربي'}</ChatMarkdown>
+        </StrictMode>
+      )
+      const items = container.querySelectorAll('li')
+      const heading = items[1].querySelector(':scope > h2')
+
+      expect(heading).toHaveTextContent('عنوان عربي')
+      expect(items[1]).toHaveAttribute('dir', 'auto')
+      expect(heading).not.toHaveAttribute('dir')
+    })
+
     it('太字と斜体が正しくレンダリングされる', () => {
       render(<ChatMarkdown>{'**太字** と *斜体*'}</ChatMarkdown>)
 
@@ -88,6 +150,26 @@ describe('ChatMarkdown — コードブロックとインラインコードの�
 
       const link = screen.getByRole('link', { name: 'リンク' })
       expect(link).toHaveAttribute('href', 'https://example.com')
+    })
+
+    it.each([
+      { name: '箇条書き', marker: '-', tag: 'ul' },
+      { name: '番号付きリスト', marker: '1.', tag: 'ol' },
+    ])('$name の各段落と項目に方向の自動判定を設定する', ({ marker, tag }) => {
+      const markdown = `${marker} فقرة عربية\n\n${marker} فقرة أخرى\n\n${marker} English item`
+      const { container } = render(<ChatMarkdown>{markdown}</ChatMarkdown>)
+      const list = container.querySelector(tag)!
+      const paragraphs = list.querySelectorAll('li > p')
+      const items = list.querySelectorAll(':scope > li')
+
+      expect(list).toHaveTextContent('فقرة عربية فقرة أخرى English item')
+      expect(paragraphs).toHaveLength(3)
+      expect(items).toHaveLength(3)
+      expect([...items].every((item) => item.getAttribute('dir') === 'auto')).toBe(true)
+      expect(paragraphs[0]).not.toHaveAttribute('dir')
+      expect(paragraphs[1]).not.toHaveAttribute('dir')
+      expect(paragraphs[2]).not.toHaveAttribute('dir')
+      expect([...paragraphs].every((paragraph) => paragraph.getAttribute('lang') === '')).toBe(true)
     })
 
     it(

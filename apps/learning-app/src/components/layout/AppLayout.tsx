@@ -1,6 +1,6 @@
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import {
   BookOpen,
   PanelLeftClose,
@@ -136,6 +136,7 @@ function CourseTree({
   onCourseClick?: (slug: string) => void
   onLectureClick?: (courseSlug: string, lectureSlug: string) => void
 }) {
+  const t = useTranslation()
   const isActiveCourse = course.slug === activeCourseSlug
   const hasLectures = course.lectures && course.lectures.length > 0
   const [expanded, setExpanded] = useState(isActiveCourse)
@@ -155,7 +156,12 @@ function CourseTree({
             className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground"
             aria-label={expanded ? t('nav_collapse') : t('nav_expand')}
           >
-            <ChevronRight className={cn('size-3 transition-transform', expanded && 'rotate-90')} />
+            <ChevronRight
+              className={cn(
+                'size-3 transition-transform rtl:-scale-x-100',
+                expanded && 'rotate-90 rtl:-rotate-90'
+              )}
+            />
           </button>
         ) : (
           <span className="w-5" />
@@ -163,7 +169,7 @@ function CourseTree({
         <button
           onClick={handleCourseClick}
           className={cn(
-            'flex min-w-0 flex-1 items-center rounded-lg px-2 py-1.5 text-left text-sm transition-colors',
+            'flex min-w-0 flex-1 items-center rounded-lg px-2 py-1.5 text-start text-sm transition-colors',
             isActiveCourse && !activeLectureSlug
               ? 'bg-muted font-medium text-foreground'
               : 'text-secondary-foreground hover:bg-muted'
@@ -175,13 +181,13 @@ function CourseTree({
 
       {/* 講義一覧 */}
       {expanded && hasLectures && (
-        <div className="ml-[9px] flex flex-col gap-0.5 border-l border-border pl-[15px]">
+        <div className="ms-[9px] flex flex-col gap-0.5 border-s border-border ps-[15px]">
           {course.lectures!.map((lecture) => (
             <button
               key={lecture.slug}
               onClick={() => onLectureClick?.(course.slug, lecture.slug)}
               className={cn(
-                'flex items-center rounded-lg px-2 py-1.5 text-left text-sm transition-colors',
+                'flex items-center rounded-lg px-2 py-1.5 text-start text-sm transition-colors',
                 lecture.slug === activeLectureSlug && isActiveCourse
                   ? 'bg-muted font-medium text-foreground'
                   : 'text-secondary-foreground hover:bg-muted'
@@ -213,6 +219,7 @@ function ClosedCourses({
   onCourseClick?: (slug: string) => void
   onLectureClick?: (courseSlug: string, lectureSlug: string) => void
 }) {
+  const t = useTranslation()
   const containsActive = courses.some((c) => c.slug === activeCourseSlug)
   const [expanded, setExpanded] = useState(containsActive)
   // AppLayout は画面遷移で再マウントされないため、初期値だけでは、ホームの折りたたみ領域から
@@ -228,18 +235,21 @@ function ClosedCourses({
       <button
         onClick={() => setExpanded(!expanded)}
         aria-expanded={expanded}
-        className="flex w-full items-center gap-1 rounded-lg px-3 py-1 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+        className="flex w-full items-center gap-1 rounded-lg px-3 py-1 text-start text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
       >
         {/* chevron の左端を他のセクション見出しの文字の左端（px-3）に揃え、文字はその右に続ける */}
         <ChevronRight
-          className={cn('size-3 shrink-0 transition-transform', expanded && 'rotate-90')}
+          className={cn(
+            'size-3 shrink-0 transition-transform rtl:-scale-x-100',
+            expanded && 'rotate-90 rtl:-rotate-90'
+          )}
         />
         {t('nav_closed_courses')}
       </button>
       {expanded && (
         // コースの下に講義が入るのと同じ段差（縦線つき）で、見出しの配下であることを示す。
         // コース行の文字は見出しの文字の開始位置より右から始まる
-        <div className="mt-1 ml-[9px] flex flex-col gap-0.5 border-l border-border pl-[15px]">
+        <div className="mt-1 ms-[9px] flex flex-col gap-0.5 border-s border-border ps-[15px]">
           {courses.map((course) => (
             <CourseTree
               key={course.slug}
@@ -263,6 +273,7 @@ function InstructorQuestionListItem({
   instructorQuestion: SidebarInstructorQuestion
   onClick?: (id: string) => void
 }) {
+  const t = useTranslation()
   const answered = instructorQuestion.status === 'answered'
   const StatusIcon = answered ? CircleCheck : Clock
   return (
@@ -271,7 +282,7 @@ function InstructorQuestionListItem({
     <button
       onClick={() => onClick?.(instructorQuestion.id)}
       className={cn(
-        'flex items-center gap-1.5 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-muted',
+        'flex items-center gap-1.5 rounded-lg px-3 py-2 text-start text-sm transition-colors hover:bg-muted',
         instructorQuestion.unread ? 'font-medium text-foreground' : 'text-secondary-foreground'
       )}
     >
@@ -287,7 +298,7 @@ function InstructorQuestionListItem({
       {instructorQuestion.unread && (
         <span
           aria-label={t('nav_instructor_question_unread')}
-          className="ml-auto size-2 shrink-0 rounded-full bg-unread"
+          className="ms-auto size-2 shrink-0 rounded-full bg-unread"
         />
       )}
     </button>
@@ -307,6 +318,7 @@ function InstructorQuestionInbox({
   instructorQuestions: SidebarInstructorQuestion[]
   onInstructorQuestionClick?: (id: string) => void
 }) {
+  const t = useTranslation()
   const unread = instructorQuestions.filter((q) => q.unread)
   const read = instructorQuestions.filter((q) => !q.unread)
   const [readExpanded, setReadExpanded] = useState(false)
@@ -329,7 +341,7 @@ function InstructorQuestionInbox({
             {/* 展開時は下部に「折りたたむ」を出す */}
             <button
               onClick={() => setReadExpanded(false)}
-              className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-left text-sm text-secondary-foreground transition-colors hover:bg-muted"
+              className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-start text-sm text-secondary-foreground transition-colors hover:bg-muted"
             >
               <ChevronUp className="size-3 shrink-0" />
               <span className="truncate">{t('nav_collapse')}</span>
@@ -339,7 +351,7 @@ function InstructorQuestionInbox({
           // 折りたたみ時は「すべて見る」のみ表示し、開くとこのボタンは消える
           <button
             onClick={() => setReadExpanded(true)}
-            className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-left text-sm text-secondary-foreground transition-colors hover:bg-muted"
+            className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-start text-sm text-secondary-foreground transition-colors hover:bg-muted"
           >
             <ChevronDown className="size-3 shrink-0" />
             <span className="truncate">{t('nav_instructor_questions_see_all')}</span>
@@ -380,12 +392,13 @@ function SidebarNav({
   const activeCourses = courses.filter((c) => !c.closed)
   const closedCourses = courses.filter((c) => c.closed)
 
+  const t = useTranslation()
   return (
     <div className="flex flex-col gap-0.5">
       {/* 新しいチャット */}
       <button
         onClick={onNewChat}
-        className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-left text-sm text-secondary-foreground transition-colors hover:bg-muted"
+        className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-start text-sm text-secondary-foreground transition-colors hover:bg-muted"
       >
         <Plus className="size-4" />
         {t('nav_new_chat')}
@@ -462,13 +475,14 @@ function SidebarUserFooter({
   | 'onChangelogClick'
   | 'onLogout'
 >) {
+  const t = useTranslation()
   if (!user) return null
 
   return (
     <div className="shrink-0 border-t border-border px-1 py-2">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button className="flex w-full items-center gap-1.5 rounded-lg px-3 py-2 text-left transition-colors hover:bg-muted">
+          <button className="flex w-full items-center gap-1.5 rounded-lg px-3 py-2 text-start transition-colors hover:bg-muted">
             <CircleUser className="size-4 shrink-0 text-muted-foreground" />
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm text-secondary-foreground">{user.email}</div>
@@ -552,6 +566,7 @@ function SidebarPanel({
     | 'onLogout'
   >
 }) {
+  const t = useTranslation()
   return (
     <>
       {/* ブランドヘッダー + 折りたたみボタン */}
@@ -578,7 +593,7 @@ function SidebarPanel({
           className="rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground tap-target"
           aria-label={t('nav_sidebar_close')}
         >
-          <PanelLeftClose className="size-4" />
+          <PanelLeftClose className="size-4 rtl:-scale-x-100" />
         </button>
       </header>
 
@@ -597,7 +612,7 @@ function SidebarPanel({
 
 /**
  * チャット中心レイアウト。
- * 左に折りたたみ可能なサイドバー、右に広いコンテンツ領域。
+ * 開始側に折りたたみ可能なサイドバー、反対側に広いコンテンツ領域。
  */
 export function AppLayout({
   sidebarOpen,
@@ -625,6 +640,8 @@ export function AppLayout({
   onToggleTheme,
   onLogout,
 }: AppLayoutProps) {
+  const sidebarTriggerRef = useRef<HTMLButtonElement>(null)
+  const t = useTranslation()
   const navProps = {
     courses,
     activeCourseSlug,
@@ -659,8 +676,8 @@ export function AppLayout({
       {/* デスクトップサイドバー */}
       <aside
         className={cn(
-          'hidden flex-col border-r border-border bg-background transition-[width] duration-200 lg:flex',
-          sidebarOpen ? 'w-72' : 'w-0 overflow-hidden border-r-0'
+          'hidden flex-col border-e border-border bg-background transition-[width] duration-200 lg:flex',
+          sidebarOpen ? 'w-72' : 'w-0 overflow-hidden border-e-0'
         )}
       >
         <SidebarPanel
@@ -681,15 +698,16 @@ export function AppLayout({
               className="pointer-events-auto hidden rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground lg:block"
               aria-label={t('nav_sidebar_open')}
             >
-              <PanelLeft className="size-4" />
+              <PanelLeft className="size-4 rtl:-scale-x-100" />
             </button>
           )}
           <button
             onClick={onToggleSidebar}
+            ref={sidebarTriggerRef}
             className="pointer-events-auto rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground tap-target lg:hidden"
             aria-label={t('nav_menu')}
           >
-            <PanelLeft className="size-4" />
+            <PanelLeft className="size-4 rtl:-scale-x-100" />
           </button>
         </div>
 
@@ -707,8 +725,9 @@ export function AppLayout({
           onOpenChange={(open) => {
             if (!open) onToggleSidebar()
           }}
-          side="left"
+          side="start"
           ariaLabel={t('nav_menu')}
+          restoreFocusRef={sidebarTriggerRef}
         >
           <SidebarPanel
             onToggleSidebar={onToggleSidebar}

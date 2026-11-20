@@ -1,8 +1,15 @@
+import { useMemo } from 'react'
 import { resolveMessage, type MessageKey } from '@/i18n/dictionaries'
-import { useLocaleStore, type Locale } from '@/stores/localeStore'
+import { useLocaleStore, useUiLocale, type Locale } from '@/stores/localeStore'
 
 export type { MessageKey } from '@/i18n/dictionaries'
 export type MessageParams = Record<string, string | number>
+
+/** React render 用の翻訳関数。表示 locale を購読し、変更時に同じ subtree を再描画する。 */
+export function useTranslation(): (key: MessageKey, params?: MessageParams) => string {
+  const locale = useUiLocale()
+  return useMemo(() => (key, params) => translate(locale, key, params), [locale])
+}
 
 /**
  * テンプレート文字列内の `{name}` プレースホルダを params の値で置換する。
@@ -18,9 +25,8 @@ function interpolate(template: string, params?: MessageParams): string {
 /**
  * 現在 locale の翻訳文字列を返す module-level 関数。
  *
- * 呼び出しごとに `useLocaleStore.getState()` を評価するため、呼び出し時点での
- * locale が反映される。React 再 render は AppShell の `<div key={locale}>` で
- * 全 sub-tree を re-mount することで保証している (個別 component の subscribe は不要)。
+ * 呼び出しごとに `useLocaleStore.getState()` を評価する。React の render 内では
+ * locale 購読を行う `useTranslation()` を使う。
  */
 export function t(key: MessageKey, params?: MessageParams): string {
   return translate(useLocaleStore.getState().locale, key, params)

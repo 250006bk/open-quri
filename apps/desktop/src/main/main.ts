@@ -1,9 +1,3 @@
-// Quri デスクトップアプリの外殻（検証用）
-//
-// - 画面は learning-app（ローカル demo-api モードでビルドし、app://quri/ で配る。learning-app のコードは変えない）
-// - main が app://quri/v1/* を振り分ける: チャット・スレッドはローカルのバックエンド、そのほかはクラウドの Quri
-// - Auth0 のトークンは main だけが持ち、ChatGPT の資格情報はバックエンドだけが持つ。画面にはどちらも渡さない
-// - ログイン・サインインは OS のブラウザで行う
 import {
   app,
   BrowserWindow,
@@ -49,8 +43,7 @@ function showSetup(): void {
   void mainWindow.loadFile(path.join(__dirname, "..", "renderer", "setup", "setup.html"));
 }
 
-// クラウドがトークンを拒否したら、保存したログイン情報を捨て、準備画面でログインし直してもらう
-// （捨てないと、ローカルの有効期限内は「ログイン済み」と表示され、ログインのボタンが出ない）
+// 捨てないと、ローカルの有効期限内は「ログイン済み」と表示され、ログインのボタンが出ない
 function rejectCloudLogin(): void {
   cloudAuth.logout();
   setTimeout(showSetup, 0);
@@ -115,9 +108,7 @@ function createWindow(): void {
   showSetup();
 }
 
-// 準備画面（クラウドの Quri へのログインと、ChatGPT のサインイン）からだけ呼べる操作。
-// 読み込み中は frame の URL がまだ空のことがあるので、learning-app（app://）からでないことを確かめる
-// （preload も、準備画面にしか操作を公開しない）
+// 読み込み中は frame の URL がまだ空のことがあるので、準備画面であることではなく app:// でないことを確かめる
 function assertFromSetupPage(event: IpcMainInvokeEvent): void {
   const fromSetup =
     event.sender === mainWindow?.webContents && !event.senderFrame?.url.startsWith("app:");
@@ -152,8 +143,7 @@ ipcMain.handle("setup:open-app", async (event) => {
   await mainWindow?.loadURL(`${APP_ORIGIN}/`);
 });
 
-// 教材ファイルの配信元は Web 版のオリジンにしか CORS を許可していないため、app://quri からも読めるようにする
-// （検証用の回避。製品では配信元の CORS にアプリのオリジンを足すか、main 経由で取得する）
+// 試作での回避: 教材ファイルの配信元が CORS で app://quri を許可していない（README の「試作での回避」）
 function allowMaterialsFromApp(): void {
   session.defaultSession.webRequest.onHeadersReceived(
     { urls: [`${materialsOrigin}/*`] },

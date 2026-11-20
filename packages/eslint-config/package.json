@@ -1,0 +1,22 @@
+{
+  "name": "@quri/eslint-config",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.js"
+  },
+  "scripts": {
+    "test:run": "node --test"
+  },
+  "dependencies": {
+    "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
+    "typescript-eslint": "^8.46.4"
+  },
+  "peerDependencies": {
+    "eslint": "^9.39.1"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.1"
+  }
+}

@@ -9,13 +9,7 @@ export type LoginScreenProps = {
   isLoading?: boolean
 }
 
-/**
- * ログイン画面 — 認証前のエントリーポイント。
- * Presentational component: props で受け取った状態を描画するだけ。
- *
- * 未認証時は user_settings から locale を取得できないため、固定文言は英語で
- * ハードコードする (翻訳辞書のキー対象から外す)。ブランド名 "Quri" は不変。
- */
+/** 未認証時は user_settings の locale を取得できないため、文言は翻訳せず英語で固定する */
 export function LoginScreen({ onLogin, isLoading = false }: LoginScreenProps) {
   return (
     <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-background px-4">

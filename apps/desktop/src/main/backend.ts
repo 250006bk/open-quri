@@ -25,8 +25,6 @@ interface BackendCommand {
   env: Record<string, string>;
 }
 
-// 配布用のアプリでは、同梱した Python（Resources/python）と demo-api（Resources/demo-api）で動かす。
-// 開発中は uv でリポジトリのバックエンドを動かす
 function backendCommand(): BackendCommand {
   if (app.isPackaged) {
     const resources = process.resourcesPath;

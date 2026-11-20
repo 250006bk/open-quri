@@ -1,11 +1,10 @@
 import { AlertCircle, Check, Download, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { MaterialDownloadState, MaterialDownloadErrorReason } from '@/features/course'
 
-// started のチェックは「保存を起動した」ことを示す。保存の完了は観測できないため、
-// 「済み」と断定しない役目は読み上げラベル（ダウンロードを開始しました）が持つ
+// started のチェックは保存の起動を示すだけ。完了は観測できないので、読み上げラベルで「開始しました」と伝える
 const STATE_ICON: Record<MaterialDownloadState, React.ReactNode> = {
   idle: <Download className="size-4" aria-hidden="true" />,
   queued: <Download className="size-4" aria-hidden="true" />,
@@ -27,54 +26,64 @@ const ERROR_REASON_KEY = {
   network: 'material_download_error_network',
 } as const
 
-/**
- * 教材カードの右端に置くダウンロードボタン。
- * `state` に応じてアイコンと読み上げラベルが変わり、失敗時は押し直しで再試行できる。
- */
 export function MaterialDownloadButton({
   state = 'idle',
   errorReason,
+  includedInArchive = false,
   onDownload,
 }: {
   /** ダウンロード進行状態 */
   state?: MaterialDownloadState
-  /** 失敗の理由。error 状態のときホバーで表示する（未指定なら汎用の失敗文言） */
+  /** 一括対象中を除き、error状態のホバーとフォーカスで表示する失敗理由（未指定なら汎用文言） */
   errorReason?: MaterialDownloadErrorReason
+  /** 一括保存の対象に含まれる間、個別保存を止める */
+  includedInArchive?: boolean
   /** ボタン押下時のコールバック */
   onDownload: () => void
 }) {
-  const busy = state === 'downloading' || state === 'queued'
+  const t = useTranslation()
+  const busy = includedInArchive || state === 'downloading' || state === 'queued'
+  const displayState = includedInArchive && state === 'error' ? 'idle' : state
   const button = (
     <button
       type="button"
-      // disabled 属性は focus 中の要素に付くと focus が body へ落ちて戻らないため、
-      // キーボード利用者の位置を保つ目的で aria-disabled + クリック無視にしている
+      // disabled 属性だと focus が body へ落ちて戻らないため、aria-disabled + クリック無視で focus 位置を保つ
       onClick={busy ? undefined : onDownload}
       aria-disabled={busy || undefined}
-      aria-label={t(STATE_LABEL_KEY[state])}
+      aria-label={t(
+        includedInArchive && displayState === 'idle'
+          ? 'material_download_included_in_archive'
+          : STATE_LABEL_KEY[displayState]
+      )}
       className={cn(
         'rounded-full p-2 text-muted-foreground/50 transition-colors tap-target',
         'hover:bg-secondary hover:text-foreground dark:hover:bg-secondary/80',
         // disabled にしないぶん、hover の反応を打ち消して「押せない」を見た目でも伝える
         busy &&
           'text-muted-foreground cursor-not-allowed hover:bg-transparent dark:hover:bg-transparent hover:text-muted-foreground',
-        state === 'started' && 'text-primary',
-        state === 'error' && 'text-destructive hover:text-destructive'
+        displayState === 'started' && 'text-primary',
+        !busy && state === 'error' && 'text-destructive hover:text-destructive'
       )}
     >
-      {STATE_ICON[state]}
+      {STATE_ICON[displayState]}
     </button>
   )
 
-  if (state !== 'error') return button
-
-  // 小さな赤アイコンだけでは理由が伝わらないため、失敗時だけホバーで理由を出す
+  // 操作できない理由や失敗理由を、ホバーとフォーカスでも伝える。
   return (
     <Tooltip>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent>
-        {t(errorReason != null ? ERROR_REASON_KEY[errorReason] : 'material_download_error')}
-      </TooltipContent>
+      {(includedInArchive || state === 'error') && (
+        <TooltipContent>
+          {t(
+            includedInArchive
+              ? 'material_download_included_in_archive'
+              : errorReason != null
+                ? ERROR_REASON_KEY[errorReason]
+                : 'material_download_error'
+          )}
+        </TooltipContent>
+      )}
     </Tooltip>
   )
 }

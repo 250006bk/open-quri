@@ -2,7 +2,7 @@ import * as React from 'react'
 import { FileText, ExternalLink, ChevronDown } from 'lucide-react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { cn } from '@/lib/utils'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 /** 引用元1件のデータ */
 export interface CitationSourceItem {
@@ -82,6 +82,7 @@ function CitationSources({
  * クリックで引用元リストを展開/折りたたみする。
  */
 function CitationSourcesTrigger({ count }: { count: number }) {
+  const t = useTranslation()
   return (
     <CollapsibleTrigger className="group inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-1 py-1 text-xs text-foreground/70">
       <span>{t('citation_sources_count', { count })}</span>

@@ -99,6 +99,23 @@ describe('ImmersiveLayout', () => {
   // --- 右パネル（チャット）のレイアウト分岐 ---
 
   describe('右パネルのレイアウト', () => {
+    it('パネルが開いているときに閉じた状態用の開くボタンを表示しない', () => {
+      stubMatchMedia(false)
+      render(
+        <ImmersiveLayout
+          onClose={vi.fn()}
+          sidePanel={<div>チャットパネル</div>}
+          sidePanelOpen
+          onToggleSidePanel={vi.fn()}
+        >
+          <div>コンテンツ</div>
+        </ImmersiveLayout>
+      )
+
+      expect(screen.queryByRole('button', { name: 'パネルを開く' })).not.toBeInTheDocument()
+      expect(screen.getByRole('dialog', { name: 'パネル' })).toBeInTheDocument()
+    })
+
     it('デスクトップ + パネル開で、リサイズ可能なインラインパネルとして描画される', () => {
       stubMatchMedia(true) // isDesktop = true
       render(

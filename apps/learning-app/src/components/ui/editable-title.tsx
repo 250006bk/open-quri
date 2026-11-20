@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { cn } from '@/lib/utils'
 
 export const EDITABLE_TITLE_MAX_LENGTH = 100
@@ -28,6 +28,7 @@ function TitleInput({
   ariaLabel: string
   className?: string
 }) {
+  const t = useTranslation()
   const [draft, setDraft] = React.useState(initialValue)
   const [isSaving, setIsSaving] = React.useState(false)
   const [showSubmitError, setShowSubmitError] = React.useState(false)
@@ -64,6 +65,8 @@ function TitleInput({
       <input
         ref={inputRef}
         autoFocus
+        dir="auto"
+        lang=""
         value={draft}
         // 保存中にフォーカスが失われるため disabled は採らない
         readOnly={isSaving}
@@ -134,7 +137,13 @@ export function EditableTitle({
   className?: string
 }) {
   if (!isEditing) {
-    return <span className={cn('min-w-0 flex-1 truncate', className)}>{value}</span>
+    return (
+      <span className={cn('min-w-0 flex-1 truncate', className)}>
+        <bdi dir="auto" lang="">
+          {value}
+        </bdi>
+      </span>
+    )
   }
   return (
     <TitleInput

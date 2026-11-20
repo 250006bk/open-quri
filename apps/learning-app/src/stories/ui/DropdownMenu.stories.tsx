@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect, userEvent, within } from 'storybook/test'
+import { Provider as DirectionProvider } from '@radix-ui/react-direction'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -7,6 +9,9 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuSubContent,
 } from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
 import {
@@ -24,7 +29,7 @@ import {
 } from 'lucide-react'
 
 const meta = {
-  title: 'UI/DropdownMenu',
+  title: 'Components/ui/DropdownMenu',
   component: DropdownMenu,
   tags: ['autodocs'],
   parameters: { layout: 'centered' },
@@ -162,4 +167,47 @@ export const Destructive: Story = {
       </DropdownMenuContent>
     </DropdownMenu>
   ),
+}
+
+/** RTL 画面のメニューとサブメニューを確認する例。 */
+export const RightToLeft: Story = {
+  render: () => (
+    <DirectionProvider dir="rtl">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline">القائمة</Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem>العنصر الأول</DropdownMenuItem>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>المزيد</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              <DropdownMenuItem>إجراء فرعي</DropdownMenuItem>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </DirectionProvider>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body)
+    await userEvent.click(canvas.getByRole('button', { name: 'القائمة' }))
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}')
+
+    const subTrigger = body.getByRole('menuitem', { name: 'المزيد' })
+    const icon = subTrigger.querySelector('svg')!
+    const window = subTrigger.ownerDocument.defaultView!
+    await expect(icon).toHaveClass('ms-auto', 'rtl:-scale-x-100')
+    await expect(window.getComputedStyle(icon).scale).toBe('-1 1')
+    await expect(
+      Number.parseFloat(window.getComputedStyle(icon).marginInlineStart)
+    ).toBeGreaterThan(0)
+    await expect(icon.getBoundingClientRect().left).toBeLessThan(
+      subTrigger.getBoundingClientRect().left + subTrigger.getBoundingClientRect().width / 2
+    )
+
+    await userEvent.keyboard('{ArrowLeft}')
+    const menus = body.getAllByRole('menu')
+    await expect(menus[1]).toHaveAttribute('data-side', 'left')
+  },
 }

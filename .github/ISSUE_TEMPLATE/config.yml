@@ -1,0 +1,4 @@
+contact_links:
+  - name: 脆弱性の報告
+    url: https://github.com/matsuolab/open-quri/security/advisories/new
+    about: 脆弱性は公開の Issue には書かず、非公開の脆弱性報告で報告してください。

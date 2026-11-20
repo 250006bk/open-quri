@@ -1,6 +1,6 @@
 import { MoreHorizontal, Pencil } from 'lucide-react'
 
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { cn } from '@/lib/utils'
 import {
   DropdownMenu,
@@ -18,6 +18,7 @@ export function ChatRenameMenu({
   ariaLabel: string
   className?: string
 }) {
+  const t = useTranslation()
   return (
     <DropdownMenu>
       <DropdownMenuTrigger

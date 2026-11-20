@@ -24,6 +24,38 @@ Do not add fields, columns, methods, abstractions, or public API surface for a
 hypothetical future use. Prefer omission in public contracts because adding a
 field later is non-breaking while removing one is not.
 
+## SOLID
+
+Follow the SOLID principles. Single responsibility applies to every change: a
+module, class, or function has one reason to change. When a change would give
+it a second reason, split it instead of extending it.
+
+- Open-closed: add behavior behind an existing boundary instead of editing
+  every place that branches on the case.
+- Liskov substitution: an implementation works wherever its interface is
+  expected, without the caller checking which one it has.
+- Interface segregation: keep an interface small enough that no client depends
+  on methods it does not use.
+- Dependency inversion: inner layers define the abstractions they need and
+  outer layers implement them. Inner layers do not import outer layers.
+
+SOLID does not override YAGNI. Introduce an abstraction when a second
+implementation or a real boundary exists, not in anticipation of one.
+
+## Make invalid states unrepresentable
+
+When a combination of values must never occur, shape the type, contract, or
+schema so it cannot be written, instead of allowing it and rejecting it in
+validation. State a kind explicitly rather than leaving it to be inferred from
+which optional fields are present.
+
+## Ubiquitous language
+
+Call the same thing by the same word in the UI, docs, code, and public
+contract. Do not use two words for one thing or one word for two things. When
+the UI language and the code language differ, record the mapping where the
+term is defined.
+
 ## PR hygiene
 
 Before submitting work:

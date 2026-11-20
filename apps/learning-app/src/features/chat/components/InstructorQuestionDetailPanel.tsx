@@ -1,3 +1,4 @@
+import type { RefObject } from 'react'
 import { GraduationCap, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -5,7 +6,7 @@ import { ChatMarkdown } from '@/components/ui/chat-markdown'
 import { OverlayPanel } from '@/components/ui/overlay-panel'
 import { useIsDesktop } from '@/lib/useMediaQuery'
 import { cn } from '@/lib/utils'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 export type InstructorQuestionDetailItem = {
   id: string
@@ -26,6 +27,8 @@ export type InstructorQuestionDetailPanelProps = {
   detail: InstructorQuestionDetailItem | null
   /** 画面幅に関わらず overlay で開く。`useIsDesktop()` はウィンドウ幅で判定するため、教材サイドバーのような狭い容器では true を渡す。 */
   forceOverlay?: boolean
+  /** overlay を閉じた後にフォーカスを戻す操作元。 */
+  restoreFocusRef?: RefObject<HTMLElement | null>
 }
 
 /** ヘッダ + 本文。インライン側パネル / overlay の両方で同じ中身を描画する。 */
@@ -33,6 +36,7 @@ function PanelBody({
   detail,
   onOpenChange,
 }: Pick<InstructorQuestionDetailPanelProps, 'detail' | 'onOpenChange'>) {
+  const t = useTranslation()
   const answered = detail?.status === 'answered'
   return (
     <>
@@ -76,7 +80,11 @@ function PanelBody({
             <p className="text-xs font-medium text-secondary-foreground">
               {t('chat_instructor_question_header')}
             </p>
-            <div className="rounded-xl bg-secondary px-4 py-3 text-sm break-words text-foreground">
+            <div
+              dir="auto"
+              lang=""
+              className="rounded-xl bg-secondary px-4 py-3 text-sm break-words text-foreground"
+            >
               {detail.question}
             </div>
           </div>
@@ -86,7 +94,11 @@ function PanelBody({
               {t('chat_instructor_question_answer_header')}
             </p>
             {detail.answer ? (
-              <div className="chat-markdown rounded-xl border border-border bg-secondary/40 px-4 py-3 text-sm">
+              <div
+                dir="auto"
+                lang=""
+                className="chat-markdown rounded-xl border border-border bg-secondary/40 px-4 py-3 text-sm"
+              >
                 <ChatMarkdown>{detail.answer}</ChatMarkdown>
               </div>
             ) : (
@@ -101,16 +113,15 @@ function PanelBody({
   )
 }
 
-/**
- * 講師とのやりとりの詳細。lg+ ではスレッドの右に並べ、AI 対話とステータス行を見ながら読めるようにする。
- * <lg は並べる余地が無いので overlay として上に重ねる。
- */
+/** lg+ は AI 対話を見ながら読めるようスレッドの右に並べ、<lg は overlay として重ねる。 */
 export function InstructorQuestionDetailPanel({
   open,
   onOpenChange,
   detail,
   forceOverlay = false,
+  restoreFocusRef,
 }: InstructorQuestionDetailPanelProps) {
+  const t = useTranslation()
   const isDesktop = useIsDesktop()
 
   if (isDesktop && !forceOverlay) {
@@ -119,7 +130,7 @@ export function InstructorQuestionDetailPanel({
     return (
       <aside
         aria-label={t('chat_instructor_question_header')}
-        className="flex h-full w-96 shrink-0 flex-col border-l border-border bg-background"
+        className="flex h-full w-96 shrink-0 flex-col border-s border-border bg-background"
       >
         <PanelBody detail={detail} onOpenChange={onOpenChange} />
       </aside>
@@ -130,9 +141,10 @@ export function InstructorQuestionDetailPanel({
     <OverlayPanel
       open={open}
       onOpenChange={onOpenChange}
-      side="right"
+      side="end"
       ariaLabel={t('chat_instructor_question_header')}
       className="w-96"
+      restoreFocusRef={restoreFocusRef}
     >
       <PanelBody detail={detail} onOpenChange={onOpenChange} />
     </OverlayPanel>

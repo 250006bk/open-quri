@@ -1,25 +1,20 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { applyLocale } from '@/lib/i18n'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 /**
- * `messages.t()` が現在の locale 設定を反映した文字列を返すことを確認する。
- * React component から `t('foo_bar')` を直接呼んだとき、render 時点での
- * `useLocaleStore` の値が反映される基本性質を assert する。
- *
- * AppShell の `<div key={locale}>` による subtree remount 自体は React 標準の
- * 仕様 (key 変更時の unmount/mount) に委ねており、ここでは検証対象外。実 UI が
- * locale 切替で翻訳されるかは各画面 test (chat-screen.test.tsx 等) がカバーする。
+ * locale に束縛された翻訳関数が React の locale 購読で更新されることを確認する。
  */
 function ProbeChild() {
+  const t = useTranslation()
   return <div data-testid="probe">{t('home_greeting')}</div>
 }
 
 // マスタ外のため辞書を置けない = 辞書の無い言語の代表
 const NO_DICTIONARY_LOCALE = 'zz'
 
-describe('messages.t() — 現在 locale の文字列を返す', () => {
+describe('useTranslation — 現在 locale の文字列を返す', () => {
   beforeEach(() => {
     applyLocale('ja')
   })
@@ -32,6 +27,15 @@ describe('messages.t() — 現在 locale の文字列を返す', () => {
   it('locale=en で render すると英語文言が返る', () => {
     applyLocale('en')
     render(<ProbeChild />)
+    expect(screen.getByTestId('probe').textContent).toBe('What would you like to learn?')
+  })
+
+  it('locale 切替で同じ component の表示を更新する', () => {
+    render(<ProbeChild />)
+    expect(screen.getByTestId('probe').textContent).toBe('何について学びますか？')
+
+    act(() => applyLocale('en'))
+
     expect(screen.getByTestId('probe').textContent).toBe('What would you like to learn?')
   })
 

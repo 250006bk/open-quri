@@ -1,21 +1,106 @@
-import ReactMarkdown from 'react-markdown'
-import { Children, isValidElement } from 'react'
-import type { ReactElement } from 'react'
+import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown'
+import { Children, createContext, createElement, isValidElement, useContext } from 'react'
+import type { ComponentProps, JSX, ReactElement } from 'react'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import { CodeBlock } from './code-block'
 
+type MarkdownElementProps<Tag extends keyof JSX.IntrinsicElements> = ComponentProps<Tag> &
+  ExtraProps
+
+type MarkdownListItemState = { firstDirectionSource: ExtraProps['node'] }
+
+const MarkdownListContext = createContext<MarkdownListItemState | null>(null)
+
+function cleanMarkdownElementProps<Tag extends keyof JSX.IntrinsicElements>(
+  props: MarkdownElementProps<Tag>
+) {
+  const cleanProps = { ...props }
+  // react-markdown の AST メタデータを DOM へ渡さない。
+  Reflect.deleteProperty(cleanProps, 'node')
+  return cleanProps
+}
+
+function findFirstDirectionSource(node: ExtraProps['node']) {
+  const source = node?.children.find(
+    (child) => child.type === 'element' && (child.tagName === 'p' || /^h[1-6]$/.test(child.tagName))
+  )
+  return source?.type === 'element' ? source : undefined
+}
+
+function autoDirection<Tag extends keyof JSX.IntrinsicElements>(tag: Tag) {
+  return function AutoDirectionBlock(props: MarkdownElementProps<Tag>) {
+    const markdownNode = props.node
+    const cleanProps = cleanMarkdownElementProps<Tag>(props)
+    const listItemState = useContext(MarkdownListContext)
+
+    // 最初の段落または見出しは項目に方向を判定させ、後続ブロックは個別に判定する。
+    if (listItemState?.firstDirectionSource === markdownNode) {
+      return createElement(tag, { ...cleanProps, lang: '' })
+    }
+    return createElement(tag, { ...cleanProps, dir: 'auto', lang: '' })
+  }
+}
+
+function MarkdownListItem(props: MarkdownElementProps<'li'>) {
+  const cleanProps = cleanMarkdownElementProps<'li'>(props)
+  const state = { firstDirectionSource: findFirstDirectionSource(props.node) }
+  return (
+    <MarkdownListContext.Provider value={state}>
+      <li {...cleanProps} dir="auto" lang="" />
+    </MarkdownListContext.Provider>
+  )
+}
+
+function listDirection<Tag extends 'ul' | 'ol'>(tag: Tag) {
+  return function MarkdownList(props: MarkdownElementProps<Tag>) {
+    const cleanProps = cleanMarkdownElementProps<Tag>(props)
+    return createElement(tag, { ...cleanProps, dir: 'auto', lang: '' })
+  }
+}
+
+const listDirectionComponents = {
+  ul: listDirection('ul'),
+  ol: listDirection('ol'),
+  li: MarkdownListItem,
+} satisfies Pick<Components, 'ul' | 'ol' | 'li'>
+
+function TableRenderer(props: MarkdownElementProps<'table'>) {
+  const cleanProps = cleanMarkdownElementProps<'table'>(props)
+  return <table {...cleanProps} dir="ltr" lang="" />
+}
+
+const autoDirectionTags = [
+  'p',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'li',
+  'blockquote',
+  'th',
+  'td',
+] as const
+
+const autoDirectionComponents = Object.fromEntries(
+  autoDirectionTags.map((tag) => [tag, autoDirection(tag)])
+) as Pick<Components, (typeof autoDirectionTags)[number]>
+
 /**
  * react-markdown の components.pre に渡すレンダラ。
  * fenced code block は <pre><code class="language-xxx">...</code></pre> で来るので、
  * 子要素から言語とコード本文を抽出して CodeBlock に委譲する。
- * react-markdown は fenced code block にしか <pre> を生成しないため、
- * 子要素の type を確認せず CodeBlock に引き渡す。
- * rehypeInlineCodeProperty プラグインなしでブロック/インラインを振り分け可能。
  */
 function PreRenderer({ children }: { children?: React.ReactNode }) {
-  if (!isValidElement(children)) return <pre>{children}</pre>
+  if (!isValidElement(children))
+    return (
+      <pre dir="ltr" lang="">
+        {children}
+      </pre>
+    )
   const codeEl = children as ReactElement
   const props = codeEl.props as Record<string, unknown>
   const className = props.className as string | undefined
@@ -28,10 +113,7 @@ function PreRenderer({ children }: { children?: React.ReactNode }) {
   return <CodeBlock code={code} language={language} />
 }
 
-/**
- * react-markdown の components.code に渡すレンダラ。
- * インラインコードのみがここを通る（fenced code block は PreRenderer が捕捉する）。
- */
+/** インラインコードは本文の方向から独立した LTR のまとまりにする。 */
 function InlineCodeRenderer({
   className,
   children,
@@ -39,18 +121,51 @@ function InlineCodeRenderer({
   className?: string
   children?: React.ReactNode
 }) {
-  return <code className={className}>{children}</code>
+  return (
+    <code className={className} dir="ltr" lang="">
+      {children}
+    </code>
+  )
 }
 
-/** チャットメッセージ用 Markdown レンダラー。remark-gfm / remark-math / rehype-katex を一元管理する。 */
+function LinkRenderer(props: MarkdownElementProps<'a'>) {
+  const cleanProps = cleanMarkdownElementProps<'a'>(props)
+  const { href, children, ...anchorProps } = cleanProps
+  return (
+    <a href={href} {...anchorProps}>
+      {children}
+    </a>
+  )
+}
+
+function SpanRenderer(props: MarkdownElementProps<'span'>) {
+  const cleanProps = cleanMarkdownElementProps<'span'>(props)
+  const { className, ...spanProps } = cleanProps
+  const isMath = className?.split(/\s+/).some((name) => name.startsWith('katex')) ?? false
+  return (
+    <span
+      className={className}
+      {...spanProps}
+      dir={isMath ? 'ltr' : undefined}
+      lang={isMath ? '' : undefined}
+    />
+  )
+}
+
+/** チャットメッセージ用 Markdown レンダラー。 */
 export function ChatMarkdown({ children }: { children: string }) {
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm, remarkMath]}
       rehypePlugins={[rehypeKatex]}
       components={{
+        ...autoDirectionComponents,
+        ...listDirectionComponents,
+        a: LinkRenderer,
+        span: SpanRenderer,
         code: InlineCodeRenderer,
         pre: PreRenderer,
+        table: TableRenderer,
       }}
     >
       {children}

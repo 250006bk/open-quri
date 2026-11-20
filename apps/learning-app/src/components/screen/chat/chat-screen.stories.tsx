@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, within } from 'storybook/test'
 import { ChatScreen } from './chat-screen'
+import { applyLocale } from '@/lib/i18n'
 import type {
   ChatInstructorQuestionConfig,
   ChatMessageItem,
@@ -11,7 +12,7 @@ import { AppLayout, type SidebarInstructorQuestion } from '@/components/layout/A
 import { mockSidebarProps } from '../_shared/mock-sidebar-data'
 
 const meta = {
-  title: 'Screen/ChatScreen',
+  title: 'Screens/ChatScreen',
   component: ChatScreen,
   tags: ['autodocs'],
   parameters: { layout: 'fullscreen' },
@@ -20,10 +21,7 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-/**
- * 全 story 共通の AppLayout ラッパ。講師への質問の story ではサイドメニューの
- * 「講師への質問」一覧も連動させるため、decorator ではなくハーネス側で組む。
- */
+/** 講師への質問の一覧をサイドメニューと連動させるため、decorator ではなくハーネス側で組む */
 function ChatLayout({
   children,
   defaultSidebarOpen = true,
@@ -53,12 +51,7 @@ function ChatLayout({
   )
 }
 
-/**
- * 全 story 共通の「講師にも質問する」設定（送信可）。どの story でも AI 回答下の
- * アイコンボタンから Popover を開き、送信 → 確認ビューまで試せる。
- * ボタンが押せない状態（スコープ未設定 / 回答待ち）のバリエーションは
- * screen ではなく UI/ChatMessage 側の story で表現する。
- */
+/** 押せない状態のバリエーションは Components/ui/ChatMessage 側の story で表現する */
 function useAskInstructor(
   scopeLabel?: string,
   withCoachmark = false
@@ -265,6 +258,123 @@ export const NoScope: Story = {
   render: () => <NoScopeStory />,
 }
 
+const mixedLanguageMessages: ChatMessageItem[] = [
+  {
+    ...mockMessages[0],
+    id: 'mixed-user',
+    content: 'مرحبا English (42) https://example.com',
+  },
+  {
+    ...mockMessages[1],
+    id: 'mixed-assistant',
+    content: `هذا نص عربي مع [English link](https://example.com) ورمز \x60value = 42\x60 ومعادلة $x + y$.
+
+Start at https://example.com ثم تابع بالعربية.
+
+[رابط عربي](https://example.com)
+
+## English heading
+
+- فقرة عربية
+
+- فقرة أخرى
+
+- English list item
+
+| عربية | English |
+| --- | --- |
+| قيمة | value |
+
+\x60\x60\x60javascript
+const result = "hello"
+\x60\x60\x60`,
+    citations: [
+      {
+        ...mockMessages[1].citations![0],
+        title: 'مصدر English',
+        excerpt: 'اقتباس بالعربية مع English',
+        documentId: 'mixed-document',
+        documentLocale: 'ar',
+        pageNumber: 2,
+      },
+    ],
+  },
+]
+
+function MixedLanguageStory() {
+  const [input, setInput] = useState('مرحبا English (42) https://example.com')
+  const [submitted, setSubmitted] = useState<string | null>(null)
+  const [uiDirection, setUiDirection] = useState<'ltr' | 'rtl'>('ltr')
+  const messages = submitted
+    ? [...mixedLanguageMessages, { id: 'submitted', role: 'user' as const, content: submitted }]
+    : mixedLanguageMessages
+
+  return (
+    <div dir={uiDirection}>
+      <ChatLayout>
+        <ChatScreen
+          messages={messages}
+          inputValue={input}
+          inputPrefix={
+            <div className="flex items-center gap-2 py-1">
+              <button
+                type="button"
+                className="rounded border px-2 py-1 text-xs"
+                onClick={() => {
+                  applyLocale('ar')
+                  setUiDirection('rtl')
+                }}
+              >
+                Arabic UI
+              </button>
+              <button
+                type="button"
+                className="rounded border px-2 py-1 text-xs"
+                onClick={() => {
+                  applyLocale('en')
+                  setUiDirection('ltr')
+                }}
+              >
+                English UI
+              </button>
+            </div>
+          }
+          onInputChange={setInput}
+          onSubmit={(value) => {
+            setSubmitted(value)
+            setInput('')
+          }}
+        />
+      </ChatLayout>
+    </div>
+  )
+}
+
+/** UI の LTR / RTL を切り替え、混在言語のリンク・リスト・コード・数式・表の本文方向を確認する */
+export const MixedLanguage: Story = {
+  render: () => <MixedLanguageStory />,
+  play: async ({ canvas }) => {
+    const window = canvas.getByText('فقرة عربية').ownerDocument.defaultView!
+
+    for (const buttonName of ['Arabic UI', 'English UI']) {
+      await userEvent.click(canvas.getByRole('button', { name: buttonName }))
+      const currentParagraph = canvas.getByText('فقرة عربية')
+      const arabicItem = currentParagraph.closest('li')!
+      const englishItem = canvas.getByText('English list item').closest('li')!
+      const link = canvas.getByRole('link', { name: 'رابط عربي' })
+      const linkParagraph = link.closest('p')!
+
+      await expect(window.getComputedStyle(arabicItem).direction).toBe('rtl')
+      await expect(window.getComputedStyle(englishItem).direction).toBe('ltr')
+      await expect(window.getComputedStyle(currentParagraph).direction).toBe('rtl')
+      await expect(
+        Number.parseFloat(window.getComputedStyle(arabicItem).marginRight)
+      ).toBeGreaterThan(Number.parseFloat(window.getComputedStyle(arabicItem).marginLeft))
+      await expect(window.getComputedStyle(linkParagraph).direction).toBe('rtl')
+    }
+  },
+}
+
 /** 空状態（サジェストあり） */
 function EmptyStory() {
   const [input, setInput] = useState('')
@@ -381,13 +491,6 @@ const answeredStatusRow: ChatMessageItem = {
   content: '',
 }
 
-/**
- * 講師に質問を送ったあと、回答を待っている状態。タイムラインに「講師に質問を送りました」の
- * ステータス行が出て、サイドメニューの「講師への質問」一覧にも回答待ちとして出る。
- * ステータス行・一覧のどちらをクリックしても、右の詳細パネルに質問文と「回答待ち」が出る。
- *
- * @summary 回答待ちの質問がタイムラインとサイドメニューの両方に出る
- */
 function InstructorQuestionWaitingStory() {
   const [input, setInput] = useState('')
   const [panelOpen, setPanelOpen] = useState(false)
@@ -428,17 +531,11 @@ function InstructorQuestionWaitingStory() {
   )
 }
 
+/** 回答待ちの質問はタイムラインとサイドメニューの両方に出て、どちらからも詳細パネルを開ける */
 export const InstructorQuestionWaiting: Story = {
   render: () => <InstructorQuestionWaitingStory />,
 }
 
-/**
- * 講師から回答が届いた状態。タイムラインに「講師から回答が届きました」のステータス行が出て、
- * サイドメニューの「講師への質問」一覧には未読ドット付きで出る。ステータス行・一覧の
- * どちらかから詳細パネルを開いて回答を確認すると、未読ドットが消える。
- *
- * @summary 新着回答の未読ドットと、開いて既読になる流れ
- */
 function InstructorQuestionAnsweredStory() {
   const [input, setInput] = useState('')
   const [panelOpen, setPanelOpen] = useState(false)
@@ -491,20 +588,13 @@ QK^T を √d_k で割るのは、次元 d_k が大きいほど内積の分散�
   )
 }
 
+/** 新着回答は未読ドット付きで出て、詳細パネルを開くと既読になる */
 export const InstructorQuestionAnswered: Story = {
   render: () => <InstructorQuestionAnsweredStory />,
 }
 
 // --- メッセージ編集とバージョン分岐 ---
 
-/**
- * 同じ質問を編集して作った兄弟バージョン（往復）を ‹ n/m › で切り替える状態。
- * 編集 = 元の往復を書き換えるのではなく、同じ親を持つ新バージョンを足す方式のため、
- * 1つの往復に複数バージョンが並ぶ。吹き出し下のページネーションで前後の版に移動でき、
- * 移動すると質問と AI 応答の両方がその版のものに入れ替わる。
- *
- * @summary 編集で生まれた複数バージョンを ‹ n/m › で切り替える
- */
 const seqVersions = [
   {
     user: 'Reactとは何ですか？',
@@ -563,18 +653,11 @@ function MessageVersionsStory() {
   )
 }
 
+/** 編集は往復を書き換えず新バージョンを足すので、‹ n/m › で質問と AI 応答をまとめて切り替えられる */
 export const MessageVersions: Story = {
   render: () => <MessageVersionsStory />,
 }
 
-/**
- * ユーザーメッセージの編集フロー。質問の吹き出しにホバー（PC）すると鉛筆アイコンが出て、
- * クリックすると吹き出しが編集用 textarea（キャンセル / 送信）に変わる。送信すると元の往復は
- * 残したまま編集後の内容で新バージョンが足され、‹ n/m › で元の版に戻れるようになる。
- * （ホバーできないタッチ端末では鉛筆アイコンを常時表示する。編集 UI 自体は PC と共用。）
- *
- * @summary 鉛筆 → textarea → 送信で新バージョンが生まれる編集フロー
- */
 function MessageEditingStory() {
   const [input, setInput] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -639,6 +722,7 @@ function MessageEditingStory() {
   )
 }
 
+/** 鉛筆 → textarea → 送信で新バージョンが足され、‹ n/m › で元の版に戻れる */
 export const MessageEditing: Story = {
   render: () => <MessageEditingStory />,
 }

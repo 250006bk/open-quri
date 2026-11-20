@@ -6,6 +6,7 @@ import {
   PromptInputTextarea,
   PromptInputActions,
   PromptInputSubmit,
+  PromptInputContextPicker,
 } from './prompt-input'
 
 /** 折返しは flex そのもので jsdom には無いため、flex に委ねられない改行の分岐だけを見る。 */
@@ -26,6 +27,74 @@ function Fixture({ value, onChange }: { value?: string; onChange?: (v: string) =
 const form = () => screen.getByPlaceholderText('質問を入力').closest('form')!
 
 describe('PromptInput', () => {
+  it('教材検索欄は空欄で親方向を継承し、検索語から方向を自動判定する', async () => {
+    render(
+      <div dir="rtl">
+        <PromptInput>
+          <PromptInputContextPicker available={[{ id: 'doc-1', title: 'ملف English' }]} />
+        </PromptInput>
+      </div>
+    )
+    fireEvent.click(screen.getByRole('button'))
+
+    const search = await screen.findByPlaceholderText('情報源を検索…')
+    expect(search).not.toHaveAttribute('dir')
+
+    fireEvent.change(search, { target: { value: 'English' } })
+
+    expect(search).toHaveAttribute('dir', 'auto')
+  })
+
+  it('空欄では親方向を継承し、入力すると内容から方向を自動判定する', () => {
+    render(
+      <div dir="rtl">
+        <Fixture />
+      </div>
+    )
+
+    const textarea = screen.getByPlaceholderText('質問を入力')
+    expect(textarea).not.toHaveAttribute('dir')
+
+    fireEvent.input(textarea, { target: { value: 'https://example.com' } })
+    expect(textarea).toHaveAttribute('dir', 'auto')
+
+    fireEvent.input(textarea, { target: { value: '' } })
+    expect(textarea).not.toHaveAttribute('dir')
+  })
+
+  it('RTL中に入力したURLは defaultValue が空へ更新されても自動方向を保つ', async () => {
+    function ChangingDefaultValue() {
+      const [defaultValue, setDefaultValue] = useState('以前の下書き')
+
+      return (
+        <div dir="rtl">
+          <button type="button" onClick={() => setDefaultValue('')}>
+            下書きを空にする
+          </button>
+          <PromptInput onSubmit={(e) => e.preventDefault()}>
+            <PromptInputTextarea placeholder="質問を入力" defaultValue={defaultValue} />
+            <PromptInputActions>
+              <PromptInputSubmit>送信</PromptInputSubmit>
+            </PromptInputActions>
+          </PromptInput>
+        </div>
+      )
+    }
+
+    render(<ChangingDefaultValue />)
+    const textarea = screen.getByPlaceholderText('質問を入力')
+    const url = 'https://example.com'
+    fireEvent.input(textarea, { target: { value: url } })
+
+    expect(textarea).toHaveValue(url)
+    expect(textarea).toHaveAttribute('dir', 'auto')
+
+    fireEvent.click(screen.getByRole('button', { name: '下書きを空にする' }))
+
+    await waitFor(() => expect(textarea).toHaveValue(url))
+    expect(textarea).toHaveAttribute('dir', 'auto')
+  })
+
   it('改行が無いときはアクションを同じ行に置いたままにする', () => {
     render(<Fixture />)
 
@@ -80,5 +149,8 @@ describe('PromptInput', () => {
 
     form().reset()
     await waitFor(() => expect(form()).not.toHaveAttribute('data-hard-break'))
+    await waitFor(() =>
+      expect(screen.getByPlaceholderText('質問を入力')).not.toHaveAttribute('dir')
+    )
   })
 })

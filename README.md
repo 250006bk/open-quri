@@ -59,9 +59,14 @@ MSW モックモードで教材ビューア（PDF / Jupyter Notebook）を手元
 
 ```bash
 pnpm test           # 各ワークスペースの単体テスト
-pnpm lint           # learning-app の ESLint
+pnpm lint           # TypeScript の各パッケージの ESLint
 pnpm format         # Prettier
 ```
+
+## 貢献・脆弱性の報告
+
+- 現在、メンテナー以外からの Pull Request は受け付けていません。提案やバグ報告は Issue で受け付けています。詳しくは [CONTRIBUTING.md](CONTRIBUTING.md) を参照してください。
+- 脆弱性は公開の Issue には書かず、[SECURITY.md](SECURITY.md) の手順で非公開で報告してください。
 
 ## 開発上の注意
 

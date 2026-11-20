@@ -3,7 +3,7 @@ import type { FallbackProps } from 'react-error-boundary'
 import { Button } from '@/components/ui/button'
 import ErrorDiagnostic from '@/components/ErrorDiagnostic'
 import { formatErrorDiagnostic } from '@/lib/diagnostics'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 /**
  * アプリ全体の最後の砦。render 中に throw された想定外の例外を捕捉する。
@@ -14,6 +14,7 @@ import { t } from '@/i18n/messages'
  * にする。Auth0 / Router など壊れている可能性のある context には依存しない。
  */
 export default function RootErrorFallback({ error }: FallbackProps) {
+  const t = useTranslation()
   return (
     <div className="flex min-h-dvh items-center justify-center bg-background px-4">
       <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-xl bg-card p-6 text-center">

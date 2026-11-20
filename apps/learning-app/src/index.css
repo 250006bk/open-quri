@@ -311,7 +311,7 @@ body::after {
   .chat-markdown ol {
     margin-top: 0.5em;
     margin-bottom: 0.5em;
-    padding-left: 1.5em;
+    padding-inline: 0;
   }
 
   .chat-markdown ul {
@@ -325,6 +325,8 @@ body::after {
   .chat-markdown li {
     margin-top: 0.25em;
     margin-bottom: 0.25em;
+    /* 混在リストでも各項目の読み始める側にマーカーの余白を確保する。 */
+    margin-inline-start: 1.5em;
   }
 
   .chat-markdown strong {
@@ -384,7 +386,7 @@ body::after {
 
   .chat-markdown th {
     font-weight: 600;
-    text-align: left;
+    text-align: start;
     padding: 0.5rem 0.75rem;
     border-bottom: 2px solid var(--border);
   }
@@ -397,8 +399,8 @@ body::after {
   .chat-markdown blockquote {
     margin-top: 0.75em;
     margin-bottom: 0.75em;
-    padding-left: 1rem;
-    border-left: 3px solid var(--border);
+    padding-inline-start: 1rem;
+    border-inline-start: 3px solid var(--border);
     color: var(--secondary-foreground);
   }
 
@@ -411,6 +413,20 @@ body::after {
   /* KaTeX 数式レンダリング */
   .chat-markdown .katex {
     font-size: 1.1em;
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+
+  /* 基準線を維持し、分数・根号の描画余白をスクロール領域に含める。 */
+  .chat-markdown .katex:not(.katex-display .katex) {
+    display: inline-grid;
+    max-width: 100%;
+  }
+
+  .chat-markdown .katex:not(.katex-display .katex) > .katex-html {
+    overflow-x: auto;
+    padding-block: 0.5em;
+    margin-block: -0.5em;
   }
 
   .chat-markdown .katex-display {
@@ -418,5 +434,7 @@ body::after {
     overflow-y: hidden;
     margin-top: 0.75em;
     margin-bottom: 0.75em;
+    direction: ltr;
+    unicode-bidi: isolate;
   }
 }

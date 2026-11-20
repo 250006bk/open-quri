@@ -19,6 +19,8 @@ function ChatMessage({
     >
       <div
         data-slot="chat-message-bubble"
+        dir={role === 'user' ? 'auto' : undefined}
+        lang={role === 'user' ? '' : undefined}
         className={cn(
           'max-w-[85%]',
           role === 'user' &&

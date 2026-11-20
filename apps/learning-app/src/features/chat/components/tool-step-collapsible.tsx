@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Check, ChevronRight, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import type { ToolStep } from '../stores/chatStore'
 import { getToolLabel } from './tool-labels'
 
@@ -9,11 +9,8 @@ export type ToolStepCollapsibleProps = {
   step: ToolStep
 }
 
-/**
- * ツール呼び出しステップの折りたたみ表示コンポーネント。
- * ヘッダーにステータスアイコン + ツール名、展開時に入力/出力の詳細を表示する。
- */
 export function ToolStepCollapsible({ step }: ToolStepCollapsibleProps) {
+  const t = useTranslation()
   const [expanded, setExpanded] = useState(false)
   const label = getToolLabel(step.toolName, step.status)
   const canExpand = step.status !== 'running'

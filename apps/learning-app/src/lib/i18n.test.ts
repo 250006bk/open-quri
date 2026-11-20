@@ -35,21 +35,9 @@ describe('applyLocale', () => {
     expect(useLocaleStore.getState().locale).toBe('en')
   })
 
-  it('<html lang> を更新する', () => {
-    applyLocale('en')
-    expect(document.documentElement.lang).toBe('en')
-  })
-
-  it('ja に切り替えると <html lang> も ja になる', () => {
-    document.documentElement.lang = 'en'
-    applyLocale('ja')
-    expect(document.documentElement.lang).toBe('ja')
-  })
-
-  it('辞書の無い言語は store にはそのコードを渡し <html lang> は UI ラベル言語の en になる', () => {
+  it('辞書の無い言語も store にはそのコードを保持する', () => {
     applyLocale(NO_DICTIONARY_LOCALE)
     expect(useLocaleStore.getState().locale).toBe(NO_DICTIONARY_LOCALE)
-    expect(document.documentElement.lang).toBe('en')
   })
 })
 

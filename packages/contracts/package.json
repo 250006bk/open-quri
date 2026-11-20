@@ -17,9 +17,12 @@
     "generate:openapi:py": "uv run --extra dev datamodel-codegen",
     "generate:sse": "pnpm generate:sse:ts",
     "generate:sse:ts": "npx json-schema-to-typescript --cwd sse sse/chat-stream-event.json > ts-client/sse.d.ts",
-    "lint:spec": "npx @stoplight/spectral-cli lint openapi/root.yaml"
+    "lint:spec": "npx @stoplight/spectral-cli lint openapi/root.yaml",
+    "lint": "eslint ."
   },
   "devDependencies": {
+    "@quri/eslint-config": "workspace:*",
+    "eslint": "^9.39.1",
     "json-schema-to-typescript": "^15.0.0",
     "openapi-typescript": "^7.6.1"
   },

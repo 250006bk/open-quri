@@ -5,13 +5,14 @@ import { Button } from '@/components/ui/button'
 import ErrorDiagnostic from '@/components/ErrorDiagnostic'
 import LoginPage from '@/pages/LoginPage'
 import { formatErrorDiagnostic } from '@/lib/diagnostics'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 interface AuthGuardProps {
   children: ReactNode
 }
 
 export default function AuthGuard({ children }: AuthGuardProps) {
+  const t = useTranslation()
   const { isAuthenticated, isLoading, error, loginWithRedirect } = useAuth0()
 
   if (isLoading) {

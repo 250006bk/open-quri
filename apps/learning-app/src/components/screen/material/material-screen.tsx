@@ -4,8 +4,9 @@ import { ImmersiveLayout } from '@/components/layout/ImmersiveLayout'
 import { ChatPanel, ChatPanelHeader } from '@/components/ui/chat'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ChatConversation, type ChatConversationProps } from '@/features/chat'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { ChatHistoryList } from '../_shared/chat-history-list'
+import { PageCount } from '../_shared/page-count'
 import type { ChatHistoryItem } from '../_shared/types'
 
 // --- 型定義 ---
@@ -37,7 +38,6 @@ export type MaterialScreenProps = MaterialChatProps & {
   /** 閉じるボタン押下時のコールバック */
   onClose: () => void
 
-  // --- ページ表示（read-only。縦スクロール化に伴いページ送りは廃止） ---
   /** 現在のページ番号（1始まり） */
   currentPage?: number
   /** 総ページ数 */
@@ -49,7 +49,6 @@ export type MaterialScreenProps = MaterialChatProps & {
   /** ピルの外に独立して置くヘッダーアクション（ラベル付きボタン等） */
   headerStandaloneActions?: ReactNode
 
-  // --- チャットパネル（メッセージ・入力欄まわりの prop は MaterialChatProps に含まれる） ---
   /** パネルの開閉状態 */
   chatPanelOpen?: boolean
   /** パネル開閉トグル */
@@ -81,11 +80,7 @@ export type MaterialChatPanelProps = MaterialChatProps & {
 
 const noop = () => {}
 
-/**
- * 教材ページのサイドバーに出すチャット。
- *
- * 教材固有のヘッダーと空状態を共通チャットへ追加する。
- */
+/** 教材ページのサイドバーに出すチャット。教材固有のヘッダーと空状態を共通チャットへ足す */
 export function MaterialChatPanel({
   onNewChat,
   onClose,
@@ -97,10 +92,12 @@ export function MaterialChatPanel({
   onInputChange = noop,
   onSubmit = noop,
   messages = [],
-  placeholder = t('material_chat_placeholder'),
+  placeholder,
   instructorQuestionDetail,
   ...chatProps
 }: MaterialChatPanelProps) {
+  const t = useTranslation()
+  const inputPlaceholder = placeholder ?? t('material_chat_placeholder')
   const [historyOpen, setHistoryOpen] = useState(false)
   const historyEditingRef = useRef(false)
   const recentChats =
@@ -167,7 +164,7 @@ export function MaterialChatPanel({
             className="inline-flex rounded-full border border-border glass p-2 text-secondary-foreground transition-colors hover:text-foreground tap-target"
             aria-label={t('material_chat_close')}
           >
-            <PanelRightClose className="size-4" />
+            <PanelRightClose className="size-4 rtl:-scale-x-100" />
           </button>
         )}
       </ChatPanelHeader>
@@ -180,7 +177,7 @@ export function MaterialChatPanel({
           inputValue={inputValue}
           onInputChange={onInputChange}
           onSubmit={onSubmit}
-          placeholder={placeholder}
+          placeholder={inputPlaceholder}
           emptyPrompt={t('material_chat_empty')}
           emptyStateFooter={recentChats}
           // 教材サイドバーでは詳細を overlay で開く。
@@ -195,10 +192,7 @@ export function MaterialChatPanel({
 
 // --- メインコンポーネント ---
 
-/**
- * 教材閲覧画面 — ImmersiveLayout ベースの没入型ビューア + チャットパネル。
- * Presentational component: props で受け取った状態を描画するだけ。
- */
+/** 没入型の教材ビューアとチャットパネル。props で受け取った状態を描画するだけ */
 export function MaterialScreen({
   children,
   onClose,
@@ -216,6 +210,7 @@ export function MaterialScreen({
   onRenameChat,
   ...chatProps
 }: MaterialScreenProps) {
+  const t = useTranslation()
   const [panelOpen, setPanelOpen] = useState(chatPanelOpen)
 
   useEffect(() => {
@@ -234,9 +229,7 @@ export function MaterialScreen({
     headerActions ??
     (currentPage != null && totalPages != null ? (
       <>
-        <span className="text-xs tabular-nums text-secondary-foreground">
-          {currentPage} / {totalPages}
-        </span>
+        <PageCount currentPage={currentPage} totalPages={totalPages} />
         {onDownload && (
           <button
             onClick={onDownload}

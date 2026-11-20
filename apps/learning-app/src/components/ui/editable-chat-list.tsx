@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { MessageCircle } from 'lucide-react'
 
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { cn } from '@/lib/utils'
 import { ChatRenameMenu } from '@/components/ui/chat-rename-menu'
 import { EditableTitle } from '@/components/ui/editable-title'
@@ -31,14 +31,26 @@ export function EditableChatList<T extends EditableChatItem>({
   onEditingChange?: (editing: boolean) => void
   className?: string
 }) {
+  const t = useTranslation()
   const [editingId, setEditingId] = React.useState<string | null>(null)
   const titleButtonRefs = React.useRef(new Map<string, HTMLButtonElement>())
 
+  // 名前変更は await の後に確定されるため、再レンダリングが requestAnimationFrame より
+  // 後にずれ込み、タイトルボタンが未マウントのままフォーカスが失われることがある。
+  // そのためコミット後の effect でフォーカスを戻す。
+  const focusAfterEditRef = React.useRef<string | null>(null)
+
   const endEditing = (chatId: string) => {
+    focusAfterEditRef.current = chatId
     setEditingId(null)
     onEditingChange?.(false)
-    requestAnimationFrame(() => titleButtonRefs.current.get(chatId)?.focus())
   }
+
+  React.useEffect(() => {
+    if (editingId !== null || focusAfterEditRef.current === null) return
+    titleButtonRefs.current.get(focusAfterEditRef.current)?.focus()
+    focusAfterEditRef.current = null
+  }, [editingId])
 
   const isSidebar = variant === 'sidebar'
 
@@ -50,7 +62,7 @@ export function EditableChatList<T extends EditableChatItem>({
           <div
             key={chat.id}
             className={cn(
-              'group relative flex w-full items-center text-left text-sm transition-colors hover:text-foreground',
+              'group relative flex w-full items-center text-start text-sm transition-colors hover:text-foreground',
               isSidebar ? 'rounded-lg text-secondary-foreground' : 'text-foreground/80',
               chat.id === activeChatId
                 ? 'bg-muted font-medium text-foreground'
@@ -84,23 +96,27 @@ export function EditableChatList<T extends EditableChatItem>({
                 }}
                 onClick={() => onChatClick?.(chat)}
                 className={cn(
-                  'flex min-w-0 flex-1 items-center text-left outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'flex min-w-0 flex-1 items-center text-start outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   isSidebar ? 'gap-1.5 rounded-lg px-3 py-2' : 'gap-2.5 px-2 py-2.5',
-                  onRenameChat && 'pr-12 lg:pr-8'
+                  onRenameChat && 'pe-12 lg:pe-8'
                 )}
               >
                 <MessageCircle
                   className={cn('size-3.5 shrink-0', !isSidebar && 'text-muted-foreground')}
                 />
-                <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-left [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]">
+                <bdi
+                  dir="auto"
+                  lang=""
+                  className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-start [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] [&:dir(rtl)]:[mask-image:linear-gradient(to_left,black_calc(100%-2rem),transparent)]"
+                >
                   {chat.title}
-                </span>
+                </bdi>
               </button>
             )}
             {onRenameChat && editingId === null && (
               <ChatRenameMenu
                 ariaLabel={t('chat_more_actions_for', { title: chat.title })}
-                className="absolute right-1 top-1/2 -translate-y-1/2"
+                className="absolute end-1 top-1/2 -translate-y-1/2"
                 onRename={() => {
                   setEditingId(chat.id)
                   onEditingChange?.(true)

@@ -5,6 +5,7 @@ import { useViewTransitionNavigate as useNavigate } from '@/lib/useViewTransitio
 import { ErrorBoundary } from 'react-error-boundary'
 import { Download, ExternalLink, FolderOpen, ZoomIn, ZoomOut } from 'lucide-react'
 import { MaterialScreen } from '@/components/screen/material/material-screen'
+import { PageCount } from '@/components/screen/_shared/page-count'
 import { CitationPreviewDialog } from '@/components/screen/_shared/citation-preview-dialog'
 import { Button } from '@/components/ui/button'
 import type { CitationSourceItem } from '@/components/ui/citation-sources'
@@ -37,7 +38,7 @@ import {
   useColabOpenedStore,
   useMaterialLastPageStore,
 } from '@/features/course'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
 import { useFireOnce } from '@/lib/useFireOnce'
 import { materialDownloadFileName, selectedMaterialDocument } from '@/lib/material-document'
@@ -84,6 +85,7 @@ function joinHeaderActions(...groups: ReactNode[]) {
 }
 
 function MaterialContent({ courseSlug, materialId }: { courseSlug: string; materialId: string }) {
+  const t = useTranslation()
   const navigate = useNavigate()
   const $api = useApi()
   const [inputValue, setInputValue] = useState('')
@@ -377,9 +379,11 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
   const viewerActions =
     totalPages != null ? (
       <>
-        <span className="whitespace-nowrap text-xs tabular-nums text-secondary-foreground">
-          {currentPage} / {totalPages}
-        </span>
+        <PageCount
+          currentPage={currentPage}
+          totalPages={totalPages}
+          className="whitespace-nowrap"
+        />
         <div className="mx-1 h-4 w-px bg-secondary-foreground/30" />
         <button
           onClick={() => setZoom((z) => Math.max(0.25, z - 0.25))}
@@ -478,6 +482,7 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
 }
 
 export default function MaterialPage() {
+  const t = useTranslation()
   const { courseSlug, materialId } = useParams<{
     courseSlug: string
     materialId: string

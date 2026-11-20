@@ -71,8 +71,7 @@ export function useMessageFeedback({
       })
 
       try {
-        // 成否は response.ok で判定する。openapi-fetch の error は「読み取ったエラー本文」で、
-        // 本文が空の 5xx では空文字（falsy）になり、error だけを見ると失敗を取りこぼす。
+        // openapi-fetch の error は本文が空だと空文字（falsy）なので、成否は response.ok で見る
         if (next === null) {
           const { response } = await client.DELETE('/v1/messages/{message_id}/feedback', {
             params: { path: { message_id: messageId } },

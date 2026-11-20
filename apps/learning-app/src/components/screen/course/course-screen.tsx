@@ -1,16 +1,8 @@
-import { ArrowUp, Info } from 'lucide-react'
-import {
-  PromptInput,
-  PromptInputTextarea,
-  PromptInputActions,
-  PromptInputSubmit,
-  PromptInputContextPicker,
-  PromptInputContextChips,
-} from '@/components/ui/prompt-input'
+import { Info } from 'lucide-react'
 import type { PromptInputContextItem } from '@/components/ui/prompt-input'
-import { ChatSuggestions, ChatSuggestion } from '@/components/ui/chat-suggestion'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { ChatHistoryList } from '../_shared/chat-history-list'
+import { ChatPromptComposer } from '../_shared/chat-prompt-composer'
 import { LectureScheduleList } from '../_shared/lecture-schedule-list'
 import type { LectureScheduleItem } from '../_shared/lecture-schedule-list'
 import type { MaterialFileType } from '../_shared/material-card'
@@ -29,16 +21,9 @@ export type CourseMaterialItem = {
   thumbnailUrl: string | null
   /** 補助テキスト（例: 'PDF · 3ページ', '外部リンク'） */
   description?: string
-  /**
-   * LinkDocument の外部 URL。HTTP(S) リンクのときに設定される。
-   * 非 HTTP(S) の LinkDocument の場合は null（クリック不可として表示）。
-   * FileDocument の場合も null。
-   */
+  /** HTTP(S) の LinkDocument の外部 URL。非 HTTP(S) のリンク（クリック不可）と FileDocument は null */
   externalUrl: string | null
-  /**
-   * インデックス処理が skipped かどうか。true の場合、受講生に
-   * 「この資料に対する質問は現在サポートされていません」の補助テキストを表示する。
-   */
+  /** インデックス処理が skipped か。true なら質問に対応していない旨の補助テキストを出す */
   isIndexingSkipped: boolean
 }
 
@@ -89,33 +74,26 @@ export type CourseScreenProps = {
 
 // --- メインコンポーネント ---
 
-/**
- * コース画面 — コーススコープの会話空間。
- * Presentational component: props で受け取った状態を描画するだけ。
- */
-export function CourseScreen({
-  title,
-  closed = false,
-  placeholder = t('course_prompt_placeholder'),
-  promptSuggestions = [],
-  attachedContexts = [],
-  availableContexts = [],
-  lectures = [],
-  nextLectureSlug,
-  chats = [],
-  materials = [],
-  onAttachContext,
-  onDetachContext,
-  onSubmit,
-  onPromptSuggestionClick,
-  onChatClick,
-  onRenameChat,
-  onLectureClick,
-  onMaterialClick,
-  onLinkMaterialClick,
-  onThumbnailError,
-  materialCardLayout = false,
-}: CourseScreenProps) {
+/** コーススコープの会話空間。props で受け取った状態を描画するだけ */
+export function CourseScreen(props: Readonly<CourseScreenProps>) {
+  const {
+    title,
+    closed = false,
+    placeholder,
+    lectures = [],
+    nextLectureSlug,
+    chats = [],
+    materials = [],
+    onChatClick,
+    onRenameChat,
+    onLectureClick,
+    onMaterialClick,
+    onLinkMaterialClick,
+    onThumbnailError,
+    materialCardLayout = false,
+  } = props
+  const t = useTranslation()
+  const promptPlaceholder = placeholder ?? t('course_prompt_placeholder')
   return (
     <div className="relative flex h-full flex-col overflow-y-auto px-6">
       {/* 上部スペーサー */}
@@ -142,42 +120,17 @@ export function CourseScreen({
         )}
 
         {/* プロンプトサジェスト + 入力 */}
-        <div className="space-y-4">
-          {promptSuggestions.length > 0 && (
-            <ChatSuggestions className="justify-center">
-              {promptSuggestions.map((text) => (
-                <ChatSuggestion key={text} onClick={() => onPromptSuggestionClick?.(text)}>
-                  {text}
-                </ChatSuggestion>
-              ))}
-            </ChatSuggestions>
-          )}
-          <PromptInput
-            onSubmit={(e) => {
-              e.preventDefault()
-              const form = e.currentTarget
-              const textarea = form.querySelector('textarea')
-              if (textarea?.value && onSubmit) {
-                onSubmit(textarea.value)
-              }
-            }}
-          >
-            <PromptInputContextChips items={attachedContexts} onRemove={onDetachContext} />
-            <PromptInputTextarea placeholder={placeholder} />
-            <PromptInputActions>
-              <PromptInputContextPicker
-                attached={attachedContexts}
-                available={availableContexts}
-                onAttach={onAttachContext}
-                onDetach={onDetachContext}
-              />
-              <PromptInputSubmit>
-                <ArrowUp className="size-4" />
-                <span className="sr-only">{t('common_send')}</span>
-              </PromptInputSubmit>
-            </PromptInputActions>
-          </PromptInput>
-        </div>
+        <ChatPromptComposer
+          placeholder={promptPlaceholder}
+          submitLabel={t('common_send')}
+          promptSuggestions={props.promptSuggestions}
+          attachedContexts={props.attachedContexts}
+          availableContexts={props.availableContexts}
+          onAttachContext={props.onAttachContext}
+          onDetachContext={props.onDetachContext}
+          onSubmit={props.onSubmit}
+          onPromptSuggestionClick={props.onPromptSuggestionClick}
+        />
 
         {/* 講義スケジュール */}
         {lectures.length > 0 && (

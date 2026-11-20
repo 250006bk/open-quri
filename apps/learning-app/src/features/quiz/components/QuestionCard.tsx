@@ -2,7 +2,7 @@ import { Badge } from '@quri/ui/badge'
 import { Button } from '@quri/ui/button'
 import { Textarea } from '@quri/ui/textarea'
 import { Label } from '@quri/ui/label'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 export type QuestionType = 'text' | 'yes_no' | 'single_choice' | 'multiple_choice'
 
 interface QuestionCardProps {
@@ -34,6 +34,7 @@ export default function QuestionCard({
   confirmDisabled,
   onSkip,
 }: QuestionCardProps) {
+  const t = useTranslation()
   const handleSingleSelect = (value: string) => {
     onAnswerChange(selectedAnswers.includes(value) ? [] : [value])
   }
@@ -71,6 +72,8 @@ export default function QuestionCard({
           </Label>
           <Textarea
             id="text-answer"
+            dir="auto"
+            lang=""
             value={textAnswer}
             onChange={(e) => onTextChange?.(e.target.value)}
             placeholder={t('quiz_answer_text_placeholder')}
@@ -89,7 +92,7 @@ export default function QuestionCard({
             <button
               type="button"
               key={value}
-              className={`w-full cursor-pointer rounded-lg border p-4 text-left text-sm transition-colors ${
+              className={`w-full cursor-pointer rounded-lg border p-4 text-start text-sm transition-colors ${
                 selectedAnswers.includes(value)
                   ? 'border-primary bg-primary/5 font-medium text-primary'
                   : 'hover:bg-accent'
@@ -108,7 +111,7 @@ export default function QuestionCard({
             <button
               type="button"
               key={idx}
-              className={`w-full cursor-pointer rounded-lg border p-4 text-left text-sm transition-colors ${
+              className={`w-full cursor-pointer rounded-lg border p-4 text-start text-sm transition-colors ${
                 selectedAnswers.includes(option)
                   ? 'border-primary bg-primary/5 font-medium text-primary'
                   : 'hover:bg-accent'

@@ -121,7 +121,7 @@ export type PdfViewerPreviewProps = PdfViewerCommonProps & {
   currentPage: number
   /**
    * タップによるページ送り領域を有効にする（preview モード専用）。
-   * 画面左半分タップで前ページ、右半分タップで次ページに移動する。
+   * 画面の開始側半分タップで前ページ、終了側半分タップで次ページに移動する。
    */
   tapNavigation?: boolean
 }
@@ -520,7 +520,7 @@ export function PdfViewer(props: PdfViewerProps) {
                         if (currentPage > 1) onPageChange(currentPage - 1)
                       }}
                       disabled={currentPage <= 1}
-                      className="absolute inset-y-0 left-0 w-1/2 disabled:pointer-events-none"
+                      className="absolute inset-y-0 start-0 w-1/2 disabled:pointer-events-none"
                     />
                     <button
                       type="button"
@@ -533,7 +533,7 @@ export function PdfViewer(props: PdfViewerProps) {
                         }
                       }}
                       disabled={totalPages != null && currentPage >= totalPages}
-                      className="absolute inset-y-0 right-0 w-1/2 disabled:pointer-events-none"
+                      className="absolute inset-y-0 end-0 w-1/2 disabled:pointer-events-none"
                     />
                   </>
                 )}
@@ -550,10 +550,12 @@ export function PdfViewer(props: PdfViewerProps) {
             className="p-1 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30"
             aria-label="前のページ"
           >
-            <ChevronLeft className="size-4" />
+            <ChevronLeft className="size-4 rtl:-scale-x-100" />
           </button>
           <span className="text-xs text-muted-foreground">
-            {currentPage} / {totalPages ?? '?'}
+            <bdi dir="ltr">
+              {currentPage} / {totalPages ?? '?'}
+            </bdi>
           </span>
           <button
             onClick={() => onPageChange(currentPage + 1)}
@@ -561,7 +563,7 @@ export function PdfViewer(props: PdfViewerProps) {
             className="p-1 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30"
             aria-label="次のページ"
           >
-            <ChevronRight className="size-4" />
+            <ChevronRight className="size-4 rtl:-scale-x-100" />
           </button>
         </div>
       </div>

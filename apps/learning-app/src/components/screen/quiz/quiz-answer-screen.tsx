@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
 import { QuestionCard, QuizTimer, QuizProgressBar } from '@/features/quiz'
 import type { QuizQuestionItem } from '@/features/quiz'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 import { useLocaleStore } from '@/stores/localeStore'
 import { resolveTopicName } from '@/lib/i18n'
 
@@ -17,6 +18,42 @@ interface QuizAnswerScreenProps {
   onComplete: () => void
 }
 
+// 翻訳文の前後を各言語の語順で保ち、数字と区切りだけをLTRで分離する。
+const CURRENT_PROGRESS_MARKER = '\uE000quiz-current\uE001'
+const TOTAL_PROGRESS_MARKER = '\uE000quiz-total\uE001'
+
+function renderQuizProgressMessage(
+  template: string,
+  current: number,
+  total: number,
+  fallback: string
+): ReactNode {
+  const currentPosition = template.indexOf(CURRENT_PROGRESS_MARKER)
+  const totalPosition = template.indexOf(TOTAL_PROGRESS_MARKER)
+
+  if (currentPosition < 0 || totalPosition < 0) return fallback
+
+  const currentIsFirst = currentPosition < totalPosition
+  const firstPosition = Math.min(currentPosition, totalPosition)
+  const secondPosition = Math.max(currentPosition, totalPosition)
+  const firstMarker = currentIsFirst ? CURRENT_PROGRESS_MARKER : TOTAL_PROGRESS_MARKER
+  const secondMarker = currentIsFirst ? TOTAL_PROGRESS_MARKER : CURRENT_PROGRESS_MARKER
+  const firstValue = currentIsFirst ? current : total
+  const secondValue = currentIsFirst ? total : current
+
+  return (
+    <>
+      {template.slice(0, firstPosition)}
+      <bdi dir="ltr">
+        {firstValue}
+        {template.slice(firstPosition + firstMarker.length, secondPosition)}
+        {secondValue}
+      </bdi>
+      {template.slice(secondPosition + secondMarker.length)}
+    </>
+  )
+}
+
 export default function QuizAnswerScreen({
   questions,
   currentIndex,
@@ -28,9 +65,8 @@ export default function QuizAnswerScreen({
   onStartQuestion,
   onComplete,
 }: QuizAnswerScreenProps) {
-  // §事前合意 7 反映: 受験中の回答 state を保持したまま locale 切替で再 render する
-  // ため `useLocaleStore` を直接購読する (AppShell の key={locale} で reset され
-  // ないよう、QuizPage は AppShell 配下から外している)。
+  const t = useTranslation()
+  // トピック名は表示 UI の翻訳とは別に、設定された display locale で解決する。
   const locale = useLocaleStore((s) => s.locale)
   const [selectedAnswers, setSelectedAnswers] = useState<string[]>([])
   const [timerKey, setTimerKey] = useState(0)
@@ -40,6 +76,14 @@ export default function QuizAnswerScreen({
 
   const currentQuestion = questions[currentIndex]
   const isLastQuestion = currentIndex === questions.length - 1
+  const progressTemplate = t('quiz_answer_progress', {
+    current: CURRENT_PROGRESS_MARKER,
+    total: TOTAL_PROGRESS_MARKER,
+  })
+  const progressFallback = t('quiz_answer_progress', {
+    current: currentIndex + 1,
+    total: questions.length,
+  })
 
   const prepareNextQuestion = () => {
     setSelectedAnswers([])
@@ -109,7 +153,12 @@ export default function QuizAnswerScreen({
           <QuizTimer key={timerKey} startedAt={timerStartedAt} />
           <div className="flex items-center gap-3">
             <span className="text-sm text-muted-foreground">
-              {t('quiz_answer_progress', { current: currentIndex + 1, total: questions.length })}
+              {renderQuizProgressMessage(
+                progressTemplate,
+                currentIndex + 1,
+                questions.length,
+                progressFallback
+              )}
             </span>
             <QuizProgressBar
               total={questions.length}

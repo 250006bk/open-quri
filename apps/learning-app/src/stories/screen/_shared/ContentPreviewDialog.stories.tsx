@@ -50,10 +50,7 @@ function ExcerptBlock({ text }: { text: string }) {
   )
 }
 
-/**
- * 引用元クリック時に、教材プレビューと短い引用箇所を確認できる状態。
- * @summary 短い引用箇所
- */
+/** 引用元クリック時に、教材プレビューと短い引用箇所を確認できる */
 export const WithShortExcerpt: Story = {
   render: () => (
     <DialogStory
@@ -64,10 +61,7 @@ export const WithShortExcerpt: Story = {
   ),
 }
 
-/**
- * 引用箇所が長い場合も、ダイアログ内でスクロールして確認できる状態。
- * @summary 長い引用箇所
- */
+/** 引用箇所が長い場合も、ダイアログ内でスクロールして確認できる */
 export const WithLongExcerpt: Story = {
   render: () => (
     <DialogStory
@@ -78,11 +72,7 @@ export const WithLongExcerpt: Story = {
   ),
 }
 
-/**
- * 引用抜粋を持たない引用元のケース。actions を渡さないためフッターごと描画されない
- * （ChatPage で excerpt が無い citation をクリックしたときの実挙動）。
- * @summary 引用箇所なし（フッター非表示）
- */
+/** 抜粋の無い引用元では actions を渡さないので、フッターごと描画されない */
 export const WithoutExcerpt: Story = {
   render: () => <DialogStory title={TITLE} preview={preview} />,
   play: async ({ canvas }) => {

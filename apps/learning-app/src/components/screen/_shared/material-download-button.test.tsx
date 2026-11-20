@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { act, render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MaterialDownloadButton } from './material-download-button'
 
@@ -22,8 +22,7 @@ describe('MaterialDownloadButton', () => {
     expect(screen.getByRole('button', { name: labels[state] })).toBeInTheDocument()
   })
 
-  // 保存を起動したあと、実際にファイルが保存されたかはブラウザの管轄で観測できない。
-  // 観測できないことを「済み」と断定すると、保存されていないのに完了を伝えてしまう
+  // 実際に保存されたかはブラウザの管轄で観測できないため、完了と断定しない
   it('保存を起動しただけの状態で「完了」を主張しない', () => {
     render(<MaterialDownloadButton state="started" onDownload={() => {}} />)
 
@@ -39,9 +38,7 @@ describe('MaterialDownloadButton', () => {
     expect(screen.getByRole('button', { name: 'ダウンロード' })).not.toBeDisabled()
   })
 
-  // disabled 属性にすると、押した瞬間にキーボード focus が body へ落ちて戻らない
-  // （実ブラウザで実測）。aria-disabled + クリック無視で「押せない」を表現し、
-  // focus 位置を保つ
+  // disabled 属性だと押した瞬間に focus が body へ落ちて戻らない（実ブラウザで実測）
   it.each([['queued'], ['downloading']] as const)(
     '%s のとき aria-disabled で押せないことを伝え、focus は奪わない',
     (state) => {
@@ -50,7 +47,7 @@ describe('MaterialDownloadButton', () => {
       const button = screen.getByRole('button')
       expect(button).toHaveAttribute('aria-disabled', 'true')
       expect(button).not.toBeDisabled()
-      button.focus()
+      act(() => button.focus())
       expect(button).toHaveFocus()
     }
   )
@@ -92,18 +89,70 @@ describe('MaterialDownloadButton', () => {
     expect(onDownload).not.toHaveBeenCalled()
   })
 
-  // aria-disabled 化で busy 中もフォーカス可能になったため、focus したまま
-  // キーボードで活性化する経路が新しくできた。ここも無反応であることを固定する
+  // aria-disabled の要素は focus できるので、キーボードでの活性化も塞ぐ
   it('処理中は focus したまま Enter / Space を押しても onDownload を呼ばない', async () => {
     const user = userEvent.setup()
     const onDownload = vi.fn()
     render(<MaterialDownloadButton state="downloading" onDownload={onDownload} />)
 
-    screen.getByRole('button').focus()
+    act(() => screen.getByRole('button').focus())
     await user.keyboard('{Enter}')
     await user.keyboard(' ')
 
     expect(onDownload).not.toHaveBeenCalled()
+  })
+
+  it.each(['idle', 'started', 'error'] as const)(
+    '一括対象の %s 状態では操作できない理由を伝え、追加操作を受け付けない',
+    async (state) => {
+      const user = userEvent.setup()
+      const onDownload = vi.fn()
+      render(<MaterialDownloadButton state={state} includedInArchive onDownload={onDownload} />)
+
+      const button = screen.getByRole('button', {
+        name:
+          state === 'started' ? 'ダウンロードを開始しました' : '一括ダウンロードに含まれています',
+      })
+      expect(button).toHaveAttribute('aria-disabled', 'true')
+      await user.hover(button)
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        '一括ダウンロードに含まれています'
+      )
+      await user.click(button)
+      await user.keyboard('{Enter} ')
+      expect(onDownload).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each([
+    ['downloading', 'ダウンロードを準備中'],
+    ['queued', '順番待ち'],
+    ['started', 'ダウンロードを開始しました'],
+  ] as const)(
+    '一括対象でも個別の %s 状態を保ち、フォーカスで操作不可の理由を伝える',
+    async (state, label) => {
+      render(<MaterialDownloadButton state={state} includedInArchive onDownload={() => {}} />)
+      const button = screen.getByRole('button', { name: label })
+      expect(button).toHaveAttribute('aria-disabled', 'true')
+      act(() => button.focus())
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        '一括ダウンロードに含まれています'
+      )
+      expect(button).toHaveAccessibleDescription('一括ダウンロードに含まれています')
+    }
+  )
+
+  it('一括保存の開始と終了で個別ボタンのフォーカスを保つ', () => {
+    const onDownload = vi.fn()
+    const { rerender } = render(<MaterialDownloadButton onDownload={onDownload} />)
+    const button = screen.getByRole('button')
+    act(() => button.focus())
+
+    rerender(<MaterialDownloadButton includedInArchive onDownload={onDownload} />)
+    expect(button).toHaveFocus()
+
+    rerender(<MaterialDownloadButton onDownload={onDownload} />)
+    expect(button).toHaveFocus()
   })
 
   // 失敗の理由はホバーで伝える（クリックは従来どおり再試行）
@@ -140,7 +189,7 @@ describe('MaterialDownloadButton', () => {
     await user.hover(screen.getByRole('button'))
 
     // 200ms の表示ディレイを跨いでも出ないことを確認する
-    await new Promise((r) => setTimeout(r, 350))
+    await act(async () => new Promise((r) => setTimeout(r, 350)))
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 })

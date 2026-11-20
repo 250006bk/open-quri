@@ -3,7 +3,7 @@ import { useApi } from '@/lib/api-context'
 import { selectedMaterialDocument } from '@/lib/material-document'
 import { useThemeStore } from '@/stores/themeStore'
 import { useIsDesktop } from '@/lib/useMediaQuery'
-import { t } from '@/i18n/messages'
+import { useTranslation } from '@/i18n/messages'
 
 export type MaterialPreviewProps = {
   materialId: string
@@ -34,6 +34,7 @@ type PreviewBodyProps = {
 }
 
 function PreviewBody({ contentUrl, revisedAt, initialPage, unavailableMessage }: PreviewBodyProps) {
+  const t = useTranslation()
   const theme = useThemeStore((s) => s.theme)
   // モバイル（< 1024px）ではタッチでページ送りできるようタップ領域を有効化する
   const isDesktop = useIsDesktop()
@@ -111,6 +112,7 @@ function PinnedDocumentPreview({
  * ときは取得が 404 で失敗するので、親の ErrorBoundary で利用不可として扱う。
  */
 export function MaterialPreview({ materialId, documentId, initialPage }: MaterialPreviewProps) {
+  const t = useTranslation()
   if (documentId === null) {
     return (
       <PreviewBody
