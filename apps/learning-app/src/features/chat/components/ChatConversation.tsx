@@ -276,10 +276,7 @@ function ScopeTreeItem({
 
 // --- メッセージアクション ---
 
-/**
- * assistant メッセージ（index=idx）の直前にある自分の質問（user メッセージ）の本文を返す。
- * 講師への質問の既定質問文に使う。見つからなければ空文字。
- */
+/** 講師への質問の既定質問文に使う、直前の user メッセージの本文。なければ空文字。 */
 function precedingUserContent(messages: ChatMessageItem[], idx: number): string {
   for (let i = idx - 1; i >= 0; i--) {
     if (messages[i].role === 'user') return messages[i].content
@@ -287,10 +284,7 @@ function precedingUserContent(messages: ChatMessageItem[], idx: number): string 
   return ''
 }
 
-/**
- * タイムライン上の講師への質問のステータス行。講師とのやりとり本体（質問/回答）は
- * AI チャットに混ぜず、ここではステータスだけ出し、クリックで詳細パネルを開く。
- */
+/** 講師とのやりとり本体は AI チャットに混ぜず、タイムラインにはステータスだけ出す。 */
 function InstructorQuestionStatusMarker({
   status,
   onClick,
@@ -584,8 +578,7 @@ export function ChatConversation({
           </div>
         )}
 
-        {/* メッセージ領域: スクロールバー出現で本文幅が変わらないよう gutter を先に確保する。
-            理由は ChatPanelMessages（components/ui/chat.tsx）の JSDoc を参照。 */}
+        {/* スクロールバー出現で本文幅が変わらないよう gutter を先に確保する */}
         <div
           ref={containerRef}
           data-slot="chat-screen-messages"
@@ -624,8 +617,7 @@ export function ChatConversation({
                       instructorQuestion?.canAskInstructor
                         ? instructorQuestion.coachmark
                         : undefined
-                    // text-start 後の in-flight assistant メッセージには、ストリーミング中の
-                    // ツールステップを本文の前にインライン配置して、復元時と同じ順序にそろえる。
+                    // 復元時と同じ順序にそろえるため、ストリーミング中のツールステップを本文の前に置く
                     const liveToolSteps =
                       isStreaming && msg.role === 'assistant'
                         ? (streamingStatus?.toolSteps ?? [])
@@ -756,10 +748,7 @@ export function ChatConversation({
                         ))}
                       </div>
                     )}
-                  {/* ストリーミング中のステータス表示（ツールステップの後に表示）。
-                      streamingStatus 未着手（最初のトークン待ち）も phase=null として扱い、
-                      StreamingStatus に一本化する。応答ターンが完了するまで進行中表示が
-                      途切れないようにするため。 */}
+                  {/* 最初のトークン待ちも phase=null で表示し、応答ターン完了まで進行中表示を途切れさせない */}
                   {isLoading && <StreamingStatus phase={streamingStatus?.phase ?? null} />}
                 </div>
                 <ScrollToBottomButton scrollContainerRef={containerRef} />
@@ -775,9 +764,7 @@ export function ChatConversation({
           </div>
         )}
 
-        {/* 入力領域（pb は基準 1rem を保ちつつ、ホームインジケータ分まで拡張）。
-            safe-area を親コンテナが既に確保している入れ子（教材パネル）では二重適用に
-            なるため、data-slot 経由で親から pb を上書きできるようにしてある。 */}
+        {/* safe-area を確保済みの親（教材パネル）が data-slot 経由で pb を上書きできるようにしてある */}
         <div
           data-slot="chat-screen-footer"
           className="shrink-0 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"

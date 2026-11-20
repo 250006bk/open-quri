@@ -92,10 +92,7 @@ function Wrapper({ children }: { children: ReactNode }) {
 
 type MockOptions = { instructorQuestionEnabled?: boolean; postStatus?: number }
 
-/**
- * コース詳細は $api.useQuery（= api.GET）、講師への質問の POST は client.POST（= global fetch）
- * を通るため、2 つを別々にモックする。
- */
+/** コース詳細は api.GET、講師への質問の POST は global fetch を通るため別々にモックする。 */
 function mockApi({ instructorQuestionEnabled = true, postStatus = 201 }: MockOptions = {}) {
   mockApiGet.mockImplementation(async () => ({
     data: {
@@ -184,8 +181,7 @@ describe('useInstructorQuestionFlow', () => {
     mockApi({ instructorQuestionEnabled: false })
     const { result, rerender } = renderFlow()
 
-    // コース詳細が届いた後でも undefined のままであることを見る
-    // （取得前も undefined なので、届く前の assert では何も検証できない）
+    // 取得前も undefined なので、コース詳細が届いた後に検証する
     await waitFor(() => expect(mockApiGet).toHaveBeenCalled())
     await waitFor(() => expect(queryClient.isFetching()).toBe(0))
     rerender()

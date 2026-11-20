@@ -7,13 +7,7 @@ type ServerChatMessage = components['schemas']['ChatMessage']
 type ServerCitation = components['schemas']['Citation']
 type ServerContextReference = components['schemas']['ContextReference']
 
-/**
- * サーバー ContextReference（snake_case）→ クライアント ContextReference に変換する。
- *
- * 契約（context.yaml の ContextReference）は label を持たないため、サーバーからは
- * 人間可読なラベルが来ない。ここでは識別子（material_id / probing_result_id）を
- * 仮の label に当てる。呼び出し側で既存ストアの label 情報があれば上書きして使うこと。
- */
+/** 契約に label が無いため識別子を仮の label に当てる。既知の label は呼び出し側で上書きする。 */
 export function serverReferenceToStore(ref: ServerContextReference): ContextReference {
   if (ref.type === 'material') {
     return {
@@ -43,16 +37,7 @@ export function serverCitationToStore(c: ServerCitation): Citation {
   }
 }
 
-/**
- * サーバー再取得後のメッセージ references へ、既知の表示用 label を復元する。
- *
- * 契約（ContextReference）は label を持たないため、serverReferenceToStore は
- * 識別子を仮 label に当てる。同一スレッドを再取得（スレッドを開き直したとき・
- * バージョン切替後）した際に、置き換え前のストアが同じ materialId /
- * probingResultId の label を知っていればそれを優先し、UUID 表示への
- * 劣化を防ぐ。別セッションの初回ロードでは既知 label が無いため復元されない
- * （教材名の解決は契約側の対応が必要。フォローアップ課題）。
- */
+/** 再取得で仮 label（UUID）になった参照へ既知 label を戻す。別セッションの初回ロードでは戻らない。 */
 export function restoreReferenceLabels(
   messages: ChatMessage[],
   knownLabels: ReadonlyMap<string, string>
@@ -86,11 +71,6 @@ export function collectKnownReferenceLabels(
   return nextLabels
 }
 
-/**
- * サーバー ChatMessage（snake_case）→ ストア ChatMessage（camelCase）に変換する。
- * 編集・バージョン切替に必要な sequence/sibling メタデータもここで付与する。
- * `selectThread` / `hydrateThread` / バージョン切替後の再取得で共通して使う。
- */
 export function serverMessageToStore(m: ServerChatMessage): ChatMessage {
   return {
     id: m.id,
