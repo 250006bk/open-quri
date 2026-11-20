@@ -144,7 +144,7 @@ export default defineConfig({
       {
         extends: true,
         plugins: [storybookTest({ configDir: path.join(__dirname, '.storybook') })],
-        // 後の story が初めて import する依存の最適化で再読み込みが起きテストが中断されるため、ログに出た依存をここに足す
+        // ログに「new dependencies optimized: <依存>」と「Vite unexpectedly reloaded a test」が出たら、その依存をここに足す
         optimizeDeps: { include: ['@auth0/auth0-react', '@radix-ui/react-radio-group'] },
         test: {
           name: 'storybook',
@@ -183,8 +183,7 @@ export default defineConfig({
         'src/components/ui/dropdown-menu.tsx',
       ],
       thresholds: {
-        // Presentational Screen の追加でカバレッジが希釈されたため、一時的に 60% から下げている
-        lines: 50,
+        lines: 60,
       },
     },
   },
