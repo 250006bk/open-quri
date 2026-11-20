@@ -11,8 +11,9 @@ const MAX_EXPRESSION_VALUE = 1e12
 /** 線を途切れずに描ける点の並び。描けない点があると、そこで次の区間に分ける。 */
 export type Segment = QuriFigurePoint[]
 
+// データの点は JSON なので有限の数。式の NaN と Infinity は、MAX_EXPRESSION_VALUE で除く
 const isDrawable = ([x, y]: QuriFigurePoint, logX: boolean, logY: boolean) =>
-  Number.isFinite(x) && Number.isFinite(y) && (!logX || x > 0) && (!logY || y > 0)
+  (!logX || x > 0) && (!logY || y > 0)
 
 /** 描けない点で区切り、2 点以上ある区間だけを残す。 */
 function splitAtGaps(
@@ -22,7 +23,7 @@ function splitAtGaps(
   const segments: Segment[] = [[]]
   for (const point of points) {
     if (canDraw(point)) segments.at(-1)!.push(point)
-    else if (segments.at(-1)!.length > 0) segments.push([])
+    else segments.push([])
   }
   return segments.filter((segment) => segment.length >= 2)
 }
@@ -74,8 +75,8 @@ export function splitAtJumps(
   return segments.filter((part) => part.length >= 2)
 }
 
-/** 式の線を計算する x の範囲。式の線があるときは、スキーマで min と max が必須になっている。 */
+/** 式の線を計算する x の範囲。式の線があるときは、スキーマで min と max が必須で、逆向きの範囲は読み取りで拒む。 */
 export function expressionRange(x: QuriFigureAxis | undefined): QuriFigurePoint | null {
-  if (x?.min === undefined || x.max === undefined || x.min >= x.max) return null
+  if (x?.min === undefined || x.max === undefined) return null
   return [x.min, x.max]
 }

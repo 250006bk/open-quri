@@ -149,13 +149,17 @@ describe('ChatFigure', () => {
     expect(path?.getAttribute('d')?.match(/M/g)).toHaveLength(2)
   })
 
-  it('関数のグラフは、縦の範囲に比べて急な直線も、跳びと区別して描く', () => {
+  it.each([
+    ['縦の範囲に比べて急な直線', { y: { min: -0.01, max: 0.01 } }, 'x'],
+    // 山の前後で計算した点より、間の値のほうが高い
+    ['山のある曲線', {}, 'sin(4*x)'],
+  ])('関数のグラフは、%sも、跳びと区別して描く', (_, axes, expr) => {
     const figure = {
       kind: 'function_plot' as const,
-      caption: '急な直線。',
+      caption: '途切れない線。',
       x: { min: -2, max: 2 },
-      y: { min: -0.01, max: 0.01 },
-      series: [{ label: 'y', expr: 'x' }],
+      ...axes,
+      series: [{ label: 'y', expr }],
     }
     render(<ChatFigure figure={figure} />)
     const path = screen.getByRole('img').querySelector('path')

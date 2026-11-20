@@ -131,13 +131,16 @@ describe('parseQuriFigure', () => {
       expect(parseQuriFigure(json(figure))).toBeNull()
     })
 
-    it('対数の x 軸に 0 以下の補助線があるときは null を返す', () => {
+    it.each([
+      ['0 以下の補助線があるときは null を返す', -1, false],
+      ['0 より大きい補助線は読み取る', 10, true],
+    ])('対数の x 軸で、%s', (_, x, readable) => {
       const figure = {
         ...functionPlot,
         x: { min: 1, max: 100, log: true },
-        marks: [{ x: -1, label: '基準' }],
+        marks: [{ x, label: '基準' }],
       }
-      expect(parseQuriFigure(json(figure))).toBeNull()
+      expect(parseQuriFigure(json(figure)) !== null).toBe(readable)
     })
 
     it('とても大きな値のデータも、式の発散と区別して読み取る', () => {
