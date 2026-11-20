@@ -83,8 +83,9 @@ export const LongTitle: Story = {
   render: () => <AppWithBanner title={LONG_TITLE} sidebarOpen={true} />,
 }
 
-/** スマートフォン幅。サイドバーを開くと `UpdateShowcase` 側でバナーが隠れるので、閉じた状態だけを見る */
+/** スマートフォン幅では画面左下に出て、画面幅から左右 16px を引いた幅まで縮む */
 export const Mobile: Story = {
+  // サイドバーを開くと `UpdateShowcase` 側でバナーが隠れるため、閉じた状態で描画する
   globals: { viewport: { value: 'iphonePro' } },
   render: () => <AppWithBanner title={LONG_TITLE} sidebarOpen={false} />,
 }
