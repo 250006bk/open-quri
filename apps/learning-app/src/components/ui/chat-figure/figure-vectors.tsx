@@ -34,10 +34,7 @@ function labelLeft(x: number, width: number, anchor: Candidate[2]) {
   return x
 }
 
-/**
- * ベクトルと点。縦横の目盛りを常に同じ縮尺にして、向きと長さを正しく見せる。
- * ラベルは線やほかのラベルに重ならない位置を順に探し、置けないときは番号だけを置いて図の下に回す。
- */
+/** ベクトルと点。縦横の目盛りを同じ縮尺にして、向きと長さを正しく見せる。 */
 export function FigureVectors({
   figure,
   width: boxWidth,

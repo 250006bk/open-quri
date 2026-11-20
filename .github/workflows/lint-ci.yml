@@ -1,0 +1,79 @@
+name: Lint CI
+
+# コメントの lint は TypeScript の全パッケージに掛かるため、パッケージごとのジョブではなくここでまとめて実行する。
+on:
+  pull_request:
+    paths:
+      - 'apps/learning-app/**'
+      - 'apps/desktop/**'
+      - 'packages/ui/**'
+      - 'packages/material-viewer/**'
+      - 'packages/contracts/**'
+      - 'packages/eslint-config/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/lint-ci.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'apps/learning-app/**'
+      - 'apps/desktop/**'
+      - 'packages/ui/**'
+      - 'packages/material-viewer/**'
+      - 'packages/contracts/**'
+      - 'packages/eslint-config/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/lint-ci.yml'
+
+env:
+  NODE_VERSION: '24'
+
+jobs:
+  lint:
+    name: Lint (TypeScript packages)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Setup pnpm package manager
+        uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
+
+      - name: Setup Node.js environment
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install project dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Test shared ESLint config
+        run: pnpm --filter @quri/eslint-config test:run
+
+      - name: Lint all TypeScript packages
+        run: pnpm lint
+
+      - name: Check that ESLint suppressions did not grow
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          base_file="$RUNNER_TEMP/base-suppressions.json"
+          status=0
+          while IFS= read -r -d '' path; do
+            # base にない記録は、その記録を導入する変更なので比べる相手がない
+            git cat-file -e "$BASE_SHA:$path" 2>/dev/null || continue
+            git show "$BASE_SHA:$path" > "$base_file"
+            node packages/eslint-config/check-suppressions.js "$base_file" "$path" || status=1
+          done < <(git ls-files -z -- ':(glob)**/eslint-suppressions.json')
+          exit "$status"

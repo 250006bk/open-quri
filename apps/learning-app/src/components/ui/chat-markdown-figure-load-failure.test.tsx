@@ -23,8 +23,7 @@ const figure = {
 }
 const answer = `本文。\n\n\`\`\`quri-figure\n${JSON.stringify(figure)}\n\`\`\`\n`
 
-// React の lazy は、一度失敗した読み込みを覚え続ける。
-// 失敗が残ると、回線が戻ってもその後の回答の図が出なくなる（レビュー指摘の回帰防止）。
+// React の lazy は失敗した読み込みを覚え続けるので、回線が戻ったあとの図も出ることを確かめる
 describe('ChatMarkdown — 図のコードの読み込みに失敗したとき', () => {
   it('その図は出さずに本文を残し、次に図を描くときに読み込み直す', async () => {
     const first = render(<ChatMarkdown>{answer}</ChatMarkdown>)

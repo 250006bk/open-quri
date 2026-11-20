@@ -1,9 +1,6 @@
 import type { QuriFigure } from '@quri/contracts/figure'
 
-/**
- * モデルが回答に書いた図の形式の例。図の説明（caption）は後から足した。
- * 保存済みの回答の見本も兼ねるので、図の形式を変えてもこの例が読み取れ続けることをテストで守る。
- */
+/** モデルが書いた図の形式の例。保存済みの回答の見本も兼ね、形式を変えても読み取れることをテストで守る。 */
 export const quriFigureExamples = {
   steps: {
     kind: 'steps',

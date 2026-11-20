@@ -24,9 +24,12 @@
     "generate:sse:ts": "npx json-schema-to-typescript --cwd sse sse/chat-stream-event.json > ts-client/sse.d.ts",
     "lint:spec": "npx @stoplight/spectral-cli lint openapi/root.yaml",
     "generate:figure": "pnpm generate:figure:ts",
-    "generate:figure:ts": "npx json-schema-to-typescript --maxItems 0 --cwd figure figure/quri-figure.json > ts-client/figure.d.ts"
+    "generate:figure:ts": "npx json-schema-to-typescript --maxItems 0 --cwd figure figure/quri-figure.json > ts-client/figure.d.ts",
+    "lint": "eslint ."
   },
   "devDependencies": {
+    "@quri/eslint-config": "workspace:*",
+    "eslint": "^9.39.1",
     "json-schema-to-typescript": "^15.0.0",
     "openapi-typescript": "^7.6.1"
   },

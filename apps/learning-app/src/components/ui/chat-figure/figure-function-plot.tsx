@@ -20,9 +20,7 @@ import { ensureSpan, logRange, logTicks, MIN_FIGURE_WIDTH, niceTicks, textWidth 
 /** fromExpression は式の線。データの線は点を書かれた順に結び、式の線だけ値の跳びで切る。 */
 type Line = { label: string; emphasis?: boolean; segments: Segment[]; fromExpression: boolean }
 
-/**
- * 軸の範囲。対数の軸は 10 のべき乗まで広げる。普通の軸は、指定がない側だけ少し余白を取る。
- */
+/** 軸の範囲。対数の軸は 10 のべき乗まで広げ、普通の軸は指定がない側だけ余白を取る。 */
 function axisRange(
   [low, high]: QuriFigurePoint,
   axis: QuriFigureAxis | undefined,

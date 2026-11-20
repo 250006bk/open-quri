@@ -15,10 +15,7 @@ import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import { CodeBlock } from './code-block'
 
-/**
- * 図の検証と描画のコードは、回答に図が出たときにだけ読み込む。
- * lazy は失敗した読み込みを覚え続けるので、失敗したら作り直し、次に図を描くときに読み込み直す。
- */
+/** 図のコードは図が出たときだけ読み込む。lazy は失敗を覚え続けるので、失敗したら作り直す。 */
 const loadChatFigureBlock = () =>
   lazy(() =>
     import('./chat-figure/chat-figure-block').catch((error: unknown) => {

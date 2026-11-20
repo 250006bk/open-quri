@@ -2,10 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { ChatFigure } from '@/components/ui/chat-figure/chat-figure'
 import { quriFigureExamples } from '@/components/ui/chat-figure/chat-figure.fixtures'
 
-/**
- * ChatBot の回答の中に出す図。モデルは図の種類と値だけ（図の形式）を書き、見た目はアプリが決める。
- * 図の下の説明は、図が示すことを 1 文で表し、読み上げでも同じ文を使う。
- */
+/** ChatBot の回答の中に出す図。モデルは図の種類と値（図の形式）だけを書き、見た目はアプリが決める。 */
 const meta = {
   title: 'Components/ui/ChatFigure',
   component: ChatFigure,
@@ -23,11 +20,7 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-/**
- * 処理の流れや手順。番号はアプリが振り、くり返す範囲には説明を添える。
- *
- * @summary 手順・処理の流れ
- */
+/** 処理の流れや手順。番号はアプリが振り、くり返す範囲には説明を添える。 */
 export const Steps: Story = {
   args: {
     figure: {
@@ -37,32 +30,16 @@ export const Steps: Story = {
   },
 }
 
-/**
- * 関数の形や変化。式から点を計算して描くので、モデルが座標を書き間違えることがない。
- *
- * @summary 関数の形、変化、分布
- */
+/** 関数の形や変化。式から点を計算して描くので、モデルが座標を書き間違えることがない。 */
 export const FunctionPlot: Story = { args: { figure: quriFigureExamples.function_plot } }
 
-/**
- * ベクトルの向きと長さ。縦横の目盛りを常に同じ縮尺にして、角度を正しく見せる。
- *
- * @summary ベクトル、図形、角度
- */
+/** ベクトルの向きと長さ。縦横の目盛りを常に同じ縮尺にして、角度を正しく見せる。 */
 export const Vectors: Story = { args: { figure: quriFigureExamples.vectors } }
 
-/**
- * 量の比較。強調した棒だけに色を付け、ほかは控えめにする。
- *
- * @summary 量の比較
- */
+/** 量の比較。強調した棒だけに色を付け、ほかは控えめにする。 */
 export const Bars: Story = { args: { figure: quriFigureExamples.bars } }
 
-/**
- * 値の幅が何桁も違う量の比較。縦の目盛りを対数にして、小さい値の棒も見えるようにする。
- *
- * @summary 桁の違う量の比較
- */
+/** 値の幅が何桁も違う量の比較。縦の目盛りを対数にして、小さい値の棒も見えるようにする。 */
 export const BarsOnLogScale: Story = {
   args: {
     figure: {
@@ -78,39 +55,19 @@ export const BarsOnLogScale: Story = {
   },
 }
 
-/**
- * 行列や表のマス目。注目してほしいマスを強調する。
- *
- * @summary 行列のマス目、対応の強調
- */
+/** 行列や表のマス目。注目してほしいマスを強調する。 */
 export const Grid: Story = { args: { figure: quriFigureExamples.grid } }
 
-/**
- * 表の変形（groupby や merge）。変形の前と後の表を矢印でつないで並べる。
- *
- * @summary 表の変形の前と後
- */
+/** 表の変形（groupby や merge）。変形の前と後の表を矢印でつないで並べる。 */
 export const GridBeforeAndAfter: Story = { args: { figure: quriFigureExamples.grid_before_after } }
 
-/**
- * ニューロンのつながり方。2 つを並べ、線の本数でつなぎ方の差を見せる。
- *
- * @summary ニューロンのつながり、重みの共有、ドロップアウト
- */
+/** ニューロンのつながり方。2 つを並べ、線の本数でつなぎ方の差を見せる。 */
 export const Network: Story = { args: { figure: quriFigureExamples.network } }
 
-/**
- * モデルを構成するブロックの並び。残差などの横の流れは右側に描く。
- *
- * @summary Transformer、残差、U-Net のようなブロックの並び
- */
+/** モデルを構成するブロックの並び。残差などの横の流れは右側に描く。 */
 export const Layers: Story = { args: { figure: quriFigureExamples.layers } }
 
-/**
- * 同じブロックを何回も重ねるモデル。重ねるブロックは 1 回だけ描き、左の括弧に回数を書く。
- *
- * @summary Transformer の N 層のような重ね
- */
+/** 同じブロックを何回も重ねるモデル。重ねるブロックは 1 回だけ描き、左の括弧に回数を書く。 */
 export const StackedLayers: Story = {
   args: {
     figure: {
@@ -122,18 +79,10 @@ export const StackedLayers: Story = {
   },
 }
 
-/**
- * 分類や決定木。条件や確率を枝のラベルに書く。
- *
- * @summary 分類、決定木、確率の木
- */
+/** 分類や決定木。条件や確率を枝のラベルに書く。 */
 export const Tree: Story = { args: { figure: quriFigureExamples.tree } }
 
-/**
- * 「A は B を含む」という関係。子を親の箱の中に描く。
- *
- * @summary 包含関係
- */
+/** 「A は B を含む」という関係。子を親の箱の中に描く。 */
 export const NestedTree: Story = {
   args: {
     figure: {
@@ -152,16 +101,8 @@ export const NestedTree: Story = {
   },
 }
 
-/**
- * 点の散らばりと、回帰直線や決定境界の線。
- *
- * @summary 点の散らばり、回帰直線、決定境界
- */
+/** 点の散らばりと、回帰直線や決定境界の線。 */
 export const Scatter: Story = { args: { figure: quriFigureExamples.scatter } }
 
-/**
- * RAG やツール呼び出しのように、誰が誰に何を渡すかを時間の順に描く。
- *
- * @summary やりとりの順番
- */
+/** RAG やツール呼び出しのように、誰が誰に何を渡すかを時間の順に描く。 */
 export const Sequence: Story = { args: { figure: quriFigureExamples.sequence } }

@@ -39,10 +39,7 @@ function connection(
 /** 層 layer の番号 from から、次の層の番号 to へ引く線。offset は共有する重みの見分けに使う。 */
 type Connection = { layer: number; from: number; to: number; offset: number }
 
-/**
- * 局所接続で重みを共有するパネルか。共有する重みは色で見分けて描く。
- * 畳み込みとして重みの位置が決まらない層があると、違う重みの線まで同じ色になるので見分けない。
- */
+/** 重みを共有するパネルか。重みの位置が決まらない層があると違う重みまで同じ色になるので、共有とみなさない。 */
 export const sharesWeights = (panel: Panel) =>
   panel.connect === 'local' &&
   !!panel.shared &&

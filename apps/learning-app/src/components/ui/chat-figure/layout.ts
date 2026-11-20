@@ -32,10 +32,7 @@ export function logTicks(low: number, high: number): number[] {
   return Array.from({ length: Math.min(last - first + 1, MAX_TICKS) }, (_, k) => 10 ** (first + k))
 }
 
-/**
- * 範囲が潰れているとき（すべての値が同じ、または値に比べて差がとても小さいとき）に広げる。
- * 潰れたまま描くと、位置の計算が 0 で割ることになる。
- */
+/** 範囲が潰れている（値がすべて同じなど）と位置の計算が 0 で割るので、範囲を広げる。 */
 export function ensureSpan(low: number, high: number): [number, number] {
   const scale = Math.max(Math.abs(low), Math.abs(high))
   if (high - low > scale * 1e-9) return [low, high]
@@ -43,10 +40,7 @@ export function ensureSpan(low: number, high: number): [number, number] {
   return [low - pad, high + pad]
 }
 
-/**
- * 対数の軸の範囲。10 のべき乗まで広げる。値が 1 つの 10 のべき乗だけだと上下が同じになり、
- * 位置の計算が 0 で割ることになるので、上を 1 桁広げる。
- */
+/** 対数の軸の範囲を 10 のべき乗まで広げる。上下が同じなら、0 で割らないよう上を 1 桁広げる。 */
 export function logRange(low: number, high: number): [number, number] {
   const lo = 10 ** Math.floor(Math.log10(low))
   const hi = 10 ** Math.ceil(Math.log10(high))

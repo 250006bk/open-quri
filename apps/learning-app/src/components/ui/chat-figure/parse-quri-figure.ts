@@ -42,10 +42,7 @@ function treeShape(node: QuriFigureTreeNode): { depth: number; leaves: number } 
   }
 }
 
-/**
- * JSON Schema では書けない条件を確かめる。同じ図の中の番号の参照、描ける点があるか、木の大きさ。
- * 満たさない図は、描くと要素が欠けたり別の要素を指したりするので描かない。
- */
+/** JSON Schema では書けない条件（番号の参照、描ける点、木の大きさ）を満たすか。 */
 function isDrawable(figure: QuriFigure): boolean {
   switch (figure.kind) {
     case 'function_plot':
@@ -95,10 +92,7 @@ function assertNever(value: never): never {
   throw new Error(`図の種類の確かめ漏れ: ${JSON.stringify(value)}`)
 }
 
-/**
- * 回答の quri-figure コードブロックの中身を、図の形式として読み取る。
- * 読めない、形式に合わない、描けないときは null を返し、呼び出し側は図を出さない。
- */
+/** quri-figure コードブロックの中身を図の形式として読む。読めない・描けないときは null を返す。 */
 export function parseQuriFigure(code: string): QuriFigure | null {
   let data: unknown
   try {

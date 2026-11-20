@@ -38,10 +38,7 @@ function FigureBody({ figure, width }: Readonly<{ figure: QuriFigure; width: num
   }
 }
 
-/**
- * ChatBot の回答に書かれた図の形式を描く。見た目はアプリが決め、色は色の変数だけを使う。
- * 図の説明（caption）は図の下に表示し、SVG で描く図では読み上げの名前にも使う。
- */
+/** ChatBot の回答に書かれた図の形式を描く。図の説明は図の下に出し、SVG の図では読み上げの名前にも使う。 */
 export function ChatFigure({ figure }: Readonly<{ figure: QuriFigure }>) {
   const [ref, width] = useElementWidth()
   const captionId = useId()
