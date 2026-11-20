@@ -5,7 +5,7 @@ import { buildQuizResult } from './quiz-result-screen.fixtures'
 
 /** トピック名の locale 解決（viewer locale → 他 locale → 非表示）を toolbar の Locale 切替で確かめる */
 const meta = {
-  title: 'Screen/QuizResultScreen',
+  title: 'Screens/QuizResultScreen',
   component: QuizResultScreen,
   parameters: { layout: 'fullscreen' },
   args: {

@@ -15,7 +15,7 @@ import { QuestionCard, QuizTimer, QuizProgressBar } from '@/features/quiz'
 import type { QuestionType } from '@/features/quiz'
 
 const meta = {
-  title: 'Screen/QuizScreen',
+  title: 'Screens/QuizScreen',
   component: QuizScreen,
   parameters: { layout: 'fullscreen' },
 } satisfies Meta<typeof QuizScreen>
