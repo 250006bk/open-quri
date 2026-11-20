@@ -3,7 +3,7 @@ import { CitationSources } from '@/components/ui/citation-sources'
 import { ChatMessage } from '@/components/ui/chat-message'
 
 const meta = {
-  title: 'UI/CitationSources',
+  title: 'Components/ui/CitationSources',
   component: CitationSources,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },
