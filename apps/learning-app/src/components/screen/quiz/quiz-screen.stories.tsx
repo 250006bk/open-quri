@@ -15,7 +15,7 @@ import { QuestionCard, QuizTimer, QuizProgressBar } from '@/features/quiz'
 import type { QuestionType } from '@/features/quiz'
 
 const meta = {
-  title: 'Screen/QuizScreen',
+  title: 'Screens/QuizScreen',
   component: QuizScreen,
   parameters: { layout: 'fullscreen' },
 } satisfies Meta<typeof QuizScreen>
@@ -25,12 +25,7 @@ type Story = StoryObj<typeof meta>
 
 const STORY_NOW = Date.now()
 
-/**
- * 回答画面のラッパー（useState を使うため独立コンポーネント化）
- *
- * QuizAnswerScreen は presentational component だが、props 数が多いため
- * Storybook では個別コンポーネント（QuestionCard, QuizTimer 等）を手動で組み立てて表示する。
- */
+/** QuizAnswerScreen は props が多いので、Storybook では QuestionCard などを手で組み立てる */
 function InteractiveAnswerScreen({
   questionNumber,
   questionType,
