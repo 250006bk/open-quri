@@ -59,7 +59,7 @@ MSW モックモードで教材ビューア（PDF / Jupyter Notebook）を手元
 
 ```bash
 pnpm test           # 各ワークスペースの単体テスト
-pnpm lint           # learning-app の ESLint
+pnpm lint           # TypeScript の各パッケージの ESLint
 pnpm format         # Prettier
 ```
 

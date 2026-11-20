@@ -6,6 +6,7 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 import prettierConfig from 'eslint-config-prettier'
 import prettierPlugin from 'eslint-plugin-prettier'
+import { comments } from '@quri/eslint-config'
 
 export default defineConfig([
   globalIgnores([
@@ -52,6 +53,7 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  comments,
   // Shared components must stay presentational
   {
     files: [
