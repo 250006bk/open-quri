@@ -261,7 +261,7 @@ describe('ChatFigure', () => {
         )}
       />
     )
-    const path = container.querySelector('path[d^="M"]')
+    const path = screen.getByRole('img').querySelector('path[d^="M"]')
     const y = Number(path?.getAttribute('d')?.match(/^M[\d.]+,(-?[\d.]+)/)?.[1])
     const top = Math.min(
       ...[...container.querySelectorAll('line')].map((l) => Number(l.getAttribute('y1')))
@@ -282,7 +282,7 @@ describe('ChatFigure', () => {
         )}
       />
     )
-    const path = container.querySelector('path[d^="M"]')
+    const path = screen.getByRole('img').querySelector('path[d^="M"]')
     const ys = [...(path?.getAttribute('d') ?? '').matchAll(/[ML][\d.]+,(-?[\d.]+)/g)].map((m) =>
       Number(m[1])
     )
