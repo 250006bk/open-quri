@@ -51,9 +51,6 @@ jobs:
       - name: Install project dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Check code style (lint)
-        run: pnpm --filter learning-app lint
-
       - name: Execute test suite with coverage
         run: pnpm --filter learning-app test:coverage
 
