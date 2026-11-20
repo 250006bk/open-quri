@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useRef } from 'react'
 import type { QuriFigure } from '@quri/contracts/figure'
 import { FigureCaptionIdContext } from './figure-caption-context'
 import { FigureBars } from './figure-bars'
@@ -6,6 +6,7 @@ import { FigureFunctionPlot } from './figure-function-plot'
 import { FigureGrid } from './figure-grid'
 import { FigureLayers } from './figure-layers'
 import { FigureNetwork } from './figure-network'
+import { FigureSaveButton } from './figure-save-button'
 import { FigureScatter } from './figure-scatter'
 import { FigureSequence } from './figure-sequence'
 import { FigureSteps } from './figure-steps'
@@ -38,13 +39,21 @@ function FigureBody({ figure, width }: Readonly<{ figure: QuriFigure; width: num
   }
 }
 
-/** ChatBot の回答に書かれた図の形式を描く。図の説明は図の下に出し、SVG の図では読み上げの名前にも使う。 */
+/** ChatBot の回答に書かれた図の形式を描く。図の説明は図の下に出し、SVG の図では読み上げの名前にも使う。題の横のボタンで、図を画像として保存できる。 */
 export function ChatFigure({ figure }: Readonly<{ figure: QuriFigure }>) {
   const [ref, width] = useElementWidth()
   const captionId = useId()
+  const figureRef = useRef<HTMLElement>(null)
   return (
-    <figure className="my-3 min-w-0 rounded-xl border border-border bg-card p-3.5" dir="auto">
-      {figure.title && <div className="mb-1.5 text-[13px] font-semibold">{figure.title}</div>}
+    <figure
+      ref={figureRef}
+      className="my-3 min-w-0 rounded-xl border border-border bg-card p-3.5"
+      dir="auto"
+    >
+      <div className="mb-1.5 flex items-start justify-between gap-2">
+        <div className="text-[13px] font-semibold">{figure.title}</div>
+        <FigureSaveButton getFigure={() => figureRef.current} title={figure.title} />
+      </div>
       <div ref={ref} className="min-w-0">
         <FigureCaptionIdContext.Provider value={captionId}>
           <FigureBody figure={figure} width={width} />
