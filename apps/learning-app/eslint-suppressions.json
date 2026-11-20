@@ -244,7 +244,7 @@
   },
   "src/features/settings/components/SettingsDialog.tsx": {
     "quri/no-multiline-comment": {
-      "count": 6
+      "count": 5
     }
   },
   "src/features/settings/hooks/useLocaleBootstrap.ts": {
