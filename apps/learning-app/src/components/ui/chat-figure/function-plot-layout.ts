@@ -112,8 +112,8 @@ export function valueBounds(
     if (!valueAt) return [low, high]
     const [q1, q3] = [ys[Math.floor(ys.length * 0.25)], ys[Math.floor(ys.length * 0.75)]]
     const fence = DIVERGENT_FENCE * (q3 - q1)
-    const top = points.reduce((a, b) => (b.y > a.y ? b : a))
-    const bottom = points.reduce((a, b) => (b.y < a.y ? b : a))
+    const top = points.reduce((a, b) => (b.y > a.y ? b : a), points[0])
+    const bottom = points.reduce((a, b) => (b.y < a.y ? b : a), points[0])
     return [
       growsNear(bottom, valueAt) ? Math.max(low, q1 - fence) : low,
       growsNear(top, valueAt) ? Math.min(high, q3 + fence) : high,
