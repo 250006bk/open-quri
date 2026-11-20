@@ -32,6 +32,13 @@ STEPS = {
     "items": [{"label": "初期化"}, {"label": "割り当て"}, {"label": "中心の更新"}],
 }
 
+PLOT = {
+    "kind": "function_plot",
+    "caption": "値は少しずつ増える。",
+    "x": {"min": 1, "max": 100},
+    "data": [{"label": "値", "points": [[1, 1], [10, 2]]}],
+}
+
 
 def _with(figure: dict, **changes: object) -> dict:
     return {**figure, **changes}
@@ -62,7 +69,9 @@ class TestBundledSchema:
 
 
 class TestFigureProblems:
-    @pytest.mark.parametrize("figure", [LAYERS, STEPS, _tree(4)], ids=["layers", "steps", "tree"])
+    @pytest.mark.parametrize(
+        "figure", [LAYERS, STEPS, _tree(4), PLOT], ids=["layers", "steps", "tree", "function_plot"]
+    )
     def test_描ける図には問題がない(self, figure: dict) -> None:
         assert figure_problems(figure) == []
 
@@ -95,8 +104,19 @@ class TestFigureProblems:
             _with(LAYERS, repeat={"from": 3, "to": 1, "label": "× 2"}),
             _with(STEPS, repeat={"from": 0, "to": 3}),
             _tree(5),
+            _with(PLOT, y={"min": 10, "max": 0}),
+            _with(PLOT, x={"min": 1, "max": 1}),
+            _with(PLOT, x={"min": 1, "max": 100, "log": True}, marks=[{"x": -1, "label": "下限"}]),
         ],
-        ids=["残差の番号が範囲外", "くり返しが逆順", "くり返しが範囲外", "木が深すぎる"],
+        ids=[
+            "残差の番号が範囲外",
+            "くり返しが逆順",
+            "くり返しが範囲外",
+            "木が深すぎる",
+            "縦軸の範囲が逆",
+            "横軸の範囲がない",
+            "対数の横軸に0以下の補助線",
+        ],
     )
     def test_スキーマに合っても描けない図は問題を返す(self, figure: dict) -> None:
         assert figure_problems(figure)

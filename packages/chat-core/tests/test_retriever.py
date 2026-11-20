@@ -144,7 +144,6 @@ class TestEngineIntegration:
         )
 
         engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
-
         engine._figures_enabled = False
         engine._model = make_scripted_chat_model(
             search_tool_name="vector_search",

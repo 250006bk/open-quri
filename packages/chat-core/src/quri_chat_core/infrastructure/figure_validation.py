@@ -65,7 +65,7 @@ def _location(path: Any) -> str:
 
 
 def _drawing_problems(figure: dict[str, Any]) -> list[str]:
-    """JSON Schema では書けない条件。同じ図の中の番号の参照、点の数、木の大きさ。"""
+    """JSON Schema では書けない条件。同じ図の中の番号の参照、軸の範囲、点の数、木の大きさ。"""
     match figure["kind"]:
         case "function_plot":
             return _function_plot_problems(figure)
@@ -129,14 +129,25 @@ def _function_plot_problems(figure: dict[str, Any]) -> list[str]:
     data = figure.get("data", [])
     if not 0 < len(series) + len(data) <= _MAX_LINES:
         return [f"Draw 1 to {_MAX_LINES} lines in total with `series` and `data`."]
+    problems = [
+        f"{name}: `min` must be less than `max`."
+        for name in ("x", "y")
+        if "min" in (axis := figure.get(name, {})) and "max" in axis and axis["min"] >= axis["max"]
+    ]
     # 対数の軸では 0 以下の点を描けない。learning-app は点を落とさず、図ごと出さない
     log_x = figure.get("x", {}).get("log", False)
     log_y = figure.get("y", {}).get("log", False)
-    return [
+    problems += [
         f"data/{i}: a log axis cannot show points at 0 or below."
         for i, line in enumerate(data)
         if any((log_x and x <= 0) or (log_y and y <= 0) for x, y in line["points"])
     ]
+    problems += [
+        f"marks/{i}: a log axis cannot show a line at 0 or below."
+        for i, mark in enumerate(figure.get("marks", []))
+        if log_x and mark["x"] <= 0
+    ]
+    return problems
 
 
 def _tree_shape(node: dict[str, Any]) -> tuple[int, int]:
