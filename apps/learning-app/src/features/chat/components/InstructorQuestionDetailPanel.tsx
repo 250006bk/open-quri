@@ -113,10 +113,7 @@ function PanelBody({
   )
 }
 
-/**
- * 講師とのやりとりの詳細。lg+ ではスレッドの右に並べ、AI 対話とステータス行を見ながら読めるようにする。
- * <lg は並べる余地が無いので overlay として上に重ねる。
- */
+/** lg+ は AI 対話を見ながら読めるようスレッドの右に並べ、<lg は overlay として重ねる。 */
 export function InstructorQuestionDetailPanel({
   open,
   onOpenChange,

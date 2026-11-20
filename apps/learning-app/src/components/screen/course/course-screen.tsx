@@ -20,16 +20,9 @@ export type CourseMaterialItem = {
   thumbnailUrl: string | null
   /** 補助テキスト（例: 'PDF · 3ページ', '外部リンク'） */
   description?: string
-  /**
-   * LinkDocument の外部 URL。HTTP(S) リンクのときに設定される。
-   * 非 HTTP(S) の LinkDocument の場合は null（クリック不可として表示）。
-   * FileDocument の場合も null。
-   */
+  /** HTTP(S) の LinkDocument の外部 URL。非 HTTP(S) のリンク（クリック不可）と FileDocument は null */
   externalUrl: string | null
-  /**
-   * インデックス処理が skipped かどうか。true の場合、受講生に
-   * 「この資料に対する質問は現在サポートされていません」の補助テキストを表示する。
-   */
+  /** インデックス処理が skipped か。true なら質問に対応していない旨の補助テキストを出す */
   isIndexingSkipped: boolean
 }
 
@@ -80,10 +73,7 @@ export type CourseScreenProps = {
 
 // --- メインコンポーネント ---
 
-/**
- * コース画面 — コーススコープの会話空間。
- * Presentational component: props で受け取った状態を描画するだけ。
- */
+/** コーススコープの会話空間。props で受け取った状態を描画するだけ */
 export function CourseScreen(props: Readonly<CourseScreenProps>) {
   const {
     title,

@@ -16,10 +16,7 @@ export type InstructorQuestionPopoverProps = {
   open: boolean
   /** 開閉トグル。 */
   onOpenChange: (open: boolean) => void
-  /**
-   * 送信可能か。スコープ設定済みかつオープンな講師への質問が無いとき true。
-   * false かつ閉じている間はボタンを押せず、理由を tooltip で表示する。
-   */
+  /** スコープ設定済みかつオープンな講師への質問が無いとき true。 */
   canAskInstructor: boolean
   /** 押せない理由 (canAskInstructor=false のとき tooltip に表示)。 */
   disabledReason?: string
@@ -33,26 +30,12 @@ export type InstructorQuestionPopoverProps = {
   isSubmitting?: boolean
   /** バリデーションエラー (422)。フィールド近傍に inline 表示する。 */
   validationError?: string | null
-  /**
-   * 送信成功 (201) 後。true の間は popover 内をフォームから確認ビューへ切り替え、
-   * 「ベストエフォートで対応・返信は保証しない」旨を表示する。送信直後に講師への質問が
-   * open になり canAskInstructor=false に転じても、確認ビューは閉じるまで表示し続ける。
-   */
+  /** 送信成功 (201) 後。canAskInstructor=false に転じても閉じるまで確認ビューを出し続ける。 */
   submitted?: boolean
   highlighted?: boolean
 }
 
-/**
- * 「講師にも質問する」ボタン + 送信フォーム (presentational)。
- *
- * AI 回答下のアクション行に置くラベル付きボタン。押すとボタン近傍に Popover で送信フォームを
- * 開き、その回答に対応する自分の質問を既定値 (編集可) として講師に質問する。送信が
- * 成功すると確認ビューに切り替わり、ベストエフォート対応 (返信は保証しない) である旨を伝える。
- *
- * スコープ未設定、またはオープンな講師への質問がある間は新規送信できないため、閉じている
- * ときはボタンを aria-disabled にして tooltip で理由を表示する。送信・エラー処理 (201/404/409/422)
- * の orchestration は ChatPage が担い、本コンポーネントは表示と 422 の inline 表示のみを持つ。
- */
+/** 送信・エラー処理は ChatPage が担い、ここは表示と 422 の inline 表示だけを持つ。 */
 export function InstructorQuestionPopover({
   open,
   onOpenChange,
@@ -69,20 +52,17 @@ export function InstructorQuestionPopover({
   const t = useTranslation()
   const [questionText, setQuestionText] = useState(initialQuestion)
 
-  // 開いた瞬間に既定値へリセットする (前回の編集を持ち越さない)。effect ではなく
-  // render 中の同期更新で行う (React 推奨の「prop 変化に合わせた state 調整」)。
+  // 前回の編集を持ち越さないよう、開いた瞬間に render 中の同期更新で既定値へ戻す (React 推奨)
   const [wasOpen, setWasOpen] = useState(open)
   if (open !== wasOpen) {
     setWasOpen(open)
     if (open) setQuestionText(initialQuestion)
   }
 
-  // 閉じていて、かつ新規送信できないときだけボタンを無効表示にする。
-  // (開いている間 = フォーム/確認ビュー表示中はボタンを通常表示のままにする)
+  // フォーム/確認ビューを開いている間は通常表示のままにする
   const showDisabled = !canAskInstructor && !open
 
-  // アイコンのみのボタン（copy/feedback と同じ icon-sm ghost）。AI 回答ごとにラベルが並ぶ冗長さを
-  // 避けるため、ラベルは aria-label + tooltip（有効時=「講師にも質問する」/ 無効時=理由）で出す。
+  // AI 回答ごとにラベルが並ぶ冗長さを避けるため、アイコンのみにしてラベルは aria-label と tooltip で出す
   const triggerButton = (
     <ChatMessageAction
       type="button"
@@ -100,8 +80,7 @@ export function InstructorQuestionPopover({
     </ChatMessageAction>
   )
 
-  // 押せず、かつ閉じているとき: popover は開かず、理由を tooltip で表示する。
-  // aria-disabled (disabled 属性ではない) なのでボタンは hover/focus を拾え、tooltip が出る。
+  // disabled 属性ではなく aria-disabled なので、ボタンが hover/focus を拾い理由の tooltip が出る
   if (showDisabled) {
     return (
       <Tooltip>
@@ -156,8 +135,7 @@ export function InstructorQuestionPopover({
         ) : (
           // 送信フォーム。
           <div className="flex flex-col gap-3">
-            {/* textarea が iOS ズーム回避で text-base md:text-sm (16/14) なので、見出し・キャプション
-                も同じ刻みでレスポンシブにし、モバイルで textarea だけ大きく見えないようにする。 */}
+            {/* iOS ズーム回避の textarea (16/14) とそろえ、モバイルで textarea だけ大きく見せない */}
             <p className="text-base font-medium text-foreground md:text-sm">
               {t('chat_ask_instructor_title')}
             </p>
@@ -192,8 +170,7 @@ export function InstructorQuestionPopover({
               )}
             </div>
 
-            {/* 送信前にもベストエフォートである旨を小さく注記する（送信後の確認とも同文言）。
-                注釈は入力ではないので iOS ズーム懸念がなく、text-xs 固定で小さく出す。 */}
+            {/* 入力ではないので iOS ズームの懸念がなく、text-xs 固定で小さく出す */}
             <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
               <Info className="size-3.5 shrink-0 translate-y-0.5" aria-hidden="true" />
               <span>{t('chat_ask_instructor_best_effort')}</span>
