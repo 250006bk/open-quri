@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect } from 'storybook/test'
 import { ChatFigure } from '@/components/ui/chat-figure/chat-figure'
 import { quriFigureExamples } from '@/components/ui/chat-figure/chat-figure.fixtures'
 
@@ -34,7 +35,15 @@ export const Steps: Story = {
 export const FunctionPlot: Story = { args: { figure: quriFigureExamples.function_plot } }
 
 /** ベクトルの向きと長さ。縦横の目盛りを常に同じ縮尺にして、角度を正しく見せる。 */
-export const Vectors: Story = { args: { figure: quriFigureExamples.vectors } }
+export const Vectors: Story = {
+  args: { figure: quriFigureExamples.vectors },
+  play: async ({ canvas }) => {
+    // 正方形の図は回答欄より狭くなるので、左に寄せずに中央に置く
+    const svg = canvas.getByRole('img').getBoundingClientRect()
+    const box = canvas.getByRole('figure').getBoundingClientRect()
+    await expect(Math.abs(svg.left - box.left - (box.right - svg.right))).toBeLessThan(2)
+  },
+}
 
 /** 量の比較。強調した棒だけに色を付け、ほかは控えめにする。 */
 export const Bars: Story = { args: { figure: quriFigureExamples.bars } }

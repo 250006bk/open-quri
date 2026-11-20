@@ -77,7 +77,7 @@ export function FigureSvg({
       aria-labelledby={captionId}
       direction="ltr"
       viewBox={`0 0 ${width} ${height}`}
-      className="block h-auto w-full overflow-visible"
+      className="mx-auto block h-auto w-full overflow-visible"
       style={maxWidth ? { maxWidth } : undefined}
       fontSize={12}
       fill={FOREGROUND}
