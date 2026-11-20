@@ -39,6 +39,7 @@ import {
 import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
+import { useCopiedFlag } from '@/lib/useCopiedFlag'
 import { useTranslation } from '@/i18n/messages'
 import { ScrollToBottomButton } from '@/components/ui/scroll-to-bottom-button'
 import { InstructorQuestionDetailPanel } from './InstructorQuestionDetailPanel'
@@ -322,13 +323,12 @@ function InstructorQuestionStatusMarker({
 /** アシスタントメッセージ本文を 2 秒間クリップボードにコピー。内部状態（copied）で完結する。 */
 function CopyButton({ content }: { content: string }) {
   const t = useTranslation()
-  const [copied, setCopied] = useState(false)
+  const [copied, markCopied] = useCopiedFlag()
 
   const handleCopy = useCallback(async () => {
     await navigator.clipboard.writeText(content)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }, [content])
+    markCopied()
+  }, [content, markCopied])
 
   return (
     <ChatMessageAction label={t('chat_copy')} onClick={handleCopy}>

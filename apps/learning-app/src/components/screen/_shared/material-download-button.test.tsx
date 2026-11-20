@@ -22,8 +22,7 @@ describe('MaterialDownloadButton', () => {
     expect(screen.getByRole('button', { name: labels[state] })).toBeInTheDocument()
   })
 
-  // 保存を起動したあと、実際にファイルが保存されたかはブラウザの管轄で観測できない。
-  // 観測できないことを「済み」と断定すると、保存されていないのに完了を伝えてしまう
+  // 実際に保存されたかはブラウザの管轄で観測できないため、完了と断定しない
   it('保存を起動しただけの状態で「完了」を主張しない', () => {
     render(<MaterialDownloadButton state="started" onDownload={() => {}} />)
 
@@ -39,9 +38,7 @@ describe('MaterialDownloadButton', () => {
     expect(screen.getByRole('button', { name: 'ダウンロード' })).not.toBeDisabled()
   })
 
-  // disabled 属性にすると、押した瞬間にキーボード focus が body へ落ちて戻らない
-  // （実ブラウザで実測）。aria-disabled + クリック無視で「押せない」を表現し、
-  // focus 位置を保つ
+  // disabled 属性だと押した瞬間に focus が body へ落ちて戻らない（実ブラウザで実測）
   it.each([['queued'], ['downloading']] as const)(
     '%s のとき aria-disabled で押せないことを伝え、focus は奪わない',
     (state) => {
@@ -92,8 +89,7 @@ describe('MaterialDownloadButton', () => {
     expect(onDownload).not.toHaveBeenCalled()
   })
 
-  // aria-disabled 化で busy 中もフォーカス可能になったため、focus したまま
-  // キーボードで活性化する経路が新しくできた。ここも無反応であることを固定する
+  // aria-disabled の要素は focus できるので、キーボードでの活性化も塞ぐ
   it('処理中は focus したまま Enter / Space を押しても onDownload を呼ばない', async () => {
     const user = userEvent.setup()
     const onDownload = vi.fn()

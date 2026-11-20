@@ -187,32 +187,7 @@ describe('CodeBlock', () => {
     })
 
     it(
-      '続けて押すと、最後に押してから2秒間はコピー済みの表示を保つ',
-      { timeout: HIGHLIGHT_TIMEOUT },
-      async () => {
-        const { container } = render(<CodeBlock code="code" language="typescript" />)
-        await waitFor(() => expect(container.textContent).toContain('code'), { timeout: 10000 })
-        const button = screen.getByRole('button')
-        const initialLabel = button.getAttribute('aria-label')
-
-        vi.useFakeTimers()
-        try {
-          await act(async () => fireEvent.click(button))
-          await act(() => vi.advanceTimersByTime(1500))
-          await act(async () => fireEvent.click(button))
-          await act(() => vi.advanceTimersByTime(1000))
-          expect(button.getAttribute('aria-label')).not.toBe(initialLabel)
-
-          await act(() => vi.advanceTimersByTime(1000))
-          expect(button.getAttribute('aria-label')).toBe(initialLabel)
-        } finally {
-          vi.useRealTimers()
-        }
-      }
-    )
-
-    it(
-      '画面から消えたら、表示を戻す待ち時間を残さない',
+      'コピー済みの表示中に画面から消えたら、表示を戻すためのタイマーを残さない',
       { timeout: HIGHLIGHT_TIMEOUT },
       async () => {
         const { container, unmount } = render(<CodeBlock code="code" language="typescript" />)

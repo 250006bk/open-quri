@@ -42,8 +42,7 @@ describe('CitationPreviewDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     stubMatchMedia(true)
-    // 表示言語を切り替えても、回答が参照した版・箇所を開くことを確かめたいので、
-    // 呼び出しごとに「別言語の版を返す通常閲覧」を用意しておく。
+    // 通常閲覧は別言語の版を返すので、引用の版がそれに置き換わらないことを確かめられる
     mockApiGet.mockImplementation((path: string) => {
       if (path === '/v1/materials/{material_id}') {
         return Promise.resolve({

@@ -67,11 +67,7 @@ function buildDateGroups(entries: TimelineEntry[], today: Date, locale: Locale):
 
 // --- コンポーネント ---
 
-/**
- * 学習者が講義予定をすばやく確認できるよう、講義を日付ごとにまとめて表示する。
- *
- * @summary コースの講義予定を日付ごとに表示するタイムライン
- */
+/** 学習者が講義予定をすばやく確認できるよう、講義を日付ごとにまとめて表示する */
 export function ScheduleTimeline({ entries, today, onLectureClick }: ScheduleTimelineProps) {
   const locale = useLocaleStore((s) => s.locale)
   const now = today ?? new Date()
@@ -80,8 +76,7 @@ export function ScheduleTimeline({ entries, today, onLectureClick }: ScheduleTim
   )
   const dateGroups = buildDateGroups(sorted, now, locale)
 
-  // 今日マーカーの挿入位置: 最初の未来グループ（isToday でもなく isPast でもない）の前
-  // isToday のグループがあれば今日マーカーは不要（ドットで表現）
+  // 今日のグループがあればドットで示すので、今日マーカーは最初の未来グループの前にだけ置く
   const hasTodayGroup = dateGroups.some((g) => g.isToday)
   const todayMarkerIdx = hasTodayGroup ? -1 : dateGroups.findIndex((g) => !g.isPast)
 

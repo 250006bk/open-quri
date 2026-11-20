@@ -1,10 +1,11 @@
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
+import { useState, useCallback, useEffect, useMemo } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 import { createHighlighterCore } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 import type { HighlighterCore } from 'shiki/core'
 import { Check, Copy, Code } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useCopiedFlag } from '@/lib/useCopiedFlag'
 import { useTranslation } from '@/i18n/messages'
 
 export interface CodeBlockProps {
@@ -83,11 +84,8 @@ function PlainCodeFallback({ code }: { code: string }) {
  */
 export function CodeBlock({ code, language }: CodeBlockProps) {
   const t = useTranslation()
-  const [copied, setCopied] = useState(false)
+  const [copied, markCopied] = useCopiedFlag()
   const [highlighter, setHighlighter] = useState<HighlighterCore | null>(null)
-  const copiedResetTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-
-  useEffect(() => () => clearTimeout(copiedResetTimerRef.current), [])
 
   useEffect(() => {
     let cancelled = false
@@ -126,10 +124,8 @@ export function CodeBlock({ code, language }: CodeBlockProps) {
     } catch {
       // クリップボード API 非対応または拒否。成功時と同じフィードバックを返す。
     }
-    setCopied(true)
-    clearTimeout(copiedResetTimerRef.current)
-    copiedResetTimerRef.current = setTimeout(() => setCopied(false), 2000)
-  }, [code])
+    markCopied()
+  }, [code, markCopied])
 
   return (
     <div className="my-3 overflow-hidden rounded-lg border border-border">

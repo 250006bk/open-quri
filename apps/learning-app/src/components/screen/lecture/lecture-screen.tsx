@@ -52,11 +52,7 @@ export type LectureScreenProps = Pick<
   quizSessions?: QuizSessionItem[]
   /** 理解度チェックが利用可能か（APIの is_quiz_available フラグ） */
   isQuizAvailable?: boolean
-  /**
-   * コース単位で理解度チェックを無効にするか（コースの quiz_disabled フラグ）。
-   * true のとき理解度チェック関連 UI（未受験カード・準備中カード・受験済み詳細・受験履歴）を
-   * 一切表示しない。講義単位の isQuizAvailable による「準備中」表示とは独立した設定値。
-   */
+  /** コースの quiz_disabled。true なら理解度チェック関連 UI を一切出さない（isQuizAvailable とは独立） */
   isQuizDisabled?: boolean
   /** プロンプト入力のプレースホルダ */
   placeholder?: string
@@ -87,10 +83,7 @@ export type LectureScreenProps = Pick<
 
 // --- メインコンポーネント ---
 
-/**
- * 講義画面 — 講義スコープの会話空間。
- * Presentational component: props で受け取った状態を描画するだけ。
- */
+/** 講義スコープの会話空間。props で受け取った状態を描画するだけ */
 export function LectureScreen({
   title,
   materials,
