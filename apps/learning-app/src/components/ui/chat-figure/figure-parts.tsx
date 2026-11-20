@@ -52,10 +52,7 @@ export function ArrowMarker({ id, color }: Readonly<{ id: string; color: string 
   )
 }
 
-/**
- * 図の本体の SVG。図の下の説明を名前に持つ画像として読み上げさせる。
- * 配置は左から右を前提に計算しているので、アラビア語の回答の中でも向きを固定する。
- */
+/** 図の説明を名前に持つ画像。配置を左から右で計算しているので、アラビア語の回答の中でも向きを固定する。 */
 export function FigureSvg({
   width,
   height,

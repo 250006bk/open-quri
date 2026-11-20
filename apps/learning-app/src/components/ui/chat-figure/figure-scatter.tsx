@@ -35,9 +35,7 @@ function paddedRange(values: number[]): [number, number] {
   return [low - pad, high + pad]
 }
 
-/**
- * 線の名前の置き場所。線に沿った位置の両側から、点にも線にも重ならず、図の中に収まる位置を選ぶ。
- */
+/** 線の名前を、点にも線にも重ならず図に収まる位置に置く。 */
 function placeLineLabel(
   label: string,
   segment: LineSegment,

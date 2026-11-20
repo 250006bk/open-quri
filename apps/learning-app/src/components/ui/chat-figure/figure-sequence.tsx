@@ -20,9 +20,9 @@ export function FigureSequence({
   const ax = (i: number) => columnWidth * (i + 0.5)
   const heads = actors.map((actor) => wrapText(actor, columnWidth - 8, 12))
   const headHeight = 22 + Math.max(...heads.map((lines) => lines.length)) * 14
-  // メッセージごとに、ラベルの行数に合わせた高さを取る
-  // 自分に送るメッセージは、図の端までの余白が広い側に描く。右端の登場者なら左側になる
+  // 自分宛てのメッセージは、図の端までの余白が広い側に描く
   const loopsLeft = (i: number) => ax(i) > width / 2
+  // メッセージごとに、ラベルの行数に合わせた高さを取る
   const labels = messages.map((m) =>
     m.from === m.to
       ? wrapText(

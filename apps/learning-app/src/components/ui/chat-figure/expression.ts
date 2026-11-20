@@ -1,7 +1,4 @@
-/**
- * 関数のグラフの式（x の式）を、決めた記号と関数だけで計算する。
- * モデルが書いた文字列をコードとして実行しないため、eval や Function は使わない。
- */
+/** 関数のグラフの式を計算する。モデルが書いた文字列を実行しないよう、eval や Function は使わない。 */
 type Expression = (x: number) => number
 
 const FUNCTIONS: Record<string, (...args: number[]) => number> = {

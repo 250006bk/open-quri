@@ -3,10 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 /** 測れないとき（テストの jsdom など）に使う、スマホの回答欄に近い幅。 */
 const FALLBACK_WIDTH = 360
 
-/**
- * 図を置く場所の幅を測る。図は viewBox を実際の幅に合わせて描き、
- * 幅の狭い画面で文字が縮んで読めなくなるのを防ぐ。
- */
+/** 図を置く場所の幅を測る。viewBox を実際の幅に合わせ、狭い画面で文字が縮まないようにする。 */
 export function useElementWidth() {
   const ref = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(FALLBACK_WIDTH)

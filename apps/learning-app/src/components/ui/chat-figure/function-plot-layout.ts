@@ -52,10 +52,7 @@ export function dataSegments(points: QuriFigurePoint[], logX: boolean, logY: boo
   return splitAtGaps(points, logX, logY)
 }
 
-/**
- * 隣の点との差が、縦の範囲の半分を超えるところで区切る。
- * tan(x) や 1/x のように値が跳ぶところを、縦の線でつながないため。
- */
+/** tan(x) や 1/x の跳びを縦の線でつながないよう、隣の点との差が縦の範囲の半分を超えたら区切る。 */
 export function splitAtJumps(segment: Segment, yRange: number): Segment[] {
   const segments: Segment[] = [[segment[0]]]
   for (let k = 1; k < segment.length; k++) {
