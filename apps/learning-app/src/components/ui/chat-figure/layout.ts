@@ -27,8 +27,11 @@ export function niceTicks(low: number, high: number, count = 5): number[] {
 /** 10 のべき乗の目盛り（対数の軸用）。範囲に 0 以下を含むときは目盛りを返さない。 */
 export function logTicks(low: number, high: number): number[] {
   if (!(low > 0) || !Number.isFinite(high)) return []
-  const first = Math.round(Math.log10(low))
-  const last = Math.round(Math.log10(high))
+  // log10 の丸めの誤差で、端の 10 のべき乗を落とさない
+  const first = Math.ceil(Math.log10(low) - 1e-9)
+  const last = Math.floor(Math.log10(high) + 1e-9)
+  // 範囲に 10 のべき乗が 2 つないと目盛りが足りないので、範囲の中の切りのよい値を使う
+  if (last <= first) return niceTicks(low, high, 4)
   return Array.from({ length: Math.min(last - first + 1, MAX_TICKS) }, (_, k) => 10 ** (first + k))
 }
 
@@ -47,10 +50,19 @@ export function logRange(low: number, high: number): [number, number] {
   return [lo, hi > lo ? hi : lo * 10]
 }
 
-export function formatNumber(value: number): string {
+export function formatNumber(value: number, digits = 4): string {
   return Math.abs(value) >= 10000
     ? value.toLocaleString('en-US')
-    : String(Number(value.toPrecision(4)))
+    : String(Number(value.toPrecision(digits)))
+}
+
+/** 目盛りの数を、隣どうしを見分けられる最小の有効桁数で表す。 */
+export function formatTicks(ticks: number[]): string[] {
+  for (let digits = 4; digits < 12; digits++) {
+    const labels = ticks.map((tick) => formatNumber(tick, digits))
+    if (new Set(labels).size === labels.length) return labels
+  }
+  return ticks.map((tick) => formatNumber(tick, 12))
 }
 
 /** 描画の前に文字の幅を見積もる。全角は 1 文字、半角は 0.58 文字の幅とする。 */
@@ -66,19 +78,21 @@ const BREAK_AFTER = '、。 ・＋+）),'
 /** 幅に収まるように折り返す。区切りの文字があれば、そこで折る。 */
 export function wrapText(text: string, maxWidth: number, fontSize = 12): string[] {
   const lines: string[] = []
-  let line = ''
+  // 文字の配列で数え、絵文字のような 2 つの符号でできた文字を割らない
+  let chars: string[] = []
   let lastBreak = -1
   for (const char of text) {
-    line += char
-    if (BREAK_AFTER.includes(char)) lastBreak = line.length
-    if (textWidth(line, fontSize) > maxWidth && line.length > 1) {
-      const cut = lastBreak > 0 && lastBreak < line.length ? lastBreak : line.length - 1
-      lines.push(line.slice(0, cut).trim())
-      line = line.slice(cut)
+    chars.push(char)
+    if (BREAK_AFTER.includes(char)) lastBreak = chars.length
+    if (textWidth(chars.join(''), fontSize) > maxWidth && chars.length > 1) {
+      const cut = lastBreak > 0 && lastBreak < chars.length ? lastBreak : chars.length - 1
+      lines.push(chars.slice(0, cut).join('').trim())
+      chars = chars.slice(cut)
       lastBreak = -1
     }
   }
-  if (line.trim()) lines.push(line.trim())
+  const rest = chars.join('').trim()
+  if (rest) lines.push(rest)
   // 最後の行が 1 文字だけだと読みにくいので、前の行の最後の 1 文字を送る
   const last = lines.length - 1
   if (last > 0 && [...lines[last]].length === 1 && [...lines[last - 1]].length > 2) {

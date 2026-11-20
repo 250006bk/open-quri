@@ -17,11 +17,20 @@ describe('listConnections', () => {
     expect(count({ neurons: [6, 4], connect: 'local', kernel: 3 })).toBe(12)
   })
 
-  it('数が合わない局所接続は、位置の近いものどうしだけをつなぐ', () => {
-    const connections = listConnections({ neurons: [5, 2], connect: 'local', kernel: 3 })
-    expect(connections.length).toBeLessThan(10)
-    expect(connections.every(({ from, to }) => Math.abs(from / 4 - to) <= 0.5)).toBe(true)
-  })
+  it.each([
+    [[5, 2], 3],
+    [[5, 3], 2],
+  ])(
+    '数が合わない局所接続 %j は、出力ごとに位置の近い入力を幅 %i の数だけつなぐ',
+    (neurons, kernel) => {
+      const connections = listConnections({ neurons, connect: 'local', kernel })
+      for (let to = 0; to < neurons[1]; to++) {
+        const inputs = connections.filter((c) => c.to === to).map((c) => c.from)
+        expect(inputs).toHaveLength(kernel)
+        expect(inputs.at(-1)! - inputs[0]).toBe(kernel - 1)
+      }
+    }
+  )
 
   it('止めたニューロンにつながる線は引かない', () => {
     expect(count({ neurons: [3, 3], connect: 'full', dropped: [[0, 1]] })).toBe(6)

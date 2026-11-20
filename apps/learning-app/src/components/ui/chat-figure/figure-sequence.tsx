@@ -99,6 +99,7 @@ export function FigureSequence({
                 fill="none"
                 stroke={color}
                 strokeWidth={1.5}
+                strokeDasharray={message.reply ? '5 4' : undefined}
                 markerEnd={marker}
               />
               {labels[k].map((line, j) => (

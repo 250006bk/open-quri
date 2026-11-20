@@ -22,11 +22,17 @@ export function FigureLegend({
               {item.symbol}
             </span>
           ) : (
-            <span
-              aria-hidden
-              className="inline-block w-4 border-t-2"
-              style={{ borderColor: item.color, borderTopStyle: item.dash ? 'dashed' : 'solid' }}
-            />
+            <svg aria-hidden width={16} height={4}>
+              <line
+                x1={0}
+                x2={16}
+                y1={2}
+                y2={2}
+                stroke={item.color}
+                strokeWidth={2}
+                strokeDasharray={item.dash}
+              />
+            </svg>
           )}
           {item.label}
         </li>
