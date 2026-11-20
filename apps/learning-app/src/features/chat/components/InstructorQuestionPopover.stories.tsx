@@ -12,11 +12,7 @@ const SAMPLE_QUESTION =
   '誤差逆伝播の連鎖律の部分がまだ腑に落ちません。具体例で順を追って説明してもらえますか？'
 const SAMPLE_SCOPE = '機械学習入門 / 第3回 ニューラルネットワーク基礎'
 
-/**
- * 「講師にも質問する」ボタン + 送信フォーム。AI 回答下のアクション行に置き、押すとボタン近傍に
- * Popover でフォームを開く。スコープ未設定 / オープンな質問がある間は aria-disabled + tooltip で
- * 理由を示す。送信・エラー処理は ChatPage が担う presentational コンポーネント。
- */
+/** 「講師にも質問する」ボタンと送信フォーム。送信・エラー処理は ChatPage が担う。 */
 const meta = {
   title: 'Components/chat/InstructorQuestionPopover',
   component: InstructorQuestionPopover,
