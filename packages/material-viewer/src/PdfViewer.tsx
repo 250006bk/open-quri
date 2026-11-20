@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect, useCallback } from 'react'
+import { useRef, useState, useEffect, useLayoutEffect, useCallback } from 'react'
 import { Document, Page, pdfjs } from 'react-pdf'
 import type { DocumentProps } from 'react-pdf'
 import { useSuspenseQuery } from '@tanstack/react-query'
@@ -350,7 +350,8 @@ export function PdfViewer(props: PdfViewerProps) {
   // 解除する（ioCallback 側）。ガードが生きている間に依存値が変われば再スクロールするため、
   // 初回描画でスクロールバーが出現して pageWidth が縮み、全ページの高さが変わって着地が
   // ズレるケース（実ブラウザで 64px のズレを実測）も、直後の再スクロールで補正される。
-  useEffect(() => {
+  // 復元前の先頭ページを 1 フレームも見せないよう、描画前に走る useLayoutEffect でスクロールする。
+  useLayoutEffect(() => {
     const target = pendingRestorePageRef.current
     if (target == null) return
     if (numPages == null || pageDims == null || pageWidth == null) return
