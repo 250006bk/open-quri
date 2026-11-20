@@ -5,24 +5,23 @@ import { compileExpression } from './expression'
 /** 式の線を描くために計算する点の数。 */
 const SAMPLES = 300
 
-/** 値がこれより大きい点は描かない。1/x の 0 の近くのような発散を、目盛りに入れないため。 */
-const MAX_ABS_VALUE = 1e12
+/** 式の値がこれより大きい点は描かない。1/x の 0 の近くのような発散を、目盛りに入れないため。 */
+const MAX_EXPRESSION_VALUE = 1e12
 
 /** 線を途切れずに描ける点の並び。描けない点があると、そこで次の区間に分ける。 */
 export type Segment = QuriFigurePoint[]
 
 const isDrawable = ([x, y]: QuriFigurePoint, logX: boolean, logY: boolean) =>
-  Number.isFinite(x) &&
-  Number.isFinite(y) &&
-  Math.abs(y) < MAX_ABS_VALUE &&
-  (!logX || x > 0) &&
-  (!logY || y > 0)
+  Number.isFinite(x) && Number.isFinite(y) && (!logX || x > 0) && (!logY || y > 0)
 
 /** 描けない点で区切り、2 点以上ある区間だけを残す。 */
-function splitAtGaps(points: QuriFigurePoint[], logX: boolean, logY: boolean): Segment[] {
+function splitAtGaps(
+  points: QuriFigurePoint[],
+  canDraw: (point: QuriFigurePoint) => boolean
+): Segment[] {
   const segments: Segment[] = [[]]
   for (const point of points) {
-    if (isDrawable(point, logX, logY)) segments.at(-1)!.push(point)
+    if (canDraw(point)) segments.at(-1)!.push(point)
     else if (segments.at(-1)!.length > 0) segments.push([])
   }
   return segments.filter((segment) => segment.length >= 2)
@@ -44,19 +43,32 @@ export function expressionSegments(
     const x = logX ? 10 ** scaled : scaled
     return [x, fn(x)]
   })
-  return splitAtGaps(points, logX, logY)
+  return splitAtGaps(
+    points,
+    (point) => isDrawable(point, logX, logY) && Math.abs(point[1]) < MAX_EXPRESSION_VALUE
+  )
 }
 
 /** データの線の点。描けない点はそこで区切る。 */
 export function dataSegments(points: QuriFigurePoint[], logX: boolean, logY: boolean): Segment[] {
-  return splitAtGaps(points, logX, logY)
+  return splitAtGaps(points, (point) => isDrawable(point, logX, logY))
 }
 
-/** tan(x) や 1/x の跳びを縦の線でつながないよう、隣の点との差が縦の範囲の半分を超えたら区切る。 */
-export function splitAtJumps(segment: Segment, yRange: number): Segment[] {
+const isBetween = (value: number, a: number, b: number) =>
+  value >= Math.min(a, b) && value <= Math.max(a, b)
+
+/** tan(x) や 1/x の跳びで区切る。差が縦の範囲の半分を超え、間の値が両端の間にない所を跳びとみなす。 */
+export function splitAtJumps(
+  segment: Segment,
+  yRange: number,
+  valueAt: (x: number) => number
+): Segment[] {
   const segments: Segment[] = [[segment[0]]]
   for (let k = 1; k < segment.length; k++) {
-    if (Math.abs(segment[k][1] - segment[k - 1][1]) > yRange / 2) segments.push([])
+    const [[xa, ya], [xb, yb]] = [segment[k - 1], segment[k]]
+    if (Math.abs(yb - ya) > yRange / 2 && !isBetween(valueAt((xa + xb) / 2), ya, yb)) {
+      segments.push([])
+    }
     segments.at(-1)!.push(segment[k])
   }
   return segments.filter((part) => part.length >= 2)

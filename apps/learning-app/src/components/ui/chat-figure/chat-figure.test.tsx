@@ -82,7 +82,10 @@ describe('ChatFigure', () => {
     // 幅 3 の畳み込み（6 → 6、端を埋める）は 16 本、全結合（6 → 6）は 36 本
     expect(screen.getByText('線 16 本')).toBeInTheDocument()
     expect(screen.getByText('線 36 本')).toBeInTheDocument()
-    expect(screen.getByText('同じ色の線は同じ重み（重みの共有）')).toBeInTheDocument()
+    // 全結合のパネルの線は 1 色なので、注記は重みを共有するパネルに限る
+    expect(
+      screen.getByText('「畳み込み層：局所接続＋重み共有」では、同じ色の線は同じ重み（重みの共有）')
+    ).toBeInTheDocument()
   })
 
   it('ベクトルは、縦横の目盛りが同じ縮尺であることを添える', () => {
@@ -146,6 +149,41 @@ describe('ChatFigure', () => {
     expect(path?.getAttribute('d')?.match(/M/g)).toHaveLength(2)
   })
 
+  it('関数のグラフは、縦の範囲に比べて急な直線も、跳びと区別して描く', () => {
+    const figure = {
+      kind: 'function_plot' as const,
+      caption: '急な直線。',
+      x: { min: -2, max: 2 },
+      y: { min: -0.01, max: 0.01 },
+      series: [{ label: 'y', expr: 'x' }],
+    }
+    render(<ChatFigure figure={figure} />)
+    const path = screen.getByRole('img').querySelector('path')
+    expect(path?.getAttribute('d')?.match(/M/g)).toHaveLength(1)
+  })
+
+  it('関数のグラフは、凡例の線の種類を本体の線と同じにする', () => {
+    const figure = {
+      kind: 'function_plot' as const,
+      caption: '3 本の線。',
+      x: { min: 0, max: 1 },
+      series: [
+        { label: 'a', expr: 'x', emphasis: true },
+        { label: 'b', expr: '2*x' },
+        { label: 'c', expr: '3*x' },
+      ],
+    }
+    const { container } = render(<ChatFigure figure={figure} />)
+    const plotted = [...screen.getByRole('img').querySelectorAll('path[d^="M"]')].map((p) =>
+      p.getAttribute('stroke-dasharray')
+    )
+    const legend = [...container.querySelectorAll('li line')].map((l) =>
+      l.getAttribute('stroke-dasharray')
+    )
+    expect(new Set(legend)).toEqual(new Set(plotted))
+    expect(new Set(legend).size).toBe(3)
+  })
+
   it('手順の名前の頭の番号は外し、小数で始まる名前はそのまま表示する', () => {
     const figure = {
       ...quriFigureExamples.steps,
@@ -206,6 +244,49 @@ describe('ChatFigure', () => {
     expect(path?.closest('[clip-path]')).not.toBeNull()
   })
 
+  it('関数のグラフの対数の軸は、指定した範囲を 10 のべき乗まで広げない', () => {
+    const { container } = render(
+      <ChatFigure
+        figure={dataPlot(
+          [
+            [0, 3],
+            [1, 9],
+          ],
+          { min: 2, max: 8, log: true }
+        )}
+      />
+    )
+    const path = container.querySelector('path[d^="M"]')
+    const ys = [...(path?.getAttribute('d') ?? '').matchAll(/[ML][\d.]+,(-?[\d.]+)/g)].map((m) =>
+      Number(m[1])
+    )
+    const top = Math.min(
+      ...[...container.querySelectorAll('line')].map((l) => Number(l.getAttribute('y1')))
+    )
+    // 9 は指定した上端 8 より上なので、描く範囲の外に出る
+    expect(ys[1]).toBeLessThan(top)
+  })
+
+  it('変形の前と後の表は、右から左へ書く回答の中でも、矢印の向きに左から右へ並べる', () => {
+    render(<ChatFigure figure={quriFigureExamples.grid_before_after} />)
+    const [before, after] = screen.getAllByRole('table')
+    const row = before.parentElement?.parentElement
+    expect(row?.contains(after)).toBe(true)
+    expect(row).toHaveAttribute('dir', 'ltr')
+  })
+
+  it('やりとりで自分に返す返事も、点線で描く', () => {
+    const figure = {
+      kind: 'sequence' as const,
+      caption: '自分への返事。',
+      actors: ['A', 'B'],
+      messages: [{ from: 1, to: 1, label: '返す', reply: true }],
+    }
+    render(<ChatFigure figure={figure} />)
+    const loop = screen.getByRole('img').querySelector('path[marker-end]')
+    expect(loop).toHaveAttribute('stroke-dasharray')
+  })
+
   it.each([
     [
       '関数のグラフ',
@@ -254,6 +335,8 @@ describe('ChatFigure', () => {
         },
       }
       const { container } = render(<FigureTree figure={figure} width={width} />)
+      // 根・子 6 個・孫 3 個の 10 個の箱が描かれていること
+      expect(container.querySelectorAll('rect')).toHaveLength(10)
       for (const rect of container.querySelectorAll('rect')) {
         const x = Number(rect.getAttribute('x'))
         const w = Number(rect.getAttribute('width'))
@@ -274,6 +357,7 @@ describe('ChatFigure', () => {
         ],
       }
       const { container } = render(<FigureSequence figure={figure} width={width} />)
+      expect(container.textContent).toContain('結果を保存')
       for (const text of container.querySelectorAll('text')) {
         const { left, right } = textSpan(text)
         expect(left).toBeGreaterThanOrEqual(0)

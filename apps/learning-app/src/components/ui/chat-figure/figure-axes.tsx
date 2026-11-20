@@ -1,5 +1,5 @@
 import { BORDER, MUTED } from './figure-colors'
-import { formatNumber } from './layout'
+import { formatTicks } from './layout'
 
 /** 軸で囲まれた、点や線を描く範囲。 */
 export type PlotArea = Readonly<{ left: number; top: number; width: number; height: number }>
@@ -10,7 +10,8 @@ export function YAxisGrid({
   sy,
   area,
 }: Readonly<{ ticks: number[]; sy: (y: number) => number; area: PlotArea }>) {
-  return ticks.map((tick) => (
+  const labels = formatTicks(ticks)
+  return ticks.map((tick, k) => (
     <g key={tick}>
       <line
         x1={area.left}
@@ -20,7 +21,7 @@ export function YAxisGrid({
         stroke={BORDER}
       />
       <text x={area.left - 8} y={sy(tick) + 4} textAnchor="end" fill={MUTED}>
-        {formatNumber(tick)}
+        {labels[k]}
       </text>
     </g>
   ))
@@ -34,7 +35,8 @@ export function XAxisTicks({
   grid = false,
 }: Readonly<{ ticks: number[]; sx: (x: number) => number; area: PlotArea; grid?: boolean }>) {
   const bottom = area.top + area.height
-  return ticks.map((tick) => (
+  const labels = formatTicks(ticks)
+  return ticks.map((tick, k) => (
     <g key={tick}>
       <line
         x1={sx(tick)}
@@ -44,7 +46,7 @@ export function XAxisTicks({
         stroke={grid ? BORDER : MUTED}
       />
       <text x={sx(tick)} y={bottom + 17} textAnchor="middle" fill={MUTED}>
-        {formatNumber(tick)}
+        {labels[k]}
       </text>
     </g>
   ))

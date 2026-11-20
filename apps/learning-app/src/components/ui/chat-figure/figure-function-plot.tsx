@@ -8,6 +8,7 @@ import { useTranslation } from '@/i18n/messages'
 import { AxisFrame, XAxisTicks, YAxisGrid, type PlotArea } from './figure-axes'
 import { MUTED, seriesStyles } from './figure-colors'
 import { FigureLegend, FigureNote, FigureSvg } from './figure-parts'
+import { compileExpression } from './expression'
 import {
   dataSegments,
   expressionRange,
@@ -17,8 +18,13 @@ import {
 } from './function-plot-layout'
 import { ensureSpan, logRange, logTicks, MIN_FIGURE_WIDTH, niceTicks, textWidth } from './layout'
 
-/** fromExpression は式の線。データの線は点を書かれた順に結び、式の線だけ値の跳びで切る。 */
-type Line = { label: string; emphasis?: boolean; segments: Segment[]; fromExpression: boolean }
+/** valueAt は式の線だけが持つ。データの線は点を書かれた順に結び、式の線だけ値の跳びで切る。 */
+type Line = {
+  label: string
+  emphasis?: boolean
+  segments: Segment[]
+  valueAt?: (x: number) => number
+}
 
 /** 軸の範囲。対数の軸は 10 のべき乗まで広げ、普通の軸は指定がない側だけ余白を取る。 */
 function axisRange(
@@ -28,7 +34,12 @@ function axisRange(
 ): QuriFigurePoint {
   const lo = axis?.min ?? low
   const hi = axis?.max ?? high
-  if (axis?.log) return logRange(lo, hi)
+  if (axis?.log) {
+    // 指定した端はそのまま使い、指定のない端だけを 10 のべき乗まで広げる
+    const [autoLow, autoHigh] = logRange(lo, hi)
+    const [from, to] = [axis.min ?? autoLow, axis.max ?? autoHigh]
+    return from < to ? [from, to] : [autoLow, autoHigh]
+  }
   const pad = (hi - lo) * padRatio
   return ensureSpan(
     axis?.min === undefined ? lo - pad : lo,
@@ -65,12 +76,11 @@ export function FigureFunctionPlot({
     ...(figure.series ?? []).map((s) => ({
       ...s,
       segments: range ? expressionSegments(s.expr, range, logX, logY) : [],
-      fromExpression: true,
+      valueAt: compileExpression(s.expr) ?? undefined,
     })),
     ...(figure.data ?? []).map((d) => ({
       ...d,
       segments: dataSegments(d.points, logX, logY),
-      fromExpression: false,
     })),
   ]
   const points = lines.flatMap((line) => line.segments.flat())
@@ -96,7 +106,9 @@ export function FigureFunctionPlot({
   const logNote = logScaleNote(logX, logY)
   const pathOf = (line: Line) =>
     line.segments
-      .flatMap((segment) => (line.fromExpression ? splitAtJumps(segment, y1 - y0) : [segment]))
+      .flatMap((segment) =>
+        line.valueAt ? splitAtJumps(segment, y1 - y0, line.valueAt) : [segment]
+      )
       .map((segment) =>
         segment
           .map((p, k) => `${k ? 'L' : 'M'}${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`)
@@ -160,7 +172,7 @@ export function FigureFunctionPlot({
                 strokeDasharray={styles[index].dash}
                 strokeLinejoin="round"
               />
-              {!lines[index].fromExpression &&
+              {!lines[index].valueAt &&
                 lines[index].segments
                   .flat()
                   .map(([x, y]) => (

@@ -162,6 +162,7 @@
   "chat_figure_log_scale_xy": "Both axes are logarithmic (each tick is 10×)",
   "chat_figure_line_count": "Connections: {count}",
   "chat_figure_shared_weights": "Lines of the same color share the same weight",
+  "chat_figure_shared_weights_in": "In \"{panel}\", lines of the same color share the same weight",
   "chat_figure_dropped_neurons": "Neurons marked × are not used in this training step",
   "chat_figure_repeat": "Repeat {from}–{to}",
   "chat_feedback_good": "Good",

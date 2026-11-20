@@ -109,6 +109,56 @@ describe('parseQuriFigure', () => {
       expect(parseQuriFigure(json(figure))).toBeNull()
     })
 
+    it.each([
+      ['x 軸の範囲が逆向きの', { x: { min: 10, max: 0 } }],
+      ['y 軸の範囲が逆向きの', { y: { min: 10, max: 0 } }],
+      ['y 軸の最小と最大が同じ', { y: { min: 1, max: 1 } }],
+    ])('データの線の図で、%sときは null を返す', (_, axes) => {
+      const figure = {
+        kind: 'function_plot',
+        caption: '値',
+        ...axes,
+        data: [
+          {
+            label: '値',
+            points: [
+              [0, 3],
+              [1, 5],
+            ],
+          },
+        ],
+      }
+      expect(parseQuriFigure(json(figure))).toBeNull()
+    })
+
+    it('対数の x 軸に 0 以下の補助線があるときは null を返す', () => {
+      const figure = {
+        ...functionPlot,
+        x: { min: 1, max: 100, log: true },
+        marks: [{ x: -1, label: '基準' }],
+      }
+      expect(parseQuriFigure(json(figure))).toBeNull()
+    })
+
+    it('とても大きな値のデータも、式の発散と区別して読み取る', () => {
+      // GPT-4 級のパラメータ数は 1e12 を超える
+      const figure = {
+        kind: 'function_plot',
+        caption: 'パラメータ数',
+        y: { log: true },
+        data: [
+          {
+            label: '数',
+            points: [
+              [2020, 1.75e11],
+              [2023, 1.8e12],
+            ],
+          },
+        ],
+      }
+      expect(parseQuriFigure(json(figure))).toEqual(figure)
+    })
+
     it('学習曲線のようなデータの線だけの図は、x の範囲がなくても読み取れる', () => {
       const figure = {
         kind: 'function_plot',

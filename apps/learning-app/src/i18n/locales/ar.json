@@ -162,6 +162,7 @@
   "chat_figure_log_scale_xy": "المحوران لوغاريتميان (كل علامة تساوي 10 أضعاف)",
   "chat_figure_line_count": "عدد الوصلات: {count}",
   "chat_figure_shared_weights": "الخطوط ذات اللون نفسه تشترك في الوزن نفسه",
+  "chat_figure_shared_weights_in": "في «{panel}»، الخطوط ذات اللون نفسه تشترك في الوزن نفسه",
   "chat_figure_dropped_neurons": "الخلايا العصبية المعلَّمة بـ × لا تُستخدم في خطوة التدريب هذه",
   "chat_figure_repeat": "كرِّر {from}–{to}",
   "chat_feedback_good": "جيد",

@@ -1,4 +1,9 @@
-import type { QuriFigure, QuriFigureFunctionPlot, QuriFigureTreeNode } from '@quri/contracts/figure'
+import type {
+  QuriFigure,
+  QuriFigureAxis,
+  QuriFigureFunctionPlot,
+  QuriFigureTreeNode,
+} from '@quri/contracts/figure'
 import { dataSegments, expressionRange, expressionSegments } from './function-plot-layout'
 import { validateQuriFigure } from './validate-quri-figure'
 
@@ -14,13 +19,18 @@ const inRange = (index: number, length: number) => index < length
 const isRepeatInRange = (repeat: { from: number; to: number } | undefined, length: number) =>
   !repeat || (repeat.from <= repeat.to && inRange(repeat.to, length))
 
+const isAxisInOrder = (axis: QuriFigureAxis | undefined) =>
+  axis?.min === undefined || axis.max === undefined || axis.min < axis.max
+
 function isDrawableFunctionPlot(figure: QuriFigureFunctionPlot): boolean {
   const series = figure.series ?? []
   const data = figure.data ?? []
   const lineCount = series.length + data.length
   if (lineCount === 0 || lineCount > MAX_LINES) return false
+  if (!isAxisInOrder(figure.x) || !isAxisInOrder(figure.y)) return false
   const logX = !!figure.x?.log
   const logY = !!figure.y?.log
+  if (logX && (figure.marks ?? []).some((mark) => mark.x <= 0)) return false
   const range = expressionRange(figure.x)
   const seriesDrawable = series.every(
     (s) => range !== null && expressionSegments(s.expr, range, logX, logY).length > 0

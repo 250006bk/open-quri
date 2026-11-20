@@ -131,8 +131,14 @@ export function FigureNetwork({
   const titles = panels.map((p) => (p.title ? wrapText(p.title, panelWidth - 20, 12) : []))
   const titleHeight = 14 * Math.max(0, Math.max(...titles.map((lines) => lines.length)) - 1)
   const height = 40 + titleHeight + 78 * (maxLayers - 1) + 44
+  const sharing = panels.filter(sharesWeights)
+  // 全結合のパネルの線は 1 色なので、パネルが並ぶときは注記を共有するパネルに限る
+  const sharingTitle = sharing.length < panels.length ? sharing[0]?.title : undefined
   const notes = [
-    panels.some(sharesWeights) && t('chat_figure_shared_weights'),
+    sharing.length > 0 &&
+      (sharingTitle
+        ? t('chat_figure_shared_weights_in', { panel: sharingTitle })
+        : t('chat_figure_shared_weights')),
     panels.some((p) => (p.dropped ?? []).length > 0) && t('chat_figure_dropped_neurons'),
   ].filter(Boolean)
 

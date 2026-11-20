@@ -66,8 +66,10 @@ function GridTable({ panel }: Readonly<{ panel: QuriFigureGridPanel }>) {
 export function FigureGrid({ figure, width }: Readonly<{ figure: QuriFigureGrid; width: number }>) {
   const vertical = figure.panels.length > 2 || width < SIDE_BY_SIDE_MIN_WIDTH
   return (
+    // 矢印は左から右を指すので、右から左へ書く回答の中でも表を左から右へ並べる
     <div
       className={cn('flex gap-2', vertical ? 'flex-col items-stretch' : 'flex-wrap items-center')}
+      dir="ltr"
     >
       {figure.panels.map((panel, index) => (
         <Fragment key={panel.title ?? index}>

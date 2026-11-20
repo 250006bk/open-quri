@@ -31,9 +31,13 @@ function connection(
     const offset = valid ? i - o : i - o + Math.floor(kernel / 2)
     return { draw: offset >= 0 && offset < kernel, offset }
   }
-  // 数が合わないときは、位置の近いものどうしをつなぐ
-  const distance = Math.abs(i / Math.max(from - 1, 1) - o / Math.max(to - 1, 1))
-  return { draw: distance <= kernel / 2 / Math.max(from - 1, 1), offset: 0 }
+  // 数が合わないときは、出力の位置に近い入力を幅の数だけつなぐ
+  const center = (o * (from - 1)) / Math.max(to - 1, 1)
+  const start = Math.min(
+    Math.max(Math.round(center - (kernel - 1) / 2), 0),
+    Math.max(from - kernel, 0)
+  )
+  return { draw: i >= start && i < start + kernel, offset: 0 }
 }
 
 /** 層 layer の番号 from から、次の層の番号 to へ引く線。offset は共有する重みの見分けに使う。 */
