@@ -55,6 +55,16 @@ function logScaleNote(logX: boolean, logY: boolean) {
   return null
 }
 
+/** 縦の範囲を決める値。指定した端が、外れ値を除いた端を越えるときは、軸が逆向きにならないよう除く前の値を使う。 */
+function yBounds(lines: Line[], axis: QuriFigureAxis | undefined): QuriFigurePoint {
+  const [low, high] = valueBounds(lines)
+  const ys = lines.flatMap((line) => line.segments.flat().map((p) => p[1]))
+  return [
+    axis?.max !== undefined && axis.max <= low ? Math.min(...ys) : low,
+    axis?.min !== undefined && axis.min >= high ? Math.max(...ys) : high,
+  ]
+}
+
 /** 関数のグラフ。式の線は x の範囲から点を計算し、データの線は点を結んで描く。 */
 export function FigureFunctionPlot({
   figure,
@@ -86,7 +96,7 @@ export function FigureFunctionPlot({
   ]
   const xs = lines.flatMap((line) => line.segments.flat().map((p) => p[0]))
   const [x0, x1] = axisRange([Math.min(...xs), Math.max(...xs)], figure.x, 0)
-  const [y0, y1] = axisRange(valueBounds(lines), figure.y, 0.06)
+  const [y0, y1] = axisRange(yBounds(lines, figure.y), figure.y, 0.06)
 
   const toScale = (value: number, log: boolean) => (log ? Math.log10(value) : value)
   const sx = (x: number) =>

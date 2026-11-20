@@ -11,9 +11,9 @@ const MAX_EXPRESSION_VALUE = 1e12
 /** 線を途切れずに描ける点の並び。描けない点があると、そこで次の区間に分ける。 */
 export type Segment = QuriFigurePoint[]
 
-// データの点は JSON なので有限の数。式の NaN と Infinity は、MAX_EXPRESSION_VALUE で除く
+// JSON の 1e400 は Infinity になり、スキーマの検証も通るので、データの点でも確かめる
 const isDrawable = ([x, y]: QuriFigurePoint, logX: boolean, logY: boolean) =>
-  (!logX || x > 0) && (!logY || y > 0)
+  Number.isFinite(x) && Number.isFinite(y) && (!logX || x > 0) && (!logY || y > 0)
 
 /** 描けない点で区切り、2 点以上ある区間だけを残す。 */
 function splitAtGaps(
@@ -75,30 +75,49 @@ export function splitAtJumps(
   return segments.filter((part) => part.length >= 2)
 }
 
-/** 発散する式の線で、縦の範囲に入れない上下の値の割合。 */
-const DIVERGENT_TRIM = 0.05
-/** 値の全体の幅が、中央の値の幅のこの倍を超える線を、発散しているとみなす。 */
-const DIVERGENT_SPREAD = 4
+/** 発散する側の範囲の端。箱ひげ図と同じく、四分位範囲のこの倍より外の値を入れない。 */
+const DIVERGENT_FENCE = 3
+/** 端の点の近くで計算し直した値が、端の点の値のこの倍を超えたら、その側は発散しているとみなす。 */
+const DIVERGENT_GROWTH = 10
+/** 端の点から隣の点までの間を、いくつに分けて計算し直すか。極が間のどこにあっても近くを計算できるよう、細かく分ける。 */
+const REFINE_DIVISIONS = 64
 
-/** 縦の範囲を決める値の下限と上限。発散する式の線は、跳びの近くの大きな値で軸が広がり曲線が平らに見えるので、上下の値を除く。 */
+type SampledPoint = { x: number; y: number; neighbors: number[] }
+
+/** 端の点と隣の点の間を細かく計算し直し、値が際限なく大きくなるか。鋭い山や谷は、有限の値で止まる。 */
+function growsNear(point: SampledPoint, valueAt: (x: number) => number): boolean {
+  return point.neighbors.some((neighbor) =>
+    Array.from({ length: REFINE_DIVISIONS - 1 }, (_, j) =>
+      valueAt(point.x + ((neighbor - point.x) * (j + 1)) / REFINE_DIVISIONS)
+    ).some((value) => Math.abs(value) > DIVERGENT_GROWTH * Math.abs(point.y))
+  )
+}
+
+/** 縦の範囲を決める値の下限と上限。式の線が発散する側だけ、発散する点の近くの大きな値で軸が広がり曲線が平らに見えるので、外れ値を除く。 */
 export function valueBounds(
   lines: { segments: Segment[]; valueAt?: (x: number) => number }[]
 ): QuriFigurePoint {
   const bounds = lines.map(({ segments, valueAt }) => {
-    const ys = segments
-      .flat()
-      .map((p) => p[1])
-      .sort((a, b) => a - b)
+    // 描けない点で切れた区間の端では、極が隣の描けない点との間にあるので、計算した点の間隔ぶん外側も調べる
+    const points = segments.flatMap((segment) =>
+      segment.map(([x, y], i): SampledPoint => {
+        const step = Math.abs((segment[i + 1] ?? segment[i - 1])[0] - x)
+        const before = segment[i - 1]?.[0] ?? x - step
+        const after = segment[i + 1]?.[0] ?? x + step
+        return { x, y, neighbors: [before, after] }
+      })
+    )
+    const ys = points.map((p) => p.y).sort((a, b) => a - b)
     const [low, high] = [ys[0], ys[ys.length - 1]]
-    const cut = Math.floor(ys.length * DIVERGENT_TRIM)
-    const [innerLow, innerHigh] = [ys[cut], ys[ys.length - 1 - cut]]
-    // 描けない点か跳びで線が切れていないと、鋭い山のような正しい形まで削ってしまう
-    const diverges =
-      valueAt !== undefined &&
-      high - low > DIVERGENT_SPREAD * (innerHigh - innerLow) &&
-      (segments.length > 1 ||
-        segments.some((segment) => splitAtJumps(segment, high - low, valueAt).length > 1))
-    return diverges ? [innerLow, innerHigh] : [low, high]
+    if (!valueAt) return [low, high]
+    const [q1, q3] = [ys[Math.floor(ys.length * 0.25)], ys[Math.floor(ys.length * 0.75)]]
+    const fence = DIVERGENT_FENCE * (q3 - q1)
+    const top = points.reduce((a, b) => (b.y > a.y ? b : a))
+    const bottom = points.reduce((a, b) => (b.y < a.y ? b : a))
+    return [
+      growsNear(bottom, valueAt) ? Math.max(low, q1 - fence) : low,
+      growsNear(top, valueAt) ? Math.min(high, q3 + fence) : high,
+    ]
   })
   return [Math.min(...bounds.map(([b]) => b)), Math.max(...bounds.map(([, b]) => b))]
 }

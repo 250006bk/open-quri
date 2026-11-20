@@ -63,6 +63,7 @@ export const Vectors: Story = {
     // 正方形の図は回答欄より狭くなるので、左に寄せずに中央に置く
     const svg = canvas.getByRole('img').getBoundingClientRect()
     const box = canvas.getByRole('figure').getBoundingClientRect()
+    await expect(svg.width).toBeLessThan(box.width - 40)
     await expect(Math.abs(svg.left - box.left - (box.right - svg.right))).toBeLessThan(2)
   },
 }

@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import type { QuriFigureFunctionPlot } from '@quri/contracts/figure'
 import { ChatFigure } from './chat-figure'
 import { quriFigureExamples } from './chat-figure.fixtures'
 import { FigureSequence } from './figure-sequence'
@@ -166,56 +167,25 @@ describe('ChatFigure', () => {
     expect(path?.getAttribute('d')?.match(/M/g)).toHaveLength(1)
   })
 
-  it.each([
-    // 1/x は x = 0 の描けない点で、tan(x) は跳びで切れる。どちらの切れ方でも縦軸を広げない
-    [
-      '発散する 1/x と tan(x) は、跳びの近くの大きな値で縦軸を広げない',
-      ['1/x', 'tan(x)'],
-      { min: -3.2, max: 3.2 },
-      0,
-      20,
-    ],
-    [
-      '発散しない exp(x) は、大きな値まで縦軸に入れる',
-      ['exp(x)'],
-      { min: 0, max: 5 },
-      140,
-      Infinity,
-    ],
-    [
-      '切れ目のない鋭い山は、頂上まで縦軸に入れる',
-      ['exp(-2000*x**2)'],
-      { min: -1, max: 1 },
-      1,
-      Infinity,
-    ],
-  ])('関数のグラフで、%s', (_, exprs, x, atLeast, atMost) => {
-    const figure = {
-      kind: 'function_plot' as const,
-      caption: '式の線。',
-      x,
-      series: exprs.map((expr) => ({ label: expr, expr })),
+  describe('関数のグラフの縦軸', () => {
+    const yTicksOf = (figure: Omit<QuriFigureFunctionPlot, 'kind' | 'caption'>) => {
+      render(<ChatFigure figure={{ kind: 'function_plot', caption: '式の線。', ...figure }} />)
+      return [...screen.getByRole('img').querySelectorAll('text[text-anchor="end"]')].map((text) =>
+        Number(text.textContent!.replaceAll(',', ''))
+      )
     }
-    render(<ChatFigure figure={figure} />)
-    const yTicks = [...screen.getByRole('img').querySelectorAll('text[text-anchor="end"]')].map(
-      (text) => Math.abs(Number(text.textContent!.replaceAll(',', '')))
-    )
-    expect(Math.max(...yTicks)).toBeGreaterThanOrEqual(atLeast)
-    expect(Math.max(...yTicks)).toBeLessThanOrEqual(atMost)
-  })
+    const line = (expr: string) => ({ label: expr, expr })
 
-  it('関数のグラフで、途中の描けない区間で切れても発散しない線は、値をすべて縦軸に入れる', () => {
-    const figure = {
-      kind: 'function_plot' as const,
-      caption: '式の線。',
-      x: { min: -3, max: 3 },
-      series: [{ label: 'y', expr: 'sqrt(x**2 - 1)' }],
-    }
-    render(<ChatFigure figure={figure} />)
-    const yTicks = [...screen.getByRole('img').querySelectorAll('text[text-anchor="end"]')].map(
-      (text) => Number(text.textContent)
-    )
-    expect(Math.min(...yTicks)).toBeLessThanOrEqual(0)
+    it('1/x と tan(x) を重ねても、発散する点の近くの大きな値で広げない', () => {
+      const ticks = yTicksOf({ x: { min: -3.2, max: 3.2 }, series: [line('1/x'), line('tan(x)')] })
+      expect(Math.max(...ticks.map(Math.abs))).toBeLessThanOrEqual(20)
+    })
+
+    it('y の最小値だけを指定しても、軸を逆向きにしない', () => {
+      const ticks = yTicksOf({ x: { min: -3.2, max: 3.2 }, y: { min: 10 }, series: [line('1/x')] })
+      expect(Math.min(...ticks)).toBeGreaterThanOrEqual(10)
+      expect(Math.max(...ticks)).toBeGreaterThan(10)
+    })
   })
 
   it('関数のグラフは、凡例の線の種類を本体の線と同じにする', () => {

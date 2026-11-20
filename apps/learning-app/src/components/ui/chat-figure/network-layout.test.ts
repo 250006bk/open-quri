@@ -5,7 +5,16 @@ const count = (panel: Parameters<typeof listConnections>[0]) => listConnections(
 
 describe('listConnections', () => {
   it('全結合は、隣の層のすべての組をつなぐ', () => {
-    expect(count({ neurons: [3, 4, 2], connect: 'full' })).toBe(3 * 4 + 4 * 2)
+    const pairs = listConnections({ neurons: [3, 4, 2], connect: 'full' }).map(
+      ({ layer, from, to }) => `${layer}:${from}-${to}`
+    )
+    const expected = [
+      [0, 3, 4],
+      [1, 4, 2],
+    ].flatMap(([layer, from, to]) =>
+      Array.from({ length: from * to }, (_, k) => `${layer}:${Math.floor(k / to)}-${k % to}`)
+    )
+    expect(pairs.sort()).toEqual(expected.sort())
   })
 
   it('入力と出力が同じ数の局所接続は、端を埋める畳み込みとして幅の分だけつなぐ', () => {
