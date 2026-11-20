@@ -34,6 +34,28 @@ export const Steps: Story = {
 /** 関数の形や変化。式から点を計算して描くので、モデルが座標を書き間違えることがない。 */
 export const FunctionPlot: Story = { args: { figure: quriFigureExamples.function_plot } }
 
+/** 発散する関数。跳びで線を切り、跳びの近くの大きな値では縦軸を広げない。 */
+export const FunctionPlotWithAsymptotes: Story = {
+  args: {
+    figure: {
+      kind: 'function_plot',
+      title: 'y = 1/x と y = tan(x)',
+      caption: 'y = 1/x は x = 0 で、tan(x) は x = ±π/2 で定義できず、グラフが発散する。',
+      x: { label: 'x', min: -3.2, max: 3.2 },
+      y: { label: 'y' },
+      series: [
+        { label: 'y = 1/x', expr: '1/x' },
+        { label: 'y = tan(x)', expr: 'tan(x)' },
+      ],
+      marks: [
+        { x: -1.5708, label: '−π/2' },
+        { x: 0, label: 'x = 0' },
+        { x: 1.5708, label: 'π/2' },
+      ],
+    },
+  },
+}
+
 /** ベクトルの向きと長さ。縦横の目盛りを常に同じ縮尺にして、角度を正しく見せる。 */
 export const Vectors: Story = {
   args: { figure: quriFigureExamples.vectors },
