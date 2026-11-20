@@ -27,7 +27,7 @@ const WAITING: InstructorQuestionDetailItem = {
 
 /** 講師とのやりとりの詳細パネル。lg+ はスレッドの右に並べ、<lg は overlay として重ねる。 */
 const meta = {
-  title: 'Chat/InstructorQuestionDetailPanel',
+  title: 'Components/chat/InstructorQuestionDetailPanel',
   component: InstructorQuestionDetailPanel,
   tags: ['autodocs'],
   parameters: { layout: 'fullscreen' },
