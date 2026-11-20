@@ -136,8 +136,9 @@ export const MobileRightToLeft: Story = {
   },
 }
 
-/** <lg でサイドバーが overlay 化する挙動の確認用（iPhone 幅。autodocs はデスクトップ幅なので Canvas で見る） */
+/** モバイル幅（iPhone SE）ではサイドバーがコンテンツに重なる overlay として開く */
 export const MobileSidebarOpen: Story = {
+  // autodocs はデスクトップ幅で描画するため、overlay は Canvas で確認する
   globals: { viewport: { value: 'iphoneSE' } },
   render: () => <InteractiveAppLayout defaultOpen={true} />,
 }
