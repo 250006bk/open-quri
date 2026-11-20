@@ -152,15 +152,7 @@ export const MobileRightToLeft: Story = {
   },
 }
 
-/**
- * モバイル幅（iPhone SE）での没入ビューア。<lg では右パネル（チャット等）が overlay（Radix モーダル）
- * として表示され、背後のコンテンツはスクロールロックされる。フローティング操作バーが上端 safe-area で
- * ノッチに被らないこと、閉じる / パネルトグルが 44px タップ領域になることの確認用。
- *
- * Canvas + viewport ツールバーで iPhone 幅にして確認する。
- *
- * @summary <lg で右パネルが overlay 化する挙動の確認用（iPhone 幅）
- */
+/** <lg で右パネルが overlay 化し、操作バーがノッチに被らないことの確認用（iPhone 幅） */
 export const Mobile: Story = {
   globals: { viewport: { value: 'iphoneSE' } },
   render: () => <MaterialViewerStory />,
