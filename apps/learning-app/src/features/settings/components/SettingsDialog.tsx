@@ -30,37 +30,6 @@ interface SettingsDialogProps {
   onOpenChange: (open: boolean) => void
 }
 
-/**
- * 設定モーダル。本ストーリーでは言語設定のみ。
- *
- * 即時保存パターン: ラジオ切替で applyLocale を呼んで UI を即時更新し、
- * PATCH /v1/users/me/settings を非同期に発火する。mutation が失敗したら
- * 切替前の locale に戻す (楽観更新 + rollback)。
- *
- * 422 (未対応 locale) はモーダル内 inline error。503 / Network エラーは別の
- * dismissible Dialog で表示する (`frontend/error-handling.md` の「Server error /
- * Network error は Dialog で表示」規約)。Radix Dialog はネスト時の focus trap
- * を扱える。
- *
- * 選択肢は GET /v1/users/me/available-locales と保存済みの言語から組み立てる
- * (`buildLocaleOptions`)。
- *
- * GET /v1/users/me/settings の失敗時は dialog 内の ErrorBoundary で閉じ込める。
- * available-locales の失敗は致命的にせず、選択肢を ja / en と保存済みの言語に縮退させて
- * 通知を出す (ja / en は常に辞書があり切替を退行させないため。通知で「取得失敗」と
- * 「所属コースなしの空」を区別する)。
- *
- * useLocaleBootstrap (useQuery) と同じ query key を共有しており、bootstrap が
- * cache に error を残した状態で dialog を開くと useSuspenseQuery が throw する。
- * 専用 ErrorBoundary を置かないと AppShell.tsx の ErrorBoundary に突き抜けて全
- * UI が ErrorFallback に置き換わり、bootstrap を useQuery 化した設計意図
- * (「一機能の取得失敗で全 UI を倒さない」) と非対称になる。
- *
- * PATCH 飛行中 (mutation.isPending) の dismiss は dialog 側で吸収する。
- * SettingsForm が unmount された後に onError → rollback applyLocale が走ると
- * UI 言語が静かに戻る silent regression が起きるため。進行中フィードバックは
- * SettingsForm の saving indicator + radio disabled で見せる。
- */
 export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
   const t = useTranslation()
   const [busy, setBusy] = useState(false)
@@ -68,6 +37,7 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
     <Dialog
       open={open}
       onOpenChange={(next) => {
+        // 保存中に閉じると、unmount 後の rollback で UI 言語が黙って戻る
         if (!next && busy) return
         onOpenChange(next)
       }}
@@ -77,6 +47,7 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
           <DialogTitle>{t('settings_dialog_title')}</DialogTitle>
           <DialogDescription>{t('settings_dialog_description')}</DialogDescription>
         </DialogHeader>
+        {/* bootstrap と共有する query の error で AppShell の ErrorBoundary まで全 UI を倒さない */}
         <QueryErrorResetBoundary>
           {({ reset }) => (
             <ErrorBoundary onReset={reset} FallbackComponent={SettingsLoadErrorFallback}>
@@ -101,9 +72,7 @@ function SettingsLoadingFallback() {
 
 function SettingsLoadErrorFallback({ resetErrorBoundary }: FallbackProps) {
   const t = useTranslation()
-  // QueryErrorResetBoundary と onReset で結線しているため、resetErrorBoundary は
-  // ErrorBoundary 自身の reset に加えて useSuspenseQuery の cache error も同時に
-  // 捨てる。children 再 mount 時の useSuspenseQuery は新規 fetch を試みる。
+  // onReset で QueryErrorResetBoundary と結線しているので、useSuspenseQuery の cache error も捨てて取り直す
   return (
     <div role="alert" className="flex flex-col gap-3 py-4 text-sm">
       <p className="font-medium text-foreground">{t('error_load_title')}</p>
@@ -120,10 +89,7 @@ function SettingsForm({ onBusyChange }: { onBusyChange: (busy: boolean) => void 
   const t = useTranslation()
   const $api = useApi()
   const queryClient = useQueryClient()
-  // waterfall を避けるため、suspense する settings より先に available-locales を呼んで
-  // 両リクエストを並列に開始する。available-locales の失敗は非致命 (ja / en と保存済みの
-  // 言語に縮退し通知を出す)。settings の query key は useLocaleBootstrap / onSuccess の
-  // setQueryData と共有する。
+  // waterfall を避けるため suspense する settings より先に呼ぶ。失敗しても辞書のある ja / en で切り替えられる
   const { data: available, isError: availableLocalesFailed } = $api.useQuery(
     'get',
     '/v1/users/me/available-locales',
@@ -150,23 +116,13 @@ function SettingsForm({ onBusyChange }: { onBusyChange: (busy: boolean) => void 
     return () => window.clearTimeout(timer)
   }, [savedAt])
 
-  // mutation 進行中の dismiss を SettingsDialog 側で抑止するため、isPending を
-  // 親へ通知する。useState の setter は identity stable なので副作用の連鎖はない。
   const mutation = $api.useMutation('patch', '/v1/users/me/settings', {
     onSuccess: (_data, variables) => {
-      // GET /v1/users/me/settings の cache を即時更新する。useLocaleBootstrap と
-      // SettingsForm は同じ query key を共有しており、cache を書き戻さないと:
-      //   1. dialog を close → reopen すると useSuspenseQuery は古い cache を返す
-      //   2. SettingsForm の useState(serverLocale) が古い値で再初期化される
-      //   3. radio の選択状態が Zustand / <html lang> と乖離する
-      // PATCH 応答 body を持たない (204) ため、送信した variables.body を真実値として
-      // 書き戻す。setQueryData は extra fetch を発生させないので invalidate より軽量。
+      // 204 で body が無いので送った値を書き戻す。書き戻さないと開き直したとき radio が古い値に戻る
       queryClient.setQueryData(['get', '/v1/users/me/settings'], {
         display_locale: variables.body.display_locale,
       })
-      // PATCH コミット後に初めてサーバーが新 locale を解決するため、このタイミングで
-      // 受講生向け read のキャッシュを破棄して再取得させる (楽観タイミングでは旧
-      // locale を焼き付けるので不可)。設定 query は上の setQueryData 済みで除外する。
+      // サーバーが新 locale で解決するのはコミット後なので、楽観タイミングではなくここで破棄する
       invalidateLocalizedReads(queryClient)
       setErrorKind(null)
       setSavedAt(Date.now())
@@ -190,6 +146,7 @@ function SettingsForm({ onBusyChange }: { onBusyChange: (busy: boolean) => void 
     },
   })
 
+  // 保存中の dismiss を SettingsDialog 側で止めるため、isPending を親へ伝える
   useEffect(() => {
     onBusyChange(mutation.isPending)
   }, [mutation.isPending, onBusyChange])

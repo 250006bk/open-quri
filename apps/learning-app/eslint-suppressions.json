@@ -277,31 +277,6 @@
       "count": 2
     }
   },
-  "src/features/changelog/components/UpdateShowcaseBanner.stories.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 4
-    }
-  },
-  "src/features/changelog/components/UpdateShowcaseBanner.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 1
-    }
-  },
-  "src/features/changelog/components/UpdateShowcaseDialog.stories.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 8
-    }
-  },
-  "src/features/changelog/components/UpdateShowcaseDialog.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 1
-    }
-  },
-  "src/features/changelog/content.ts": {
-    "quri/no-multiline-comment": {
-      "count": 1
-    }
-  },
   "src/features/chat/components/ChatConversation.tsx": {
     "quri/no-multiline-comment": {
       "count": 6
@@ -411,96 +386,6 @@
     }
   },
   "src/features/chat/utils/weeklyUsageLimitReset.ts": {
-    "quri/no-multiline-comment": {
-      "count": 1
-    }
-  },
-  "src/features/context/types.ts": {
-    "quri/no-multiline-comment": {
-      "count": 3
-    }
-  },
-  "src/features/course/colab.ts": {
-    "quri/no-multiline-comment": {
-      "count": 2
-    }
-  },
-  "src/features/course/components/MaterialPreview.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 3
-    }
-  },
-  "src/features/course/hooks/useMaterialDownloadQueue.ts": {
-    "quri/no-multiline-comment": {
-      "count": 12
-    }
-  },
-  "src/features/course/stores/colabOpenedStore.ts": {
-    "quri/no-multiline-comment": {
-      "count": 1
-    }
-  },
-  "src/features/course/stores/materialLastPageStore.test.ts": {
-    "quri/no-multiline-comment": {
-      "count": 5
-    }
-  },
-  "src/features/course/stores/materialLastPageStore.ts": {
-    "quri/no-multiline-comment": {
-      "count": 5
-    }
-  },
-  "src/features/quiz/components/AnswerReviewCard.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 1
-    }
-  },
-  "src/features/quiz/format.ts": {
-    "quri/no-multiline-comment": {
-      "count": 2
-    }
-  },
-  "src/features/recommendations/components/RecommendedQuestionsCard.stories.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 6
-    }
-  },
-  "src/features/recommendations/components/RecommendedQuestionsCard.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 1
-    }
-  },
-  "src/features/recommendations/featureFlags.ts": {
-    "quri/no-multiline-comment": {
-      "count": 1
-    }
-  },
-  "src/features/recommendations/hooks/useRecommendedQuestions.ts": {
-    "quri/no-multiline-comment": {
-      "count": 2
-    }
-  },
-  "src/features/recommendations/types.ts": {
-    "quri/no-multiline-comment": {
-      "count": 1
-    }
-  },
-  "src/features/settings/components/SettingsDialog.test.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 1
-    }
-  },
-  "src/features/settings/components/SettingsDialog.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 6
-    }
-  },
-  "src/features/settings/hooks/useLocaleBootstrap.ts": {
-    "quri/no-multiline-comment": {
-      "count": 1
-    }
-  },
-  "src/features/settings/localeOptions.ts": {
     "quri/no-multiline-comment": {
       "count": 1
     }
@@ -629,36 +514,6 @@
   "src/main.tsx": {
     "quri/no-multiline-comment": {
       "count": 1
-    }
-  },
-  "src/mocks/handlers/chat.test.ts": {
-    "quri/no-multiline-comment": {
-      "count": 3
-    }
-  },
-  "src/mocks/handlers/chat.ts": {
-    "quri/no-multiline-comment": {
-      "count": 3
-    }
-  },
-  "src/mocks/handlers/materials.ts": {
-    "quri/no-multiline-comment": {
-      "count": 11
-    }
-  },
-  "src/mocks/handlers/quiz.ts": {
-    "quri/no-multiline-comment": {
-      "count": 6
-    }
-  },
-  "src/mocks/handlers/recommendations.ts": {
-    "quri/no-multiline-comment": {
-      "count": 1
-    }
-  },
-  "src/mocks/handlers/users.ts": {
-    "quri/no-multiline-comment": {
-      "count": 3
     }
   },
   "src/pages/ChatPage.test.tsx": {

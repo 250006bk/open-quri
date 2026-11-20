@@ -1,5 +1,6 @@
 import { ArrowRight, Rocket, X } from 'lucide-react'
 import { useTranslation } from '@/i18n/messages'
+import { cn } from '@/lib/utils'
 
 type UpdateShowcaseBannerProps = {
   title: string
@@ -10,9 +11,15 @@ type UpdateShowcaseBannerProps = {
 export function UpdateShowcaseBanner({ title, onOpen, onDismiss }: UpdateShowcaseBannerProps) {
   const t = useTranslation()
   return (
-    /* lg+ の bottom を下げるとサイドバー下端のユーザー行に被る */
-    /* fill-mode-backwards を外すと、遅延中にバナーが最終位置で見えてしまう */
-    <div className="group fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-[calc(1rem+env(safe-area-inset-left))] z-40 w-[min(256px,calc(100vw-2rem))] animate-in fade-in slide-in-from-bottom-[calc(100%+2.5rem)] duration-[450ms] delay-[600ms] fill-mode-backwards ease-[cubic-bezier(0.2,0.9,0.3,1.15)] motion-reduce:animate-none lg:bottom-[4.25rem]">
+    <div
+      className={cn(
+        'group fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-[calc(1rem+env(safe-area-inset-left))] z-40 w-[min(256px,calc(100vw-2rem))] animate-in fade-in slide-in-from-bottom-[calc(100%+2.5rem)] duration-[450ms] delay-[600ms] ease-[cubic-bezier(0.2,0.9,0.3,1.15)] motion-reduce:animate-none',
+        // 外すと、遅延中にバナーが最終位置で見えてしまう
+        'fill-mode-backwards',
+        // bottom を下げるとサイドバー下端のユーザー行に被る
+        'lg:bottom-[4.25rem]'
+      )}
+    >
       <button
         type="button"
         onClick={onOpen}
