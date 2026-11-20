@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
-import { CHANGELOG_VERSION, useChangelogSeenStore } from '@/features/changelog'
+import { useChangelogSeenStore } from '@/features/changelog'
 import { useLocaleStore } from '@/stores/localeStore'
 import { mockLocaleApiResponse } from '@/test/locale-direction-test-utils'
 
@@ -128,7 +128,7 @@ describe('App', () => {
       await renderAppPage('changelog-page')
     })
 
-    it('未読アップデートをユーザーメニューで示し、/changelog を開くと既読として保存する', async () => {
+    it('未読アップデートをユーザーメニューで示し、/changelog を開いている間は示さない', async () => {
       const user = userEvent.setup()
       mockAppApiGet()
       await renderAppPage('home-page')
@@ -141,9 +141,6 @@ describe('App', () => {
 
       await waitFor(() => {
         expect(screen.getByTestId('changelog-page')).toBeInTheDocument()
-      })
-      await waitFor(() => {
-        expect(useChangelogSeenStore.getState().seenVersion).toBe(CHANGELOG_VERSION)
       })
       expect(screen.queryByLabelText('未読のアップデートがあります')).not.toBeInTheDocument()
     })

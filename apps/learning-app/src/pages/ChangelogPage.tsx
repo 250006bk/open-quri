@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { PlayCircle, Rocket, Sparkles, Wrench } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -7,6 +8,7 @@ import {
   formatChangelogDate,
   roadmapItems,
   UpdateShowcaseDialog,
+  useChangelogSeenStore,
   useChangelogShowcaseReplay,
   type ChangelogEntry,
   type ShowcaseEntry,
@@ -39,6 +41,11 @@ export default function ChangelogPage() {
   const locale = useLocaleStore((s) => s.locale)
   const uiLocale = toChangelogLocale(useUiLocale())
   const replay = useChangelogShowcaseReplay()
+  const markCurrentVersionSeen = useChangelogSeenStore((s) => s.markCurrentVersionSeen)
+
+  useEffect(() => {
+    markCurrentVersionSeen()
+  }, [markCurrentVersionSeen])
 
   return (
     <div className="h-full overflow-y-auto px-5 py-16 sm:px-8 lg:px-12">
