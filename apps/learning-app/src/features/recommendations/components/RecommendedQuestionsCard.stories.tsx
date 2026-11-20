@@ -51,7 +51,7 @@ function CardHarness() {
 
 /** チャット入力欄の直上に、推薦トピックの質問を最大 4 件の pill で出す。押すと `onSelectQuestion` に質問が渡る */
 const meta = {
-  title: 'Features/Recommendations/RecommendedQuestionsCard',
+  title: 'Components/recommendations/RecommendedQuestionsCard',
   component: RecommendedQuestionsCard,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },
