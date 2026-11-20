@@ -68,4 +68,12 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          node packages/eslint-config/check-suppressions.js "$BASE_SHA"
+          base_file="$RUNNER_TEMP/base-suppressions.json"
+          status=0
+          while IFS= read -r -d '' path; do
+            # base にない記録は、その記録を導入する変更なので比べる相手がない
+            git cat-file -e "$BASE_SHA:$path" 2>/dev/null || continue
+            git show "$BASE_SHA:$path" > "$base_file"
+            node packages/eslint-config/check-suppressions.js "$base_file" "$path" || status=1
+          done < <(git ls-files -z -- ':(glob)**/eslint-suppressions.json')
+          exit "$status"

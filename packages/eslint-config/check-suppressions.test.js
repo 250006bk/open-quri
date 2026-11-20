@@ -47,17 +47,22 @@ describe('findIncreases', () => {
 
 describe('check-suppressions.js', () => {
   const script = fileURLToPath(new URL('./check-suppressions.js', import.meta.url))
-  const run = (baseRef) => spawnSync(process.execPath, [script, baseRef], { encoding: 'utf8' })
+  const fixture = (name) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url))
+  const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' })
 
-  it('base のコミットと比べて増えていなければ成功する', () => {
-    assert.equal(run('HEAD').status, 0)
+  it('件数が増えていなければ成功する', () => {
+    const result = run(fixture('base-suppressions.json'), fixture('base-suppressions.json'))
+    assert.equal(result.status, 0)
   })
 
-  it('存在しない base を渡すと失敗する', () => {
-    assert.notEqual(run('refs/heads/does-not-exist').status, 0)
+  it('件数が増えていれば、増えたファイルとルールを出して失敗する', () => {
+    const grown = fixture('grown-suppressions.json')
+    const result = run(fixture('base-suppressions.json'), grown)
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /src\/a\.ts quri\/no-multiline-comment grew from 2 to 3/)
   })
 
-  it('オプションの形の base を渡すと失敗する', () => {
-    assert.notEqual(run('--no-such-option').status, 0)
+  it('比べる 2 つのファイルが渡されなければ失敗する', () => {
+    assert.equal(run(fixture('base-suppressions.json')).status, 2)
   })
 })
