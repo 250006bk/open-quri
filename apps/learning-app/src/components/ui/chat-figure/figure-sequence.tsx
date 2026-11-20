@@ -21,9 +21,15 @@ export function FigureSequence({
   const heads = actors.map((actor) => wrapText(actor, columnWidth - 8, 12))
   const headHeight = 22 + Math.max(...heads.map((lines) => lines.length)) * 14
   // メッセージごとに、ラベルの行数に合わせた高さを取る
+  // 自分に送るメッセージは、図の端までの余白が広い側に描く。右端の登場者なら左側になる
+  const loopsLeft = (i: number) => ax(i) > width / 2
   const labels = messages.map((m) =>
     m.from === m.to
-      ? wrapText(m.label, Math.min(columnWidth * 1.3, width - ax(m.from) - 44), 11)
+      ? wrapText(
+          m.label,
+          Math.min(columnWidth * 1.3, (loopsLeft(m.from) ? ax(m.from) : width - ax(m.from)) - 44),
+          11
+        )
       : wrapText(
           m.label,
           Math.max(Math.abs(ax(m.to) - ax(m.from)) - 10, Math.min(columnWidth * 1.5, width - 20)),
@@ -85,17 +91,25 @@ export function FigureSequence({
         const { from, to } = message
         if (from === to) {
           const y = tops[k] + 8
+          const side = loopsLeft(from) ? -1 : 1
           return (
             <g key={`m${k}`}>
               <path
-                d={`M${ax(from)},${y} h26 v14 h-24`}
+                d={`M${ax(from)},${y} h${26 * side} v14 h${-24 * side}`}
                 fill="none"
                 stroke={color}
                 strokeWidth={1.5}
                 markerEnd={marker}
               />
               {labels[k].map((line, j) => (
-                <text key={j} x={ax(from) + 32} y={y + 4 + j * 13} fontSize={11} fill={color}>
+                <text
+                  key={j}
+                  x={ax(from) + 32 * side}
+                  y={y + 4 + j * 13}
+                  textAnchor={side < 0 ? 'end' : undefined}
+                  fontSize={11}
+                  fill={color}
+                >
                   {line}
                 </text>
               ))}

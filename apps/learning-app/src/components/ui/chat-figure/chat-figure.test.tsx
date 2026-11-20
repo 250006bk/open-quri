@@ -2,6 +2,9 @@ import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ChatFigure } from './chat-figure'
 import { quriFigureExamples } from './chat-figure.fixtures'
+import { FigureSequence } from './figure-sequence'
+import { FigureTree } from './figure-tree'
+import { MIN_FIGURE_WIDTH, textWidth } from './layout'
 
 const SVG_KINDS = [
   'function_plot',
@@ -221,5 +224,61 @@ describe('ChatFigure', () => {
   ])('%s は、対数の軸で値が 1 つだけでも座標が数になる', (_, figure) => {
     const { container } = render(<ChatFigure figure={figure} />)
     expect(container.innerHTML).not.toContain('NaN')
+  })
+
+  describe('幅の下限の画面', () => {
+    const width = MIN_FIGURE_WIDTH
+    const textSpan = (text: SVGTextElement) => {
+      const x = Number(text.getAttribute('x'))
+      const w = textWidth(text.textContent ?? '', Number(text.getAttribute('font-size') ?? 12))
+      const anchor = text.getAttribute('text-anchor')
+      const left = anchor === 'end' ? x - w : anchor === 'middle' ? x - w / 2 : x
+      return { left, right: left + w }
+    }
+
+    it('入れ子の木は、子の多い箱の中でも、箱を図の幅に収める', () => {
+      const leaf = (label: string) => ({ label })
+      const figure = {
+        ...quriFigureExamples.tree,
+        style: 'nested' as const,
+        root: {
+          label: '機械学習',
+          children: [
+            { label: '教師あり', children: [leaf('回帰'), leaf('分類'), leaf('ランキング')] },
+            leaf('教師なし'),
+            leaf('強化学習'),
+            leaf('半教師あり'),
+            leaf('自己教師あり'),
+            leaf('能動学習'),
+          ],
+        },
+      }
+      const { container } = render(<FigureTree figure={figure} width={width} />)
+      for (const rect of container.querySelectorAll('rect')) {
+        const x = Number(rect.getAttribute('x'))
+        const w = Number(rect.getAttribute('width'))
+        expect(w).toBeGreaterThan(0)
+        expect(x).toBeGreaterThanOrEqual(0)
+        expect(x + w).toBeLessThanOrEqual(width)
+      }
+    })
+
+    it('やりとりは、右端の登場者が自分に送るメッセージも、図の幅に収める', () => {
+      const figure = {
+        kind: 'sequence' as const,
+        caption: '右端のサーバーが自分で処理する。',
+        actors: ['利用者', 'ブラウザ', 'API', 'キュー', 'サーバー'],
+        messages: [
+          { from: 0, to: 1, label: '送信' },
+          { from: 4, to: 4, label: '結果を保存する' },
+        ],
+      }
+      const { container } = render(<FigureSequence figure={figure} width={width} />)
+      for (const text of container.querySelectorAll('text')) {
+        const { left, right } = textSpan(text)
+        expect(left).toBeGreaterThanOrEqual(0)
+        expect(right).toBeLessThanOrEqual(width)
+      }
+    })
   })
 })
