@@ -59,8 +59,9 @@ export const Waiting: Story = {
   render: () => <Harness detail={WAITING} />,
 }
 
-/** モバイル幅（iPhone SE）では overlay として重ねる。autodocs はデスクトップ幅なので Canvas で確認する。 */
+/** モバイル幅（iPhone SE）では横に並べる余地がないので overlay として重ねる */
 export const Mobile: Story = {
+  // autodocs はデスクトップ幅で描画するため、overlay は Canvas で確認する
   globals: { viewport: { value: 'iphoneSE' } },
   render: () => <Harness detail={ANSWERED} />,
 }
