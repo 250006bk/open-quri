@@ -2,7 +2,7 @@ import { useIsDesktop } from '@/lib/useMediaQuery'
 import { useLayoutStore } from '@/stores/layoutStore'
 import { useUiLocale } from '@/stores/localeStore'
 import { useUpdateShowcase } from '../hooks/useUpdateShowcase'
-import { toChangelogLocale } from '../content'
+import { toChangelogLocale } from '../locale'
 import { UpdateShowcaseBanner } from './UpdateShowcaseBanner'
 import { UpdateShowcaseDialog } from './UpdateShowcaseDialog'
 

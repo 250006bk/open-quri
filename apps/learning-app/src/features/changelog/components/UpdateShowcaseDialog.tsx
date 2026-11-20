@@ -11,7 +11,7 @@ import { useTranslation } from '@/i18n/messages'
 import { cn } from '@/lib/utils'
 import { useUiLocale } from '@/stores/localeStore'
 import type { ShowcaseEntry } from '../constants'
-import { toChangelogLocale } from '../content'
+import { toChangelogLocale } from '../locale'
 
 type UpdateShowcaseDialogProps = {
   entry: ShowcaseEntry

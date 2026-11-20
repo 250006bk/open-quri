@@ -162,11 +162,6 @@
       "count": 1
     }
   },
-  "src/features/changelog/content.ts": {
-    "quri/no-multiline-comment": {
-      "count": 1
-    }
-  },
   "src/features/context/types.ts": {
     "quri/no-multiline-comment": {
       "count": 3
