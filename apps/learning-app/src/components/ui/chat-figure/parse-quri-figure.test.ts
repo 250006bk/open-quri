@@ -133,6 +133,7 @@ describe('parseQuriFigure', () => {
 
     it.each([
       ['0 以下の補助線があるときは null を返す', -1, false],
+      ['x = 0 の補助線があるときは null を返す', 0, false],
       ['0 より大きい補助線は読み取る', 10, true],
     ])('対数の x 軸で、%s', (_, x, readable) => {
       const figure = {
@@ -160,6 +161,13 @@ describe('parseQuriFigure', () => {
         ],
       }
       expect(parseQuriFigure(json(figure))).toEqual(figure)
+    })
+
+    it('JSON で無限大になる値（1e400）のデータの点があるときは null を返す', () => {
+      // JSON.stringify では書けない値なので、モデルが書いたままの文字列で渡す
+      const code =
+        '{"kind": "function_plot", "caption": "値", "data": [{"label": "値", "points": [[0, 1], [1, 1e400]]}]}'
+      expect(parseQuriFigure(code)).toBeNull()
     })
 
     it('学習曲線のようなデータの線だけの図は、x の範囲がなくても読み取れる', () => {
