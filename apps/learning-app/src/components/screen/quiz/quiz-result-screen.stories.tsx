@@ -3,13 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import QuizResultScreen from './quiz-result-screen'
 import { buildQuizResult } from './quiz-result-screen.fixtures'
 
-/**
- * 理解度チェックの結果画面。トピック名は `resolveTopicName`（viewer locale →
- * 他 locale → 非表示）で解決する。toolbar の Locale を切り替えると（globe アイコン）
- * トピック名の表示が追従する。
- *
- * 本 story 群はトピック名の locale 解決とフォールバックを焦点にする。
- */
+/** トピック名の locale 解決（viewer locale → 他 locale → 非表示）を toolbar の Locale 切替で確かめる */
 const meta = {
   title: 'Screen/QuizResultScreen',
   component: QuizResultScreen,
@@ -30,12 +24,7 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-/**
- * 副言語登録あり。トピックが ja・en 両方を持つ場合、toolbar の Locale 切替で
- * 表示名が切り替わる（ja: 日本語名 / en: 英語名）。
- *
- * @summary 両言語登録ありのトピックは toolbar 切替で表示名が追従する
- */
+/** ja・en 両方の名前を持つトピックは、toolbar の Locale 切替で表示名が追従する */
 export const BilingualTopics: Story = {
   args: {
     result: buildQuizResult(
@@ -64,13 +53,7 @@ export const BilingualTopics: Story = {
   },
 }
 
-/**
- * 片 locale 欠落のフォールバック。ja 名のみのトピックは en 表示でも ja 名、
- * en 名のみのトピックは ja 表示でも en 名にフォールバックする。どちらの Locale
- * でも slug（`model-evaluation` 等）は露出しない。
- *
- * @summary 片方の locale しか無いトピックは他 locale 名にフォールバックし slug を露出しない
- */
+/** 片方の locale しか無いトピックは他 locale の名前にフォールバックし、slug は出さない */
 export const TopicNameFallback: Story = {
   args: {
     result: buildQuizResult(
@@ -93,13 +76,7 @@ export const TopicNameFallback: Story = {
   },
 }
 
-/**
- * 両 locale 欠落のトピックはスコア行ごと非表示。`names` が空のトピックは
- * `resolveTopicName` が null を返すため、スコア行を描画しない（slug は出さない）。
- * 兄弟の正常トピックは通常どおり表示される。
- *
- * @summary 両 locale 欠落のトピックはスコア行を描画しない
- */
+/** どの locale の名前も無いトピックは slug を出さず、スコア行ごと描画しない */
 export const MissingTopicNameHidden: Story = {
   args: {
     result: buildQuizResult(
