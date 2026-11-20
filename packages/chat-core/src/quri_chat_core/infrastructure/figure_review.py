@@ -13,7 +13,7 @@ import re
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic_ai import Agent, ModelRetry
 from pydantic_ai.models import Model
 from pydantic_ai.usage import RunUsage
@@ -32,7 +32,7 @@ _REVIEW_INSTRUCTIONS = """You check a figure before it is shown to a student. Yo
 - `function_plot` evaluates each `expr` over x.min..x.max; `data` lines go through their points; `marks` are vertical lines at x.
 - `vectors` and `scatter` with equal_axes draw both axes at the same scale; vectors start at `from` and end at `to`.
 - `layers` draws the blocks in order from input to output; `skips` are side paths between block indexes; `repeat` draws the stacked blocks once with the count.
-- `tree` draws `edge_label` on the line from the parent; `network` draws `neurons[i]` circles per layer and the lines given by `connect`.
+- `tree` with "branches" draws `edge_label` on the line from the parent; "nested" does not draw `edge_label`; `network` draws `neurons[i]` circles per layer and the lines given by `connect`.
 - Labels are drawn as plain text; `emphasis` uses the accent color.
 Work out what the drawn figure would show, computing values from the JSON when needed (lines, minima, lengths, angles, which side of a line points fall), and check that the figure is correct and teaches what the text says:
 - the structure is right for the concept (e.g. which neurons connect, how many lines, local vs full connections, shared weights, which neurons are dropped, the order of blocks, where skip connections go, the shape of curves)
@@ -46,9 +46,13 @@ If it has errors, write the problems in Japanese and return FigureFixed with the
 class FigureCorrect(BaseModel):
     """The figure is correct."""
 
+    model_config = ConfigDict(extra="forbid")
+
 
 class FigureFixed(BaseModel):
     """The figure has errors, and the corrected figure is returned."""
+
+    model_config = ConfigDict(extra="forbid")
 
     problems: list[str] = Field(description="The errors found, in Japanese.")
     fixed_figure: str = Field(description="The whole corrected quri-figure JSON.")
@@ -56,6 +60,8 @@ class FigureFixed(BaseModel):
 
 class FigureUnfixable(BaseModel):
     """The figure has errors that no figure of the available kinds can fix."""
+
+    model_config = ConfigDict(extra="forbid")
 
     problems: list[str] = Field(description="The errors found, in Japanese.")
 
@@ -74,10 +80,9 @@ async def review_figure(
     使ったトークンは、直させた分も含めて usage に足す。
     """
     started = time.monotonic()
-    try:
-        original_problems = figure_problems(json.loads(figure_json))
-    except json.JSONDecodeError:
-        original_problems = ["The figure is not valid JSON."]
+    original_problems = _json_problems(figure_json, "The figure")
+    # 一度誤りを報告したあとの「誤りなし」は、誤りのある元の図を出すことになるので受け付けない
+    reported_errors = False
 
     agent: Agent[None, FigureReview] = Agent(
         model,
@@ -88,17 +93,20 @@ async def review_figure(
 
     @agent.output_validator
     def _check_drawable(review: FigureReview) -> FigureReview:
+        nonlocal reported_errors
+        if isinstance(review, FigureCorrect) and reported_errors:
+            raise ModelRetry(
+                "You already reported errors in the figure. "
+                "Return FigureFixed with a corrected figure, or FigureUnfixable."
+            )
         if isinstance(review, FigureCorrect) and original_problems:
             raise ModelRetry(
                 f"The figure cannot be drawn: {'; '.join(original_problems)} "
                 "Return FigureFixed with a figure without these problems."
             )
         if isinstance(review, FigureFixed):
-            try:
-                problems = figure_problems(json.loads(review.fixed_figure))
-            except json.JSONDecodeError:
-                problems = ["fixed_figure is not valid JSON."]
-            if problems:
+            reported_errors = True
+            if problems := _json_problems(review.fixed_figure, "fixed_figure"):
                 raise ModelRetry(
                     f"fixed_figure cannot be drawn: {'; '.join(problems)} Return a corrected one."
                 )
@@ -112,8 +120,9 @@ async def review_figure(
     try:
         async with asyncio.timeout(_REVIEW_TIMEOUT_SECONDS):
             review = (await agent.run(prompt, usage=usage)).output
-    except Exception:
-        logger.exception("図の見直しに失敗したため、図を外す")
+    except Exception as error:
+        # 例外の文面と連鎖は図の値や違反の文面を含みうるので、型の名前だけを残す
+        logger.warning("図の見直しに失敗したため、図を外す: %s", type(error).__name__)
         _log_outcome("failed", started)
         return None
 
@@ -130,8 +139,7 @@ async def review_figure(
 
 
 def _log_outcome(outcome: str, started: float, problem_count: int = 0) -> None:
-    # 本番で、誤りなし・直した・外したの件数と時間を見るためのログ。
-    # 問題の文面は質問や教材を引用することがあるので残さない
+    # 問題の文面は質問や教材を引用しうるので、件数と時間だけを残す
     logger.info(
         "図の見直し: outcome=%s, problem_count=%d, seconds=%.1f",
         outcome,
@@ -140,8 +148,22 @@ def _log_outcome(outcome: str, started: float, problem_count: int = 0) -> None:
     )
 
 
-# learning-app（react-markdown）と同じく、行頭の ``` か ~~~ で始まり言語が quri-figure のブロック
-_OPEN_FENCE = re.compile(r"^(`{3,}|~{3,})[ \t]*quri-figure\b[^\n]*\n", re.MULTILINE)
+def _json_problems(figure_json: str, name: str) -> list[str]:
+    """図の JSON を読み、形式の問題を返す。ブラウザの JSON.parse が拒む NaN なども問題にする。"""
+    try:
+        return figure_problems(json.loads(figure_json, parse_constant=_reject_constant))
+    except (ValueError, RecursionError):
+        return [f"{name} is not valid JSON."]
+
+
+def _reject_constant(name: str) -> float:
+    raise ValueError(f"{name} is not valid JSON.")
+
+
+# react-markdown（CommonMark）と同じく、0〜3 字下げの ``` か ~~~ に続く最初の語が quri-figure の行
+_OPEN_FENCE = re.compile(
+    r"^ {0,3}(`{3,}|~{3,})[ \t]*quri-figure(?=[ \t\r\n])[^\n]*\n", re.MULTILINE
+)
 
 ReviewFigure = Callable[[str, str], Awaitable[str | None]]
 """図の前の本文と図の JSON を受け取り、出す図の JSON か、図を出さないときは None を返す。"""
@@ -173,26 +195,29 @@ class FigureBlockReviewer:
         """
         async for text in self._release(at_end=True):
             yield text
-        opening = _OPEN_FENCE.search(self._pending)
+        opening = self._find_opening()
         if text := self._take(len(self._pending) if opening is None else opening.start()):
             yield text
         self._pending = ""
 
     async def _release(self, *, at_end: bool) -> AsyncIterator[str]:
         while True:
-            opening = _OPEN_FENCE.search(self._pending)
+            opening = self._find_opening()
             if opening is None:
                 # 行頭のフェンスになるかもしれない最後の行は、次の断片まで残す
-                keep = 0 if at_end else _undecided_line_length(self._pending)
+                keep = 0 if at_end else self._undecided_line_length()
                 if text := self._take(len(self._pending) - keep):
                     yield text
                 return
-            if text := self._take(opening.start()):
-                yield text
+            if opening.start() > 0:
+                # 図より前の本文を先に出し、残りの位置で探し直す
+                if text := self._take(opening.start()):
+                    yield text
+                continue
             fence = opening.group(1)
-            closing = re.compile(rf"\n{fence[0]}{{{len(fence)},}}[ \t]*(?=\n|$)").search(
-                self._pending, opening.end() - 1
-            )
+            closing = re.compile(
+                rf"\r?\n {{0,3}}{fence[0]}{{{len(fence)},}}[ \t]*(?=\r?\n|$)"
+            ).search(self._pending, opening.end() - 1)
             if closing is None or (closing.end() == len(self._pending) and not at_end):
                 # 閉じのフェンスがまだ届いていないか、まだ長くなるかもしれない
                 return
@@ -208,7 +233,22 @@ class FigureBlockReviewer:
         self._emitted.append(text)
         return text
 
+    def _at_line_start(self) -> bool:
+        last = next((text for text in reversed(self._emitted) if text), "")
+        return not last or last.endswith("\n")
 
-def _undecided_line_length(text: str) -> int:
-    last_line = text[text.rfind("\n") + 1 :]
-    return len(last_line) if last_line[:1] in ("`", "~") else 0
+    def _find_opening(self) -> re.Match[str] | None:
+        # 出した本文が行の途中で終わっているときは、残りの先頭は行頭ではない
+        at_line_start = self._at_line_start()
+        return next(
+            (m for m in _OPEN_FENCE.finditer(self._pending) if m.start() > 0 or at_line_start),
+            None,
+        )
+
+    def _undecided_line_length(self) -> int:
+        if "\n" not in self._pending and not self._at_line_start():
+            return 0
+        last_line = self._pending[self._pending.rfind("\n") + 1 :]
+        indent = len(last_line) - len(last_line.lstrip(" "))
+        undecided = indent <= 3 and last_line[indent : indent + 1] in ("", "`", "~")
+        return len(last_line) if undecided else 0

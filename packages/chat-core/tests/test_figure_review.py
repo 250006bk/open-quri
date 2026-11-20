@@ -1,8 +1,10 @@
 """図の見直し（review_figure）と、回答の中の図のブロックの差し替え（FigureBlockReviewer）のテスト"""
 
 import json
+import logging
 from collections.abc import Iterator
 
+import pytest
 from pydantic_ai.messages import ModelMessage, ModelResponse, RetryPromptPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.usage import RunUsage
@@ -17,6 +19,8 @@ STEPS = {
 }
 FIXED = {**STEPS, "repeat": {"from": 1, "to": 2, "label": "変わらなくなるまで"}}
 UNDRAWABLE = {**STEPS, "repeat": {"from": 1, "to": 9}}
+# ブラウザの JSON.parse が読めない NaN を含む図
+BARS_WITH_NAN = '{"kind": "bars", "caption": "c", "items": [{"label": "A", "value": NaN}]}'
 
 
 def _reviewer_model(
@@ -44,6 +48,10 @@ def _fixed(figure: dict) -> tuple[str, dict]:
         "problems": ["くり返しが描かれていない"],
         "fixed_figure": json.dumps(figure, ensure_ascii=False),
     }
+
+
+def _fixed_json(figure_json: str) -> tuple[str, dict]:
+    return "FigureFixed", {"problems": ["値が違う"], "fixed_figure": figure_json}
 
 
 def _unfixable() -> tuple[str, dict]:
@@ -106,6 +114,58 @@ class TestReviewFigure:
             raise RuntimeError("接続できない")
 
         assert await _review(FunctionModel(function=fail), STEPS) is None
+
+    async def test_見直しに失敗したときのログに図の中身を残さない(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        caplog.set_level(logging.INFO, logger="quri_chat_core.infrastructure.figure_review")
+        model = _reviewer_model(*[_fixed({**STEPS, "secret_marker": 1})] * 3)
+        assert await _review(model, STEPS) is None
+        assert "secret_marker" not in caplog.text
+
+    async def test_元の図が深すぎて読めなくても回答を止めずに直させる(self) -> None:
+        result = await review_figure(
+            _reviewer_model(_fixed(FIXED)),
+            question="質問",
+            answer_before="本文",
+            figure_json="[" * 100_000 + "]" * 100_000,
+            usage=RunUsage(),
+        )
+        assert result is not None
+        assert json.loads(result) == FIXED
+
+    @pytest.mark.parametrize(
+        ("figure_json", "outputs"),
+        [
+            (BARS_WITH_NAN, [_correct(), _fixed(FIXED)]),
+            (json.dumps(STEPS), [_fixed_json(BARS_WITH_NAN), _fixed(FIXED)]),
+        ],
+        ids=["元の図", "直した図"],
+    )
+    async def test_JSONの標準にないNaNを含む図は描けない図として直させる(
+        self, figure_json: str, outputs: list[tuple[str, dict]]
+    ) -> None:
+        result = await review_figure(
+            _reviewer_model(*outputs),
+            question="質問",
+            answer_before="本文",
+            figure_json=figure_json,
+            usage=RunUsage(),
+        )
+        assert result is not None
+        assert json.loads(result) == FIXED
+
+    async def test_誤りを報告したあとに誤りなしと答えても元の図は出さない(self) -> None:
+        model = _reviewer_model(_fixed(UNDRAWABLE), _correct(), _fixed(FIXED))
+        result = await _review(model, STEPS)
+        assert result is not None
+        assert json.loads(result) == FIXED
+
+    async def test_結果の型にない項目を付けた答えは直させる(self) -> None:
+        contradictory = ("FigureCorrect", {"problems": ["誤り"], "fixed_figure": json.dumps(FIXED)})
+        result = await _review(_reviewer_model(contradictory, _fixed(FIXED)), STEPS)
+        assert result is not None
+        assert json.loads(result) == FIXED
 
     async def test_直させた回数も含めて使ったトークンを数える(self) -> None:
         usage = RunUsage()
@@ -191,11 +251,51 @@ class TestFigureBlockReviewer:
         result = await _stream(FigureBlockReviewer(review), [f"前です。\n{_block(STEPS)}"])
         assert result == f"前です。\n```quri-figure\n{json.dumps(FIXED, ensure_ascii=False)}\n```"
 
-    async def test_行の途中やほかの言語のコードブロックは見直さない(self) -> None:
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "書き方は ```quri-figure です。\n",
+            "```python\nprint(1)\n```\n",
+            f"```quri-figure-example\n{json.dumps(STEPS)}\n```\n",
+            f"    ```quri-figure\n{json.dumps(STEPS)}\n    ```\n",
+        ],
+        ids=["行の途中", "ほかの言語", "似た言語名", "4 字下げのコード"],
+    )
+    async def test_図のブロックでないコードは見直さない(self, text: str) -> None:
         review = _RecordingReview(None)
-        text = "書き方は ```quri-figure です。\n```python\nprint(1)\n```\n"
         assert await _stream(FigureBlockReviewer(review), [text]) == text
         assert review.calls == []
+
+    async def test_行の途中で区切られた断片の先頭のフェンスは図として見ない(self) -> None:
+        review = _RecordingReview(None)
+        chunks = ["書き方は ", f"```quri-figure\n{json.dumps(STEPS)}\n```\nです。"]
+        assert await _stream(FigureBlockReviewer(review), chunks) == "".join(chunks)
+        assert review.calls == []
+
+    async def test_3字下げまでの図のブロックも見直す(self) -> None:
+        review = _RecordingReview(None)
+        text = f"前です。\n   ```quri-figure\n{json.dumps(STEPS)}\n   ```\n後です。"
+        chunks = [text[i : i + 3] for i in range(0, len(text), 3)]
+        assert await _stream(FigureBlockReviewer(review), chunks) == "前です。\n\n後です。"
+        assert len(review.calls) == 1
+
+    @pytest.mark.parametrize("size", [1_000, 7, 1], ids=["一度に", "7 文字ずつ", "1 文字ずつ"])
+    async def test_受け取り方によらず見直しに渡す図は同じ(self, size: int) -> None:
+        review = _RecordingReview(None)
+        text = f"手順です。\n{_block(STEPS)}\n以上です。"
+        chunks = [text[i : i + size] for i in range(0, len(text), size)]
+        await _stream(FigureBlockReviewer(review), chunks)
+        assert review.calls == [("手順です。\n", json.dumps(STEPS, ensure_ascii=False))]
+
+    @pytest.mark.parametrize("split", [False, True], ids=["一度に", "CR と LF が別の断片"])
+    async def test_改行がCRLFでも図の後の本文を残す(self, split: bool) -> None:
+        review = _RecordingReview(None)
+        figure_json = json.dumps(STEPS)
+        text = f"説明。\r\n```quri-figure\r\n{figure_json}\r\n```\r\n後の本文。"
+        cut = text.index("```\r\n後") + 4
+        chunks = [text[:cut], text[cut:]] if split else [text]
+        assert await _stream(FigureBlockReviewer(review), chunks) == "説明。\r\n\r\n後の本文。"
+        assert review.calls == [("説明。\r\n", figure_json)]
 
 
 async def _stream_one(reviewer: FigureBlockReviewer, chunk: str) -> str:
