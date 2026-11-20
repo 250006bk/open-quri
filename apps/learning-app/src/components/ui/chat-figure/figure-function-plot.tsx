@@ -14,6 +14,7 @@ import {
   expressionRange,
   expressionSegments,
   splitAtJumps,
+  valueBounds,
   type Segment,
 } from './function-plot-layout'
 import { ensureSpan, logRange, logTicks, MIN_FIGURE_WIDTH, niceTicks, textWidth } from './layout'
@@ -83,11 +84,9 @@ export function FigureFunctionPlot({
       segments: dataSegments(d.points, logX, logY),
     })),
   ]
-  const points = lines.flatMap((line) => line.segments.flat())
-  const xs = points.map((p) => p[0])
-  const ys = points.map((p) => p[1])
+  const xs = lines.flatMap((line) => line.segments.flat().map((p) => p[0]))
   const [x0, x1] = axisRange([Math.min(...xs), Math.max(...xs)], figure.x, 0)
-  const [y0, y1] = axisRange([Math.min(...ys), Math.max(...ys)], figure.y, 0.06)
+  const [y0, y1] = axisRange(valueBounds(lines), figure.y, 0.06)
 
   const toScale = (value: number, log: boolean) => (log ? Math.log10(value) : value)
   const sx = (x: number) =>

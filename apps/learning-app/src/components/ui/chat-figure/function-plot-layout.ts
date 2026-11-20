@@ -75,6 +75,34 @@ export function splitAtJumps(
   return segments.filter((part) => part.length >= 2)
 }
 
+/** 発散する式の線で、縦の範囲に入れない上下の値の割合。 */
+const DIVERGENT_TRIM = 0.05
+/** 値の全体の幅が、中央の値の幅のこの倍を超える線を、発散しているとみなす。 */
+const DIVERGENT_SPREAD = 4
+
+/** 縦の範囲を決める値の下限と上限。発散する式の線は、跳びの近くの大きな値で軸が広がり曲線が平らに見えるので、上下の値を除く。 */
+export function valueBounds(
+  lines: { segments: Segment[]; valueAt?: (x: number) => number }[]
+): QuriFigurePoint {
+  const bounds = lines.map(({ segments, valueAt }) => {
+    const ys = segments
+      .flat()
+      .map((p) => p[1])
+      .sort((a, b) => a - b)
+    const [low, high] = [ys[0], ys[ys.length - 1]]
+    const cut = Math.floor(ys.length * DIVERGENT_TRIM)
+    const [innerLow, innerHigh] = [ys[cut], ys[ys.length - 1 - cut]]
+    // 描けない点か跳びで線が切れていないと、鋭い山のような正しい形まで削ってしまう
+    const diverges =
+      valueAt !== undefined &&
+      high - low > DIVERGENT_SPREAD * (innerHigh - innerLow) &&
+      (segments.length > 1 ||
+        segments.some((segment) => splitAtJumps(segment, high - low, valueAt).length > 1))
+    return diverges ? [innerLow, innerHigh] : [low, high]
+  })
+  return [Math.min(...bounds.map(([b]) => b)), Math.max(...bounds.map(([, b]) => b))]
+}
+
 /** 式の線を計算する x の範囲。式の線があるときは、スキーマで min と max が必須で、逆向きの範囲は読み取りで拒む。 */
 export function expressionRange(x: QuriFigureAxis | undefined): QuriFigurePoint | null {
   if (x?.min === undefined || x.max === undefined) return null
