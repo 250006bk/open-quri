@@ -229,34 +229,51 @@ class FigureBlockReviewer:
     async def _release(self, *, at_end: bool) -> AsyncIterator[TextDelta | FigureDrawing]:
         while True:
             opening = self._find_opening()
+            if text := self._take(self._text_length(opening, at_end=at_end)):
+                yield TextDelta(content=text)
             if opening is None:
-                # 行頭のフェンスになるかもしれない最後の行は、次の断片まで残す
-                keep = 0 if at_end else self._undecided_line_length()
-                if text := self._take(len(self._pending) - keep):
-                    yield TextDelta(content=text)
                 return
             if opening.start() > 0:
-                # 図より前の本文を先に出し、残りの位置で探し直す
-                if text := self._take(opening.start()):
-                    yield TextDelta(content=text)
+                # 図より前の本文を出したので、残りの位置で探し直す
                 continue
             if not self._drawing:
                 # 図とその後の本文を止める間、クライアントが待ちを表示できるようにする
                 yield self._drawing_changed(True)
-            fence = opening.group(1)
-            closing = re.compile(
-                rf"\r?\n {{0,3}}{fence[0]}{{{len(fence)},}}[ \t]*(?=\r?\n|$)"
-            ).search(self._pending, opening.end() - 1)
-            if closing is None or (closing.end() == len(self._pending) and not at_end):
-                # 閉じのフェンスがまだ届いていないか、まだ長くなるかもしれない
+            closing = self._find_closing(opening, at_end=at_end)
+            if closing is None:
                 return
-            figure_json = self._pending[opening.end() : closing.start()]
-            self._pending = self._pending[closing.end() :]
-            reviewed = await self._review("".join(self._emitted), figure_json)
-            yield self._drawing_changed(False)
-            if reviewed is not None:
-                self._emitted.append(block := f"{fence}quri-figure\n{reviewed}\n{fence}")
-                yield TextDelta(content=block)
+            async for event in self._release_figure(opening, closing):
+                yield event
+
+    def _text_length(self, opening: re.Match[str] | None, *, at_end: bool) -> int:
+        """今出してよい本文の長さ。図のブロックがあれば、その前まで。"""
+        if opening is not None:
+            return opening.start()
+        # 行頭のフェンスになるかもしれない最後の行は、次の断片まで残す
+        return len(self._pending) - (0 if at_end else self._undecided_line_length())
+
+    def _find_closing(self, opening: re.Match[str], *, at_end: bool) -> re.Match[str] | None:
+        """図のブロックの閉じのフェンス。まだ届いていないか、まだ長くなるかもしれないときは None。"""
+        fence = opening.group(1)
+        closing = re.compile(rf"\r?\n {{0,3}}{fence[0]}{{{len(fence)},}}[ \t]*(?=\r?\n|$)").search(
+            self._pending, opening.end() - 1
+        )
+        if closing is None or (closing.end() == len(self._pending) and not at_end):
+            return None
+        return closing
+
+    async def _release_figure(
+        self, opening: re.Match[str], closing: re.Match[str]
+    ) -> AsyncIterator[TextDelta | FigureDrawing]:
+        """閉じた図のブロックを見直し、書いている合図を止めてから、出してよい図だけを返す。"""
+        fence = opening.group(1)
+        figure_json = self._pending[opening.end() : closing.start()]
+        self._pending = self._pending[closing.end() :]
+        reviewed = await self._review("".join(self._emitted), figure_json)
+        yield self._drawing_changed(False)
+        if reviewed is not None:
+            self._emitted.append(block := f"{fence}quri-figure\n{reviewed}\n{fence}")
+            yield TextDelta(content=block)
 
     def _drawing_changed(self, drawing: bool) -> FigureDrawing:
         self._drawing = drawing
