@@ -8,7 +8,7 @@ outbound presentation adapter。auth・storage・ルート配線は各アプリ�
 （learning-app に接続する複数サーバ間でのドリフトを防ぐため）。
 
 イベント順序（契約）:
-    start → data-thread → start-step → (reasoning-start/delta/end・tool・text-delta)* →
+    start → data-thread → start-step → (reasoning-start/delta/end・tool・text-delta・data-figure)* →
     text-end → source-document* → data-sequence → finish-step → finish → [DONE]
 """
 
