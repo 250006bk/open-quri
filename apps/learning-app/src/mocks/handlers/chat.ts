@@ -88,6 +88,9 @@ interface StoredThread {
 
 const threads: Map<string, StoredThread> = new Map()
 
+/** 回答の中の図のブロック。split で残すため、全体を 1 つのグループにする。 */
+const FIGURE_BLOCK = /(```quri-figure\n[\s\S]*?\n```)/
+
 function createStreamDelay(): typeof mswDelay {
   if (import.meta.env.MODE !== 'test') return mswDelay
   let yielded = false
@@ -508,13 +511,20 @@ export const chatHandlers = [
           // ストリーミングレイテンシをシミュレーション
           await streamDelay(100)
 
-          // テキスト差分（適度なチャンクサイズで）
-          const text = mockResponse.response
+          // テキスト差分（適度なチャンクサイズで）。図は、本物のサーバーと同じく見直す間を data-figure で知らせ、ブロックごと送る
           const chunkSize = 15
-          for (let i = 0; i < text.length; i += chunkSize) {
-            const chunk = text.slice(i, i + chunkSize)
-            send({ type: 'text-delta', id: textPartId, delta: chunk })
-            await streamDelay(50)
+          for (const part of mockResponse.response.split(FIGURE_BLOCK)) {
+            if (FIGURE_BLOCK.test(part)) {
+              send({ type: 'data-figure', data: { drawing: true } })
+              await streamDelay(1500)
+              send({ type: 'data-figure', data: { drawing: false } })
+              send({ type: 'text-delta', id: textPartId, delta: part })
+              continue
+            }
+            for (let i = 0; i < part.length; i += chunkSize) {
+              send({ type: 'text-delta', id: textPartId, delta: part.slice(i, i + chunkSize) })
+              await streamDelay(50)
+            }
           }
 
           // テキスト部品終了

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "data-figure",
+  "$comment": "Vercel AI SDK Data Stream Protocol: Custom Data Part (data-* pattern)",
+  "title": "ChatStreamDataFigure",
+  "description": "回答の中の図を書いている間かどうか。サーバーは図を見直し終えるまで、図とその後の本文を送らないため、その待ちをクライアントが表示できるようにする。図を書き始めたときに drawing: true、図を出すか外すと決めたときに drawing: false を送る。保存する本文には含めない。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "data"],
+  "properties": {
+    "type": { "const": "data-figure" },
+    "data": {
+      "title": "DataFigurePayload",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["drawing"],
+      "properties": {
+        "drawing": {
+          "type": "boolean",
+          "description": "図を書き始めてから、図を出すか外すと決めるまでの間は true。"
+        }
+      }
+    }
+  }
+}

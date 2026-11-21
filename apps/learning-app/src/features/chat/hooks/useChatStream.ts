@@ -238,6 +238,9 @@ export function useChatStream(trackingThreadId?: string) {
                   store.startAssistantMessage(key, pendingAssistantMessageId)
                 } else if (event.type === 'text-delta') {
                   store.appendDelta(key, event.delta)
+                } else if (event.type === 'data-figure') {
+                  // 図を見直し終えるまでサーバーは本文を止めるので、その間を図の表示にする
+                  store.setStreamingPhase(key, event.data.drawing ? 'figure' : 'generating')
                 } else if (event.type === 'error') {
                   receivedError = true
                   // エラー時は text-start で追加された空の assistant メッセージを除去

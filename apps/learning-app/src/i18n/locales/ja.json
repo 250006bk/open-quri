@@ -211,6 +211,7 @@
   "chat_instructor_question_panel_waiting": "回答待ち",
   "chat_instructor_question_panel_answered": "回答済み",
   "chat_streaming_thinking": "考え中...",
+  "chat_streaming_drawing_figure": "図を描いています…",
   "chat_thought_step_title": "考えました",
   "chat_tool_step_input_heading": "入力",
   "chat_tool_step_output_heading": "結果",

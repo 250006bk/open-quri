@@ -211,6 +211,7 @@
   "chat_instructor_question_panel_waiting": "Awaiting reply",
   "chat_instructor_question_panel_answered": "Answered",
   "chat_streaming_thinking": "Thinking...",
+  "chat_streaming_drawing_figure": "Drawing a figure…",
   "chat_thought_step_title": "Thought through it",
   "chat_tool_step_input_heading": "Input",
   "chat_tool_step_output_heading": "Result",
