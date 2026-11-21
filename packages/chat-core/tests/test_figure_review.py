@@ -26,6 +26,10 @@ BARS_WITH_NAN = '{"kind": "bars", "caption": "c", "items": [{"label": "A", "valu
 BARS_WITH_HUGE_NUMBER = (
     '{"kind": "bars", "caption": "c", "items": [{"label": "A", "value": 1e400}]}'
 )
+# Python では整数のまま読めるが、ブラウザでは無限大になる 400 桁の整数を含む図
+BARS_WITH_HUGE_INTEGER = (
+    '{"kind": "bars", "caption": "c", "items": [{"label": "A", "value": 1' + "0" * 400 + "}]}"
+)
 
 
 def _reviewer_model(
@@ -146,8 +150,15 @@ class TestReviewFigure:
             (json.dumps(STEPS), [_fixed_json(BARS_WITH_NAN), _fixed(FIXED)]),
             (BARS_WITH_HUGE_NUMBER, [_correct(), _fixed(FIXED)]),
             (json.dumps(STEPS), [_fixed_json(BARS_WITH_HUGE_NUMBER), _fixed(FIXED)]),
+            (BARS_WITH_HUGE_INTEGER, [_correct(), _fixed(FIXED)]),
         ],
-        ids=["NaNの元の図", "NaNの直した図", "1e400の元の図", "1e400の直した図"],
+        ids=[
+            "NaNの元の図",
+            "NaNの直した図",
+            "1e400の元の図",
+            "1e400の直した図",
+            "400桁の整数の元の図",
+        ],
     )
     async def test_ブラウザで読めない数を含む図は描けない図として直させる(
         self, figure_json: str, outputs: list[tuple[str, dict]]
