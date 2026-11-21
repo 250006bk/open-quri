@@ -5,6 +5,7 @@ import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 import type { HighlighterCore } from 'shiki/core'
 import { Check, Copy, Code } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useCopiedFlag } from '@/lib/useCopiedFlag'
 import { useTranslation } from '@/i18n/messages'
 
 export interface CodeBlockProps {
@@ -83,7 +84,7 @@ function PlainCodeFallback({ code }: { code: string }) {
  */
 export function CodeBlock({ code, language }: CodeBlockProps) {
   const t = useTranslation()
-  const [copied, setCopied] = useState(false)
+  const [copied, markCopied] = useCopiedFlag()
   const [highlighter, setHighlighter] = useState<HighlighterCore | null>(null)
 
   useEffect(() => {
@@ -123,9 +124,8 @@ export function CodeBlock({ code, language }: CodeBlockProps) {
     } catch {
       // クリップボード API 非対応または拒否。成功時と同じフィードバックを返す。
     }
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }, [code])
+    markCopied()
+  }, [code, markCopied])
 
   return (
     <div className="my-3 overflow-hidden rounded-lg border border-border">
