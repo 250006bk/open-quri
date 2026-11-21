@@ -11,10 +11,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { useTranslation } from '@/i18n/messages'
+import { archiveFileName } from '@/lib/material-document'
 import { cn } from '@/lib/utils'
-
-/** Windows と macOS でファイル名に使えない文字。 */
-const UNSAFE_FILE_NAME = /[\\/:*?"<>|]/g
 
 /** 図を、題・凡例・説明を含めて PNG の画像で保存するボタン。画像はブラウザで、表示中の図から作る。 */
 export function FigureSaveButton({
@@ -46,7 +44,8 @@ export function FigureSaveButton({
       })
       const link = document.createElement('a')
       link.href = png
-      link.download = `${(title ?? 'quri-figure').replace(UNSAFE_FILE_NAME, '_')}.png`
+      // 教材の保存と同じく、題をそのまま名前にし、使えない文字や長さは共通の決まりで直す
+      link.download = archiveFileName(`${title?.trim() || 'figure'}.png`)
       link.click()
     } catch {
       setFailed(true)

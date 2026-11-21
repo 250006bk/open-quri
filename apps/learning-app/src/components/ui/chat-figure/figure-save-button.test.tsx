@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ChatFigure } from './chat-figure'
+import { archiveFileName } from '@/lib/material-document'
 import { quriFigureExamples } from './chat-figure.fixtures'
 
 const toPng = vi.hoisted(() => vi.fn())
@@ -42,13 +43,13 @@ describe('図を画像で保存する', () => {
     ])
   })
 
-  it('題のない図は、決まった名前で保存する', async () => {
+  it('題のない図は、教材の保存と同じく英語の決まった名前で保存する', async () => {
     toPng.mockResolvedValue(PNG)
     render(<ChatFigure figure={{ ...quriFigureExamples.function_plot, title: undefined }} />)
 
     await userEvent.click(screen.getByRole('button', { name: '図を画像で保存' }))
 
-    expect(downloads.map((a) => a.download)).toEqual(['quri-figure.png'])
+    expect(downloads.map((a) => a.download)).toEqual(['figure.png'])
   })
 
   it('ファイル名に使えない文字は、_ に置き換えて保存する', async () => {
@@ -71,5 +72,15 @@ describe('図を画像で保存する', () => {
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('図を画像にできませんでした')).toBeInTheDocument()
     expect(downloads).toEqual([])
+  })
+
+  it('Windows で使えない名前は、教材の保存と同じく作り直す', async () => {
+    toPng.mockResolvedValue(PNG)
+    render(<ChatFigure figure={{ ...quriFigureExamples.function_plot, title: 'CON' }} />)
+
+    await userEvent.click(screen.getByRole('button', { name: '図を画像で保存' }))
+
+    expect(downloads.map((a) => a.download)).toEqual([archiveFileName('CON.png')])
+    expect(downloads[0].download).not.toBe('CON.png')
   })
 })
