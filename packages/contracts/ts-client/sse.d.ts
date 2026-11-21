@@ -187,7 +187,7 @@ export interface ChatStreamTextDelta {
   delta: string;
 }
 /**
- * 回答の中の図を書いている間かどうか。サーバーは図を見直し終えるまで、図とその後の本文を送らないため、その待ちをクライアントが表示できるようにする。図を書き始めたときに drawing: true、図を出すか外すと決めたときに drawing: false を送る。保存する本文には含めない。
+ * 回答の中の図を書いている間かどうか。サーバーは図を見直し終えるまで、図とその後の本文を送らないため、その待ちをクライアントが表示できるようにする。図を書き始めたときに drawing: true、図を出すか外すと決めたときに drawing: false を送る。エラーや切断で回答が終わると drawing: false が届かないことがあるので、クライアントは回答の終わりにも表示を消す。保存する本文には含めない。
  */
 export interface ChatStreamDataFigure {
   type: "data-figure";
