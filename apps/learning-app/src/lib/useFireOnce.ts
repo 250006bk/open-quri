@@ -30,6 +30,7 @@ export function useFireOnce(ready: boolean, effect: () => void, resetKey?: unkno
   const fireEffect = useEffectEvent(effect)
 
   useEffect(() => {
+    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- 計測は操作ではなく表示に合わせて外部へ送るもので、effect が正しい
     if (!ready) return
     // 既に同じ resetKey で発火済みなら再発火しない。NOT_YET_FIRED sentinel
     // により、resetKey 省略時 (undefined) でも初回発火を区別できる。
