@@ -50,9 +50,7 @@ export default function QuizResultScreen({ result, onRetry, onBack }: QuizResult
           totalQuestions={result.total_questions}
           correctCount={result.score}
           totalElapsedMs={result.total_elapsed_ms}
-          // resolveTopicName で viewer→他 locale の 2 段解決に統一し、両 locale
-          // 欠落 (null) のトピックはスコア行ごと skip する (AnswerReviewCard /
-          // LecturePage と同じ対称性)。slug 露出のフォールバックは行わない。
+          // AnswerReviewCard・LecturePage と揃え、名前を解決できないトピックは slug を出さず行ごと省く
           topicScores={result.topic_scores.flatMap((t) => {
             const name = resolveTopicName(t.names, locale, t.topic_slug)
             if (name === null) return []

@@ -574,10 +574,7 @@ describe('ChatScreen message editing', () => {
   })
 
   it('disables edit and version actions while the assistant is streaming (isLoading)', () => {
-    // ストリーミング中の編集・切替を許すと、応答途中のスレッド差し替えで
-    // text-delta が別バージョンの吹き出しへ追記される（appendDelta は
-    // 「最後の assistant メッセージ」に盲目に追記するため）。入力欄と同様に
-    // isLoading 中はアクションを無効化する。
+    // appendDelta は最後の assistant メッセージへ追記するため、途中で切り替えると別バージョンへ混ざる
     const onEditStart = vi.fn()
     const onVersionSwitch = vi.fn()
 
@@ -653,10 +650,7 @@ describe('ChatScreen message editing', () => {
   })
 
   it('disables the edit submit button while the assistant is streaming (isLoading)', () => {
-    // 編集フォームを開いたまま streaming に入ると、送信ボタンが押せると
-    // sendMessage は no-op なのに trackEvent と editDraft クリアだけ進み、
-    // 「API は送られないのに編集欄が空になる」不整合が起きる。isLoading 中は
-    // 送信ボタンも無効化する（キャンセルは破棄のみで害が無いため無効化しない）。
+    // 送信できると sendMessage は no-op なのに編集欄だけ空になる
     const onEditSubmit = vi.fn()
 
     render(
