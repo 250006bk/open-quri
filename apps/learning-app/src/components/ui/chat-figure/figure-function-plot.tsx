@@ -41,6 +41,8 @@ function axisRange(
     const [from, to] = [axis.min ?? autoLow, axis.max ?? autoHigh]
     return from < to ? [from, to] : [autoLow, autoHigh]
   }
+  // 片側だけ指定した端が線の反対側の端を越えると軸が逆向きになるので、指定を使わず線から決める
+  if (lo > hi) return axisRange([low, high], undefined, padRatio)
   const pad = (hi - lo) * padRatio
   return ensureSpan(
     axis?.min === undefined ? lo - pad : lo,

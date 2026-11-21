@@ -102,11 +102,17 @@ function assertNever(value: never): never {
   throw new Error(`図の種類の確かめ漏れ: ${JSON.stringify(value)}`)
 }
 
+/** JSON の 1e400 は Infinity になり、スキーマの number も通るので、読むときに外す。 */
+function rejectInfinity(_: string, value: unknown): unknown {
+  if (typeof value === 'number' && !Number.isFinite(value)) throw new RangeError('無限大の数')
+  return value
+}
+
 /** quri-figure コードブロックの中身を図の形式として読む。読めない・描けないときは null を返す。 */
 export function parseQuriFigure(code: string): QuriFigure | null {
   let data: unknown
   try {
-    data = JSON.parse(code)
+    data = JSON.parse(code, rejectInfinity)
   } catch {
     return null
   }

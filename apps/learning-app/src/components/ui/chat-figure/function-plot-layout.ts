@@ -11,7 +11,7 @@ const MAX_EXPRESSION_VALUE = 1e12
 /** 線を途切れずに描ける点の並び。描けない点があると、そこで次の区間に分ける。 */
 export type Segment = QuriFigurePoint[]
 
-// JSON の 1e400 は Infinity になり、スキーマの検証も通るので、データの点でも確かめる
+// 式の値は、0 で割ると Infinity に、定義域の外では NaN になる
 const isDrawable = ([x, y]: QuriFigurePoint, logX: boolean, logY: boolean) =>
   Number.isFinite(x) && Number.isFinite(y) && (!logX || x > 0) && (!logY || y > 0)
 
@@ -84,12 +84,23 @@ const REFINE_DIVISIONS = 64
 
 type SampledPoint = { x: number; y: number; neighbors: number[] }
 
-/** 端の点と隣の点の間を細かく計算し直し、値が際限なく大きくなるか。鋭い山や谷は、有限の値で止まる。 */
-function growsNear(point: SampledPoint, valueAt: (x: number) => number): boolean {
+/**
+ * 端の点と隣の点の間を細かく計算し直し、値が端の側へ際限なく大きくなるか。鋭い山や谷は、有限の値で止まる。
+ * direction は上の端なら 1、下の端なら -1。0 の谷底では近くのどの値も 0 の何倍にもなるので、端より外へ出た値だけを数える。
+ */
+function growsNear(
+  point: SampledPoint,
+  direction: 1 | -1,
+  valueAt: (x: number) => number
+): boolean {
   return point.neighbors.some((neighbor) =>
     Array.from({ length: REFINE_DIVISIONS - 1 }, (_, j) =>
       valueAt(point.x + ((neighbor - point.x) * (j + 1)) / REFINE_DIVISIONS)
-    ).some((value) => Math.abs(value) > DIVERGENT_GROWTH * Math.abs(point.y))
+    ).some(
+      (value) =>
+        direction * (value - point.y) > 0 &&
+        Math.abs(value) > DIVERGENT_GROWTH * Math.abs(point.y)
+    )
   )
 }
 
@@ -115,8 +126,8 @@ export function valueBounds(
     const top = points.reduce((a, b) => (b.y > a.y ? b : a), points[0])
     const bottom = points.reduce((a, b) => (b.y < a.y ? b : a), points[0])
     return [
-      growsNear(bottom, valueAt) ? Math.max(low, q1 - fence) : low,
-      growsNear(top, valueAt) ? Math.min(high, q3 + fence) : high,
+      growsNear(bottom, -1, valueAt) ? Math.max(low, q1 - fence) : low,
+      growsNear(top, 1, valueAt) ? Math.min(high, q3 + fence) : high,
     ]
   })
   return [Math.min(...bounds.map(([b]) => b)), Math.max(...bounds.map(([, b]) => b))]

@@ -23,6 +23,7 @@ describe('図を画像で保存する', () => {
   })
 
   afterEach(() => {
+    document.body.style.backgroundColor = ''
     vi.restoreAllMocks()
     toPng.mockReset()
   })
@@ -43,6 +44,20 @@ describe('図を画像で保存する', () => {
     ])
   })
 
+  it('図の枠の背景はそのままにし、半透明の所にはページの色を下に敷く', async () => {
+    toPng.mockResolvedValue(PNG)
+    document.body.style.backgroundColor = 'rgb(1, 2, 3)'
+    render(<ChatFigure figure={quriFigureExamples.function_plot} />)
+    screen.getByRole('figure').style.backgroundColor = 'rgba(4, 5, 6, 0.5)'
+
+    await userEvent.click(screen.getByRole('button', { name: '図を画像で保存' }))
+
+    // html-to-image は backgroundColor を枠の背景にも書くので、枠には元の色を style で戻す
+    const [, options] = toPng.mock.calls[0]
+    expect(options.backgroundColor).toBe('rgb(1, 2, 3)')
+    expect(options.style).toEqual({ backgroundColor: 'rgba(4, 5, 6, 0.5)' })
+  })
+
   it('題のない図は、教材の保存と同じく英語の決まった名前で保存する', async () => {
     toPng.mockResolvedValue(PNG)
     render(<ChatFigure figure={{ ...quriFigureExamples.function_plot, title: undefined }} />)
@@ -50,6 +65,18 @@ describe('図を画像で保存する', () => {
     await userEvent.click(screen.getByRole('button', { name: '図を画像で保存' }))
 
     expect(downloads.map((a) => a.download)).toEqual(['figure.png'])
+  })
+
+  it.each([
+    ['点だけで名前にならない題', '...', 'figure.png'],
+    ['拡張子まで書いた題', '比較.PNG', '比較.png'],
+  ])('%sは、.png を 1 つだけ付けて保存する', async (_, title, fileName) => {
+    toPng.mockResolvedValue(PNG)
+    render(<ChatFigure figure={{ ...quriFigureExamples.function_plot, title }} />)
+
+    await userEvent.click(screen.getByRole('button', { name: '図を画像で保存' }))
+
+    expect(downloads.map((a) => a.download)).toEqual([fileName])
   })
 
   it('ファイル名に使えない文字は、_ に置き換えて保存する', async () => {

@@ -31,6 +31,16 @@ describe('parseQuriFigure', () => {
       expect(parseQuriFigure(code)).toBeNull()
     })
 
+    it.each([
+      ['ベクトルの先', json(quriFigureExamples.vectors).replace('"to":[1,1]', '"to":[1,1e400]')],
+      ['棒の値', json(quriFigureExamples.bars).replace('"value":28', '"value":1e400')],
+      ['軸の範囲', json(functionPlot).replace(/"max":[^,}]+/, '"max":1e400')],
+    ])('%sに、JSON で無限大になる値（1e400）がある', (_, code) => {
+      // スキーマの number は Infinity も通すので、描く位置の計算が壊れる前に外す
+      expect(code).toContain('1e400')
+      expect(parseQuriFigure(code)).toBeNull()
+    })
+
     it('図の説明（caption）がない', () => {
       const figure: Record<string, unknown> = { ...quriFigureExamples.steps }
       delete figure.caption
