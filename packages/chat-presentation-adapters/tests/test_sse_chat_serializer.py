@@ -14,6 +14,7 @@ from pydantic import ValidationError
 from pydantic_ai.exceptions import UsageLimitExceeded
 from quri_chat_core.application.chat_stream_event import (
     ChatEvent,
+    FigureDrawingEvent,
     PersistenceResultUnconfirmedError,
     ReasoningDeltaEvent,
     ReasoningEndEvent,
@@ -569,3 +570,28 @@ class TestSourceDocumentDocumentIdentity:
     def test_言語コードが2文字でなければ拒否する(self) -> None:
         with pytest.raises(ValidationError):
             ChatStreamSourceDocument.model_validate({**self._BASE, "documentLocale": "eng"})
+
+
+class TestFigureDrawing:
+    async def test_図を書いている合図を_data_figure_として本文の間に送る(self) -> None:
+        chunks = await _collect(
+            _aiter(
+                [
+                    ThreadConfirmed(thread_id=ThreadId(value=uuid4())),
+                    TextDeltaEvent(content="前です。"),
+                    FigureDrawingEvent(drawing=True),
+                    FigureDrawingEvent(drawing=False),
+                    TextDeltaEvent(content="後です。"),
+                    _completed(),
+                ]
+            )
+        )
+
+        events = _parse(chunks)
+        middle = [e for e in events if e["type"] in ("text-delta", "data-figure")]
+        assert middle == [
+            {"type": "text-delta", "id": _TEXT_PART_ID, "delta": "前です。"},
+            {"type": "data-figure", "data": {"drawing": True}},
+            {"type": "data-figure", "data": {"drawing": False}},
+            {"type": "text-delta", "id": _TEXT_PART_ID, "delta": "後です。"},
+        ]

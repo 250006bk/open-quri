@@ -18,6 +18,7 @@ from quri_chat_core.domain.value_objects.source_document import SourceDocument
 
 __all__ = [
     "ChatEngineEvent",
+    "FigureDrawing",
     "ReasoningCompleted",
     "ReasoningStarted",
     "TextDelta",
@@ -35,6 +36,16 @@ class TextDelta:
     """LLMが生成したテキストの差分イベント"""
 
     content: str
+
+
+# --- 図 ---
+
+
+@dataclass(frozen=True)
+class FigureDrawing:
+    """図を書いている間かどうか（UI: 「図を描いています…」）。図を見直し終えるまで、図とその後の本文は流れない"""
+
+    drawing: bool
 
 
 # --- 推論（Reasoning） ---
@@ -99,6 +110,7 @@ class TokenUsage:
 
 type ChatEngineEvent = (
     TextDelta
+    | FigureDrawing
     | SourceDocument
     | ReasoningStarted
     | ReasoningCompleted

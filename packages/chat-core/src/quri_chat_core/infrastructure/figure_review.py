@@ -19,6 +19,7 @@ from pydantic_ai import Agent, ModelRetry
 from pydantic_ai.models import Model
 from pydantic_ai.usage import RunUsage
 
+from quri_chat_core.application.chat_engine_event import FigureDrawing, TextDelta
 from quri_chat_core.infrastructure.figure_validation import figure_problems
 
 logger = logging.getLogger(__name__)
@@ -191,40 +192,46 @@ class FigureBlockReviewer:
         self._review = review
         self._pending = ""
         self._emitted: list[str] = []
+        self._drawing = False
 
-    async def feed(self, chunk: str) -> AsyncIterator[str]:
-        """テキストの断片を受け取り、今出してよいテキストを順に返す。"""
+    async def feed(self, chunk: str) -> AsyncIterator[TextDelta | FigureDrawing]:
+        """テキストの断片を受け取り、今出してよいテキストと、図を書いている間の合図を順に返す。"""
         self._pending += chunk
-        async for text in self._release(at_end=False):
-            yield text
+        async for event in self._release(at_end=False):
+            yield event
 
-    async def finish(self) -> AsyncIterator[str]:
+    async def finish(self) -> AsyncIterator[TextDelta | FigureDrawing]:
         """ストリームの終わりに、残っているテキストを返す。
 
         閉じていない quri-figure ブロックは、見直していないので外す。
         learning-app は閉じていないブロックでも、JSON が読めれば図を描くため。
         """
-        async for text in self._release(at_end=True):
-            yield text
+        async for event in self._release(at_end=True):
+            yield event
         opening = self._find_opening()
         if text := self._take(len(self._pending) if opening is None else opening.start()):
-            yield text
+            yield TextDelta(content=text)
         self._pending = ""
+        if self._drawing:
+            yield self._drawing_changed(False)
 
-    async def _release(self, *, at_end: bool) -> AsyncIterator[str]:
+    async def _release(self, *, at_end: bool) -> AsyncIterator[TextDelta | FigureDrawing]:
         while True:
             opening = self._find_opening()
             if opening is None:
                 # 行頭のフェンスになるかもしれない最後の行は、次の断片まで残す
                 keep = 0 if at_end else self._undecided_line_length()
                 if text := self._take(len(self._pending) - keep):
-                    yield text
+                    yield TextDelta(content=text)
                 return
             if opening.start() > 0:
                 # 図より前の本文を先に出し、残りの位置で探し直す
                 if text := self._take(opening.start()):
-                    yield text
+                    yield TextDelta(content=text)
                 continue
+            if not self._drawing:
+                # 図とその後の本文を止める間、クライアントが待ちを表示できるようにする
+                yield self._drawing_changed(True)
             fence = opening.group(1)
             closing = re.compile(
                 rf"\r?\n {{0,3}}{fence[0]}{{{len(fence)},}}[ \t]*(?=\r?\n|$)"
@@ -235,9 +242,14 @@ class FigureBlockReviewer:
             figure_json = self._pending[opening.end() : closing.start()]
             self._pending = self._pending[closing.end() :]
             reviewed = await self._review("".join(self._emitted), figure_json)
+            yield self._drawing_changed(False)
             if reviewed is not None:
                 self._emitted.append(block := f"{fence}quri-figure\n{reviewed}\n{fence}")
-                yield block
+                yield TextDelta(content=block)
+
+    def _drawing_changed(self, drawing: bool) -> FigureDrawing:
+        self._drawing = drawing
+        return FigureDrawing(drawing=drawing)
 
     def _take(self, length: int) -> str:
         text, self._pending = self._pending[:length], self._pending[length:]

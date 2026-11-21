@@ -60,6 +60,13 @@ class TextDeltaEvent:
 
 
 @dataclass(frozen=True)
+class FigureDrawingEvent:
+    """図を書いている間かどうか。SSE の data-figure になり、保存する本文には入れない"""
+
+    drawing: bool
+
+
+@dataclass(frozen=True)
 class ReasoningStartEvent:
     """推論開始イベント"""
 
@@ -133,6 +140,7 @@ class PersistenceResultUnconfirmedError(RuntimeError):
 type ChatEvent = (
     ThreadConfirmed
     | TextDeltaEvent
+    | FigureDrawingEvent
     | ReasoningStartEvent
     | ReasoningDeltaEvent
     | ReasoningEndEvent

@@ -422,8 +422,8 @@ class PydanticAIChatEngine:
                     continue
                 if isinstance(ev, TextDelta) and figure_blocks is not None:
                     # 見直しを待つ間も、モデルは続きを書き、キューにたまる
-                    async for text in figure_blocks.feed(ev.content):
-                        yield TextDelta(content=text)
+                    async for event in figure_blocks.feed(ev.content):
+                        yield event
                     continue
                 yield ev
         finally:
@@ -456,13 +456,13 @@ class PydanticAIChatEngine:
         if emitted_text_length < len(final_text):
             filtered_tail = citation_marker_filter.feed(final_text[emitted_text_length:])
             if filtered_tail and figure_blocks is not None:
-                async for text in figure_blocks.feed(filtered_tail):
-                    yield TextDelta(content=text)
+                async for event in figure_blocks.feed(filtered_tail):
+                    yield event
             elif filtered_tail:
                 yield TextDelta(content=filtered_tail)
         if figure_blocks is not None:
-            async for text in figure_blocks.finish():
-                yield TextDelta(content=text)
+            async for event in figure_blocks.finish():
+                yield event
 
         for source_doc in _build_source_documents(deps.collected_blocks, deps.used_block_ids):
             yield source_doc

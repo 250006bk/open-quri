@@ -9,6 +9,7 @@ from pydantic_ai.messages import ModelMessage, ModelResponse, RetryPromptPart, T
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.usage import RunUsage
 
+from quri_chat_core.application.chat_engine_event import FigureDrawing, TextDelta
 from quri_chat_core.infrastructure.figure_review import FigureBlockReviewer, review_figure
 
 STEPS = {
@@ -196,10 +197,17 @@ class _RecordingReview:
         return self.result
 
 
+async def _events(reviewer: FigureBlockReviewer, chunks: list[str]) -> list:
+    out = [event for chunk in chunks async for event in reviewer.feed(chunk)]
+    return out + [event async for event in reviewer.finish()]
+
+
+def _text(events: list) -> str:
+    return "".join(event.content for event in events if isinstance(event, TextDelta))
+
+
 async def _stream(reviewer: FigureBlockReviewer, chunks: list[str]) -> str:
-    out = [piece for chunk in chunks async for piece in reviewer.feed(chunk)]
-    out += [piece async for piece in reviewer.finish()]
-    return "".join(out)
+    return _text(await _events(reviewer, chunks))
 
 
 class TestFigureBlockReviewer:
@@ -230,8 +238,12 @@ class TestFigureBlockReviewer:
     async def test_見直しを待つ前に図より前の本文を出す(self) -> None:
         reviewer = FigureBlockReviewer(_RecordingReview(None))
         pieces = reviewer.feed(f"前です。\n{_block(STEPS)}\n後です。")
-        assert await anext(pieces) == "前です。\n"
-        assert [piece async for piece in pieces] == ["\n後です。"]
+        assert await anext(pieces) == TextDelta(content="前です。\n")
+        assert [piece async for piece in pieces] == [
+            FigureDrawing(drawing=True),
+            FigureDrawing(drawing=False),
+            TextDelta(content="\n後です。"),
+        ]
 
     async def test_見直しが終わるまで図の後の本文を出さない(self) -> None:
         reviewer = FigureBlockReviewer(_RecordingReview(None))
@@ -304,5 +316,43 @@ class TestFigureBlockReviewer:
         assert review.calls == [("説明。\r\n", figure_json)]
 
 
+class TestFigureDrawing:
+    """図を書いている間（書き始めから、出すか外すと決めるまで）を合図で知らせる"""
+
+    async def test_図を出すときは書き始めに合図し図の直前に終わりを合図する(self) -> None:
+        text = f"前です。\n{_block(STEPS)}\n後です。"
+        chunks = [text[i : i + 7] for i in range(0, len(text), 7)]
+        events = await _events(FigureBlockReviewer(_RecordingReview("{}")), chunks)
+        drawings = [event for event in events if isinstance(event, FigureDrawing)]
+        assert drawings == [FigureDrawing(drawing=True), FigureDrawing(drawing=False)]
+        figure_at = next(
+            i
+            for i, e in enumerate(events)
+            if isinstance(e, TextDelta) and "quri-figure" in e.content
+        )
+        assert events[figure_at - 1] == FigureDrawing(drawing=False)
+
+    async def test_ブロックが閉じる前から書いている合図を出す(self) -> None:
+        reviewer = FigureBlockReviewer(_RecordingReview(None))
+        events = [event async for event in reviewer.feed("前です。\n```quri-figure\n{")]
+        assert events == [TextDelta(content="前です。\n"), FigureDrawing(drawing=True)]
+
+    @pytest.mark.parametrize(
+        "text",
+        [f"前です。\n{_block(STEPS)}\n後です。", "前です。\n```quri-figure\n{"],
+        ids=["見直しで外す", "閉じないまま終わる"],
+    )
+    async def test_図を出さないときも終わりを合図する(self, text: str) -> None:
+        events = await _events(FigureBlockReviewer(_RecordingReview(None)), [text])
+        assert [event for event in events if isinstance(event, FigureDrawing)] == [
+            FigureDrawing(drawing=True),
+            FigureDrawing(drawing=False),
+        ]
+
+    async def test_図のない回答では合図しない(self) -> None:
+        events = await _events(FigureBlockReviewer(_RecordingReview(None)), ["図のない回答です。"])
+        assert not any(isinstance(event, FigureDrawing) for event in events)
+
+
 async def _stream_one(reviewer: FigureBlockReviewer, chunk: str) -> str:
-    return "".join([piece async for piece in reviewer.feed(chunk)])
+    return _text([event async for event in reviewer.feed(chunk)])

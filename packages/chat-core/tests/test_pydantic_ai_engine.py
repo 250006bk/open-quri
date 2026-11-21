@@ -19,6 +19,7 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.models.test import TestModel
 
 from quri_chat_core.application.chat_engine_event import (
+    FigureDrawing,
     TextDelta,
     TokenUsage,
     ToolCallStarted,
@@ -236,6 +237,22 @@ class TestFiguresEnabled:
 
         text = "".join(event.content for event in events if isinstance(event, TextDelta))
         assert text == answer.replace(json.dumps(figure), json.dumps(fixed))
+
+    async def test_有効にすると図を書いている間をクライアントに合図する(self) -> None:
+        figure = {"kind": "steps", "caption": "手順。", "items": [{"label": "a"}, {"label": "b"}]}
+        answer = f"手順です。\n```quri-figure\n{json.dumps(figure)}\n```\n以上です。"
+
+        events = await self._stream_with_review(answer, figure)
+
+        shown = [
+            event
+            for event in events
+            if isinstance(event, FigureDrawing)
+            or (isinstance(event, TextDelta) and "quri-figure" in event.content)
+        ]
+        # 書き始めの合図、終わりの合図、図のブロックの順に届く
+        assert shown[:2] == [FigureDrawing(drawing=True), FigureDrawing(drawing=False)]
+        assert isinstance(shown[2], TextDelta)
 
     async def test_見直しで使ったトークンも回答の使用量に含める(self) -> None:
         figure = {"kind": "steps", "caption": "手順。", "items": [{"label": "a"}, {"label": "b"}]}
