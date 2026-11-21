@@ -39,6 +39,16 @@ class TestFigureInstructions:
     def test_図がなくても読める本文を書かせる(self) -> None:
         assert "The text must read well without the figure" in FIGURE_INSTRUCTIONS
 
+    def test_図を外しても本文が食い違わないよう図を予告させない(self) -> None:
+        # staging で、見直しが図を外したあとに「以下は…図です」が残った
+        assert "Never announce the figure in the text" in FIGURE_INSTRUCTIONS
+
+    def test_どの種類でも描けない図は書かせず本文でそう伝えさせる(self) -> None:
+        # 書いても見直しで外れ、回答が 4〜6 秒止まるだけになる
+        assert "If none of the kinds can draw it correctly, do not write a figure" in (
+            FIGURE_INSTRUCTIONS
+        )
+
     def test_色はアプリが決めるので説明文と本文で色に触れさせない(self) -> None:
         # staging で、灰色の補助線を説明文が「赤い位置」と書いた
         assert "Never mention colors in the caption or the text" in FIGURE_INSTRUCTIONS
