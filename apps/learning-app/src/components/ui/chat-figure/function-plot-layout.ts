@@ -84,10 +84,7 @@ const REFINE_DIVISIONS = 64
 
 type SampledPoint = { x: number; y: number; neighbors: number[] }
 
-/**
- * 端の点と隣の点の間を細かく計算し直し、値が端の側へ際限なく大きくなるか。鋭い山や谷は、有限の値で止まる。
- * direction は上の端なら 1、下の端なら -1。0 の谷底では近くのどの値も 0 の何倍にもなるので、端より外へ出た値だけを数える。
- */
+/** 端の点と隣の点の間を計算し直し、値が端の外側（上の端は 1、下の端は -1 の向き）へ際限なく大きくなるか。0 の谷底では近くのどの値も 0 の何倍にもなるので、向きも見る。 */
 function growsNear(
   point: SampledPoint,
   direction: 1 | -1,
@@ -98,8 +95,7 @@ function growsNear(
       valueAt(point.x + ((neighbor - point.x) * (j + 1)) / REFINE_DIVISIONS)
     ).some(
       (value) =>
-        direction * (value - point.y) > 0 &&
-        Math.abs(value) > DIVERGENT_GROWTH * Math.abs(point.y)
+        direction * (value - point.y) > 0 && Math.abs(value) > DIVERGENT_GROWTH * Math.abs(point.y)
     )
   )
 }
