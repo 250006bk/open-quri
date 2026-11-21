@@ -17,7 +17,10 @@ import { cn } from '@/lib/utils'
 /** 題を、教材の保存と同じ決まりで PNG のファイル名にする。題が無いか点だけのときは figure にする。 */
 function figureFileName(title: string | undefined) {
   // 点だけの題は名前が空になり、教材の既定の名前 material になってしまうので、先に除く
-  const base = (title ?? '').trim().replace(/\.png$/i, '').replace(/[. ]+$/, '')
+  const base = (title ?? '')
+    .trim()
+    .replace(/\.png$/i, '')
+    .replace(/[. ]+$/, '')
   return archiveFileName(`${base || 'figure'}.png`)
 }
 
