@@ -39,6 +39,10 @@ class TestFigureInstructions:
     def test_図がなくても読める本文を書かせる(self) -> None:
         assert "The text must read well without the figure" in FIGURE_INSTRUCTIONS
 
+    def test_色はアプリが決めるので説明文と本文で色に触れさせない(self) -> None:
+        # staging で、灰色の補助線を説明文が「赤い位置」と書いた
+        assert "Never mention colors in the caption or the text" in FIGURE_INSTRUCTIONS
+
     def test_learning_appが描ける種類をすべて例で説明する(self) -> None:
         assert sorted(example["kind"] for example in EXAMPLES) == sorted(KIND_SCHEMAS)
 
