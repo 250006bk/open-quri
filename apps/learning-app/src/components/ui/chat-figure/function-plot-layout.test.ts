@@ -47,6 +47,11 @@ describe('valueBounds', () => {
     ).toBeLessThanOrEqual(1e-8)
   })
 
+  it('値が 0 になる谷底は、両隣の値が谷底の何倍でも削らずに入れる', () => {
+    // 0 の何倍も 0 なので、大きさだけで比べると近くの値がすべて発散に見える
+    expect(valueBounds([expressionLine('min(1, abs(10*x))', [-1, 1])])[0]).toBe(0)
+  })
+
   it('データの線は、飛び抜けた値も削らずに入れる', () => {
     const points: [number, number][] = [
       [0, 1],
