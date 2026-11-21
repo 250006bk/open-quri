@@ -11,7 +11,7 @@ const MAX_EXPRESSION_VALUE = 1e12
 /** 線を途切れずに描ける点の並び。描けない点があると、そこで次の区間に分ける。 */
 export type Segment = QuriFigurePoint[]
 
-// JSON の 1e400 は Infinity になり、スキーマの検証も通るので、データの点でも確かめる
+// 式の値は、0 で割ると Infinity に、定義域の外では NaN になる
 const isDrawable = ([x, y]: QuriFigurePoint, logX: boolean, logY: boolean) =>
   Number.isFinite(x) && Number.isFinite(y) && (!logX || x > 0) && (!logY || y > 0)
 
