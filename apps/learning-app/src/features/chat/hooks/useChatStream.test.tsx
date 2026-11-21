@@ -1763,6 +1763,39 @@ describe('useChatStream', () => {
     })
   })
 
+  describe('data-figure による図を書いている間の表示', () => {
+    // 図を見直し終えるまでサーバーは本文を止めるので、その間を phase で示す
+    it.each([
+      ['書き始めの合図だけが届いた間は figure', [true], 'figure'],
+      ['終わりの合図が届いたら generating に戻る', [true, false], 'generating'],
+    ] as const)('%s', async (_, drawings, expected) => {
+      const requestId = 'req-figure'
+      vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
+      const { response } = createOpenSSEResponse([
+        sseEvent({ type: 'start', messageId: 'a-new' }),
+        sseEvent({
+          type: 'data-thread',
+          data: { threadId: 'thread-figure', requestToken: requestId },
+        }),
+        sseEvent({ type: 'text-start', id: 'tp-1' }),
+        sseEvent({ type: 'text-delta', id: 'tp-1', delta: '説明です。\n' }),
+        ...drawings.map((drawing) => sseEvent({ type: 'data-figure', data: { drawing } })),
+      ])
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(response)
+
+      const { result } = renderHook(() => useChatStream('thread-figure'), { wrapper: TestWrapper })
+      act(() => {
+        result.current.sendMessage('図で教えて', { threadId: 'thread-figure' })
+      })
+
+      await waitFor(() => {
+        const entry = useChatStore.getState().threads.get('thread-figure')
+        expect(entry?.streamingPhase).toBe(expected)
+        expect(entry?.messages.at(-1)?.content).toBe('説明です。\n')
+      })
+    })
+  })
+
   describe('data-sequence による sequence メタデータ付与', () => {
     const priorTurn = [
       {

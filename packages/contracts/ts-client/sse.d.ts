@@ -20,6 +20,7 @@ export type ChatStreamEvent =
   | ChatStreamToolOutputAvailable
   | ChatStreamTextStart
   | ChatStreamTextDelta
+  | ChatStreamDataFigure
   | ChatStreamTextEnd
   | ChatStreamSourceDocument
   | ChatStreamDataSequence
@@ -184,6 +185,19 @@ export interface ChatStreamTextDelta {
    * テキストの差分チャンク
    */
   delta: string;
+}
+/**
+ * 回答の中の図を書いている間かどうか。サーバーは図を見直し終えるまで、図とその後の本文を送らないため、その待ちをクライアントが表示できるようにする。図を書き始めたときに drawing: true、図を出すか外すと決めたときに drawing: false を送る。保存する本文には含めない。
+ */
+export interface ChatStreamDataFigure {
+  type: "data-figure";
+  data: DataFigurePayload;
+}
+export interface DataFigurePayload {
+  /**
+   * 図を書き始めてから、図を出すか外すと決めるまでの間は true。
+   */
+  drawing: boolean;
 }
 /**
  * テキストブロック終了。

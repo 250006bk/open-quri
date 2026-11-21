@@ -211,6 +211,7 @@
   "chat_instructor_question_panel_waiting": "بانتظار الرد",
   "chat_instructor_question_panel_answered": "تمت الإجابة",
   "chat_streaming_thinking": "جارٍ التفكير...",
+  "chat_streaming_drawing_figure": "جارٍ رسم الشكل…",
   "chat_thought_step_title": "تم التفكير في الأمر",
   "chat_tool_step_input_heading": "الإدخال",
   "chat_tool_step_output_heading": "النتيجة",

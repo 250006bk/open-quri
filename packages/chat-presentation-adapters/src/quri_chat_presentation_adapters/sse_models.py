@@ -125,6 +125,24 @@ class ChatStreamTextDelta(BaseModel):
     delta: Annotated[str, Field(description="テキストの差分チャンク")]
 
 
+class DataFigurePayload(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    drawing: Annotated[
+        bool,
+        Field(description="図を書き始めてから、図を出すか外すと決めるまでの間は true。"),
+    ]
+
+
+class ChatStreamDataFigure(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    type: Literal["data-figure"]
+    data: Annotated[DataFigurePayload, Field(title="DataFigurePayload")]
+
+
 class ChatStreamTextEnd(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -310,6 +328,7 @@ class ChatStreamEvent(
         | ChatStreamToolOutputAvailable
         | ChatStreamTextStart
         | ChatStreamTextDelta
+        | ChatStreamDataFigure
         | ChatStreamTextEnd
         | ChatStreamSourceDocument
         | ChatStreamDataSequence
@@ -330,6 +349,7 @@ class ChatStreamEvent(
         | ChatStreamToolOutputAvailable
         | ChatStreamTextStart
         | ChatStreamTextDelta
+        | ChatStreamDataFigure
         | ChatStreamTextEnd
         | ChatStreamSourceDocument
         | ChatStreamDataSequence
