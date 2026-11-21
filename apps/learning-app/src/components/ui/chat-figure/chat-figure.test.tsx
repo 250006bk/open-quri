@@ -170,9 +170,12 @@ describe('ChatFigure', () => {
   describe('関数のグラフの縦軸', () => {
     const yTicksOf = (figure: Omit<QuriFigureFunctionPlot, 'kind' | 'caption'>) => {
       render(<ChatFigure figure={{ kind: 'function_plot', caption: '式の線。', ...figure }} />)
-      return [...screen.getByRole('img').querySelectorAll('text[text-anchor="end"]')].map((text) =>
-        Number(text.textContent!.replaceAll(',', ''))
+      const ticks = [...screen.getByRole('img').querySelectorAll('text[text-anchor="end"]')].map(
+        (text) => Number(text.textContent!.replaceAll(',', ''))
       )
+      // 目盛りが無いと、最大値や最小値の比べ方しだいで何でも通ってしまう
+      expect(ticks.length).toBeGreaterThan(1)
+      return ticks
     }
     const line = (expr: string) => ({ label: expr, expr })
 
@@ -185,6 +188,12 @@ describe('ChatFigure', () => {
       const ticks = yTicksOf({ x: { min: -3.2, max: 3.2 }, y: { min: 10 }, series: [line('1/x')] })
       expect(Math.min(...ticks)).toBeGreaterThanOrEqual(10)
       expect(Math.max(...ticks)).toBeGreaterThan(10)
+    })
+
+    it('y の最小値だけを指定し、線がすべてそれより下にあるときは、指定を使わず線から範囲を決める', () => {
+      const ticks = yTicksOf({ x: { min: 0, max: 1 }, y: { min: 10 }, series: [line('x')] })
+      expect(Math.min(...ticks)).toBeLessThanOrEqual(0)
+      expect(Math.max(...ticks)).toBeGreaterThanOrEqual(1)
     })
   })
 
