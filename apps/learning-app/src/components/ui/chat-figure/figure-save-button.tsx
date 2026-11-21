@@ -14,6 +14,13 @@ import { useTranslation } from '@/i18n/messages'
 import { archiveFileName } from '@/lib/material-document'
 import { cn } from '@/lib/utils'
 
+/** 題を、教材の保存と同じ決まりで PNG のファイル名にする。題が無いか点だけのときは figure にする。 */
+function figureFileName(title: string | undefined) {
+  // 点だけの題は名前が空になり、教材の既定の名前 material になってしまうので、先に除く
+  const base = (title ?? '').trim().replace(/\.png$/i, '').replace(/[. ]+$/, '')
+  return archiveFileName(`${base || 'figure'}.png`)
+}
+
 /** 図を、題・凡例・説明を含めて PNG の画像で保存するボタン。画像はブラウザで、表示中の図から作る。 */
 export function FigureSaveButton({
   getFigure,
@@ -37,6 +44,8 @@ export function FigureSaveButton({
       const png = await toPng(figure, {
         // ダークの図の枠の色は半透明なので、画面と同じに見えるようページの色を下に敷く
         backgroundColor: getComputedStyle(document.body).backgroundColor,
+        // backgroundColor は枠の背景にも書かれるので、枠には元の色を戻す
+        style: { backgroundColor: getComputedStyle(figure).backgroundColor },
         pixelRatio: 2,
         // Noto Sans JP は文字の範囲ごとに 500 以上に分かれていて、埋め込むと 1 秒ほどかかるので、端末のフォントで描く
         skipFonts: true,
@@ -44,8 +53,7 @@ export function FigureSaveButton({
       })
       const link = document.createElement('a')
       link.href = png
-      // 教材の保存と同じく、題をそのまま名前にし、使えない文字や長さは共通の決まりで直す
-      link.download = archiveFileName(`${title?.trim() || 'figure'}.png`)
+      link.download = figureFileName(title)
       link.click()
     } catch {
       setFailed(true)
