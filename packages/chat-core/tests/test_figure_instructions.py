@@ -48,10 +48,15 @@ class TestFigureInstructions:
         assert "If none of the kinds can draw it correctly, do not write a figure" in (
             FIGURE_INSTRUCTIONS
         )
+        assert "say in one sentence that this kind of figure cannot be drawn here" in (
+            FIGURE_INSTRUCTIONS
+        )
 
-    def test_色はアプリが決めるので説明文と本文で色に触れさせない(self) -> None:
-        # staging で、灰色の補助線を説明文が「赤い位置」と書いた
-        assert "Never mention colors in the caption or the text" in FIGURE_INSTRUCTIONS
+    def test_色はアプリが決めるので描いたものを色で呼ばせない(self) -> None:
+        # staging で、灰色の補助線を説明文が「赤い位置」と書いた。
+        # 色そのものを教える回答（RGB など）は妨げないよう、描いたものの呼び方に絞る
+        assert "Never refer to what is drawn by its color" in FIGURE_INSTRUCTIONS
+        assert "Never mention colors" not in FIGURE_INSTRUCTIONS
 
     def test_learning_appが描ける種類をすべて例で説明する(self) -> None:
         assert sorted(example["kind"] for example in EXAMPLES) == sorted(KIND_SCHEMAS)

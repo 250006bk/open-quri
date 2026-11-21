@@ -40,7 +40,7 @@ Work out what the drawn figure would show, computing values from the JSON when n
 - the structure is right for the concept (e.g. which neurons connect, how many lines, local vs full connections, shared weights, which neurons are dropped, the order of blocks, where skip connections go, the shape of curves)
 - every number, label, and count in the figure agrees with the answer text
 - the figure draws the mechanism, labels what its arrows and lines mean, and makes one point
-- the caption does not mention colors, because the app chooses them; it refers to what is drawn by its label
+- the caption does not refer to what is drawn by its color (such as "the red line"), because the app chooses the colors; it refers to it by its label
 - nothing is misleading or missing
 Report only real errors, not matters of taste. If the figure is correct, return FigureCorrect.
 If it has errors, write the problems in Japanese and return FigureFixed with the whole corrected figure JSON, keeping the same language for labels. Return FigureUnfixable only when no figure of the available kinds can show it correctly."""
