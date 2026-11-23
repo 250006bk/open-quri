@@ -19,6 +19,7 @@ from quri_chat_core.domain.value_objects.thread_id import ThreadId
 
 __all__ = [
     "ChatEvent",
+    "FigureDrawingEvent",
     "ReasoningDeltaEvent",
     "ReasoningEndEvent",
     "ReasoningStartEvent",
