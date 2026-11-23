@@ -1,0 +1,86 @@
+name: Lint rules CI
+
+# 追加した行の検査はどのファイルの変更にも掛かるので、pull_request では paths で絞らない
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+    paths:
+      - 'packages/lint-rules/**'
+      - '.github/workflows/lint-rules-ci.yml'
+
+env:
+  PYTHON_VERSION: '3.13'
+  UV_VERSION: 'latest'
+
+defaults:
+  run:
+    working-directory: packages/lint-rules
+
+jobs:
+  test:
+    name: Test lint rules
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Setup uv package manager
+        uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
+        with:
+          version: ${{ env.UV_VERSION }}
+
+      - name: Setup Python environment
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install project dependencies
+        run: uv sync --locked --all-extras
+
+      - name: Check code style (lint)
+        run: uv run ruff check .
+
+      - name: Check code formatting
+        run: uv run ruff format --check .
+
+      - name: Test ast-grep rules
+        run: uv run ast-grep test --skip-snapshot-tests
+
+      - name: Execute test suite
+        run: uv run pytest
+
+  check-added-lines:
+    name: Check added lines
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          # base との merge base を求めるのに履歴が要る
+          fetch-depth: 0
+
+      - name: Setup uv package manager
+        uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
+        with:
+          version: ${{ env.UV_VERSION }}
+
+      - name: Setup Python environment
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Check lint rules on added lines
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: uv run --locked check-added-lines "$BASE_SHA"
