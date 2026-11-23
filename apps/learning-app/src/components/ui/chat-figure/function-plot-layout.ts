@@ -1,8 +1,6 @@
-/** 関数のグラフで、線を描く点を計算する。 */
 import type { QuriFigureAxis, QuriFigurePoint } from '@quri/contracts/figure'
 import { compileExpression } from './expression'
 
-/** 式の線を描くために計算する点の数。 */
 const SAMPLES = 300
 
 /** 式の値がこれより大きい点は描かない。1/x の 0 の近くのような発散を、目盛りに入れないため。 */
@@ -15,7 +13,6 @@ export type Segment = QuriFigurePoint[]
 const isDrawable = ([x, y]: QuriFigurePoint, logX: boolean, logY: boolean) =>
   Number.isFinite(x) && Number.isFinite(y) && (!logX || x > 0) && (!logY || y > 0)
 
-/** 描けない点で区切り、2 点以上ある区間だけを残す。 */
 function splitAtGaps(
   points: QuriFigurePoint[],
   canDraw: (point: QuriFigurePoint) => boolean
@@ -28,7 +25,7 @@ function splitAtGaps(
   return segments.filter((segment) => segment.length >= 2)
 }
 
-/** 式の線の点を、x の範囲で計算する。式が読めないときは空の配列を返す。 */
+/** 式が読めないときは空の配列を返す。 */
 export function expressionSegments(
   expr: string,
   [x0, x1]: QuriFigurePoint,
@@ -50,7 +47,6 @@ export function expressionSegments(
   )
 }
 
-/** データの線の点。描けない点はそこで区切る。 */
 export function dataSegments(points: QuriFigurePoint[], logX: boolean, logY: boolean): Segment[] {
   return splitAtGaps(points, (point) => isDrawable(point, logX, logY))
 }

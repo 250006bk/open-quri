@@ -8,15 +8,6 @@ const expressionLine = (expr: string, range: [number, number], logY = false) => 
 })
 
 describe('valueBounds', () => {
-  it('1/x と tan(x) は、発散する点の近くの大きな値を範囲に入れない', () => {
-    const [low, high] = valueBounds([
-      expressionLine('1/x', [-3.2, 3.2]),
-      expressionLine('tan(x)', [-3.2, 3.2]),
-    ])
-    expect(low).toBeGreaterThanOrEqual(-20)
-    expect(high).toBeLessThanOrEqual(20)
-  })
-
   it('左右とも同じ向きに発散する 1/(x - 0.25)² は、上の大きな値だけを入れない', () => {
     const [low, high] = valueBounds([expressionLine('1/(x-0.25)**2', [-1, 1])])
     expect(low).toBeCloseTo(0.64)

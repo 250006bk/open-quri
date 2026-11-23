@@ -5,12 +5,9 @@ export const FOREGROUND = 'var(--foreground)'
 export const MUTED = 'var(--muted-foreground)'
 export const BORDER = 'var(--border)'
 export const BACKGROUND = 'var(--background)'
-/** 箱の地の色。 */
 export const SURFACE = 'var(--secondary)'
-/** 止めたニューロンの × の色。 */
 export const DESTRUCTIVE = 'var(--destructive)'
 
-/** 強調した箱の地の色。 */
 export const SOFT_ACCENT = 'color-mix(in oklch, var(--accent) 12%, transparent)'
 
 /** 主の流れとは別の線（残差、枝）の色。ライトでは文字のコントラストが足りないので線にだけ使う。 */
@@ -21,7 +18,6 @@ export const SHARED_WEIGHT_COLORS = [ACCENT, SECONDARY_LINE, 'var(--chart-2)', M
 
 export const emphasisColor = (emphasis?: boolean) => (emphasis ? ACCENT : FOREGROUND)
 
-/** 線の色。強調する線は --accent、それ以外は順にグラフ用の色の変数を使う。 */
 const SERIES_COLORS = [ACCENT, 'var(--chart-2)', 'var(--chart-5)', 'var(--chart-4)']
 /** 3 本目以降は色だけでは見分けにくいので、線の種類も変える。 */
 const SERIES_DASHES = [undefined, undefined, '6 3', '2 3']

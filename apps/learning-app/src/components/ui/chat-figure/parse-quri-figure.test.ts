@@ -270,7 +270,7 @@ describe('parseQuriFigure', () => {
     it.each([
       ['列の見出しがマスの列より少ない', withGridPanel({ col_labels: ['a', 'b'] })],
       ['層の名前が層より少ない', withNetworkLabels(['入力'])],
-    ])('%s ときは、足りない所を空けて読み取る', (_, figure) => {
+    ])('%s ときも読み取る', (_, figure) => {
       expect(parseQuriFigure(json(figure))).toEqual(figure)
     })
   })

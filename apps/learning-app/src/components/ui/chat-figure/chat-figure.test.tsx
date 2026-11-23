@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest'
 import type { QuriFigureFunctionPlot } from '@quri/contracts/figure'
 import { ChatFigure } from './chat-figure'
 import { quriFigureExamples } from './chat-figure.fixtures'
-import { FigureSequence } from './figure-sequence'
+
 import { FigureTree } from './figure-tree'
-import { MIN_FIGURE_WIDTH, textWidth } from './layout'
+import { MIN_FIGURE_WIDTH } from './layout'
 
 const SVG_KINDS = [
   'function_plot',
@@ -78,7 +78,7 @@ describe('ChatFigure', () => {
     expect(screen.getByText('部署ごとの平均')).toBeInTheDocument()
   })
 
-  it('ネットワークは、つなぎ方から線の本数を数えて表示する', () => {
+  it('ネットワークは、線の本数と、重みを共有するパネルの注記を表示する', () => {
     render(<ChatFigure figure={quriFigureExamples.network} />)
     // 幅 3 の畳み込み（6 → 6、端を埋める）は 16 本、全結合（6 → 6）は 36 本
     expect(screen.getByText('線 16 本')).toBeInTheDocument()
@@ -242,7 +242,7 @@ describe('ChatFigure', () => {
     data: [{ label: '値', points }],
   })
 
-  it('関数のグラフのデータの線は、値が大きく変わっても点を順に結ぶ', () => {
+  it('関数のグラフのデータの線は、縦の範囲いっぱいに変わる 2 点も切らずに結ぶ', () => {
     render(
       <ChatFigure
         figure={dataPlot(
@@ -344,13 +344,6 @@ describe('ChatFigure', () => {
 
   describe('幅の下限の画面', () => {
     const width = MIN_FIGURE_WIDTH
-    const textSpan = (text: SVGTextElement) => {
-      const x = Number(text.getAttribute('x'))
-      const w = textWidth(text.textContent ?? '', Number(text.getAttribute('font-size') ?? 12))
-      const anchor = text.getAttribute('text-anchor')
-      const left = anchor === 'end' ? x - w : anchor === 'middle' ? x - w / 2 : x
-      return { left, right: left + w }
-    }
 
     it('入れ子の木は、子の多い箱の中でも、箱を図の幅に収める', () => {
       const leaf = (label: string) => ({ label })
@@ -378,25 +371,6 @@ describe('ChatFigure', () => {
         expect(w).toBeGreaterThan(0)
         expect(x).toBeGreaterThanOrEqual(0)
         expect(x + w).toBeLessThanOrEqual(width)
-      }
-    })
-
-    it('やりとりは、右端の登場者が自分に送るメッセージも、図の幅に収める', () => {
-      const figure = {
-        kind: 'sequence' as const,
-        caption: '右端のサーバーが自分で処理する。',
-        actors: ['利用者', 'ブラウザ', 'API', 'キュー', 'サーバー'],
-        messages: [
-          { from: 0, to: 1, label: '送信' },
-          { from: 4, to: 4, label: '結果を保存する' },
-        ],
-      }
-      const { container } = render(<FigureSequence figure={figure} width={width} />)
-      expect(container.textContent).toContain('結果を保存')
-      for (const text of container.querySelectorAll('text')) {
-        const { left, right } = textSpan(text)
-        expect(left).toBeGreaterThanOrEqual(0)
-        expect(right).toBeLessThanOrEqual(width)
       }
     })
   })

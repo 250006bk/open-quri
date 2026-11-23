@@ -28,10 +28,11 @@ function Marker({
   return <path d={d} fill={color} fillOpacity={0.85} />
 }
 
-/** 範囲の両側に 8% の余白を取る。 */
+const RANGE_PADDING = 0.08
+
 function paddedRange(values: number[]): [number, number] {
   const [low, high] = ensureSpan(Math.min(...values), Math.max(...values))
-  const pad = (high - low) * 0.08
+  const pad = (high - low) * RANGE_PADDING
   return [low - pad, high + pad]
 }
 
