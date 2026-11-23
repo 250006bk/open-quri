@@ -65,7 +65,7 @@ def _location(path: Any) -> str:
 
 
 def _drawing_problems(figure: dict[str, Any]) -> list[str]:
-    """JSON Schema では書けない条件。同じ図の中の番号の参照、軸の範囲、点の数、木の大きさ。"""
+    """JSON Schema では書けない条件。同じ図の中の番号の参照、行や列や層の数、軸の範囲、点の数、木の大きさ。"""
     match figure["kind"]:
         case "function_plot":
             return _function_plot_problems(figure)
@@ -89,17 +89,15 @@ def _drawing_problems(figure: dict[str, Any]) -> list[str]:
             ]
         case "grid":
             return [
-                f"panels/{p}/highlight: [{row}, {col}] is outside the cells."
+                problem
                 for p, panel in enumerate(figure["panels"])
-                for row, col in _indexes(panel.get("highlight", []))
-                if row >= len(panel["cells"]) or col >= len(panel["cells"][row])
+                for problem in _grid_panel_problems(panel, f"panels/{p}")
             ]
         case "network":
             return [
-                f"panels/{p}/dropped: [{layer}, {neuron}] is not a neuron of the panel."
+                problem
                 for p, panel in enumerate(figure["panels"])
-                for layer, neuron in _indexes(panel.get("dropped", []))
-                if layer >= len(panel["neurons"]) or neuron >= panel["neurons"][layer]
+                for problem in _network_panel_problems(panel, f"panels/{p}")
             ]
         case "tree":
             depth, leaves = _tree_shape(figure["root"])
@@ -111,6 +109,40 @@ def _drawing_problems(figure: dict[str, Any]) -> list[str]:
             return []
         case _:
             return []
+
+
+def _grid_panel_problems(panel: dict[str, Any], at: str) -> list[str]:
+    rows = len(panel["cells"])
+    columns = len(panel["cells"][0])
+    # 行ごとにマスの数が違うと、見出しと列がずれた表になる
+    if any(len(row) != columns for row in panel["cells"]):
+        return [f"{at}/cells: every row must have the same number of cells."]
+    problems = [
+        f"{at}/{key}: write at most {count} labels, one for each {name}."
+        for key, count, name in (("col_labels", columns, "column"), ("row_labels", rows, "row"))
+        if len(panel.get(key, [])) > count
+    ]
+    problems += [
+        f"{at}/highlight: [{row}, {col}] is outside the cells."
+        for row, col in _indexes(panel.get("highlight", []))
+        if row >= rows or col >= columns
+    ]
+    return problems
+
+
+def _network_panel_problems(panel: dict[str, Any], at: str) -> list[str]:
+    layers = len(panel["neurons"])
+    problems = (
+        [f"{at}/layer_labels: write at most {layers} labels, one for each layer."]
+        if len(panel.get("layer_labels", [])) > layers
+        else []
+    )
+    problems += [
+        f"{at}/dropped: [{layer}, {neuron}] is not a neuron of the panel."
+        for layer, neuron in _indexes(panel.get("dropped", []))
+        if layer >= layers or neuron >= panel["neurons"][layer]
+    ]
+    return problems
 
 
 def _indexes(pairs: list[list[float]]) -> list[tuple[int, int]]:
