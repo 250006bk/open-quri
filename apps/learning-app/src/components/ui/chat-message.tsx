@@ -25,9 +25,7 @@ function ChatMessage({
           'max-w-[85%]',
           role === 'user' &&
             'rounded-xl bg-secondary px-4 py-3 text-base text-foreground break-words',
-          // assistant は常にチャット幅いっぱい（入力欄と同じ max-w-2xl）に固定し、
-          //   ストリーミング中の本文長で枠が伸縮するのを防ぐ。
-          //   min-w-0 は中身の pre などが overflow-x-auto でスクロールするためにも必要。
+          // ストリーミング中の本文長で枠が伸縮しないよう幅いっぱいに固定し、min-w-0 で中の pre を横スクロールさせる
           role === 'assistant' && 'chat-markdown w-full min-w-0 max-w-none text-foreground'
         )}
       >

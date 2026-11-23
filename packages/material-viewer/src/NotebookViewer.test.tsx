@@ -40,9 +40,7 @@ function notebookWithCells(count: number) {
 let ioCallback: IntersectionObserverCallback | null = null
 let ioObservedElements: Element[] = []
 let ioConstructorCount = 0
-// observe() 時点でコールバックを同期発火させるモード（返り値が isIntersecting）。実 IO も
-// observe した要素に初回レコードを必ず配信するため、「復元スクロールより先に観測結果が届いた」
-// 状況をこれで再現できる。null なら発火しない。
+// 実 IO も observe 時に初回レコードを配信するので、復元スクロールより先に観測結果が届く状況を再現する
 let ioFireOnObserve: ((observeOrder: number) => boolean) | null = null
 let ioOptions: IntersectionObserverInit | null = null
 
@@ -85,9 +83,7 @@ function resetIO() {
   }
 }
 
-// --- ResizeObserver スタブ ---
-// jsdom は ResizeObserver を持たない。既定では入れず（NotebookViewer は「1 回スクロールして
-// 復元完了」の経路になる）、再アンカーを検証するテストでだけ install する。
+// jsdom に合わせて既定では入れず、再アンカーを検証するテストでだけ install する
 let roCallback: ResizeObserverCallback | null = null
 let roObserved: Element[] = []
 let roDisconnectCount = 0
@@ -123,9 +119,7 @@ const waitForSettle = () =>
     await new Promise((resolve) => setTimeout(resolve, 250))
   })
 
-// jsdom は scrollIntoView を実装しないため、呼び出し対象（this）と引数を記録するスタブを与える。
-// jsdom はレイアウトとスクロールを計算しないので、検証できるのは「正しいセル要素に正しい引数で
-// 呼んだか」まで。実際にセル N へ着地するかは実機確認の担当。
+// jsdom はスクロールを計算しないので、検証できるのは呼び出し対象と引数まで（着地は実機で確認する）
 let scrollIntoViewCalls: Array<{ target: Element; arg: unknown }> = []
 
 beforeAll(() => {
@@ -256,8 +250,7 @@ describe('NotebookViewer', () => {
   })
 
   it('source を持たないセル（nbformat v3 の input 等）があってもクラッシュしない', async () => {
-    // renderer は source / outputs のどちらかがあれば描画するため、型に反して source を
-    // 持たないセルも描画対象に入る。
+    // renderer は outputs だけのセルも描画するため、型に反して source の無いセルも描画対象に入る
     const notebook = {
       ...VALID_NOTEBOOK,
       cells: [
@@ -458,8 +451,7 @@ describe('NotebookViewer', () => {
     )
 
     it('セル内にフォーカスがある状態のスクロールキーでも再アンカーを中止する', async () => {
-      // 実経路の keydown はフォーカス要素からコンテナのリスナーへバブルして届くため、
-      // セル要素から dispatch する。
+      // 実経路の keydown はフォーカス要素からコンテナへバブルして届く
       const onCellChange = vi.fn()
       await renderNotebook(5, { initialCell: 3, onCellChange })
 
@@ -519,12 +511,7 @@ describe('NotebookViewer', () => {
     })
 
     it('復元の完了前に ref が付け直されても復元をやり直す（監視停止で復元を打ち切らない）', async () => {
-      // StrictMode は ref を attach → detach → attach と二重に呼ぶ。detach 時に復元まで完了
-      // 扱いにすると 2 回目の attach で復元がスキップされ、初期表示が先頭に張り付く。
-      // fetch を waitFor で待つ描画では、二重呼び出しが最初の attach と別タスク（passive effect の
-      // flush）で走る。間が静穏時間を超えると復元が正しく完了してから付け直しになり、検証が
-      // 成り立たない（open-quri#180）。キャッシュ済みの notebook を描画し、attach から付け直しまでを
-      // render の act 内で同期的に済ませる。
+      // 付け直しが別タスクになると静穏時間で復元が先に完了してしまうため、キャッシュ済みで同期的に描画する（open-quri#180）
       const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
       const wrapper = ({ children }: { children: React.ReactNode }) => (
         <QueryClientProvider client={queryClient}>
@@ -587,8 +574,7 @@ describe('NotebookViewer', () => {
       await renderNotebook(5, { onCellChange: vi.fn() })
       expect(globalThis.fetch).toHaveBeenCalledTimes(1)
 
-      // useSuspenseQuery は staleTime を既定 1 秒に引き上げるため、実際の閲覧（1 秒以上見てから
-      // タブを離れる）と同じく stale になるまで待ってから再フォーカスを模擬する。
+      // useSuspenseQuery は staleTime を既定 1 秒に引き上げるため、stale になるまで待つ
       try {
         await new Promise((r) => setTimeout(r, 1100))
         act(() => {

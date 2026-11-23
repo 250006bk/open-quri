@@ -3,7 +3,7 @@ import { CitationSources } from '@/components/ui/citation-sources'
 import { ChatMessage } from '@/components/ui/chat-message'
 
 const meta = {
-  title: 'UI/CitationSources',
+  title: 'Components/ui/CitationSources',
   component: CitationSources,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },
@@ -66,37 +66,21 @@ const mixedSources = [
   },
 ]
 
-/**
- * FileDocument のみで構成された引用元リスト。
- * カードをクリックすると ContentPreviewDialog が開く。アイコンは FileText。
- *
- * @summary FileDocument（PDF・Notebook）の引用元カード
- */
+/** FileDocument（PDF・Notebook）の引用元カードは、クリックで ContentPreviewDialog を開く */
 export const FileDocumentSources: Story = {
   args: {
     sources: fileOnlySources,
   },
 }
 
-/**
- * FileDocument と LinkDocument が混在した引用元リスト。
- * FileDocument カードは FileText アイコン + button 要素（クリックでプレビュー）。
- * LinkDocument カードは ExternalLink アイコン + a 要素（クリックで別タブ表示）。
- *
- * @summary FileDocument と LinkDocument が混在する引用元リスト
- */
+/** FileDocument はクリックでプレビューし、LinkDocument は別タブで開く */
 export const MixedDocumentTypes: Story = {
   args: {
     sources: mixedSources,
   },
 }
 
-/**
- * LinkDocument のみで構成された引用元リスト。
- * すべてのカードが ExternalLink アイコンの anchor タグで描画される。
- *
- * @summary LinkDocument のみの引用元（すべて別タブで開く）
- */
+/** LinkDocument のみの引用元（すべて別タブで開く） */
 export const LinkDocumentSources: Story = {
   args: {
     sources: [
@@ -118,34 +102,21 @@ export const LinkDocumentSources: Story = {
   },
 }
 
-/**
- * 引用元が1件の場合。トリガーのラベルは「1件の引用元」。
- *
- * @summary 単一の引用元
- */
+/** 引用元が1件の場合。トリガーのラベルは「1件の引用元」 */
 export const SingleSource: Story = {
   args: {
     sources: [fileOnlySources[0]],
   },
 }
 
-/**
- * 引用元が空の場合は何も表示しない。
- *
- * @summary 引用元なし（非表示）
- */
+/** 引用元が空の場合は何も表示しない */
 export const NoSources: Story = {
   args: {
     sources: [],
   },
 }
 
-/**
- * アシスタントメッセージの中で FileDocument + LinkDocument が混在する引用元が表示される実際のコンテキスト。
- * FileDocument カードは FileText アイコン、LinkDocument カードは ExternalLink アイコン。
- *
- * @summary チャットメッセージ内での混在引用元表示
- */
+/** アシスタントメッセージの中に、FileDocument と LinkDocument が混在する引用元を出す */
 export const InChatMessageWithMixedTypes: StoryObj = {
   render: () => (
     <div className="space-y-4">
