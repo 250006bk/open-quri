@@ -1,10 +1,8 @@
 import { BORDER, MUTED } from './figure-colors'
 import { formatTicks } from './layout'
 
-/** 軸で囲まれた、点や線を描く範囲。 */
 export type PlotArea = Readonly<{ left: number; top: number; width: number; height: number }>
 
-/** 縦の目盛り。横の格子線と、左の数を描く。 */
 export function YAxisGrid({
   ticks,
   sy,
@@ -27,7 +25,7 @@ export function YAxisGrid({
   ))
 }
 
-/** 横の目盛り。grid のときは縦の格子線、そうでなければ軸の下の短い線と、下の数を描く。 */
+/** grid のときは縦の格子線、そうでなければ軸の下の短い線を描く。 */
 export function XAxisTicks({
   ticks,
   sx,
@@ -52,7 +50,6 @@ export function XAxisTicks({
   ))
 }
 
-/** 軸の線（下の横線、0 を通る横線）と、軸の名前。 */
 export function AxisFrame({
   area,
   zeroY,

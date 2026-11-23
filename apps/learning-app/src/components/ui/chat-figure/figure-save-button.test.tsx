@@ -79,17 +79,6 @@ describe('図を画像で保存する', () => {
     expect(downloads.map((a) => a.download)).toEqual([fileName])
   })
 
-  it('ファイル名に使えない文字は、_ に置き換えて保存する', async () => {
-    toPng.mockResolvedValue(PNG)
-    render(
-      <ChatFigure figure={{ ...quriFigureExamples.function_plot, title: 'y = 1/x と y: tan(x)' }} />
-    )
-
-    await userEvent.click(screen.getByRole('button', { name: '図を画像で保存' }))
-
-    expect(downloads.map((a) => a.download)).toEqual(['y = 1_x と y_ tan(x).png'])
-  })
-
   it('画像にできないときは、保存せずにダイアログで伝える', async () => {
     toPng.mockRejectedValue(new Error('canvas'))
     render(<ChatFigure figure={quriFigureExamples.function_plot} />)

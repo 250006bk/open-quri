@@ -1,4 +1,3 @@
-/** ネットワークの図で、どのニューロンどうしを線でつなぐかを決める。 */
 import type { QuriFigureNetwork } from '@quri/contracts/figure'
 
 type Panel = QuriFigureNetwork['panels'][number]
@@ -49,7 +48,6 @@ export const sharesWeights = (panel: Panel) =>
 
 export const neuronKey = (layer: number, index: number) => `${layer},${index}`
 
-/** 止めたニューロンに触れる線を除いて、実際に引く線を並べる。 */
 export function listConnections(panel: Panel): Connection[] {
   const dropped = new Set((panel.dropped ?? []).map(([l, n]) => neuronKey(l, n)))
   const isActive = (layer: number, index: number) => !dropped.has(neuronKey(layer, index))

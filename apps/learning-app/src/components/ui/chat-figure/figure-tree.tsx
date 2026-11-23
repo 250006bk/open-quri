@@ -29,10 +29,12 @@ type NestedBox = {
 /** 入れ子の子の箱の幅の下限。これより狭くなるなら、子を横ではなく縦に並べる。 */
 const MIN_NESTED_WIDTH = 80
 
-/** 子の箱の幅と並べ方。親の箱の内側に、左右 12・子の間 10 の余白を取る。 */
+const NESTED_PADDING = 12
+const NESTED_GAP = 10
+
 function nestedChildren(width: number, count: number) {
-  const inner = width - 24
-  const across = (inner - 10 * (count - 1)) / count
+  const inner = width - NESTED_PADDING * 2
+  const across = (inner - NESTED_GAP * (count - 1)) / count
   return across >= MIN_NESTED_WIDTH
     ? { childWidth: across, stacked: false }
     : { childWidth: inner, stacked: true }
@@ -69,10 +71,10 @@ function layoutNested(
     let top = y + head
     children.forEach((child, i) => {
       if (stacked) {
-        place(child, x + 12, top, childWidth)
-        top += childHeights[i] + 10
+        place(child, x + NESTED_PADDING, top, childWidth)
+        top += childHeights[i] + NESTED_GAP
       } else {
-        place(child, x + 12 + i * (childWidth + 10), y + head, childWidth)
+        place(child, x + NESTED_PADDING + i * (childWidth + NESTED_GAP), y + head, childWidth)
       }
     })
   }

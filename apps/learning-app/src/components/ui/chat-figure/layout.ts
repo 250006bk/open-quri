@@ -1,5 +1,3 @@
-/** 図の描画で共通に使う、目盛り・数の表示・文字の幅の計算。 */
-
 /** 図を描く最小の幅。これより狭い場所では、図を縮めて表示する。 */
 export const MIN_FIGURE_WIDTH = 300
 
@@ -70,7 +68,7 @@ export function textWidth(text: string, fontSize = 12): number {
 
 const BREAK_AFTER = '、。 ・＋+）),'
 
-/** 幅に収まるように折り返す。区切りの文字があれば、そこで折る。 */
+/** 区切りの文字があれば、そこで折る。 */
 export function wrapText(text: string, maxWidth: number, fontSize = 12): string[] {
   const lines: string[] = []
   // 文字の配列で数え、絵文字のような 2 つの符号でできた文字を割らない

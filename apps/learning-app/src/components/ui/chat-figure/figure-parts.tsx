@@ -24,7 +24,6 @@ export function FigureNote({ children }: Readonly<{ children: ReactNode }>) {
   return <p className="mt-1.5 text-xs text-muted-foreground">{children}</p>
 }
 
-/** 線や点の集まりの凡例。 */
 export function FigureLegend({
   items,
 }: Readonly<{
