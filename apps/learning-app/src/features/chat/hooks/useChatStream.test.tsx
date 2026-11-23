@@ -1794,6 +1794,44 @@ describe('useChatStream', () => {
         expect(entry?.messages.at(-1)?.content).toBe('説明です。\n')
       })
     })
+
+    // サーバーは図を見直す途中で失敗すると、終わりの合図を送らずに error を送るか、接続を切る
+    it.each([
+      [
+        'error で終わる',
+        [sseEvent({ type: 'error', errorCode: 'generation_failed', errorText: 'failed' })],
+      ],
+      ['合図なしで接続が切れる', []],
+    ] as const)('図を見直す途中で%s場合も、待ちの表示を残さない', async (_, tail) => {
+      const requestId = 'req-figure-failed'
+      vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
+      const response = createSSEResponse([
+        sseEvent({ type: 'start', messageId: 'a-new' }),
+        sseEvent({
+          type: 'data-thread',
+          data: { threadId: 'thread-figure-failed', requestToken: requestId },
+        }),
+        sseEvent({ type: 'text-start', id: 'tp-1' }),
+        sseEvent({ type: 'text-delta', id: 'tp-1', delta: '説明です。\n' }),
+        sseEvent({ type: 'data-figure', data: { drawing: true } }),
+        ...tail,
+      ])
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(response)
+
+      const { result } = renderHook(() => useChatStream('thread-figure-failed'), {
+        wrapper: TestWrapper,
+      })
+      act(() => {
+        result.current.sendMessage('図で教えて', { threadId: 'thread-figure-failed' })
+      })
+
+      await waitFor(() => {
+        const entry = useChatStore.getState().threads.get('thread-figure-failed')
+        expect(entry?.status).toBe('idle')
+        expect(entry?.streamingPhase).toBeNull()
+        expect(entry?.error).not.toBeNull()
+      })
+    })
   })
 
   describe('data-sequence による sequence メタデータ付与', () => {
