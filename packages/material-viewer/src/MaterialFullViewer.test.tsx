@@ -2,8 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MaterialFullViewer } from './MaterialFullViewer'
 
-// PdfViewer / NotebookViewer を mock し、MaterialFullViewer の「教材種別の振り分けと
-// prop の受け渡し」だけを検証する（viewer 本体の挙動は各 viewer のテストが担当）。
+// viewer 本体の挙動は各 viewer のテストが担当するため、ここでは振り分けと prop の受け渡しだけを見る。
 const pdfViewerProps: Array<Record<string, unknown>> = []
 const notebookViewerProps: Array<Record<string, unknown>> = []
 

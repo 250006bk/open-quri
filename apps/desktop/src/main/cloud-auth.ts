@@ -1,7 +1,4 @@
-// クラウドの Quri へのログイン（Auth0 の Device Authorization Flow）
-//
-// ログインは OS のブラウザで行い、アクセストークンは main プロセスだけが持つ（画面には渡さない）。
-// 起動し直しても使えるよう、OS の暗号化（safeStorage。mac はキーチェーンにある鍵）で暗号化してファイルに保存する。
+// クラウドの Quri への Auth0 の Device Authorization Flow。トークンは main だけが持ち、safeStorage で保存する
 import { app, safeStorage, shell } from "electron";
 import fs from "node:fs";
 import path from "node:path";
@@ -35,8 +32,7 @@ const tokenFile = () => path.join(app.getPath("userData"), "quri-cloud-token.bin
 const EXPIRY_MARGIN_MS = 60_000;
 
 let session: Session | null = null;
-// 保存したログイン情報を読むのは、起動してから一度だけ。読めなかった（キーチェーンの確認で拒否された、
-// 署名が変わって鍵を使えないなど）ときに、要求のたびに読み直してキーチェーンの確認を出し続けないため
+// 読めなかったときに要求のたびにキーチェーンの確認を出し続けないよう、保存したログイン情報は起動後に一度だけ読む
 let loaded = false;
 let unreadable = false;
 

@@ -1,12 +1,3 @@
-/**
- * useInstructorQuestionAcceptance - 講義スコープの受付判定フック
- *
- * 講義詳細を取得して受付ウィンドウを算出し、現在時刻との比較で受付可否を返す。
- * 次の境界時刻（opens / closes）に now を自動更新するため、画面を開いたまま
- * 境界を跨いだ瞬間にも正しい状態に切り替わる。
- * コーススコープ（lectureSlug=null）や取得前の状態も型で区別して返すため、
- * 呼び出し側はこの値だけで送信制御を一元管理できる。
- */
 import { useState, useMemo, useEffect } from 'react'
 import { useApi } from '@/lib/api-context'
 import {
@@ -52,8 +43,7 @@ export function useInstructorQuestionAcceptance(params: {
     return isWithinInstructorQuestionWindow(win, now) ? 'within_window' : 'outside_window'
   }, [lectureSlug, lectureDetail, windowDays, now])
 
-  // 次の受付境界時刻に now を更新し、status を再評価する。
-  // excluded や境界なしの場合は setTimeout を張らない。
+  // 次の受付境界時刻に now を更新し、status を再評価する
   useEffect(() => {
     if (!lectureSlug || !lectureDetail) return
     if (lectureDetail.instructor_question_excluded === true) return
