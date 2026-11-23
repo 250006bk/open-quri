@@ -42,6 +42,8 @@ uv run pytest                                # スクリプトのテスト
 uv run check-added-lines origin/main         # origin/main から追加した行の違反を報告する
 ```
 
+パスを続けて渡すと、そのパスの中の追加した行だけを検査します（例: `check-added-lines origin/main apps/api/schema/schema.hcl`）。パスはリポジトリの根からの相対パスです。
+
 `check-added-lines` は、違反を GitHub Actions の annotation（`::error file=…,line=…::…`）の形で出力し、違反があれば 1 で終わります。どのディレクトリから実行しても、リポジトリの根からの相対パスで検査します。
 
 CI では [`.github/workflows/lint-rules-ci.yml`](../../.github/workflows/lint-rules-ci.yml) が、ルールのテストと、PR で追加した行の検査を実行します。

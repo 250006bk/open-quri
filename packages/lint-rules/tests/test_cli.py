@@ -108,6 +108,34 @@ def test_ast_grep_のルールの違反を追加すると報告して失敗す�
     assert "file=pkg/domain/job.py,line=4,endLine=4,title=py-domain-dataclass-frozen::" in output
 
 
+def test_パスを渡すとその中の追加した違反だけを報告する(repo, capsys):
+    base = _commit(repo, {"README.md": "x\n"})
+    _commit(repo, {"src/a.py": MULTILINE_COMMENT, "pkg/domain/job.py": MUTABLE_DATACLASS})
+
+    assert main([base, "pkg"]) == 1
+    output = capsys.readouterr().out
+    assert "title=py-domain-dataclass-frozen::" in output
+    assert "py-multiline-comment" not in output
+
+
+def test_schema_hcl_に追加した規約違反を報告して既存のテーブルの編集は報告しない(repo, capsys):
+    legacy = 'table "messages" {\n  column "id" {\n    type = bigint\n  }\n}\n'
+    base = _commit(repo, {"schema/schema.hcl": legacy})
+    added = (
+        'table "papers" {\n  column "source" {\n    type = text\n  }\n'
+        "  check \"papers_source_check\" {\n    expr = \"source IN ('a', 'b')\"\n  }\n}\n"
+    )
+    _commit(repo, {"schema/schema.hcl": legacy.replace("bigint", "text") + added})
+
+    assert main([base, "schema/schema.hcl"]) == 1
+    assert capsys.readouterr().out.splitlines() == [
+        "::error file=schema/schema.hcl,line=6,endLine=6,title=hcl-schema-table-created-at::"
+        "Add a created_at column (timestamptz, default now()) to every table in the Atlas schema.",
+        "::error file=schema/schema.hcl,line=11,endLine=11,title=hcl-schema-no-check-in::"
+        "Use a PostgreSQL enum for a fixed set of values instead of a CHECK constraint with IN or ANY.",
+    ]
+
+
 def test_既存の行の違反は報告しない(repo, capsys):
     base = _commit(repo, {"src/a.py": MULTILINE_COMMENT, "pkg/domain/job.py": MUTABLE_DATACLASS})
     _commit(
