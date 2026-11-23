@@ -1,14 +1,6 @@
 import type { QuizResultData, QuizResultTopicScore } from './quiz-result-screen'
 
-/**
- * QuizResultScreen の test / story 共通フィクスチャ。`topic_scores` だけ差し替えて
- * トピック名の locale 解決・フォールバックを検証 / 展示するための最小データを組み立てる。
- *
- * `answers` は既定で空。story は AnswerReviewCard セクションも見せたいので
- * `withSampleAnswer: true` でサンプル回答 1 件を足す。test は空のまま使うことで、
- * トピック名がスコア行にのみ現れ `getByText` が一意になるようにする
- * （回答を足すと同じ名前が score 行と回答カードの 2 箇所に出て一意でなくなる）。
- */
+/** `answers` は既定で空。回答があるとトピック名が回答カードにも出て、test の `getByText` が一意でなくなる */
 export function buildQuizResult(
   topicScores: QuizResultTopicScore[],
   options: { withSampleAnswer?: boolean } = {}

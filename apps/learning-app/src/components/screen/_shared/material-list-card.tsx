@@ -6,10 +6,7 @@ import { MaterialCard } from './material-card'
 import type { MaterialCardProps } from './material-card'
 
 export type MaterialListCardProps = MaterialCardProps & {
-  /**
-   * 新レイアウト（`MaterialCard` + 3 列グリッド）で表示するか。
-   * 表示確認が済むまでは旧レイアウト（`ContentCard` + 2 列グリッド）を既定にする。
-   */
+  /** 新レイアウト（`MaterialCard` + 3 列）で表示するか。表示確認が済むまでは旧レイアウトを既定にする */
   materialCardLayout: boolean
 }
 

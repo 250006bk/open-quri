@@ -1,7 +1,4 @@
-// 接続先のクラウドの Quri と Auth0。環境によって異なるため既定値を持たず、環境変数か、配布用のアプリに
-// 同梱した設定ファイル（Resources/config.json。キーは環境変数と同じ）で渡す。環境変数を優先する
-// （Auth0 のアプリは Device Authorization Flow を許可した Native Application。public client なので
-// client_id は秘密ではない）
+// 接続先は環境によって異なるため既定値を持たない。client_id は public client のものなので秘密ではない
 import { app } from "electron";
 import fs from "node:fs";
 import path from "node:path";

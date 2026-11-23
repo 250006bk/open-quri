@@ -1,5 +1,4 @@
-// 準備画面: クラウドの Quri へのログインと ChatGPT への接続がそろったら、learning-app を開く
-// （preload が公開した window.desktop だけを使う。モジュールにせず、そのままスクリプトとして読み込む）
+// モジュールにせず、そのままスクリプトとして読み込むため import を使わず window.desktop だけを使う
 const bridge = window.desktop;
 
 function element<T extends HTMLElement>(id: string): T {

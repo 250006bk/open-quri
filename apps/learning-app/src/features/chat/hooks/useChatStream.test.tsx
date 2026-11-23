@@ -79,16 +79,7 @@ async function waitForStreamComplete(threadKey: string) {
   })
 }
 
-/**
- * happy path 用の fetch モック。
- *
- * 本体実装は `text-start` より前に `start` イベントが無い場合を契約違反として扱い、
- * assistant message を追加せず `chat_stream_unexpected_error` を設定する。よって成功系の
- * 検証には `start` の配信が必須。送信後にスレッド詳細を取り直さないので、モックする
- * リクエストは POST /v1/chat だけでよい。
- *
- * 契約違反シナリオ（start 欠落）はこの helper に混ぜず、専用テストがインライン mock を持つ。
- */
+/** happy path 用。`start` が無いと契約違反として扱われるため、成功系では必ず配信する。 */
 function mockSSEFetch(
   requestToken: string,
   threadId: string,
@@ -211,8 +202,7 @@ describe('useChatStream', () => {
     expect(entry.messages.length).toBe(2)
     expect(entry.messages[1].role).toBe('assistant')
     expect(entry.messages[1].content).toBe('こんにちは、質問です')
-    // start.messageId が assistant メッセージの id として採用される
-    // （feedback API でこの id を参照するため、SSE 発行 ID と一致していないと 404 になる）
+    // SSE 発行 ID と一致しないと feedback API が 404 になる
     expect(entry.messages[1].id).toBe('m-1')
   })
 
@@ -858,8 +848,7 @@ describe('useChatStream', () => {
     })
     const entry = useChatStore.getState().threads.get(requestId)!
     expect(entry.error).not.toMatch(/[$¥]|USD|円/)
-    // 送信文はどこにも失われない（楽観的に追加したuser messageはエラーでもロールバックしない、
-    // 既存の全送信エラー共通の挙動）。
+    // 楽観的に追加した user message は、どの送信エラーでもロールバックしない
     expect(entry.messages).toHaveLength(1)
     expect(entry.messages[0].content).toBe('テスト送信文')
   })
@@ -1068,9 +1057,7 @@ describe('useChatStream', () => {
   })
 
   it('編集送信が SSE error で失敗したら置換前の枝へロールバックする', async () => {
-    // 編集は applyOptimisticEdit で対象 sequence 以降を即時置換する。SSE error 時に
-    // 置換前へ戻さないと、サーバーには新 sequence が無いのにクライアントは編集後のまま
-    // 残る（リロードで元に戻る不整合）。error 時は置換前の枝へ戻しつつエラーを表示する。
+    // サーバーに新 sequence が無いのにクライアントだけ編集後のまま残る不整合を防ぐ
     vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue('req-edit-err')
 
     useChatStore.getState().setMessages('thread-edit-err', [
@@ -1143,8 +1130,7 @@ describe('useChatStream', () => {
     ])
     // 無音で戻さず、失敗をエラー表示で知らせる
     expect(entry.error).toContain('AIの応答を生成できませんでした')
-    // 編集モードを復帰させる。applyOptimisticEdit が editingMessageId を null にしたまま
-    // だと、編集欄が閉じたうえに入力中の編集文がどこにも残らず、書き直しを強いられる。
+    // 編集モードを復帰させないと、入力中の編集文が消えて書き直しを強いられる
     expect(entry.editingMessageId).toBe('u-follow')
   })
 
@@ -1486,9 +1472,7 @@ describe('useChatStream', () => {
   })
 
   it('sendMessage is a no-op while the thread is streaming', async () => {
-    // ストリーミング中の再送信を許すと、appendDelta が「最後の assistant メッセージ」へ
-    // 盲目に追記するため直前の楽観メッセージが壊れ、abortRef も上書きされて
-    // 先行ストリームを中断できなくなる。streaming 中は送信自体を拒否する。
+    // 再送信を許すと appendDelta が直前の楽観メッセージを壊し、先行ストリームも中断できなくなる
     useChatStore
       .getState()
       .setMessages('thread-streaming-guard', [

@@ -9,8 +9,7 @@ describe('StreamingStatus', () => {
   })
 
   it('phase が null のとき（次のイベント待ち）も「考え中...」を表示する', () => {
-    // ツール実行完了〜次のイベント（次のツール呼び出し or 最初のテキストトークン）到着までの
-    // 間、進行中表示が途切れないようにするためのフォールバック。
+    // ツール実行完了から次のイベント到着までの間も進行中表示を途切れさせないため
     render(<StreamingStatus phase={null} />)
     expect(screen.getByText('考え中...')).toBeInTheDocument()
   })
