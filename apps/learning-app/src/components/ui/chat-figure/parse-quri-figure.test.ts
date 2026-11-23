@@ -225,6 +225,14 @@ describe('parseQuriFigure', () => {
       const figure = { ...quriFigureExamples.tree, root: treeRoot(3, 3) }
       expect(parseQuriFigure(json(figure))).toBeNull()
     })
+
+    it('検証で呼び出しが尽きるほど深いときも、例外を投げずに null を返す', () => {
+      // 600 段は JSON の読み取りを通り、スキーマの検証で呼び出しが尽きる深さ。文字列で直接組み立てる
+      const depth = 600
+      const root = `${'{"label":"節","children":['.repeat(depth)}{"label":"葉"}${']}'.repeat(depth)}`
+      const code = json({ ...quriFigureExamples.tree, root: 'ROOT' }).replace('"ROOT"', root)
+      expect(parseQuriFigure(code)).toBeNull()
+    })
   })
 
   describe('存在しない要素を指す番号は null を返す', () => {
