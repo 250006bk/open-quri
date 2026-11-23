@@ -1,6 +1,6 @@
-import { useId } from 'react'
 import type { QuriFigureSequence } from '@quri/contracts/figure'
 import { ArrowMarker, FigureSvg } from './figure-parts'
+import { useMarkerId } from './use-marker-id'
 import { MIN_FIGURE_WIDTH, textWidth, wrapText } from './layout'
 import { ACCENT, BORDER, emphasisColor, FOREGROUND, SURFACE } from './figure-colors'
 
@@ -12,7 +12,7 @@ export function FigureSequence({
   figure: QuriFigureSequence
   width: number
 }>) {
-  const markerId = useId().replaceAll(':', '')
+  const markerId = useMarkerId()
   const actors = figure.actors
   const messages = figure.messages
   const width = Math.max(MIN_FIGURE_WIDTH, boxWidth)

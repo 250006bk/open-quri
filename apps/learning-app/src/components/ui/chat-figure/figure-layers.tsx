@@ -1,6 +1,6 @@
-import { useId } from 'react'
 import type { QuriFigureLayers } from '@quri/contracts/figure'
 import { ArrowMarker, FigureSvg } from './figure-parts'
+import { useMarkerId } from './use-marker-id'
 import {
   ACCENT,
   BORDER,
@@ -23,7 +23,7 @@ export function FigureLayers({
   figure: QuriFigureLayers
   width: number
 }>) {
-  const markerId = useId().replaceAll(':', '')
+  const markerId = useMarkerId()
   const blocks = figure.blocks
   // 範囲外を指す横の流れは、読み取る関数ではじいている
   const skips = figure.skips ?? []

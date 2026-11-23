@@ -41,7 +41,7 @@ export function FigureLegend({
   )
 }
 
-/** 矢印の先。id は同じ画面の別の図とぶつからないように、呼び出し側で一意にする。 */
+/** 矢印の先。id は同じ画面の別の図とぶつからないように、useMarkerId で作る。 */
 export function ArrowMarker({ id, color }: Readonly<{ id: string; color: string }>) {
   return (
     <marker
