@@ -4,8 +4,7 @@ import { useTranslation } from '@/i18n/messages'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { MaterialDownloadState, MaterialDownloadErrorReason } from '@/features/course'
 
-// started のチェックは「保存を起動した」ことを示す。保存の完了は観測できないため、
-// 「済み」と断定しない役目は読み上げラベル（ダウンロードを開始しました）が持つ
+// started のチェックは保存の起動を示すだけ。完了は観測できないので、読み上げラベルで「開始しました」と伝える
 const STATE_ICON: Record<MaterialDownloadState, React.ReactNode> = {
   idle: <Download className="size-4" aria-hidden="true" />,
   queued: <Download className="size-4" aria-hidden="true" />,
@@ -27,11 +26,6 @@ const ERROR_REASON_KEY = {
   network: 'material_download_error_network',
 } as const
 
-/**
- * 教材カードの右端に置くダウンロードボタン。
- * 通常はstateに応じてアイコンと読み上げラベルが変わり、失敗時は押し直しで再試行できる。
- * 一括保存の対象中は個別保存を受け付けない。
- */
 export function MaterialDownloadButton({
   state = 'idle',
   errorReason,
@@ -53,8 +47,7 @@ export function MaterialDownloadButton({
   const button = (
     <button
       type="button"
-      // disabled 属性は focus 中の要素に付くと focus が body へ落ちて戻らないため、
-      // キーボード利用者の位置を保つ目的で aria-disabled + クリック無視にしている
+      // disabled 属性だと focus が body へ落ちて戻らないため、aria-disabled + クリック無視で focus 位置を保つ
       onClick={busy ? undefined : onDownload}
       aria-disabled={busy || undefined}
       aria-label={t(

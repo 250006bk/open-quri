@@ -1,12 +1,4 @@
-/**
- * useChatStream - カスタムSSEフック
- *
- * useClient() 経由の認証済みクライアントで SSE ストリーミングを受信し、
- * メッセージとストリーミング状態は chatStore.threads Map でスレッドごとに管理する。
- * isLoading 等は trackingThreadId のスレッド status から導出する。
- *
- * SSE イベントスキーマ SSOT: packages/contracts/sse/
- */
+// SSE イベントスキーマの SSOT は packages/contracts/sse/
 import { useCallback, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { ChatStreamEvent } from '@quri/contracts/sse'
@@ -51,8 +43,7 @@ export function useChatStream(trackingThreadId?: string) {
     }
   }
 
-  // ContextReference の camelCase フィールドを snake_case に変換。
-  // label はクライアント表示用で契約（ContextReference）に無いため送らない。
+  // label はクライアント表示用で契約に無いため送らない
   const serializeReference = (ref: ContextReference) => {
     if (ref.type === 'material') {
       return {
@@ -65,18 +56,13 @@ export function useChatStream(trackingThreadId?: string) {
     return { type: ref.type, probing_result_id: ref.probingResultId }
   }
 
-  /**
-   * サーバーから thread 詳細を取得し、sequence/sibling メタデータ付きでストアへ反映する。
-   * 未ロードのスレッドを開くときの hydrate 用。送信したターンのメタデータは
-   * ストリームの `data-sequence` で付くため、この経路は送信後には通らない。
-   */
+  /** 未ロードのスレッドを開くときの hydrate 用。送信したターンのメタデータは `data-sequence` で付く。 */
   const loadThreadMessages = useCallback(
     async (threadId: string): Promise<void> => {
       const { data, error } = await client.GET('/v1/threads/{thread_id}', {
         params: { path: { thread_id: threadId } },
       })
-      // openapi-fetch は 404/500 で throw せず { error } を返す。取得できなければ
-      // hydrate しない（サーバー由来の描画にフォールバックする）。
+      // openapi-fetch は 404/500 で throw しない。取得できなければサーバー由来の描画にフォールバックする
       if (error || !data) return
       // 契約に label が無いため、再取得で仮 label（UUID）になった参照へ既知 label を復元する
       const previousMessages = useChatStore.getState().threads.get(threadId)?.messages ?? []
@@ -96,23 +82,20 @@ export function useChatStream(trackingThreadId?: string) {
       body: Record<string, unknown>,
       controller: AbortController,
       onThreadConfirmed?: (realThreadId: string) => void,
-      // 編集送信時のみ非 null。applyOptimisticEdit で置換する前の枝を保持し、
-      // 保存前の失敗（SSE error / HTTP / network）時に置換前へロールバックするために使う。
-      // editMessageId は編集モードを開き直す対象（＝編集していたメッセージ）。
+      // 編集送信時のみ非 null。保存前に失敗したとき置換前の枝へ戻すために使う
       editRollback?: {
         messages: ChatMessage[]
         currentLeafSequenceId: string | null
         editMessageId: string
       } | null
     ) => {
-      // 保存前に失敗した場合だけ、編集送信の楽観置換を戻す。
-      // data-sequence 受信後はサーバー保存済みなので、後続の週次上限エラー等で戻さない。
+      // data-sequence 受信後はサーバー保存済みなので、後続のエラーでは編集の楽観置換を戻さない
       let shouldRollbackEdit = false
       let receivedSequenceMetadata = false
       let saveResultIsKnownUnsaved = false
       try {
         const { response, error } = await client.POST('/v1/chat', {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 空の references を省略する body は生成型（references 必須）に合わない
           body: body as any,
           parseAs: 'stream',
           signal: controller.signal,
@@ -120,10 +103,7 @@ export function useChatStream(trackingThreadId?: string) {
 
         if (!response.ok) {
           saveResultIsKnownUnsaved = response.status >= 400 && response.status < 500
-          // weekly_usage_limit_exceeded（quri#1639）のみ理由・リセット時刻を含む文言に
-          // する。それ以外の error_code は既存どおり汎用メッセージのまま（対象を広げない）。
-          // openapi-fetch は非 ok 応答のボディを内部で読み切って `error` に積むため
-          // （parseAs 指定に関わらず）、response.body を読み直さずここから使う。
+          // openapi-fetch は parseAs に関わらず非 ok 応答のボディを読み切って `error` に積む
           const errorBody = error as components['schemas']['ErrorResponse'] | undefined
           if (errorBody?.error_code === 'weekly_usage_limit_exceeded') {
             const resetTime = formatWeeklyUsageLimitResetTime(
@@ -142,9 +122,7 @@ export function useChatStream(trackingThreadId?: string) {
           const decoder = new TextDecoder()
           let buffer = ''
           let key = currentKey
-          // BE の SSE `start` イベントで配信される messageId を保持する。
-          // `text-start` 時点で assistant メッセージの id として採用し、
-          // DB の messages.external_id と一致させる（feedback API 404 対策）。
+          // feedback API の 404 を避けるため、`start` の messageId を assistant メッセージの id にする
           let pendingAssistantMessageId: string | null = null
           let receivedError = false
           let receivedFinish = false
@@ -168,9 +146,7 @@ export function useChatStream(trackingThreadId?: string) {
                 const event = JSON.parse(payload) as ChatStreamEvent
                 const store = useChatStore.getState()
 
-                // data-thread が来ない場合、key は requestToken のまま残り
-                // confirmThread が呼ばれないためスレッド確定は行われない。
-                // （BE側の fallback パスで thread_id 未確定時に発生しうる）
+                // BE の fallback パスで data-thread が来ないと、key は requestToken のまま残る
                 if (event.type === 'start') {
                   pendingAssistantMessageId = event.messageId
                 } else if (event.type === 'data-thread') {
@@ -181,8 +157,7 @@ export function useChatStream(trackingThreadId?: string) {
                   onThreadConfirmed?.(event.data.threadId)
                 } else if (event.type === 'data-sequence') {
                   receivedSequenceMetadata = true
-                  // 今回の往復のsequence metadataを反映し、スレッド詳細を再取得せずに
-                  // 送信直後の編集・バージョン切替を可能にする。
+                  // スレッド詳細を再取得せずに送信直後の編集・バージョン切替を可能にする
                   store.applySequenceMetadata(key, {
                     sequenceId: event.data.sequenceId,
                     parentSequenceId: event.data.parentSequenceId,
@@ -191,15 +166,12 @@ export function useChatStream(trackingThreadId?: string) {
                     siblingSequenceIds: event.data.siblingIds,
                   })
                 } else if (event.type === 'start-step') {
-                  // 内部 reasoning を出さないモデル向けのフォールバック:
-                  // ステップ開始時にまず "考え中..." を表示し、後続の reasoning/tool/text
-                  // イベントで上書きされるまで保つ
+                  // reasoning を出さないモデルでも、後続イベントまで「考え中...」を出しておく
                   store.setStreamingPhase(key, 'reasoning')
                 } else if (event.type === 'reasoning-start') {
                   store.setStreamingPhase(key, 'reasoning')
                 } else if (event.type === 'reasoning-delta') {
-                  // 思考本文。完了時に traceSteps へ確定するので、送信直後の表示が
-                  // スレッド再取得後（trace_steps の thought）と一致する。
+                  // 完了時に traceSteps へ確定し、送信直後の表示を再取得後の trace_steps とそろえる
                   store.appendReasoningDelta(key, event.id, event.delta)
                 } else if (event.type === 'reasoning-end') {
                   store.setStreamingPhase(key, null)
@@ -222,11 +194,7 @@ export function useChatStream(trackingThreadId?: string) {
                   store.setStreamingPhase(key, null)
                 } else if (event.type === 'text-start') {
                   if (pendingAssistantMessageId === null) {
-                    // BE 契約では start が text-start より前に必ず配信される。
-                    // ここに来るのは BE のバグか fallback パスで、messageId 不在では
-                    // フィードバック 404 を招くため assistant message の追加は行わない。
-                    // ユーザーに無反応のまま終わらせず、error イベントと同じ経路で
-                    // エラー dialog を出す（frontend/error-handling.md の方針に従う）。
+                    // messageId 無しではフィードバックが 404 になるため追加せず、無反応にせずエラーを出す
                     console.error(
                       '[SSE protocol] text-start received without preceding start event'
                     )
@@ -338,20 +306,14 @@ export function useChatStream(trackingThreadId?: string) {
         // スレッド一覧をinvalidate
         await queryClient.invalidateQueries({ queryKey: ['get', '/v1/threads'] })
 
-        // 編集送信が保存前に失敗したら、applyOptimisticEdit による置換を置換前の枝へ戻す。
-        // サーバー側では新 sequence が作られないため、戻さないとクライアントだけ編集後に
-        // 残る（リロードで元に戻る不整合）。setMessages は error を null に落とすので、
-        // 現在のエラー文言を退避して復元後に再設定し、失敗表示を保つ。
+        // サーバーに新 sequence が無いので枝を戻す。setMessages が error を消すため退避して再設定する
         if (editRollback && shouldRollbackEdit) {
           const rollbackError = useChatStore.getState().threads.get(currentKey)?.error ?? null
           useChatStore
             .getState()
             .setMessages(currentKey, editRollback.messages, editRollback.currentLeafSequenceId)
           if (rollbackError) useChatStore.getState().setThreadError(currentKey, rollbackError)
-          // 枝を戻すだけでは、applyOptimisticEdit が閉じた編集モードが閉じたままになり、
-          // ユーザーが書いた編集文が画面から完全に消えて書き直しになる。編集していた
-          // メッセージの編集モードを開き直し、保持している下書きを再表示させる。
-          // 復元した枝に対象メッセージが存在してから呼ぶ（setMessages の後）。
+          // 編集文を失わないよう、復元した枝で編集モードを開き直して下書きを再表示する
           useChatStore.getState().startEditing(currentKey, editRollback.editMessageId)
         }
       }
@@ -359,10 +321,7 @@ export function useChatStream(trackingThreadId?: string) {
     [client, queryClient]
   )
 
-  /**
-   * メッセージを送信する。
-   * requestToken を即座に返し、SSE ストリーミングはバックグラウンドで実行する。
-   */
+  /** requestToken を即座に返し、SSE ストリーミングはバックグラウンドで実行する。 */
   const sendMessage = useCallback(
     (
       text: string,
@@ -378,9 +337,7 @@ export function useChatStream(trackingThreadId?: string) {
       const requestToken = generateId()
       const store = useChatStore.getState()
 
-      // ストリーミング中の同一スレッドへの再送信（通常送信・編集とも）は拒否する。
-      // 許すと appendDelta が「最後の assistant メッセージ」へ盲目に追記して直前の
-      // 楽観メッセージを壊し、abortRef も上書きされ先行ストリームを中断できなくなる。
+      // 再送信を許すと appendDelta が直前の楽観メッセージを壊し、先行ストリームも中断できなくなる
       if (
         options?.threadId != null &&
         (store.threads.get(options.threadId)?.status === 'streaming' ||
@@ -418,8 +375,7 @@ export function useChatStream(trackingThreadId?: string) {
       if (isExistingThread) {
         currentKey = resolvedThreadId!
         if (options?.editMessageId) {
-          // applyOptimisticEdit で置換する前の messages / currentLeafSequenceId を保持する。
-          // zustand は不変更新で新配列を作るため、旧参照はスナップショットとして安定。
+          // zustand は不変更新なので、置換前の参照をそのままスナップショットにできる
           const editEntry = store.threads.get(currentKey)
           if (editEntry) {
             editRollback = {

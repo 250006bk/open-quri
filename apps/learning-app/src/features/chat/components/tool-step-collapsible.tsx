@@ -9,10 +9,6 @@ export type ToolStepCollapsibleProps = {
   step: ToolStep
 }
 
-/**
- * ツール呼び出しステップの折りたたみ表示コンポーネント。
- * ヘッダーにステータスアイコン + ツール名、展開時に入力/出力の詳細を表示する。
- */
 export function ToolStepCollapsible({ step }: ToolStepCollapsibleProps) {
   const t = useTranslation()
   const [expanded, setExpanded] = useState(false)

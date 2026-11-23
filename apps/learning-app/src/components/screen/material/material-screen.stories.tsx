@@ -331,13 +331,7 @@ function NotebookWithColabStory({ colabOpened }: { colabOpened: boolean }) {
   )
 }
 
-/**
- * Colab 連携済みノートブックの全画面閲覧。導線が「Colab で開く」1つだけの間は
- * ラベル付きボタンで何ができるかを明示する（新規タブで開く）。
- * ペイン開閉トグルのピルには同居させず、その左に独立して置く。
- *
- * @summary ノートブック全画面のヘッダー Colab 導線（ラベル付きボタン）
- */
+/** 導線が「Colab で開く」1 つの間は、ペイン開閉のピルの左にラベル付きボタンで置いて何ができるか示す */
 export const NotebookWithColabAction: Story = {
   render: () => <NotebookWithColabStory colabOpened={false} />,
   play: async ({ canvas }) => {
@@ -347,13 +341,7 @@ export const NotebookWithColabAction: Story = {
   },
 }
 
-/**
- * このブラウザで一度 Colab を開いたノートブックを再閲覧した状態。
- * 「マイドライブを開く」が加わって導線が2つになったら、ヘッダーが混まないよう
- * どちらもアイコンのみ + tooltip に切り替える。
- *
- * @summary Colab 遷移後のヘッダー（アイコン2つ + tooltip）
- */
+/** 一度 Colab を開くと「マイドライブを開く」が加わり、ヘッダーが混まないようどちらもアイコン + tooltip にする */
 export const NotebookWithGoogleDriveLink: Story = {
   render: () => <NotebookWithColabStory colabOpened={true} />,
   play: async ({ canvas }) => {
@@ -370,17 +358,9 @@ export const NotebookWithGoogleDriveLink: Story = {
   },
 }
 
-/**
- * モバイル幅（iPhone SE）での教材閲覧。<lg ではチャットパネルが全高の overlay（Radix モーダル）
- * として表示され、背後の教材ビューアはスクロールロックされる。教材ビューアと操作バーが
- * iPhone 幅に収まること、入力フッターが下端 safe-area で隠れないことの確認用。
- *
- * 注: iOS 固有の dvh / safe-area / 仮想キーボードは Chromium では再現しないため、
- * 本 story は「幅・崩れ」の確認用。実挙動は iOS Simulator で確認する。
- *
- * @summary <lg でチャットパネルが overlay 化する挙動の確認用（iPhone 幅）
- */
+/** モバイル幅（iPhone SE）ではチャットパネルが全高の overlay として教材に重なる */
 export const Mobile: Story = {
+  // iOS 固有の dvh・safe-area・仮想キーボードは Chromium で再現しないため、実挙動は iOS Simulator で確かめる
   globals: { viewport: { value: 'iphoneSE' } },
   render: () => <WithChatPanelStory />,
 }
@@ -542,10 +522,7 @@ export const WithMessageActions: Story = {
   },
 }
 
-/**
- * 講師とのやりとりの詳細パネルを開いた状態。
- * サイドバー幅ではチャット本体を潰さないよう、デスクトップでも overlay で重なる。
- */
+/** サイドバー幅ではチャット本体を潰さないよう、詳細パネルはデスクトップでも overlay で重なる */
 function InstructorQuestionDetailStory() {
   const [panelOpen, setPanelOpen] = useState(true)
   const [detailOpen, setDetailOpen] = useState(true)

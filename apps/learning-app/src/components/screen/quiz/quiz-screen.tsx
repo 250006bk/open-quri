@@ -119,10 +119,7 @@ function QuizScreenContent({ view }: { view: QuizView }) {
   }
 }
 
-/**
- * 理解度テスト画面 — ImmersiveLayout ベースのフルスクリーンレイアウト。
- * Presentational component: QuizPage が組み立てた view state を描画する。
- */
+/** QuizPage が組み立てた view state を描画するだけ */
 export function QuizScreen({ onClose, view }: QuizScreenProps) {
   const t = useTranslation()
   return (

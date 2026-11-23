@@ -1,7 +1,4 @@
-/**
- * 講義スコープの講師への質問受付期間を導出する純関数群。
- * バックエンドの判定ロジックをフロントエンドでミラーし、事前無効化と理由表示に使用する。
- */
+// 事前無効化と理由表示のため、バックエンドの受付期間の判定をミラーする
 
 /** 受付ウィンドウ（null は制限なしを表す） */
 export type InstructorQuestionWindow = {
@@ -9,15 +6,6 @@ export type InstructorQuestionWindow = {
   closes: Date | null
 }
 
-/**
- * 講義詳細とコースの既定受付日数から受付ウィンドウを導出する。
- *
- * - `instructor_question_opens_at` が設定されていればそれを使用。
- *   未設定かつ `windowDays != null` かつ `scheduled_at` があれば `scheduled_at` を開始日とする。
- * - `instructor_question_closes_at` が設定されていればそれを使用。
- *   未設定かつ `windowDays != null` かつ `scheduled_at` があれば `scheduled_at + windowDays日` を終了日とする。
- * - どちらも null の場合は制限なし（送信可）。
- */
 export function deriveInstructorQuestionWindow(
   lecture: {
     scheduled_at?: string | null
@@ -56,11 +44,7 @@ export function isWithinInstructorQuestionWindow(
   )
 }
 
-/**
- * now 以降で受付可否が変わる次の境界時刻を返す（無ければ null）。
- * 開始前なら opens（開始で受付可になる）、受付中なら closes（終了で受付不可になる）。
- * 画面を開いたまま境界を跨いだときに状態を再評価するための setTimeout 予約に使う。
- */
+/** 画面を開いたまま境界を跨いだときに再評価するため、now 以降で受付可否が変わる次の時刻を返す。 */
 export function nextInstructorQuestionBoundary(
   window: InstructorQuestionWindow,
   now: Date

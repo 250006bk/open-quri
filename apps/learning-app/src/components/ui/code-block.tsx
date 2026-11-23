@@ -5,6 +5,7 @@ import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 import type { HighlighterCore } from 'shiki/core'
 import { Check, Copy, Code } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useCopiedFlag } from '@/lib/useCopiedFlag'
 import { useTranslation } from '@/i18n/messages'
 
 export interface CodeBlockProps {
@@ -14,11 +15,6 @@ export interface CodeBlockProps {
   language?: string
 }
 
-/**
- * モジュールレベルで HighlighterCore を遅延生成・キャッシュする。
- * 全言語バンドルを含まないため、教材チャットで出現が想定される
- * 言語だけを動的 import（遅延チャンク）で列挙してバンドルサイズを抑える。
- */
 let highlighterPromise: Promise<HighlighterCore> | null = null
 
 function getHighlighter(): Promise<HighlighterCore> {
@@ -46,8 +42,7 @@ function getHighlighter(): Promise<HighlighterCore> {
       ],
       engine: createJavaScriptRegexEngine(),
     }).catch((e) => {
-      // reject をキャッシュすると以後ずっとプレーン表示になるため、
-      // 失敗時は null に戻して次回のレンダリングで再試行できるようにする。
+      // reject をキャッシュすると以後ずっとプレーン表示になるため、null に戻して次回に再試行する
       highlighterPromise = null
       throw e
     })
@@ -55,13 +50,7 @@ function getHighlighter(): Promise<HighlighterCore> {
   return highlighterPromise
 }
 
-/**
- * ハイライトなしのプレーン表示。loading 中とハイライト失敗時の両方で使う。
- * code-block-plain クラスで index.css の `.chat-markdown pre:not(.shiki)` ルールから除外する。
- * 同ルールが components レイヤーに入った現在、background / padding / overflow-x は
- * utility (`bg-muted p-4 overflow-x-auto`) が勝つため、除外の残る役割は
- * `margin: 0.75em 0` を防ぐことだけ（親の rounded-lg 枠の内側に上下の隙間が入るのを防ぐ）。
- */
+/** code-block-plain で `.chat-markdown pre:not(.shiki)` の margin を外し、親の枠の内側に隙間を作らない */
 function PlainCodeFallback({ code }: { code: string }) {
   return (
     <pre dir="ltr" lang="" className="code-block-plain overflow-x-auto bg-muted p-4 text-sm">
@@ -72,18 +61,10 @@ function PlainCodeFallback({ code }: { code: string }) {
   )
 }
 
-/**
- * シンタックスハイライト付きコードブロック。
- * ChatGPT 風の角丸コンテナ + ヘッダー（言語名 + コピーアイコン）を持つ。
- * テーマ切替は CSS で実現（Zustand 非依存）。
- * ちらつきを防ぐため ShikiHighlighter コンポーネントではなく
- * ロード済み highlighter から codeToHtml を同期的に呼び出して一発描画する。
- *
- * @summary 言語別ハイライト＋ヘッダー＋コピーアイコン付きコードブロック
- */
+/** シンタックスハイライト付きコードブロック。テーマ切替はストアに依存せず CSS で行う */
 export function CodeBlock({ code, language }: CodeBlockProps) {
   const t = useTranslation()
-  const [copied, setCopied] = useState(false)
+  const [copied, markCopied] = useCopiedFlag()
   const [highlighter, setHighlighter] = useState<HighlighterCore | null>(null)
 
   useEffect(() => {
@@ -93,18 +74,14 @@ export function CodeBlock({ code, language }: CodeBlockProps) {
         if (!cancelled) setHighlighter(h)
       })
       .catch(() => {
-        // ハイライター生成失敗時は highlighter === null のまま
-        // プレーン表示に degrade される。getHighlighter 内でキャッシュを
-        // クリアしているため、次回の CodeBlock マウント時に再試行される。
+        // プレーン表示のままにする。キャッシュはクリア済みなので次のマウントで再試行される
       })
     return () => {
       cancelled = true
     }
   }, [])
 
-  // ロード済みの highlighter から codeToHtml を同期的に実行し、
-  // ShikiHighlighter が空ラッパー→非同期ハイライトで生じさせる
-  // 「中身が一瞬消える」ちらつきを根本的に除去する。
+  // ShikiHighlighter の非同期ハイライトでは中身が一瞬消えてちらつくため、ロード済みの highlighter で同期的に描画する
   const highlightedHtml = useMemo(() => {
     if (!highlighter) return null
     // 未ロード言語はハイライトできないため text フォールバックへ degrade
@@ -123,9 +100,8 @@ export function CodeBlock({ code, language }: CodeBlockProps) {
     } catch {
       // クリップボード API 非対応または拒否。成功時と同じフィードバックを返す。
     }
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }, [code])
+    markCopied()
+  }, [code, markCopied])
 
   return (
     <div className="my-3 overflow-hidden rounded-lg border border-border">

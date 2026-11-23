@@ -38,7 +38,6 @@ export type MaterialScreenProps = MaterialChatProps & {
   /** 閉じるボタン押下時のコールバック */
   onClose: () => void
 
-  // --- ページ表示（read-only。縦スクロール化に伴いページ送りは廃止） ---
   /** 現在のページ番号（1始まり） */
   currentPage?: number
   /** 総ページ数 */
@@ -50,7 +49,6 @@ export type MaterialScreenProps = MaterialChatProps & {
   /** ピルの外に独立して置くヘッダーアクション（ラベル付きボタン等） */
   headerStandaloneActions?: ReactNode
 
-  // --- チャットパネル（メッセージ・入力欄まわりの prop は MaterialChatProps に含まれる） ---
   /** パネルの開閉状態 */
   chatPanelOpen?: boolean
   /** パネル開閉トグル */
@@ -82,11 +80,7 @@ export type MaterialChatPanelProps = MaterialChatProps & {
 
 const noop = () => {}
 
-/**
- * 教材ページのサイドバーに出すチャット。
- *
- * 教材固有のヘッダーと空状態を共通チャットへ追加する。
- */
+/** 教材ページのサイドバーに出すチャット。教材固有のヘッダーと空状態を共通チャットへ足す */
 export function MaterialChatPanel({
   onNewChat,
   onClose,
@@ -198,10 +192,7 @@ export function MaterialChatPanel({
 
 // --- メインコンポーネント ---
 
-/**
- * 教材閲覧画面 — ImmersiveLayout ベースの没入型ビューア + チャットパネル。
- * Presentational component: props で受け取った状態を描画するだけ。
- */
+/** 没入型の教材ビューアとチャットパネル。props で受け取った状態を描画するだけ */
 export function MaterialScreen({
   children,
   onClose,

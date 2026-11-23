@@ -74,10 +74,7 @@ function CourseList({
   )
 }
 
-/**
- * ホーム画面 — 新規チャットのウェルカム画面。
- * Presentational component: props で受け取った状態を描画するだけ。
- */
+/** 新規チャットのウェルカム画面。props で受け取った状態を描画するだけ */
 export function HomeScreen({
   greeting,
   placeholder,

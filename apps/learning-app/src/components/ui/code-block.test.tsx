@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { CodeBlock } from './code-block'
@@ -67,9 +67,7 @@ describe('CodeBlock', () => {
       }
     )
 
-    // index.css の .chat-markdown pre:not(.shiki) が components レイヤーに入ったため
-    // background / padding は utility が勝つが、margin: 0.75em 0 だけは utility が無く効いてしまう。
-    // code-block-plain クラスで除外しないと、親の rounded-lg 枠の内側に上下の隙間が入る。
+    // index.css の .chat-markdown pre の margin が効くと、親の rounded-lg 枠の内側に上下の隙間が入る
     it('ハイライター準備中の loading フォールバック pre に code-block-plain クラスが付く', () => {
       // render 直後（highlighter ロード完了前）は同期的に loading フォールバックが出る
       const { container } = render(<CodeBlock code="loading test" language="python" />)
@@ -78,8 +76,7 @@ describe('CodeBlock', () => {
       expect(pre).toHaveClass('code-block-plain')
     })
 
-    // tsx/jsx は Shiki では typescript/javascript と別文法。
-    // langs に明示追加しないと React コードが無ハイライトに落ちる（レビュー指摘の回帰防止）。
+    // tsx/jsx は Shiki では typescript/javascript と別文法で、langs に明示追加しないと無ハイライトに落ちる
     it(
       'tsx コードがトークン分割されてハイライトされる',
       { timeout: HIGHLIGHT_TIMEOUT },
@@ -114,9 +111,7 @@ describe('CodeBlock', () => {
       }
     )
 
-    // index.css のダークモード CSS は Shiki が出力する --shiki-dark / --shiki-dark-bg
-    // 変数に依存する。defaultColor="light" でこれらが実在することを保証し、
-    // 「ダークモードでハイライトが消える」CSS バグの再発を防ぐ。
+    // index.css のダークモード CSS は Shiki が出力する --shiki-dark / --shiki-dark-bg 変数に依存する
     it(
       'Shiki 要素が --shiki-dark 変数を出力する（ダークモード CSS の前提）',
       { timeout: HIGHLIGHT_TIMEOUT },
@@ -185,5 +180,24 @@ describe('CodeBlock', () => {
         { timeout: 5000, interval: 500 }
       )
     })
+
+    it(
+      'コピー済みの表示中に画面から消えたら、表示を戻すためのタイマーを残さない',
+      { timeout: HIGHLIGHT_TIMEOUT },
+      async () => {
+        const { container, unmount } = render(<CodeBlock code="code" language="typescript" />)
+        await waitFor(() => expect(container.textContent).toContain('code'), { timeout: 10000 })
+
+        vi.useFakeTimers()
+        try {
+          await act(async () => fireEvent.click(screen.getByRole('button')))
+          unmount()
+
+          expect(vi.getTimerCount()).toBe(0)
+        } finally {
+          vi.useRealTimers()
+        }
+      }
+    )
   })
 })

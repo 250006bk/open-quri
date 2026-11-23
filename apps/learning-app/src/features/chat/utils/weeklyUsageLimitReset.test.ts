@@ -16,8 +16,7 @@ describe('nextWeeklyUsageLimitResetAt', () => {
   })
 
   it('月曜00:00 UTCちょうど(週の境界直後)は7日後の次の月曜を返す', () => {
-    // 境界直後は新しい週が始まっており、リセット判定はその週の消費に対するもののため
-    // 同時刻ではなく次の境界(7日後)を指す
+    // 境界直後は新しい週の消費に対する判定なので、同時刻ではなく次の境界を指す
     const now = new Date('2026-09-21T00:00:00Z') // 月曜 00:00
     expect(nextWeeklyUsageLimitResetAt(now)).toEqual(new Date('2026-09-28T00:00:00Z'))
   })

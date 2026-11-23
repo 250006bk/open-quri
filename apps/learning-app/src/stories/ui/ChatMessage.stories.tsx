@@ -68,11 +68,7 @@ optimizer.step()`}</code>
 
 // --- Feedback Actions ---
 
-/**
- * フィードバック未選択状態。AI 応答の初期状態で、Good/Bad どちらも選ばれていない。
- *
- * @summary フィードバック未選択のアシスタントメッセージ
- */
+/** AI 応答の初期状態で、Good/Bad どちらも選ばれていない */
 export const FeedbackUnselected: StoryObj = {
   render: () => (
     <ChatMessage role="assistant">
@@ -95,12 +91,7 @@ export const FeedbackUnselected: StoryObj = {
   ),
 }
 
-/**
- * Good フィードバック選択中。ユーザーが Good をタップした後の表示で、
- * アクティブなボタンがアクセントカラーと塗りつぶしアイコンでハイライトされる。再押下で解除できる。
- *
- * @summary Good フィードバックが選択されている状態
- */
+/** Good 選択中は、ボタンがアクセントカラーと塗りつぶしアイコンでハイライトされる。再押下で解除できる */
 export const FeedbackGoodSelected: StoryObj = {
   render: () => (
     <ChatMessage role="assistant">
@@ -123,12 +114,7 @@ export const FeedbackGoodSelected: StoryObj = {
   ),
 }
 
-/**
- * Bad フィードバック選択中。ユーザーが Bad をタップした後の表示。
- * Good 選択中に Bad を押すと上書きされ、Bad 再押下で解除される。
- *
- * @summary Bad フィードバックが選択されている状態
- */
+/** Bad 選択中。Good 選択中に Bad を押すと上書きされ、Bad 再押下で解除される */
 export const FeedbackBadSelected: StoryObj = {
   render: () => (
     <ChatMessage role="assistant">
@@ -151,12 +137,7 @@ export const FeedbackBadSelected: StoryObj = {
   ),
 }
 
-/**
- * フィードバック保存中。API 呼び出しが完了するまで Good/Bad の再押下を抑止し、
- * 連打によるレース状態を防ぐ。コピーはフィードバックと独立しているため常時有効。
- *
- * @summary フィードバック保存中（ボタンが disabled）
- */
+/** 保存中は連打によるレースを防ぐため Good/Bad を押せない。コピーはフィードバックと独立なので押せる */
 export const FeedbackPending: StoryObj = {
   render: () => (
     <ChatMessage role="assistant">
@@ -205,12 +186,7 @@ function AskInstructorActions({ popover }: { popover: ReactNode }) {
   )
 }
 
-/**
- * 「講師にも質問する」（送信可）。アクション行のアイコンボタンを押すと近傍に Popover が開き、
- * 質問の既定値（その回答に対応する自分の質問）を編集して送信 → 確認ビューまで試せる。
- *
- * @summary 講師にも質問するアクション（送信可・送信フローを試せる）
- */
+/** 「講師にも質問する」を押すと Popover が開き、既定の質問を編集して送信から確認ビューまで試せる */
 export const AskInstructor: StoryObj = {
   render: () => <AskInstructorStory />,
 }
@@ -247,12 +223,7 @@ function AskInstructorStory() {
   )
 }
 
-/**
- * スレッドにスコープが無く送信できない状態。ボタンは無効表示になり、
- * hover でスコープを選ぶと質問できる旨を tooltip で示す。
- *
- * @summary スコープ未設定で押せない（理由を tooltip 表示）
- */
+/** スレッドにスコープが無いと押せず、スコープを選ぶと質問できる旨を tooltip で示す */
 export const AskInstructorNoScope: StoryObj = {
   render: () => <AskInstructorNoScopeStory />,
 }
@@ -275,12 +246,7 @@ function AskInstructorNoScopeStory() {
   )
 }
 
-/**
- * オープンな（未回答の）質問が既にあり送信できない状態。ボタンは無効表示になり、
- * hover で回答待ちである旨を tooltip で示す（1スレッド1オープンの不変条件）。
- *
- * @summary 回答待ち中で押せない（理由を tooltip 表示）
- */
+/** 1 スレッドにオープンな質問は 1 件までなので、回答待ちの間は押せず、その旨を tooltip で示す */
 export const AskInstructorPending: StoryObj = {
   render: () => <AskInstructorPendingStory />,
 }
@@ -322,12 +288,7 @@ export const Conversation: StoryObj = {
 
 // --- Long URL ---
 
-/**
- * ユーザーメッセージ（バブル）内の長いURLが折り返されることを確認するストーリー。
- * max-width: 85% のバブル内で overflow-wrap が効いていることを検証できる。
- *
- * @summary ユーザーバブル内の長いURLが折り返される
- */
+/** ユーザーバブル内の長いURLが折り返される */
 export const UserMessageLongUrl: StoryObj = {
   args: {
     role: 'user',
@@ -336,12 +297,7 @@ export const UserMessageLongUrl: StoryObj = {
   },
 }
 
-/**
- * アシスタントメッセージ内の長いURLがMarkdownレンダリング後も正しく折り返されることを確認するストーリー。
- * overflow-wrap / word-break の効果を視覚的に検証できる。
- *
- * @summary アシスタントメッセージ内の長いURLが折り返される
- */
+/** アシスタントメッセージ内の長いURLが Markdown レンダリング後も折り返される */
 export const AssistantMessageLongUrl: StoryObj = {
   render: () => (
     <div className="space-y-4">
@@ -365,12 +321,7 @@ https://www.example.com/very/long/path/that/exceeds/the/bubble/width/and/should/
 
 // --- Math Rendering ---
 
-/**
- * インライン数式 ($...$) とディスプレイ数式 ($$...$$) が
- * KaTeX で2次元レンダリングされることを確認するストーリー。
- *
- * @summary 数式のLaTeXレンダリング確認
- */
+/** インライン数式 ($...$) とディスプレイ数式 ($$...$$) が KaTeX で描画される */
 export const MathFormulas: StoryObj = {
   render: () => (
     <div className="space-y-4">
@@ -396,11 +347,7 @@ $$\\frac{\\partial L}{\\partial w_{ij}^{(l)}} = \\delta_j^{(l)} \\cdot a_i^{(l-1
   ),
 }
 
-/**
- * 狭いチャットでも長い数式の末尾まで読め、分数や根号が欠けない状態。
- *
- * @summary モバイル幅での長いインライン数式
- */
+/** 狭いチャットでも長い数式の末尾まで読め、分数や根号が欠けない */
 export const LongInlineMath: StoryObj = {
   render: () => (
     <ChatMessage role="assistant">
@@ -423,13 +370,7 @@ $$`}
 
 // --- Code Blocks ---
 
-/**
- * アシスタント応答に含まれるコードブロック（Python, TypeScript 等）が
- * シンタックスハイライトされ、各ブロックに個別のコピーボタンが表示される。
- * インラインコード（`foo`）は従来の簡易表示のまま。
- *
- * @summary シンタックスハイライト付きコードブロックとコピーボタン
- */
+/** コードブロックはハイライトされてブロックごとにコピーボタンが付き、インラインコードは簡易表示のまま */
 export const CodeBlocks: StoryObj = {
   render: () => (
     <div className="space-y-4">

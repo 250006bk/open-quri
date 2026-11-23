@@ -57,13 +57,7 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-/**
- * 回答が参照したドキュメントを特定できない過去の引用。
- * 表示言語の版や別言語の版へ置き換えず、教材を開けない旨だけを案内する。
- * 引用の抜粋は残るので、回答の根拠は読み取れる。
- *
- * @summary 参照先のドキュメントを特定できない引用
- */
+/** 参照先のドキュメントを特定できない過去の引用は、別の版へ置き換えず開けない旨を案内し、抜粋は残す */
 export const UnidentifiedDocument: Story = {
   args: {
     source: {
@@ -77,11 +71,7 @@ export const UnidentifiedDocument: Story = {
   },
 }
 
-/**
- * documentLocale が判明しているアラビア語文書の抜粋。UI が LTR でも元文書の言語を使う。
- *
- * @summary 元文書の言語に合わせた引用抜粋
- */
+/** documentLocale が分かる引用の抜粋は、UI が LTR でも元文書の言語と方向で表示する */
 export const ArabicDocumentExcerpt: Story = {
   decorators: [
     (Story) => (

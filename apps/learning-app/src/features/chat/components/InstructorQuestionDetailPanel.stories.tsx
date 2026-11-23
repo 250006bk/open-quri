@@ -25,13 +25,9 @@ const WAITING: InstructorQuestionDetailItem = {
   question: '誤差逆伝播の導出がよく分かりません',
 }
 
-/**
- * 講師とのやりとり（質問・回答）の詳細パネル。タイムラインにはステータス行だけを置き、本体は
- * このパネルに分離する。lg+ ではスレッドの右に並ぶ非モーダルのインライン側パネル（スレッドを覆わず
- * 文脈を見ながら読める）、<lg では横に並べる余地がないため overlay として上に重ねる。
- */
+/** 講師とのやりとりの詳細パネル。lg+ はスレッドの右に並べ、<lg は overlay として重ねる。 */
 const meta = {
-  title: 'Chat/InstructorQuestionDetailPanel',
+  title: 'Components/chat/InstructorQuestionDetailPanel',
   component: InstructorQuestionDetailPanel,
   tags: ['autodocs'],
   parameters: { layout: 'fullscreen' },
@@ -63,14 +59,9 @@ export const Waiting: Story = {
   render: () => <Harness detail={WAITING} />,
 }
 
-/**
- * モバイル幅（iPhone SE）: 横に並べる余地がないため overlay（上に重なる）として表示する。
- * Canvas + viewport ツールバーで iPhone 幅にして確認する（autodocs はデスクトップ幅で描画されるため
- * overlay 化は再現しない）。
- *
- * @summary <lg で overlay 化する挙動の確認用（iPhone 幅）
- */
+/** モバイル幅（iPhone SE）では横に並べる余地がないので overlay として重ねる */
 export const Mobile: Story = {
+  // autodocs はデスクトップ幅で描画するため、overlay は Canvas で確認する
   globals: { viewport: { value: 'iphoneSE' } },
   render: () => <Harness detail={ANSWERED} />,
 }

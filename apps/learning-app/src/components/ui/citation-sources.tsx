@@ -12,42 +12,19 @@ export interface CitationSourceItem {
   excerpt: string
   /** 引用元の教材 ID（プレビュー表示用） */
   materialId: string
-  /**
-   * ドキュメント種別。
-   * - `'file'`: アップロードファイル（PDF, Notebook 等）→ in-app ContentPreviewDialog を開く
-   * - `'link'`: 外部URL（Notion 等）→ 別タブで externalUrl を開く
-   * - 未指定（旧型式）: `'file'` と同等に扱う
-   */
+  /** `'file'` はアプリ内でプレビューし、`'link'` は externalUrl を別タブで開く。未指定（旧型式）は `'file'` と同じ */
   documentType?: 'file' | 'link'
-  /**
-   * LinkDocument の外部 URL。
-   * - `documentType === 'link'` のときは API 仕様（AC4）により必ず HTTP(S) URL が入る
-   * - `documentType === 'file'` または未指定のときは null
-   */
+  /** `documentType === 'link'` のときは必ず HTTP(S) URL が入り、それ以外は null */
   externalUrl?: string | null
   /** ページ番号（任意）。引用元のドキュメント内の位置で、別のドキュメントの同じ番号へは対応づけない */
   pageNumber?: number
-  /**
-   * 引用元のドキュメントの ID。回答が実際に参照した版を指し、表示言語では選び直さない。
-   * 固定先を特定できない旧引用は null（利用不可）、ドキュメントを返さない旧サーバーでは undefined。
-   */
+  /** 回答が参照した版の ID で、表示言語では選び直さない。版を特定できない旧引用は null、旧サーバーでは undefined */
   documentId?: string | null
   /** 引用元のドキュメントの言語コード。documentId が null / 未指定のときは null / 未指定。 */
   documentLocale?: string | null
 }
 
-/**
- * 引用元の折りたたみ付きリスト。
- * AI SDK Elements の Sources パターンを踏襲し、トリガーで件数を表示、
- * 展開すると各引用元をクリック可能なカードとして表示する。
- *
- * LinkDocument（`documentType === 'link'` かつ `externalUrl` が非 null）は
- * `<a target="_blank" rel="noopener noreferrer">` で描画し `onSourceClick` は呼ばない。
- * FileDocument（`documentType === 'file'` または未指定）は `<button>` で描画し
- * クリックで `onSourceClick` を呼ぶ。
- *
- * @summary アシスタント回答に添付された引用元リストを表示する
- */
+/** アシスタント回答の引用元を、件数を出す折りたたみリストで表示する */
 function CitationSources({
   sources,
   onSourceClick,
@@ -77,10 +54,6 @@ function CitationSources({
   )
 }
 
-/**
- * 引用元件数を表示するトリガーボタン。
- * クリックで引用元リストを展開/折りたたみする。
- */
 function CitationSourcesTrigger({ count }: { count: number }) {
   const t = useTranslation()
   return (
@@ -91,13 +64,6 @@ function CitationSourcesTrigger({ count }: { count: number }) {
   )
 }
 
-/**
- * 引用元1件のカード。
- * - LinkDocument（`documentType === 'link'`）: `<a href={externalUrl} target="_blank" rel="noopener noreferrer">`
- *   で描画。アイコンは `ExternalLink`。AC4 より `externalUrl` は必ず HTTP(S) URL が入る前提。
- * - FileDocument（`documentType === 'file'` または未指定）: `<button>` で描画し `onFileClick` を呼ぶ。
- *   アイコンは `FileText`。
- */
 function CitationSourceCard({
   title,
   pageNumber,

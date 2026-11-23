@@ -8,32 +8,18 @@ export interface Citation {
   title: string
   excerpt: string
   materialId: string
-  /**
-   * ドキュメント種別。SSE ストリーミング・チャット履歴 API のどちらでも設定される。
-   * 旧データ復元時の互換のため optional に残している。
-   */
+  /** 旧データ復元時の互換のため optional に残している。 */
   documentType?: 'file' | 'link'
-  /**
-   * LinkDocument の外部 URL。`documentType === 'link'` かつ HTTP(S) URL のときのみ非 null。
-   * SSE ストリーミング・チャット履歴 API のどちらでも設定される。
-   */
+  /** LinkDocument の外部 URL。`documentType === 'link'` かつ HTTP(S) URL のときのみ非 null。 */
   externalUrl?: string | null
   pageNumber?: number
-  /**
-   * 引用元のドキュメントの ID。回答が実際に参照した版を指し、表示言語では選び直さない。
-   * 固定先を特定できない旧引用は null（利用不可）、ドキュメントを返さない旧サーバーでは undefined。
-   */
+  /** 回答が参照した版を指し、表示言語では選び直さない。特定できない旧引用は null、旧サーバーでは undefined。 */
   documentId?: string | null
   /** 引用元のドキュメントの言語コード。documentId が null / 未指定のときは null / 未指定。 */
   documentLocale?: string | null
 }
 
-/**
- * ツール呼び出しの状態。
- * `'error'` ステータスは現実装では到達しない（search_materials は内部で全例外を
- * 捕捉してフォールバック文字列を返すため `'completed'` に遷移する）。そのため
- * 到達しうる 2 状態のみを型として定義する。
- */
+/** search_materials は全例外を捕捉して `'completed'` になるため、`'error'` は持たない。 */
 export type ToolStepStatus = 'running' | 'completed'
 
 /** ストリーミング中のツール呼び出しステップ */
@@ -64,10 +50,7 @@ export interface ToolCallStep {
 /** DB から復元されたトレースステップ（discriminated union） */
 export type TraceStepItem = ThoughtStep | ToolCallStep
 
-/**
- * ストリーミング中に組み立てるトレースの下書き（到着順）。
- * tool の中身は toolSteps 側が持ち続けるので、ここでは並び順だけを記録する。
- */
+/** ストリーミング中のトレースの到着順。tool の中身は toolSteps 側が持つ。 */
 export type TraceDraftStep =
   | { kind: 'thought'; reasoningId: string; content: string }
   | { kind: 'tool'; toolCallId: string }
@@ -139,10 +122,7 @@ export interface ChatMessage {
   traceSteps?: TraceStepItem[]
 }
 
-/**
- * 講師への質問。AI チャットとは別チャネルで、タイムラインにはステータス行だけを
- * `askedAt` / `answeredAt` の時系列位置に出し、本体（質問/回答）は別パネルに分離する。
- */
+/** 講師への質問。AI チャットとは別チャネルで、本体はタイムラインではなく詳細パネルに出す。 */
 export interface InstructorQuestionEntry {
   id: string
   status: 'open' | 'closed'
@@ -154,10 +134,7 @@ export interface InstructorQuestionEntry {
   answerReadAt: number | null
 }
 
-/**
- * 1 往復（sequence）のバージョン分岐メタデータ。
- * SSE の `data-sequence` と GET /v1/threads/{thread_id} の ChatMessage で同じ意味を持つ。
- */
+/** SSE の `data-sequence` と GET /v1/threads/{thread_id} の ChatMessage で同じ意味を持つ。 */
 export interface SequenceMetadata {
   sequenceId: string
   parentSequenceId: string | null
@@ -199,16 +176,7 @@ interface ChatState {
   cancelEditing: (key: string) => void
   applyOptimisticEdit: (key: string, messageId: string, message: ChatMessage) => void
   applySequenceMetadata: (key: string, metadata: SequenceMetadata) => void
-  /**
-   * 空のアシスタントメッセージを追加し、渡された messageId をそのまま採用する。
-   *
-   * `messageId` は BE の SSE `start` イベントで配信される UUID（= DB の
-   * ``messages.external_id``）を渡すこと。これにより assistant メッセージの
-   * ローカル ID と DB 上の ID が一致し、ストリーム直後のフィードバック API
-   * （``PUT /v1/messages/{id}/feedback``）が 404 にならない。
-   *
-   * 戻り値は採用された `messageId`（引数と同じ値）。
-   */
+  /** feedback API の 404 を避けるため、`messageId` には SSE `start` の UUID を渡す。 */
   startAssistantMessage: (key: string, messageId: string) => string
   appendDelta: (key: string, delta: string) => void
   addCitation: (key: string, citation: Citation) => void
@@ -241,15 +209,9 @@ interface ChatState {
   setStreamingPhase: (key: string, phase: StreamingPhase) => void
   addToolStep: (key: string, step: ToolStep) => void
   updateToolStep: (key: string, toolCallId: string, update: Partial<ToolStep>) => void
-  /**
-   * 推論本文（SSE `reasoning-delta`）を積む。同じ reasoning ブロックの delta は連結する。
-   */
+  /** 同じ reasoning ブロックの delta は連結する。 */
   appendReasoningDelta: (key: string, reasoningId: string, delta: string) => void
-  /**
-   * ストリーミング完了時に呼び出す。届いた thought と tool を到着順のまま最後の
-   * assistant メッセージの traceSteps に確定（追記）し、ストリーミング状態をリセットする。
-   * これにより DB から再取得しなくても、思考・ツールの折りたたみが再読込後と同じ形で残る。
-   */
+  /** 再取得しなくても再読込後と同じ形で残るよう、到着順のまま最後の assistant メッセージに確定する。 */
   finalizeTraceSteps: (key: string) => void
   /** finish を受けずに終わったストリームの下書きを破棄する（残すと次ターンの finalizeTraceSteps が前ターンの思考を別メッセージへ混入させる）。 */
   discardStreamingTrace: (key: string) => void
@@ -384,8 +346,7 @@ export const useChatStore = create<ChatState>()((set) => ({
     set((state) => {
       const entry = state.threads.get(key)
       if (!entry) return state
-      // data-sequence は今回送信した1往復に対応するため、最後の user と
-      // それ以降の assistant にだけ反映する。
+      // data-sequence は今回の 1 往復に対応するため、最後の user 以降にだけ反映する
       let lastUserIndex = -1
       for (let i = entry.messages.length - 1; i >= 0; i--) {
         if (entry.messages[i].role === 'user') {
@@ -668,8 +629,7 @@ export const useChatStore = create<ChatState>()((set) => ({
     set((state) => {
       const entry = state.threads.get(key)
       if (!entry) return state
-      // 下書きを表示用の TraceStepItem へ変換して最後の assistant メッセージに追記する。
-      // 並びは到着順のままで、GET /v1/threads/{id} が返す trace_steps と一致する。
+      // 到着順のままなので、GET /v1/threads/{id} が返す trace_steps と一致する
       let messages = entry.messages
       if (entry.traceDraft.length > 0) {
         const lastIdx = entry.messages.length - 1
