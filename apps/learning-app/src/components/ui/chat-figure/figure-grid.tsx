@@ -32,17 +32,18 @@ function GridTable({ panel }: Readonly<{ panel: QuriFigureGridPanel }>) {
         <tbody>
           {panel.cells.map((row, rowIndex) => (
             // 行と列は図の形式に書かれた順に並べるだけで、並べ替えや追加は起きない
-            <tr key={rowIndex}>
+            <tr key={`${rowIndex}-${row.join(',')}`}>
               {rowLabels.length > 0 && (
                 <th scope="row" className="p-1.5 text-center font-semibold text-muted-foreground">
                   {rowLabels[rowIndex] ?? ''}
                 </th>
               )}
               {row.map((cell, col) => {
-                const isHighlighted = highlighted.has(`${rowIndex},${col}`)
+                const at = `${rowIndex},${col}`
+                const isHighlighted = highlighted.has(at)
                 return (
                   <td
-                    key={col}
+                    key={at}
                     data-highlight={isHighlighted}
                     className={cn(
                       'border border-border px-1.5 py-2.5 text-center',

@@ -210,7 +210,7 @@ export function FigureVectors({
         )}
         {vectors.map((v, index) => (
           <line
-            key={`v${index}`}
+            key={`${index}-${v.from}-${v.to}`}
             x1={sx(v.from[0])}
             y1={sy(v.from[1])}
             x2={sx(v.to[0])}
@@ -221,7 +221,13 @@ export function FigureVectors({
           />
         ))}
         {points.map((p, index) => (
-          <circle key={`p${index}`} cx={sx(p.at[0])} cy={sy(p.at[1])} r={3.5} fill={FOREGROUND} />
+          <circle
+            key={`${index}-${p.at}`}
+            cx={sx(p.at[0])}
+            cy={sy(p.at[1])}
+            r={3.5}
+            fill={FOREGROUND}
+          />
         ))}
         {labels}
       </FigureSvg>

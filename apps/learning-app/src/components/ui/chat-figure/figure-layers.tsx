@@ -1,5 +1,5 @@
 import type { QuriFigureLayers } from '@quri/contracts/figure'
-import { ArrowMarker, FigureSvg } from './figure-parts'
+import { ArrowMarker, FigureSvg, TextLines } from './figure-parts'
 import { useMarkerId } from './use-marker-id'
 import {
   ACCENT,
@@ -85,7 +85,7 @@ export function FigureLayers({
       {blocks.map((block, i) => {
         const top = tops[i]
         return (
-          <g key={i}>
+          <g key={`${i}-${block.label}`}>
             <rect
               x={x0}
               y={top}
@@ -95,31 +95,25 @@ export function FigureLayers({
               fill={block.emphasis ? SOFT_ACCENT : SURFACE}
               stroke={block.emphasis ? ACCENT : BORDER}
             />
-            {titleLines[i].map((line, k) => (
-              <text
-                key={`t${k}`}
-                x={(x0 + x1) / 2}
-                y={top + 19 + k * 16}
-                textAnchor="middle"
-                fontWeight={600}
-                fontSize={13}
-                fill={emphasisColor(block.emphasis)}
-              >
-                {line}
-              </text>
-            ))}
-            {detailLines[i].map((line, k) => (
-              <text
-                key={`d${k}`}
-                x={(x0 + x1) / 2}
-                y={top + 19 + titleLines[i].length * 16 + k * 14}
-                textAnchor="middle"
-                fontSize={11}
-                fill={MUTED}
-              >
-                {line}
-              </text>
-            ))}
+            <TextLines
+              lines={titleLines[i]}
+              x={(x0 + x1) / 2}
+              y={top + 19}
+              lineHeight={16}
+              textAnchor="middle"
+              fontWeight={600}
+              fontSize={13}
+              fill={emphasisColor(block.emphasis)}
+            />
+            <TextLines
+              lines={detailLines[i]}
+              x={(x0 + x1) / 2}
+              y={top + 19 + titleLines[i].length * 16}
+              lineHeight={14}
+              textAnchor="middle"
+              fontSize={11}
+              fill={MUTED}
+            />
             {i < blocks.length - 1 && (
               <line
                 x1={(x0 + x1) / 2}
@@ -137,7 +131,7 @@ export function FigureLayers({
         const x = x1 + 12 + k * 14
         return (
           <path
-            key={`s${k}`}
+            key={`${k}-${skip.from}-${skip.to}`}
             d={`M${x1},${centerY(skip.from)} H${x} V${centerY(skip.to)} H${x1 + 2}`}
             fill="none"
             stroke={SECONDARY_LINE}
@@ -154,23 +148,20 @@ export function FigureLayers({
             stroke={ACCENT}
             strokeWidth={1.5}
           />
-          {repeatLines.map((line, k) => (
-            <text
-              key={`r${k}`}
-              x={x0 - 13}
-              y={
-                (tops[repeat.to] + tops[repeat.from] + heights[repeat.from]) / 2 +
-                4 +
-                (k - (repeatLines.length - 1) / 2) * 15
-              }
-              textAnchor="end"
-              fontWeight={600}
-              fontSize={12}
-              fill={ACCENT}
-            >
-              {line}
-            </text>
-          ))}
+          <TextLines
+            lines={repeatLines}
+            x={x0 - 13}
+            y={
+              (tops[repeat.to] + tops[repeat.from] + heights[repeat.from]) / 2 +
+              4 -
+              ((repeatLines.length - 1) / 2) * 15
+            }
+            lineHeight={15}
+            textAnchor="end"
+            fontWeight={600}
+            fontSize={12}
+            fill={ACCENT}
+          />
         </g>
       )}
       {placedLabels.map(({ lines, top }, k) =>

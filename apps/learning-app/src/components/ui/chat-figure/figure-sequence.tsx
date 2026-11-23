@@ -1,5 +1,5 @@
 import type { QuriFigureSequence } from '@quri/contracts/figure'
-import { ArrowMarker, FigureSvg } from './figure-parts'
+import { ArrowMarker, FigureSvg, TextLines } from './figure-parts'
 import { useMarkerId } from './use-marker-id'
 import { MIN_FIGURE_WIDTH, textWidth, wrapText } from './layout'
 import { ACCENT, BORDER, emphasisColor, FOREGROUND, SURFACE } from './figure-colors'
@@ -22,14 +22,11 @@ export function FigureSequence({
   const headHeight = 22 + Math.max(...heads.map((lines) => lines.length)) * 14
   // 自分宛てのメッセージは、図の端までの余白が広い側に描く
   const loopsLeft = (i: number) => ax(i) > width / 2
+  const loopRoom = (i: number) => (loopsLeft(i) ? ax(i) : width - ax(i))
   // メッセージごとに、ラベルの行数に合わせた高さを取る
   const labels = messages.map((m) =>
     m.from === m.to
-      ? wrapText(
-          m.label,
-          Math.min(columnWidth * 1.3, (loopsLeft(m.from) ? ax(m.from) : width - ax(m.from)) - 44),
-          11
-        )
+      ? wrapText(m.label, Math.min(columnWidth * 1.3, loopRoom(m.from) - 44), 11)
       : wrapText(
           m.label,
           Math.max(Math.abs(ax(m.to) - ax(m.from)) - 10, Math.min(columnWidth * 1.5, width - 20)),
@@ -52,14 +49,14 @@ export function FigureSequence({
         <ArrowMarker id={`${markerId}-fg`} color={FOREGROUND} />
         <ArrowMarker id={`${markerId}-accent`} color={ACCENT} />
       </defs>
-      {actors.map((_, i) => {
+      {actors.map((actor, i) => {
         const lines = heads[i]
         const actorWidth = Math.min(
           columnWidth - 8,
           Math.max(...lines.map((line) => textWidth(line))) + 20
         )
         return (
-          <g key={`a${i}`}>
+          <g key={`${i}-${actor}`}>
             <rect
               x={ax(i) - actorWidth / 2}
               y={2}
@@ -69,11 +66,14 @@ export function FigureSequence({
               fill={SURFACE}
               stroke={BORDER}
             />
-            {lines.map((line, k) => (
-              <text key={k} x={ax(i)} y={20 + k * 14} textAnchor="middle" fontWeight={600}>
-                {line}
-              </text>
-            ))}
+            <TextLines
+              lines={lines}
+              x={ax(i)}
+              y={20}
+              lineHeight={14}
+              textAnchor="middle"
+              fontWeight={600}
+            />
             <line
               x1={ax(i)}
               x2={ax(i)}
@@ -93,7 +93,7 @@ export function FigureSequence({
           const y = tops[k] + 8
           const side = loopsLeft(from) ? -1 : 1
           return (
-            <g key={`m${k}`}>
+            <g key={`${k}-${message.label}`}>
               <path
                 d={`M${ax(from)},${y} h${26 * side} v14 h${-24 * side}`}
                 fill="none"
@@ -102,24 +102,21 @@ export function FigureSequence({
                 strokeDasharray={message.reply ? '5 4' : undefined}
                 markerEnd={marker}
               />
-              {labels[k].map((line, j) => (
-                <text
-                  key={j}
-                  x={ax(from) + 32 * side}
-                  y={y + 4 + j * 13}
-                  textAnchor={side < 0 ? 'end' : undefined}
-                  fontSize={11}
-                  fill={color}
-                >
-                  {line}
-                </text>
-              ))}
+              <TextLines
+                lines={labels[k]}
+                x={ax(from) + 32 * side}
+                y={y + 4}
+                lineHeight={13}
+                textAnchor={side < 0 ? 'end' : undefined}
+                fontSize={11}
+                fill={color}
+              />
             </g>
           )
         }
         const y = tops[k] + heights[k] - 8
         return (
-          <g key={`m${k}`}>
+          <g key={`${k}-${message.label}`}>
             <line
               x1={ax(from)}
               y1={y}
@@ -130,18 +127,15 @@ export function FigureSequence({
               strokeDasharray={message.reply ? '5 4' : undefined}
               markerEnd={marker}
             />
-            {labels[k].map((line, j) => (
-              <text
-                key={j}
-                x={(ax(from) + ax(to)) / 2}
-                y={y - 6 - (labels[k].length - 1 - j) * 13}
-                textAnchor="middle"
-                fontSize={11}
-                fill={color}
-              >
-                {line}
-              </text>
-            ))}
+            <TextLines
+              lines={labels[k]}
+              x={(ax(from) + ax(to)) / 2}
+              y={y - 6 - (labels[k].length - 1) * 13}
+              lineHeight={13}
+              textAnchor="middle"
+              fontSize={11}
+              fill={color}
+            />
           </g>
         )
       })}
