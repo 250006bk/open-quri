@@ -7,7 +7,7 @@ open-quri ではクイズ出題機能を実装しない。
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, status
-from py_models import QuizSessionListItem, QuizSummaryResponse
+from py_models import QuizSessionListItem, QuizSummaryResponse, SubmitQuizRequest
 
 router = APIRouter(tags=["quiz"])
 
@@ -19,7 +19,7 @@ _NOT_ENOUGH_QUESTIONS = (
 @router.get(
     "/v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/questions",
 )
-async def fetch_quiz_questions() -> None:
+async def fetch_quiz_questions(course_slug: str, lecture_slug: str) -> None:
     """理解度チェック用問題取得（スタブ: published < 10 のため 422）"""
     raise HTTPException(
         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -31,7 +31,9 @@ async def fetch_quiz_questions() -> None:
     "/v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/sessions",
     status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
 )
-async def submit_quiz_session() -> None:
+async def submit_quiz_session(
+    course_slug: str, lecture_slug: str, request: SubmitQuizRequest
+) -> None:
     """理解度チェック回答送信（スタブ: 422）"""
     raise HTTPException(
         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -40,7 +42,7 @@ async def submit_quiz_session() -> None:
 
 
 @router.get("/v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/my-sessions")
-async def list_my_quiz_sessions() -> list[QuizSessionListItem]:
+async def list_my_quiz_sessions(course_slug: str, lecture_slug: str) -> list[QuizSessionListItem]:
     """受験履歴一覧（スタブ: 空リスト）"""
     return []
 
@@ -55,7 +57,7 @@ async def get_my_quiz_session_result(session_id: UUID) -> None:
 
 
 @router.get("/v1/courses/{course_slug}/lectures/{lecture_slug}/quiz/summary")
-async def get_quiz_summary() -> QuizSummaryResponse:
+async def get_quiz_summary(course_slug: str, lecture_slug: str) -> QuizSummaryResponse:
     """受験サマリ（スタブ: 未受験状態）"""
     return QuizSummaryResponse(
         best_score=None,

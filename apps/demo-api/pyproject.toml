@@ -36,3 +36,7 @@ asyncio_mode = "auto"
 
 [tool.ruff]
 extend = "../../packages/ruff-config/ruff.toml"
+
+[tool.ruff.lint.per-file-ignores]
+# クイズのスタブは引数を使わないが、OpenAPI に契約どおりの path と body を出すために宣言する
+"src/presentation/rest/quiz.py" = ["ARG001"]
