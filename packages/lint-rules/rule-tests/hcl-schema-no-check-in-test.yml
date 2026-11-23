@@ -1,0 +1,39 @@
+id: hcl-schema-no-check-in
+valid:
+  - |
+    table "users" {
+      check "check_locale_iso639_1" {
+        expr = "locale ~ '^[a-z]{2}$'"
+      }
+    }
+  - |
+    table "materials" {
+      check "check_downloadable_requires_visible" {
+        expr = "NOT downloadable OR visible"
+      }
+    }
+  - |
+    table "users" {
+      column "status" {
+        type = enum.user_status
+      }
+    }
+invalid:
+  - |
+    table "papers" {
+      check "papers_source_check" {
+        expr = "source IN ('arxiv', 'manual')"
+      }
+    }
+  - |
+    table "papers" {
+      check "papers_source_check" {
+        expr = "(source)::text in ('arxiv'::text, 'manual'::text)"
+      }
+    }
+  - |
+    table "papers" {
+      check "papers_source_check" {
+        expr = "((source)::text = ANY ((ARRAY['arxiv'::character varying, 'manual'::character varying])::text[]))"
+      }
+    }

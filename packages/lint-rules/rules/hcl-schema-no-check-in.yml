@@ -1,0 +1,22 @@
+id: hcl-schema-no-check-in
+language: hcl
+severity: error
+message: Use a PostgreSQL enum for a fixed set of values instead of a CHECK constraint with IN or ANY.
+files:
+  - '**/schema.hcl'
+rule:
+  kind: attribute
+  all:
+    - has:
+        kind: identifier
+        regex: '^expr$'
+    - has:
+        kind: expression
+        regex: '(?i)\bIN\s*\(|=\s*ANY\s*\('
+  inside:
+    kind: body
+    inside:
+      kind: block
+      has:
+        kind: identifier
+        regex: '^check$'
