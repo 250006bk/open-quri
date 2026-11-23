@@ -23,7 +23,8 @@
     "preview": "vite preview",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
-    "test:math-layout": "node scripts/check-chat-math-layout.mjs"
+    "test:math-layout": "node scripts/check-chat-math-layout.mjs",
+    "test:figure-layout": "node scripts/check-chat-figure-layout.mjs"
   },
   "dependencies": {
     "@auth0/auth0-react": "^2.15.0",
