@@ -1,7 +1,3 @@
-/**
- * PdfViewer のスケルトン。
- * スライド表紙のレイアウト（ヘッダーバー、タイトル、サブタイトル、フッター）を模する。
- */
 export function PdfSkeleton() {
   return (
     <div className="flex h-full items-center justify-center bg-background px-4 py-4">
