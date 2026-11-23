@@ -24,8 +24,9 @@ from quri_chat_core.infrastructure.figure_validation import figure_problems
 
 logger = logging.getLogger(__name__)
 
-# 見直しは中央値で約 5 秒。長く止まるよりは、図を外して本文を続ける
-_REVIEW_TIMEOUT_SECONDS = 20
+# 回答 1 つで図の見直しに使える時間。見直しは中央値で約 5 秒。図が何枚あっても待ちはこの時間までにし、
+# 長く止まるよりは、図を外して本文を続ける
+_REVIEW_BUDGET_SECONDS = 20
 # 直した図が描けないときに、問題を伝えて直させる回数
 _OUTPUT_RETRIES = 2
 
@@ -73,13 +74,20 @@ FigureReview = FigureCorrect | FigureFixed | FigureUnfixable
 
 
 async def review_figure(
-    model: Model, *, question: str, answer_before: str, figure_json: str, usage: RunUsage
+    model: Model,
+    *,
+    question: str,
+    answer_before: str,
+    figure_json: str,
+    timeout: float,
+    usage: RunUsage,
 ) -> str | None:
     """図を見直し、出す図の JSON を返す。図を出さないときは None を返す。
 
     誤りがなければ元の図、誤りがあれば直した図を返す。直した図が描けなければ、
     問題を伝えて直させる。それでも描けないときや、見直しに失敗したときは、
     誤りを含むかもしれない図を出すより、図を外して本文だけにする。
+    timeout 秒で終わらなければ、見直しに失敗したものとする。
     使ったトークンは、直させた分も含めて usage に足す。
     """
     started = time.monotonic()
@@ -121,7 +129,7 @@ async def review_figure(
         f"Figure JSON:\n{figure_json}"
     )
     try:
-        async with asyncio.timeout(_REVIEW_TIMEOUT_SECONDS):
+        async with asyncio.timeout(timeout):
             review = (await agent.run(prompt, usage=usage)).output
     except Exception as error:
         # 例外の文面と連鎖は図の値や違反の文面を含みうるので、型の名前だけを残す
@@ -188,8 +196,8 @@ _OPEN_FENCE = re.compile(
     r"^ {0,3}(`{3,}|~{3,})[ \t]*quri-figure(?=[ \t\r\n])[^\n]*\n", re.MULTILINE
 )
 
-ReviewFigure = Callable[[str, str], Awaitable[str | None]]
-"""図の前の本文と図の JSON を受け取り、出す図の JSON か、図を出さないときは None を返す。"""
+ReviewFigure = Callable[[str, str, float], Awaitable[str | None]]
+"""図の前の本文、図の JSON、使える秒数を受け取り、出す図の JSON か、図を出さないときは None を返す。"""
 
 
 class FigureBlockReviewer:
@@ -197,10 +205,14 @@ class FigureBlockReviewer:
 
     ブロックが閉じるまでと、見直しが終わるまでは、図とその後のテキストを出さない。
     回答はテキストを前から順に足して表示・保存されるため、図を後から差し込めない。
+    見直しは前の図から順に行い、合わせて budget_seconds までにする。使い切った後の図は外す。
     """
 
-    def __init__(self, review: ReviewFigure) -> None:
+    def __init__(
+        self, review: ReviewFigure, *, budget_seconds: float = _REVIEW_BUDGET_SECONDS
+    ) -> None:
         self._review = review
+        self._budget_seconds = budget_seconds
         self._pending = ""
         self._emitted: list[str] = []
         self._drawing = False
@@ -269,11 +281,21 @@ class FigureBlockReviewer:
         fence = opening.group(1)
         figure_json = self._pending[opening.end() : closing.start()]
         self._pending = self._pending[closing.end() :]
-        reviewed = await self._review("".join(self._emitted), figure_json)
+        reviewed = await self._review_within_budget(figure_json)
         yield self._drawing_changed(False)
         if reviewed is not None:
             self._emitted.append(block := f"{fence}quri-figure\n{reviewed}\n{fence}")
             yield TextDelta(content=block)
+
+    async def _review_within_budget(self, figure_json: str) -> str | None:
+        if self._budget_seconds <= 0:
+            _log_outcome("out_of_time", time.monotonic())
+            return None
+        started = time.monotonic()
+        try:
+            return await self._review("".join(self._emitted), figure_json, self._budget_seconds)
+        finally:
+            self._budget_seconds -= time.monotonic() - started
 
     def _drawing_changed(self, drawing: bool) -> FigureDrawing:
         self._drawing = drawing

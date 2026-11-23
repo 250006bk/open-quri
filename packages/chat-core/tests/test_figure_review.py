@@ -1,5 +1,6 @@
 """図の見直し（review_figure）と、回答の中の図のブロックの差し替え（FigureBlockReviewer）のテスト"""
 
+import asyncio
 import json
 import logging
 from collections.abc import Iterator
@@ -73,6 +74,7 @@ async def _review(model: FunctionModel, figure: dict, usage: RunUsage | None = N
         question="k-means の手順を図で説明して",
         answer_before="k-means は、割り当てと中心の更新をくり返します。",
         figure_json=json.dumps(figure, ensure_ascii=False),
+        timeout=20,
         usage=usage or RunUsage(),
     )
 
@@ -85,6 +87,7 @@ class TestReviewFigure:
             question="質問",
             answer_before="本文",
             figure_json=figure_json,
+            timeout=20,
             usage=RunUsage(),
         )
         assert result == figure_json
@@ -124,6 +127,21 @@ class TestReviewFigure:
 
         assert await _review(FunctionModel(function=fail), STEPS) is None
 
+    async def test_使える時間を過ぎたら図を外す(self) -> None:
+        async def slow(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+            await asyncio.sleep(10)
+            raise AssertionError("時間を過ぎても待ち続けた")
+
+        result = await review_figure(
+            FunctionModel(function=slow),
+            question="質問",
+            answer_before="本文",
+            figure_json=json.dumps(STEPS),
+            timeout=0.05,
+            usage=RunUsage(),
+        )
+        assert result is None
+
     async def test_見直しに失敗したときのログに図の中身を残さない(
         self, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -138,6 +156,7 @@ class TestReviewFigure:
             question="質問",
             answer_before="本文",
             figure_json="[" * 100_000 + "]" * 100_000,
+            timeout=20,
             usage=RunUsage(),
         )
         assert result is not None
@@ -168,6 +187,7 @@ class TestReviewFigure:
             question="質問",
             answer_before="本文",
             figure_json=figure_json,
+            timeout=20,
             usage=RunUsage(),
         )
         assert result is not None
@@ -197,14 +217,18 @@ def _block(figure: dict) -> str:
 
 
 class _RecordingReview:
-    """見直しを呼ばれた引数を残し、決めた結果を返す。"""
+    """見直しを呼ばれた引数を残し、seconds 秒かけて決めた結果を返す。"""
 
-    def __init__(self, result: str | None) -> None:
+    def __init__(self, result: str | None, *, seconds: float = 0) -> None:
         self.result = result
+        self.seconds = seconds
         self.calls: list[tuple[str, str]] = []
+        self.timeouts: list[float] = []
 
-    async def __call__(self, answer_before: str, figure_json: str) -> str | None:
+    async def __call__(self, answer_before: str, figure_json: str, timeout: float) -> str | None:
         self.calls.append((answer_before, figure_json))
+        self.timeouts.append(timeout)
+        await asyncio.sleep(self.seconds)
         return self.result
 
 
@@ -325,6 +349,38 @@ class TestFigureBlockReviewer:
         chunks = [text[:cut], text[cut:]] if split else [text]
         assert await _stream(FigureBlockReviewer(review), chunks) == "説明。\r\n\r\n後の本文。"
         assert review.calls == [("説明。\r\n", figure_json)]
+
+
+class TestSeveralFigures:
+    """1 つの回答に図が 2 つ以上あるとき"""
+
+    async def test_図を前から順に見直して差し替える(self) -> None:
+        fixed_json = json.dumps(FIXED, ensure_ascii=False)
+        review = _RecordingReview(fixed_json)
+        text = f"前です。\n{_block(STEPS)}\n間です。\n{_block(STEPS)}\n後です。"
+        result = await _stream(FigureBlockReviewer(review), [text])
+        figure = f"```quri-figure\n{fixed_json}\n```"
+        assert result == f"前です。\n{figure}\n間です。\n{figure}\n後です。"
+        # 後の図は、見直した前の図を含む本文と合わせて見直す
+        assert review.calls[1][0] == f"前です。\n{figure}\n間です。\n"
+
+    async def test_後の図には前の見直しで残った時間だけを渡す(self) -> None:
+        review = _RecordingReview("{}", seconds=0.2)
+        text = f"{_block(STEPS)}\n間です。\n{_block(STEPS)}\n"
+        await _stream(FigureBlockReviewer(review, budget_seconds=1), [text])
+        assert review.timeouts[0] == 1
+        assert review.timeouts[1] <= 0.8
+
+    async def test_見直しの時間を使い切った後の図は見直さずに外す(self) -> None:
+        review = _RecordingReview("{}", seconds=0.1)
+        text = f"前です。\n{_block(STEPS)}\n間です。\n{_block(STEPS)}\n後です。"
+        events = await _events(FigureBlockReviewer(review, budget_seconds=0.05), [text])
+        assert len(review.calls) == 1
+        assert _text(events) == "前です。\n```quri-figure\n{}\n```\n間です。\n\n後です。"
+        assert [event for event in events if isinstance(event, FigureDrawing)] == [
+            FigureDrawing(drawing=True),
+            FigureDrawing(drawing=False),
+        ] * 2
 
 
 class TestFigureDrawing:
