@@ -91,6 +91,38 @@ const threads: Map<string, StoredThread> = new Map()
 /** 回答の中の図のブロック。split で残すため、全体を 1 つのグループにする。 */
 const FIGURE_BLOCK = /(```quri-figure\n[\s\S]*?\n```)/
 
+type PacedEvent = { event: ChatStreamEvent; waitAfter: number }
+
+/** 回答の本文を、送る順のイベントにする。図は本物のサーバーと同じく、見直す間を data-figure で知らせてブロックごと送る。 */
+function answerTextEvents(text: string, id: string): PacedEvent[] {
+  const chunkSize = 15
+  return text.split(FIGURE_BLOCK).flatMap((part): PacedEvent[] =>
+    FIGURE_BLOCK.test(part)
+      ? [
+          { event: { type: 'data-figure', data: { drawing: true } }, waitAfter: 1500 },
+          { event: { type: 'data-figure', data: { drawing: false } }, waitAfter: 0 },
+          { event: { type: 'text-delta', id, delta: part }, waitAfter: 0 },
+        ]
+      : Array.from({ length: Math.ceil(part.length / chunkSize) }, (_, i) => ({
+          event: { type: 'text-delta', id, delta: part.slice(i * chunkSize, (i + 1) * chunkSize) },
+          waitAfter: 50,
+        }))
+  )
+}
+
+/** イベントを 1 つずつ、前のイベントの待ちが終わってから送る。 */
+function sendPaced(
+  events: PacedEvent[],
+  send: (event: ChatStreamEvent) => void,
+  wait: (ms: number) => Promise<unknown>
+): Promise<void> {
+  return events.reduce(async (previous, { event, waitAfter }) => {
+    await previous
+    send(event)
+    if (waitAfter > 0) await wait(waitAfter)
+  }, Promise.resolve())
+}
+
 function createStreamDelay(): typeof mswDelay {
   if (import.meta.env.MODE !== 'test') return mswDelay
   let yielded = false
@@ -511,21 +543,8 @@ export const chatHandlers = [
           // ストリーミングレイテンシをシミュレーション
           await streamDelay(100)
 
-          // テキスト差分（適度なチャンクサイズで）。図は、本物のサーバーと同じく見直す間を data-figure で知らせ、ブロックごと送る
-          const chunkSize = 15
-          for (const part of mockResponse.response.split(FIGURE_BLOCK)) {
-            if (FIGURE_BLOCK.test(part)) {
-              send({ type: 'data-figure', data: { drawing: true } })
-              await streamDelay(1500)
-              send({ type: 'data-figure', data: { drawing: false } })
-              send({ type: 'text-delta', id: textPartId, delta: part })
-              continue
-            }
-            for (let i = 0; i < part.length; i += chunkSize) {
-              send({ type: 'text-delta', id: textPartId, delta: part.slice(i, i + chunkSize) })
-              await streamDelay(50)
-            }
-          }
+          // テキスト差分（適度なチャンクサイズで）
+          await sendPaced(answerTextEvents(mockResponse.response, textPartId), send, streamDelay)
 
           // テキスト部品終了
           send({ type: 'text-end', id: textPartId })
