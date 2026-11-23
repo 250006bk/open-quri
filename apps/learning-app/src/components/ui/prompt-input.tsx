@@ -20,10 +20,7 @@ export type PromptInputContextItem = {
   id: string
   title: string
   description?: string
-  /**
-   * 教材の候補として表示しているドキュメントの ID。選んだ時点の版を添付参照へ
-   * 持ち回るためのもので、画面には表示しない。
-   */
+  /** 選んだ時点の版を添付参照へ持ち回るためのドキュメント ID で、画面には表示しない */
   documentId?: string | null
 }
 
@@ -69,8 +66,7 @@ function PromptInput({
         onSubmit={onSubmit}
         onReset={handleReset}
         className={cn(
-          // 折返しの判定を JS の幅計測に戻すと、展開後の幅が次の判定に混ざり振動する
-          // 角丸を状態で切り替えると、高さと角丸の変形タイミングがずれて見た目が壊れる
+          // 折返しを JS の幅計測で判定すると振動し、角丸を状態で切り替えると変形がずれるため、どちらも固定の CSS で決める
           'glass group/prompt flex flex-wrap items-center gap-2 rounded-3xl border border-input p-2 transition-[box-shadow] has-[:focus-visible]:border-ring has-[:focus-visible]:ring-ring/50 has-[:focus-visible]:ring-[3px]',
           className
         )}

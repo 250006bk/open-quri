@@ -282,11 +282,7 @@ function MorphPlayground({
   )
 }
 
-/**
- * 幅が狭いほど早く切り替わるため、想定する 3 つの幅を並べています。
- *
- * @summary 1 行 ⇄ 複数行の切り替わりを幅ごとに見る
- */
+/** 1 行 ⇄ 複数行は幅が狭いほど早く切り替わるため、想定する 3 つの幅を並べています。 */
 export const OneLineToMultiLine: Story = {
   decorators: [
     (Story) => (
@@ -309,11 +305,7 @@ const longQuestion =
     12
   )
 
-/**
- * 上限に達したあとは textarea 内のスクロールに切り替わり、アクション行は隠れません。
- *
- * @summary 高さの上限に達した状態
- */
+/** 高さの上限に達したあとは textarea 内のスクロールに切り替わり、アクション行は隠れません。 */
 export const ReachesMaxHeight: Story = {
   decorators: [
     (Story) => (

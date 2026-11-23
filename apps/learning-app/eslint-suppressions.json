@@ -64,84 +64,6 @@
       "count": 1
     }
   },
-  "src/components/layout/AppLayout.stories.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 6
-    }
-  },
-  "src/components/layout/AppLayout.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 7
-    }
-  },
-  "src/components/layout/ImmersiveLayout.stories.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 1
-    }
-  },
-  "src/components/layout/ImmersiveLayout.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 4
-    }
-  },
-  "src/components/ui/chat-markdown.tsx": {
-    "no-warning-comments": {
-      "count": 1
-    },
-    "quri/no-multiline-comment": {
-      "count": 1
-    }
-  },
-  "src/components/ui/chat-message.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 1
-    }
-  },
-  "src/components/ui/chat.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 2
-    }
-  },
-  "src/components/ui/citation-sources.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 6
-    }
-  },
-  "src/components/ui/code-block-highlighter-failure.test.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 1
-    }
-  },
-  "src/components/ui/code-block.test.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 3
-    }
-  },
-  "src/components/ui/code-block.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 6
-    }
-  },
-  "src/components/ui/editable-chat-list.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 1
-    }
-  },
-  "src/components/ui/overlay-panel.test.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 2
-    }
-  },
-  "src/components/ui/overlay-panel.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 4
-    }
-  },
-  "src/components/ui/prompt-input.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 2
-    }
-  },
   "src/features/changelog/components/UpdateShowcaseBanner.stories.tsx": {
     "quri/no-multiline-comment": {
       "count": 4
@@ -459,21 +381,6 @@
     }
   },
   "src/stores/localeStore.ts": {
-    "quri/no-multiline-comment": {
-      "count": 2
-    }
-  },
-  "src/stories/ui/ChatMessage.stories.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 12
-    }
-  },
-  "src/stories/ui/CitationSources.stories.tsx": {
-    "quri/no-multiline-comment": {
-      "count": 6
-    }
-  },
-  "src/stories/ui/PromptInput.stories.tsx": {
     "quri/no-multiline-comment": {
       "count": 2
     }

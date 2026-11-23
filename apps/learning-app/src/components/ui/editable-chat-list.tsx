@@ -11,9 +11,7 @@ export type EditableChatItem = {
   title: string
 }
 
-/**
- * チャット履歴行の選択・名前変更・編集終了後のフォーカス復帰を共通化する。
- */
+/** チャット履歴行の選択・名前変更・編集終了後のフォーカス復帰を共通化する */
 export function EditableChatList<T extends EditableChatItem>({
   chats,
   activeChatId,
