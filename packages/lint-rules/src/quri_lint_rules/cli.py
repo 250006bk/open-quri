@@ -5,6 +5,7 @@ base から分岐した後に追加した行に掛かる違反だけを報告す
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 
@@ -12,13 +13,18 @@ from quri_lint_rules import ast_grep, multiline_comments
 from quri_lint_rules.added_lines import on_added_lines, parse_added_lines
 from quri_lint_rules.annotations import format_annotation
 
+# git のオプションとして解釈させないよう、- で始まる値と、ref に使わない文字を含む値を拒む
+REVISION = re.compile(r"^(?!-)[A-Za-z0-9_./~^-]+$")
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="check-added-lines",
         description="Report lint violations on the lines added since the merge base with BASE.",
     )
-    parser.add_argument("base", help="the commit or ref the change is compared against")
+    parser.add_argument(
+        "base", type=_revision, help="the commit or ref the change is compared against"
+    )
     args = parser.parse_args(argv)
 
     os.chdir(_git("rev-parse", "--show-toplevel").strip())
@@ -34,6 +40,12 @@ def main(argv: list[str] | None = None) -> int:
     for finding in reported:
         print(format_annotation(finding))
     return 1 if reported else 0
+
+
+def _revision(value: str) -> str:
+    if not REVISION.match(value):
+        raise argparse.ArgumentTypeError(f"not a commit or ref: {value!r}")
+    return value
 
 
 def _added_lines_diff(base: str) -> str:

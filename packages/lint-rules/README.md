@@ -55,8 +55,10 @@ ast-grep で書けないルール（空行・行番号・型が要るもの）�
 quri は open-quri を `vendor/open-quri` に submodule として置いています。quri のリポジトリの根から、次のように実行します。
 
 ```bash
-uv run --project vendor/open-quri/packages/lint-rules --locked check-added-lines origin/main
+uv run --project vendor/open-quri/packages/lint-rules --locked --no-build check-added-lines origin/main
 ```
+
+`--locked` は `uv.lock` で固定したバージョン（ast-grep を含む）を使うため、`--no-build` は依存の build script を実行しないためです。`--no-build` でもこのパッケージ自身は build されますが、古い uv では build できずに失敗します（uv 0.12.10 以降で通り、0.12.5 では失敗することを確かめました）。
 
 `--project` は依存の解決だけに使い、検査の対象は実行したディレクトリのリポジトリ（quri）です。submodule の変更は検査しないので、`vendor/open-quri` の中のファイルは対象になりません。ルールのファイルは `vendor/open-quri` の中から読むので、pin を上げると新しいルールが効きます。
 
@@ -71,5 +73,5 @@ quri の CI では、次のように PR の base と比べます。merge base �
 - name: Check lint rules on added lines
   env:
     BASE_SHA: ${{ github.event.pull_request.base.sha }}
-  run: uv run --project vendor/open-quri/packages/lint-rules --locked check-added-lines "$BASE_SHA"
+  run: uv run --project vendor/open-quri/packages/lint-rules --locked --no-build check-added-lines "$BASE_SHA"
 ```

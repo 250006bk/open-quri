@@ -41,19 +41,19 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
 
       - name: Install project dependencies
-        run: uv sync --locked --all-extras
+        run: uv sync --locked --no-build --all-extras
 
       - name: Check code style (lint)
-        run: uv run ruff check .
+        run: uv run --locked --no-build ruff check .
 
       - name: Check code formatting
-        run: uv run ruff format --check .
+        run: uv run --locked --no-build ruff format --check .
 
       - name: Test ast-grep rules
-        run: uv run ast-grep test --skip-snapshot-tests
+        run: uv run --locked --no-build ast-grep test --skip-snapshot-tests
 
       - name: Execute test suite
-        run: uv run pytest
+        run: uv run --locked --no-build pytest
 
   check-added-lines:
     name: Check added lines
@@ -83,4 +83,4 @@ jobs:
       - name: Check lint rules on added lines
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: uv run --locked check-added-lines "$BASE_SHA"
+        run: uv run --locked --no-build check-added-lines "$BASE_SHA"
