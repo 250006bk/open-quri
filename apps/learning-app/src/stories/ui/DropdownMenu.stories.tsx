@@ -8,6 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuTrigger,
   DropdownMenuSub,
   DropdownMenuSubTrigger,
@@ -17,6 +18,7 @@ import {
   DropdownMenu as PublicDropdownMenu,
   DropdownMenuContent as PublicDropdownMenuContent,
   DropdownMenuItem as PublicDropdownMenuItem,
+  DropdownMenuShortcut as PublicDropdownMenuShortcut,
   DropdownMenuSub as PublicDropdownMenuSub,
   DropdownMenuSubContent as PublicDropdownMenuSubContent,
   DropdownMenuSubTrigger as PublicDropdownMenuSubTrigger,
@@ -251,4 +253,56 @@ export const PublicRightToLeft: Story = {
   play: async (context) => {
     await expectArrowMirrored(await openRightToLeftSubTrigger(context))
   },
+}
+
+const expectShortcutAtLeftEdge: Story['play'] = async ({ canvas, canvasElement }) => {
+  await userEvent.click(canvas.getByRole('button', { name: 'القائمة' }))
+  const item = within(canvasElement.ownerDocument.body).getByRole('menuitem', { name: /نسخ/ })
+  const shortcut = within(item).getByText('⌘C')
+  const paddingLeft = Number.parseFloat(
+    item.ownerDocument.defaultView!.getComputedStyle(item).paddingLeft
+  )
+  await expect(
+    shortcut.getBoundingClientRect().left - item.getBoundingClientRect().left
+  ).toBeCloseTo(paddingLeft, 0)
+}
+
+/** RTL 画面では、ショートカットを項目の左端に寄せる例。 */
+export const RightToLeftShortcut: Story = {
+  render: () => (
+    <DirectionProvider dir="rtl">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline">القائمة</Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent className="w-56">
+          <DropdownMenuItem>
+            نسخ
+            <DropdownMenuShortcut>⌘C</DropdownMenuShortcut>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </DirectionProvider>
+  ),
+  play: expectShortcutAtLeftEdge,
+}
+
+/** `@quri/ui` の DropdownMenu でも、RTL ではショートカットを項目の左端に寄せる例。 */
+export const PublicRightToLeftShortcut: Story = {
+  render: () => (
+    <DirectionProvider dir="rtl">
+      <PublicDropdownMenu>
+        <PublicDropdownMenuTrigger asChild>
+          <Button variant="outline">القائمة</Button>
+        </PublicDropdownMenuTrigger>
+        <PublicDropdownMenuContent className="w-56">
+          <PublicDropdownMenuItem>
+            نسخ
+            <PublicDropdownMenuShortcut>⌘C</PublicDropdownMenuShortcut>
+          </PublicDropdownMenuItem>
+        </PublicDropdownMenuContent>
+      </PublicDropdownMenu>
+    </DirectionProvider>
+  ),
+  play: expectShortcutAtLeftEdge,
 }

@@ -5,6 +5,7 @@ import { CourseScreen } from './course-screen'
 import type { ChatHistoryItem, CourseMaterialItem, CourseLectureItem } from './course-screen'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { longMaterialTitles, mockPdfCoverUrl } from '../_shared/material-card-story-data'
+import { materialGridColumns } from '../_shared/material-grid-columns'
 import { mockSidebarProps } from '../_shared/mock-sidebar-data'
 
 const meta = {
@@ -115,15 +116,6 @@ const mockPromptSuggestions = [
   'シラバスを要約して',
   '次に何を学ぶべき？',
 ]
-
-const materialGridColumns = (first: HTMLElement, second: HTMLElement) => {
-  const window = first.ownerDocument.defaultView!
-  const isMaterialGrid = (element: HTMLElement) =>
-    element.contains(second) && window.getComputedStyle(element).display === 'grid'
-  let grid = first.parentElement
-  while (grid && !isMaterialGrid(grid)) grid = grid.parentElement
-  return window.getComputedStyle(grid!).gridTemplateColumns.split(' ').length
-}
 
 /** 標準表示（講義スケジュール + 資料 + チャット履歴） */
 export const Default: Story = {
