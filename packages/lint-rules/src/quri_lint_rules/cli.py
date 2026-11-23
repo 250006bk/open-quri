@@ -15,6 +15,8 @@ from quri_lint_rules.annotations import format_annotation
 
 # git のオプションとして解釈させないよう、- で始まる値と、ref に使わない文字を含む値を拒む
 REVISION = re.compile(r"^(?!-)[A-Za-z0-9_./~^-]+$")
+# argparse が引数の誤りで終わるときと同じ値
+USAGE_ERROR = 2
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -22,13 +24,14 @@ def main(argv: list[str] | None = None) -> int:
         prog="check-added-lines",
         description="Report lint violations on the lines added since the merge base with BASE.",
     )
-    parser.add_argument(
-        "base", type=_revision, help="the commit or ref the change is compared against"
-    )
-    args = parser.parse_args(argv)
+    parser.add_argument("base", help="the commit or ref the change is compared against")
+    base = parser.parse_args(argv).base
+    if not REVISION.match(base):
+        print(f"check-added-lines: not a commit or ref: {base!r}", file=sys.stderr)
+        return USAGE_ERROR
 
     os.chdir(_git("rev-parse", "--show-toplevel").strip())
-    added = parse_added_lines(_added_lines_diff(args.base))
+    added = parse_added_lines(_added_lines_diff(base))
     paths = sorted(added)
     findings = ast_grep.scan(paths) + [
         finding
@@ -40,12 +43,6 @@ def main(argv: list[str] | None = None) -> int:
     for finding in reported:
         print(format_annotation(finding))
     return 1 if reported else 0
-
-
-def _revision(value: str) -> str:
-    if not REVISION.match(value):
-        raise argparse.ArgumentTypeError(f"not a commit or ref: {value!r}")
-    return value
 
 
 def _added_lines_diff(base: str) -> str:

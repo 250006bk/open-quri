@@ -105,8 +105,5 @@ def test_オプションの形の_base_は_git_に渡さずに拒む(repo, tmp_p
     _commit(repo, {"src/a.py": "x = 1\n"})
     output = tmp_path / "injected"
 
-    with pytest.raises(SystemExit) as exited:
-        main(["--", f"--output={output}"])
-
-    assert exited.value.code == 2
+    assert main(["--", f"--output={output}"]) == 2
     assert not output.exists()
