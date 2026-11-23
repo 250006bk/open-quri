@@ -1,5 +1,5 @@
 import type { QuriFigureTree, QuriFigureTreeNode } from '@quri/contracts/figure'
-import { FigureSvg } from './figure-parts'
+import { FigureSvg, TextLines } from './figure-parts'
 import {
   ACCENT,
   BACKGROUND,
@@ -110,7 +110,8 @@ function layoutBranches(root: QuriFigureTreeNode, width: number) {
     .sort((a, b) => b.depth - a.depth)
     .forEach((box) => {
       const children = boxes.filter((b) => b.parent === box)
-      if (children.length) box.x = (children[0].x + children[children.length - 1].x) / 2
+      const [first, last] = [children[0], children.at(-1)]
+      if (first && last) box.x = (first.x + last.x) / 2
     })
   boxes.forEach((box) => {
     box.label = wrapText(box.node.label, nodeWidth - 12, 12)
@@ -135,7 +136,7 @@ export function FigureTree({
     return (
       <FigureSvg width={width} height={height}>
         {boxes.map(({ node, x, y, w, h, label, detail }, i) => (
-          <g key={i}>
+          <g key={`${i}-${node.label}`}>
             <rect
               x={x}
               y={y}
@@ -146,28 +147,22 @@ export function FigureTree({
               stroke={nodeStroke(node)}
               fillOpacity={0.7}
             />
-            {label.map((line, k) => (
-              <text
-                key={`l${k}`}
-                x={x + 12}
-                y={y + 18 + k * 16}
-                fontWeight={600}
-                fill={nodeColor(node)}
-              >
-                {line}
-              </text>
-            ))}
-            {detail.map((line, k) => (
-              <text
-                key={`d${k}`}
-                x={x + 12}
-                y={y + 18 + label.length * 16 + k * 14}
-                fontSize={11}
-                fill={MUTED}
-              >
-                {line}
-              </text>
-            ))}
+            <TextLines
+              lines={label}
+              x={x + 12}
+              y={y + 18}
+              lineHeight={16}
+              fontWeight={600}
+              fill={nodeColor(node)}
+            />
+            <TextLines
+              lines={detail}
+              x={x + 12}
+              y={y + 18 + label.length * 16}
+              lineHeight={14}
+              fontSize={11}
+              fill={MUTED}
+            />
           </g>
         ))}
       </FigureSvg>
@@ -187,7 +182,7 @@ export function FigureTree({
           const edgeLabel = box.node.edge_label
           const labelWidth = edgeLabel ? textWidth(edgeLabel, 11) + 8 : 0
           return (
-            <g key={`e${i}`}>
+            <g key={`${i}-${box.node.label}`}>
               <line
                 x1={x1}
                 y1={y1}
@@ -221,7 +216,7 @@ export function FigureTree({
           )
         })}
       {boxes.map((box, i) => (
-        <g key={`n${i}`}>
+        <g key={`${i}-${box.node.label}`}>
           <rect
             x={box.x - nodeWidth / 2}
             y={top(box)}
@@ -231,30 +226,24 @@ export function FigureTree({
             fill={nodeFill(box.node)}
             stroke={nodeStroke(box.node)}
           />
-          {box.label.map((line, k) => (
-            <text
-              key={`l${k}`}
-              x={box.x}
-              y={top(box) + 15 + k * 15}
-              textAnchor="middle"
-              fontWeight={600}
-              fill={nodeColor(box.node)}
-            >
-              {line}
-            </text>
-          ))}
-          {box.detail.map((line, k) => (
-            <text
-              key={`d${k}`}
-              x={box.x}
-              y={top(box) + 15 + box.label.length * 15 + k * 13}
-              textAnchor="middle"
-              fontSize={11}
-              fill={MUTED}
-            >
-              {line}
-            </text>
-          ))}
+          <TextLines
+            lines={box.label}
+            x={box.x}
+            y={top(box) + 15}
+            lineHeight={15}
+            textAnchor="middle"
+            fontWeight={600}
+            fill={nodeColor(box.node)}
+          />
+          <TextLines
+            lines={box.detail}
+            x={box.x}
+            y={top(box) + 15 + box.label.length * 15}
+            lineHeight={13}
+            textAnchor="middle"
+            fontSize={11}
+            fill={MUTED}
+          />
         </g>
       ))}
     </FigureSvg>

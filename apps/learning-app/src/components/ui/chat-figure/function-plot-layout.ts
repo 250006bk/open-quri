@@ -115,7 +115,7 @@ export function valueBounds(
       })
     )
     const ys = points.map((p) => p.y).sort((a, b) => a - b)
-    const [low, high] = [ys[0], ys[ys.length - 1]]
+    const [low, high] = [ys[0], ys.at(-1) ?? ys[0]]
     if (!valueAt) return [low, high]
     const [q1, q3] = [ys[Math.floor(ys.length * 0.25)], ys[Math.floor(ys.length * 0.75)]]
     const fence = DIVERGENT_FENCE * (q3 - q1)

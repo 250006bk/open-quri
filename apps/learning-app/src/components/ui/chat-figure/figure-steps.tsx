@@ -13,7 +13,10 @@ export function FigureSteps({ figure }: Readonly<{ figure: QuriFigureSteps }>) {
   return (
     <ol className="m-0 list-none p-0">
       {figure.items.map((item, index) => (
-        <li key={index} className="relative pb-3 pl-9 text-[13px] leading-normal last:pb-0">
+        <li
+          key={`${index}-${item.label}`}
+          className="relative pb-3 pl-9 text-[13px] leading-normal last:pb-0"
+        >
           <span
             aria-hidden
             className="absolute top-0 left-0 grid size-6 place-items-center rounded-full bg-accent/12 text-xs font-bold text-accent"

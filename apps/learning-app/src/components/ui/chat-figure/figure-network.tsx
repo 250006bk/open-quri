@@ -111,7 +111,7 @@ function NetworkPanel({ panel, frame }: Readonly<{ panel: Panel; frame: PanelFra
       {labels.map(
         (label, j) =>
           label && (
-            <text key={`label-${j}`} x={left0 + 4} y={ly(j) + 4} fill={MUTED} fontSize={11}>
+            <text key={`${j}-${label}`} x={left0 + 4} y={ly(j) + 4} fill={MUTED} fontSize={11}>
               {label}
             </text>
           )
@@ -155,7 +155,7 @@ export function FigureNetwork({
         {panels.map((panel, pi) => (
           <NetworkPanel
             // パネルは図の形式に書かれた順に並べるだけで、並べ替えや追加は起きない
-            key={pi}
+            key={`${pi}-${panel.title ?? ''}`}
             panel={panel}
             frame={{
               left: pi * panelWidth,

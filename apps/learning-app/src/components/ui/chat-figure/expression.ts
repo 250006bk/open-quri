@@ -19,7 +19,11 @@ const TWO_ARGUMENT_FUNCTIONS = new Set(['min', 'max'])
 
 const CONSTANTS: Record<string, number> = { pi: Math.PI, e: Math.E }
 
-const TOKEN = /\s*(\d+\.?\d*(?:e[+-]?\d+)?|\.\d+(?:e[+-]?\d+)?|[a-z]+|\*\*|[-+*/^(),])/iy
+/** 数（1、1.5、.5、1e-3）、名前（x、sin、pi）、演算子。 */
+const NUMBER = String.raw`(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?`
+const NAME = '[a-z]+'
+const OPERATOR = String.raw`\*\*|[-+*/^(),]`
+const TOKEN = new RegExp(String.raw`\s*(${NUMBER}|${NAME}|${OPERATOR})`, 'iy')
 
 function tokenize(source: string): string[] | null {
   const tokens: string[] = []

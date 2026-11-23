@@ -1,6 +1,23 @@
-import { useContext, type ReactNode } from 'react'
+import { useContext, type ReactNode, type SVGProps } from 'react'
 import { FigureCaptionIdContext } from './figure-caption-context'
 import { FOREGROUND, type SeriesStyle } from './figure-colors'
+
+/** 折り返した文字を、1 行目の y から行の高さずつ下へ並べる。 */
+export function TextLines({
+  lines,
+  y,
+  lineHeight,
+  ...props
+}: Readonly<
+  { lines: string[]; y: number; lineHeight: number } & Omit<SVGProps<SVGTextElement>, 'y'>
+>) {
+  return lines.map((line, k) => (
+    // 同じ文字の行が続くこともあるので、何行目かも key に含める
+    <text key={`${k}-${line}`} y={y + k * lineHeight} {...props}>
+      {line}
+    </text>
+  ))
+}
 
 /** 図の下に添える補足（縮尺や記号の意味）。 */
 export function FigureNote({ children }: Readonly<{ children: ReactNode }>) {
@@ -16,7 +33,7 @@ export function FigureLegend({
   return (
     <ul className="mt-1 flex flex-wrap gap-x-3.5 gap-y-1 text-xs">
       {items.map((item, index) => (
-        <li key={index} className="inline-flex items-center gap-1.5">
+        <li key={`${index}-${item.label}`} className="inline-flex items-center gap-1.5">
           {item.symbol ? (
             <span aria-hidden style={{ color: item.color }}>
               {item.symbol}

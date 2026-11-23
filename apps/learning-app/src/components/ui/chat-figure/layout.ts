@@ -26,7 +26,7 @@ export function niceTicks(low: number, high: number, count = 5): number[] {
 
 /** 10 のべき乗の目盛り（対数の軸用）。範囲に 0 以下を含むときは目盛りを返さない。 */
 export function logTicks(low: number, high: number): number[] {
-  if (!(low > 0) || !Number.isFinite(high)) return []
+  if (Number.isNaN(low) || low <= 0 || !Number.isFinite(high)) return []
   // log10 の丸めの誤差で、端の 10 のべき乗を落とさない
   const first = Math.ceil(Math.log10(low) - 1e-9)
   const last = Math.floor(Math.log10(high) + 1e-9)
