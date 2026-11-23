@@ -3,12 +3,6 @@ import type { QuriFigureNetwork } from '@quri/contracts/figure'
 
 type Panel = QuriFigureNetwork['panels'][number]
 
-export const SHARED_COLORS = [
-  'var(--accent)',
-  'var(--chart-5)',
-  'var(--chart-2)',
-  'var(--muted-foreground)',
-]
 const DEFAULT_KERNEL = 3
 
 /** 入力と出力が同じ数（端を埋める畳み込み）か、出力 = 入力 − 幅 + 1（端を埋めない畳み込み）か。 */

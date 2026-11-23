@@ -1,9 +1,16 @@
 import type { QuriFigureNetwork } from '@quri/contracts/figure'
 import { useTranslation } from '@/i18n/messages'
 import { FigureNote, FigureSvg } from './figure-parts'
-import { textWidth, wrapText } from './layout'
-import { listConnections, neuronKey, SHARED_COLORS, sharesWeights } from './network-layout'
-import { BACKGROUND, BORDER, DESTRUCTIVE, FOREGROUND, MUTED } from './figure-colors'
+import { MIN_FIGURE_WIDTH, textWidth, wrapText } from './layout'
+import { listConnections, neuronKey, sharesWeights } from './network-layout'
+import {
+  BACKGROUND,
+  BORDER,
+  DESTRUCTIVE,
+  FOREGROUND,
+  MUTED,
+  SHARED_WEIGHT_COLORS,
+} from './figure-colors'
 
 type Panel = QuriFigureNetwork['panels'][number]
 
@@ -85,7 +92,7 @@ function NetworkPanel({ panel, frame }: Readonly<{ panel: Panel; frame: PanelFra
           y1={ly(layer) - radius}
           x2={px(to, layers[layer + 1])}
           y2={ly(layer + 1) + radius}
-          stroke={shared ? SHARED_COLORS[offset % SHARED_COLORS.length] : MUTED}
+          stroke={shared ? SHARED_WEIGHT_COLORS[offset % SHARED_WEIGHT_COLORS.length] : MUTED}
           strokeWidth={shared ? 1.8 : 1}
           opacity={panel.connect === 'local' ? 1 : 0.55}
         />
@@ -126,7 +133,7 @@ export function FigureNetwork({
 }>) {
   const t = useTranslation()
   const panels = figure.panels
-  const panelWidth = Math.max(150, boxWidth / panels.length)
+  const panelWidth = Math.max(MIN_FIGURE_WIDTH, boxWidth) / panels.length
   const maxLayers = Math.max(...panels.map((p) => p.neurons.length))
   const titles = panels.map((p) => (p.title ? wrapText(p.title, panelWidth - 20, 12) : []))
   const titleHeight = 14 * Math.max(0, Math.max(...titles.map((lines) => lines.length)) - 1)

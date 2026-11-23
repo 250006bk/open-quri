@@ -36,6 +36,9 @@ function FigureBody({ figure, width }: Readonly<{ figure: QuriFigure; width: num
       return <FigureScatter figure={figure} width={width} />
     case 'sequence':
       return <FigureSequence figure={figure} width={width} />
+    default:
+      // 図の種類を足したときに、ここで描き忘れると型の検査で止まる
+      return figure satisfies never
   }
 }
 

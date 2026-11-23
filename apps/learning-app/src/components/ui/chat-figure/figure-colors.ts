@@ -16,6 +16,9 @@ export const SOFT_ACCENT = 'color-mix(in oklch, var(--accent) 12%, transparent)'
 /** 主の流れとは別の線（残差、枝）の色。ライトでは文字のコントラストが足りないので線にだけ使う。 */
 export const SECONDARY_LINE = 'var(--chart-5)'
 
+/** 重みを共有する線の色。同じ重みの線を同じ色にするので、見分けられる 4 色に限る。 */
+export const SHARED_WEIGHT_COLORS = [ACCENT, SECONDARY_LINE, 'var(--chart-2)', MUTED]
+
 export const emphasisColor = (emphasis?: boolean) => (emphasis ? ACCENT : FOREGROUND)
 
 /** 線の色。強調する線は --accent、それ以外は順にグラフ用の色の変数を使う。 */

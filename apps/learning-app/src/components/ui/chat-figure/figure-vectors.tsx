@@ -1,7 +1,8 @@
-import { useId, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { QuriFigureVectors } from '@quri/contracts/figure'
 import { useTranslation } from '@/i18n/messages'
 import { ArrowMarker, FigureLegend, FigureNote, FigureSvg } from './figure-parts'
+import { useMarkerId } from './use-marker-id'
 import { boxesOverlap, boxHitsSegment, type Box, type LineSegment } from './label-placement'
 import { formatNumber, MIN_FIGURE_WIDTH, niceTicks, textWidth } from './layout'
 import { ACCENT, BORDER, emphasisColor, FOREGROUND, MUTED } from './figure-colors'
@@ -43,7 +44,7 @@ export function FigureVectors({
   width: number
 }>) {
   const t = useTranslation()
-  const markerId = useId().replaceAll(':', '')
+  const markerId = useMarkerId()
   const size = Math.min(400, Math.max(MIN_FIGURE_WIDTH, boxWidth))
   const margin = 36
   const vectors = figure.vectors
