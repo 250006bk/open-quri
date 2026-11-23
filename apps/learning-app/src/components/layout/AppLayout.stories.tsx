@@ -136,46 +136,21 @@ export const MobileRightToLeft: Story = {
   },
 }
 
-/**
- * モバイル幅（iPhone SE）でサイドバーを開いた状態。<lg ではサイドバーが overlay（Radix モーダル）
- * として表示され、背後はスクロールロック / focus trap される。下端・左端の safe-area 適用後に
- * 見切れが無いこと、メニューボタンが 44px タップ領域になることの確認用。
- *
- * Canvas + viewport ツールバーで iPhone 幅にして確認する（autodocs はデスクトップ幅で描画されるため
- * overlay 化は再現しない）。
- *
- * @summary <lg でサイドバーが overlay 化する挙動の確認用（iPhone 幅）
- */
+/** モバイル幅（iPhone SE）ではサイドバーがコンテンツに重なる overlay として開く */
 export const MobileSidebarOpen: Story = {
+  // autodocs はデスクトップ幅で描画するため、overlay は Canvas で確認する
   globals: { viewport: { value: 'iphoneSE' } },
   render: () => <InteractiveAppLayout defaultOpen={true} />,
 }
 
-/**
- * サイドバーに「講師への質問」セクションを出した状態。スレッド横断で回答が届いた質問を
- * 一覧化し、どのスレッドにあるか分からなくなる問題を解消する。未読（新着回答）の質問は
- * 常に表示し、末尾の未読ドットで示す。既読の質問はデフォルトでは隠し、「すべて見る」を押すと
- * その場で展開、最下部の「折りたたむ」で戻す（既読が常時縦幅を食わない）。各項目は質問元
- * スレッドへのショートカットで、アクティブ表示は持たない（実体は「最近のチャット」側が
- * ハイライトされ、二重ハイライトを避ける）。
- *
- * 項目クリックの実体（質問元スレッドへ遷移して詳細パネルを開く）はページ層の責務。ここでは
- * AppLayout の `instructorQuestions` / `onInstructorQuestionClick` の描画のみを確認する。
- *
- * @summary サイドバーの「講師への質問」一覧（未読は常時表示・既読は折りたたみ・ショートカット）の表示確認
- */
+/** サイドバーの「講師への質問」一覧。未読は常時表示し、既読は「すべて見る」で展開する */
 export const WithInstructorQuestions: Story = {
   render: () => (
     <InteractiveAppLayout defaultOpen={true} instructorQuestions={mockInstructorQuestions} />
   ),
 }
 
-/**
- * 未読が無い状態。未読項目が無いときは、セクションに「すべて見る」だけが出る（既読は
- * デフォルトで隠れ、押すと展開）。未読を常時表示しつつ既読が縦幅を食わないことの確認用。
- *
- * @summary 未読なし時（「すべて見る」のみ）の表示確認
- */
+/** 未読が無いときは、セクションに「すべて見る」だけが出る */
 export const WithReadInstructorQuestionsOnly: Story = {
   render: () => (
     <InteractiveAppLayout
@@ -195,13 +170,7 @@ const mockCoursesWithClosed: SidebarCourse[] = [
   },
 ]
 
-/**
- * 提供終了したコースがある状態。通常の「受講中のコース」から外し、折りたたみの
- * 「提供終了したコース」に入れる。既定は折りたたみ。見出しは chevron → 文字の順で、
- * chevron の左端が他のセクション見出しの文字の左端に揃う。
- *
- * @summary 「提供終了したコース」の折りたたみ領域（既定は閉）
- */
+/** 提供終了したコースは「受講中のコース」から外し、既定で閉じた「提供終了したコース」に入れる */
 export const WithClosedCourses: Story = {
   render: () => <InteractiveAppLayout courses={mockCoursesWithClosed} />,
   play: async ({ canvas }) => {
@@ -213,12 +182,7 @@ export const WithClosedCourses: Story = {
   },
 }
 
-/**
- * 「提供終了したコース」を開いた状態。終了コースの行は見出しの文字の開始位置より右から始まり、
- * 他のセクションでコースの下に講義が入るのと同じ段差（縦線つき）で並ぶ。
- *
- * @summary 「提供終了したコース」を展開した状態
- */
+/** 「提供終了したコース」を開くと、コースの下の講義と同じ段差（縦線つき）で終了コースが並ぶ */
 export const ClosedCoursesExpanded: Story = {
   render: () => <InteractiveAppLayout courses={mockCoursesWithClosed} />,
   play: async ({ canvas }) => {
@@ -227,11 +191,7 @@ export const ClosedCoursesExpanded: Story = {
   },
 }
 
-/**
- * 表示中のコースが提供終了のとき。現在地が隠れないよう、折りたたみ領域を開いた状態で始める。
- *
- * @summary 終了コースを表示中は折りたたみ領域が開く
- */
+/** 表示中のコースが提供終了のときは、現在地が隠れないよう折りたたみ領域を開いて始める */
 export const ClosedCourseActive: Story = {
   render: () => (
     <InteractiveAppLayout courses={mockCoursesWithClosed} activeCourseSlug="nlp-2025f" />

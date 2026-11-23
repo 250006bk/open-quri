@@ -64,8 +64,7 @@ describe('OverlayPanel', () => {
     render(<ControlledHarness initialOpen={true} />)
     await screen.findByRole('dialog')
 
-    // Radix(RemoveScroll) は開いている間 body に data-scroll-locked を付与する。
-    // 実スクロール元（<main> 等のネストした overflow コンテナ）も含めてロックされる。
+    // Radix(RemoveScroll) は開いている間 body に data-scroll-locked を付与する
     expect(document.body).toHaveAttribute('data-scroll-locked')
 
     await user.keyboard('{Escape}')
@@ -123,9 +122,7 @@ describe('OverlayPanel', () => {
 
     await user.click(trigger)
     const dialog = await screen.findByRole('dialog')
-    // 開くとフォーカスがトリガーを離れ、パネル内に収まる。
-    // close 時のトリガーへの focus 復帰は Radix が担保するが jsdom では再現しないため
-    // 実ブラウザ / iOS Simulator で確認する（testing.md: jsdom で証明できない挙動は assert しない）。
+    // close 時のトリガーへの focus 復帰は jsdom では再現しないため、ここでは開いたときだけ確かめる
     await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true))
     expect(trigger).not.toHaveFocus()
   })
