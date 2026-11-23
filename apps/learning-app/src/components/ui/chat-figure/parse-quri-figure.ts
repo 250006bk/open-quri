@@ -125,6 +125,11 @@ export function parseQuriFigure(code: string): QuriFigure | null {
   } catch {
     return null
   }
-  if (!validateQuriFigure(data)) return null
+  try {
+    if (!validateQuriFigure(data)) return null
+  } catch {
+    // とても深い木は、スキーマの検証で呼び出しが尽きて例外になる。描けない図と同じく外す
+    return null
+  }
   return isDrawable(data) ? data : null
 }
