@@ -116,6 +116,15 @@ const mockPromptSuggestions = [
   '次に何を学ぶべき？',
 ]
 
+const materialGridColumns = (first: HTMLElement, second: HTMLElement) => {
+  const window = first.ownerDocument.defaultView!
+  const isMaterialGrid = (element: HTMLElement) =>
+    element.contains(second) && window.getComputedStyle(element).display === 'grid'
+  let grid = first.parentElement
+  while (grid && !isMaterialGrid(grid)) grid = grid.parentElement
+  return window.getComputedStyle(grid!).gridTemplateColumns.split(' ').length
+}
+
 /** 標準表示（講義スケジュール + 資料 + チャット履歴） */
 export const Default: Story = {
   args: {
@@ -132,6 +141,9 @@ export const Default: Story = {
     await expect(args.onMaterialClick).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'cmat-1', documentType: 'file' })
     )
+    await expect(
+      materialGridColumns(canvas.getByText('コースシラバス'), canvas.getByText('参考文献リスト'))
+    ).toBe(2)
   },
 }
 
@@ -210,6 +222,14 @@ export const MaterialCardLayoutLongTitles: Story = {
       (m, i) => ({ ...m, id: `long-${i}`, title: longMaterialTitles[i] })
     ),
     materialCardLayout: true,
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      materialGridColumns(
+        canvas.getByText(longMaterialTitles[0]),
+        canvas.getByText(longMaterialTitles[1])
+      )
+    ).toBe(3)
   },
 }
 
