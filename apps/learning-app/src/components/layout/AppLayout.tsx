@@ -81,7 +81,7 @@ interface AppLayoutProps {
   recentChats?: SidebarChat[]
   /** 現在選択中のチャットID */
   activeChatId?: string
-  /** 講師への質問の一覧。スレッド横断で表示する。 */
+  /** 講師への質問の一覧。回答が届いた質問がどのスレッドにあるか分からなくならないよう、スレッド横断で表示する。 */
   instructorQuestions?: SidebarInstructorQuestion[]
   /** ロードマップ・更新履歴ページを表示中か */
   activeChangelog?: boolean
@@ -104,7 +104,7 @@ interface AppLayoutProps {
   onLectureClick?: (courseSlug: string, lectureSlug: string) => void
   onChatClick?: (id: string) => void
   onRenameChat?: (id: string, title: string) => void | Promise<void>
-  /** 講師への質問の項目クリック（詳細パネルを開く） */
+  /** 講師への質問の項目クリック。質問元スレッドへの遷移と詳細パネルを開くのはページ層が担う */
   onInstructorQuestionClick?: (id: string) => void
   onSettings?: () => void
   onToggleTheme?: () => void
