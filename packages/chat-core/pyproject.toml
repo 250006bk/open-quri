@@ -9,6 +9,7 @@ dependencies = [
     "pydantic>=2.12.5",
     "pydantic-ai>=2.21.0,<3.0.0",
     "quri-primitives",
+    "referencing>=0.37.0",
 ]
 
 [tool.uv.sources]
