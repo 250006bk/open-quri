@@ -70,6 +70,25 @@ def test_利用者の見出しの設定に依らず追加した違反のパス�
     assert "file=b/a.py," in capsys.readouterr().out
 
 
+def test_hunk_をつなげる設定でも間の既存の違反を報告しない(repo, capsys):
+    base = _commit(repo, {"src/a.py": "a = 1\n" + MULTILINE_COMMENT + "b = 1\n"})
+    _commit(repo, {"src/a.py": "a = 2\n" + MULTILINE_COMMENT + "b = 2\n"})
+    _git(repo, "config", "diff.interHunkContext", "5")
+
+    assert main([base]) == 0
+    assert capsys.readouterr().out == ""
+
+
+def test_textconv_の設定があっても元のファイルの行番号で比べる(repo, capsys):
+    _commit(repo, {".gitattributes": "*.py diff=shifted\n"})
+    base = _commit(repo, {"src/a.py": MULTILINE_COMMENT})
+    _commit(repo, {"src/a.py": MULTILINE_COMMENT + "x = 1\n"})
+    _git(repo, "config", "diff.shifted.textconv", "sed 1d")
+
+    assert main([base]) == 0
+    assert capsys.readouterr().out == ""
+
+
 def test_rename_を無効にする設定でも動かしたファイルの既存の違反を報告しない(repo, capsys):
     base = _commit(repo, {"src/a.py": MULTILINE_COMMENT + "x = 1\n"})
     _git(repo, "mv", "src/a.py", "src/b.py")

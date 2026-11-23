@@ -1,15 +1,18 @@
 """git diff からの追加行の読み取りと、追加行に掛かる違反の絞り込み
 
-差分は `git diff -U0 --dst-prefix=b/` の出力を前提にする。文脈の行が無いので、hunk の新しい側の範囲がそのまま追加行になる。
+差分は `git diff --dst-prefix=b/` の出力を前提にする。hunk の本体を読み、文脈の行を除いた + の行だけを追加行と数える。
 """
 
 import re
+from collections.abc import Iterator
 
 from quri_lint_rules.findings import Finding
 
 NEW_FILE_HEADER = "+++ "
 DELETED_FILE = "/dev/null"
-HUNK_HEADER = re.compile(r"^@@ -\S+ \+(?P<start>\d+)(?:,(?P<count>\d+))? @@")
+HUNK_HEADER = re.compile(r"^@@ -\d+(?:,(?P<old>\d+))? \+(?P<start>\d+)(?:,(?P<new>\d+))? @@")
+# 「\ No newline at end of file」の行で、どちらの側の行にも数えない
+NO_NEWLINE_MARKER = "\\"
 # git が引用符で囲んだパスに使う C 言語の形のエスケープ。\ooo は UTF-8 の 1 バイト
 QUOTED_ESCAPE = re.compile(rb"\\(?:(?P<octal>[0-7]{3})|(?P<char>.))", re.DOTALL)
 C_ESCAPES = {b"a": 7, b"b": 8, b"t": 9, b"n": 10, b"v": 11, b"f": 12, b"r": 13, b'"': 34, b"\\": 92}
@@ -18,19 +21,40 @@ C_ESCAPES = {b"a": 7, b"b": 8, b"t": 9, b"n": 10, b"v": 11, b"f": 12, b"r": 13, 
 def parse_added_lines(diff: str) -> dict[str, set[int]]:
     added: dict[str, set[int]] = {}
     path: str | None = None
-    previous = ""
-    for line in diff.split("\n"):
-        # 追加行の中身が "++ b/…" でも見出しと取り違えないよう、"--- " の直後だけを見出しとする
-        is_header = line.startswith(NEW_FILE_HEADER) and previous.startswith("--- ")
-        previous = line
-        if is_header:
+    lines = iter(diff.split("\n"))
+    for line in lines:
+        # hunk の本体は _added_rows が読み切るので、ここに来る "+++ " の行はファイルの見出しに限る
+        if line.startswith(NEW_FILE_HEADER):
             path = _new_path(line.removeprefix(NEW_FILE_HEADER))
         elif path and (hunk := HUNK_HEADER.match(line)):
-            start = int(hunk["start"])
-            count = int(hunk["count"] or 1)
-            if count:
-                added.setdefault(path, set()).update(range(start, start + count))
+            rows = _added_rows(lines, hunk)
+            if rows:
+                added.setdefault(path, set()).update(rows)
     return added
+
+
+def _added_rows(lines: Iterator[str], hunk: re.Match[str]) -> set[int]:
+    old_remaining = int(hunk["old"] or 1)
+    new_remaining = int(hunk["new"] or 1)
+    row = int(hunk["start"])
+    rows: set[int] = set()
+    while old_remaining or new_remaining:
+        line = next(lines, None)
+        if line is None:
+            break
+        if line.startswith(NO_NEWLINE_MARKER):
+            continue
+        if line.startswith("+"):
+            rows.add(row)
+            row += 1
+            new_remaining -= 1
+        elif line.startswith("-"):
+            old_remaining -= 1
+        else:
+            row += 1
+            old_remaining -= 1
+            new_remaining -= 1
+    return rows
 
 
 def _new_path(name: str) -> str | None:

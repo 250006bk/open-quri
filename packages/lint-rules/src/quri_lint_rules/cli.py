@@ -55,6 +55,7 @@ def _added_lines_diff(base: str) -> str:
         "--unified=0",
         "--no-color",
         "--no-ext-diff",
+        "--no-textconv",
         "--src-prefix=a/",
         "--dst-prefix=b/",
         "--find-renames",

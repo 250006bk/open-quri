@@ -92,3 +92,26 @@ def test_引用符で囲んだパスの8進数のエスケープを_UTF_8_とし
     header = '+++ "b/\\343\\203\\216\\343\\203\\274\\343\\203\\210.py"'
 
     assert parse_added_lines(_diff_of(header)) == {"ノート.py": {1}}
+
+
+def test_hunk_の中の文脈の行を追加行に数えない():
+    diff = """\
+--- a/src/a.py
++++ b/src/a.py
+@@ -1,4 +1,4 @@
+-a = 1
++a = 2
+ # 既存 1
+ # 既存 2
+-b = 1
++b = 2
+\\ No newline at end of file
+"""
+
+    assert parse_added_lines(diff) == {"src/a.py": {1, 4}}
+
+
+def test_削除だけのファイルは追加行の一覧に含めない():
+    diff = "--- a/src/a.py\n+++ b/src/a.py\n@@ -2 +1,0 @@\n-x = 1\n"
+
+    assert parse_added_lines(diff) == {}
