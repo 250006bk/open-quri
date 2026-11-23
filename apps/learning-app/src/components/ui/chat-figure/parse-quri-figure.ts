@@ -52,7 +52,7 @@ function treeShape(node: QuriFigureTreeNode): { depth: number; leaves: number } 
   }
 }
 
-/** JSON Schema では書けない条件（番号の参照、描ける点、木の大きさ）を満たすか。 */
+/** JSON Schema では書けない条件（番号の参照、行や列や層の数、描ける点、木の大きさ）を満たすか。 */
 function isDrawable(figure: QuriFigure): boolean {
   switch (figure.kind) {
     case 'function_plot':
@@ -73,17 +73,26 @@ function isDrawable(figure: QuriFigure): boolean {
           inRange(message.from, figure.actors.length) && inRange(message.to, figure.actors.length)
       )
     case 'grid':
-      return figure.panels.every((panel) =>
-        (panel.highlight ?? []).every(
-          ([row, col]) => inRange(row, panel.cells.length) && inRange(col, panel.cells[row].length)
+      return figure.panels.every((panel) => {
+        const columns = panel.cells[0].length
+        // 行ごとにマスの数が違うと、見出しと列がずれた表になる
+        return (
+          panel.cells.every((row) => row.length === columns) &&
+          (panel.col_labels ?? []).length <= columns &&
+          (panel.row_labels ?? []).length <= panel.cells.length &&
+          (panel.highlight ?? []).every(
+            ([row, col]) => inRange(row, panel.cells.length) && inRange(col, columns)
+          )
         )
-      )
+      })
     case 'network':
-      return figure.panels.every((panel) =>
-        (panel.dropped ?? []).every(
-          ([layer, neuron]) =>
-            inRange(layer, panel.neurons.length) && inRange(neuron, panel.neurons[layer])
-        )
+      return figure.panels.every(
+        (panel) =>
+          (panel.layer_labels ?? []).length <= panel.neurons.length &&
+          (panel.dropped ?? []).every(
+            ([layer, neuron]) =>
+              inRange(layer, panel.neurons.length) && inRange(neuron, panel.neurons[layer])
+          )
       )
     case 'tree': {
       const { depth, leaves } = treeShape(figure.root)

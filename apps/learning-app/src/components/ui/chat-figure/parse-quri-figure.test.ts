@@ -248,7 +248,42 @@ describe('parseQuriFigure', () => {
       expect(parseQuriFigure(json(figure))).toBeNull()
     })
   })
+
+  describe('行や列や層の数と合わないものは null を返す', () => {
+    it.each([
+      ['行ごとにマスの数が違う', withGridPanel({ cells: [['1', '2', '3'], ['4', '5'], ['6']] })],
+      ['列の見出しがマスの列より多い', withGridPanel({ col_labels: ['a', 'b', 'c', 'd'] })],
+      ['行の見出しがマスの行より多い', withGridPanel({ row_labels: ['a', 'b', 'c', 'd'] })],
+      ['層の名前が層より多い', withNetworkLabels(['入力', '中間', '出力'])],
+    ])('%s', (_, figure) => {
+      expect(parseQuriFigure(json(figure))).toBeNull()
+    })
+
+    it.each([
+      ['列の見出しがマスの列より少ない', withGridPanel({ col_labels: ['a', 'b'] })],
+      ['層の名前が層より少ない', withNetworkLabels(['入力'])],
+    ])('%s ときは、足りない所を空けて読み取る', (_, figure) => {
+      expect(parseQuriFigure(json(figure))).toEqual(figure)
+    })
+  })
 })
+
+function withGridPanel(change: {
+  cells?: string[][]
+  col_labels?: string[]
+  row_labels?: string[]
+}) {
+  const [panel] = quriFigureExamples.grid.panels
+  return { ...quriFigureExamples.grid, panels: [{ ...panel, ...change }] }
+}
+
+function withNetworkLabels(layerLabels: string[]) {
+  const [first, second] = quriFigureExamples.network.panels
+  return {
+    ...quriFigureExamples.network,
+    panels: [{ ...first, layer_labels: layerLabels }, second],
+  }
+}
 
 function withKernel(kernel: number) {
   const [first, second] = quriFigureExamples.network.panels
