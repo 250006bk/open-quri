@@ -72,3 +72,23 @@ def test_ファイルの見出しに似た追加行をファイルの見出し�
 """
 
     assert parse_added_lines(diff) == {"src/a.py": {1, 2, 8}}
+
+
+def _diff_of(header: str) -> str:
+    return f"--- a/x\n{header}\n@@ -0,0 +1 @@\n+x = 1\n"
+
+
+def test_空白を含むパスの見出しの末尾のタブを除く():
+    assert parse_added_lines(_diff_of("+++ b/with space.py\t")) == {"with space.py": {1}}
+
+
+def test_引用符で囲んだパスのエスケープを戻す():
+    header = '+++ "b/tab\\tname \\"q\\" back\\\\slash.py"'
+
+    assert parse_added_lines(_diff_of(header)) == {'tab\tname "q" back\\slash.py': {1}}
+
+
+def test_引用符で囲んだパスの8進数のエスケープを_UTF_8_として戻す():
+    header = '+++ "b/\\343\\203\\216\\343\\203\\274\\343\\203\\210.py"'
+
+    assert parse_added_lines(_diff_of(header)) == {"ノート.py": {1}}

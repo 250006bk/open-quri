@@ -1,7 +1,7 @@
 [project]
 name = "quri-lint-rules"
 version = "0.1.0"
-description = "Custom lint rules that ESLint and ruff do not provide, checked on the lines a change adds"
+description = "ESLint と ruff にない自作の lint ルールを、変更で追加した行に当てる"
 requires-python = ">=3.13"
 dependencies = [
     "ast-grep-cli>=0.51.3",
@@ -32,8 +32,8 @@ target-version = "py313"
 
 [tool.ruff.lint]
 select = [
-    "E",  # pycodestyle errors
-    "W",  # pycodestyle warnings
+    "E",  # pycodestyle のエラー
+    "W",  # pycodestyle の警告
     "F",  # pyflakes
     "I",  # isort
     "B",  # flake8-bugbear
@@ -41,5 +41,5 @@ select = [
     "UP", # pyupgrade
 ]
 ignore = [
-    "E501", # line too long (handled by formatter)
+    "E501", # 行の長さ（formatter に任せる）
 ]

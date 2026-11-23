@@ -51,6 +51,35 @@ def test_追加した複数行コメントを報告して失敗する(repo, caps
     ]
 
 
+@pytest.mark.parametrize("path", ["with space.py", "tab\tname.py", 'quo"te.py', "ノート.py"])
+def test_特殊な文字を含むパスでも追加した違反を報告する(repo, capsys, path):
+    base = _commit(repo, {"README.md": "x\n"})
+    _commit(repo, {path: MULTILINE_COMMENT})
+
+    assert main([base]) == 1
+    assert "title=py-multiline-comment::" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("config", ["diff.mnemonicPrefix", "diff.noprefix"])
+def test_利用者の見出しの設定に依らず追加した違反のパスを読み取る(repo, capsys, config):
+    base = _commit(repo, {"README.md": "x\n"})
+    _commit(repo, {"b/a.py": MULTILINE_COMMENT})
+    _git(repo, "config", config, "true")
+
+    assert main([base]) == 1
+    assert "file=b/a.py," in capsys.readouterr().out
+
+
+def test_rename_を無効にする設定でも動かしたファイルの既存の違反を報告しない(repo, capsys):
+    base = _commit(repo, {"src/a.py": MULTILINE_COMMENT + "x = 1\n"})
+    _git(repo, "mv", "src/a.py", "src/b.py")
+    _commit(repo, {})
+    _git(repo, "config", "diff.renames", "false")
+
+    assert main([base]) == 0
+    assert capsys.readouterr().out == ""
+
+
 def test_ast_grep_のルールの違反を追加すると報告して失敗する(repo, capsys):
     base = _commit(repo, {"README.md": "x\n"})
     _commit(repo, {"pkg/domain/job.py": MUTABLE_DATACLASS})

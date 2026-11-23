@@ -46,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _added_lines_diff(base: str) -> str:
-    # 作業ツリーのファイルを読むので、HEAD ではなく作業ツリーと比べて行番号を揃える
+    # 読むのは作業ツリーのファイルなので作業ツリーと比べ、見出しと rename の扱いは git の設定に依らず明示する
     return _git(
         "-c",
         "core.quotePath=false",
@@ -55,6 +55,9 @@ def _added_lines_diff(base: str) -> str:
         "--unified=0",
         "--no-color",
         "--no-ext-diff",
+        "--src-prefix=a/",
+        "--dst-prefix=b/",
+        "--find-renames",
         "--ignore-submodules",
         "--diff-filter=d",
         base,
@@ -63,7 +66,13 @@ def _added_lines_diff(base: str) -> str:
 
 
 def _git(*args: str) -> str:
-    return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
+    return subprocess.run(
+        ["git", *args],
+        check=True,
+        capture_output=True,
+        encoding="utf-8",
+        errors="surrogateescape",
+    ).stdout
 
 
 if __name__ == "__main__":

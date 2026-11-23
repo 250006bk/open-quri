@@ -16,7 +16,7 @@ def scan(paths: list[str]) -> list[Finding]:
     if not paths:
         return []
     result = subprocess.run(
-        ["ast-grep", "scan", "--config", str(SGCONFIG), "--json=stream", *paths],
+        ["ast-grep", "scan", "--config", str(SGCONFIG), "--json=stream", "--", *paths],
         capture_output=True,
         text=True,
     )
