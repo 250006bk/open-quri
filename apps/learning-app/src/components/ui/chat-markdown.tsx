@@ -15,11 +15,16 @@ import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import { CodeBlock } from './code-block'
 
-/** 図のコードは図が出たときだけ読み込む。lazy は失敗を覚え続けるので、失敗したら作り直す。 */
+/** 読み込みに失敗してから読み込み直すまでの時間。回答が流れている間に、届いた文字ごとに読み込み直さない。 */
+const FIGURE_RELOAD_DELAY_MS = 10_000
+
+/** 図のコードは図が出たときだけ読み込む。lazy は失敗を覚え続けるので、失敗したら少し待って作り直す。 */
 const loadChatFigureBlock = () =>
   lazy(() =>
     import('./chat-figure/chat-figure-block').catch((error: unknown) => {
-      ChatFigureBlock = loadChatFigureBlock()
+      setTimeout(() => {
+        ChatFigureBlock = loadChatFigureBlock()
+      }, FIGURE_RELOAD_DELAY_MS)
       throw error
     })
   )
