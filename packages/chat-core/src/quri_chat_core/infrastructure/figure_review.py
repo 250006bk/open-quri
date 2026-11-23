@@ -79,7 +79,6 @@ async def review_figure(
     question: str,
     answer_before: str,
     figure_json: str,
-    timeout: float,
     usage: RunUsage,
 ) -> str | None:
     """図を見直し、出す図の JSON を返す。図を出さないときは None を返す。
@@ -87,7 +86,6 @@ async def review_figure(
     誤りがなければ元の図、誤りがあれば直した図を返す。直した図が描けなければ、
     問題を伝えて直させる。それでも描けないときや、見直しに失敗したときは、
     誤りを含むかもしれない図を出すより、図を外して本文だけにする。
-    timeout 秒で終わらなければ、見直しに失敗したものとする。
     使ったトークンは、直させた分も含めて usage に足す。
     """
     started = time.monotonic()
@@ -129,8 +127,7 @@ async def review_figure(
         f"Figure JSON:\n{figure_json}"
     )
     try:
-        async with asyncio.timeout(timeout):
-            review = (await agent.run(prompt, usage=usage)).output
+        review = (await agent.run(prompt, usage=usage)).output
     except Exception as error:
         # 例外の文面と連鎖は図の値や違反の文面を含みうるので、型の名前だけを残す
         logger.warning("図の見直しに失敗したため、図を外す: %s", type(error).__name__)
@@ -196,8 +193,8 @@ _OPEN_FENCE = re.compile(
     r"^ {0,3}(`{3,}|~{3,})[ \t]*quri-figure(?=[ \t\r\n])[^\n]*\n", re.MULTILINE
 )
 
-ReviewFigure = Callable[[str, str, float], Awaitable[str | None]]
-"""図の前の本文、図の JSON、使える秒数を受け取り、出す図の JSON か、図を出さないときは None を返す。"""
+ReviewFigure = Callable[[str, str], Awaitable[str | None]]
+"""図の前の本文と図の JSON を受け取り、出す図の JSON か、図を出さないときは None を返す。"""
 
 
 class FigureBlockReviewer:
@@ -293,7 +290,11 @@ class FigureBlockReviewer:
             return None
         started = time.monotonic()
         try:
-            return await self._review("".join(self._emitted), figure_json, self._budget_seconds)
+            async with asyncio.timeout(self._budget_seconds):
+                return await self._review("".join(self._emitted), figure_json)
+        except TimeoutError:
+            _log_outcome("out_of_time", started)
+            return None
         finally:
             self._budget_seconds -= time.monotonic() - started
 

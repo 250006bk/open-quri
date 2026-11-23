@@ -301,12 +301,11 @@ class PydanticAIChatEngine:
         review_usage = RunUsage()
         figure_blocks = (
             FigureBlockReviewer(
-                lambda answer_before, figure_json, timeout: review_figure(
+                lambda answer_before, figure_json: review_figure(
                     self._model,
                     question=message,
                     answer_before=answer_before,
                     figure_json=figure_json,
-                    timeout=timeout,
                     usage=review_usage,
                 )
             )
