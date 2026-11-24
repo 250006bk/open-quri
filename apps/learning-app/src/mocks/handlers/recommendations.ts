@@ -63,8 +63,7 @@ export const recommendationsHandlers = [
     const lectureSlug = url.searchParams.get('lecture_slug')
     const courseSlug = url.searchParams.get('course_slug')
 
-    // 講義スコープは course_slug + lecture_slug の組み合わせでのみ成立する
-    // （フック仕様・本番 API と揃える。lecture_slug 単独では講義スコープにしない）。
+    // 本番 API と同じく、lecture_slug 単独では講義スコープにしない
     if (courseSlug && lectureSlug) {
       return HttpResponse.json(lectureRecommendedTopics)
     }

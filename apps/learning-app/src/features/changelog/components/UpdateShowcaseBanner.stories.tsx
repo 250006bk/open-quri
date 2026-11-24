@@ -56,22 +56,13 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-/**
- * デスクトップのアプリ上に表示され、背後も操作できる通常状態。
- *
- * @summary アプリに重なった通常の表示（デスクトップ）
- */
+/** デスクトップのアプリ上に重なり、背後も操作できる通常状態 */
 export const InApp: Story = {
   globals: { viewport: { value: 'desktop' } },
   render: () => <AppWithBanner title={SHORT_TITLE} sidebarOpen={true} />,
 }
 
-/**
- * 閉じる ✕ が出ている状態。普段はバナーにカーソルを乗せたときだけ現れる
- * （カーソルを持たないタッチ端末では常に出る）。
- *
- * @summary ✕ が出た状態
- */
+/** 閉じる ✕ が出た状態。普段はカーソルを乗せたときだけ現れ、タッチ端末では常に出る */
 export const Dismissible: Story = {
   globals: { viewport: { value: 'desktop' } },
   render: () => <AppWithBanner title={SHORT_TITLE} sidebarOpen={true} />,
@@ -86,23 +77,15 @@ export const Dismissible: Story = {
   ],
 }
 
-/**
- * 題名が長いアップデートの場合。2 行を超える分は省略記号で切るので、伸びるのは 1 行ぶんまで。
- *
- * @summary 題名が 2 行に収まらない場合
- */
+/** 題名が 2 行に収まらない場合。超える分は省略記号で切る */
 export const LongTitle: Story = {
   globals: { viewport: { value: 'desktop' } },
   render: () => <AppWithBanner title={LONG_TITLE} sidebarOpen={true} />,
 }
 
-/**
- * スマートフォン幅での表示。画面左下に出て、画面幅から左右 16px を引いた幅まで縮む。
- * サイドバーを開いた状態は対象外（`UpdateShowcase` 側でバナーが隠れる）。
- *
- * @summary スマートフォン幅（サイドバーを閉じているとき）
- */
+/** スマートフォン幅では画面左下に出て、画面幅から左右 16px を引いた幅まで縮む */
 export const Mobile: Story = {
+  // サイドバーを開くと `UpdateShowcase` 側でバナーが隠れるため、閉じた状態で描画する
   globals: { viewport: { value: 'iphonePro' } },
   render: () => <AppWithBanner title={LONG_TITLE} sidebarOpen={false} />,
 }
