@@ -18,6 +18,36 @@ valid:
         type = enum.user_status
       }
     }
+  - |
+    table "users" {
+      check "check_preferred_locale_supported" {
+        expr = "preferred_locale = ANY (supported_locales)"
+      }
+    }
+  - |
+    table "users" {
+      check "check_preferred_locale_supported" {
+        expr = "(preferred_locale)::text = ANY ((supported_locales)::text[])"
+      }
+    }
+  - |
+    table "papers" {
+      check "check_reviewer_differs" {
+        expr = "reviewer_id IN (author_id, editor_id) IS NOT TRUE"
+      }
+    }
+  - |
+    table "papers" {
+      check "check_title_not_placeholder" {
+        expr = "title <> 'IN (1)'"
+      }
+    }
+  - |
+    table "papers" {
+      check "check_title_not_placeholder" {
+        expr = "title <> 'x = ANY (ARRAY[''a''])'"
+      }
+    }
 invalid:
   - |
     table "papers" {
@@ -35,5 +65,23 @@ invalid:
     table "papers" {
       check "papers_source_check" {
         expr = "((source)::text = ANY ((ARRAY['arxiv'::character varying, 'manual'::character varying])::text[]))"
+      }
+    }
+  - |
+    table "papers" {
+      check "papers_level_check" {
+        expr = "level IN (1, 2, 3)"
+      }
+    }
+  - |
+    table "papers" {
+      check "papers_source_check" {
+        expr = "label <> 'x' AND source IN ('a (b)', 'c, d', 'it''s')"
+      }
+    }
+  - |
+    table "papers" {
+      check "papers_source_check" {
+        expr = "source = ANY (ARRAY['arxiv', 'manual'])"
       }
     }

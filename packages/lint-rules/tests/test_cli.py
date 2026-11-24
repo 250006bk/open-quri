@@ -128,12 +128,15 @@ def test_schema_hcl_に追加した規約違反を報告して既存のテーブ
     _commit(repo, {"schema/schema.hcl": legacy.replace("bigint", "text") + added})
 
     assert main([base, "schema/schema.hcl"]) == 1
-    assert capsys.readouterr().out.splitlines() == [
-        "::error file=schema/schema.hcl,line=6,endLine=6,title=hcl-schema-table-created-at::"
-        "Add a created_at column (timestamptz, default now()) to every table in the Atlas schema.",
-        "::error file=schema/schema.hcl,line=11,endLine=11,title=hcl-schema-no-check-in::"
-        "Use a PostgreSQL enum for a fixed set of values instead of a CHECK constraint with IN or ANY.",
-    ]
+    # 同じファイルの中の違反の順番は ast-grep のルールの順番に依るので、順番は問わない
+    assert sorted(capsys.readouterr().out.splitlines()) == sorted(
+        [
+            "::error file=schema/schema.hcl,line=6,endLine=6,title=hcl-schema-table-created-at::"
+            "Add a created_at column (timestamptz, default now()) to every table in the Atlas schema.",
+            "::error file=schema/schema.hcl,line=11,endLine=11,title=hcl-schema-no-check-in::"
+            "Use a PostgreSQL enum for a fixed set of values instead of a CHECK constraint with IN or ANY.",
+        ]
+    )
 
 
 def test_既存の行の違反は報告しない(repo, capsys):

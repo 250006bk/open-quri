@@ -13,7 +13,7 @@ ESLint と ruff にない自作の lint ルールを置くパッケージです�
 | `py-domain-dataclass-frozen` | ast-grep（[`rules/`](rules)） | `domain` ディレクトリの下の dataclass は `frozen=True` にする |
 | `py-multiline-comment` | `tokenize`（[`multiline_comments.py`](src/quri_lint_rules/multiline_comments.py)） | コメントは 1 塊 1 行までにする |
 | `hcl-schema-table-created-at` | ast-grep（[`rules/`](rules)） | Atlas の `schema.hcl` のテーブルには `created_at` 列を置く |
-| `hcl-schema-no-check-in` | ast-grep（[`rules/`](rules)） | Atlas の `schema.hcl` で、決まった値の集合を `CHECK` の `IN`・`ANY` で表さず、enum にする |
+| `hcl-schema-no-check-in` | ast-grep（[`rules/`](rules)） | Atlas の `schema.hcl` で、リテラルだけを並べた値の集合を `CHECK` の `IN`・`ANY` で表さず、enum にする（列との比較や、文字列定数の中の `IN` は対象にしない） |
 
 `py-multiline-comment` は、TypeScript の `quri/no-multiline-comment` と同じ数え方をします。
 
