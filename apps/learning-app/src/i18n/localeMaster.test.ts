@@ -1,10 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import locales from '@quri/contracts/locales'
 
-/**
- * 言語マスタ (packages/contracts/locales/locales.json) の形式検証。
- * contracts 変更時に frontend-ci でマスタの不正（形式・code の重複・ja / en の欠落）を検知する。
- */
+// contracts の変更で壊れたマスタを frontend-ci で検知する
 describe('言語マスタ locales.json', () => {
   it.each(locales)('$code のエントリが形式どおりである', (entry) => {
     expect(entry).toEqual({

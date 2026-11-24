@@ -1,7 +1,3 @@
-/**
- * Auth0 テスト用ヘルパー
- * @auth0/auth0-react のモックを提供する
- */
 import { vi } from 'vitest'
 
 export interface MockAuth0State {
