@@ -8,7 +8,7 @@ import type { RecommendationScope } from '../types'
 /** 返す推薦質問の最大件数。チャット入力欄上のサジェスト pill 表示用の上限。 */
 const MAX_QUESTIONS = 4
 
-/** 苦手トピックの推薦を質問テンプレートに当てはめて返す。チャットの推薦カードと home のサジェストで共用する */
+/** 苦手トピックの推薦を `recommended_topic_question_template`（ja: 「{topic}とはなんですか？」）に当てはめて質問にする。チャットの推薦カードと home のサジェストで共用する */
 export function useRecommendedQuestions(scope?: RecommendationScope): {
   questions: string[]
   isLoading: boolean
