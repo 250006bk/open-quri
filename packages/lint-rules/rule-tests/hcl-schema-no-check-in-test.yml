@@ -31,6 +31,18 @@ valid:
       }
     }
   - |
+    table "users" {
+      check "check_preferred_locale_supported" {
+        expr = "preferred_locale = ANY (ARRAY['en', 'ja'] || supported_locales)"
+      }
+    }
+  - |
+    table "users" {
+      check "check_preferred_locale_supported" {
+        expr = "preferred_locale = ANY ((ARRAY['en'::text] || supported_locales)::text[])"
+      }
+    }
+  - |
     table "papers" {
       check "check_reviewer_differs" {
         expr = "reviewer_id IN (author_id, editor_id) IS NOT TRUE"
