@@ -1,12 +1,4 @@
-/**
- * 推薦の絞り込みスコープ。
- *
- * - 未指定: 所属コース横断の推薦
- * - `courseSlug` のみ: そのコースに絞った推薦
- * - `courseSlug` + `lectureSlug`: その講義に絞った推薦
- *
- * `lectureSlug` のみ（`courseSlug` なし）は無効で、講義スコープにはならない。
- */
+/** 未指定は所属コース横断。`lectureSlug` は `courseSlug` と組で渡したときだけ講義に絞る */
 export type RecommendationScope = {
   courseSlug?: string
   lectureSlug?: string

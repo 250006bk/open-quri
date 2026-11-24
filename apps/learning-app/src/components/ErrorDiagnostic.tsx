@@ -7,13 +7,7 @@ interface ErrorDiagnosticProps {
   errorDetail: string | null
 }
 
-/**
- * エラー画面共通の診断情報ブロック。
- *
- * 診断コードを画面に表示し (スクリーンショットでの共有用)、時刻・URL・UserAgent
- * を含むテキストをコピーできるようにする。AuthApiProvider / AuthGuard / 全体の
- * ErrorBoundary など複数のエラー表示で再利用する。
- */
+/** 受講生は開発者ツールを開けないことが多いため、スクリーンショットで原因を切り分けられる診断情報を出す。 */
 export default function ErrorDiagnostic({ errorDetail }: ErrorDiagnosticProps) {
   const t = useTranslation()
   const [copied, setCopied] = useState(false)

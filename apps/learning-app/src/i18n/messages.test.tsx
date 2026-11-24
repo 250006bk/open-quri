@@ -3,9 +3,6 @@ import { act, render, screen } from '@testing-library/react'
 import { applyLocale } from '@/lib/i18n'
 import { useTranslation } from '@/i18n/messages'
 
-/**
- * locale に束縛された翻訳関数が React の locale 購読で更新されることを確認する。
- */
 function ProbeChild() {
   const t = useTranslation()
   return <div data-testid="probe">{t('home_greeting')}</div>

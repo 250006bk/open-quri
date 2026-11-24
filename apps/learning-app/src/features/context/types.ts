@@ -10,30 +10,18 @@ export type ContextReference =
   | {
       type: 'material'
       materialId: string
-      /**
-       * 添付したドキュメントの ID。添付時に表示していた版へ固定し、送信前後の言語設定では
-       * 選び直さない。旧サーバーの応答では undefined、サーバーが参照先を特定できなかった参照は null。
-       */
+      /** 添付時に表示していた版で、言語設定では選び直さない。旧サーバーでは undefined、特定できなかった参照は null */
       documentId?: string | null
       label: string
     }
   | { type: 'probing_result'; probingResultId: string; label: string }
 
-/**
- * 添付して送れる参照か。サーバーが固定先を特定できなかった教材参照（`documentId: null`）は利用不可で、
- * 添付状態に残すと、画面には出ているのに送信では黙って除かれる食い違いになる。
- * 省いて送ると、サーバーが言語設定で別の版へ選び直すか 422 で拒否するため、再送もしない。
- */
+/** 固定先のない教材参照は、送れば別の版に選び直されるか 422 になり、省けば表示と送信が食い違うので添付させない */
 export function isAttachableReference(ref: ContextReference): boolean {
   return ref.type !== 'material' || ref.documentId !== null
 }
 
-/**
- * ContextPicker で選んだ教材 → 教材添付参照。
- *
- * 選んだ時点で一覧に表示していたドキュメント（`documentId`）をここで固定する。送信時に一覧から
- * 引き直すと、添付後に言語設定を変えた場合に別のドキュメントへ付け替わってしまう。
- */
+/** 選んだ時点で表示していた版に固定する。送信時に引き直すと、言語設定の変更で別の版に付け替わる */
 export function toMaterialReference(item: PromptInputContextItem): ContextReference {
   return {
     type: 'material',

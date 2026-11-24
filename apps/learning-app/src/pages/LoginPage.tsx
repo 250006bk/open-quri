@@ -8,8 +8,7 @@ export default function LoginPage() {
   const { loginWithRedirect } = useAuth0()
 
   useEffect(() => {
-    // 未認証訪問者は AuthApiProvider を経由しないため、ここで初回 page_view を送る
-    // (user_id は付かない。ログイン完了後の初回 page_view は AuthApiProvider が送る)
+    // 未認証の訪問者は AuthApiProvider を通らないため、user_id なしの初回 page_view をここで送る
     sendInitialPageView()
   }, [])
 

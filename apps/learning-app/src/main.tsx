@@ -15,9 +15,6 @@ initAnalytics()
 
 // Start MSW in development mode (only when API is not configured)
 async function enableMocking() {
-  // Skip mocking if:
-  // 1. Not in development mode
-  // 2. API base URL is configured (e.g., Docker Compose environment)
   if (import.meta.env.MODE !== 'development') {
     return
   }

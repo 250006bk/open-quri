@@ -86,7 +86,7 @@
   "course_recent_chats_heading": "Discussions récentes",
   "course_lecture_next_badge": "Prochaine séance",
   "course_lecture_date_unknown": "À déterminer",
-  "course_closed_notice": "Ce cours n'est plus proposé. Ses supports ne peuvent plus être utilisés, y compris comme source des réponses du chat, mais vous pouvez toujours consulter vos anciens chats et l'historique de vos vérifications de compréhension.",
+  "course_closed_notice": "Ce cours n'est plus proposé. Ses supports ne sont plus consultables et le chat IA ne s'y référera plus. Vous pouvez toujours consulter vos anciens chats et l'historique de vos vérifications de compréhension.",
 
   "lecture_label": "Séance",
   "lecture_prompt_placeholder": "Posez une question sur cette séance…",
