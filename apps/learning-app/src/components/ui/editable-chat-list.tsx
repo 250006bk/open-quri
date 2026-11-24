@@ -11,9 +11,7 @@ export type EditableChatItem = {
   title: string
 }
 
-/**
- * チャット履歴行の選択・名前変更・編集終了後のフォーカス復帰を共通化する。
- */
+/** チャット履歴行の選択・名前変更・編集終了後のフォーカス復帰を共通化する */
 export function EditableChatList<T extends EditableChatItem>({
   chats,
   activeChatId,
@@ -35,9 +33,7 @@ export function EditableChatList<T extends EditableChatItem>({
   const [editingId, setEditingId] = React.useState<string | null>(null)
   const titleButtonRefs = React.useRef(new Map<string, HTMLButtonElement>())
 
-  // 名前変更は await の後に確定されるため、再レンダリングが requestAnimationFrame より
-  // 後にずれ込み、タイトルボタンが未マウントのままフォーカスが失われることがある。
-  // そのためコミット後の effect でフォーカスを戻す。
+  // 名前変更は await 後に確定し再レンダリングが requestAnimationFrame より遅れうるため、コミット後の effect でフォーカスを戻す
   const focusAfterEditRef = React.useRef<string | null>(null)
 
   const endEditing = (chatId: string) => {

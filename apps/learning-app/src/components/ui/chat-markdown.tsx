@@ -89,11 +89,7 @@ const autoDirectionComponents = Object.fromEntries(
   autoDirectionTags.map((tag) => [tag, autoDirection(tag)])
 ) as Pick<Components, (typeof autoDirectionTags)[number]>
 
-/**
- * react-markdown の components.pre に渡すレンダラ。
- * fenced code block は <pre><code class="language-xxx">...</code></pre> で来るので、
- * 子要素から言語とコード本文を抽出して CodeBlock に委譲する。
- */
+/** fenced code block は <pre><code class="language-*"> で来るので、言語と本文を取り出して CodeBlock に委譲する */
 function PreRenderer({ children }: { children?: React.ReactNode }) {
   if (!isValidElement(children))
     return (
