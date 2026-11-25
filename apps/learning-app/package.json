@@ -26,8 +26,7 @@
     "test:math-layout": "node scripts/check-chat-math-layout.mjs"
   },
   "dependencies": {
-    "@auth0/auth0-react": "^2.15.0",
-    "@quri/auth": "workspace:*",
+    "@quri/auth-react": "workspace:*",
     "@quri/contracts": "workspace:*",
     "@quri/material-viewer": "workspace:*",
     "@quri/ui": "workspace:*",

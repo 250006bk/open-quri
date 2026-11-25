@@ -1,7 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import { BrowserRouter, useNavigate } from 'react-router-dom'
-import { Auth0Provider, type AppState } from '@auth0/auth0-react'
-import { OidcAuthProvider } from '@quri/auth'
+import { Auth0AuthProvider, OidcAuthProvider } from '@quri/auth-react'
 import createQueryClient from 'openapi-react-query'
 import AuthGuard from '@/components/AuthGuard'
 import AuthApiProvider from '@/components/AuthApiProvider'
@@ -33,8 +32,16 @@ function MswApiProvider({ children }: { children: React.ReactNode }) {
   )
 }
 
-/** onRedirectCallback で useNavigate を使うため、Auth0Provider を BrowserRouter の内側で組み立てる。 */
-function Auth0ProviderWithNavigate({
+/** ログインから戻ったら login に渡した returnTo へ移る。useNavigate を使うので BrowserRouter の内側に置く */
+function useNavigateAfterLogin() {
+  const navigate = useNavigate()
+  return useCallback(
+    (returnTo: string | undefined) => navigate(resolveReturnTo(returnTo), { replace: true }),
+    [navigate]
+  )
+}
+
+function Auth0LoginProvider({
   domain,
   clientId,
   audience,
@@ -45,32 +52,21 @@ function Auth0ProviderWithNavigate({
   audience: string
   children: React.ReactNode
 }) {
-  const navigate = useNavigate()
-
-  const onRedirectCallback = useCallback(
-    (appState?: AppState) => {
-      navigate(resolveReturnTo(appState?.returnTo), { replace: true })
-    },
-    [navigate]
-  )
-
+  const onLoginComplete = useNavigateAfterLogin()
   return (
-    <Auth0Provider
+    <Auth0AuthProvider
       domain={domain}
       clientId={clientId}
-      authorizationParams={{
-        redirect_uri: window.location.origin,
-        audience,
-      }}
-      onRedirectCallback={onRedirectCallback}
+      audience={audience}
+      redirectUri={window.location.origin}
+      onLoginComplete={onLoginComplete}
     >
       {children}
-    </Auth0Provider>
+    </Auth0AuthProvider>
   )
 }
 
-/** onRedirectCallback で useNavigate を使うため、OidcAuthProvider を BrowserRouter の内側で組み立てる。 */
-function OidcAuthProviderWithNavigate({
+function OidcLoginProvider({
   authority,
   clientId,
   children,
@@ -79,21 +75,13 @@ function OidcAuthProviderWithNavigate({
   clientId: string
   children: React.ReactNode
 }) {
-  const navigate = useNavigate()
-
-  const onRedirectCallback = useCallback(
-    (appState?: AppState) => {
-      navigate(resolveReturnTo(appState?.returnTo), { replace: true })
-    },
-    [navigate]
-  )
-
+  const onLoginComplete = useNavigateAfterLogin()
   return (
     <OidcAuthProvider
       authority={authority}
       clientId={clientId}
       redirectUri={window.location.origin}
-      onRedirectCallback={onRedirectCallback}
+      onLoginComplete={onLoginComplete}
     >
       {children}
     </OidcAuthProvider>
@@ -128,7 +116,7 @@ function App() {
   const t = useTranslation()
   const mode = resolveApiMode()
 
-  // MSW モード時（VITE_API_BASE_URL 未設定）は Auth0 をバイパスする
+  // MSW モード時（VITE_API_BASE_URL 未設定）はログインしない
   if (mode === 'mock') {
     return (
       <BrowserRouter>
@@ -141,7 +129,7 @@ function App() {
     )
   }
 
-  // ローカル demo-api モード（VITE_API_BASE_URL 設定 + Auth0 変数なし）
+  // ローカル demo-api モード（VITE_API_BASE_URL 設定 + ログインの変数なし）
   if (mode === 'local') {
     return (
       <BrowserRouter>
@@ -154,7 +142,6 @@ function App() {
     )
   }
 
-  // OidcAuthProvider は useAuth0() と同じ形のコンテキストを提供するので、AuthGuard 以下はそのまま使う
   if (mode === 'oidc') {
     const authority = import.meta.env.VITE_OIDC_AUTHORITY
     const oidcClientId = import.meta.env.VITE_OIDC_CLIENT_ID
@@ -167,9 +154,9 @@ function App() {
     }
     return (
       <BrowserRouter>
-        <OidcAuthProviderWithNavigate authority={authority} clientId={oidcClientId}>
+        <OidcLoginProvider authority={authority} clientId={oidcClientId}>
           <AuthenticatedApp />
-        </OidcAuthProviderWithNavigate>
+        </OidcLoginProvider>
       </BrowserRouter>
     )
   }
@@ -190,9 +177,9 @@ function App() {
 
   return (
     <BrowserRouter>
-      <Auth0ProviderWithNavigate domain={domain} clientId={clientId} audience={audience}>
+      <Auth0LoginProvider domain={domain} clientId={clientId} audience={audience}>
         <AuthenticatedApp />
-      </Auth0ProviderWithNavigate>
+      </Auth0LoginProvider>
     </BrowserRouter>
   )
 }

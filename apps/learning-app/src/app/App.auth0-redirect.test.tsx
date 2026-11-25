@@ -50,34 +50,29 @@ vi.mock('@/pages/QuizResultDetailPage', () => ({
   default: () => <div data-testid="quiz-result-detail-page">QuizResultDetailPage</div>,
 }))
 
-// PKCE やトークン交換を避け、渡された onRedirectCallback を直接呼べるようにする
-let capturedOnRedirectCallback: ((appState?: { returnTo?: string }) => void) | undefined
+// PKCE やトークン交換を避け、渡された onLoginComplete を直接呼べるようにする
+let capturedOnLoginComplete: ((returnTo: string | undefined) => void) | undefined
 
-vi.mock('@auth0/auth0-react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@auth0/auth0-react')>()
-  return {
-    ...actual,
-    Auth0Provider: ({
-      children,
-      onRedirectCallback,
-    }: {
-      children: React.ReactNode
-      onRedirectCallback?: (appState?: { returnTo?: string }) => void
-    }) => {
-      capturedOnRedirectCallback = onRedirectCallback
-      return children
-    },
-    useAuth0: () => ({
-      isAuthenticated: true,
-      isLoading: false,
-      error: undefined,
-      user: { name: 'Test User' },
-      loginWithRedirect: vi.fn(),
-      logout: vi.fn(),
-      getAccessTokenSilently: vi.fn().mockResolvedValue('mock-access-token'),
-    }),
-  }
-})
+vi.mock('@quri/auth-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@quri/auth-react')>()),
+  Auth0AuthProvider: ({
+    children,
+    onLoginComplete,
+  }: {
+    children: React.ReactNode
+    onLoginComplete: (returnTo: string | undefined) => void
+  }) => {
+    capturedOnLoginComplete = onLoginComplete
+    return children
+  },
+  useAuth: () => ({
+    status: 'authenticated',
+    user: { sub: 'user-1', name: 'Test User' },
+    getAccessToken: vi.fn().mockResolvedValue('mock-access-token'),
+    login: vi.fn(),
+    logout: vi.fn(),
+  }),
+}))
 
 function mockResponse(data: unknown, status = 200) {
   return {
@@ -90,8 +85,8 @@ function mockResponse(data: unknown, status = 200) {
 describe('App (auth0 モード) — ログイン後のディープリンク復帰', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    capturedOnRedirectCallback = undefined
-    // Auth0 の redirect_uri は window.location.origin のため、コールバック直前は '/' に着地している
+    capturedOnLoginComplete = undefined
+    // redirect_uri は window.location.origin のため、コールバック直前は '/' に着地している
     window.history.pushState({}, '', '/')
     vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8001')
     vi.stubEnv('VITE_AUTH0_DOMAIN', 'example.auth0.com')
@@ -105,16 +100,16 @@ describe('App (auth0 モード) — ログイン後のディープリンク復�
     vi.unstubAllEnvs()
   })
 
-  it('appState.returnTo が指すディープリンクへ復帰する', async () => {
+  it('returnTo が指すディープリンクへ復帰する', async () => {
     render(<App />)
 
     await waitFor(() => {
       expect(screen.getByTestId('home-page')).toBeInTheDocument()
     })
-    expect(capturedOnRedirectCallback).toBeDefined()
+    expect(capturedOnLoginComplete).toBeDefined()
 
     act(() => {
-      capturedOnRedirectCallback?.({ returnTo: '/courses/ml-101' })
+      capturedOnLoginComplete?.('/courses/ml-101')
     })
 
     await waitFor(() => {
@@ -123,7 +118,7 @@ describe('App (auth0 モード) — ログイン後のディープリンク復�
     expect(window.location.pathname).toBe('/courses/ml-101')
   })
 
-  it('appState.returnTo が外部 URL の場合はルートに留まる（オープンリダイレクト対策）', async () => {
+  it('returnTo が外部 URL の場合はルートに留まる（オープンリダイレクト対策）', async () => {
     render(<App />)
 
     await waitFor(() => {
@@ -131,7 +126,7 @@ describe('App (auth0 モード) — ログイン後のディープリンク復�
     })
 
     act(() => {
-      capturedOnRedirectCallback?.({ returnTo: 'https://evil.example.com' })
+      capturedOnLoginComplete?.('https://evil.example.com')
     })
 
     expect(screen.getByTestId('home-page')).toBeInTheDocument()

@@ -6,7 +6,7 @@ on:
       - 'apps/learning-app/**'
       - 'packages/ui/**'
       - 'packages/material-viewer/**'
-      - 'packages/auth/**'
+      - 'packages/auth-react/**'
       - 'packages/contracts/**'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
@@ -18,7 +18,7 @@ on:
       - 'apps/learning-app/**'
       - 'packages/ui/**'
       - 'packages/material-viewer/**'
-      - 'packages/auth/**'
+      - 'packages/auth-react/**'
       - 'packages/contracts/**'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
@@ -136,9 +136,9 @@ jobs:
       - name: Execute test suite
         run: pnpm --filter @quri/material-viewer test:run
 
-  # learning-app と private 側の lecture-console が共有する OIDC の認証（OidcAuthProvider）のユニットテスト。
-  auth:
-    name: Code Quality Checks (auth)
+  # learning-app と private 側の lecture-console が共有するログイン（useAuth）のユニットテスト。
+  auth-react:
+    name: Code Quality Checks (auth-react)
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -159,7 +159,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Check code style (lint)
-        run: pnpm --filter @quri/auth lint
+        run: pnpm --filter @quri/auth-react lint
 
       - name: Execute test suite
-        run: pnpm --filter @quri/auth test:run
+        run: pnpm --filter @quri/auth-react test:run

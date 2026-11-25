@@ -17,7 +17,7 @@ apps/
 packages/
   ui/               # @quri/ui            共有 UI コンポーネント
   material-viewer/  # @quri/material-viewer 教材ビューア（PDF / ipynb）
-  auth/             # @quri/auth          汎用 OIDC のログイン（useAuth0() と同じ形のコンテキストを提供）
+  auth-react/       # @quri/auth-react    ログイン（useAuth()。Auth0 / 汎用 OIDC）
   contracts/        # @quri/contracts     受講者向け API 契約
   chat-core/        # quri-chat-core      chat ドメイン + RAG チャットエンジン（Python）
 ```

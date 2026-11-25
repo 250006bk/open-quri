@@ -1,9 +1,7 @@
 import { useEffect } from 'react'
 import { act, render, screen } from '@testing-library/react'
-import { useAuth0, type Auth0ContextInterface } from '@auth0/auth0-react'
+import { AuthError, LoginRequiredError, useAuth, type Auth } from './auth'
 import { OidcAuthProvider } from './OidcAuthProvider'
-
-// UserManager を差し替え、useAuth0() から Auth0 SDK と同じ形で読めることを確かめる
 
 type FakeUser = {
   access_token: string
@@ -40,31 +38,38 @@ function validUser(overrides: Partial<FakeUser> = {}): FakeUser {
     refresh_token: 'refresh-1',
     expires_in: 300,
     expired: false,
-    profile: { sub: 'user_01ABC', name: 'Ada', email: 'ada@example.com' },
+    profile: { sub: 'user_01ABC', name: 'Ada', email: 'ada@example.com', picture: 'x' },
     ...overrides,
   }
 }
 
-/** 最後に描画したときのコンテキスト。テストからメソッドを呼ぶのに使う */
-let auth: Auth0ContextInterface
+/** 最後に描画したときの useAuth() の値。テストからメソッドを呼ぶのに使う */
+let auth: Auth
 
 function Probe() {
-  const context = useAuth0()
+  const value = useAuth()
   useEffect(() => {
-    auth = context
+    auth = value
   })
-  if (context.isLoading) return <p>loading</p>
-  if (context.error) return <p>error: {context.error.message}</p>
-  return <p>{context.isAuthenticated ? `signed in as ${context.user?.email}` : 'signed out'}</p>
+  switch (value.status) {
+    case 'loading':
+      return <p>loading</p>
+    case 'error':
+      return <p>error: {value.error.message}</p>
+    case 'unauthenticated':
+      return <p>signed out</p>
+    case 'authenticated':
+      return <p>signed in as {value.user.email}</p>
+  }
 }
 
-function renderProvider(onRedirectCallback?: (appState?: unknown) => void) {
+function renderProvider(onLoginComplete: (returnTo: string | undefined) => void = vi.fn()) {
   return render(
     <OidcAuthProvider
       authority={AUTHORITY}
       clientId={CLIENT_ID}
       redirectUri="https://app.example.com"
-      onRedirectCallback={onRedirectCallback}
+      onLoginComplete={onLoginComplete}
     >
       <Probe />
     </OidcAuthProvider>
@@ -127,7 +132,10 @@ describe('起動時のセッション', () => {
     renderProvider()
 
     expect(await screen.findByText('signed in as ada@example.com')).toBeInTheDocument()
-    expect(auth.user).toMatchObject({ sub: 'user_01ABC', name: 'Ada' })
+    expect(auth).toMatchObject({
+      status: 'authenticated',
+      user: { sub: 'user_01ABC', name: 'Ada', email: 'ada@example.com' },
+    })
   })
 
   it('セッションが無ければ未ログインになる', async () => {
@@ -158,23 +166,23 @@ describe('起動時のセッション', () => {
 })
 
 describe('ログインのコールバック', () => {
-  it('URL の code と state で認可コードを交換し、URL から消して appState を渡す', async () => {
+  it('URL の code と state で認可コードを交換し、URL から消して returnTo を渡す', async () => {
     window.history.replaceState(null, '', '/courses?code=abc&state=xyz')
     userManager.signinRedirectCallback.mockResolvedValue(
       validUser({ state: { returnTo: '/courses/1' } })
     )
-    const onRedirectCallback = vi.fn()
+    const onLoginComplete = vi.fn()
 
-    renderProvider(onRedirectCallback)
+    renderProvider(onLoginComplete)
 
     expect(await screen.findByText('signed in as ada@example.com')).toBeInTheDocument()
     expect(userManager.signinRedirectCallback).toHaveBeenCalledTimes(1)
     expect(window.location.search).toBe('')
     expect(window.location.pathname).toBe('/courses')
-    expect(onRedirectCallback).toHaveBeenCalledWith({ returnTo: '/courses/1' })
+    expect(onLoginComplete).toHaveBeenCalledWith('/courses/1')
   })
 
-  it('認可サーバーがエラーを返したら error に code と説明を載せる', async () => {
+  it('認可サーバーがエラーを返したら、そのコードと説明を持つ AuthError にする', async () => {
     window.history.replaceState(null, '', '/?error=access_denied&state=xyz')
     userManager.signinRedirectCallback.mockRejectedValue(
       Object.assign(new Error('The user denied access'), {
@@ -186,18 +194,20 @@ describe('ログインのコールバック', () => {
     renderProvider()
 
     expect(await screen.findByText('error: The user denied access')).toBeInTheDocument()
-    expect(auth.error).toMatchObject({ error: 'access_denied' })
-    expect(auth.isAuthenticated).toBe(false)
+    expect(auth.status).toBe('error')
+    if (auth.status !== 'error') return
+    expect(auth.error).toBeInstanceOf(AuthError)
+    expect(auth.error.code).toBe('access_denied')
   })
 })
 
-describe('getAccessTokenSilently', () => {
+describe('getAccessToken', () => {
   it('有効なアクセストークンをそのまま返す', async () => {
     userManager.getUser.mockResolvedValue(validUser())
     renderProvider()
     await screen.findByText('signed in as ada@example.com')
 
-    await expect(auth.getAccessTokenSilently()).resolves.toBe('access-1')
+    await expect(auth.getAccessToken()).resolves.toBe('access-1')
     expect(userManager.signinSilent).not.toHaveBeenCalled()
   })
 
@@ -210,16 +220,16 @@ describe('getAccessTokenSilently', () => {
     userManager.signinSilent.mockResolvedValue(validUser({ access_token: 'access-2' }))
 
     const tokens = await Promise.all([
-      auth.getAccessTokenSilently(),
-      auth.getAccessTokenSilently(),
-      auth.getAccessTokenSilently(),
+      auth.getAccessToken(),
+      auth.getAccessToken(),
+      auth.getAccessToken(),
     ])
 
     expect(tokens).toEqual(['access-2', 'access-2', 'access-2'])
     expect(userManager.signinSilent).toHaveBeenCalledTimes(1)
   })
 
-  it('取り直せなければ Auth0 SDK と同じ login_required で失敗する', async () => {
+  it('取り直せなければ LoginRequiredError で失敗する', async () => {
     userManager.getUser.mockResolvedValue(validUser())
     renderProvider()
     await screen.findByText('signed in as ada@example.com')
@@ -227,40 +237,40 @@ describe('getAccessTokenSilently', () => {
     userManager.getUser.mockResolvedValue(validUser({ expired: true, expires_in: 0 }))
     userManager.signinSilent.mockRejectedValue(new Error('invalid_grant'))
 
-    await expect(auth.getAccessTokenSilently()).rejects.toMatchObject({ error: 'login_required' })
+    await expect(auth.getAccessToken()).rejects.toBeInstanceOf(LoginRequiredError)
   })
 
-  it('セッションが無ければ login_required で失敗する', async () => {
+  it('セッションが無ければ LoginRequiredError で失敗する', async () => {
     renderProvider()
     await screen.findByText('signed out')
 
-    await expect(auth.getAccessTokenSilently()).rejects.toMatchObject({ error: 'login_required' })
+    await expect(auth.getAccessToken()).rejects.toBeInstanceOf(LoginRequiredError)
     expect(userManager.signinSilent).not.toHaveBeenCalled()
   })
 })
 
-describe('loginWithRedirect', () => {
-  it('appState を state に載せて認可画面へ送る', async () => {
+describe('login', () => {
+  it('returnTo を state に載せて認可画面へ送る', async () => {
     renderProvider()
     await screen.findByText('signed out')
 
-    await act(() => auth.loginWithRedirect({ appState: { returnTo: '/courses/1' } }))
+    await act(() => auth.login({ returnTo: '/courses/1' }))
 
     expect(userManager.signinRedirect).toHaveBeenCalledWith({ state: { returnTo: '/courses/1' } })
   })
 })
 
 describe('logout', () => {
-  it('更新用トークンを取り消してセッションを消し、returnTo へ移る', async () => {
+  it('更新用トークンを取り消してセッションを消し、サイトのトップへ移る', async () => {
     userManager.getUser.mockResolvedValue(validUser())
     renderProvider()
     await screen.findByText('signed in as ada@example.com')
 
-    await act(() => auth.logout({ logoutParams: { returnTo: 'https://app.example.com' } }))
+    await act(() => auth.logout())
 
     expect(userManager.revokeTokens).toHaveBeenCalledWith(['refresh_token'])
     expect(userManager.removeUser).toHaveBeenCalled()
-    expect(assign).toHaveBeenCalledWith('https://app.example.com')
+    expect(assign).toHaveBeenCalledWith(window.location.origin)
   })
 
   it('取り消しに失敗してもログアウトする', async () => {
@@ -275,19 +285,21 @@ describe('logout', () => {
     expect(assign).toHaveBeenCalledWith(window.location.origin)
   })
 
-  it('ログアウトの次のログインだけパスワードを求める（AuthKit 側のログイン状態は残るため）', async () => {
+  it('ログアウトの次のログインだけパスワードを求める（認可サーバー側のログイン状態は残るため）', async () => {
     userManager.getUser.mockResolvedValue(validUser())
     renderProvider()
     await screen.findByText('signed in as ada@example.com')
 
     await act(() => auth.logout())
-    await act(() => auth.loginWithRedirect())
-    await act(() => auth.loginWithRedirect())
+    await act(() => auth.login())
+    await act(() => auth.login())
 
     expect(userManager.signinRedirect).toHaveBeenNthCalledWith(1, {
-      state: undefined,
+      state: { returnTo: undefined },
       prompt: 'login',
     })
-    expect(userManager.signinRedirect).toHaveBeenNthCalledWith(2, { state: undefined })
+    expect(userManager.signinRedirect).toHaveBeenNthCalledWith(2, {
+      state: { returnTo: undefined },
+    })
   })
 })

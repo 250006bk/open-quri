@@ -1,17 +1,20 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi, type Mock } from 'vitest'
-import { useAuth0 } from '@auth0/auth0-react'
-import { createMockAuth0State } from '@/test/auth-helpers'
+import { AuthError, useAuth } from '@quri/auth-react'
+import { AUTHENTICATED, createMockAuth } from '@/test/auth-helpers'
 import AuthGuard from './AuthGuard'
 
-vi.mock('@auth0/auth0-react')
+vi.mock('@quri/auth-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@quri/auth-react')>()),
+  useAuth: vi.fn(),
+}))
 
-const mockUseAuth0 = useAuth0 as unknown as Mock
+const mockUseAuth = useAuth as unknown as Mock
 
 describe('AuthGuard', () => {
   it('認証済みの場合、子コンポーネントを表示する', () => {
-    mockUseAuth0.mockReturnValue(createMockAuth0State({ isAuthenticated: true }))
+    mockUseAuth.mockReturnValue(createMockAuth(AUTHENTICATED))
 
     render(
       <AuthGuard>
@@ -23,7 +26,7 @@ describe('AuthGuard', () => {
   })
 
   it('ローディング中はスピナーを表示する', () => {
-    mockUseAuth0.mockReturnValue(createMockAuth0State({ isLoading: true }))
+    mockUseAuth.mockReturnValue(createMockAuth({ status: 'loading' }))
 
     render(
       <AuthGuard>
@@ -35,7 +38,7 @@ describe('AuthGuard', () => {
   })
 
   it('未認証の場合、ログインページを表示する', () => {
-    mockUseAuth0.mockReturnValue(createMockAuth0State({ isAuthenticated: false }))
+    mockUseAuth.mockReturnValue(createMockAuth())
 
     render(
       <AuthGuard>
@@ -48,12 +51,10 @@ describe('AuthGuard', () => {
     expect(screen.getByRole('button', { name: /Sign in to start/ })).toBeInTheDocument()
   })
 
-  it('ログインボタンをクリックすると loginWithRedirect を呼び出す', async () => {
+  it('ログインボタンをクリックすると login を呼び出す', async () => {
     const user = userEvent.setup()
-    const loginWithRedirect = vi.fn()
-    mockUseAuth0.mockReturnValue(
-      createMockAuth0State({ isAuthenticated: false, loginWithRedirect })
-    )
+    const login = vi.fn()
+    mockUseAuth.mockReturnValue(createMockAuth(undefined, { login }))
 
     render(
       <AuthGuard>
@@ -63,11 +64,13 @@ describe('AuthGuard', () => {
 
     await user.click(screen.getByRole('button', { name: /Sign in to start/ }))
 
-    expect(loginWithRedirect).toHaveBeenCalled()
+    expect(login).toHaveBeenCalled()
   })
 
   it('エラー時にエラーメッセージと再試行ボタンを表示する', () => {
-    mockUseAuth0.mockReturnValue(createMockAuth0State({ error: new Error('認証エラー') }))
+    mockUseAuth.mockReturnValue(
+      createMockAuth({ status: 'error', error: new AuthError('invalid_state', '認証エラー') })
+    )
 
     render(
       <AuthGuard>
@@ -78,17 +81,19 @@ describe('AuthGuard', () => {
     expect(screen.getByText('認証に失敗しました')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /ログインへ戻る/ })).toBeInTheDocument()
     // 原因切り分け用の診断コードを表示する (受講生はスクリーンショットで共有できる)
-    expect(screen.getByTestId('error-diagnostic-detail')).toHaveTextContent('Error: 認証エラー')
+    expect(screen.getByTestId('error-diagnostic-detail')).toHaveTextContent(
+      'auth invalid_state: 認証エラー'
+    )
   })
 
-  it('再試行ボタンをクリックすると loginWithRedirect を呼び出す', async () => {
+  it('再試行ボタンをクリックすると login を呼び出す', async () => {
     const user = userEvent.setup()
-    const loginWithRedirect = vi.fn()
-    mockUseAuth0.mockReturnValue(
-      createMockAuth0State({
-        error: new Error('認証エラー'),
-        loginWithRedirect,
-      })
+    const login = vi.fn()
+    mockUseAuth.mockReturnValue(
+      createMockAuth(
+        { status: 'error', error: new AuthError('invalid_state', '認証エラー') },
+        { login }
+      )
     )
 
     render(
@@ -99,6 +104,6 @@ describe('AuthGuard', () => {
 
     await user.click(screen.getByRole('button', { name: /ログインへ戻る/ }))
 
-    expect(loginWithRedirect).toHaveBeenCalled()
+    expect(login).toHaveBeenCalled()
   })
 })

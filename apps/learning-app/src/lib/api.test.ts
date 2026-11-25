@@ -1,3 +1,4 @@
+import { LoginRequiredError } from '@quri/auth-react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { isApiError, isDocumentNotFoundError, errorStatusMiddleware } from './api'
 
@@ -60,17 +61,8 @@ describe('createAuthenticatedClient', () => {
   })
 
   describe('トークン取得エラー', () => {
-    it('login_required エラー時に onLoginRequired を呼び出す', async () => {
-      const error = { error: 'login_required' }
-      const onLoginRequired = vi.fn()
-      const authFetch = setupClient(vi.fn().mockRejectedValue(error), onLoginRequired)
-
-      await expect(authFetch(new Request('https://api.example.com/test'))).rejects.toBe(error)
-      expect(onLoginRequired).toHaveBeenCalled()
-    })
-
-    it('consent_required エラー時に onLoginRequired を呼び出す', async () => {
-      const error = { error: 'consent_required' }
+    it('ログインし直す必要があるとき（LoginRequiredError）は onLoginRequired を呼び出す', async () => {
+      const error = new LoginRequiredError('Consent required', 'consent_required')
       const onLoginRequired = vi.fn()
       const authFetch = setupClient(vi.fn().mockRejectedValue(error), onLoginRequired)
 
@@ -101,7 +93,7 @@ describe('createAuthenticatedClient', () => {
       expect(onLoginRequired).not.toHaveBeenCalled()
       expect(consoleError).toHaveBeenCalledWith(
         'API auth error: token was obtained but API returned 401.',
-        'Check API auth configuration (AUTH0_DOMAIN, AUTH0_AUDIENCE, etc.).',
+        'Check that the API accepts tokens from this login provider (issuer and audience).',
         expect.any(String)
       )
       consoleError.mockRestore()

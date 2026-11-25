@@ -50,17 +50,21 @@ vi.mock('@/pages/QuizResultDetailPage', () => ({
   default: () => <div data-testid="quiz-result-detail-page">QuizResultDetailPage</div>,
 }))
 
-// discovery やトークン交換をせず、渡された設定と onRedirectCallback を捕まえる最小フェイク
+// discovery やトークン交換をせず、渡された設定と onLoginComplete を捕まえる最小フェイク
 let capturedProps:
   | {
       authority: string
       clientId: string
       redirectUri: string
-      onRedirectCallback?: (appState?: { returnTo?: string }) => void
+      onLoginComplete: (returnTo: string | undefined) => void
     }
   | undefined
 
-vi.mock('@quri/auth', () => ({
+vi.mock('@quri/auth-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@quri/auth-react')>()),
+  Auth0AuthProvider: () => {
+    throw new Error('oidc モードでは Auth0AuthProvider を使わない')
+  },
   OidcAuthProvider: ({
     children,
     ...props
@@ -69,31 +73,19 @@ vi.mock('@quri/auth', () => ({
     authority: string
     clientId: string
     redirectUri: string
-    onRedirectCallback?: (appState?: { returnTo?: string }) => void
+    onLoginComplete: (returnTo: string | undefined) => void
   }) => {
     capturedProps = props
     return children
   },
+  useAuth: () => ({
+    status: 'authenticated',
+    user: { sub: 'user-1', name: 'Test User' },
+    getAccessToken: vi.fn().mockResolvedValue('mock-access-token'),
+    login: vi.fn(),
+    logout: vi.fn(),
+  }),
 }))
-
-vi.mock('@auth0/auth0-react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@auth0/auth0-react')>()
-  return {
-    ...actual,
-    Auth0Provider: () => {
-      throw new Error('oidc モードでは Auth0Provider を使わない')
-    },
-    useAuth0: () => ({
-      isAuthenticated: true,
-      isLoading: false,
-      error: undefined,
-      user: { name: 'Test User' },
-      loginWithRedirect: vi.fn(),
-      logout: vi.fn(),
-      getAccessTokenSilently: vi.fn().mockResolvedValue('mock-access-token'),
-    }),
-  }
-})
 
 function mockResponse(data: unknown, status = 200) {
   return {
@@ -132,7 +124,7 @@ describe('App (oidc モード)', () => {
     })
   })
 
-  it('appState.returnTo が指すディープリンクへ復帰する', async () => {
+  it('returnTo が指すディープリンクへ復帰する', async () => {
     render(<App />)
 
     await waitFor(() => {
@@ -140,7 +132,7 @@ describe('App (oidc モード)', () => {
     })
 
     act(() => {
-      capturedProps?.onRedirectCallback?.({ returnTo: '/courses/ml-101' })
+      capturedProps?.onLoginComplete('/courses/ml-101')
     })
 
     await waitFor(() => {

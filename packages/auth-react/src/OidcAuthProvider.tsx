@@ -1,25 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import {
-  Auth0Context,
-  initialContext,
-  type AppState,
-  type Auth0ContextInterface,
-  type LogoutOptions,
-  type RedirectLoginOptions,
-  type User,
-} from '@auth0/auth0-react'
 import { UserManager, type User as OidcUser } from 'oidc-client-ts'
+import {
+  AuthContext,
+  AuthError,
+  LoginRequiredError,
+  type Auth,
+  type AuthState,
+  type AuthUser,
+  type LoginOptions,
+} from './auth'
 
 /** 期限まで残りがこれより短いアクセストークンは、使う前に取り直す（秒） */
 const REFRESH_MARGIN_SECONDS = 60
 /** ログアウトした印。次のログインでパスワードを求める */
 const PROMPT_LOGIN_KEY = 'quri.auth.prompt-login'
 
-type AuthState = {
-  isLoading: boolean
-  user: User | undefined
-  error: Error | undefined
-}
+/** login で認可サーバーに預け、戻ってきたときに受け取る値 */
+type SigninState = { returnTo?: string }
 
 export type OidcAuthProviderProps = {
   /** OIDC の発行元（discovery を引く起点。例: https://example.authkit.app） */
@@ -28,17 +25,17 @@ export type OidcAuthProviderProps = {
   clientId: string
   /** ログイン後に戻る URL。認可サーバーに登録したものと一致させる */
   redirectUri: string
-  /** ログインから戻ったあとに、loginWithRedirect に渡した appState で呼ぶ */
-  onRedirectCallback?: (appState?: AppState) => void
+  /** ログインから戻ったあとに、login に渡した returnTo で呼ぶ */
+  onLoginComplete: (returnTo: string | undefined) => void
   children: ReactNode
 }
 
-/** 汎用 OIDC でログインし、呼び出し側の useAuth0() がそのまま動くよう Auth0 SDK と同じ形のコンテキストを提供する */
+/** 汎用 OIDC の認可コードフロー（PKCE）でログインし、useAuth() に状態を渡す */
 export function OidcAuthProvider({
   authority,
   clientId,
   redirectUri,
-  onRedirectCallback,
+  onLoginComplete,
   children,
 }: OidcAuthProviderProps) {
   const userManager = useMemo(
@@ -49,20 +46,16 @@ export function OidcAuthProvider({
         redirect_uri: redirectUri,
         response_type: 'code',
         scope: 'openid profile email offline_access',
-        // 取り直しは getAccessTokenSilently で必要になったときだけ行う
+        // 取り直しは getAccessToken で必要になったときだけ行う
         automaticSilentRenew: false,
       }),
     [authority, clientId, redirectUri]
   )
-  const [state, setState] = useState<AuthState>({
-    isLoading: true,
-    user: undefined,
-    error: undefined,
-  })
+  const [state, setState] = useState<AuthState>({ status: 'loading' })
   const refreshing = useRef<Promise<OidcUser> | null>(null)
   const started = useRef(false)
-  const onRedirectCallbackRef = useRef(onRedirectCallback)
-  onRedirectCallbackRef.current = onRedirectCallback
+  const onLoginCompleteRef = useRef(onLoginComplete)
+  onLoginCompleteRef.current = onLoginComplete
 
   const refresh = useCallback((): Promise<OidcUser> => {
     // 並んだ呼び出しが別々に更新用トークンを使うと、入れ替わる認可サーバーでは後の呼び出しが失敗する
@@ -89,8 +82,7 @@ export function OidcAuthProvider({
       const params = new URLSearchParams(window.location.search)
       if (params.has('state') && (params.has('code') || params.has('error'))) {
         try {
-          const user = await userManager.signinRedirectCallback()
-          return user
+          return await userManager.signinRedirectCallback()
         } finally {
           // 成功しても失敗しても、使い終えた code / state を URL に残さない
           window.history.replaceState(window.history.state, '', window.location.pathname)
@@ -108,95 +100,83 @@ export function OidcAuthProvider({
 
     signIn().then(
       (user) => {
-        setState({ isLoading: false, user: user ? toAuth0User(user) : undefined, error: undefined })
-        if (user && user.state !== undefined) {
-          onRedirectCallbackRef.current?.(user.state as AppState)
+        if (!user) {
+          setState({ status: 'unauthenticated' })
+          return
+        }
+        setState({ status: 'authenticated', user: toAuthUser(user) })
+        if (user.state !== undefined) {
+          onLoginCompleteRef.current((user.state as SigninState).returnTo)
         }
       },
       (error: unknown) => {
-        setState({ isLoading: false, user: undefined, error: toError(error) })
+        setState({ status: 'error', error: toAuthError(error) })
       }
     )
   }, [userManager, refresh])
 
-  const getAccessTokenSilently = useCallback(async (): Promise<string> => {
+  const getAccessToken = useCallback(async (): Promise<string> => {
     const stored = await userManager.getUser()
     if (stored && isUsable(stored)) return stored.access_token
-    if (!stored?.refresh_token) throw loginRequired('No session')
+    if (!stored?.refresh_token) throw new LoginRequiredError('No session')
     try {
       const user = await refresh()
-      setState((s) => ({ ...s, user: toAuth0User(user) }))
+      setState({ status: 'authenticated', user: toAuthUser(user) })
       return user.access_token
     } catch (error: unknown) {
-      throw loginRequired(error instanceof Error ? error.message : String(error))
+      throw new LoginRequiredError(error instanceof Error ? error.message : String(error))
     }
   }, [userManager, refresh])
 
-  const loginWithRedirect = useCallback(
-    async (options?: RedirectLoginOptions<AppState>): Promise<void> => {
+  const login = useCallback(
+    async (options?: LoginOptions): Promise<void> => {
       const promptLogin = readPromptLogin()
       clearPromptLogin()
-      await userManager.signinRedirect(
-        promptLogin ? { state: options?.appState, prompt: 'login' } : { state: options?.appState }
-      )
+      const state: SigninState = { returnTo: options?.returnTo }
+      await userManager.signinRedirect(promptLogin ? { state, prompt: 'login' } : { state })
     },
     [userManager]
   )
 
-  const logout = useCallback(
-    async (options?: LogoutOptions): Promise<void> => {
-      try {
-        await userManager.revokeTokens(['refresh_token'])
-      } catch {
-        // 取り消せなくても、この端末からはログアウトさせる（更新用トークンは消すので使われない）
-      }
-      await userManager.removeUser()
-      markPromptLogin()
-      const returnTo = options?.logoutParams?.returnTo ?? window.location.origin
-      window.location.assign(returnTo)
-    },
-    [userManager]
+  const logout = useCallback(async (): Promise<void> => {
+    try {
+      await userManager.revokeTokens(['refresh_token'])
+    } catch {
+      // 取り消せなくても、この端末からはログアウトさせる（更新用トークンは消すので使われない）
+    }
+    await userManager.removeUser()
+    markPromptLogin()
+    window.location.assign(window.location.origin)
+  }, [userManager])
+
+  const value = useMemo<Auth>(
+    () => ({ ...state, getAccessToken, login, logout }),
+    [state, getAccessToken, login, logout]
   )
 
-  const value = useMemo<Auth0ContextInterface>(
-    () => ({
-      ...initialContext,
-      isLoading: state.isLoading,
-      isAuthenticated: state.user !== undefined,
-      user: state.user,
-      error: state.error,
-      // detailedResponse のオーバーロードは呼び出し側が使わないので、文字列を返す形だけ実装する
-      getAccessTokenSilently:
-        getAccessTokenSilently as Auth0ContextInterface['getAccessTokenSilently'],
-      loginWithRedirect,
-      logout,
-    }),
-    [state, getAccessTokenSilently, loginWithRedirect, logout]
-  )
-
-  return <Auth0Context.Provider value={value}>{children}</Auth0Context.Provider>
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
 function isUsable(user: OidcUser): boolean {
   return !user.expired && (user.expires_in ?? 0) > REFRESH_MARGIN_SECONDS
 }
 
-/** 呼び出し側が読む項目（sub・表示名・メールアドレス）だけを Auth0 SDK の User に詰め替える */
-function toAuth0User(user: OidcUser): User {
-  const { sub, name, email, email_verified, picture } = user.profile
-  return { sub, name, email, email_verified, picture }
+function toAuthUser(user: OidcUser): AuthUser {
+  const { sub, name, email } = user.profile
+  return { sub, name, email }
 }
 
-function toError(error: unknown): Error {
-  return error instanceof Error ? error : new Error(String(error))
-}
-
-/** Auth0 SDK と同じ形（error / error_description）のエラー。呼び出し側はこれでログインし直す */
-function loginRequired(description: string): Error {
-  return Object.assign(new Error(description), {
-    error: 'login_required',
-    error_description: description,
-  })
+/** 認可サーバーが返したエラー（error / error_description）を AuthError にする */
+function toAuthError(error: unknown): AuthError {
+  if (error instanceof AuthError) return error
+  const code =
+    typeof error === 'object' &&
+    error !== null &&
+    'error' in error &&
+    typeof error.error === 'string'
+      ? error.error
+      : 'unknown'
+  return new AuthError(code, error instanceof Error ? error.message : String(error))
 }
 
 // localStorage が使えない環境（プライベートブラウズ等）では、印を残さず通常のログインにする

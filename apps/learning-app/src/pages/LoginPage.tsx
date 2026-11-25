@@ -1,11 +1,11 @@
 import { useEffect } from 'react'
-import { useAuth0 } from '@auth0/auth0-react'
+import { useAuth } from '@quri/auth-react'
 import { BookOpen, LogIn } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { sendInitialPageView } from '@/lib/analytics'
 
 export default function LoginPage() {
-  const { loginWithRedirect } = useAuth0()
+  const { login } = useAuth()
 
   useEffect(() => {
     // 未認証の訪問者は AuthApiProvider を通らないため、user_id なしの初回 page_view をここで送る
@@ -26,11 +26,7 @@ export default function LoginPage() {
         <Button
           className="w-full"
           size="lg"
-          onClick={() =>
-            loginWithRedirect({
-              appState: { returnTo: window.location.pathname + window.location.search },
-            })
-          }
+          onClick={() => login({ returnTo: window.location.pathname + window.location.search })}
         >
           <LogIn className="size-4" />
           Sign in to start

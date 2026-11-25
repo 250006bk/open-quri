@@ -1,3 +1,4 @@
+import { LoginRequiredError } from '@quri/auth-react'
 import createClient from 'openapi-fetch'
 import type { Middleware } from 'openapi-fetch'
 import type { paths } from '@quri/contracts/types'
@@ -62,11 +63,7 @@ function createAuthFetch(
       const token = await getToken()
       request.headers.set('Authorization', `Bearer ${token}`)
     } catch (error: unknown) {
-      if (
-        error instanceof Object &&
-        'error' in error &&
-        (error.error === 'login_required' || error.error === 'consent_required')
-      ) {
+      if (error instanceof LoginRequiredError) {
         onLoginRequired()
       }
       throw error
@@ -77,7 +74,7 @@ function createAuthFetch(
     if (response.status === 401) {
       console.error(
         'API auth error: token was obtained but API returned 401.',
-        'Check API auth configuration (AUTH0_DOMAIN, AUTH0_AUDIENCE, etc.).',
+        'Check that the API accepts tokens from this login provider (issuer and audience).',
         request.url
       )
     }

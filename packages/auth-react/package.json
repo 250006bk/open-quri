@@ -1,5 +1,5 @@
 {
-  "name": "@quri/auth",
+  "name": "@quri/auth-react",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -15,14 +15,13 @@
     "format:check": "prettier --check \"src/**/*.{ts,tsx}\""
   },
   "dependencies": {
+    "@auth0/auth0-react": "^2.15.0",
     "oidc-client-ts": "^3.5.0"
   },
   "peerDependencies": {
-    "@auth0/auth0-react": "^2.15.0",
     "react": "^19.0.0"
   },
   "devDependencies": {
-    "@auth0/auth0-react": "^2.15.0",
     "@eslint/js": "^9.39.2",
     "@quri/eslint-config": "workspace:*",
     "@testing-library/jest-dom": "^6.9.1",
