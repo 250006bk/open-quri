@@ -15,6 +15,8 @@ import { classifyTokenFailure, oauthErrorCode } from './loginRequired'
 const REFRESH_MARGIN_SECONDS = 60
 /** 更新用トークンの取り消しを待つ上限（ミリ秒）。oidc-client-ts の取り消しは時間切れを持たない */
 const REVOKE_TIMEOUT_MS = 3000
+/** discovery・トークンの要求を打ち切る秒数。oidc-client-ts は既定では打ち切らない */
+const REQUEST_TIMEOUT_SECONDS = 10
 /** ログアウトした印。次のログインでパスワードを求める */
 const PROMPT_LOGIN_KEY = 'quri.auth.prompt-login'
 /** ログアウトの仕上げを、移った先のページに頼む印（タブごと） */
@@ -50,6 +52,7 @@ export function OidcAuthProvider({
       redirect_uri: redirectUri,
       response_type: 'code',
       scope: 'openid profile email offline_access',
+      requestTimeoutInSeconds: REQUEST_TIMEOUT_SECONDS,
     }
     return {
       // 取り直しは getAccessToken で必要になったときだけ行う
@@ -68,15 +71,20 @@ export function OidcAuthProvider({
 
   const refresh = useCallback((): Promise<OidcUser> => {
     // 並んだ呼び出しが別々に更新用トークンを使うと、入れ替わる認可サーバーでは後の呼び出しが失敗する
-    refreshing.current ??= userManager
-      .signinSilent()
-      .then((user) => {
-        if (!user) throw new LoginRequiredError('No session after refresh')
-        return user
+    const run = async (): Promise<OidcUser> => {
+      // 更新用トークンが無いと signinSilent は iframe での認証に切り替わるが、このプロバイダはその戻り先を持たない
+      const current = await userManager.getUser()
+      if (!current?.refresh_token) throw new LoginRequiredError('No refresh token')
+      // 省略すると signinSilent は時間切れを undefined で上書きし、応答が止まると取り直しが終わらない
+      const user = await userManager.signinSilent({
+        silentRequestTimeoutInSeconds: REQUEST_TIMEOUT_SECONDS,
       })
-      .finally(() => {
-        refreshing.current = null
-      })
+      if (!user) throw new LoginRequiredError('No session after refresh')
+      return user
+    }
+    refreshing.current ??= run().finally(() => {
+      refreshing.current = null
+    })
     return refreshing.current
   }, [userManager])
 
@@ -109,7 +117,10 @@ export function OidcAuthProvider({
       const params = new URLSearchParams(window.location.search)
       if (params.has('state') && (params.has('code') || params.has('error'))) {
         try {
-          return await userManager.signinRedirectCallback()
+          const user = await userManager.signinRedirectCallback()
+          // ログインし直せたので、パスワードを求めるのはここまで（signinRedirect は移動を待って完了しないので、こちらで消す）
+          clearPromptLogin()
+          return user
         } finally {
           // 成功しても失敗しても、使い終えた code / state を URL に残さない
           window.history.replaceState(window.history.state, '', window.location.pathname)
@@ -150,22 +161,29 @@ export function OidcAuthProvider({
     const stored = await userManager.getUser()
     if (stored && isUsable(stored)) return stored.access_token
     if (!stored?.refresh_token) throw new LoginRequiredError('No session')
+    let user: OidcUser
     try {
-      const user = await refresh()
-      setState({ status: 'authenticated', user: toAuthUser(user) })
-      return user.access_token
+      user = await refresh()
     } catch (error: unknown) {
       throw classifyTokenFailure(error)
     }
+    // 取り直しを待つあいだにログアウトしたら、得たトークンを呼び出し側に渡さない（移動を待つページで API を送らせない）
+    if (leaving.current) throw new AuthError('logged_out', 'Logged out')
+    setState({ status: 'authenticated', user: toAuthUser(user) })
+    return user.access_token
   }, [userManager, refresh])
 
   const login = useCallback(
     async (options?: LoginOptions): Promise<void> => {
       if (leaving.current) return
       const promptLogin = readPromptLogin()
-      clearPromptLogin()
       const state: SigninState = { returnTo: options?.returnTo }
-      await userManager.signinRedirect(promptLogin ? { state, prompt: 'login' } : { state })
+      try {
+        await userManager.signinRedirect(promptLogin ? { state, prompt: 'login' } : { state })
+      } catch (error: unknown) {
+        // 失敗を画面に出す。パスワードを求める印は消さない（ログインに成功して戻ったときに消す）
+        setState({ status: 'error', error: toAuthError(error) })
+      }
     },
     [userManager]
   )

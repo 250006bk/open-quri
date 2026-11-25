@@ -319,16 +319,22 @@ describe('logout', () => {
     expect(userManager.removeUser).toHaveBeenCalled()
   })
 
-  it('ログアウトの次のログインだけパスワードを求める（認可サーバー側のログイン状態は残るため）', async () => {
+  it('ログアウトのあとは、ログインに成功して戻るまでパスワードを求める（認可サーバー側のログイン状態は残るため）', async () => {
     userManager.getUser.mockResolvedValue(validUser())
     const oldPage = renderProvider()
     await screen.findByText('signed in as ada@example.com')
     await act(() => auth.logout())
     oldPage.unmount()
 
-    renderProvider()
+    const signedOutPage = renderProvider()
     await screen.findByText('signed out')
     await act(() => auth.login())
+    signedOutPage.unmount()
+    // ログインから戻り、成功する
+    window.history.replaceState(null, '', '/?code=abc&state=xyz')
+    userManager.signinRedirectCallback.mockResolvedValue(validUser())
+    renderProvider()
+    await screen.findByText('signed in as ada@example.com')
     await act(() => auth.login())
 
     expect(userManager.signinRedirect).toHaveBeenNthCalledWith(1, {
