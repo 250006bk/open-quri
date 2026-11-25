@@ -3,27 +3,10 @@ import type { QueryClient } from '@tanstack/react-query'
 import { useLocaleStore, type Locale } from '@/stores/localeStore'
 
 export type { Locale } from '@/stores/localeStore'
-// 型ガードは純粋なため localeStore に置く。本 module はその re-export で
-// 既存 import 互換を維持する。
+// 型ガードは純粋なため localeStore に置き、既存の import のためにここから re-export する
 export { isLocale } from '@/stores/localeStore'
 
-/**
- * トピック名を viewer_locale 優先で解決する。
- *
- * 解決順序:
- * 1. viewer の表示 locale に一致する名称
- * 2. en の名称
- * 3. names 配列内の他 locale の名称（最初に見つかったもの）
- * 4. いずれも存在しない場合は null（呼び出し側は非表示にする）
- *
- * en を優先するのは、辞書を持たない locale の静的 UI ラベルが en に
- * フォールバックするのと揃えるため。backend の行順は契約ではないので、
- * 配列順に依存して表示言語が変わらないようにする。
- *
- * slug へのフォールバックは行わない。全 locale とも名称が存在しない場合は
- * ops コンソールに警告を出力する。`slug` を渡すと、どのトピックが欠落して
- * いるかを警告に含めて特定しやすくする（診断用途。解決ロジックには影響しない）。
- */
+/** 辞書の無い言語の UI ラベルが en に戻るのと揃え、backend の行順より en を優先する。`slug` は警告に出すだけ。 */
 export function resolveTopicName(
   names: readonly { locale: string; name: string }[],
   viewerLocale: Locale,
@@ -44,18 +27,12 @@ export function resolveTopicName(
   return null
 }
 
-/**
- * 現在の表示ロケールを store に反映する。HTML 属性とRadix方向はLocaleProviderが同期する。
- */
+/** HTML 属性と Radix の方向は LocaleProvider が同期する。 */
 export function applyLocale(locale: Locale): void {
   useLocaleStore.getState().setLocale(locale)
 }
 
-/**
- * 設定言語でドキュメントが決まる教材の読み取り（教材詳細・コース／講義の教材一覧）。
- * キーは URL テンプレートのまま（`{material_id}` 等）で、特定のドキュメントを開く
- * `/v1/materials/{material_id}/documents/{document_id}` は言語に依存しないため含めない。
- */
+/** 設定言語でドキュメントが決まる教材の読み取り。特定のドキュメントを開く URL は言語に依存しないため含めない。 */
 const MATERIAL_READ_PATH =
   /^\/v1\/(?:materials\/[^/]+|courses\/[^/]+(?:\/lectures\/[^/]+)?\/materials)$/
 
@@ -65,25 +42,11 @@ function isMaterialRead(queryKey: readonly unknown[]): boolean {
   )
 }
 
-/**
- * 言語切替コミット後、受講生向け read のキャッシュを破棄して再取得させる。
- *
- * 言語切替は楽観的に `applyLocale` を呼ぶが、サーバーの locale 解決は
- * `user_settings.display_locale` が PATCH で更新されて初めて新 locale になる。
- * そのため本関数は `applyLocale` ではなく PATCH 成功 (mutation.onSuccess) から
- * 呼び、コミット後に初めて新 locale を返すサーバーへ refetch をかける。
- *
- * 教材の読み取りは invalidate ではなく reset する。invalidate だと再取得が終わるまで
- * 旧言語の版（タイトル・改訂日時・content_url）が表示され続けるため、キャッシュごと捨てて
- * 新しい設定の版が届くまで読み込み中にする。
- *
- * それ以外は broad 方式: 設定 query (`/v1/users/me/settings`) 以外の全 query を invalidate
- * する。設定 query は SettingsForm が `setQueryData` 済みのため除外する。新しい
- * localized エンドポイントが増えても取りこぼさず、threads 等 (snapshot・単一 title) も
- * refetch されるが返却値は locale 不変のため無害。
- */
+/** サーバーは PATCH で display_locale が更新されてから新しい locale を返すため、applyLocale ではなく PATCH の成功から呼ぶ。 */
 export function invalidateLocalizedReads(queryClient: QueryClient): void {
+  // invalidate では再取得まで旧言語の版が出続けるため、教材はキャッシュごと捨てる
   void queryClient.resetQueries({ predicate: (query) => isMaterialRead(query.queryKey) })
+  // 新しい localized エンドポイントを取りこぼさないよう広く invalidate し、setQueryData 済みの設定だけ除く
   void queryClient.invalidateQueries({
     predicate: (query) =>
       !(query.queryKey[0] === 'get' && query.queryKey[1] === '/v1/users/me/settings') &&

@@ -121,7 +121,7 @@ export type ChatConversationProps = {
   inputPrefix?: ReactNode
   /** フィードバック変更時のコールバック。next=null は解除。 */
   onFeedback?: (messageId: string, next: 'good' | 'bad' | null) => void
-  /** フィードバック保存中のメッセージ ID 集合。該当メッセージの Good/Bad ボタンは disabled になる。 */
+  /** フィードバック保存中のメッセージ ID 集合。連打によるレースを防ぐため、該当メッセージの Good/Bad ボタンは disabled になる。 */
   pendingFeedbackMessageIds?: ReadonlySet<string>
   /** ストリーミング中の処理ステータス */
   streamingStatus?: StreamingState | null

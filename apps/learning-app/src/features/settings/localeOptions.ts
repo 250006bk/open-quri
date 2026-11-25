@@ -16,14 +16,7 @@ interface LocaleOptionsSource {
   uiLocales?: readonly Locale[]
 }
 
-/**
- * 設定画面の言語選択肢を組み立てる。
- *
- * 候補は静的 UI の辞書がある言語 (常に切替可能) ∪ available-locales ∪ 保存済みの現在値。
- * 並びは言語マスタ順で、マスタに無いコードはその後ろにコード昇順。表示名はマスタの
- * `local_label` で、マスタに無いコードはコードをそのまま表示する。
- * 第 3 引数でマスタと辞書の一覧を差し替えられる (テストで実データに依存しないため)。
- */
+/** 辞書のある言語 ∪ available-locales ∪ 保存済みの値を言語マスタ順に並べ、マスタに無いコードはコード昇順で後ろに置く */
 export function buildLocaleOptions(
   availableLocales: readonly Locale[],
   currentLocale: Locale,

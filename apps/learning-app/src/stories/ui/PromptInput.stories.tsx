@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, userEvent } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   PromptInput,
   PromptInputTextarea,
@@ -209,6 +209,21 @@ function InteractiveContextPicker() {
 
 export const WithContextPicker: Story = {
   render: () => <InteractiveContextPicker />,
+  play: async ({ canvasElement }) => {
+    const trigger = canvasElement.querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')!
+    const portal = within(canvasElement.ownerDocument.body)
+    await userEvent.click(trigger)
+    const search = await portal.findByPlaceholderText('情報源を検索…')
+    await waitFor(() => expect(search).toHaveFocus())
+    await userEvent.type(search, '講義')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(portal.queryByPlaceholderText('情報源を検索…')).toBeNull())
+
+    await userEvent.click(trigger)
+    const reopened = await portal.findByPlaceholderText('情報源を検索…')
+    await expect(reopened).toHaveValue('')
+    await waitFor(() => expect(reopened).toHaveFocus())
+  },
 }
 
 // --- Disabled ---
@@ -267,11 +282,7 @@ function MorphPlayground({
   )
 }
 
-/**
- * 幅が狭いほど早く切り替わるため、想定する 3 つの幅を並べています。
- *
- * @summary 1 行 ⇄ 複数行の切り替わりを幅ごとに見る
- */
+/** 1 行 ⇄ 複数行は幅が狭いほど早く切り替わるため、想定する 3 つの幅を並べています。 */
 export const OneLineToMultiLine: Story = {
   decorators: [
     (Story) => (
@@ -294,11 +305,7 @@ const longQuestion =
     12
   )
 
-/**
- * 上限に達したあとは textarea 内のスクロールに切り替わり、アクション行は隠れません。
- *
- * @summary 高さの上限に達した状態
- */
+/** 高さの上限に達したあとは textarea 内のスクロールに切り替わり、アクション行は隠れません。 */
 export const ReachesMaxHeight: Story = {
   decorators: [
     (Story) => (

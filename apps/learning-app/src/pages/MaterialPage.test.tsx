@@ -21,8 +21,7 @@ vi.mock('@/lib/analytics', () => ({
   trackEvent: (...args: unknown[]) => mockTrackEvent(...args),
 }))
 
-// 送信時にサーバーからスレッド ID が確定する（SSE の data-thread 相当）かどうかをテストごとに
-// 切り替える。null なら確定しないまま＝仮 ID が残る。
+// confirmedThreadId が null ならサーバーがスレッド ID を確定せず、仮 ID が残る
 const chatStream = vi.hoisted(() => ({
   confirmedThreadId: null as string | null,
   // 実物の sendMessage は送信時点のストアで既存 / 新規を判定するため、その時点の在否を控える。
@@ -39,8 +38,7 @@ vi.mock('@/features/chat/hooks/useChatStream', () => ({
         chatStream.storeHadThreadOnSend = options?.threadId
           ? useChatStore.getState().threads.has(options.threadId)
           : null
-        // 実物は SSE の data-thread 受信時（送信呼び出しが返ったあと）に呼ぶため、
-        // 同期では呼ばない。同期にすると仮 ID の設定に上書きされ、実物と挙動が変わる。
+        // 実物は送信呼び出しが返ったあとの data-thread 受信で呼ぶため、同期で呼ぶと仮 ID の設定に上書きされる
         if (chatStream.confirmedThreadId) {
           const confirmed = chatStream.confirmedThreadId
           queueMicrotask(() => options?.onThreadConfirmed?.(confirmed))
@@ -57,13 +55,7 @@ vi.mock('@/features/chat/hooks/useChatStream', () => ({
 
 vi.mock('@quri/material-viewer', async () => {
   const React = await import('react')
-  // 新 contract: full viewer は currentPage/tapNavigation を受け取らず、
-  // onLoadSuccess（総ページ数）と onPageChange（IO 観測ページ）を親へ通知するだけ。
-  // n/total 表示は親（MaterialPage）のヘッダが担う。
-  // initialPage は実物の PdfViewer と同じく mount 時点の値で確定する（後からの prop 変化
-  // では再復元しない）ため、mock も useState の初期値でキャプチャして data 属性に出す。
-  // 親が key で remount しない限り新しい値が反映されない実物の契約をそのまま模倣することで、
-  // SPA 内の教材切替テストが「key の有無」を検証できる。
+  // 実物と同じく initialPage を mount 時に確定させ、教材切替テストで key による remount の有無を確かめられるようにする
   const MaterialFullViewer = ({
     url,
     onPageChange,
@@ -251,8 +243,7 @@ describe('MaterialPage', () => {
   })
 
   it('ダウンロードボタンを押すと material_download を送る', async () => {
-    // 講義詳細ページのカードからの DL だけを計測すると、ビューアからの DL が
-    // まるごと抜け落ちて「ダウンロード率」の分母に使えなくなる
+    // ビューアからの DL も計測しないと、ダウンロード率の分母に使えない
     renderMaterialPage()
 
     await waitFor(() => {
@@ -757,9 +748,7 @@ describe('MaterialPage', () => {
     })
 
     it('SPA 内で別教材へ遷移すると viewer が作り直され、遷移先教材の保存値から復元される', async () => {
-      // 実物の PdfViewer は mount 時に復元先を確定するため、教材切替で viewer を
-      // remount（key={materialId}）しない実装だと mock の data-initial-page が
-      // 遷移前の値のまま残り、このテストが落ちる
+      // viewer を key={materialId} で remount しない実装だと、data-initial-page が遷移前の値のまま残る
       useMaterialLastPageStore.setState({
         lastPageByMaterialId: { 'mat-A': 5, 'mat-B': 9 },
       })

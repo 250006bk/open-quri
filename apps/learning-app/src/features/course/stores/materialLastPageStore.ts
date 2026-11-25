@@ -3,25 +3,13 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import type { StateStorage } from 'zustand/middleware'
 
 interface MaterialLastPageState {
-  /**
-   * 最後に見ていた 1-based の位置（PDF はページ番号 / notebook はセル番号）。
-   * キーはドキュメントの ID。ドキュメントを返さない旧サーバーでは教材 ID。
-   * 永続化済みの値との互換のため、フィールド名は教材 ID 時代のまま残している。
-   */
+  /** キーはドキュメント ID（旧サーバーでは教材 ID）。名前は永続化済みの値との互換のため教材 ID 時代のまま */
   lastPageByMaterialId: Record<string, number>
   /** 教材の最後に見ていた位置を記録する（同一値の再セットは書き込みごと省略） */
   setLastPage: (key: string, page: number) => void
 }
 
-/**
- * localStorage が使えない環境でも閲覧を壊さないための安全ラッパ。
- *
- * zustand v5 の persist は set() のたびに storage.setItem を同期呼び出しし、その例外を
- * catch しない。プライベートモードや quota 超過で setItem が投げると、そのままスクロール
- * ハンドラまで同期伝播してクラッシュするため、ここで握りつぶして「永続化のみ諦める」
- * （閲覧機能は継続する — issue #1211 の受け入れ条件）。
- * hydration 時の JSON 破損は zustand 側が catch して初期状態に戻すので、ここでは扱わない。
- */
+// zustand v5 の persist は setItem の例外を catch せずスクロールハンドラまで伝播するので、握りつぶして永続化だけ諦める
 const safeLocalStorage: StateStorage = {
   getItem: (name) => {
     try {
@@ -47,20 +35,13 @@ const safeLocalStorage: StateStorage = {
   },
 }
 
-/**
- * 教材のドキュメントごとに「最後に見ていた位置」を localStorage に記録するストア。
- *
- * 値は 1-based の位置で、その解釈と検証は読み出し先のビューアの公開契約に任せる。
- * エントリは教材を開くたびに増える一方で削除しない（上限・TTL は意図的に持たない）。
- */
+/** 値は 1-based の位置で、解釈と検証はビューアに任せる。エントリは削除せず、上限・TTL も意図的に持たない */
 export const useMaterialLastPageStore = create<MaterialLastPageState>()(
   persist(
     (set, get) => ({
       lastPageByMaterialId: {},
       setLastPage: (key, page) => {
-        // IO はスクロール中に同じ位置を繰り返し通知する。persist は set() のたびに
-        // localStorage へ同期書き込みするため、同一値はここで止めないと描画を阻害する。
-        // reducer 内で同一 state を返しても書き込みは省略されない（zustand v5 実測）。
+        // persist は同一 state を返しても同期書き込みするので、IO が繰り返し通知する同じ位置はここで止める
         if (get().lastPageByMaterialId[key] === page) return
         set((state) => ({
           lastPageByMaterialId: { ...state.lastPageByMaterialId, [key]: page },
@@ -70,11 +51,7 @@ export const useMaterialLastPageStore = create<MaterialLastPageState>()(
     {
       name: 'quri-material-last-page',
       storage: createJSONStorage(() => safeLocalStorage),
-      // 「パースはできるが構造が壊れている」保存値（lastPageByMaterialId が null・数値・
-      // 文字列・配列等）は、既定の浅い merge（{...current, ...persisted}）だと初期値 {} を
-      // そのまま上書きし、読み出し側の全経路（selector / setLastPage の現在値比較）を
-      // 実行時 TypeError で落とす。container が plain object のときだけ採用し、それ以外は
-      // 初期状態に捨てる（パース不能な JSON は zustand 側が catch するのでここには来ない）。
+      // 構造の壊れた保存値は既定の浅い merge だと初期値を上書きし、読み出しを TypeError で落とす
       merge: (persisted, current) => {
         const container = (persisted as { lastPageByMaterialId?: unknown } | null | undefined)
           ?.lastPageByMaterialId
