@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect, useCallback } from 'react'
+import { useRef, useState, useEffect, useLayoutEffect, useCallback } from 'react'
 import { Document, Page, pdfjs } from 'react-pdf'
 import type { DocumentProps } from 'react-pdf'
 import { useSuspenseQuery } from '@tanstack/react-query'
@@ -271,8 +271,8 @@ export function PdfViewer(props: PdfViewerProps) {
 
   const pageWidth = containerSize ? Math.floor(containerSize.width * zoom) : undefined
 
-  // 解除は IO 側に任せ、それまでに pageWidth などが変われば再スクロールして着地を補正する（issue #1211）
-  useEffect(() => {
+  // 先頭ページが一瞬見えるのを防ぐため描画前に復元し、IO が復元先を観測するまでは幅変更の着地も補正する（issue #1211）
+  useLayoutEffect(() => {
     const target = pendingRestorePageRef.current
     if (target == null) return
     if (numPages == null || pageDims == null || pageWidth == null) return

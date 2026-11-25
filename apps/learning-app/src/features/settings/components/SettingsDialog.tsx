@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { Loader2, RotateCcw } from 'lucide-react'
 import { ErrorBoundary, type FallbackProps } from 'react-error-boundary'
-import { QueryErrorResetBoundary, useQueryClient } from '@tanstack/react-query'
+import { QueryErrorResetBoundary, useIsMutating, useQueryClient } from '@tanstack/react-query'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -23,6 +23,9 @@ import { buildLocaleOptions } from '../localeOptions'
 
 type ErrorKind = 'unsupported' | 'server' | 'generic'
 
+// openapi-react-query は mutation にも query と同じ [method, path] の key を付ける
+const SAVE_SETTINGS_MUTATION_KEY = ['patch', '/v1/users/me/settings']
+
 interface SettingsDialogProps {
   /** モーダルが開いているかどうか。Page 層で state を保持する。 */
   open: boolean
@@ -32,7 +35,7 @@ interface SettingsDialogProps {
 
 export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
   const t = useTranslation()
-  const [busy, setBusy] = useState(false)
+  const busy = useIsMutating({ mutationKey: SAVE_SETTINGS_MUTATION_KEY }) > 0
   return (
     <Dialog
       open={open}
@@ -52,7 +55,7 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
           {({ reset }) => (
             <ErrorBoundary onReset={reset} FallbackComponent={SettingsLoadErrorFallback}>
               <Suspense fallback={<SettingsLoadingFallback />}>
-                <SettingsForm onBusyChange={setBusy} />
+                <SettingsForm />
               </Suspense>
             </ErrorBoundary>
           )}
@@ -85,7 +88,7 @@ function SettingsLoadErrorFallback({ resetErrorBoundary }: FallbackProps) {
   )
 }
 
-function SettingsForm({ onBusyChange }: { onBusyChange: (busy: boolean) => void }) {
+function SettingsForm() {
   const t = useTranslation()
   const $api = useApi()
   const queryClient = useQueryClient()
@@ -145,11 +148,6 @@ function SettingsForm({ onBusyChange }: { onBusyChange: (busy: boolean) => void 
       }
     },
   })
-
-  // 保存中の dismiss を SettingsDialog 側で止めるため、isPending を親へ伝える
-  useEffect(() => {
-    onBusyChange(mutation.isPending)
-  }, [mutation.isPending, onBusyChange])
 
   const handleChange = (next: string) => {
     if (!isLocale(next)) return
