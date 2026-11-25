@@ -57,8 +57,13 @@ function PromptInput({
     queueMicrotask(syncTextareaValue)
   }
 
+  const contextValue = React.useMemo(
+    () => ({ disabled, syncTextareaValue, textareaHasValue }),
+    [disabled, syncTextareaValue, textareaHasValue]
+  )
+
   return (
-    <PromptInputContext.Provider value={{ disabled, syncTextareaValue, textareaHasValue }}>
+    <PromptInputContext.Provider value={contextValue}>
       <form
         ref={formRef}
         data-slot="prompt-input"
