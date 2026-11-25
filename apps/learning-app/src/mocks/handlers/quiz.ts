@@ -2,14 +2,9 @@ import { http, HttpResponse, delay } from 'msw'
 
 import { resolveLocalized, type Localized } from './users'
 
-// 問題本文は `texts` に ja/en を両持ちし、`resolveLocalized` (users.ts) で currentLocale に
-// 応じて解決する。実 backend は read 経路で `question_text` を `display_locale` 解決し
-// （`ja → en` の 2 段フォールバック）単一フィールドで返すのと同じ意味論。
+// 問題本文は実 backend と同じく表示言語で解決し、単一の `question_text` で返す
 
-// トピック定義。
-// transformer / llm / training / prompting は ja・en 両方を持つ。
-// evaluation は ja のみ、safety は en のみ。FE `resolveTopicName` の
-// 他 locale フォールバック（viewer→他 locale）を dev / Storybook で確認するため。
+// evaluation は ja のみ、safety は en のみにして、`resolveTopicName` のフォールバックを確認できるようにする
 const topics = {
   transformer: {
     slug: 'transformer-architecture',
@@ -51,8 +46,7 @@ const topics = {
   },
 }
 
-// LLM/AI/ML テーマの yes_no 問題プール（12問以上）。
-// 大半は ja・en 両方を持つが、一部は ja のみ / en のみにして 2 段フォールバックを再現する。
+// 一部の問題は ja のみ / en のみにして 2 段フォールバックを再現する
 const mockQuizQuestions: Array<{
   id: string
   texts: Localized
@@ -191,8 +185,7 @@ interface SubmitQuizRequest {
   answers: QuizAnswerInput[]
 }
 
-// 結果系で使う topic プール。片側欠落 topic（evaluation / safety）も含め、
-// 受験結果でも FE `resolveTopicName` のフォールバックを体感できるようにする。
+// 片側欠落の topic も含め、受験結果でも `resolveTopicName` のフォールバックを確認できるようにする
 const topicPool = [
   topics.transformer,
   topics.llm,
@@ -224,7 +217,6 @@ export const quizHandlers = [
     const shuffled = [...mockQuizQuestions].sort(() => Math.random() - 0.5)
     const selected = shuffled.slice(0, 10)
 
-    // 正解を生成して保持
     // 前回のテスト由来の stale データをクリア
     for (const key of Object.keys(mockCorrectAnswers)) {
       delete mockCorrectAnswers[key]
@@ -352,8 +344,6 @@ export const quizHandlers = [
       return HttpResponse.json({ detail: 'Forbidden' }, { status: 403 })
     }
 
-    // 正解マップ: 偶数 yes、奇数 no
-    // ユーザー回答: index % 3 !== 2 の場合は正解と同じ、index % 3 === 2 の場合は逆
     const mockAnswers = Array.from({ length: 10 }, (_, index) => {
       const correctAnswer = index % 2 === 0 ? ('yes' as const) : ('no' as const)
       const isCorrect = index % 3 !== 2

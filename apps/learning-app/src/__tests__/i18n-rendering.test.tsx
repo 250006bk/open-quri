@@ -3,13 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { applyLocale } from '@/lib/i18n'
 import { t } from '@/i18n/messages'
 
-/**
- * AC「未翻訳バッジ・空白・key 文字列が露出しない」を担保する。
- *
- * 辞書のキー揃えは `dictionaries.test.ts` が CI で強制する。本テストは locale 切替時に t() が
- * 翻訳済み文字列を返し、raw key 名 / undefined / 空文字列が DOM に漏れない
- * happy path 検査。
- */
+// 辞書のキーの揃いは dictionaries.test.ts で確かめ、ここでは描画結果だけを確かめる。
 describe('i18n rendering — raw key / undefined / 空文字を露出しない', () => {
   beforeEach(() => {
     applyLocale('en')

@@ -11,12 +11,7 @@ export type SelectedMaterialDocument = {
   revisedAt: string
 }
 
-/**
- * 教材（一覧・詳細）から、選択されたドキュメントの値を取り出す。
- *
- * 旧フィールド（title / revised_at）も選択されたドキュメントと同値なので、`document` を
- * 返さない旧サーバーでは旧フィールドで描画を続ける。
- */
+/** `document` を返さない旧サーバーでは、選択されたドキュメントと同値の旧フィールドで描画する。 */
 export function selectedMaterialDocument(
   material: Pick<MaterialBase, 'title' | 'revised_at' | 'document'>
 ): SelectedMaterialDocument {
@@ -38,10 +33,7 @@ function replaceInvalidFileNameCharacters(value: string) {
 
 const FILE_EXTENSION: Record<string, string> = { pdf: '.pdf', ipynb: '.ipynb', txt: '.txt' }
 
-/**
- * ダウンロードの保存名（タイトル由来）。表示中のドキュメントのタイトルから作る。
- * ファイル名に使えない文字は `_` に置き換え、タイトルが空なら空文字（ブラウザの既定名）を返す。
- */
+/** タイトルが空なら空文字を返し、保存名をブラウザの既定名に任せる。 */
 export function materialDownloadFileName(title: string, fileType: string | null): string {
   const base = title.trim()
   if (base === '') return ''

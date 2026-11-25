@@ -7,22 +7,13 @@ import { useTranslation } from '@/i18n/messages'
 
 export type MaterialPreviewProps = {
   materialId: string
-  /**
-   * 開くドキュメントの ID。引用・添付参照が記録した版を指し、言語設定による解決や
-   * フォールバックをしない。
-   * - 文字列: その版だけを開く（削除済み・アクセス範囲外なら取得が失敗する）
-   * - `null`: サーバーが固定先を特定できなかった引用。問い合わせずに利用不可を表示する
-   * - 未指定: ドキュメントを返さない旧サーバーの引用。従来どおり通常閲覧の解決に任せる
-   */
+  /** 引用・添付参照が記録した版で、言語設定では選び直さない。null は利用不可を表示し、未指定（旧サーバー）は通常閲覧で解決する */
   documentId?: string | null
   /** 初期表示ページ（PDF の場合にページジャンプする） */
   initialPage?: number
 }
 
-// ChatPage の ContentPreviewDialog (max-h-[85vh]) 内で描画する。大画面では 60vh、小画面では
-// ダイアログ chrome の最大ケース (~12rem: header + 引用抜粋フッター + padding + gap) を
-// 差し引いた値を使い、ContentPreviewDialog の overflow-y-auto と衝突しないよう上限を絞る
-// （フッターは actions 指定時のみ描画されるが、高さは最大ケース基準で固定確保する）。
+// ContentPreviewDialog (max-h-[85vh]) の overflow-y-auto と衝突しないよう、chrome の最大ケース ~12rem を引く
 const PREVIEW_HEIGHT_CLASS = 'h-[min(60vh,calc(85vh-12rem))]'
 
 type PreviewBodyProps = {
@@ -106,11 +97,7 @@ function PinnedDocumentPreview({
   )
 }
 
-/**
- * 教材（または引用が固定したドキュメント）を取得し、MaterialPreviewViewer を表示する。
- * useSuspenseQuery を使うため、親で Suspense で囲むこと。ドキュメントが削除済み・アクセス範囲外の
- * ときは取得が 404 で失敗するので、親の ErrorBoundary で利用不可として扱う。
- */
+/** 親で Suspense と、削除済み・アクセス範囲外の 404 を利用不可として扱う ErrorBoundary で囲むこと */
 export function MaterialPreview({ materialId, documentId, initialPage }: MaterialPreviewProps) {
   const t = useTranslation()
   if (documentId === null) {

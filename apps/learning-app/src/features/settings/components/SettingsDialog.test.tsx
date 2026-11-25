@@ -308,8 +308,7 @@ describe('SettingsDialog', () => {
     await user.click(enRadio)
     await screen.findByText(jaMessages.save_success_toast)
 
-    // onSuccess (PATCH 204 コミット後) で 1 度だけ invalidate が配線される。
-    // どの query を弾くか (predicate の仕様) は i18n.test.ts のユニットテストに委譲する。
+    // どの query を弾くかは i18n.test.ts で確かめる
     expect(invalidateSpy).toHaveBeenCalledTimes(1)
   })
 

@@ -5,14 +5,7 @@ import ErrorDiagnostic from '@/components/ErrorDiagnostic'
 import { formatErrorDiagnostic } from '@/lib/diagnostics'
 import { useTranslation } from '@/i18n/messages'
 
-/**
- * アプリ全体の最後の砦。render 中に throw された想定外の例外を捕捉する。
- *
- * AuthGuard / AuthApiProvider より外側 (環境変数チェックや Auth0Provider の
- * 初期化、各種 render エラー) で失敗すると、従来は白画面になり原因が一切残らな
- * かった。ここで診断コードを表示して、スクリーンショットでの原因切り分けを可能
- * にする。Auth0 / Router など壊れている可能性のある context には依存しない。
- */
+/** AuthGuard より外側の失敗でも白画面にせず診断コードを出すため、壊れうる Auth0 / Router の context に依存しない。 */
 export default function RootErrorFallback({ error }: FallbackProps) {
   const t = useTranslation()
   return (

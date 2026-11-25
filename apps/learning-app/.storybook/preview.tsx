@@ -34,8 +34,7 @@ const preview: Preview = {
     (Story, context) => {
       const raw = context.globals.locale ?? 'ja'
       const locale = isLocale(raw) ? raw : 'ja'
-      // locale store を購読する component と LocaleProvider が UI 属性を更新する。
-      // MSW content handler の currentLocale も toolbar 切替に合わせる。
+      // toolbar の locale を UI と MSW の content handler の両方に反映する。
       useEffect(() => {
         applyLocale(locale)
         setCurrentLocale(locale)
@@ -55,9 +54,7 @@ const preview: Preview = {
       },
     },
     layout: 'centered',
-    // モバイル幅・ブレークポイント崩れの確認用 viewport プリセット（Storybook 10 ビルトイン）。
-    // iOS 固有挙動（dvh / safe-area / 仮想キーボード）は実機 / iOS Simulator で確認する。
-    // 個別 story で globals.viewport.value にキーを指定して既定 viewport を切り替える。
+    // iOS 固有の挙動（dvh / safe-area / 仮想キーボード）は再現しないため、実機か iOS Simulator で確かめる。
     viewport: {
       options: {
         iphoneSE: { name: 'iPhone SE (375×667)', styles: { width: '375px', height: '667px' } },

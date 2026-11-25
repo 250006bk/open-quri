@@ -1,20 +1,6 @@
 import { vi } from 'vitest'
 
-/**
- * `window.matchMedia` を stub する共通テストヘルパー。
- *
- * `useIsDesktop` / `useMediaQuery` は `useSyncExternalStore` で matchMedia を購読し、
- * getSnapshot ごとに `matchMedia(query).matches` を読み直す。本ヘルパーは query ごとに
- * マッチ状態を1つ持ち、`setMatches` で change リスナーを発火することで
- * リサイズ / 画面回転を再現できる。
- *
- * 初期マウント値だけ確認したいテストは返り値を捨てて `stubMatchMedia(isDesktop)` を呼ぶだけでよい。
- * change 追従やリスナー解除を検証したいテストは返り値の control を使う。
- *
- * teardown は呼び出し側で行う（既存テストは `beforeEach` の `vi.unstubAllGlobals()` に委ねている）。
- *
- * @param initialMatches クエリの初期マッチ状態（`useIsDesktop` では true=デスクトップ / false=モバイル）
- */
+/** teardown は呼び出し側の `vi.unstubAllGlobals()` に任せる。 */
 export function stubMatchMedia(initialMatches = false): {
   /** change リスナーを発火してマッチ状態を更新する（リサイズ / 画面回転の再現）。 */
   setMatches: (next: boolean) => void

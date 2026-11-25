@@ -257,8 +257,7 @@ describe('Chat API Handler', () => {
   })
 
   it('streams data-sequence carrying the same metadata the thread detail returns', async () => {
-    // クライアントはこの SSE イベントだけで編集・バージョン切替ができる必要があるため、
-    // GET /v1/threads/{thread_id} が返す値と一致していることまで確かめる。
+    // クライアントはこのイベントだけで編集・バージョン切替をするため、スレッド詳細と一致することまで確かめる
     const response = await postChat({
       thread_id: 'thread-data-sequence',
       message: 'First prompt',
@@ -439,8 +438,7 @@ describe('Chat API Handler', () => {
   })
 
   it('drops descendants of the edited sequence from the active path', async () => {
-    // A→B→D を作り、B の親 A を指定して編集（B の兄弟 E を作成）。
-    // 編集後のアクティブパスは A→E で、B と その子孫 D は経路外になる。
+    // A→B→D から B の兄弟 E を作ると、アクティブパスは A→E になる
     await completeChat({ thread_id: 'thread-edit-drop', message: 'A prompt' })
     const afterA = await getThread('thread-edit-drop')
     const seqA = afterA.messages[0].sequence_id
@@ -479,9 +477,7 @@ describe('Chat API Handler', () => {
   })
 
   it('returns 400 when a sequence parent is given while creating a new thread', async () => {
-    // 契約: 新規スレッド作成時（thread_id が null）に parent {type: sequence} を指定したら 400。
-    // 新規スレッドには親にできる sequence が存在しないため、404（存在隠蔽）ではなく
-    // リクエスト自体の誤りとして返す。
+    // 新規スレッドには親にできる sequence が無いので、404 ではなくリクエストの誤りとして返す
     const response = await postChat({
       thread_id: null,
       message: 'New thread prompt',

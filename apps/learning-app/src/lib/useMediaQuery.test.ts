@@ -34,8 +34,7 @@ describe('useIsDesktop', () => {
     expect(result.current).toBe(true)
   })
 
-  // 非 export の useMediaQuery が担うリスナー解除（churn / リーク防止）を
-  // 公開 hook の useIsDesktop 経由で守る。
+  // 非 export の useMediaQuery のリスナー解除を公開 hook 経由で確かめる
   it('アンマウントで change リスナーを解除する', () => {
     const { unmount } = renderHook(() => useIsDesktop())
     expect(mql.listenerCount).toBe(1)
