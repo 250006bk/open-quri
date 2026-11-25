@@ -84,6 +84,18 @@ valid:
         expr = "status IN ('active', 'invited') OR deleted_at IS NOT NULL"
       }
     }
+  - |
+    table "users" {
+      check "check_name_not_reserved" {
+        expr = "name::text NOT IN ('admin', 'root')"
+      }
+    }
+  - |
+    table "users" {
+      check "check_name_not_reserved" {
+        expr = "(name)::character varying NOT IN ('admin'::character varying)"
+      }
+    }
 invalid:
   - |
     table "papers" {
