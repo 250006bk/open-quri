@@ -17,8 +17,7 @@ vi.mock('@/lib/api', () => ({
   }),
 }))
 
-// AppRoutes は各ページを eager import するため、実体を読み込むと重い依存
-// （react-pdf 等）が node 環境で解決できず失敗する。App.test.tsx と同様に全ページを mock する
+// AppRoutes が eager import する react-pdf などは node 環境で解決できないため、全ページを mock する
 vi.mock('@/pages/HomePage', () => ({
   default: () => <div data-testid="home-page">HomePage</div>,
 }))
@@ -51,8 +50,7 @@ vi.mock('@/pages/QuizResultDetailPage', () => ({
   default: () => <div data-testid="quiz-result-detail-page">QuizResultDetailPage</div>,
 }))
 
-// Auth0Provider の実処理（PKCE / トークン交換）を避け、渡された onRedirectCallback を
-// 直接呼び出せるようにするための最小フェイク
+// PKCE やトークン交換を避け、渡された onRedirectCallback を直接呼べるようにする
 let capturedOnRedirectCallback: ((appState?: { returnTo?: string }) => void) | undefined
 
 vi.mock('@auth0/auth0-react', async (importOriginal) => {

@@ -32,14 +32,7 @@ function MswApiProvider({ children }: { children: React.ReactNode }) {
   )
 }
 
-/**
- * Auth0Provider を BrowserRouter の内側に配置するためのラッパー。
- *
- * ログイン完了後 (onRedirectCallback) に appState.returnTo へ復帰させるには
- * react-router の useNavigate が必要。Auth0Provider が BrowserRouter の外側にある
- * と onRedirectCallback 内では router context を参照できないため、ここで
- * BrowserRouter の内側から Auth0Provider を組み立てる。
- */
+/** onRedirectCallback で useNavigate を使うため、Auth0Provider を BrowserRouter の内側で組み立てる。 */
 function Auth0ProviderWithNavigate({
   domain,
   clientId,

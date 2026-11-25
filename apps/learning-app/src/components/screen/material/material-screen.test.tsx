@@ -2,7 +2,8 @@ import { render, screen, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ChatConversation } from '@/features/chat'
-import { MaterialChatPanel } from './material-screen'
+import { stubMatchMedia } from '@/test/matchMedia'
+import { MaterialChatPanel, MaterialScreen } from './material-screen'
 
 describe('MaterialChatPanel close button', () => {
   it('閉じるボタンはパネルを畳むアイコン（PanelRightClose）で描画され、戻る/進むに見える裸のシェブロンは使わない', () => {
@@ -259,5 +260,64 @@ describe('MaterialChatPanel ローディング表示', () => {
     )
 
     expect(screen.queryByText('考え中...')).toBeNull()
+  })
+})
+
+describe('MaterialScreen のチャットパネルの開閉', () => {
+  const chatProps = { messages: [], inputValue: '', onInputChange: () => {} }
+  const panelOpenButton = () => screen.queryByRole('button', { name: 'パネルを開く' })
+
+  beforeEach(() => {
+    stubMatchMedia(true)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('onToggleChatPanel があるときは chatPanelOpen の値どおりに開閉する', () => {
+    const onToggleChatPanel = vi.fn()
+    const { rerender } = render(
+      <MaterialScreen
+        {...chatProps}
+        onClose={() => {}}
+        chatPanelOpen={false}
+        onToggleChatPanel={onToggleChatPanel}
+      >
+        <div />
+      </MaterialScreen>
+    )
+    expect(panelOpenButton()).not.toBeNull()
+
+    rerender(
+      <MaterialScreen
+        {...chatProps}
+        onClose={() => {}}
+        chatPanelOpen
+        onToggleChatPanel={onToggleChatPanel}
+      >
+        <div />
+      </MaterialScreen>
+    )
+    expect(panelOpenButton()).toBeNull()
+
+    screen.getByRole('button', { name: 'チャットを閉じる' }).click()
+    expect(onToggleChatPanel).toHaveBeenCalledTimes(1)
+  })
+
+  it('onToggleChatPanel がないときは chatPanelOpen を初期値にして自分で開閉する', async () => {
+    const user = userEvent.setup()
+    render(
+      <MaterialScreen {...chatProps} onClose={() => {}} chatPanelOpen>
+        <div />
+      </MaterialScreen>
+    )
+    expect(panelOpenButton()).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'チャットを閉じる' }))
+    expect(panelOpenButton()).not.toBeNull()
+
+    await user.click(panelOpenButton()!)
+    expect(panelOpenButton()).toBeNull()
   })
 })

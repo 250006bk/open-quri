@@ -122,9 +122,7 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
     { staleTime: 3 * 60 * 1000 }
   )
 
-  // 表示中のドキュメント。言語設定の変更で別の版へ解決され直すことがあるため、ビューアの状態・
-  // 最後に見ていた位置は教材ではなくドキュメントごとに持つ（版が違えばページ構成も違う）。
-  // document を返さない旧サーバーでは、従来どおり教材 ID で扱う。
+  // 言語設定で別の版に解決され直すとページ構成も変わるため、ビューアの状態は教材ではなくドキュメントごとに持つ
   const selected = selectedMaterialDocument(material)
   const viewerKey = selected.id ?? materialId
   const [viewedKey, setViewedKey] = useState(viewerKey)
@@ -138,9 +136,7 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
     setZoom(1.0)
   }
 
-  // material_view イベント: visible かつ content_url かつ course_slug がある場合のみ送信
-  // resetKey に material.id を渡すことで、SPA 内で別教材へ遷移して同一
-  // MaterialPage instance が再利用されたケースでも各教材ごとに 1 回送信される
+  // 同じ MaterialPage が別の教材で再利用されても教材ごとに 1 回送るため、resetKey に material.id を渡す
   const resolvedCourseSlug = material?.course_slug ?? courseSlug
   const canTrackView =
     !!material && material.visible !== false && !!material.content_url && !!resolvedCourseSlug
@@ -160,8 +156,6 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
     material?.id
   )
 
-  // 同じスコープに紐づくチャット一覧
-  // 講義教材 → 同じ講義スコープ、コース教材 → 同じコーススコープ
   const lectureSlug = material?.lecture_slug
   const scopedChats = useMemo(() => {
     const threads = threadsData?.threads ?? []
@@ -310,8 +304,7 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
     setLastPage(viewerKey, page)
   }
 
-  // 講義詳細ページのカードからの DL だけを計測すると、ここからの DL がまるごと
-  // 抜け落ちて「ダウンロード率」の分母に使えなくなるため、同じイベントを送る
+  // カードからの DL だけではダウンロード率の分母に使えないため、ここからも同じイベントを送る
   const handleDownloadClick = () => {
     trackEvent('material_download', {
       screen_name: 'material_detail',
@@ -336,8 +329,7 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
       </a>
     ) : null
 
-  // Colab 連携済みノートブック教材の遷移導線。google_drive_file_id は BE 側でノートブックに
-  // のみ設定されるため、存在判定だけで足りる。
+  // google_drive_file_id は BE がノートブックにだけ設定するため、有無だけで判定する
   const colabUrl = material.google_drive_file_id
     ? buildColabUrl(material.google_drive_file_id)
     : null
@@ -413,8 +405,7 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
     </div>
   )
 
-  // 非公開教材は受講生に 404 として表示する（ロール認証未導入のため API は 200 を返す）
-  // NOTE: React hooks より後に配置すること（hooks の呼び出し順序を安定させるため）
+  // ロール認証が無く API は 200 を返すため、非公開教材は 404 として出す。hooks の順序を保つため全 hooks の後に置く
   if (material.visible === false) {
     return <ErrorCard message={t('material_not_found_message')} />
   }

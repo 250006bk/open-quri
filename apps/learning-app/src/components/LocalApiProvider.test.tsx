@@ -41,8 +41,6 @@ describe('LocalApiProvider', () => {
   })
 
   it('PUT /v1/users/me 成功後に children をレンダリングする（素の api クライアント使用 = Authorization ヘッダなし）', async () => {
-    // 素の api クライアント（createAuthenticatedClient なし）が使われることで
-    // Authorization ヘッダが付かないことを確認する
     const { getByText } = render(
       <QueryClientProvider client={createQueryClient()}>
         <LocalApiProvider>

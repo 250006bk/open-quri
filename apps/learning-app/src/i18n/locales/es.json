@@ -86,7 +86,7 @@
   "course_recent_chats_heading": "Chats recientes",
   "course_lecture_next_badge": "Próxima clase",
   "course_lecture_date_unknown": "Por confirmar",
-  "course_closed_notice": "Este curso ya no se ofrece. Sus materiales ya no se pueden usar, ni siquiera como base de las respuestas del chat, pero aún puedes consultar tus chats anteriores y el historial de comprobaciones de comprensión.",
+  "course_closed_notice": "Este curso ya no se ofrece. Ya no se pueden ver sus materiales y el chat de IA tampoco los consultará. Aún puedes consultar tus chats anteriores y el historial de comprobaciones de comprensión.",
 
   "lecture_label": "Clase",
   "lecture_prompt_placeholder": "Pregunta sobre esta clase...",

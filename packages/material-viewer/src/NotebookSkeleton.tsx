@@ -1,7 +1,3 @@
-/**
- * NotebookViewer のスケルトン。
- * Markdown セル + Code セルが交互に並ぶノートブックのレイアウトを模する。
- */
 export function NotebookSkeleton() {
   return (
     <div className="h-full overflow-hidden bg-background px-4 pt-14 pb-4">

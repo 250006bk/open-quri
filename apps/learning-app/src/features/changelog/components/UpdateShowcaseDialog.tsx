@@ -53,11 +53,13 @@ export function UpdateShowcaseDialog({
           if (event.key === 'ArrowLeft') goTo(page - 1)
         }}
         onCloseAutoFocus={onCloseAutoFocus}
-        /* safe-area の片側分だけ引くと、中央寄せしたカードが反対側にはみ出す */
-        /* 高さだけを詰めると、画像と文字の比率が崩れる */
-        /* 固定領域の高さを変えると縮尺計算がずれ、カードが画面からはみ出す */
-        /* 短いスマートフォン画面でカード全体を縮めると、本文が最小文字サイズを下回る */
-        className="flex w-[343px] max-w-none flex-col gap-0 overflow-hidden bg-showcase-surface p-0 scale-[min(1,calc((100dvw-1.5rem)/343px),calc((100dvh-1.5rem-2*env(safe-area-inset-bottom))/424px))] min-[560px]:w-[620px] sm:max-w-none min-[560px]:scale-[min(1,calc((100dvw-2rem)/620px),calc((100dvh-3rem-2*env(safe-area-inset-bottom))/578px))]"
+        className={cn(
+          'flex max-w-none flex-col gap-0 overflow-hidden bg-showcase-surface p-0 sm:max-w-none',
+          // 短いスマートフォン画面でカード全体を縮めると、本文が最小文字サイズを下回る
+          'w-[343px] min-[560px]:w-[620px]',
+          // 高さだけ詰めず比率ごと縮める。safe-area は両側分を引き、424px / 578px は固定領域の高さに合わせる
+          'scale-[min(1,calc((100dvw-1.5rem)/343px),calc((100dvh-1.5rem-2*env(safe-area-inset-bottom))/424px))] min-[560px]:scale-[min(1,calc((100dvw-2rem)/620px),calc((100dvh-3rem-2*env(safe-area-inset-bottom))/578px))]'
+        )}
       >
         <DialogClose
           aria-label={t('common_close')}

@@ -71,7 +71,6 @@ interface AppLayoutProps {
   /** メインコンテンツ領域 */
   children: ReactNode
 
-  // --- サイドバーデータ ---
   /** 受講中のコース */
   courses?: SidebarCourse[]
   /** 現在選択中のコーススラッグ */
@@ -82,7 +81,7 @@ interface AppLayoutProps {
   recentChats?: SidebarChat[]
   /** 現在選択中のチャットID */
   activeChatId?: string
-  /** 講師への質問の一覧。スレッド横断で表示する。 */
+  /** 講師への質問の一覧。回答が届いた質問がどのスレッドにあるか分からなくならないよう、スレッド横断で表示する。 */
   instructorQuestions?: SidebarInstructorQuestion[]
   /** ロードマップ・更新履歴ページを表示中か */
   activeChangelog?: boolean
@@ -105,7 +104,7 @@ interface AppLayoutProps {
   onLectureClick?: (courseSlug: string, lectureSlug: string) => void
   onChatClick?: (id: string) => void
   onRenameChat?: (id: string, title: string) => void | Promise<void>
-  /** 講師への質問の項目クリック（詳細パネルを開く） */
+  /** 講師への質問の項目クリック。質問元スレッドへの遷移と詳細パネルを開くのはページ層が担う */
   onInstructorQuestionClick?: (id: string) => void
   onSettings?: () => void
   onToggleTheme?: () => void
@@ -202,10 +201,7 @@ function CourseTree({
   )
 }
 
-/**
- * 提供終了したコースの折りたたみ領域。通常の一覧から外しつつ、履歴へ辿れるようにする。
- * 表示中のコースが終了コースのときは、現在地が隠れないよう開いた状態で始める。
- */
+/** 終了コースは通常の一覧から外しつつ辿れるようにし、表示中なら現在地が隠れないよう開いて始める */
 function ClosedCourses({
   courses,
   activeCourseSlug,
@@ -222,8 +218,7 @@ function ClosedCourses({
   const t = useTranslation()
   const containsActive = courses.some((c) => c.slug === activeCourseSlug)
   const [expanded, setExpanded] = useState(containsActive)
-  // AppLayout は画面遷移で再マウントされないため、初期値だけでは、ホームの折りたたみ領域から
-  // 終了コースを開いたときに現在地が隠れたままになる。表示中のコースが変わったら開く。
+  // 画面遷移で再マウントされず初期値だけでは現在地が隠れるため、表示中のコースが変わったら開く
   const [prevActiveCourseSlug, setPrevActiveCourseSlug] = useState(activeCourseSlug)
   if (prevActiveCourseSlug !== activeCourseSlug) {
     setPrevActiveCourseSlug(activeCourseSlug)
@@ -247,8 +242,7 @@ function ClosedCourses({
         {t('nav_closed_courses')}
       </button>
       {expanded && (
-        // コースの下に講義が入るのと同じ段差（縦線つき）で、見出しの配下であることを示す。
-        // コース行の文字は見出しの文字の開始位置より右から始まる
+        // コースの下に講義が入るのと同じ段差（縦線つき）で、見出しの配下であることを示す
         <div className="mt-1 ms-[9px] flex flex-col gap-0.5 border-s border-border ps-[15px]">
           {courses.map((course) => (
             <CourseTree
@@ -277,8 +271,7 @@ function InstructorQuestionListItem({
   const answered = instructorQuestion.status === 'answered'
   const StatusIcon = answered ? CircleCheck : Clock
   return (
-    // 質問元スレッドへのショートカット。実体は「最近のチャット」側がアクティブ表示されるため、
-    // ここではアクティブ表示を持たせず、二重ハイライトによる混乱を避ける。
+    // 実体は「最近のチャット」側がアクティブ表示されるため、二重ハイライトを避けてここでは持たない
     <button
       onClick={() => onClick?.(instructorQuestion.id)}
       className={cn(
@@ -305,12 +298,7 @@ function InstructorQuestionListItem({
   )
 }
 
-/**
- * 講師への質問インボックス。未読は常に表示し、既読はデフォルトで隠す。折りたたみ時は
- * 「すべて見る」だけを出し、開くとそのボタンは消えて既読が並び、最下部に「折りたたむ」を出す。
- * これにより既読が常時縦幅を食わない。各項目は質問元スレッドへのショートカットで、
- * アクティブ表示は持たない（実体は「最近のチャット」側でハイライトされる）。
- */
+/** 既読が常時縦幅を食わないよう、未読だけを常に表示し既読はデフォルトで隠す */
 function InstructorQuestionInbox({
   instructorQuestions,
   onInstructorQuestionClick,
@@ -610,10 +598,7 @@ function SidebarPanel({
 
 // --- メインコンポーネント ---
 
-/**
- * チャット中心レイアウト。
- * 開始側に折りたたみ可能なサイドバー、反対側に広いコンテンツ領域。
- */
+/** チャット中心レイアウト。開始側に折りたたみ可能なサイドバー、反対側に広いコンテンツ領域 */
 export function AppLayout({
   sidebarOpen,
   onToggleSidebar,

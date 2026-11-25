@@ -38,8 +38,7 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
   const [attachedContexts, setAttachedContexts] = useState<PromptInputContextItem[]>([])
 
   const { questions: recommendedQuestions } = useRecommendedQuestions({ courseSlug, lectureSlug })
-  // 相互依存のない 3 クエリを並列 fetch する。$api.useSuspenseQuery を並べると
-  // 先頭の suspend で後続の fetch が始まらず直列 waterfall になるため 1 hook に集約
+  // useSuspenseQuery を並べると先頭の suspend で後続が始まらず waterfall になるため、1 hook にまとめる
   const [{ data: course }, { data: lecture }, { data: materialsData, refetch: refetchMaterials }] =
     useSuspenseQueries({
       queries: [
@@ -83,10 +82,7 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
     `lecture:${courseSlug}/${lectureSlug}`
   )
 
-  // コース単位で理解度チェックが無効なら quiz 系 API を呼ばない。backend が拒否するのは
-  // 受験系（問題取得・回答送信）だけで、下の summary / my-sessions は過去の受験結果の
-  // 閲覧なので無効コースでも 200 を返す。この画面での非表示はフロント側の判定で担保する。
-  // quiz_disabled は optional なので、field を返さない旧 backend は有効として扱う
+  // summary / my-sessions は無効コースでも 200 を返すため、呼ばないことはここで担保する。旧 backend は有効として扱う
   const quizDisabled = course.quiz_disabled === true
 
   // この講義回の直近チャット履歴を出すのに全件は不要なため、API上限のlimit=50を指定する。

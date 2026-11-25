@@ -1,24 +1,3 @@
-/**
- * Google Analytics 4 (gtag.js) 読み込み・イベント送信ユーティリティ。
- *
- * 本番ビルド (`import.meta.env.PROD === true`) かつ
- * `VITE_GA_MEASUREMENT_ID` が設定されている場合のみ gtag.js を読み込む。
- * 開発・テスト環境では何も行わない。
- *
- * SPA のページ遷移 (2 回目以降) は GA4 property の Enhanced Measurement
- * (Page views) が `history.pushState` を購読して自動で `page_view` を送信する。
- *
- * 初回 page_view のみ例外: `initAnalytics()` の `config` コマンドは
- * `send_page_view: false` を指定し自動送信を止めている。認証済みユーザーの
- * `external_id` (GA4 `user_id`) が判明する前に初回 page_view が匿名で
- * 送信されてしまう (=以後の同一ユーザーのイベントと名寄せできない) のを防ぐため、
- * `sendInitialPageView()` を ensure-user 完了後 (`AuthApiProvider`) または
- * 未認証時のログイン画面表示時 (`LoginPage`) に明示的に呼び出す。
- *
- * カスタムイベントの送信は必ず `trackEvent()` 経由で行い、
- * 各画面から `window.gtag` を直接呼び出さないこと。
- */
-
 declare global {
   interface Window {
     dataLayer?: unknown[]
@@ -53,32 +32,18 @@ export function initAnalytics(config: AnalyticsConfig = loadAnalyticsConfig()): 
   document.head.appendChild(script)
 
   window.dataLayer = window.dataLayer ?? []
-  // gtag.js は dataLayer の entry が `Arguments` のときだけ gtag command として処理し、
-  // 通常の Array を push すると無視して /g/collect を送信しない。
-  // Google 公式スニペット (`function gtag(){dataLayer.push(arguments);}`) と同じ形を守ること。
   const gtag: Gtag = function () {
-    // eslint-disable-next-line prefer-rest-params
+    // eslint-disable-next-line prefer-rest-params -- gtag.js は dataLayer の entry が Arguments のときだけ command として処理する
     window.dataLayer?.push(arguments)
   }
   window.gtag = gtag
 
   gtag('js', new Date())
-  // send_page_view: false — 初回 page_view の自動送信を止め、sendInitialPageView() で
-  // 明示的に送る (user_id 判明後に送れるようにするため。ファイル冒頭コメント参照)
+  // 初回 page_view が user_id の判明前に匿名で送られないよう、自動送信を止めて sendInitialPageView() で送る
   gtag('config', config.measurementId, { send_page_view: false })
 }
 
-/**
- * 初回 page_view を明示的に送信する。
- *
- * - 本番環境かつ Measurement ID 設定済みかつ `window.gtag` 初期化済みの場合のみ送信する
- * - 非本番環境・ID 未設定・未初期化時は no-op（エラーも発生しない）
- * - 認証済みユーザーの場合は `setAnalyticsUserId()` を先に呼んでおくことで、この
- *   page_view にも `user_id` が付与される (gtag の `set` は以降の全イベントに効く)
- * - 2 回目以降のページ遷移は Enhanced Measurement が自動送信するため、呼び出しは
- *   ensure-user 完了後 (`AuthApiProvider`) またはログイン画面表示時 (`LoginPage`)
- *   の初回 1 回のみでよい
- */
+/** 2 回目以降の遷移は Enhanced Measurement が送るため初回だけ呼ぶ。user_id を付けるには先に `setAnalyticsUserId()` を呼ぶ。 */
 export function sendInitialPageView(): void {
   if (!import.meta.env.PROD) return
   if (!import.meta.env.VITE_GA_MEASUREMENT_ID) return
@@ -90,13 +55,7 @@ export function sendInitialPageView(): void {
   })
 }
 
-/**
- * GA4 に認証済みユーザーの `user_id` を設定する。
- *
- * - 本番環境かつ Measurement ID 設定済みかつ `window.gtag` 初期化済みの場合のみ送信する
- * - 非本番環境・ID 未設定・未初期化時は no-op（エラーも発生しない）
- * - `auth0_sub` 等の個人特定可能情報は渡さないこと（`users.external_id` のみ許容）
- */
+/** `auth0_sub` などの個人を特定できる値は渡さず、`users.external_id` だけを渡す。 */
 export function setAnalyticsUserId(userId: string): void {
   if (!import.meta.env.PROD) return
   if (!import.meta.env.VITE_GA_MEASUREMENT_ID) return
@@ -113,10 +72,6 @@ export function clearAnalyticsUserId(): void {
 
   window.gtag('set', { user_id: null })
 }
-
-// ---------------------------------------------------------------------------
-// カスタムイベント型定義
-// ---------------------------------------------------------------------------
 
 /** 論理画面名（URL 構造に依存しない） */
 export type ScreenName =
@@ -244,18 +199,7 @@ type EventMap = {
 
 type EventName = keyof EventMap
 
-/**
- * GA4 カスタムイベント送信ラッパー。
- *
- * - 本番環境かつ Measurement ID 設定済みかつ `window.gtag` 初期化済みの場合のみ送信する
- * - 非本番環境・ID 未設定・未初期化時は no-op（エラーも発生しない）
- * - 全イベントに共通パラメータ (`app_name`, `event_version`, `page_location`, `page_path`)
- *   を自動付与する
- * - `window.gtag` は `apps/learning-app/src/lib/analytics.ts` 内でのみ呼び出す
- *
- * センシティブ情報（チャット本文・教材本文・外部 URL・問題文・氏名等）は
- * 絶対にパラメータに含めないこと。
- */
+/** 各画面は `window.gtag` を直接呼ばずこれを使う。チャット本文・教材本文・外部 URL・問題文・氏名などは params に含めない。 */
 export function trackEvent<K extends EventName>(eventName: K, params: EventMap[K]): void {
   if (!import.meta.env.PROD) return
   if (!import.meta.env.VITE_GA_MEASUREMENT_ID) return

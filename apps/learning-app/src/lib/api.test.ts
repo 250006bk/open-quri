@@ -1,14 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { isApiError, isDocumentNotFoundError, errorStatusMiddleware } from './api'
 
-/**
- * createAuthenticatedClient が返す fetch client のテスト
- *
- * openapi-fetch の内部実装に依存せず、createAuthenticatedClient が生成する
- * カスタム fetch の振る舞いを検証する。createAuthenticatedClient は内部で
- * createAuthFetch を呼んでいるため、ここでは統合的にテストする。
- */
-
 // openapi-fetch をモックして、渡された fetch オプションを取り出す
 let capturedFetch: typeof fetch
 vi.mock('openapi-fetch', () => ({
@@ -134,8 +126,7 @@ describe('errorStatusMiddleware', () => {
       response,
       request: new Request('https://api.example.com'),
       options: {},
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any)
+    } as Parameters<NonNullable<typeof errorStatusMiddleware.onResponse>>[0])
 
   it('エラーレスポンスのボディに HTTP ステータスコードを注入する', async () => {
     const response = new Response(JSON.stringify({ detail: 'Not found' }), {

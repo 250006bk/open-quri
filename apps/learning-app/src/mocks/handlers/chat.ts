@@ -188,11 +188,7 @@ function activePathMessages(thread: StoredThread): StoredMessage[] {
   ])
 }
 
-/**
- * Vercel AI SDK Data Stream Protocol 準拠のモック SSE レスポンス
- * @see https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol
- * SSOT: packages/contracts/sse/
- */
+/** SSE は Vercel AI SDK Data Stream Protocol 準拠で、SSOT は packages/contracts/sse/ */
 export const chatHandlers = [
   // スレッド一覧取得
   http.get('/v1/threads', () => {
@@ -387,8 +383,7 @@ export const chatHandlers = [
   // チャットストリーミング
   http.post('/v1/chat', async ({ request }) => {
     const body = (await request.json()) as ChatRequestBody
-    // 契約: 新規スレッド作成時（thread_id が null）の parent {type: sequence} 指定は 400。
-    // スレッド生成より前に弾く（生成してから親を探すと 404 になり契約とずれる）。
+    // スレッド生成より前に弾く。生成してから親を探すと 404 になり契約の 400 とずれる
     if (body.thread_id == null && body.parent?.type === 'sequence') {
       return HttpResponse.json(
         { detail: 'parent {type: sequence} requires an existing thread_id' },
@@ -552,8 +547,7 @@ export const chatHandlers = [
           thread.current_leaf_sequence_id = sequenceId
           thread.last_message_at = new Date().toISOString()
 
-          // 今回の往復の sequence メタデータ。クライアントはこれを受け取ることで、
-          // ストリーム完了後にスレッド詳細を取り直さずに編集・バージョン切替ができる。
+          // クライアントはこれでスレッド詳細を取り直さずに編集・バージョン切替ができる
           const siblingSequenceIds = sequenceSiblings(thread, sequence).map((s) => s.id)
           send({
             type: 'data-sequence',

@@ -23,10 +23,7 @@ function AppShellContent() {
   const params = useParams<{ courseSlug?: string; lectureSlug?: string; threadId?: string }>()
   const queryClient = useQueryClient()
 
-  // サイドバーから特定スレッドを開く操作で、そのスレッド詳細を invalidate して最新化する。
-  // スレッド詳細は staleTime で短時間キャッシュしており（連続トグルや戻る/進みでの再取得を
-  // 避ける）、講師の回答はスレッド外で付くため、意図的に開く時はキャッシュ期間内でも即時に
-  // 回答・既読を取り直せるようにする。
+  // 講師の回答はスレッドの外で付くため、サイドバーから開く時は staleTime 内でもスレッド詳細を取り直す。
   const openThread = useCallback(
     (threadId: string, search = '') => {
       queryClient.invalidateQueries({
@@ -51,8 +48,7 @@ function AppShellContent() {
 
   // データ取得（受講中コース + 講義を一括取得）
   const { data: coursesData } = $api.useSuspenseQuery('get', '/v1/users/me/courses')
-  // サイドバーには最近 50 件のみ表示すれば足りるため limit を指定し、
-  // スレッド数が多いユーザーでも API のレスポンス・DB クエリを無制限に肥大させない。
+  // スレッドが多いユーザーでも API と DB の負荷を抑えるため、サイドバーに出す最近の 50 件だけ取る。
   const { data: threadsData } = $api.useQuery('get', '/v1/threads', {
     params: { query: { limit: 50 } },
   })

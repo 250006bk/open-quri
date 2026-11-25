@@ -8,10 +8,6 @@ export type ViewTransitionNavigate = {
   (delta: number): void
 }
 
-/**
- * View Transitions API でページ遷移をクロスフェードする navigate ラッパー。
- * 非対応ブラウザでは通常の navigate にフォールバック。
- */
 export function useViewTransitionNavigate(): ViewTransitionNavigate {
   const navigate = useNavigate()
 

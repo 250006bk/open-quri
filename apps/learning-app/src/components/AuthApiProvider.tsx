@@ -11,21 +11,7 @@ import { setAnalyticsUserId, clearAnalyticsUserId, sendInitialPageView } from '@
 
 type EnsureUserState = 'pending' | 'ready' | 'failed'
 
-/**
- * Auth0 トークンを API リクエストに自動付与するプロバイダー
- *
- * AuthGuard の中で使用すること（isAuthenticated が保証される前提）。
- * 認証付き openapi-react-query クライアントを ApiContext で提供する。
- *
- * PUT /v1/users/me が成功して始めて children を render する。失敗時 (network /
- * 5xx 等) は retry UI を表示し、ユーザーが進めないようにする。これは users 行
- * 未作成のまま GET /v1/users/me/settings 等が走り 409 user_not_provisioned に
- * なる race を防ぐため (issue #828)。
- *
- * 失敗時は診断コード (formatErrorDiagnostic) を画面に表示する。受講生は開発者
- * ツールを開けないことが多く、エラー画面のスクリーンショットだけで「トークン
- * 取得失敗 / API エラー / ネットワーク・CORS」を切り分けられるようにするため。
- */
+/** AuthGuard の中で使う。users 行の未作成で 409 になる race を防ぐため、PUT /v1/users/me の成功まで children を出さない (issue #828)。 */
 export default function AuthApiProvider({ children }: { children: ReactNode }) {
   const { user, getAccessTokenSilently, logout, loginWithRedirect } = useAuth0()
   const [ensureState, setEnsureState] = useState<EnsureUserState>('pending')
@@ -56,8 +42,7 @@ export default function AuthApiProvider({ children }: { children: ReactNode }) {
           setErrorDetail(formatErrorDiagnostic(response.error))
           setEnsureState('failed')
         } else {
-          // user_id を先に設定してから page_view を送ることで、初回 page_view も
-          // アカウント単位で名寄せできるようにする (initAnalytics の send_page_view: false と対)
+          // 初回 page_view もアカウント単位で名寄せするため、user_id を先に設定する (initAnalytics の send_page_view: false と対)
           setAnalyticsUserId(response.data.external_id)
           sendInitialPageView()
           setEnsureState('ready')

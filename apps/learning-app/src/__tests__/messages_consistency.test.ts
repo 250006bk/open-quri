@@ -2,15 +2,6 @@ import { describe, it, expect } from 'vitest'
 import jaMessages from '@/i18n/locales/ja.json'
 import enMessages from '@/i18n/locales/en.json'
 
-/**
- * §事前合意 1 で定義した namespace prefix 規約。新規 key 追加時に以下 prefix の
- * いずれかに属さないものは reject する。
- *
- * Story 1 で導入された 17 キーは prefix なし (`settings_dialog_title`,
- * `language_label`, `save_success_toast`, `saving_indicator`, `error_*`,
- * `close_button`) と prefix 持ち (`settings_*` / `language_*`) が混在するため、
- * Story 1 既存 key は LEGACY_KEYS で明示許可する (= broad rewrite を避ける YAGNI)。
- */
 const ALLOWED_PREFIXES = [
   'common_',
   'nav_',
@@ -38,9 +29,7 @@ const ALLOWED_PREFIXES = [
   'recommended_',
 ] as const
 
-/**
- * Story 1 で確定済の prefix 持たない既存キー。本 Story では rewrite せず継承する。
- */
+/** prefix の規約より前に Story 1 で入ったキー。書き換えずに許可する。 */
 const LEGACY_KEYS = new Set<string>([
   'save_success_toast',
   'saving_indicator',

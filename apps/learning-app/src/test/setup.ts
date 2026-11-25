@@ -1,7 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 
-// react-resizable-panels v4 は Group マウント時に ResizeObserver を生成するが、
-// jsdom には ResizeObserver が無いため最小限のスタブを登録する。
+// react-resizable-panels v4 が Group のマウントで生成する ResizeObserver が jsdom に無いため、スタブを置く
 class ResizeObserverStub {
   observe(): void {}
   unobserve(): void {}
