@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { UserManager, type User as OidcUser } from 'oidc-client-ts'
+import { OidcClient, UserManager, type User as OidcUser } from 'oidc-client-ts'
 import {
   AuthContext,
   AuthError,
@@ -41,19 +41,21 @@ export function OidcAuthProvider({
   onLoginComplete,
   children,
 }: OidcAuthProviderProps) {
-  const userManager = useMemo(
-    () =>
-      new UserManager({
-        authority,
-        client_id: clientId,
-        redirect_uri: redirectUri,
-        response_type: 'code',
-        scope: 'openid profile email offline_access',
-        // 取り直しは getAccessToken で必要になったときだけ行う
-        automaticSilentRenew: false,
-      }),
-    [authority, clientId, redirectUri]
-  )
+  const { userManager, oidcClient } = useMemo(() => {
+    const settings = {
+      authority,
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      response_type: 'code',
+      scope: 'openid profile email offline_access',
+    }
+    return {
+      // 取り直しは getAccessToken で必要になったときだけ行う
+      userManager: new UserManager({ ...settings, automaticSilentRenew: false }),
+      // UserManager.revokeTokens は取り消しの成功後に利用者を保存し直すので、保存しない取り消しに使う
+      oidcClient: new OidcClient(settings),
+    }
+  }, [authority, clientId, redirectUri])
   const [state, setState] = useState<AuthState>({ status: 'loading' })
   const refreshing = useRef<Promise<OidcUser> | null>(null)
   const started = useRef(false)
@@ -144,15 +146,22 @@ export function OidcAuthProvider({
   )
 
   const logout = useCallback(async (): Promise<void> => {
-    try {
-      await Promise.race([userManager.revokeTokens(['refresh_token']), delay(REVOKE_TIMEOUT_MS)])
-    } catch {
-      // 取り消せなくても、この端末からはログアウトさせる（更新用トークンは消すので使われない）
-    }
+    // 先に端末のセッションを消す。取り消しが遅れて成功しても、セッションを書き戻す処理は無い
+    const user = await userManager.getUser()
     await userManager.removeUser()
     markPromptLogin()
+    if (user?.refresh_token) {
+      try {
+        await Promise.race([
+          oidcClient.revokeToken(user.refresh_token, 'refresh_token'),
+          delay(REVOKE_TIMEOUT_MS),
+        ])
+      } catch {
+        // 取り消せなくても、この端末からはログアウトさせる（更新用トークンはもう消してある）
+      }
+    }
     window.location.assign(window.location.origin)
-  }, [userManager])
+  }, [userManager, oidcClient])
 
   const value = useMemo<Auth>(
     () => ({ ...state, getAccessToken, login, logout }),

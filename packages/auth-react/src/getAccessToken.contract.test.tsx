@@ -37,6 +37,9 @@ vi.mock('oidc-client-ts', () => ({
       removeUser: () => Promise.resolve(),
     }
   }),
+  OidcClient: vi.fn(function () {
+    return { revokeToken: () => Promise.resolve() }
+  }),
 }))
 
 const implementations = [

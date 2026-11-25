@@ -19,13 +19,17 @@ const userManager = vi.hoisted(() => ({
   signinRedirectCallback: vi.fn(),
   signinSilent: vi.fn(),
   removeUser: vi.fn(),
-  revokeTokens: vi.fn(),
 }))
+
+const oidcClient = vi.hoisted(() => ({ revokeToken: vi.fn() }))
 
 vi.mock('oidc-client-ts', () => ({
   UserManager: vi.fn(function (settings: Record<string, unknown>) {
     userManager.settings = settings
     return userManager
+  }),
+  OidcClient: vi.fn(function () {
+    return oidcClient
   }),
 }))
 
@@ -82,7 +86,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   userManager.getUser.mockResolvedValue(null)
   userManager.removeUser.mockResolvedValue(undefined)
-  userManager.revokeTokens.mockResolvedValue(undefined)
+  oidcClient.revokeToken.mockResolvedValue(undefined)
   userManager.signinRedirect.mockResolvedValue(undefined)
   window.localStorage.clear()
   window.history.replaceState(null, '', '/')
@@ -262,21 +266,23 @@ describe('login', () => {
 })
 
 describe('logout', () => {
-  it('更新用トークンを取り消してセッションを消し、サイトのトップへ移る', async () => {
+  it('先にセッションを消してから更新用トークンを取り消し、サイトのトップへ移る', async () => {
     userManager.getUser.mockResolvedValue(validUser())
     renderProvider()
     await screen.findByText('signed in as ada@example.com')
 
     await act(() => auth.logout())
 
-    expect(userManager.revokeTokens).toHaveBeenCalledWith(['refresh_token'])
-    expect(userManager.removeUser).toHaveBeenCalled()
+    expect(oidcClient.revokeToken).toHaveBeenCalledWith('refresh-1', 'refresh_token')
+    expect(userManager.removeUser.mock.invocationCallOrder[0]).toBeLessThan(
+      oidcClient.revokeToken.mock.invocationCallOrder[0]
+    )
     expect(assign).toHaveBeenCalledWith(window.location.origin)
   })
 
   it('取り消しに失敗してもログアウトする', async () => {
     userManager.getUser.mockResolvedValue(validUser())
-    userManager.revokeTokens.mockRejectedValue(new Error('network'))
+    oidcClient.revokeToken.mockRejectedValue(new Error('network'))
     renderProvider()
     await screen.findByText('signed in as ada@example.com')
 
@@ -286,9 +292,9 @@ describe('logout', () => {
     expect(assign).toHaveBeenCalledWith(window.location.origin)
   })
 
-  it('取り消し先が応答しなくても、3 秒で待つのをやめてログアウトする', async () => {
+  it('取り消し先が応答しなくても、3 秒で待つのをやめてサイトのトップへ移る', async () => {
     userManager.getUser.mockResolvedValue(validUser())
-    userManager.revokeTokens.mockReturnValue(new Promise(() => {}))
+    oidcClient.revokeToken.mockReturnValue(new Promise(() => {}))
     renderProvider()
     await screen.findByText('signed in as ada@example.com')
     vi.useFakeTimers()
@@ -296,7 +302,8 @@ describe('logout', () => {
     try {
       const loggingOut = auth.logout()
       await vi.advanceTimersByTimeAsync(2999)
-      expect(userManager.removeUser).not.toHaveBeenCalled()
+      expect(userManager.removeUser).toHaveBeenCalled()
+      expect(assign).not.toHaveBeenCalled()
 
       await vi.advanceTimersByTimeAsync(1)
       await loggingOut
@@ -304,7 +311,6 @@ describe('logout', () => {
       vi.useRealTimers()
     }
 
-    expect(userManager.removeUser).toHaveBeenCalled()
     expect(assign).toHaveBeenCalledWith(window.location.origin)
   })
 
