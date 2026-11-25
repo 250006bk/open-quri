@@ -457,6 +457,18 @@ function toMaterialListItem<
   return listItem
 }
 
+export type MaterialDocumentInfo = { isPdf: boolean; documentIds: string[] }
+
+/** 注釈モックが、教材の存在とドキュメントの帰属・PDF 判定を引くための参照 */
+export function findMaterialDocumentInfo(materialId: string): MaterialDocumentInfo | null {
+  const material = getAllMaterials().find((m) => m.id === materialId)
+  if (!material) return null
+  return {
+    isPdf: material.file_type === 'pdf',
+    documentIds: documentsOf(material.id, material.title).map((d) => d.id),
+  }
+}
+
 export const materialsHandlers = [
   // 静的ファイル（PDF・ノートブック）はViteにパススルー
   http.get('/*.pdf', () => passthrough()),
