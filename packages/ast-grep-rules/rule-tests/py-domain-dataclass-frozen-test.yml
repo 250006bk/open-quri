@@ -1,0 +1,33 @@
+id: py-domain-dataclass-frozen
+valid:
+  - |
+    @dataclass(frozen=True)
+    class Job:
+        status: str
+  - |
+    @dataclasses.dataclass(slots=True, frozen=True)
+    class Job:
+        status: str
+  - |
+    @dataclass(
+        frozen=True,
+    )
+    class Job:
+        status: str
+invalid:
+  - |
+    @dataclass
+    class Job:
+        status: str
+  - |
+    @dataclasses.dataclass
+    class Job:
+        status: str
+  - |
+    @dataclass(slots=True)
+    class Job:
+        status: str
+  - |
+    @dataclass(frozen=False)
+    class Job:
+        status: str
