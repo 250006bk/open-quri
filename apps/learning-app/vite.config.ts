@@ -145,7 +145,9 @@ export default defineConfig({
         extends: true,
         plugins: [storybookTest({ configDir: path.join(__dirname, '.storybook') })],
         // ログに「new dependencies optimized: <依存>」と「Vite unexpectedly reloaded a test」が出たら、その依存をここに足す
-        optimizeDeps: { include: ['@auth0/auth0-react', '@radix-ui/react-radio-group'] },
+        optimizeDeps: {
+          include: ['@auth0/auth0-react', '@radix-ui/react-radio-group', 'oidc-client-ts'],
+        },
         test: {
           name: 'storybook',
           // 複数ファイルを同じページで並列に実行するとフォーカスを取り合い、フォーカスを確かめる play function が不安定になる
