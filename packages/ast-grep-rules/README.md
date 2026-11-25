@@ -1,4 +1,4 @@
-# quri-lint-rules
+# quri-ast-grep-rules
 
 ESLint と ruff にない自作の lint ルールを置くパッケージです。レビューで繰り返し出る指摘を、人のレビューではなく CI で止めるために使います。
 
@@ -11,7 +11,7 @@ ESLint と ruff にない自作の lint ルールを置くパッケージです�
 | ID | 実装 | 内容 |
 |---|---|---|
 | `py-domain-dataclass-frozen` | ast-grep（[`rules/`](rules)） | `domain` ディレクトリの下の dataclass は `frozen=True` にする |
-| `py-multiline-comment` | `tokenize`（[`multiline_comments.py`](src/quri_lint_rules/multiline_comments.py)） | コメントは 1 塊 1 行までにする |
+| `py-multiline-comment` | `tokenize`（[`multiline_comments.py`](src/quri_ast_grep_rules/multiline_comments.py)） | コメントは 1 塊 1 行までにする |
 | `hcl-schema-table-created-at` | ast-grep（[`rules/`](rules)） | Atlas の `schema.hcl` のテーブルには `created_at` 列を置く |
 | `hcl-schema-no-check-in` | ast-grep（[`rules/`](rules)） | Atlas の `schema.hcl` で、1 つの列をリテラルの集合に絞るだけの `CHECK`（`col IN (...)`・`col = ANY (ARRAY[...])`）を書かず、enum にする（`NOT IN`、列との比較、他の条件との組み合わせは対象にしない） |
 
@@ -26,7 +26,7 @@ ast-grep は構文木だけを見て空行を区別できないので、この�
 
 ## 既存の違反の扱い
 
-違反を凍結するファイルは持ちません。`check-added-lines` は、base との merge base から追加した行に掛かる違反だけを報告します。
+違反を凍結するファイルは持ちません。`check-ast-grep-rules` は、base との merge base から追加した行に掛かる違反だけを報告します。
 
 - 違反の一部の行でも追加した行なら、その違反を報告します。既存の 2 行のコメントに 3 行目を足すと、3 行の塊として報告します
 - 既存の違反がある行を編集すると、その行は追加した行になるので報告します
@@ -35,31 +35,31 @@ ast-grep は構文木だけを見て空行を区別できないので、この�
 ## 使い方
 
 ```bash
-cd packages/lint-rules
+cd packages/ast-grep-rules
 uv sync --all-extras
 uv run ast-grep test --skip-snapshot-tests   # ast-grep のルールのテスト
 uv run pytest                                # スクリプトのテスト
-uv run check-added-lines origin/main         # origin/main から追加した行の違反を報告する
+uv run check-ast-grep-rules origin/main         # origin/main から追加した行の違反を報告する
 ```
 
-パスを続けて渡すと、そのパスの中の追加した行だけを検査します（例: `check-added-lines origin/main apps/api/schema/schema.hcl`）。パスはリポジトリの根からの相対パスです。
+パスを続けて渡すと、そのパスの中の追加した行だけを検査します（例: `check-ast-grep-rules origin/main apps/api/schema/schema.hcl`）。パスはリポジトリの根からの相対パスです。
 
-`check-added-lines` は、違反を GitHub Actions の annotation（`::error file=…,line=…::…`）の形で出力し、違反があれば 1 で終わります。どのディレクトリから実行しても、リポジトリの根からの相対パスで検査します。
+`check-ast-grep-rules` は、違反を GitHub Actions の annotation（`::error file=…,line=…::…`）の形で出力し、違反があれば 1 で終わります。どのディレクトリから実行しても、リポジトリの根からの相対パスで検査します。
 
-CI では [`.github/workflows/lint-rules-ci.yml`](../../.github/workflows/lint-rules-ci.yml) が、ルールのテストと、PR で追加した行の検査を実行します。
+CI では [`.github/workflows/ast-grep-rules-ci.yml`](../../.github/workflows/ast-grep-rules-ci.yml) が、ルールのテストと、PR で追加した行の検査を実行します。
 
 ## ルールを足す
 
 ast-grep のルールは、`rules/<id>.yml` にルールを、`rule-tests/<id>-test.yml` に報告するコード（`invalid`）と報告しないコード（`valid`）を書きます。ID は対象の言語の接頭辞（`py-` など）で始めます。ルールの書き方は [ast-grep のドキュメント](https://ast-grep.github.io/guide/rule-config.html) を参照してください。
 
-ast-grep で書けないルール（空行・行番号・型が要るもの）は、`src/quri_lint_rules` にスクリプトを足し、`cli.py` から呼びます。
+ast-grep で書けないルール（空行・行番号・型が要るもの）は、`src/quri_ast_grep_rules` にスクリプトを足し、`cli.py` から呼びます。
 
 ## quri から使う
 
 quri は open-quri を `vendor/open-quri` に submodule として置いています。quri のリポジトリの根から、次のように実行します。
 
 ```bash
-uv run --project vendor/open-quri/packages/lint-rules --locked --no-build check-added-lines origin/main
+uv run --project vendor/open-quri/packages/ast-grep-rules --locked --no-build check-ast-grep-rules origin/main
 ```
 
 `--locked` は `uv.lock` で固定したバージョン（ast-grep を含む）を使うため、`--no-build` は依存の build script を実行しないためです。`--no-build` でもこのパッケージ自身は build されますが、古い uv では build できずに失敗します（uv 0.12.10 以降で通り、0.12.5 では失敗することを確かめました）。
@@ -74,8 +74,8 @@ quri の CI では、次のように PR の base と比べます。merge base �
     fetch-depth: 0
     submodules: true
 - uses: astral-sh/setup-uv@<sha>
-- name: Check lint rules on added lines
+- name: Check ast-grep rules on added lines
   env:
     BASE_SHA: ${{ github.event.pull_request.base.sha }}
-  run: uv run --project vendor/open-quri/packages/lint-rules --locked --no-build check-added-lines "$BASE_SHA"
+  run: uv run --project vendor/open-quri/packages/ast-grep-rules --locked --no-build check-ast-grep-rules "$BASE_SHA"
 ```

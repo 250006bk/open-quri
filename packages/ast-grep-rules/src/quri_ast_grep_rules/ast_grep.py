@@ -4,7 +4,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from quri_lint_rules.findings import Finding, LineRange
+from quri_ast_grep_rules.findings import Finding, LineRange
 
 # uv の editable install で src を直接読むので、ソースの位置からパッケージの根を辿れる
 SGCONFIG = Path(__file__).resolve().parents[2] / "sgconfig.yml"

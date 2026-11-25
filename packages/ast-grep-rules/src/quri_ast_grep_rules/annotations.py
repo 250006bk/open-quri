@@ -1,6 +1,6 @@
 """違反を GitHub Actions の annotation の形で書く"""
 
-from quri_lint_rules.findings import Finding
+from quri_ast_grep_rules.findings import Finding
 
 
 def format_annotation(finding: Finding) -> str:

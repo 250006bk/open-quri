@@ -1,7 +1,7 @@
 """Python の複数行コメントの検出のテスト"""
 
-from quri_lint_rules.findings import LineRange
-from quri_lint_rules.multiline_comments import find_multiline_comments
+from quri_ast_grep_rules.findings import LineRange
+from quri_ast_grep_rules.multiline_comments import find_multiline_comments
 
 
 def test_2_行続くコメントを報告する():

@@ -1,7 +1,7 @@
 """GitHub Actions の annotation の書式のテスト"""
 
-from quri_lint_rules.annotations import format_annotation
-from quri_lint_rules.findings import Finding, LineRange
+from quri_ast_grep_rules.annotations import format_annotation
+from quri_ast_grep_rules.findings import Finding, LineRange
 
 
 def test_annotation_の区切り文字と改行をエスケープする():

@@ -1,7 +1,7 @@
 """git diff からの追加行の読み取りと、追加行に掛かる違反の絞り込みのテスト"""
 
-from quri_lint_rules.added_lines import on_added_lines, parse_added_lines
-from quri_lint_rules.findings import Finding, LineRange
+from quri_ast_grep_rules.added_lines import on_added_lines, parse_added_lines
+from quri_ast_grep_rules.findings import Finding, LineRange
 
 DIFF = """\
 diff --git a/src/a.py b/src/a.py

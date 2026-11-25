@@ -1,11 +1,11 @@
-"""check-added-lines の結合テスト。一時的な git リポジトリで、base から追加した行の違反だけを報告することを確かめる"""
+"""check-ast-grep-rules の結合テスト。一時的な git リポジトリで、base から追加した行の違反だけを報告することを確かめる"""
 
 import subprocess
 from pathlib import Path
 
 import pytest
 
-from quri_lint_rules.cli import main
+from quri_ast_grep_rules.cli import main
 
 MULTILINE_COMMENT = "# 1 行目\n# 2 行目\n"
 MUTABLE_DATACLASS = (
