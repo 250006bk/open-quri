@@ -8,16 +8,7 @@ export type RecommendedQuestionsCardProps = RecommendationScope & {
   onSelectQuestion: (text: string) => void
 }
 
-/**
- * 推薦トピック質問カード（チャット会話画面の入力欄上に表示する）。
- *
- * PageRank ベースの推薦トピックから「{topic}とはなんですか？」テンプレ質問を最大 4 件、
- * クリック可能な pill として表示する。質問をクリックすると `onSelectQuestion` が呼ばれ、
- * チャット入力欄にテキストをセットできる。ロード中・推薦が 0 件の場合は何もレンダーしない。
- *
- * `courseSlug` / `lectureSlug`（{@link RecommendationScope}）を渡すと、そのスコープに
- * 絞った推薦を表示する。
- */
+/** チャット入力欄の上に推薦トピックの質問を出す。ロード中・0 件のときは何も描画しない */
 export function RecommendedQuestionsCard({
   onSelectQuestion,
   courseSlug,

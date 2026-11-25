@@ -19,10 +19,7 @@ function isPartialDict(value: unknown): value is PartialDict {
   )
 }
 
-/**
- * 辞書の登録簿を組み立てる純粋関数。`modules` はファイル名 (`./locales/fr.json` 等) → 辞書の map。
- * 実体は `import.meta.glob` の結果を渡し、テストでは偽の map を渡して挙動を検証する。
- */
+/** `modules` はファイル名 (`./locales/fr.json` 等) から辞書への map。テストでは `import.meta.glob` の代わりに偽の map を渡す。 */
 export function buildDictionaries(modules: Record<string, unknown>) {
   const dictionaries = new Map<string, PartialDict>()
   for (const [path, mod] of Object.entries(modules)) {

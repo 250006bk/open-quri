@@ -6,6 +6,10 @@
 # remains the cross-language SSE SoT (TS types are still generated from it).
 
 from .generated import (
+    Annotation,
+    Note,
+    NoteBody,
+    NotePageReference,
     Answer,
     AvailableLocalesResponse,
     ChatMessage,
@@ -16,6 +20,8 @@ from .generated import (
     ContextReference2,
     CourseDetail,
     CourseWithLectures,
+    CreateNotePageReference,
+    CreateNoteRequest,
     DisplayLocale,
     EnsureCurrentUserResponse,
     ErrorResponse,
@@ -55,12 +61,17 @@ from .generated import (
     TopicName,
     TopicScore,
     TraceStep,
+    UpdateNoteRequest,
     UpdateThreadRequest,
     UpdateUserSettingsRequest,
     UserSettings,
 )
 
 __all__ = [
+    "Annotation",
+    "Note",
+    "NoteBody",
+    "NotePageReference",
     "Answer",
     "AvailableLocalesResponse",
     "ChatMessage",
@@ -71,6 +82,8 @@ __all__ = [
     "ContextReference2",
     "CourseDetail",
     "CourseWithLectures",
+    "CreateNotePageReference",
+    "CreateNoteRequest",
     "DisplayLocale",
     "EnsureCurrentUserResponse",
     "ErrorResponse",
@@ -110,6 +123,7 @@ __all__ = [
     "TopicName",
     "TopicScore",
     "TraceStep",
+    "UpdateNoteRequest",
     "UpdateThreadRequest",
     "UpdateUserSettingsRequest",
     "UserSettings",

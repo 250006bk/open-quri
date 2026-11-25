@@ -1,12 +1,11 @@
 import js from '@eslint/js'
 import globals from 'globals'
-import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 import prettierConfig from 'eslint-config-prettier'
 import prettierPlugin from 'eslint-plugin-prettier'
-import { comments, testing } from '@quri/eslint-config'
+import { comments, react, testing } from '@quri/eslint-config'
 
 export default defineConfig([
   globalIgnores([
@@ -20,7 +19,6 @@ export default defineConfig([
     extends: [
       js.configs.recommended,
       tseslint.configs.recommended,
-      reactHooks.configs.flat.recommended,
       reactRefresh.configs.vite,
       prettierConfig,
     ],
@@ -54,6 +52,7 @@ export default defineConfig([
     },
   },
   comments,
+  react,
   testing,
   // Shared components must stay presentational
   {

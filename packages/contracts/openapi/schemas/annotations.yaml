@@ -1,0 +1,120 @@
+NoteBody:
+  type: string
+  minLength: 1
+  maxLength: 10000
+  # JavaScript の trim と同じ集合を明示する（\s・Python の isspace とは集合が違う）。先頭の空白類と次の1文字を重ねないのは後戻りを線形に抑えるため
+  pattern: '^[\u0009-\u000D\u0020\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]*[^\u0000\u0009-\u000D\u0020\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF][^\u0000]*$'
+  description: |
+    メモの本文。装飾のないプレーンな文字列で、記法や HTML として解釈しない。改行を含められる。
+    JavaScript の `String.prototype.trim` が取り除く文字だけからなる本文は不可。空でない本文の前後の空白は削らない。
+    U+0000 は含められない（PostgreSQL の text 型に保存できないため）。
+    長さはコードポイント単位で数える（JavaScript の `String.length` とは異なる）。
+  example: 勾配は出力側から伝わる
+Annotation:
+  oneOf:
+    - $ref: '#/Note'
+  discriminator:
+    propertyName: kind
+    mapping:
+      note: '#/Note'
+  description: |
+    教材に書いた注釈。`kind` で種類が分かれ、種類ごとに項目が違う。今の種類は `note`（メモ）だけで、種類は今後増える。
+    クライアントは知らない `kind` の注釈を表示せずに無視する
+Note:
+  type: object
+  required:
+    - id
+    - kind
+    - body
+    - page
+    - created_at
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: 注釈のID。ID は注釈の種類をまたいで一意
+      example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+    kind:
+      type: string
+      const: note
+      description: 注釈の種類。メモは `note`。作成後は変わらない
+    body:
+      type: string
+      description: メモの本文。プレーンな文字列で、記法や HTML として解釈しない。改行を含むことがある
+    page:
+      oneOf:
+        - $ref: '#/NotePageReference'
+        - type: 'null'
+      description: 記入時のページ参照。ページ参照なしで作ったメモ（Notebook の教材など）は null
+    created_at:
+      type: string
+      format: date-time
+      description: 作成日時。作成後は変わらず、新着順の基準になる
+      example: '2026-11-18T10:00:00Z'
+NotePageReference:
+  type: object
+  required:
+    - document_id
+    - page_number
+  properties:
+    document_id:
+      oneOf:
+        - type: string
+          format: uuid
+        - type: 'null'
+      description: 記入元のドキュメントのID。ドキュメントが削除されると null になり、ページ番号は残る
+      example: 550e8400-e29b-41d4-a716-446655440010
+    page_number:
+      type: integer
+      minimum: 1
+      description: |
+        記入時のページ番号（1 始まり）。教材の差し替えで今の PDF の総ページ数を超えることがあり、
+        移動できるかはクライアントが表示中のドキュメントに対して判定する。
+      example: 3
+CreateNoteRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - body
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: |
+        クライアントが発行する注釈のID。以降の更新・再送でも同じIDを使う。
+        推測できないよう UUIDv4（乱数）で発行する（推測できる ID は他の利用者に先に使われ、作成が 409 になりうる）
+      example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+    body:
+      $ref: '#/NoteBody'
+    page:
+      $ref: '#/CreateNotePageReference'
+CreateNotePageReference:
+  type: object
+  additionalProperties: false
+  required:
+    - document_id
+    - page_number
+  description: 記入時に表示していた PDF のドキュメントとページ。ページ参照のないメモでは省略する
+  properties:
+    document_id:
+      type: string
+      format: uuid
+      description: 記入時に表示していたドキュメントのID。対象の教材に属する PDF のドキュメントに限る
+      example: 550e8400-e29b-41d4-a716-446655440010
+    page_number:
+      type: integer
+      minimum: 1
+      maximum: 100000
+      description: |
+        記入時にビューアが現在ページとしていたページ番号（1 始まり）。
+        今の PDF の総ページ数とは照合しない（差し替えでページが減った直後の保存を拒否しないため）
+      example: 3
+UpdateNoteRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - body
+  properties:
+    body:
+      $ref: '#/NoteBody'

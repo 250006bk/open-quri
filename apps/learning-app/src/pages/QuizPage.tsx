@@ -48,8 +48,7 @@ function QuizContent({ courseSlug, lectureSlug }: QuizContentProps) {
     reset,
   } = useQuizStore()
 
-  // quiz_session_correlation_id: 受験開始時に発行し reset まで保持する。
-  // useRef の初期値は毎レンダー評価されるため lazy 初期化で randomUUID 呼び出しを 1 回に抑える。
+  // useRef の初期値は毎レンダー評価されるため、randomUUID は初めて要る時に 1 回だけ呼ぶ
   const quizSessionCorrelationIdRef = useRef<string | null>(null)
   const resetQuizSessionCorrelationId = () => {
     quizSessionCorrelationIdRef.current = crypto.randomUUID()
@@ -147,9 +146,7 @@ function QuizContent({ courseSlug, lectureSlug }: QuizContentProps) {
             message: t('quiz_submit_error_validation_message'),
           })
         } else if (response?.status === 403 && apiError?.error_code === 'quiz_disabled') {
-          // 受験中にコースの理解度チェックが無効化されると、送信が error_code: quiz_disabled の
-          // 403 になる。再送信しても成功しないため、既定の「再送信をお試しください」ではなく
-          // 専用の文言を出す。403 にはコース未所属も含まれるため status だけでは判別しない。
+          // 再送信しても成功しないため専用の文言を出す。403 はコース未所属も含むため error_code で判別する
           setSubmitError({
             type: 'disabled',
             message: t('quiz_submit_error_disabled_message'),

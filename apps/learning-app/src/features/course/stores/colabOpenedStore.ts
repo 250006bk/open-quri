@@ -8,12 +8,7 @@ interface ColabOpenedState {
   markColabOpened: (materialId: string) => void
 }
 
-/**
- * 「この教材の Colab をこのブラウザで開いたことがあるか」を localStorage に記録するストア。
- *
- * Colab 遷移後に「マイドライブを開く」導線を出すかどうかの表示制御だけに使う。
- * DB には保持しないため別ブラウザでは導線が出ない（issue #968 で許容済み）。
- */
+/** マイドライブ導線の表示制御だけに使うので DB に持たず、別ブラウザでは導線が出ない（issue #968 で許容済み） */
 export const useColabOpenedStore = create<ColabOpenedState>()(
   persist(
     (set) => ({

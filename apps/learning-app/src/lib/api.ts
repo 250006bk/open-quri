@@ -22,26 +22,13 @@ export function isApiError(error: unknown): error is ApiErrorBody {
   )
 }
 
-/**
- * 指定したドキュメントが存在しない・削除済み・アクセス範囲外（教材ごと削除済みを含む）ことを示すエラーか。
- *
- * 契約（ErrorResponse）の `error_code: document_not_found` で判定する。
- * 別のドキュメントへ置き換えず「利用できません」と案内する対象で、再試行しても結果は変わらない。
- */
+/** 削除済み・アクセス範囲外も含む。再試行しても変わらないため、別のドキュメントに置き換えず「利用できません」と案内する。 */
 export function isDocumentNotFoundError(error: unknown): boolean {
   if (typeof error !== 'object' || error === null || !('error_code' in error)) return false
   return (error as { error_code: unknown }).error_code === 'document_not_found'
 }
 
-/**
- * エラーレスポンスのボディに HTTP ステータスコードを注入するミドルウェア
- *
- * openapi-react-query はエラー時にレスポンスボディのみを throw するため、
- * ステータスコードが失われる。このミドルウェアでボディに status を付与し、
- * コンポーネント側でステータスコードによる分岐を可能にする。
- *
- * 注意: ボディに既存の status フィールドがあっても HTTP ステータスコードで上書きする。
- */
+/** openapi-react-query はボディだけを throw するため、既存の status を上書きしてでも HTTP ステータスをボディに入れる。 */
 export const errorStatusMiddleware: Middleware = {
   async onResponse({ response }) {
     if (response.ok) return undefined
@@ -63,13 +50,7 @@ export const errorStatusMiddleware: Middleware = {
 export const api = createClient<paths>({ baseUrl: API_BASE_URL })
 api.use(errorStatusMiddleware)
 
-/**
- * トークン注入 + 401 ハンドリングを行うカスタム fetch を返す
- *
- * API が 401 を返した場合はリダイレクトせずエラーをログに出力する。
- * トークン取得は成功しているのに API が 401 を返すケース（audience 不一致等）で
- * 無限リダイレクトループを防ぐため。
- */
+/** トークンを取れても audience 不一致などで 401 になりうるため、401 ではリダイレクトせずログだけ出して無限ループを防ぐ。 */
 function createAuthFetch(
   getToken: () => Promise<string>,
   onLoginRequired: () => void
@@ -105,12 +86,6 @@ function createAuthFetch(
   }
 }
 
-/**
- * 認証付き openapi-fetch クライアントを生成する
- *
- * Auth0 の getAccessTokenSilently を fetch に組み込み、
- * トークン注入と 401/login_required ハンドリングを提供する。
- */
 export function createAuthenticatedClient(
   getToken: () => Promise<string>,
   onLoginRequired: () => void

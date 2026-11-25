@@ -148,7 +148,7 @@ export const LecturesOnly: Story = {
   },
 }
 
-/** 提供終了したコースは教材を空状態にするが、過去のチャットと講義への導線は残す */
+/** 提供終了したコースは情報アイコン付きの案内を本文色で出し、教材を空状態にするが、過去のチャットと講義への導線は残す */
 export const Closed: Story = {
   args: {
     title: 'LLM講座 2026 Spring',

@@ -31,8 +31,7 @@ describe('materialLastPageStore', () => {
   })
 
   it('同じページ番号の再セットでは localStorage への書き込みが発生しない', () => {
-    // IO はスクロール中に同じページ番号を繰り返し通知する。localStorage の書き込みは
-    // 同期処理のため、同一値での再書き込みはスクロール描画を阻害する（issue #1211 AC）。
+    // IO はスクロール中に同じページを繰り返し通知し、同期書き込みは描画を阻害する（issue #1211 AC）
     useMaterialLastPageStore.getState().setLastPage('mat-1', 5)
     const setItemSpy = vi.spyOn(Storage.prototype, 'setItem')
     useMaterialLastPageStore.getState().setLastPage('mat-1', 5)
@@ -49,8 +48,7 @@ describe('materialLastPageStore', () => {
   })
 
   it('localStorage.setItem が例外を投げても（quota 超過等）クラッシュせず、メモリ上の状態は更新される', () => {
-    // プライベートモードや quota 超過では setItem が同期例外を投げる。
-    // 閲覧機能は継続し、永続化のみ諦める（issue #1211 AC）。
+    // 閲覧は継続し、永続化のみ諦める（issue #1211 AC）
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('quota exceeded', 'QuotaExceededError')
     })
@@ -66,8 +64,7 @@ describe('materialLastPageStore', () => {
   })
 
   it('localStorage.getItem が例外を投げる環境でも store 生成はクラッシュせず初期状態で動く', async () => {
-    // 受け入れ条件「localStorage が使えない環境でもクラッシュしない」は読み取り側も含む
-    // （アクセス拒否環境では getItem も throw し得る）。復元をしないだけで閲覧は正常。
+    // アクセス拒否環境では getItem も throw し得る。復元しないだけで閲覧は続ける（issue #1211 AC）
     const getItemSpy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new DOMException('access denied', 'SecurityError')
     })
@@ -95,11 +92,7 @@ describe('materialLastPageStore', () => {
   ])(
     'パース可能でも構造が壊れた保存値（container が %s）は初期状態にフォールバックし、読み書きが継続する',
     async (_label, storedJson) => {
-      // 「JSON が壊れている」（パース不能）は zustand が catch するが、パース可能で
-      // 構造だけが不正な値は既定の浅い merge を素通りして初期値 {} を上書きし、
-      // 読み出し側（selector / setLastPage）を実行時 TypeError で落とす。
-      // container 構造の検証はこの隙間を塞ぐ（issue #1211 AC: 不正な保存値でも
-      // クラッシュせず 1 ページ目にフォールバック）。
+      // パース不能な JSON は zustand が catch するが、構造だけ不正な値は浅い merge を素通りする（issue #1211 AC）
       window.localStorage.setItem('quri-material-last-page', storedJson)
       vi.resetModules()
       const fresh = await import('./materialLastPageStore')
@@ -111,8 +104,7 @@ describe('materialLastPageStore', () => {
   )
 
   it('構造が壊れた保存値でも正常な教材エントリは…ではなく、container ごと捨てて初期状態から始める', async () => {
-    // container が不正な時点で個々のエントリの信頼性も無いため、部分救済はしない
-    // （復元されないだけで閲覧は正常＝AC の要求水準を満たす。救済ロジックは YAGNI）
+    // container が不正ならエントリも信頼できず、復元しないだけで閲覧は続くので部分救済はしない
     window.localStorage.setItem(
       'quri-material-last-page',
       JSON.stringify({ state: { lastPageByMaterialId: null, junk: true }, version: 0 })

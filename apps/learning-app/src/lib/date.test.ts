@@ -5,10 +5,7 @@ import { formatScheduleParts } from './date'
 const NO_DICTIONARY_LOCALE = 'zz'
 
 describe('formatScheduleParts', () => {
-  // `formatScheduleParts` は new Date() の local-time getter
-  // (getHours / getDay 等) を使うため、CI runner (UTC) と開発端末 (JST)
-  // で結果が変わらないように TZ-naive な ISO 文字列を渡し local time として
-  // 解釈させる。2026-04-15 は水曜日。
+  // CI (UTC) と開発端末 (JST) で結果を揃えるため、TZ なしの水曜日を local time として解釈させる
   const iso = '2026-04-15T10:00:00'
 
   it('locale=ja で日本語曜日 + 括弧形式', () => {
