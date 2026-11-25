@@ -171,11 +171,12 @@ export function OidcAuthProvider({
   )
 
   // このページでは消さず、移った先のページで仕上げる。このページで並んで動く取り直しなどが、消したあとに書き戻せないようにするため
-  const logout = useCallback(async (): Promise<void> => {
+  const logout = useCallback((): Promise<void> => {
     leaving.current = true
     markLogoutPending()
     markPromptLogin()
     window.location.assign(window.location.origin)
+    return Promise.resolve()
   }, [])
 
   const value = useMemo<Auth>(
