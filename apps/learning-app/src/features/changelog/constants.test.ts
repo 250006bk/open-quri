@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ChangelogEntry } from './content'
+import type { ChangelogEntry } from './types'
 
 const entriesRef = vi.hoisted(() => ({ current: [] as ChangelogEntry[] }))
 

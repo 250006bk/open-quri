@@ -33,6 +33,7 @@ the private consumer, make the change in a separate open-quri checkout and then
 bump `vendor/open-quri`; do not edit the pinned submodule in place.
 
 - Update roadmap and changelog content in `apps/learning-app/src/features/changelog/content.ts`. `ChangelogPage.tsx` only renders it.
+- Keep `content.ts` data only. `.sonarcloud.properties` excludes it from SonarCloud duplication detection, so put types in `types.ts` and logic in another module such as `locale.ts`.
 - Keep unread-notification versioning in sync with the latest visible changelog entry. Prefer deriving it from changelog data; if it is manually managed, update `CHANGELOG_VERSION` in `apps/learning-app/src/features/changelog/constants.ts`.
 - Update `apps/learning-app/src/pages/ChangelogPage.test.tsx` when the visible entries, labels, or navigation behavior change.
 - Do not update locale JSON files for changelog entries unless the changelog content has been moved into i18n resources.

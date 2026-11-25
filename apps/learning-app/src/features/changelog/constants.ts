@@ -1,4 +1,5 @@
-import { changelogEntries, type ChangelogEntry, type ChangelogShowcase } from './content'
+import { changelogEntries } from './content'
+import type { ChangelogEntry, ChangelogShowcase } from './types'
 
 export type ShowcaseEntry = ChangelogEntry & { showcase: ChangelogShowcase }
 

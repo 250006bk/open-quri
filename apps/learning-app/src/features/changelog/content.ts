@@ -1,42 +1,6 @@
-import type { Locale } from '@/stores/localeStore'
+import type { ChangelogEntry, RoadmapItem } from './types'
 
-// 更新履歴は辞書ではなくリリースごとに TS で書く文章で、翻訳を書き足す運用にしないため ja / en 以外は en を出す
-export type ChangelogLocale = 'ja' | 'en'
-
-export function toChangelogLocale(uiLocale: Locale): ChangelogLocale {
-  return uiLocale === 'ja' ? 'ja' : 'en'
-}
-
-export type LocalizedText = Record<ChangelogLocale, string>
-
-export type RoadmapItem = {
-  label: LocalizedText
-  status?: 'inProgress'
-}
-
-export type ShowcaseStep = {
-  // object-fit: cover で表示するので、16:10 以外を渡すと端が欠ける
-  image: string
-  title: LocalizedText
-  description: LocalizedText
-}
-
-export type ChangelogShowcase = {
-  // 過去に使った値を再利用すると、その告知を見た人に新しい告知が出ない
-  id: string
-  // 0 枚だと開いても何も出ないので、型で 1 枚以上を要求する
-  steps: [ShowcaseStep, ...ShowcaseStep[]]
-}
-
-export type ChangelogEntry = {
-  date: string
-  type: 'feature' | 'improvement' | 'fix'
-  title: LocalizedText
-  description: LocalizedText
-  categories: LocalizedText[]
-  showcase?: ChangelogShowcase
-}
-
+// SonarCloud の重複判定から外している (.sonarcloud.properties) ので、ロジックは書かずデータだけを置く
 export const roadmapItems: RoadmapItem[] = [
   {
     label: { ja: '英語対応', en: 'English support' },
