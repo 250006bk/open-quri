@@ -6,7 +6,7 @@
 import re
 from collections.abc import Iterator
 
-from quri_lint_rules.findings import Finding
+from quri_ast_grep_rules.findings import Finding
 
 NEW_FILE_HEADER = "+++ "
 DELETED_FILE = "/dev/null"

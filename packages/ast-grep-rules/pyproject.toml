@@ -1,5 +1,5 @@
 [project]
-name = "quri-lint-rules"
+name = "quri-ast-grep-rules"
 version = "0.1.0"
 description = "ESLint と ruff にない自作の lint ルールを、変更で追加した行に当てる"
 requires-python = ">=3.13"
@@ -14,14 +14,14 @@ dev = [
 ]
 
 [project.scripts]
-check-added-lines = "quri_lint_rules.cli:main"
+check-ast-grep-rules = "quri_ast_grep_rules.cli:main"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/quri_lint_rules"]
+packages = ["src/quri_ast_grep_rules"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

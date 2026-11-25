@@ -79,7 +79,7 @@ wheels = [
 ]
 
 [[package]]
-name = "quri-lint-rules"
+name = "quri-ast-grep-rules"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

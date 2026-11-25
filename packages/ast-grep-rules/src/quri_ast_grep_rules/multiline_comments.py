@@ -7,7 +7,7 @@ import io
 import re
 import tokenize
 
-from quri_lint_rules.findings import Finding, LineRange
+from quri_ast_grep_rules.findings import Finding, LineRange
 
 RULE_ID = "py-multiline-comment"
 MESSAGE = (

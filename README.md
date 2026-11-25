@@ -19,7 +19,7 @@ packages/
   material-viewer/  # @quri/material-viewer 教材ビューア（PDF / ipynb）
   contracts/        # @quri/contracts     受講者向け API 契約
   chat-core/        # quri-chat-core      chat ドメイン + RAG チャットエンジン（Python）
-  lint-rules/       # quri-lint-rules     ESLint と ruff にない自作の lint ルール（ast-grep・Python）
+  ast-grep-rules/   # quri-ast-grep-rules ESLint と ruff にない自作の lint ルール（ast-grep・Python）
 ```
 
 ## 必要なもの
@@ -64,7 +64,7 @@ pnpm lint           # TypeScript の各パッケージの ESLint
 pnpm format         # Prettier
 ```
 
-ESLint と ruff にない自作のルール（Python の複数行コメントの禁止など）は、PR で追加した行だけを検査します。使い方は [`packages/lint-rules/README.md`](packages/lint-rules/README.md) を参照してください。
+ESLint と ruff にない自作のルール（Python の複数行コメントの禁止など）は、PR で追加した行だけを検査します。使い方は [`packages/ast-grep-rules/README.md`](packages/ast-grep-rules/README.md) を参照してください。
 
 ## 貢献・脆弱性の報告
 

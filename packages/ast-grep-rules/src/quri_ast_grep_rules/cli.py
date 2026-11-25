@@ -1,4 +1,4 @@
-"""check-added-lines のコマンド
+"""check-ast-grep-rules のコマンド
 
 base から分岐した後に追加した行に掛かる違反だけを報告する。既存の違反を凍結するファイルは持たない。
 """
@@ -9,9 +9,9 @@ import re
 import subprocess
 import sys
 
-from quri_lint_rules import ast_grep, multiline_comments
-from quri_lint_rules.added_lines import on_added_lines, parse_added_lines
-from quri_lint_rules.annotations import format_annotation
+from quri_ast_grep_rules import ast_grep, multiline_comments
+from quri_ast_grep_rules.added_lines import on_added_lines, parse_added_lines
+from quri_ast_grep_rules.annotations import format_annotation
 
 # git のオプションとして解釈させないよう、- で始まる値と、ref に使わない文字を含む値を拒む
 REVISION = re.compile(r"^(?!-)[A-Za-z0-9_./~^-]+$")
@@ -21,13 +21,13 @@ USAGE_ERROR = 2
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="check-added-lines",
+        prog="check-ast-grep-rules",
         description="Report lint violations on the lines added since the merge base with BASE.",
     )
     parser.add_argument("base", help="the commit or ref the change is compared against")
     base = parser.parse_args(argv).base
     if not REVISION.match(base):
-        print(f"check-added-lines: not a commit or ref: {base!r}", file=sys.stderr)
+        print(f"check-ast-grep-rules: not a commit or ref: {base!r}", file=sys.stderr)
         return USAGE_ERROR
 
     os.chdir(_git("rev-parse", "--show-toplevel").strip())

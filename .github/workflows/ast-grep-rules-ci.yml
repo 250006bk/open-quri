@@ -1,4 +1,4 @@
-name: Lint rules CI
+name: ast-grep rules CI
 
 # 追加した行の検査はどのファイルの変更にも掛かるので、pull_request では paths で絞らない
 on:
@@ -7,8 +7,8 @@ on:
     branches:
       - main
     paths:
-      - 'packages/lint-rules/**'
-      - '.github/workflows/lint-rules-ci.yml'
+      - 'packages/ast-grep-rules/**'
+      - '.github/workflows/ast-grep-rules-ci.yml'
 
 env:
   PYTHON_VERSION: '3.13'
@@ -16,11 +16,11 @@ env:
 
 defaults:
   run:
-    working-directory: packages/lint-rules
+    working-directory: packages/ast-grep-rules
 
 jobs:
   test:
-    name: Test lint rules
+    name: Test ast-grep-rules package
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -55,7 +55,7 @@ jobs:
       - name: Execute test suite
         run: uv run --locked --no-build pytest
 
-  check-added-lines:
+  check-ast-grep-rules:
     name: Check added lines
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -80,7 +80,7 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
-      - name: Check lint rules on added lines
+      - name: Check ast-grep rules on added lines
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: uv run --locked --no-build check-added-lines "$BASE_SHA"
+        run: uv run --locked --no-build check-ast-grep-rules "$BASE_SHA"

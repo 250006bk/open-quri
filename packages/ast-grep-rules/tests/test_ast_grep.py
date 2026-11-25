@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from quri_lint_rules import ast_grep
-from quri_lint_rules.findings import Finding, LineRange
+from quri_ast_grep_rules import ast_grep
+from quri_ast_grep_rules.findings import Finding, LineRange
 
 MUTABLE_DATACLASS = "@dataclass\nclass Job:\n    status: str\n"
 
