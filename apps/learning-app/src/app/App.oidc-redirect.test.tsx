@@ -60,11 +60,13 @@ let capturedProps:
     }
   | undefined
 
-vi.mock('@quri/auth-react', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@quri/auth-react')>()),
+vi.mock('@quri/auth-react/auth0', () => ({
   Auth0AuthProvider: () => {
     throw new Error('oidc モードでは Auth0AuthProvider を使わない')
   },
+}))
+
+vi.mock('@quri/auth-react/oidc', () => ({
   OidcAuthProvider: ({
     children,
     ...props
@@ -78,6 +80,10 @@ vi.mock('@quri/auth-react', async (importOriginal) => ({
     capturedProps = props
     return children
   },
+}))
+
+vi.mock('@quri/auth-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@quri/auth-react')>()),
   useAuth: () => ({
     status: 'authenticated',
     user: { sub: 'user-1', name: 'Test User' },

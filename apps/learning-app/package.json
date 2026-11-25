@@ -26,6 +26,7 @@
     "test:math-layout": "node scripts/check-chat-math-layout.mjs"
   },
   "dependencies": {
+    "@auth0/auth0-react": "^2.15.0",
     "@quri/auth-react": "workspace:*",
     "@quri/contracts": "workspace:*",
     "@quri/material-viewer": "workspace:*",
@@ -48,6 +49,7 @@
     "katex": "^0.16.45",
     "lucide-react": "^0.562.0",
     "msw": "^2.12.7",
+    "oidc-client-ts": "^3.5.0",
     "openapi-fetch": "^0.17.0",
     "openapi-react-query": "^0.5.4",
     "react": "^19.2.0",

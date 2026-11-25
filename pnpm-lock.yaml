@@ -31,6 +31,9 @@ importers:
 
   apps/learning-app:
     dependencies:
+      '@auth0/auth0-react':
+        specifier: ^2.15.0
+        version: 2.17.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@quri/auth-react':
         specifier: workspace:*
         version: link:../../packages/auth-react
@@ -97,6 +100,9 @@ importers:
       msw:
         specifier: ^2.12.7
         version: 2.14.6(@types/node@24.13.1)(typescript@5.9.3)
+      oidc-client-ts:
+        specifier: ^3.5.0
+        version: 3.5.0
       openapi-fetch:
         specifier: ^0.17.0
         version: 0.17.0
@@ -241,14 +247,10 @@ importers:
         version: 4.1.8(@types/node@24.13.1)(@vitest/browser-playwright@4.1.8)(@vitest/coverage-v8@4.1.8)(jsdom@27.4.0(@noble/hashes@1.8.0))(msw@2.14.6(@types/node@24.13.1)(typescript@5.9.3))(vite@7.3.5(@types/node@24.13.1)(jiti@2.7.0)(lightningcss@1.32.0))
 
   packages/auth-react:
-    dependencies:
+    devDependencies:
       '@auth0/auth0-react':
         specifier: ^2.15.0
         version: 2.17.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
-      oidc-client-ts:
-        specifier: ^3.5.0
-        version: 3.5.0
-    devDependencies:
       '@eslint/js':
         specifier: ^9.39.2
         version: 9.39.4
@@ -288,6 +290,9 @@ importers:
       jsdom:
         specifier: ^27.4.0
         version: 27.4.0(@noble/hashes@1.8.0)
+      oidc-client-ts:
+        specifier: ^3.5.0
+        version: 3.5.0
       prettier:
         specifier: ^3.7.4
         version: 3.8.4

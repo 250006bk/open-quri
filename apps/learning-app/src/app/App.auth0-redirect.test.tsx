@@ -53,8 +53,7 @@ vi.mock('@/pages/QuizResultDetailPage', () => ({
 // PKCE やトークン交換を避け、渡された onLoginComplete を直接呼べるようにする
 let capturedOnLoginComplete: ((returnTo: string | undefined) => void) | undefined
 
-vi.mock('@quri/auth-react', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@quri/auth-react')>()),
+vi.mock('@quri/auth-react/auth0', () => ({
   Auth0AuthProvider: ({
     children,
     onLoginComplete,
@@ -65,6 +64,10 @@ vi.mock('@quri/auth-react', async (importOriginal) => ({
     capturedOnLoginComplete = onLoginComplete
     return children
   },
+}))
+
+vi.mock('@quri/auth-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@quri/auth-react')>()),
   useAuth: () => ({
     status: 'authenticated',
     user: { sub: 'user-1', name: 'Test User' },

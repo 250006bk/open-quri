@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { BrowserRouter, useNavigate } from 'react-router-dom'
-import { Auth0AuthProvider, OidcAuthProvider } from '@quri/auth-react'
+import { Auth0AuthProvider } from '@quri/auth-react/auth0'
+import { OidcAuthProvider } from '@quri/auth-react/oidc'
 import createQueryClient from 'openapi-react-query'
 import AuthGuard from '@/components/AuthGuard'
 import AuthApiProvider from '@/components/AuthApiProvider'
