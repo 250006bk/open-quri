@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { LoginRequiredError, useAuth, AuthError } from './auth'
+import { useAuth, AuthError } from './auth'
 import { Auth0AuthProvider } from './Auth0AuthProvider'
 
 const auth0 = vi.hoisted(() => ({
@@ -120,29 +120,11 @@ describe('状態', () => {
   })
 })
 
-describe('getAccessToken', () => {
+describe('getAccessToken（失敗の分類は getAccessToken.contract.test.tsx）', () => {
   it('Auth0 のアクセストークンを返す', async () => {
     getAccessTokenSilently.mockResolvedValue('token-1')
 
     await expect(renderAuth().current.getAccessToken()).resolves.toBe('token-1')
-  })
-
-  it.each(['login_required', 'consent_required'])(
-    'Auth0 が %s を返したら LoginRequiredError にする',
-    async (code) => {
-      getAccessTokenSilently.mockRejectedValue(Object.assign(new Error(code), { error: code }))
-
-      const failure = renderAuth().current.getAccessToken()
-      await expect(failure).rejects.toBeInstanceOf(LoginRequiredError)
-      await expect(failure).rejects.toMatchObject({ code })
-    }
-  )
-
-  it('それ以外の失敗（通信など）はそのまま返す', async () => {
-    const failure = new TypeError('Failed to fetch')
-    getAccessTokenSilently.mockRejectedValue(failure)
-
-    await expect(renderAuth().current.getAccessToken()).rejects.toBe(failure)
   })
 })
 

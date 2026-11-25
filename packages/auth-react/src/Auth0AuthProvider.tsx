@@ -1,9 +1,7 @@
 import { useCallback, useMemo, type ReactNode } from 'react'
 import { Auth0Provider, useAuth0, type AppState } from '@auth0/auth0-react'
-import { AuthContext, AuthError, LoginRequiredError, type Auth, type LoginOptions } from './auth'
-
-/** Auth0 SDK がログインし直しを求めるときのエラーコード */
-const LOGIN_REQUIRED_CODES = new Set(['login_required', 'consent_required'])
+import { AuthContext, AuthError, type Auth, type LoginOptions } from './auth'
+import { classifyTokenFailure, oauthErrorCode } from './loginRequired'
 
 export type Auth0AuthProviderProps = Readonly<{
   /** Auth0 のテナントのドメイン（例: tenant.auth0.com） */
@@ -58,11 +56,7 @@ function Auth0Bridge({ children }: Readonly<{ children: ReactNode }>) {
     try {
       return await getAccessTokenSilently()
     } catch (e: unknown) {
-      const code = errorCode(e)
-      if (code !== undefined && LOGIN_REQUIRED_CODES.has(code)) {
-        throw new LoginRequiredError(e instanceof Error ? e.message : code, code)
-      }
-      throw e
+      throw classifyTokenFailure(e)
     }
   }, [getAccessTokenSilently])
 
@@ -82,7 +76,7 @@ function Auth0Bridge({ children }: Readonly<{ children: ReactNode }>) {
     if (error) {
       return {
         status: 'error',
-        error: new AuthError(errorCode(error) ?? error.name, error.message),
+        error: new AuthError(oauthErrorCode(error) ?? error.name, error.message),
         ...actions,
       }
     }
@@ -97,12 +91,4 @@ function Auth0Bridge({ children }: Readonly<{ children: ReactNode }>) {
   }, [isLoading, isAuthenticated, user, error, getAccessToken, login, logoutToTop])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
-}
-
-/** Auth0 SDK のエラーが持つ OAuth のエラーコード（error プロパティ） */
-function errorCode(e: unknown): string | undefined {
-  if (typeof e === 'object' && e !== null && 'error' in e && typeof e.error === 'string') {
-    return e.error
-  }
-  return undefined
 }

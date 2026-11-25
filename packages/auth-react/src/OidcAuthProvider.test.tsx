@@ -154,14 +154,26 @@ describe('起動時のセッション', () => {
     expect(userManager.signinSilent).toHaveBeenCalledTimes(1)
   })
 
-  it('期限切れのセッションを取り直せなければ未ログインにする', async () => {
+  it('期限切れのセッションの取り直しを認可サーバーが拒んだら、セッションを消して未ログインにする', async () => {
     userManager.getUser.mockResolvedValue(validUser({ expired: true, expires_in: 0 }))
-    userManager.signinSilent.mockRejectedValue(new Error('invalid_grant'))
+    userManager.signinSilent.mockRejectedValue(
+      Object.assign(new Error('refresh token expired'), { error: 'invalid_grant' })
+    )
 
     renderProvider()
 
     expect(await screen.findByText('signed out')).toBeInTheDocument()
     expect(userManager.removeUser).toHaveBeenCalled()
+  })
+
+  it('期限切れのセッションの取り直しが通信の失敗なら、セッションを消さずにエラーにする', async () => {
+    userManager.getUser.mockResolvedValue(validUser({ expired: true, expires_in: 0 }))
+    userManager.signinSilent.mockRejectedValue(new TypeError('Failed to fetch'))
+
+    renderProvider()
+
+    expect(await screen.findByText('error: Failed to fetch')).toBeInTheDocument()
+    expect(userManager.removeUser).not.toHaveBeenCalled()
   })
 })
 
@@ -229,17 +241,6 @@ describe('getAccessToken', () => {
     expect(userManager.signinSilent).toHaveBeenCalledTimes(1)
   })
 
-  it('取り直せなければ LoginRequiredError で失敗する', async () => {
-    userManager.getUser.mockResolvedValue(validUser())
-    renderProvider()
-    await screen.findByText('signed in as ada@example.com')
-
-    userManager.getUser.mockResolvedValue(validUser({ expired: true, expires_in: 0 }))
-    userManager.signinSilent.mockRejectedValue(new Error('invalid_grant'))
-
-    await expect(auth.getAccessToken()).rejects.toBeInstanceOf(LoginRequiredError)
-  })
-
   it('セッションが無ければ LoginRequiredError で失敗する', async () => {
     renderProvider()
     await screen.findByText('signed out')
@@ -280,6 +281,28 @@ describe('logout', () => {
     await screen.findByText('signed in as ada@example.com')
 
     await act(() => auth.logout())
+
+    expect(userManager.removeUser).toHaveBeenCalled()
+    expect(assign).toHaveBeenCalledWith(window.location.origin)
+  })
+
+  it('取り消し先が応答しなくても、3 秒で待つのをやめてログアウトする', async () => {
+    userManager.getUser.mockResolvedValue(validUser())
+    userManager.revokeTokens.mockReturnValue(new Promise(() => {}))
+    renderProvider()
+    await screen.findByText('signed in as ada@example.com')
+    vi.useFakeTimers()
+
+    try {
+      const loggingOut = auth.logout()
+      await vi.advanceTimersByTimeAsync(2999)
+      expect(userManager.removeUser).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(1)
+      await loggingOut
+    } finally {
+      vi.useRealTimers()
+    }
 
     expect(userManager.removeUser).toHaveBeenCalled()
     expect(assign).toHaveBeenCalledWith(window.location.origin)

@@ -9,9 +9,12 @@ import {
   type AuthUser,
   type LoginOptions,
 } from './auth'
+import { classifyTokenFailure, oauthErrorCode } from './loginRequired'
 
 /** 期限まで残りがこれより短いアクセストークンは、使う前に取り直す（秒） */
 const REFRESH_MARGIN_SECONDS = 60
+/** 更新用トークンの取り消しを待つ上限（ミリ秒）。oidc-client-ts の取り消しは時間切れを持たない */
+const REVOKE_TIMEOUT_MS = 3000
 /** ログアウトした印。次のログインでパスワードを求める */
 const PROMPT_LOGIN_KEY = 'quri.auth.prompt-login'
 
@@ -92,7 +95,9 @@ export function OidcAuthProvider({
       if (!stored || isUsable(stored)) return stored
       try {
         return await refresh()
-      } catch {
+      } catch (error: unknown) {
+        // 通信の失敗ではセッションを消さない（エラーとして見せ、つながったら取り直せるようにする）
+        if (!(classifyTokenFailure(error) instanceof LoginRequiredError)) throw error
         await userManager.removeUser()
         return null
       }
@@ -124,7 +129,7 @@ export function OidcAuthProvider({
       setState({ status: 'authenticated', user: toAuthUser(user) })
       return user.access_token
     } catch (error: unknown) {
-      throw new LoginRequiredError(error instanceof Error ? error.message : String(error))
+      throw classifyTokenFailure(error)
     }
   }, [userManager, refresh])
 
@@ -140,7 +145,7 @@ export function OidcAuthProvider({
 
   const logout = useCallback(async (): Promise<void> => {
     try {
-      await userManager.revokeTokens(['refresh_token'])
+      await Promise.race([userManager.revokeTokens(['refresh_token']), delay(REVOKE_TIMEOUT_MS)])
     } catch {
       // 取り消せなくても、この端末からはログアウトさせる（更新用トークンは消すので使われない）
     }
@@ -157,6 +162,10 @@ export function OidcAuthProvider({
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
 function isUsable(user: OidcUser): boolean {
   return !user.expired && (user.expires_in ?? 0) > REFRESH_MARGIN_SECONDS
 }
@@ -169,14 +178,8 @@ function toAuthUser(user: OidcUser): AuthUser {
 /** 認可サーバーが返したエラー（error / error_description）を AuthError にする */
 function toAuthError(error: unknown): AuthError {
   if (error instanceof AuthError) return error
-  const code =
-    typeof error === 'object' &&
-    error !== null &&
-    'error' in error &&
-    typeof error.error === 'string'
-      ? error.error
-      : 'unknown'
-  return new AuthError(code, error instanceof Error ? error.message : String(error))
+  const message = error instanceof Error ? error.message : String(error)
+  return new AuthError(oauthErrorCode(error) ?? 'unknown', message)
 }
 
 // localStorage が使えない環境（プライベートブラウズ等）では、印を残さず通常のログインにする
