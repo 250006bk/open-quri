@@ -18,7 +18,7 @@ const PROMPT_LOGIN_KEY = 'quri.auth.prompt-login'
 /** login で認可サーバーに預け、戻ってきたときに受け取る値 */
 type SigninState = { returnTo?: string }
 
-export type OidcAuthProviderProps = {
+export type OidcAuthProviderProps = Readonly<{
   /** OIDC の発行元（discovery を引く起点。例: https://example.authkit.app） */
   authority: string
   /** 認可サーバーに登録した public client（PKCE）の client ID */
@@ -28,7 +28,7 @@ export type OidcAuthProviderProps = {
   /** ログインから戻ったあとに、login に渡した returnTo で呼ぶ */
   onLoginComplete: (returnTo: string | undefined) => void
   children: ReactNode
-}
+}>
 
 /** 汎用 OIDC の認可コードフロー（PKCE）でログインし、useAuth() に状態を渡す */
 export function OidcAuthProvider({

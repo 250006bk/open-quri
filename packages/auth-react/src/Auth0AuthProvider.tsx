@@ -5,7 +5,7 @@ import { AuthContext, AuthError, LoginRequiredError, type Auth, type LoginOption
 /** Auth0 SDK がログインし直しを求めるときのエラーコード */
 const LOGIN_REQUIRED_CODES = new Set(['login_required', 'consent_required'])
 
-export type Auth0AuthProviderProps = {
+export type Auth0AuthProviderProps = Readonly<{
   /** Auth0 のテナントのドメイン（例: tenant.auth0.com） */
   domain: string
   clientId: string
@@ -16,7 +16,7 @@ export type Auth0AuthProviderProps = {
   /** ログインから戻ったあとに、login に渡した returnTo で呼ぶ */
   onLoginComplete: (returnTo: string | undefined) => void
   children: ReactNode
-}
+}>
 
 /** Auth0 でログインし、useAuth() に状態を渡す */
 export function Auth0AuthProvider({
@@ -43,7 +43,7 @@ export function Auth0AuthProvider({
   )
 }
 
-function Auth0Bridge({ children }: { children: ReactNode }) {
+function Auth0Bridge({ children }: Readonly<{ children: ReactNode }>) {
   const {
     isLoading,
     isAuthenticated,

@@ -2,7 +2,10 @@ import { useMemo, type ReactNode } from 'react'
 import { AuthContext, LoginRequiredError, type Auth, type AuthState } from './auth'
 
 /** 固定の状態を useAuth() に渡す（Storybook・テスト用）。トークンは無く、login / logout は何もしない */
-export function StaticAuthProvider({ state, children }: { state: AuthState; children: ReactNode }) {
+export function StaticAuthProvider({
+  state,
+  children,
+}: Readonly<{ state: AuthState; children: ReactNode }>) {
   const value = useMemo<Auth>(
     () => ({
       ...state,

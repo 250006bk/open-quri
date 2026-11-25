@@ -47,12 +47,12 @@ function Auth0LoginProvider({
   clientId,
   audience,
   children,
-}: {
+}: Readonly<{
   domain: string
   clientId: string
   audience: string
   children: React.ReactNode
-}) {
+}>) {
   const onLoginComplete = useNavigateAfterLogin()
   return (
     <Auth0AuthProvider
@@ -71,11 +71,11 @@ function OidcLoginProvider({
   authority,
   clientId,
   children,
-}: {
+}: Readonly<{
   authority: string
   clientId: string
   children: React.ReactNode
-}) {
+}>) {
   const onLoginComplete = useNavigateAfterLogin()
   return (
     <OidcAuthProvider

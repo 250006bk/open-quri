@@ -13,8 +13,10 @@ export const AUTHENTICATED: AuthState = {
   user: { sub: 'user-1', name: 'Test User' },
 }
 
+const UNAUTHENTICATED: AuthState = { status: 'unauthenticated' }
+
 export function createMockAuth(
-  state: AuthState = { status: 'unauthenticated' },
+  state: AuthState = UNAUTHENTICATED,
   actions: Partial<Pick<MockAuth, 'getAccessToken' | 'login' | 'logout'>> = {}
 ): MockAuth {
   return {
