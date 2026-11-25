@@ -10,6 +10,7 @@ const AUTHORITY = 'https://example.authkit.app'
 const CLIENT_ID = 'client_01QURI'
 const USER_STORE_KEY = `oidc.user:${AUTHORITY}:${CLIENT_ID}`
 const REVOCATION_ENDPOINT = `${AUTHORITY}/oauth2/revoke`
+const TOKEN_ENDPOINT = `${AUTHORITY}/oauth2/token`
 
 let auth: Auth
 
@@ -28,6 +29,49 @@ function deferredResponse() {
     resolve = r
   })
   return { promise, resolve }
+}
+
+/** 認可サーバーの代わり。discovery にはすぐ答え、トークンと取り消しはテストが決めたときに答える */
+function stubAuthServer(responses: { token?: Promise<Response>; revocation: Promise<Response> }) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url === TOKEN_ENDPOINT && responses.token) return responses.token
+      if (url === REVOCATION_ENDPOINT) return responses.revocation
+      return Promise.resolve(
+        jsonResponse({
+          issuer: AUTHORITY,
+          authorization_endpoint: `${AUTHORITY}/oauth2/authorize`,
+          token_endpoint: TOKEN_ENDPOINT,
+          revocation_endpoint: REVOCATION_ENDPOINT,
+          jwks_uri: `${AUTHORITY}/oauth2/jwks`,
+        })
+      )
+    })
+  )
+}
+
+function jsonResponse(body: object): Response {
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+/** 保存済みのセッションでログイン済みになるまで描画する */
+async function renderSignedIn() {
+  render(
+    <OidcAuthProvider
+      authority={AUTHORITY}
+      clientId={CLIENT_ID}
+      redirectUri="https://app.example.com"
+      onLoginComplete={vi.fn()}
+    >
+      <Probe />
+    </OidcAuthProvider>
+  )
+  await screen.findByText('authenticated')
 }
 
 const assign = vi.fn()
@@ -72,36 +116,8 @@ afterEach(() => {
 
 it('取り消しの応答が時間切れのあとに届いても、ログアウトしたセッションは戻らない', async () => {
   const revocation = deferredResponse()
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((input: RequestInfo | URL) => {
-      const url = String(input)
-      if (url === REVOCATION_ENDPOINT) return revocation.promise
-      return Promise.resolve(
-        new Response(
-          JSON.stringify({
-            issuer: AUTHORITY,
-            authorization_endpoint: `${AUTHORITY}/oauth2/authorize`,
-            token_endpoint: `${AUTHORITY}/oauth2/token`,
-            revocation_endpoint: REVOCATION_ENDPOINT,
-            jwks_uri: `${AUTHORITY}/oauth2/jwks`,
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
-        )
-      )
-    })
-  )
-  render(
-    <OidcAuthProvider
-      authority={AUTHORITY}
-      clientId={CLIENT_ID}
-      redirectUri="https://app.example.com"
-      onLoginComplete={vi.fn()}
-    >
-      <Probe />
-    </OidcAuthProvider>
-  )
-  await screen.findByText('authenticated')
+  stubAuthServer({ revocation: revocation.promise })
+  await renderSignedIn()
   vi.useFakeTimers({ toFake: ['setTimeout'] })
 
   const loggingOut = auth.logout()
@@ -120,61 +136,27 @@ it('取り消しの応答が時間切れのあとに届いても、ログアウ�
 it('ログアウト中に、先に始まっていた取り直しが成功しても、セッションは戻らない', async () => {
   const token = deferredResponse()
   const revocation = deferredResponse()
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((input: RequestInfo | URL) => {
-      const url = String(input)
-      if (url === `${AUTHORITY}/oauth2/token`) return token.promise
-      if (url === REVOCATION_ENDPOINT) return revocation.promise
-      return Promise.resolve(
-        new Response(
-          JSON.stringify({
-            issuer: AUTHORITY,
-            authorization_endpoint: `${AUTHORITY}/oauth2/authorize`,
-            token_endpoint: `${AUTHORITY}/oauth2/token`,
-            revocation_endpoint: REVOCATION_ENDPOINT,
-            jwks_uri: `${AUTHORITY}/oauth2/jwks`,
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
-        )
-      )
-    })
-  )
-  render(
-    <OidcAuthProvider
-      authority={AUTHORITY}
-      clientId={CLIENT_ID}
-      redirectUri="https://app.example.com"
-      onLoginComplete={vi.fn()}
-    >
-      <Probe />
-    </OidcAuthProvider>
-  )
-  await screen.findByText('authenticated')
+  stubAuthServer({ token: token.promise, revocation: revocation.promise })
+  await renderSignedIn()
 
   // 期限が近づき、API の呼び出しが取り直しを始める
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(Date.now() + 3590 * 1000)
   const gettingToken = auth.getAccessToken().catch(() => undefined)
   await vi.waitFor(() =>
-    expect(vi.mocked(fetch).mock.calls.map(([input]) => String(input))).toContain(
-      `${AUTHORITY}/oauth2/token`
-    )
+    expect(vi.mocked(fetch).mock.calls.map(([input]) => String(input))).toContain(TOKEN_ENDPOINT)
   )
 
   // 取り直しの応答を待つあいだにログアウトし、そのあとで取り直しと取り消しが成功する
   const loggingOut = auth.logout()
   await act(async () => {
     token.resolve(
-      new Response(
-        JSON.stringify({
-          access_token: 'access-2',
-          refresh_token: 'refresh-2',
-          token_type: 'Bearer',
-          expires_in: 3600,
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      )
+      jsonResponse({
+        access_token: 'access-2',
+        refresh_token: 'refresh-2',
+        token_type: 'Bearer',
+        expires_in: 3600,
+      })
     )
     revocation.resolve(new Response(null, { status: 200 }))
     await gettingToken
