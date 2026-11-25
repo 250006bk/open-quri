@@ -15,6 +15,38 @@ vi.mock('@/lib/api', () => ({
     GET: (...args: unknown[]) => mockApiGet(...args),
     PUT: (...args: unknown[]) => mockApiPut(...args),
   },
+  createAuthenticatedClient: () => ({
+    GET: (...args: unknown[]) => mockApiGet(...args),
+    PUT: (...args: unknown[]) => mockApiPut(...args),
+  }),
+}))
+
+type OidcProviderProps = {
+  authority: string
+  clientId: string
+  redirectUri: string
+  onLoginComplete: (returnTo: string | undefined) => void
+}
+
+// OIDC の discovery やトークン交換をせず、渡された設定と onLoginComplete を捕まえる
+let capturedOidcProps: OidcProviderProps | undefined
+
+vi.mock('@quri/auth-react/oidc', () => ({
+  OidcAuthProvider: ({ children, ...props }: OidcProviderProps & { children: React.ReactNode }) => {
+    capturedOidcProps = props
+    return children
+  },
+}))
+
+vi.mock('@quri/auth-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@quri/auth-react')>()),
+  useAuth: () => ({
+    status: 'authenticated',
+    user: { sub: 'user-1', name: 'Test User' },
+    getAccessToken: vi.fn().mockResolvedValue('mock-access-token'),
+    login: vi.fn(),
+    logout: vi.fn(),
+  }),
 }))
 
 // Mock heavy page components
@@ -174,6 +206,51 @@ describe('App', () => {
       },
       { timeout: 10000 }
     )
+  })
+
+  describe('oidc モード (VITE_API_BASE_URL 設定 + OIDC 変数)', () => {
+    beforeEach(() => {
+      capturedOidcProps = undefined
+      vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8001')
+      vi.stubEnv('VITE_OIDC_AUTHORITY', 'https://example.authkit.app')
+      vi.stubEnv('VITE_OIDC_CLIENT_ID', 'client_01QURI')
+      // ログイン後の AuthApiProvider は PUT /v1/users/me の external_id を待ってから画面を出す
+      mockApiPut.mockResolvedValue({ data: { external_id: 'user-1' }, error: undefined })
+      mockAppApiGet()
+    })
+
+    afterEach(() => {
+      vi.unstubAllEnvs()
+    })
+
+    it('OIDC の発行元と client ID で OidcAuthProvider を組み、ログイン後はサイトのトップに戻す', async () => {
+      await renderAppPage('home-page')
+
+      expect(capturedOidcProps).toMatchObject({
+        authority: 'https://example.authkit.app',
+        clientId: 'client_01QURI',
+        redirectUri: window.location.origin,
+      })
+    })
+
+    it('ログイン後、returnTo が指すディープリンクへ復帰する', async () => {
+      await renderAppPage('home-page')
+
+      act(() => {
+        capturedOidcProps?.onLoginComplete('/courses/ml-101')
+      })
+
+      await waitFor(() => {
+        expect(screen.getByTestId('course-page')).toBeInTheDocument()
+      })
+    })
+
+    it('OIDC の変数が欠けていれば、欠けた変数名を示して止める', () => {
+      vi.stubEnv('VITE_OIDC_AUTHORITY', '')
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      expect(() => render(<App />)).toThrow('VITE_OIDC_AUTHORITY')
+    })
   })
 
   describe('ローカル demo-api モード (VITE_API_BASE_URL 設定 + Auth0 変数なし)', () => {
