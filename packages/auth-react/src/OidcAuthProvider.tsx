@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { OidcClient, UserManager, type User as OidcUser } from 'oidc-client-ts'
+import { OidcClient, User as OidcUser, UserManager, type RefreshState } from 'oidc-client-ts'
 import {
   AuthContext,
   AuthError,
@@ -52,31 +52,50 @@ export function OidcAuthProvider({
     return {
       // 取り直しは getAccessToken で必要になったときだけ行う
       userManager: new UserManager({ ...settings, automaticSilentRenew: false }),
-      // UserManager.revokeTokens は取り消しの成功後に利用者を保存し直すので、保存しない取り消しに使う
+      // UserManager の取り直し・取り消しは成功後に利用者を自動で保存する。保存を自分で決めるため、通信だけを OidcClient で行う
       oidcClient: new OidcClient(settings),
     }
   }, [authority, clientId, redirectUri])
   const [state, setState] = useState<AuthState>({ status: 'loading' })
   const refreshing = useRef<Promise<OidcUser> | null>(null)
+  const storing = useRef<Promise<void> | null>(null)
+  const loggedOut = useRef(false)
   const started = useRef(false)
   const onLoginCompleteRef = useRef(onLoginComplete)
   onLoginCompleteRef.current = onLoginComplete
 
   const refresh = useCallback((): Promise<OidcUser> => {
-    // 並んだ呼び出しが別々に更新用トークンを使うと、入れ替わる認可サーバーでは後の呼び出しが失敗する
-    refreshing.current ??= userManager.signinSilent().then(
-      (user) => {
-        refreshing.current = null
-        if (!user) throw new Error('No session after refresh')
-        return user
-      },
-      (error: unknown) => {
-        refreshing.current = null
-        throw error
+    const run = async (): Promise<OidcUser> => {
+      const current = await userManager.getUser()
+      const refreshToken = current?.refresh_token
+      if (!current || !refreshToken) throw new LoginRequiredError('No session')
+      // RefreshState は型だけが公開されていて、実行時には export されていない
+      const refreshState: RefreshState = {
+        refresh_token: refreshToken,
+        id_token: current.id_token,
+        session_state: current.session_state,
+        scope: current.scope,
+        profile: current.profile,
       }
-    )
+      const response = await oidcClient.useRefreshToken({ state: refreshState })
+      const user = new OidcUser({ ...refreshState, ...response })
+      if (loggedOut.current) {
+        // ログアウトのあとに届いた取り直しは保存しない。発行された新しい更新用トークンも使わせない
+        if (user.refresh_token) {
+          oidcClient.revokeToken(user.refresh_token, 'refresh_token').catch(() => undefined)
+        }
+        throw new LoginRequiredError('Logged out during refresh')
+      }
+      storing.current = userManager.storeUser(user)
+      await storing.current
+      return user
+    }
+    // 並んだ呼び出しが別々に更新用トークンを使うと、入れ替わる認可サーバーでは後の呼び出しが失敗する
+    refreshing.current ??= run().finally(() => {
+      refreshing.current = null
+    })
     return refreshing.current
-  }, [userManager])
+  }, [userManager, oidcClient])
 
   useEffect(() => {
     // StrictMode の二重実行で、使い切りの認可コードを 2 回交換しない
@@ -123,6 +142,7 @@ export function OidcAuthProvider({
   }, [userManager, refresh])
 
   const getAccessToken = useCallback(async (): Promise<string> => {
+    if (loggedOut.current) throw new LoginRequiredError('Logged out')
     const stored = await userManager.getUser()
     if (stored && isUsable(stored)) return stored.access_token
     if (!stored?.refresh_token) throw new LoginRequiredError('No session')
@@ -146,6 +166,9 @@ export function OidcAuthProvider({
   )
 
   const logout = useCallback(async (): Promise<void> => {
+    // 以後の取り直しの結果は保存しない。始まっていた保存は待ってから消す（取り直しの保存は refresh だけが行う）
+    loggedOut.current = true
+    await storing.current?.catch(() => undefined)
     // 先に端末のセッションを消す。取り消しが遅れて成功しても、セッションを書き戻す処理は無い
     const user = await userManager.getUser()
     await userManager.removeUser()

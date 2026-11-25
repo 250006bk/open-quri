@@ -33,12 +33,19 @@ vi.mock('oidc-client-ts', () => ({
           expired: false,
           profile: { sub: 'user_01' },
         }),
-      signinSilent: () => Promise.reject(sdk.failure),
       removeUser: () => Promise.resolve(),
+      storeUser: () => Promise.resolve(),
     }
   }),
   OidcClient: vi.fn(function () {
-    return { revokeToken: () => Promise.resolve() }
+    return {
+      useRefreshToken: () => Promise.reject(sdk.failure),
+      revokeToken: () => Promise.resolve(),
+    }
+  }),
+  // 取り直しの結果から利用者を組み立てるだけの、SDK の User の代わり
+  User: vi.fn(function (this: object, args: object) {
+    Object.assign(this, args)
   }),
 }))
 

@@ -17,11 +17,11 @@ const userManager = vi.hoisted(() => ({
   getUser: vi.fn(),
   signinRedirect: vi.fn(),
   signinRedirectCallback: vi.fn(),
-  signinSilent: vi.fn(),
+  storeUser: vi.fn(),
   removeUser: vi.fn(),
 }))
 
-const oidcClient = vi.hoisted(() => ({ revokeToken: vi.fn() }))
+const oidcClient = vi.hoisted(() => ({ revokeToken: vi.fn(), useRefreshToken: vi.fn() }))
 
 vi.mock('oidc-client-ts', () => ({
   UserManager: vi.fn(function (settings: Record<string, unknown>) {
@@ -30,6 +30,10 @@ vi.mock('oidc-client-ts', () => ({
   }),
   OidcClient: vi.fn(function () {
     return oidcClient
+  }),
+  // 取り直しの結果から利用者を組み立てるだけの、SDK の User の代わり
+  User: vi.fn(function (this: object, args: object) {
+    Object.assign(this, args)
   }),
 }))
 
@@ -86,6 +90,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   userManager.getUser.mockResolvedValue(null)
   userManager.removeUser.mockResolvedValue(undefined)
+  userManager.storeUser.mockResolvedValue(undefined)
   oidcClient.revokeToken.mockResolvedValue(undefined)
   userManager.signinRedirect.mockResolvedValue(undefined)
   window.localStorage.clear()
@@ -150,17 +155,17 @@ describe('起動時のセッション', () => {
 
   it('期限切れのセッションは更新用トークンで取り直す', async () => {
     userManager.getUser.mockResolvedValue(validUser({ expired: true, expires_in: 0 }))
-    userManager.signinSilent.mockResolvedValue(validUser({ access_token: 'access-2' }))
+    oidcClient.useRefreshToken.mockResolvedValue(validUser({ access_token: 'access-2' }))
 
     renderProvider()
 
     expect(await screen.findByText('signed in as ada@example.com')).toBeInTheDocument()
-    expect(userManager.signinSilent).toHaveBeenCalledTimes(1)
+    expect(oidcClient.useRefreshToken).toHaveBeenCalledTimes(1)
   })
 
   it('期限切れのセッションの取り直しを認可サーバーが拒んだら、セッションを消して未ログインにする', async () => {
     userManager.getUser.mockResolvedValue(validUser({ expired: true, expires_in: 0 }))
-    userManager.signinSilent.mockRejectedValue(
+    oidcClient.useRefreshToken.mockRejectedValue(
       Object.assign(new Error('refresh token expired'), { error: 'invalid_grant' })
     )
 
@@ -172,7 +177,7 @@ describe('起動時のセッション', () => {
 
   it('期限切れのセッションの取り直しが通信の失敗なら、セッションを消さずにエラーにする', async () => {
     userManager.getUser.mockResolvedValue(validUser({ expired: true, expires_in: 0 }))
-    userManager.signinSilent.mockRejectedValue(new TypeError('Failed to fetch'))
+    oidcClient.useRefreshToken.mockRejectedValue(new TypeError('Failed to fetch'))
 
     renderProvider()
 
@@ -224,7 +229,7 @@ describe('getAccessToken', () => {
     await screen.findByText('signed in as ada@example.com')
 
     await expect(auth.getAccessToken()).resolves.toBe('access-1')
-    expect(userManager.signinSilent).not.toHaveBeenCalled()
+    expect(oidcClient.useRefreshToken).not.toHaveBeenCalled()
   })
 
   it('期限が近いトークンは取り直し、並んだ呼び出しの取り直しは 1 回にまとめる', async () => {
@@ -233,7 +238,7 @@ describe('getAccessToken', () => {
     await screen.findByText('signed in as ada@example.com')
 
     userManager.getUser.mockResolvedValue(validUser({ expires_in: 30 }))
-    userManager.signinSilent.mockResolvedValue(validUser({ access_token: 'access-2' }))
+    oidcClient.useRefreshToken.mockResolvedValue(validUser({ access_token: 'access-2' }))
 
     const tokens = await Promise.all([
       auth.getAccessToken(),
@@ -242,7 +247,7 @@ describe('getAccessToken', () => {
     ])
 
     expect(tokens).toEqual(['access-2', 'access-2', 'access-2'])
-    expect(userManager.signinSilent).toHaveBeenCalledTimes(1)
+    expect(oidcClient.useRefreshToken).toHaveBeenCalledTimes(1)
   })
 
   it('セッションが無ければ LoginRequiredError で失敗する', async () => {
@@ -250,7 +255,7 @@ describe('getAccessToken', () => {
     await screen.findByText('signed out')
 
     await expect(auth.getAccessToken()).rejects.toBeInstanceOf(LoginRequiredError)
-    expect(userManager.signinSilent).not.toHaveBeenCalled()
+    expect(oidcClient.useRefreshToken).not.toHaveBeenCalled()
   })
 })
 

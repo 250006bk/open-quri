@@ -4,7 +4,7 @@ import { User } from 'oidc-client-ts'
 import { useAuth, type Auth } from './auth'
 import { OidcAuthProvider } from './OidcAuthProvider'
 
-// 本物の oidc-client-ts で、取り消しの応答が遅れて届いてもログアウトしたセッションが戻らないことを確かめる
+// 本物の oidc-client-ts で、取り消しや取り直しの応答がログアウトのあとに届いても、セッションが戻らないことを確かめる
 
 const AUTHORITY = 'https://example.authkit.app'
 const CLIENT_ID = 'client_01QURI'
@@ -115,4 +115,80 @@ it('取り消しの応答が時間切れのあとに届いても、ログアウ�
   await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
 
   expect(window.sessionStorage.getItem(USER_STORE_KEY)).toBeNull()
+})
+
+it('ログアウト中に、先に始まっていた取り直しが成功しても、セッションは戻らない', async () => {
+  const token = deferredResponse()
+  const revocation = deferredResponse()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url === `${AUTHORITY}/oauth2/token`) return token.promise
+      if (url === REVOCATION_ENDPOINT) return revocation.promise
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            issuer: AUTHORITY,
+            authorization_endpoint: `${AUTHORITY}/oauth2/authorize`,
+            token_endpoint: `${AUTHORITY}/oauth2/token`,
+            revocation_endpoint: REVOCATION_ENDPOINT,
+            jwks_uri: `${AUTHORITY}/oauth2/jwks`,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+    })
+  )
+  render(
+    <OidcAuthProvider
+      authority={AUTHORITY}
+      clientId={CLIENT_ID}
+      redirectUri="https://app.example.com"
+      onLoginComplete={vi.fn()}
+    >
+      <Probe />
+    </OidcAuthProvider>
+  )
+  await screen.findByText('authenticated')
+
+  // 期限が近づき、API の呼び出しが取り直しを始める
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(Date.now() + 3590 * 1000)
+  const gettingToken = auth.getAccessToken().catch(() => undefined)
+  await vi.waitFor(() =>
+    expect(vi.mocked(fetch).mock.calls.map(([input]) => String(input))).toContain(
+      `${AUTHORITY}/oauth2/token`
+    )
+  )
+
+  // 取り直しの応答を待つあいだにログアウトし、そのあとで取り直しと取り消しが成功する
+  const loggingOut = auth.logout()
+  await act(async () => {
+    token.resolve(
+      new Response(
+        JSON.stringify({
+          access_token: 'access-2',
+          refresh_token: 'refresh-2',
+          token_type: 'Bearer',
+          expires_in: 3600,
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    )
+    revocation.resolve(new Response(null, { status: 200 }))
+    await gettingToken
+    await loggingOut
+  })
+  vi.useRealTimers()
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+
+  expect(assign).toHaveBeenCalledWith(window.location.origin)
+  expect(window.sessionStorage.getItem(USER_STORE_KEY)).toBeNull()
+  // 取り直しで発行された新しい更新用トークンも、古いものと一緒に取り消す
+  const revokedTokens = vi
+    .mocked(fetch)
+    .mock.calls.filter(([input]) => String(input) === REVOCATION_ENDPOINT)
+    .map(([, init]) => new URLSearchParams(String(init?.body)).get('token'))
+  expect(revokedTokens.sort()).toEqual(['refresh-1', 'refresh-2'])
 })
