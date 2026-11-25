@@ -66,6 +66,32 @@ vi.mock('@quri/auth-react/auth0', () => ({
   },
 }))
 
+// OIDC の discovery やトークン交換をせず、渡された設定と onLoginComplete を捕まえる
+let capturedOidcProps:
+  | {
+      authority: string
+      clientId: string
+      redirectUri: string
+      onLoginComplete: (returnTo: string | undefined) => void
+    }
+  | undefined
+
+vi.mock('@quri/auth-react/oidc', () => ({
+  OidcAuthProvider: ({
+    children,
+    ...props
+  }: {
+    children: React.ReactNode
+    authority: string
+    clientId: string
+    redirectUri: string
+    onLoginComplete: (returnTo: string | undefined) => void
+  }) => {
+    capturedOidcProps = props
+    return children
+  },
+}))
+
 vi.mock('@quri/auth-react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@quri/auth-react')>()),
   useAuth: () => ({
@@ -134,5 +160,60 @@ describe('App (auth0 モード) — ログイン後のディープリンク復�
 
     expect(screen.getByTestId('home-page')).toBeInTheDocument()
     expect(window.location.pathname).toBe('/')
+  })
+})
+
+describe('App (oidc モード)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    capturedOnLoginComplete = undefined
+    capturedOidcProps = undefined
+    window.history.pushState({}, '', '/')
+    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8001')
+    vi.stubEnv('VITE_OIDC_AUTHORITY', 'https://example.authkit.app')
+    vi.stubEnv('VITE_OIDC_CLIENT_ID', 'client_01QURI')
+    mockApiPut.mockResolvedValue(mockResponse({ external_id: 'user-1' }))
+    mockApiGet.mockResolvedValue(mockResponse([]))
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('OIDC の発行元と client ID で OidcAuthProvider を組み、Auth0 は使わない', async () => {
+    render(<App />)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('home-page')).toBeInTheDocument()
+    })
+    expect(capturedOidcProps).toMatchObject({
+      authority: 'https://example.authkit.app',
+      clientId: 'client_01QURI',
+      redirectUri: window.location.origin,
+    })
+    expect(capturedOnLoginComplete).toBeUndefined()
+  })
+
+  it('returnTo が指すディープリンクへ復帰する', async () => {
+    render(<App />)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('home-page')).toBeInTheDocument()
+    })
+
+    act(() => {
+      capturedOidcProps?.onLoginComplete('/courses/ml-101')
+    })
+
+    await waitFor(() => {
+      expect(screen.getByTestId('course-page')).toBeInTheDocument()
+    })
+  })
+
+  it('OIDC の変数が欠けていれば、欠けた変数名を示して止める', () => {
+    vi.stubEnv('VITE_OIDC_AUTHORITY', '')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    expect(() => render(<App />)).toThrow('VITE_OIDC_AUTHORITY')
   })
 })
