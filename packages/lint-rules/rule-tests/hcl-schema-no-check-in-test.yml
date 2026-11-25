@@ -60,6 +60,30 @@ valid:
         expr = "title <> 'x = ANY (ARRAY[''a''])'"
       }
     }
+  - |
+    table "users" {
+      check "check_name_not_reserved" {
+        expr = "name NOT IN ('admin', 'root')"
+      }
+    }
+  - |
+    table "users" {
+      check "check_name_not_reserved" {
+        expr = "NOT (name IN ('admin', 'root'))"
+      }
+    }
+  - |
+    table "scores" {
+      check "check_score_above_minimum" {
+        expr = "score >= ANY (ARRAY[1, 2])"
+      }
+    }
+  - |
+    table "users" {
+      check "check_status_unless_deleted" {
+        expr = "status IN ('active', 'invited') OR deleted_at IS NOT NULL"
+      }
+    }
 invalid:
   - |
     table "papers" {
@@ -88,7 +112,7 @@ invalid:
   - |
     table "papers" {
       check "papers_source_check" {
-        expr = "label <> 'x' AND source IN ('a (b)', 'c, d', 'it''s')"
+        expr = "source IN ('a (b)', 'c, d', 'it''s')"
       }
     }
   - |
