@@ -27,6 +27,25 @@ export const comments = {
   },
 }
 
+// jsdom は CSS を当てないので、クラス名を確かめても見た目は確かめられない
+export const testing = {
+  name: '@quri/eslint-config/testing',
+  files: ['**/*.test.{ts,tsx}'],
+  languageOptions: {
+    parser: tseslint.parser,
+  },
+  rules: {
+    'no-restricted-properties': [
+      'error',
+      {
+        property: 'toHaveClass',
+        message:
+          'jsdom does not apply CSS, so a class name proves nothing about appearance. Assert behavior visible to the user, or check computed styles in a Storybook play function.',
+      },
+    ],
+  },
+}
+
 // 推奨設定は warn で、warn は lint を落とさず抑制ファイルにも記録されない
 const asErrors = (rules) => Object.fromEntries(Object.keys(rules).map((rule) => [rule, 'error']))
 

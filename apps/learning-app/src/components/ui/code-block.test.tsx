@@ -67,15 +67,6 @@ describe('CodeBlock', () => {
       }
     )
 
-    // index.css の .chat-markdown pre の margin が効くと、親の rounded-lg 枠の内側に上下の隙間が入る
-    it('ハイライター準備中の loading フォールバック pre に code-block-plain クラスが付く', () => {
-      // render 直後（highlighter ロード完了前）は同期的に loading フォールバックが出る
-      const { container } = render(<CodeBlock code="loading test" language="python" />)
-      const pre = container.querySelector('pre')
-      expect(pre).not.toBeNull()
-      expect(pre).toHaveClass('code-block-plain')
-    })
-
     // tsx/jsx は Shiki では typescript/javascript と別文法で、langs に明示追加しないと無ハイライトに落ちる
     it(
       'tsx コードがトークン分割されてハイライトされる',

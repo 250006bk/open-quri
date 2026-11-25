@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { Linter } from 'eslint'
-import { comments, react } from './index.js'
+import { comments, react, testing } from './index.js'
 
 const lint = (code) =>
   new Linter().verify(code, [comments], 'example.ts').map((message) => message.ruleId)
@@ -33,6 +33,25 @@ describe('comments', () => {
 
   it('TypeScript の構文を読める', () => {
     assert.deepEqual(lint('export const a: number = 1 as const'), [])
+  })
+})
+
+describe('testing', () => {
+  const lintTest = (code, filename = 'example.test.tsx') =>
+    new Linter().verify(code, [comments, testing], filename).map((message) => message.ruleId)
+
+  it('jsdom のテストで toHaveClass を落とす', () => {
+    assert.deepEqual(lintTest("expect(element).toHaveClass('sm:grid-cols-2')"), [
+      'no-restricted-properties',
+    ])
+  })
+
+  it('テスト以外のファイルの toHaveClass は対象にしない', () => {
+    assert.deepEqual(lintTest("expect(element).toHaveClass('a')", 'example.stories.tsx'), [])
+  })
+
+  it('クラス名に依らない matcher を通す', () => {
+    assert.deepEqual(lintTest("expect(element).toHaveAttribute('aria-disabled', 'true')"), [])
   })
 })
 

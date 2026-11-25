@@ -32,11 +32,10 @@ describe('UpdateShowcaseBanner', () => {
     expect(screen.getByRole('button', { name: OPEN_NAME })).toBeInTheDocument()
   })
 
-  it('ホバーで背景色を変えず、題名にセマンティックトークンを使う', () => {
+  it('ホバーで背景色を変えない', () => {
     renderBanner()
 
     expect(screen.getByRole('button', { name: OPEN_NAME }).className).not.toContain('hover:bg-')
-    expect(screen.getByText(TITLE)).toHaveClass('text-xs', 'text-secondary-foreground')
   })
 
   it('クリックで詳細を開く', async () => {

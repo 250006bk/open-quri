@@ -5,6 +5,7 @@ import { CourseScreen } from './course-screen'
 import type { ChatHistoryItem, CourseMaterialItem, CourseLectureItem } from './course-screen'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { longMaterialTitles, mockPdfCoverUrl } from '../_shared/material-card-story-data'
+import { materialGridColumns } from '../_shared/material-grid-columns'
 import { mockSidebarProps } from '../_shared/mock-sidebar-data'
 
 const meta = {
@@ -132,6 +133,9 @@ export const Default: Story = {
     await expect(args.onMaterialClick).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'cmat-1', documentType: 'file' })
     )
+    await expect(
+      materialGridColumns(canvas.getByText('コースシラバス'), canvas.getByText('参考文献リスト'))
+    ).toBe(2)
   },
 }
 
@@ -210,6 +214,14 @@ export const MaterialCardLayoutLongTitles: Story = {
       (m, i) => ({ ...m, id: `long-${i}`, title: longMaterialTitles[i] })
     ),
     materialCardLayout: true,
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      materialGridColumns(
+        canvas.getByText(longMaterialTitles[0]),
+        canvas.getByText(longMaterialTitles[1])
+      )
+    ).toBe(3)
   },
 }
 

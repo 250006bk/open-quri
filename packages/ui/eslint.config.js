@@ -1,4 +1,4 @@
 import { defineConfig } from 'eslint/config'
-import { comments, react } from '@quri/eslint-config'
+import { comments, react, testing } from '@quri/eslint-config'
 
-export default defineConfig([comments, react])
+export default defineConfig([comments, react, testing])

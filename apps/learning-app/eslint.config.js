@@ -5,7 +5,7 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 import prettierConfig from 'eslint-config-prettier'
 import prettierPlugin from 'eslint-plugin-prettier'
-import { comments, react } from '@quri/eslint-config'
+import { comments, react, testing } from '@quri/eslint-config'
 
 export default defineConfig([
   globalIgnores([
@@ -53,6 +53,7 @@ export default defineConfig([
   },
   comments,
   react,
+  testing,
   // Shared components must stay presentational
   {
     files: [
