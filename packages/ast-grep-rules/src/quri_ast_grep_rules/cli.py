@@ -25,13 +25,17 @@ def main(argv: list[str] | None = None) -> int:
         description="Report lint violations on the lines added since the merge base with BASE.",
     )
     parser.add_argument("base", help="the commit or ref the change is compared against")
-    base = parser.parse_args(argv).base
+    parser.add_argument(
+        "paths", nargs="*", help="limit the check to these paths (default: the whole repository)"
+    )
+    args = parser.parse_args(argv)
+    base = args.base
     if not REVISION.match(base):
         print(f"check-ast-grep-rules: not a commit or ref: {base!r}", file=sys.stderr)
         return USAGE_ERROR
 
     os.chdir(_git("rev-parse", "--show-toplevel").strip())
-    added = parse_added_lines(_added_lines_diff(base))
+    added = parse_added_lines(_added_lines_diff(base, args.paths))
     paths = sorted(added)
     findings = ast_grep.scan(paths) + [
         finding
@@ -45,7 +49,7 @@ def main(argv: list[str] | None = None) -> int:
     return 1 if reported else 0
 
 
-def _added_lines_diff(base: str) -> str:
+def _added_lines_diff(base: str, paths: list[str]) -> str:
     # 読むのは作業ツリーのファイルなので作業ツリーと比べ、見出しと rename の扱いは git の設定に依らず明示する
     return _git(
         "-c",
@@ -63,6 +67,7 @@ def _added_lines_diff(base: str) -> str:
         "--diff-filter=d",
         base,
         "--",
+        *paths,
     )
 
 

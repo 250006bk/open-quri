@@ -12,6 +12,8 @@ ESLint と ruff にない自作の lint ルールを置くパッケージです�
 |---|---|---|
 | `py-domain-dataclass-frozen` | ast-grep（[`rules/`](rules)） | `domain` ディレクトリの下の dataclass は `frozen=True` にする |
 | `py-multiline-comment` | `tokenize`（[`multiline_comments.py`](src/quri_ast_grep_rules/multiline_comments.py)） | コメントは 1 塊 1 行までにする |
+| `hcl-schema-table-created-at` | ast-grep（[`rules/`](rules)） | Atlas の `schema.hcl` のテーブルには `created_at` 列を置く |
+| `hcl-schema-no-check-in` | ast-grep（[`rules/`](rules)） | Atlas の `schema.hcl` で、1 つの列をリテラルの集合に絞るだけの `CHECK`（`col IN (...)`・`col = ANY (ARRAY[...])`）を書かず、enum にする（`NOT IN`、列との比較、他の条件との組み合わせは対象にしない） |
 
 `py-multiline-comment` は、TypeScript の `quri/no-multiline-comment` と同じ数え方をします。
 
@@ -39,6 +41,8 @@ uv run ast-grep test --skip-snapshot-tests   # ast-grep のルールのテスト
 uv run pytest                                # スクリプトのテスト
 uv run check-ast-grep-rules origin/main         # origin/main から追加した行の違反を報告する
 ```
+
+パスを続けて渡すと、そのパスの中の追加した行だけを検査します（例: `check-ast-grep-rules origin/main apps/api/schema/schema.hcl`）。パスはリポジトリの根からの相対パスです。
 
 `check-ast-grep-rules` は、違反を GitHub Actions の annotation（`::error file=…,line=…::…`）の形で出力し、違反があれば 1 で終わります。どのディレクトリから実行しても、リポジトリの根からの相対パスで検査します。
 
