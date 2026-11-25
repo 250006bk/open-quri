@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { OidcClient, User as OidcUser, UserManager, type RefreshState } from 'oidc-client-ts'
+import { OidcClient, UserManager, type User as OidcUser } from 'oidc-client-ts'
 import {
   AuthContext,
   AuthError,
@@ -17,6 +17,8 @@ const REFRESH_MARGIN_SECONDS = 60
 const REVOKE_TIMEOUT_MS = 3000
 /** ログアウトした印。次のログインでパスワードを求める */
 const PROMPT_LOGIN_KEY = 'quri.auth.prompt-login'
+/** ログアウトの仕上げを、移った先のページに頼む印（タブごと） */
+const LOGOUT_PENDING_KEY = 'quri.auth.logout-pending'
 
 /** login で認可サーバーに預け、戻ってきたときに受け取る値 */
 type SigninState = { returnTo?: string }
@@ -52,49 +54,46 @@ export function OidcAuthProvider({
     return {
       // 取り直しは getAccessToken で必要になったときだけ行う
       userManager: new UserManager({ ...settings, automaticSilentRenew: false }),
-      // UserManager の取り直し・取り消しは成功後に利用者を自動で保存する。保存を自分で決めるため、通信だけを OidcClient で行う
+      // UserManager.revokeTokens は取り消しの成功後に利用者を保存し直すので、ログアウトの仕上げでは保存しない取り消しに使う
       oidcClient: new OidcClient(settings),
     }
   }, [authority, clientId, redirectUri])
   const [state, setState] = useState<AuthState>({ status: 'loading' })
   const refreshing = useRef<Promise<OidcUser> | null>(null)
-  const storing = useRef<Promise<void> | null>(null)
-  const loggedOut = useRef(false)
+  // ログアウトを押したページは移動を待つだけになる。並んで動く処理がログインを始めたりトークンを使ったりしない
+  const leaving = useRef(false)
   const started = useRef(false)
   const onLoginCompleteRef = useRef(onLoginComplete)
   onLoginCompleteRef.current = onLoginComplete
 
   const refresh = useCallback((): Promise<OidcUser> => {
-    const run = async (): Promise<OidcUser> => {
-      const current = await userManager.getUser()
-      const refreshToken = current?.refresh_token
-      if (!current || !refreshToken) throw new LoginRequiredError('No session')
-      // RefreshState は型だけが公開されていて、実行時には export されていない
-      const refreshState: RefreshState = {
-        refresh_token: refreshToken,
-        id_token: current.id_token,
-        session_state: current.session_state,
-        scope: current.scope,
-        profile: current.profile,
-      }
-      const response = await oidcClient.useRefreshToken({ state: refreshState })
-      const user = new OidcUser({ ...refreshState, ...response })
-      if (loggedOut.current) {
-        // ログアウトのあとに届いた取り直しは保存しない。発行された新しい更新用トークンも使わせない
-        if (user.refresh_token) {
-          oidcClient.revokeToken(user.refresh_token, 'refresh_token').catch(() => undefined)
-        }
-        throw new LoginRequiredError('Logged out during refresh')
-      }
-      storing.current = userManager.storeUser(user)
-      await storing.current
-      return user
-    }
     // 並んだ呼び出しが別々に更新用トークンを使うと、入れ替わる認可サーバーでは後の呼び出しが失敗する
-    refreshing.current ??= run().finally(() => {
-      refreshing.current = null
-    })
+    refreshing.current ??= userManager
+      .signinSilent()
+      .then((user) => {
+        if (!user) throw new LoginRequiredError('No session after refresh')
+        return user
+      })
+      .finally(() => {
+        refreshing.current = null
+      })
     return refreshing.current
+  }, [userManager])
+
+  /** 古いページが遅れて保存したものも含めてセッションを消し、その更新用トークンを取り消す（ほかの処理より先に行う） */
+  const finishLogout = useCallback(async (): Promise<void> => {
+    const user = await userManager.getUser()
+    await userManager.removeUser()
+    clearLogoutPending()
+    if (!user?.refresh_token) return
+    try {
+      await Promise.race([
+        oidcClient.revokeToken(user.refresh_token, 'refresh_token'),
+        delay(REVOKE_TIMEOUT_MS),
+      ])
+    } catch {
+      // 取り消せなくても、この端末のセッションはもう消してある
+    }
   }, [userManager, oidcClient])
 
   useEffect(() => {
@@ -103,6 +102,10 @@ export function OidcAuthProvider({
     started.current = true
 
     const signIn = async (): Promise<OidcUser | null> => {
+      if (isLogoutPending()) {
+        await finishLogout()
+        return null
+      }
       const params = new URLSearchParams(window.location.search)
       if (params.has('state') && (params.has('code') || params.has('error'))) {
         try {
@@ -139,10 +142,11 @@ export function OidcAuthProvider({
         setState({ status: 'error', error: toAuthError(error) })
       }
     )
-  }, [userManager, refresh])
+  }, [userManager, refresh, finishLogout])
 
   const getAccessToken = useCallback(async (): Promise<string> => {
-    if (loggedOut.current) throw new LoginRequiredError('Logged out')
+    // ログインし直しを求めない（呼び出し側がログインを始めないよう、LoginRequiredError にしない）
+    if (leaving.current) throw new AuthError('logged_out', 'Logged out')
     const stored = await userManager.getUser()
     if (stored && isUsable(stored)) return stored.access_token
     if (!stored?.refresh_token) throw new LoginRequiredError('No session')
@@ -157,6 +161,7 @@ export function OidcAuthProvider({
 
   const login = useCallback(
     async (options?: LoginOptions): Promise<void> => {
+      if (leaving.current) return
       const promptLogin = readPromptLogin()
       clearPromptLogin()
       const state: SigninState = { returnTo: options?.returnTo }
@@ -165,26 +170,13 @@ export function OidcAuthProvider({
     [userManager]
   )
 
+  // このページでは消さず、移った先のページで仕上げる。このページで並んで動く取り直しなどが、消したあとに書き戻せないようにするため
   const logout = useCallback(async (): Promise<void> => {
-    // 以後の取り直しの結果は保存しない。始まっていた保存は待ってから消す（取り直しの保存は refresh だけが行う）
-    loggedOut.current = true
-    await storing.current?.catch(() => undefined)
-    // 先に端末のセッションを消す。取り消しが遅れて成功しても、セッションを書き戻す処理は無い
-    const user = await userManager.getUser()
-    await userManager.removeUser()
+    leaving.current = true
+    markLogoutPending()
     markPromptLogin()
-    if (user?.refresh_token) {
-      try {
-        await Promise.race([
-          oidcClient.revokeToken(user.refresh_token, 'refresh_token'),
-          delay(REVOKE_TIMEOUT_MS),
-        ])
-      } catch {
-        // 取り消せなくても、この端末からはログアウトさせる（更新用トークンはもう消してある）
-      }
-    }
     window.location.assign(window.location.origin)
-  }, [userManager, oidcClient])
+  }, [])
 
   const value = useMemo<Auth>(
     () => ({ ...state, getAccessToken, login, logout }),
@@ -228,6 +220,31 @@ function markPromptLogin(): void {
     window.localStorage.setItem(PROMPT_LOGIN_KEY, '1')
   } catch {
     // 印を残せなければ、次のログインは認可サーバーのログイン状態を使う
+  }
+}
+
+// sessionStorage が使えなければセッションもそもそも保存されないので、印も要らない
+function isLogoutPending(): boolean {
+  try {
+    return window.sessionStorage.getItem(LOGOUT_PENDING_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function markLogoutPending(): void {
+  try {
+    window.sessionStorage.setItem(LOGOUT_PENDING_KEY, '1')
+  } catch {
+    // 印を残せなければ、セッションも保存できていない
+  }
+}
+
+function clearLogoutPending(): void {
+  try {
+    window.sessionStorage.removeItem(LOGOUT_PENDING_KEY)
+  } catch {
+    // 消せなくても、次のページで仕上げをもう一度するだけ
   }
 }
 

@@ -17,11 +17,11 @@ const userManager = vi.hoisted(() => ({
   getUser: vi.fn(),
   signinRedirect: vi.fn(),
   signinRedirectCallback: vi.fn(),
-  storeUser: vi.fn(),
+  signinSilent: vi.fn(),
   removeUser: vi.fn(),
 }))
 
-const oidcClient = vi.hoisted(() => ({ revokeToken: vi.fn(), useRefreshToken: vi.fn() }))
+const oidcClient = vi.hoisted(() => ({ revokeToken: vi.fn() }))
 
 vi.mock('oidc-client-ts', () => ({
   UserManager: vi.fn(function (settings: Record<string, unknown>) {
@@ -30,10 +30,6 @@ vi.mock('oidc-client-ts', () => ({
   }),
   OidcClient: vi.fn(function () {
     return oidcClient
-  }),
-  // 取り直しの結果から利用者を組み立てるだけの、SDK の User の代わり
-  User: vi.fn(function (this: object, args: object) {
-    Object.assign(this, args)
   }),
 }))
 
@@ -90,10 +86,10 @@ beforeEach(() => {
   vi.clearAllMocks()
   userManager.getUser.mockResolvedValue(null)
   userManager.removeUser.mockResolvedValue(undefined)
-  userManager.storeUser.mockResolvedValue(undefined)
   oidcClient.revokeToken.mockResolvedValue(undefined)
   userManager.signinRedirect.mockResolvedValue(undefined)
   window.localStorage.clear()
+  window.sessionStorage.clear()
   window.history.replaceState(null, '', '/')
   // jsdom の location.assign は差し替えられないので assign だけ横取りし、URL は本物から読む
   const realLocation = window.location
@@ -155,17 +151,17 @@ describe('起動時のセッション', () => {
 
   it('期限切れのセッションは更新用トークンで取り直す', async () => {
     userManager.getUser.mockResolvedValue(validUser({ expired: true, expires_in: 0 }))
-    oidcClient.useRefreshToken.mockResolvedValue(validUser({ access_token: 'access-2' }))
+    userManager.signinSilent.mockResolvedValue(validUser({ access_token: 'access-2' }))
 
     renderProvider()
 
     expect(await screen.findByText('signed in as ada@example.com')).toBeInTheDocument()
-    expect(oidcClient.useRefreshToken).toHaveBeenCalledTimes(1)
+    expect(userManager.signinSilent).toHaveBeenCalledTimes(1)
   })
 
   it('期限切れのセッションの取り直しを認可サーバーが拒んだら、セッションを消して未ログインにする', async () => {
     userManager.getUser.mockResolvedValue(validUser({ expired: true, expires_in: 0 }))
-    oidcClient.useRefreshToken.mockRejectedValue(
+    userManager.signinSilent.mockRejectedValue(
       Object.assign(new Error('refresh token expired'), { error: 'invalid_grant' })
     )
 
@@ -177,7 +173,7 @@ describe('起動時のセッション', () => {
 
   it('期限切れのセッションの取り直しが通信の失敗なら、セッションを消さずにエラーにする', async () => {
     userManager.getUser.mockResolvedValue(validUser({ expired: true, expires_in: 0 }))
-    oidcClient.useRefreshToken.mockRejectedValue(new TypeError('Failed to fetch'))
+    userManager.signinSilent.mockRejectedValue(new TypeError('Failed to fetch'))
 
     renderProvider()
 
@@ -229,7 +225,7 @@ describe('getAccessToken', () => {
     await screen.findByText('signed in as ada@example.com')
 
     await expect(auth.getAccessToken()).resolves.toBe('access-1')
-    expect(oidcClient.useRefreshToken).not.toHaveBeenCalled()
+    expect(userManager.signinSilent).not.toHaveBeenCalled()
   })
 
   it('期限が近いトークンは取り直し、並んだ呼び出しの取り直しは 1 回にまとめる', async () => {
@@ -238,7 +234,7 @@ describe('getAccessToken', () => {
     await screen.findByText('signed in as ada@example.com')
 
     userManager.getUser.mockResolvedValue(validUser({ expires_in: 30 }))
-    oidcClient.useRefreshToken.mockResolvedValue(validUser({ access_token: 'access-2' }))
+    userManager.signinSilent.mockResolvedValue(validUser({ access_token: 'access-2' }))
 
     const tokens = await Promise.all([
       auth.getAccessToken(),
@@ -247,7 +243,7 @@ describe('getAccessToken', () => {
     ])
 
     expect(tokens).toEqual(['access-2', 'access-2', 'access-2'])
-    expect(oidcClient.useRefreshToken).toHaveBeenCalledTimes(1)
+    expect(userManager.signinSilent).toHaveBeenCalledTimes(1)
   })
 
   it('セッションが無ければ LoginRequiredError で失敗する', async () => {
@@ -255,7 +251,7 @@ describe('getAccessToken', () => {
     await screen.findByText('signed out')
 
     await expect(auth.getAccessToken()).rejects.toBeInstanceOf(LoginRequiredError)
-    expect(oidcClient.useRefreshToken).not.toHaveBeenCalled()
+    expect(userManager.signinSilent).not.toHaveBeenCalled()
   })
 })
 
@@ -271,60 +267,67 @@ describe('login', () => {
 })
 
 describe('logout', () => {
-  it('先にセッションを消してから更新用トークンを取り消し、サイトのトップへ移る', async () => {
+  const LOGOUT_PENDING_KEY = 'quri.auth.logout-pending'
+
+  it('このページではセッションを消さず、仕上げを頼む印を残してすぐトップへ移る', async () => {
     userManager.getUser.mockResolvedValue(validUser())
     renderProvider()
     await screen.findByText('signed in as ada@example.com')
 
     await act(() => auth.logout())
 
-    expect(oidcClient.revokeToken).toHaveBeenCalledWith('refresh-1', 'refresh_token')
-    expect(userManager.removeUser.mock.invocationCallOrder[0]).toBeLessThan(
-      oidcClient.revokeToken.mock.invocationCallOrder[0]
-    )
     expect(assign).toHaveBeenCalledWith(window.location.origin)
+    expect(window.sessionStorage.getItem(LOGOUT_PENDING_KEY)).toBe('1')
+    expect(userManager.removeUser).not.toHaveBeenCalled()
+    expect(oidcClient.revokeToken).not.toHaveBeenCalled()
   })
 
-  it('取り消しに失敗してもログアウトする', async () => {
+  it('ログアウトを押したページでは、ログインを始めず、トークンもログインし直しの扱いにしない', async () => {
+    userManager.getUser.mockResolvedValue(validUser())
+    renderProvider()
+    await screen.findByText('signed in as ada@example.com')
+
+    await act(() => auth.logout())
+    await act(() => auth.login())
+    const failure = auth.getAccessToken()
+
+    expect(userManager.signinRedirect).not.toHaveBeenCalled()
+    await expect(failure).rejects.toMatchObject({ code: 'logged_out' })
+    await expect(failure).rejects.not.toBeInstanceOf(LoginRequiredError)
+  })
+
+  it('移った先のページは、ほかの処理より先にセッションを消して更新用トークンを取り消し、未ログインにする', async () => {
+    window.sessionStorage.setItem(LOGOUT_PENDING_KEY, '1')
+    userManager.getUser.mockResolvedValue(validUser())
+
+    renderProvider()
+
+    expect(await screen.findByText('signed out')).toBeInTheDocument()
+    expect(userManager.removeUser).toHaveBeenCalled()
+    expect(oidcClient.revokeToken).toHaveBeenCalledWith('refresh-1', 'refresh_token')
+    expect(window.sessionStorage.getItem(LOGOUT_PENDING_KEY)).toBeNull()
+  })
+
+  it('移った先のページで取り消しに失敗しても、未ログインにする', async () => {
+    window.sessionStorage.setItem(LOGOUT_PENDING_KEY, '1')
     userManager.getUser.mockResolvedValue(validUser())
     oidcClient.revokeToken.mockRejectedValue(new Error('network'))
+
     renderProvider()
-    await screen.findByText('signed in as ada@example.com')
 
-    await act(() => auth.logout())
-
+    expect(await screen.findByText('signed out')).toBeInTheDocument()
     expect(userManager.removeUser).toHaveBeenCalled()
-    expect(assign).toHaveBeenCalledWith(window.location.origin)
-  })
-
-  it('取り消し先が応答しなくても、3 秒で待つのをやめてサイトのトップへ移る', async () => {
-    userManager.getUser.mockResolvedValue(validUser())
-    oidcClient.revokeToken.mockReturnValue(new Promise(() => {}))
-    renderProvider()
-    await screen.findByText('signed in as ada@example.com')
-    vi.useFakeTimers()
-
-    try {
-      const loggingOut = auth.logout()
-      await vi.advanceTimersByTimeAsync(2999)
-      expect(userManager.removeUser).toHaveBeenCalled()
-      expect(assign).not.toHaveBeenCalled()
-
-      await vi.advanceTimersByTimeAsync(1)
-      await loggingOut
-    } finally {
-      vi.useRealTimers()
-    }
-
-    expect(assign).toHaveBeenCalledWith(window.location.origin)
   })
 
   it('ログアウトの次のログインだけパスワードを求める（認可サーバー側のログイン状態は残るため）', async () => {
     userManager.getUser.mockResolvedValue(validUser())
-    renderProvider()
+    const oldPage = renderProvider()
     await screen.findByText('signed in as ada@example.com')
-
     await act(() => auth.logout())
+    oldPage.unmount()
+
+    renderProvider()
+    await screen.findByText('signed out')
     await act(() => auth.login())
     await act(() => auth.login())
 
