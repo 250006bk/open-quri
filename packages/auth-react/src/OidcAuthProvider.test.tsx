@@ -36,7 +36,7 @@ vi.mock('oidc-client-ts', () => ({
   }),
 }))
 
-const AUTHORITY = 'https://example-staging.authkit.app'
+const AUTHORITY = 'https://example.authkit.app'
 const CLIENT_ID = 'client_01QURI'
 
 function validUser(overrides: Partial<FakeUser> = {}): FakeUser {

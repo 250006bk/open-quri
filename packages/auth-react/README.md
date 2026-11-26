@@ -1,6 +1,6 @@
 # @quri/auth-react
 
-React アプリのログインを、認可サーバーの SDK から切り離して `useAuth()` で扱うためのパッケージです。learning-app と private 側の lecture-console が使います。
+React アプリのログインを、認可サーバーの SDK から切り離して `useAuth()` で扱うためのパッケージです。learning-app などのアプリが使います。
 
 ## 入口
 
@@ -53,8 +53,9 @@ SDK は任意の peerDependencies です。使う入口の SDK だけを入れ�
 
 `logout()` は、この端末のセッションを消して更新用トークンを取り消し、次のログインに `prompt=login` を付けます。認可サーバー側のログイン状態（SSO のセッション）は終わらせません（RP-initiated logout をしない）。
 
-- 接続先の WorkOS AuthKit（Connect）の discovery に `end_session_endpoint` が無く、ログアウトを要求する入口がありません（2026-11-26 に staging で確認）。WorkOS Connect の公開ドキュメントにもありません。
+- 認可サーバー側のログイン状態は、ほかのアプリと共有していることがあります。そのログイン状態を持つアプリではなく、権限を借りるクライアントとしてつなぐ構成では、クライアントのログアウトで持ち主のログイン状態を終わらせられない（終わらせるべきでない）ことがあります。
+- たとえば WorkOS AuthKit の Connect（OAuth アプリ）は、discovery に `end_session_endpoint` を持たず、アクセストークンの `sid` もセッションではなく同意（consent）の ID です。クライアントには、ログイン状態を終わらせる手段が渡されません。
 - そのため、共用の端末で前の利用者に戻らないことは、認可サーバーが `prompt=login` を守ることと、`localStorage` の印（`quri.auth.prompt-login`）が残っていることの 2 つに頼っています。
 - **制約:** ブラウザでこのサイトのデータを消すと、印も消えます。認可サーバー側のログイン状態が有効なままなら、次のログインはパスワードを求めずに前の利用者に戻ります。
 
-`end_session_endpoint` を持つ認可サーバーにつなぐときは、`oidc-client-ts` の `signoutRedirect`（`id_token_hint` と `post_logout_redirect_uri`）でログアウトを要求する形に変えてください。
+`end_session_endpoint` を持ち、クライアントがログイン状態を終わらせてよい認可サーバーにつなぐときは、`oidc-client-ts` の `signoutRedirect`（`id_token_hint` と `post_logout_redirect_uri`）でログアウトを要求する形に変えてください。

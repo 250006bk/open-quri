@@ -136,7 +136,7 @@ jobs:
       - name: Execute test suite
         run: pnpm --filter @quri/material-viewer test:run
 
-  # learning-app と private 側の lecture-console が共有するログイン（useAuth）のユニットテスト。
+  # learning-app などのアプリが共有するログイン（useAuth）のユニットテスト。
   auth-react:
     name: Code Quality Checks (auth-react)
     runs-on: ubuntu-latest
