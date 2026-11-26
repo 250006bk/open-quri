@@ -78,10 +78,8 @@ export function OidcAuthProvider({
       oidcClient: new OidcClient(settings),
     }
   }, [authority, clientId, redirectUri])
-  // oidc-client-ts が localStorage にセッションを置くキー（prefix の oidc. と user:<authority>:<client_id>）
-  const userStoreKey = `oidc.user:${authority}:${clientId}`
   const [state, setState] = useState<AuthState>({ status: 'loading' })
-  // このタブが画面に出している利用者。共有のセッションが別の利用者に入れ替わったら、このタブを離れる
+  // このタブが画面に出している利用者。共有のセッションが別の利用者に入れ替わっていたら、次のトークン取得でこのタブを離れる
   const shownSub = useRef<string | null>(null)
   const refreshing = useRef<Promise<OidcUser> | null>(null)
   // ログアウトしたページは移動を待つだけになる。並んで動く処理がログインを始めたりトークンを使ったりしない
@@ -94,7 +92,7 @@ export function OidcAuthProvider({
     // 更新用トークンを入れ替える認可サーバーでは、同じ更新用トークンを 2 回使うと後のほうが失敗する。タブの中でも外でも 1 つずつ使う
     const run = () =>
       withSessionLock(async (): Promise<OidcUser> => {
-        if (isLogoutPending()) throw new AuthError('logged_out', 'Logged out')
+        if (isLogoutPending()) throw loggedOut()
         const current = await userManager.getUser()
         // ほかのタブがロックを持つあいだに取り直していれば、それを使う
         if (current && isUsable(current)) return current
@@ -203,16 +201,9 @@ export function OidcAuthProvider({
   }, [userManager, refresh, finishLogout, showUser])
 
   useEffect(() => {
-    // ほかのタブでログアウトしたら、このタブも離れる（仕上げは移った先のページのどれか 1 つが行う）。共有のセッションが消えたり別の利用者になったりしたときも離れる
+    // ほかのタブでログアウトしたら、このタブも離れる（仕上げは移った先のページのどれか 1 つが行う）
     const onStorage = (event: StorageEvent) => {
       if (event.key === LOGOUT_PENDING_KEY && event.newValue === '1') leave()
-      if (
-        event.key === userStoreKey &&
-        shownSub.current !== null &&
-        subOf(event.newValue) !== shownSub.current
-      ) {
-        leave()
-      }
     }
     // 「戻る」でメモリから復元されたページは、ほかのタブでの変化を受け取れていないので、前の画面を出さずに読み込み直す
     const onPageShow = (event: PageTransitionEvent) => {
@@ -224,34 +215,25 @@ export function OidcAuthProvider({
       window.removeEventListener('storage', onStorage)
       window.removeEventListener('pageshow', onPageShow)
     }
-  }, [leave, userStoreKey])
+  }, [leave])
 
   const getAccessToken = useCallback(async (): Promise<string> => {
-    // ログアウトしたあとは、成功・失敗のどちらでも logged_out にする（呼び出し側がログインを始めないよう、LoginRequiredError にしない）
-    const loggedOut = () => new AuthError('logged_out', 'Logged out')
+    // ログアウトしたページでは、取り出しも取り直しも始めない
     if (leaving.current) throw loggedOut()
-    // 待つあいだにログアウトした、または共有のセッションが別の利用者に入れ替わっていたら、トークンをこのタブの画面から使わせない
-    const ensureShownUser = (user: OidcUser) => {
-      if (leaving.current) throw loggedOut()
-      if (shownSub.current !== null && user.profile.sub !== shownSub.current) {
-        leave()
-        throw loggedOut()
-      }
+    const outcome = await currentUser(userManager, refresh).then(
+      (value) => ({ ok: true as const, ...value }),
+      (error: unknown) => ({ ok: false as const, error })
+    )
+    // 待つあいだにログアウトしたら、成功・失敗のどちらでも logged_out にする（トークンを渡さず、呼び出し側がログインを始めないよう LoginRequiredError にもしない）
+    if (leaving.current) throw loggedOut()
+    if (!outcome.ok) throw toAuthError(outcome.error)
+    // 共有のセッションが別の利用者に入れ替わっていたら、その利用者のトークンをこのタブの画面から使わせない
+    if (shownSub.current !== null && outcome.user.profile.sub !== shownSub.current) {
+      leave()
+      throw loggedOut()
     }
-    try {
-      const stored = await userManager.getUser()
-      if (stored && isUsable(stored)) {
-        ensureShownUser(stored)
-        return stored.access_token
-      }
-      const user = await refresh()
-      ensureShownUser(user)
-      showUser(user)
-      return user.access_token
-    } catch (error: unknown) {
-      if (leaving.current) throw loggedOut()
-      throw toAuthError(error)
-    }
+    if (outcome.refreshed) showUser(outcome.user)
+    return outcome.user.access_token
   }, [userManager, refresh, leave, showUser])
 
   const login = useCallback(
@@ -269,7 +251,6 @@ export function OidcAuthProvider({
 
   // このページでは消さず、移った先のページで仕上げる。このページで並んで動く取り直しなどが、消したあとに書き戻せないようにするため
   const logout = useCallback((): void => {
-    leaving.current = true
     markLogoutPending()
     markPromptLogin()
     leave()
@@ -294,15 +275,18 @@ function isSigninCallback(): boolean {
   return params.has('state') && (params.has('code') || params.has('error'))
 }
 
-/** 保存されたセッション（JSON）の利用者。消えたときや読めないときは null */
-function subOf(storedUser: string | null): string | null {
-  if (storedUser === null) return null
-  try {
-    const sub: unknown = JSON.parse(storedUser)?.profile?.sub
-    return typeof sub === 'string' ? sub : null
-  } catch {
-    return null
-  }
+/** 保存済みのセッションを、期限まで余裕があればそのまま、なければ取り直して返す */
+async function currentUser(
+  userManager: UserManager,
+  refresh: () => Promise<OidcUser>
+): Promise<{ user: OidcUser; refreshed: boolean }> {
+  const stored = await userManager.getUser()
+  if (stored && isUsable(stored)) return { user: stored, refreshed: false }
+  return { user: await refresh(), refreshed: true }
+}
+
+function loggedOut(): AuthError {
+  return new AuthError('logged_out', 'Logged out')
 }
 
 function delay(ms: number): Promise<void> {

@@ -14,6 +14,7 @@ const AUTHORIZATION_ENDPOINT = `${AUTHORITY}/oauth2/authorize`
 const TOKEN_ENDPOINT = `${AUTHORITY}/oauth2/token`
 const REVOCATION_ENDPOINT = `${AUTHORITY}/oauth2/revoke`
 const PROMPT_LOGIN_KEY = 'quri.auth.prompt-login'
+const LOGOUT_PENDING_KEY = 'quri.auth.logout-pending'
 
 let auth: Auth
 
@@ -280,6 +281,7 @@ describe('ログアウト', () => {
     await openPage('unauthenticated')
 
     expect(window.localStorage.getItem(USER_STORE_KEY)).toBeNull()
+    expect(window.localStorage.getItem(LOGOUT_PENDING_KEY)).toBeNull()
     expect(revokedTokens()).toEqual(['refresh-2'])
   })
 
@@ -456,7 +458,7 @@ describe('共用の端末での利用者の交代', () => {
 })
 
 describe('ログインからの戻り', () => {
-  it('login に渡した returnTo で onLoginComplete を 1 回だけ呼び、開き直しても呼ばない', async () => {
+  it('認可コードを 1 回だけ交換して URL のパスを残し、login に渡した returnTo で onLoginComplete を 1 回だけ呼び、開き直しても呼ばない', async () => {
     const now = Math.floor(Date.now() / 1000)
     stubAuthServer({
       token: () =>
@@ -480,7 +482,7 @@ describe('ログインからの戻り', () => {
     signedOutPage.unmount()
 
     // 認可サーバーから戻ってきたページ
-    window.history.replaceState(null, '', `/?code=abc&state=${state}`)
+    window.history.replaceState(null, '', `/courses?code=abc&state=${state}`)
     const onLoginComplete = vi.fn()
     const callbackPage = renderPage({ onLoginComplete })
     await screen.findByText('authenticated')
@@ -492,6 +494,9 @@ describe('ログインからの戻り', () => {
 
     expect(onLoginComplete.mock.calls).toEqual([['/courses/1']])
     expect(onReopen).not.toHaveBeenCalled()
+    // 認可コードは使い切りなので、交換は 1 回だけ。URL からは code / state だけを消し、パスは残す
+    expect(requestCount(TOKEN_ENDPOINT)).toBe(1)
+    expect(window.location.pathname).toBe('/courses')
     expect(window.location.search).toBe('')
   })
 })

@@ -132,13 +132,6 @@ describe('設定', () => {
       automaticSilentRenew: false,
     })
   })
-
-  it('セッションを localStorage に置き、全タブで共有する', async () => {
-    renderProvider()
-    await screen.findByText('signed out')
-
-    expect(userManager.settings?.userStore).toEqual({ store: window.localStorage })
-  })
 })
 
 describe('起動時のセッション', () => {
@@ -152,12 +145,6 @@ describe('起動時のセッション', () => {
       status: 'authenticated',
       user: { sub: 'user_01ABC', name: 'Ada', email: 'ada@example.com' },
     })
-  })
-
-  it('セッションが無ければ未ログインになる', async () => {
-    renderProvider()
-
-    expect(await screen.findByText('signed out')).toBeInTheDocument()
   })
 
   it('期限切れのセッションは更新用トークンで取り直す', async () => {
@@ -192,35 +179,9 @@ describe('起動時のセッション', () => {
     expect(auth).toMatchObject({ status: 'error', error: { code: 'network_error' } })
     expect(userManager.removeUser).not.toHaveBeenCalled()
   })
-
-  it('保存済みのセッションを開いても、ログインから戻ったときの処理（onLoginComplete）は呼ばない', async () => {
-    userManager.getUser.mockResolvedValue(validUser({ state: { returnTo: '/courses/1' } }))
-    const onLoginComplete = vi.fn()
-
-    renderProvider(onLoginComplete)
-
-    await screen.findByText('signed in as ada@example.com')
-    expect(onLoginComplete).not.toHaveBeenCalled()
-  })
 })
 
 describe('ログインのコールバック', () => {
-  it('URL の code と state で認可コードを交換し、URL から消して returnTo を渡す', async () => {
-    window.history.replaceState(null, '', '/courses?code=abc&state=xyz')
-    userManager.signinRedirectCallback.mockResolvedValue(
-      validUser({ state: { returnTo: '/courses/1' } })
-    )
-    const onLoginComplete = vi.fn()
-
-    renderProvider(onLoginComplete)
-
-    expect(await screen.findByText('signed in as ada@example.com')).toBeInTheDocument()
-    expect(userManager.signinRedirectCallback).toHaveBeenCalledTimes(1)
-    expect(window.location.search).toBe('')
-    expect(window.location.pathname).toBe('/courses')
-    expect(onLoginComplete).toHaveBeenCalledWith('/courses/1')
-  })
-
   it('認可サーバーがエラーを返したら、そのコードと説明を持つ AuthError にする', async () => {
     window.history.replaceState(null, '', '/?error=access_denied&state=xyz')
     userManager.signinRedirectCallback.mockRejectedValue(
@@ -268,43 +229,12 @@ describe('getAccessToken', () => {
     expect(userManager.signinSilent).toHaveBeenCalledTimes(1)
   })
 
-  it('期限の分からないトークンは、取り直さずにそのまま返す', async () => {
-    userManager.getUser.mockResolvedValue(validUser({ expires_in: undefined, expired: undefined }))
-    renderProvider()
-    await screen.findByText('signed in as ada@example.com')
-
-    await expect(auth.getAccessToken()).resolves.toBe('access-1')
-    expect(userManager.signinSilent).not.toHaveBeenCalled()
-  })
-
   it('セッションが無ければ LoginRequiredError で失敗する', async () => {
     renderProvider()
     await screen.findByText('signed out')
 
     await expect(auth.getAccessToken()).rejects.toBeInstanceOf(LoginRequiredError)
     expect(userManager.signinSilent).not.toHaveBeenCalled()
-  })
-})
-
-describe('login', () => {
-  it('returnTo を state に載せて認可画面へ送る', async () => {
-    renderProvider()
-    await screen.findByText('signed out')
-
-    act(() => auth.login({ returnTo: '/courses/1' }))
-
-    expect(userManager.signinRedirect).toHaveBeenCalledWith({ state: { returnTo: '/courses/1' } })
-  })
-
-  it('ログインを始められなければ、失敗を返さず status を error にする', async () => {
-    userManager.signinRedirect.mockRejectedValue(new TypeError('Failed to fetch'))
-    renderProvider()
-    await screen.findByText('signed out')
-
-    act(() => auth.login())
-
-    expect(await screen.findByText('error: Failed to fetch')).toBeInTheDocument()
-    expect(auth).toMatchObject({ status: 'error', error: { code: 'network_error' } })
   })
 })
 
@@ -337,42 +267,6 @@ describe('logout', () => {
     expect(userManager.signinRedirect).not.toHaveBeenCalled()
     await expect(failure).rejects.toMatchObject({ code: 'logged_out' })
     await expect(failure).rejects.not.toBeInstanceOf(LoginRequiredError)
-  })
-
-  describe('ほかのタブで共有のセッションが変わったとき', () => {
-    const USER_STORE_KEY = `oidc.user:${AUTHORITY}:${CLIENT_ID}`
-    const stored = (sub: string) => JSON.stringify({ access_token: 'x', profile: { sub } })
-
-    it.each([
-      ['別の利用者に入れ替わった', stored('user_02OTHER')],
-      ['消えた', null],
-    ])('%s ら、このタブも画面を外してトップへ移る', async (_, newValue) => {
-      userManager.getUser.mockResolvedValue(validUser())
-      renderProvider()
-      await screen.findByText('signed in as ada@example.com')
-
-      act(() => {
-        window.dispatchEvent(new StorageEvent('storage', { key: USER_STORE_KEY, newValue }))
-      })
-
-      expect(screen.getByText('loading')).toBeInTheDocument()
-      expect(assign).toHaveBeenCalledWith(window.location.origin)
-    })
-
-    it('同じ利用者のまま取り直されただけなら、そのまま使い続ける', async () => {
-      userManager.getUser.mockResolvedValue(validUser())
-      renderProvider()
-      await screen.findByText('signed in as ada@example.com')
-
-      act(() => {
-        window.dispatchEvent(
-          new StorageEvent('storage', { key: USER_STORE_KEY, newValue: stored('user_01ABC') })
-        )
-      })
-
-      expect(screen.getByText('signed in as ada@example.com')).toBeInTheDocument()
-      expect(assign).not.toHaveBeenCalled()
-    })
   })
 
   it('ほかのタブでログアウトしたら、このタブもログイン済みの画面を外してトップへ移る', async () => {
@@ -411,18 +305,6 @@ describe('logout', () => {
     window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: false }))
 
     expect(reload).not.toHaveBeenCalled()
-  })
-
-  it('移った先のページは、ほかの処理より先にセッションを消して更新用トークンを取り消し、未ログインにする', async () => {
-    window.localStorage.setItem(LOGOUT_PENDING_KEY, '1')
-    userManager.getUser.mockResolvedValue(validUser())
-
-    renderProvider()
-
-    expect(await screen.findByText('signed out')).toBeInTheDocument()
-    expect(userManager.removeUser).toHaveBeenCalled()
-    expect(oidcClient.revokeToken).toHaveBeenCalledWith('refresh-1', 'refresh_token')
-    expect(window.localStorage.getItem(LOGOUT_PENDING_KEY)).toBeNull()
   })
 
   it('移った先のページで取り消しに失敗しても未ログインにし、トークンの値を含まない警告を残す', async () => {

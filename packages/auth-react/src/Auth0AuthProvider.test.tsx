@@ -150,8 +150,9 @@ describe('getAccessToken（失敗の分類は getAccessToken.contract.test.tsx�
     await expect(failure).rejects.not.toBeInstanceOf(LoginRequiredError)
   })
 
-  it('起動時の失敗が時間切れなら、status の error も network_error にする', async () => {
-    setAuth0State({ error: new (await auth0Sdk()).TimeoutError() })
+  // 通常の起動では iframe の時間切れは SDK の中で捕まり、ここまで届くのはログインから戻ったときの認可コード交換（fetch）の時間切れ
+  it('ログインから戻ったときの認可コード交換が時間切れなら、status の error も network_error にする', () => {
+    setAuth0State({ error: new Error("Timeout when executing 'fetch'") })
 
     expect(renderAuth().current).toMatchObject({
       status: 'error',

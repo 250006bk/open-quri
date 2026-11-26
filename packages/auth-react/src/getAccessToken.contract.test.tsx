@@ -4,7 +4,7 @@ import { AuthError, LoginRequiredError, useAuth } from './auth'
 import { Auth0AuthProvider } from './Auth0AuthProvider'
 import { OidcAuthProvider } from './OidcAuthProvider'
 
-// useAuth() の getAccessToken の失敗の分類を、Auth0 と OIDC の両方の実装に同じ期待で当てる
+// 両方の実装が getAccessToken の失敗を toAuthError に通すことを、代表のケースで確かめる（分類そのものは authErrors.test.ts）
 
 const sdk = vi.hoisted(() => ({ failure: undefined as unknown }))
 
@@ -85,17 +85,14 @@ describe.each(implementations)('$name の getAccessToken', ({ wrapper }) => {
     return result.current.getAccessToken()
   }
 
-  it.each(['login_required', 'consent_required', 'interaction_required', 'invalid_grant'])(
-    '認可サーバーが %s を返したら、そのコードを持つ LoginRequiredError にする',
-    async (code) => {
-      sdk.failure = oauthError(code)
+  it('認可サーバーがログインし直しを求めたら、そのコードを持つ LoginRequiredError にする', async () => {
+    sdk.failure = oauthError('consent_required')
 
-      const failure = getAccessToken()
+    const failure = getAccessToken()
 
-      await expect(failure).rejects.toBeInstanceOf(LoginRequiredError)
-      await expect(failure).rejects.toMatchObject({ code })
-    }
-  )
+    await expect(failure).rejects.toBeInstanceOf(LoginRequiredError)
+    await expect(failure).rejects.toMatchObject({ code: 'consent_required' })
+  })
 
   it('通信の失敗は、ログインし直しにせず network_error の AuthError にする', async () => {
     sdk.failure = new TypeError('Failed to fetch')
@@ -119,11 +116,5 @@ describe.each(implementations)('$name の getAccessToken', ({ wrapper }) => {
     expect(error).toMatchObject({ code: 'temporarily_unavailable' })
     expect(error).not.toHaveProperty('form')
     expect(error).not.toHaveProperty('cause')
-  })
-
-  it('OAuth のコードも通信の失敗でもない失敗は、unknown の AuthError にする', async () => {
-    sdk.failure = new Error('something broke')
-
-    await expect(getAccessToken()).rejects.toMatchObject({ code: 'unknown' })
   })
 })
