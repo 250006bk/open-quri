@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import { MaterialGrid, MaterialListCard, MaterialListItem } from './material-list-card'
+import { MaterialListCard, MaterialListItem } from './material-list-card'
 
 const baseProps = {
   title: '第1回 講義スライド',
@@ -51,16 +51,6 @@ describe('MaterialListCard', () => {
       expect(onAction).toHaveBeenCalledTimes(1)
     }
   )
-})
-
-describe('MaterialGrid', () => {
-  it('新レイアウト無効なら 2 列、有効なら 3 列', () => {
-    const { rerender } = render(<MaterialGrid materialCardLayout={false}>中身</MaterialGrid>)
-    expect(screen.getByText('中身')).toHaveClass('sm:grid-cols-2')
-
-    rerender(<MaterialGrid materialCardLayout>中身</MaterialGrid>)
-    expect(screen.getByText('中身')).toHaveClass('sm:grid-cols-3')
-  })
 })
 
 describe('MaterialListItem の外部リンク', () => {

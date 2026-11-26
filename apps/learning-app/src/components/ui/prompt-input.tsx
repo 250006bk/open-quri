@@ -10,9 +10,9 @@ import { useTranslation } from '@/i18n/messages'
 
 const PromptInputContext = React.createContext<{
   disabled: boolean
-  syncHardBreak: () => void
-  formResetRevision: number
-}>({ disabled: false, syncHardBreak: () => {}, formResetRevision: 0 })
+  syncTextareaValue: () => void
+  textareaHasValue: boolean
+}>({ disabled: false, syncTextareaValue: () => {}, textareaHasValue: false })
 
 // --- Types ---
 
@@ -39,30 +39,31 @@ function PromptInput({
 }) {
   const formRef = React.useRef<HTMLFormElement>(null)
   const [hardBreak, setHardBreak] = React.useState(false)
-  const [formResetRevision, setFormResetRevision] = React.useState(0)
+  const [textareaHasValue, setTextareaHasValue] = React.useState(false)
 
   // textarea 内の明示改行では flex item が折り返されないため、アクションを下段へ送る
-  const syncHardBreak = React.useCallback(() => {
-    const textarea = formRef.current?.querySelector('textarea')
-    setHardBreak(textarea?.value.includes('\n') ?? false)
+  const syncTextareaValue = React.useCallback(() => {
+    const value = formRef.current?.querySelector('textarea')?.value ?? ''
+    setHardBreak(value.includes('\n'))
+    setTextareaHasValue(value.length > 0)
   }, [])
 
-  React.useLayoutEffect(syncHardBreak)
+  React.useLayoutEffect(syncTextareaValue)
 
-  // アプリ内に呼び出し元は無いが、onReset を消すと呼び出し元が form.reset() したとき data-hard-break が残ったままになる
+  // アプリ内に呼び出し元は無いが、onReset を消すと呼び出し元が form.reset() したとき改行と方向の判定が古いまま残る
   const handleReset = (e: React.FormEvent<HTMLFormElement>) => {
     onReset?.(e)
     // reset イベント中は復元後の値を読めないので、読み取りを遅らせる
-    queueMicrotask(() => {
-      syncHardBreak()
-      if (!e.defaultPrevented) {
-        setFormResetRevision((revision) => revision + 1)
-      }
-    })
+    queueMicrotask(syncTextareaValue)
   }
 
+  const contextValue = React.useMemo(
+    () => ({ disabled, syncTextareaValue, textareaHasValue }),
+    [disabled, syncTextareaValue, textareaHasValue]
+  )
+
   return (
-    <PromptInputContext.Provider value={{ disabled, syncHardBreak, formResetRevision }}>
+    <PromptInputContext.Provider value={contextValue}>
       <form
         ref={formRef}
         data-slot="prompt-input"
@@ -90,39 +91,11 @@ function PromptInputTextarea({
   dir,
   value,
   defaultValue,
-  ref: forwardedRef,
   ...props
 }: React.ComponentProps<'textarea'>) {
-  const { disabled, syncHardBreak, formResetRevision } = React.useContext(PromptInputContext)
-  const textareaRef = React.useRef<HTMLTextAreaElement>(null)
-  const [uncontrolledHasValue, setUncontrolledHasValue] = React.useState(
-    () => String(value ?? defaultValue ?? '').length > 0
-  )
-  const hasValue = value === undefined ? uncontrolledHasValue : String(value ?? '').length > 0
+  const { disabled, syncTextareaValue, textareaHasValue } = React.useContext(PromptInputContext)
+  const hasValue = value === undefined ? textareaHasValue : String(value ?? '').length > 0
   const direction = dir ?? (hasValue ? 'auto' : undefined)
-  const setTextareaRef = React.useCallback<React.RefCallback<HTMLTextAreaElement>>(
-    (textarea) => {
-      textareaRef.current = textarea
-      if (typeof forwardedRef === 'function') {
-        const cleanup = forwardedRef(textarea)
-        if (textarea !== null && typeof cleanup === 'function') {
-          return () => {
-            textareaRef.current = null
-            cleanup()
-          }
-        }
-      } else if (forwardedRef) {
-        forwardedRef.current = textarea
-      }
-    },
-    [forwardedRef]
-  )
-
-  React.useEffect(() => {
-    if (value === undefined) {
-      setUncontrolledHasValue(Boolean(textareaRef.current?.value))
-    }
-  }, [defaultValue, formResetRevision, value])
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
@@ -134,16 +107,12 @@ function PromptInputTextarea({
 
   // DOM に直接 listener を付けると React 本体より先に走り、onChange を落とす（改行が消える）
   const handleInput = (e: React.InputEvent<HTMLTextAreaElement>) => {
-    if (value === undefined) {
-      setUncontrolledHasValue(e.currentTarget.value.length > 0)
-    }
     onInput?.(e)
-    syncHardBreak()
+    syncTextareaValue()
   }
 
   return (
     <textarea
-      ref={setTextareaRef}
       data-slot="prompt-input-textarea"
       dir={direction}
       lang=""
@@ -220,12 +189,10 @@ function PromptInputContextPicker({
   const [query, setQuery] = React.useState('')
   const inputRef = React.useRef<HTMLInputElement>(null)
 
-  React.useEffect(() => {
-    if (open) {
-      setQuery('')
-      setTimeout(() => inputRef.current?.focus(), 0)
-    }
-  }, [open])
+  const handleOpenChange = (next: boolean) => {
+    if (next) setQuery('')
+    setOpen(next)
+  }
 
   const attachedIds = new Set(attached.map((i) => i.id))
   const filtered = query
@@ -235,7 +202,7 @@ function PromptInputContextPicker({
     : available.filter((i) => !attachedIds.has(i.id))
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -248,7 +215,15 @@ function PromptInputContextPicker({
           <Paperclip className="size-4" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" side="top" className="w-72 p-0">
+      <PopoverContent
+        align="start"
+        side="top"
+        className="w-72 p-0"
+        onOpenAutoFocus={(e) => {
+          e.preventDefault()
+          inputRef.current?.focus()
+        }}
+      >
         {/* 検索 */}
         <div className="flex items-center gap-2 border-b border-border px-3 py-2">
           <Search className="size-3.5 shrink-0 text-muted-foreground" />

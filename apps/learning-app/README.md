@@ -9,9 +9,12 @@ learning-app は環境変数から接続先を解決します（`src/lib/apiMode
 | モード | 条件 | 接続先 |
 |--------|------|--------|
 | **mock** | `VITE_API_BASE_URL` 未設定 | MSW モック（バックエンド不要） |
-| **local** | `VITE_API_BASE_URL` 設定 + Auth0 変数すべて未設定 | `apps/demo-api`（認証なし・ローカル RAG agent） |
-| **auth0** | `VITE_API_BASE_URL` 設定 + Auth0 変数あり | Auth0 で保護された本番 API |
+| **oidc** | `VITE_API_BASE_URL` 設定 + OIDC 変数（`VITE_OIDC_*`）が 1 つでもある | 汎用 OIDC（例: WorkOS AuthKit）のトークンで保護された API |
+| **auth0** | `VITE_API_BASE_URL` 設定 + OIDC 変数なし + Auth0 変数（`VITE_AUTH0_*`）が 1 つでもある | Auth0 で保護された本番 API |
+| **local** | `VITE_API_BASE_URL` 設定 + OIDC 変数・Auth0 変数がすべて未設定 | `apps/demo-api`（認証なし・ローカル RAG agent） |
 
+上から順に判定し、OIDC 変数は Auth0 変数より優先します。認証の変数が 1 つでもあれば認証つきのモードになり、
+必要な変数がそろっていなければ、欠けた変数名を示して起動時に止まります（設定漏れを local モードとして黙って動かさないため）。
 設定例は [`.env.example`](.env.example) を参照してください。
 
 ### モックモード（バックエンド不要）
@@ -23,7 +26,7 @@ pnpm dev          # http://localhost:5173（VITE_API_BASE_URL 未設定なら MS
 ### ローカル demo-api モード（open-quri の RAG agent に接続）
 
 `apps/demo-api` を配布索引（`index.sqlite`）で起動したうえで、learning-app を
-`VITE_API_BASE_URL=http://localhost:8001`・Auth0 変数なしで起動します。
+`VITE_API_BASE_URL=http://localhost:8001`・OIDC 変数と Auth0 変数なしで起動します。
 
 いちばん簡単なのはリポジトリルートの `pnpm dev` です。demo-api の前提が揃っていれば
 demo-api と learning-app を同時起動し、ローカル demo-api モードで繋ぎます（全体像はルートの
@@ -38,8 +41,8 @@ VITE_API_BASE_URL=http://localhost:8001 pnpm dev   # http://localhost:5173
 ```
 
 > [!NOTE]
-> `.env.local` に `VITE_AUTH0_*` が残っていると auth0 モードに切り替わります。
-> ローカル demo-api モードでは Auth0 変数を空にしてください。
+> `.env.local` に `VITE_OIDC_*` が残っていると oidc モード、`VITE_AUTH0_*` が残っていると auth0 モードに切り替わります。
+> ローカル demo-api モードでは OIDC 変数と Auth0 変数をすべて空にしてください。
 > クイズ・講師質問インボックス・推薦トピックは demo-api 側で未提供のため、その導線のみ無効化（空表示 / pill 非表示）されます。
 
 ## Google Analytics

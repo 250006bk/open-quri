@@ -13,10 +13,12 @@ export function useMarkInstructorQuestionReadOnOpen(
   const readPostedRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
-    if (!detailQuestion || detailQuestion.status !== 'closed') return
-    if (detailQuestion.answerReadAt !== null) return
-    const questionId = detailQuestion.id
-    if (readPostedRef.current.has(questionId)) return
+    const questionId =
+      detailQuestion?.status === 'closed' && detailQuestion.answerReadAt === null
+        ? detailQuestion.id
+        : null
+    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- 詳細パネルは URL で開くため、クリックではなく表示に合わせてサーバーへ既読を同期する
+    if (questionId === null || readPostedRef.current.has(questionId)) return
     readPostedRef.current.add(questionId)
     // POST は React state を更新しないので、unmount でもキャンセルしない
     client

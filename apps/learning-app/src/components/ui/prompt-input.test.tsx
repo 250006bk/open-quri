@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import {
   PromptInput,
@@ -93,6 +94,58 @@ describe('PromptInput', () => {
 
     await waitFor(() => expect(textarea).toHaveValue(url))
     expect(textarea).toHaveAttribute('dir', 'auto')
+  })
+
+  it('教材検索欄は開くたびに検索語を空にしてフォーカスする', async () => {
+    const user = userEvent.setup()
+    render(
+      <PromptInput>
+        <PromptInputContextPicker available={[{ id: 'doc-1', title: '講義資料' }]} />
+      </PromptInput>
+    )
+    const trigger = screen.getByRole('button')
+
+    await user.click(trigger)
+    const search = await screen.findByPlaceholderText('情報源を検索…')
+    await waitFor(() => expect(search).toHaveFocus())
+    await user.type(search, '講義')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByPlaceholderText('情報源を検索…')).toBeNull())
+
+    await user.click(trigger)
+    const reopened = await screen.findByPlaceholderText('情報源を検索…')
+    expect(reopened).toHaveValue('')
+    await waitFor(() => expect(reopened).toHaveFocus())
+  })
+
+  it('defaultValue があれば、最初から内容から方向を自動判定する', () => {
+    render(
+      <div dir="rtl">
+        <PromptInput>
+          <PromptInputTextarea placeholder="質問を入力" defaultValue="https://example.com" />
+        </PromptInput>
+      </div>
+    )
+
+    expect(screen.getByPlaceholderText('質問を入力')).toHaveAttribute('dir', 'auto')
+  })
+
+  it('制御された value の有無に合わせて方向の自動判定を切り替える', () => {
+    function Controlled() {
+      const [value, setValue] = useState('https://example.com')
+      return (
+        <div dir="rtl">
+          <button onClick={() => setValue('')}>空にする</button>
+          <Fixture value={value} onChange={setValue} />
+        </div>
+      )
+    }
+    render(<Controlled />)
+    expect(screen.getByPlaceholderText('質問を入力')).toHaveAttribute('dir', 'auto')
+
+    fireEvent.click(screen.getByRole('button', { name: '空にする' }))
+
+    expect(screen.getByPlaceholderText('質問を入力')).not.toHaveAttribute('dir')
   })
 
   it('改行が無いときはアクションを同じ行に置いたままにする', () => {

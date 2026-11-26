@@ -9,18 +9,10 @@ import { RecommendedQuestionsCard } from './RecommendedQuestionsCard'
 
 type RecommendedTopic = { slug: string; names: { locale: string; name: string }[] }
 
-/**
- * 実コンポーネントをそのままマウントするためのデコレーター。
- *
- * Storybook には MSW を組み込んでいないため、`/v1/users/me/recommended-topics` への
- * リクエストに対し canned JSON を返す openapi-fetch クライアントを差し込み、
- * `useRecommendedQuestions` フック経由のデータ取得を成立させる。
- * これにより `RecommendedQuestionsCard` 本体のレイアウト変更が story に反映される。
- */
+// Storybook には MSW を組み込んでいないため、canned JSON を返すクライアントを差し込んで実コンポーネントをマウントする
 function withRecommendedTopics(topics: RecommendedTopic[]): Decorator {
   return (Story) => {
-    // 推薦フラグは既定で無効（本番では呼び出し停止中）。story ではカードの表示を
-    // ドキュメントするため有効化する。
+    // 推薦フラグは既定で無効なので、story ではカードを見せるため有効化する
     import.meta.env.VITE_RECOMMENDATIONS_ENABLED = 'true'
     const client = createClient<paths>({
       baseUrl: 'http://localhost',
@@ -57,16 +49,9 @@ function CardHarness() {
   )
 }
 
-/**
- * 推薦トピック質問カード。
- *
- * チャット入力欄の直上に表示し、PageRank ベースの推薦トピックを
- * 「{topic}とはなんですか？」テンプレに当てはめてクリック可能な pill として
- * 最大 4 件列挙する（タイトルなし）。クリックすると質問テキストが
- * `onSelectQuestion` に渡る。ロード中・推薦 0 件のときは何もレンダーしない。
- */
+/** チャット入力欄の直上に、推薦トピックの質問を最大 4 件の pill で出す。押すと `onSelectQuestion` に質問が渡る */
 const meta = {
-  title: 'Features/Recommendations/RecommendedQuestionsCard',
+  title: 'Components/recommendations/RecommendedQuestionsCard',
   component: RecommendedQuestionsCard,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },
@@ -86,26 +71,17 @@ const TOPICS: RecommendedTopic[] = [
   { slug: 'gradient-descent', names: [{ locale: 'ja', name: '勾配降下法' }] },
 ]
 
-/**
- * 推薦質問が複数ある通常状態。
- * 質問 pill をクリックすると `onSelectQuestion` にテキストが渡る。
- */
+/** 推薦質問が複数ある通常状態 */
 export const WithQuestions: Story = {
   decorators: [withRecommendedTopics(TOPICS)],
 }
 
-/**
- * 推薦トピックが 1 件のみの状態。
- * グラフが疎な初期段階や所属コースのトピックが少ないときの表示確認用。
- */
+/** 推薦トピックが 1 件だけの状態。グラフが疎な初期段階や、所属コースのトピックが少ないときに出る */
 export const SingleQuestion: Story = {
   decorators: [withRecommendedTopics([TOPICS[0]])],
 }
 
-/**
- * 推薦トピックがない状態（カードは描画されない）。
- * 所属コースのトピック未整備や topic_relations グラフが空の場合に該当する。
- */
+/** 推薦トピックがなくカードを描画しない状態。トピック未整備や topic_relations グラフが空のときに出る */
 export const NoRecommendations: Story = {
   decorators: [withRecommendedTopics([])],
 }

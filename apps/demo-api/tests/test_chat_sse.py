@@ -6,9 +6,11 @@
 - エラーケース（scope + thread_id 同時指定、存在しない thread_id、scope 解決失敗）
 """
 
+from typing import override
 from uuid import UUID
 
 from httpx import AsyncClient
+from quri_chat_core.application.chat_engine import ChatEngine
 
 from tests.conftest import parse_sse_events
 
@@ -210,12 +212,13 @@ class TestChatSSEValidation:
         assert isinstance(response.json()["detail"], str)
 
 
-class _FailingChatEngine:
+class _FailingChatEngine(ChatEngine):
     """ストリーミング途中で例外を投げるフェイクエンジン"""
 
     def __init__(self, error: Exception):
         self._error = error
 
+    @override
     async def stream_response(self, message, history, resolved_scope=None):
         from quri_chat_core.application.chat_engine_event import TextDelta
 

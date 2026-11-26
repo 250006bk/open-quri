@@ -1,44 +1,6 @@
-import type { Locale } from '@/stores/localeStore'
+import type { ChangelogEntry, RoadmapItem } from './types'
 
-// 更新履歴はリリースごとに TS で書く文章であり、辞書 (locales/<code>.json) ではない。
-// 言語ごとの翻訳を書き足す運用にしないため、意図的に ja / en のみとし、
-// それ以外の UI 言語は en の文章を表示する。
-export type ChangelogLocale = 'ja' | 'en'
-
-export function toChangelogLocale(uiLocale: Locale): ChangelogLocale {
-  return uiLocale === 'ja' ? 'ja' : 'en'
-}
-
-export type LocalizedText = Record<ChangelogLocale, string>
-
-export type RoadmapItem = {
-  label: LocalizedText
-  status?: 'inProgress'
-}
-
-export type ShowcaseStep = {
-  // object-fit: cover で表示するので、16:10 以外を渡すと端が欠ける
-  image: string
-  title: LocalizedText
-  description: LocalizedText
-}
-
-export type ChangelogShowcase = {
-  // 過去に使った値を再利用すると、その告知を見た人に新しい告知が出ない
-  id: string
-  // 0 枚だと開いても何も出ないので、型で 1 枚以上を要求する
-  steps: [ShowcaseStep, ...ShowcaseStep[]]
-}
-
-export type ChangelogEntry = {
-  date: string
-  type: 'feature' | 'improvement' | 'fix'
-  title: LocalizedText
-  description: LocalizedText
-  categories: LocalizedText[]
-  showcase?: ChangelogShowcase
-}
-
+// SonarCloud の重複判定から外している (.sonarcloud.properties) ので、ロジックは書かずデータだけを置く
 export const roadmapItems: RoadmapItem[] = [
   {
     label: { ja: '英語対応', en: 'English support' },
@@ -58,6 +20,84 @@ export const roadmapItems: RoadmapItem[] = [
 ]
 
 export const changelogEntries: ChangelogEntry[] = [
+  {
+    date: '2026-11-11',
+    type: 'improvement',
+    title: {
+      ja: '講義の教材を1つのZIPファイルにまとめてダウンロードできるようになりました',
+      en: 'Lecture materials now download together as a single ZIP file',
+    },
+    description: {
+      ja: '講義ページの「一括ダウンロード」で、教材を1つのZIPファイルにまとめて保存するようになりました。これまでは教材を1つずつ保存していたため、ブラウザに保存を止められることがありました。スマートフォンやタブレットでも、まとめてダウンロードできます。まとめられるのは合計100MBまでです。',
+      en: '"Download all" on a lecture page now saves the materials together as a single ZIP file. Previously each material was saved separately, which browsers sometimes blocked. You can now download them all at once on smartphones and tablets too. Up to 100 MB in total can be bundled.',
+    },
+    categories: [{ ja: '教材', en: 'Materials' }],
+  },
+  {
+    date: '2026-11-02',
+    type: 'improvement',
+    title: {
+      ja: '提供が終わったコースを分けて表示するようにしました',
+      en: 'Courses that have ended are now listed separately',
+    },
+    description: {
+      ja: '提供期間が終わったコースは、ホームとサイドバーの「提供終了したコース」にまとめ、受講中のコースと見分けやすくしました。提供が終わったコースの教材は表示されなくなりますが、過去のチャットや理解度チェックの履歴は引き続き確認できます。',
+      en: 'Courses whose offering period has ended are now grouped under "Closed courses" on the home page and in the sidebar, so they are easy to tell apart from your current courses. Materials of an ended course are no longer shown, but you can still look back at your past chats and quiz history.',
+    },
+    categories: [{ ja: 'コース', en: 'Courses' }],
+  },
+  {
+    date: '2026-10-27',
+    type: 'feature',
+    title: {
+      ja: '画面の表示言語にスペイン語・フランス語・ヒンディー語を追加しました',
+      en: 'Spanish, French, and Hindi are now available as display languages',
+    },
+    description: {
+      ja: '設定の「言語」で、日本語と英語に加えて、スペイン語・フランス語・ヒンディー語を選べるようになりました。選んだ言語で、ボタンやメニューなどの画面の文言が表示されます。なお、このアップデート情報は日本語以外の言語では英語で表示されます。',
+      en: 'In addition to Japanese and English, you can now choose Spanish, French, or Hindi under "Language" in Settings. Buttons, menus, and other on-screen text are shown in the language you choose. These update notes are shown in English for languages other than Japanese.',
+    },
+    categories: [{ ja: '設定', en: 'Settings' }],
+  },
+  {
+    date: '2026-10-26',
+    type: 'feature',
+    title: {
+      ja: 'チャットの名前を変えられるようになりました',
+      en: 'You can now rename your chats',
+    },
+    description: {
+      ja: 'チャット履歴の「⋯」から「名前を変更」を選ぶと、その場でチャットの名前を書き換えられます。チャットが増えても、目的のチャットを見つけやすくなります。サイドバーのほか、コース・講義・教材のページのチャット履歴からも変更できます。',
+      en: 'Choose "Rename" from the "⋯" menu in your chat history to change a chat\'s name in place, so you can find the chat you want even as your history grows. You can rename chats from the sidebar as well as from the chat history on course, lecture, and material pages.',
+    },
+    categories: [{ ja: 'AIチャット', en: 'AI chat' }],
+  },
+  {
+    date: '2026-10-19',
+    type: 'improvement',
+    title: {
+      ja: '教材一覧でPDFの表紙を確認できるようになりました',
+      en: 'Material lists now show PDF covers',
+    },
+    description: {
+      ja: 'コースと講義のページの教材一覧で、PDF教材の表紙を画像で表示するようにしました。表紙の画像がない教材は、PDF・ノートブック・テキスト・リンクなどの種類を表すアイコンで表示します。教材を開く前に、どの教材か見分けやすくなります。画面の広い端末では3列に並べ、一度に多くの教材を見渡せます。',
+      en: 'The material lists on course and lecture pages now show the cover of each PDF material. Materials without a cover image show an icon for their type, such as PDF, notebook, text, or link, so you can tell materials apart before opening them. On wider screens, materials are arranged in three columns so you can see more at once.',
+    },
+    categories: [{ ja: '教材', en: 'Materials' }],
+  },
+  {
+    date: '2026-10-16',
+    type: 'feature',
+    title: {
+      ja: '表示言語に合った言語版の教材を表示するようになりました',
+      en: 'Materials now open in the version for your display language',
+    },
+    description: {
+      ja: '同じ教材に複数の言語版が用意されている場合、設定した表示言語の版を表示するようになりました。その言語の版がないときは、英語版などほかの版を表示します。AIチャットの回答に付く引用元は、言語設定を変えても回答に使った版のまま開けます。',
+      en: 'When a material is available in several languages, the version in your display language is now shown. If there is no version in that language, another version such as English is shown. Sources cited in AI chat answers still open the version used for the answer, even after you change your language setting.',
+    },
+    categories: [{ ja: '教材', en: 'Materials' }],
+  },
   {
     date: '2026-09-13',
     type: 'feature',

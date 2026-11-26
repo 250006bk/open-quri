@@ -8,11 +8,22 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuTrigger,
   DropdownMenuSub,
   DropdownMenuSubTrigger,
   DropdownMenuSubContent,
 } from '@/components/ui/dropdown-menu'
+import {
+  DropdownMenu as PublicDropdownMenu,
+  DropdownMenuContent as PublicDropdownMenuContent,
+  DropdownMenuItem as PublicDropdownMenuItem,
+  DropdownMenuShortcut as PublicDropdownMenuShortcut,
+  DropdownMenuSub as PublicDropdownMenuSub,
+  DropdownMenuSubContent as PublicDropdownMenuSubContent,
+  DropdownMenuSubTrigger as PublicDropdownMenuSubTrigger,
+  DropdownMenuTrigger as PublicDropdownMenuTrigger,
+} from '@quri/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
 import {
   CircleUser,
@@ -169,6 +180,25 @@ export const Destructive: Story = {
   ),
 }
 
+type PlayContext = Parameters<NonNullable<Story['play']>>[0]
+
+const openRightToLeftSubTrigger = async ({ canvas, canvasElement }: PlayContext) => {
+  await userEvent.click(canvas.getByRole('button', { name: 'القائمة' }))
+  await userEvent.keyboard('{ArrowDown}{ArrowDown}')
+  return within(canvasElement.ownerDocument.body).getByRole('menuitem', { name: 'المزيد' })
+}
+
+const expectArrowMirrored = async (subTrigger: HTMLElement) => {
+  const icon = subTrigger.querySelector('svg')!
+  const window = subTrigger.ownerDocument.defaultView!
+  const style = window.getComputedStyle(icon)
+  await expect(style.scale).toBe('-1 1')
+  await expect(Number.parseFloat(style.marginInlineStart)).toBeGreaterThan(0)
+  await expect(icon.getBoundingClientRect().left).toBeLessThan(
+    subTrigger.getBoundingClientRect().left + subTrigger.getBoundingClientRect().width / 2
+  )
+}
+
 /** RTL 画面のメニューとサブメニューを確認する例。 */
 export const RightToLeft: Story = {
   render: () => (
@@ -190,24 +220,89 @@ export const RightToLeft: Story = {
     </DirectionProvider>
   ),
   play: async ({ canvas, canvasElement }) => {
+    const subTrigger = await openRightToLeftSubTrigger({ canvas, canvasElement })
+    await expectArrowMirrored(subTrigger)
+
     const body = within(canvasElement.ownerDocument.body)
-    await userEvent.click(canvas.getByRole('button', { name: 'القائمة' }))
-    await userEvent.keyboard('{ArrowDown}{ArrowDown}')
-
-    const subTrigger = body.getByRole('menuitem', { name: 'المزيد' })
-    const icon = subTrigger.querySelector('svg')!
-    const window = subTrigger.ownerDocument.defaultView!
-    await expect(icon).toHaveClass('ms-auto', 'rtl:-scale-x-100')
-    await expect(window.getComputedStyle(icon).scale).toBe('-1 1')
-    await expect(
-      Number.parseFloat(window.getComputedStyle(icon).marginInlineStart)
-    ).toBeGreaterThan(0)
-    await expect(icon.getBoundingClientRect().left).toBeLessThan(
-      subTrigger.getBoundingClientRect().left + subTrigger.getBoundingClientRect().width / 2
-    )
-
     await userEvent.keyboard('{ArrowLeft}')
     const menus = body.getAllByRole('menu')
     await expect(menus[1]).toHaveAttribute('data-side', 'left')
   },
+}
+
+/** `@quri/ui` の DropdownMenu でも、RTL でサブメニューの矢印が左を向き左端に寄ることを確認する例。 */
+export const PublicRightToLeft: Story = {
+  render: () => (
+    <DirectionProvider dir="rtl">
+      <PublicDropdownMenu>
+        <PublicDropdownMenuTrigger asChild>
+          <Button variant="outline">القائمة</Button>
+        </PublicDropdownMenuTrigger>
+        <PublicDropdownMenuContent>
+          <PublicDropdownMenuItem>العنصر الأول</PublicDropdownMenuItem>
+          <PublicDropdownMenuSub>
+            <PublicDropdownMenuSubTrigger>المزيد</PublicDropdownMenuSubTrigger>
+            <PublicDropdownMenuSubContent>
+              <PublicDropdownMenuItem>إجراء فرعي</PublicDropdownMenuItem>
+            </PublicDropdownMenuSubContent>
+          </PublicDropdownMenuSub>
+        </PublicDropdownMenuContent>
+      </PublicDropdownMenu>
+    </DirectionProvider>
+  ),
+  play: async (context) => {
+    await expectArrowMirrored(await openRightToLeftSubTrigger(context))
+  },
+}
+
+const expectShortcutAtLeftEdge: Story['play'] = async ({ canvas, canvasElement }) => {
+  await userEvent.click(canvas.getByRole('button', { name: 'القائمة' }))
+  const item = within(canvasElement.ownerDocument.body).getByRole('menuitem', { name: /نسخ/ })
+  const shortcut = within(item).getByText('⌘C')
+  const paddingLeft = Number.parseFloat(
+    item.ownerDocument.defaultView!.getComputedStyle(item).paddingLeft
+  )
+  await expect(
+    shortcut.getBoundingClientRect().left - item.getBoundingClientRect().left
+  ).toBeCloseTo(paddingLeft, 0)
+}
+
+/** RTL 画面では、ショートカットを項目の左端に寄せる例。 */
+export const RightToLeftShortcut: Story = {
+  render: () => (
+    <DirectionProvider dir="rtl">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline">القائمة</Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent className="w-56">
+          <DropdownMenuItem>
+            نسخ
+            <DropdownMenuShortcut>⌘C</DropdownMenuShortcut>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </DirectionProvider>
+  ),
+  play: expectShortcutAtLeftEdge,
+}
+
+/** `@quri/ui` の DropdownMenu でも、RTL ではショートカットを項目の左端に寄せる例。 */
+export const PublicRightToLeftShortcut: Story = {
+  render: () => (
+    <DirectionProvider dir="rtl">
+      <PublicDropdownMenu>
+        <PublicDropdownMenuTrigger asChild>
+          <Button variant="outline">القائمة</Button>
+        </PublicDropdownMenuTrigger>
+        <PublicDropdownMenuContent className="w-56">
+          <PublicDropdownMenuItem>
+            نسخ
+            <PublicDropdownMenuShortcut>⌘C</PublicDropdownMenuShortcut>
+          </PublicDropdownMenuItem>
+        </PublicDropdownMenuContent>
+      </PublicDropdownMenu>
+    </DirectionProvider>
+  ),
+  play: expectShortcutAtLeftEdge,
 }

@@ -31,6 +31,20 @@ function resetIO() {
 
 // jsdom はスクロールを計算しないので、検証できるのは呼び出し対象と引数まで（着地は実機で確認する）
 let scrollIntoViewCalls: Array<{ target: Element; arg: unknown }> = []
+// 観測中の ResizeObserver。テストの途中でコンテナの幅を変えるときに使う
+const observedResizes = new Set<{ observer: ResizeObserver; target: Element }>()
+
+function resizeContainer(width: number) {
+  act(() => {
+    for (const { observer, target } of [...observedResizes]) {
+      const entry = { target, contentRect: { width, height: 1200 } }
+      ;(observer as unknown as { cb: ResizeObserverCallback }).cb(
+        [entry as unknown as ResizeObserverEntry],
+        observer
+      )
+    }
+  })
+}
 
 beforeAll(() => {
   // レイアウト済みコンテナを模擬し、observe 時にサイズを同期配信して pageWidth / previewWidth を確定させる
@@ -40,6 +54,7 @@ beforeAll(() => {
       this.cb = cb
     }
     observe(el: Element) {
+      observedResizes.add({ observer: this as unknown as ResizeObserver, target: el })
       const rect = mockPdfConfig.resizeContentRect
       if (rect) {
         this.cb(
@@ -49,7 +64,11 @@ beforeAll(() => {
       }
     }
     unobserve() {}
-    disconnect() {}
+    disconnect() {
+      for (const entry of observedResizes) {
+        if (entry.observer === (this as unknown as ResizeObserver)) observedResizes.delete(entry)
+      }
+    }
   }
   // 常に IntersectionObserver を提供（特化テスト以外は no-op）。
   resetIO()
@@ -991,6 +1010,30 @@ describe('PdfViewer', () => {
       await waitFor(() => {
         expect(onLoadSuccess).toHaveBeenCalledWith(5)
       })
+    })
+
+    it('復元先の可視を IO が観測するまではコンテナ幅が変わるたびに復元し直し、観測後は復元しない', async () => {
+      render(<PdfViewer {...defaultProps} mode="full" totalPages={5} initialPage={3} />, {
+        wrapper: Wrapper,
+      })
+      await waitForPagesReady(5)
+      expect(scrollIntoViewCalls).toHaveLength(1)
+
+      resizeContainer(780)
+
+      const page3 = document.querySelector('[data-page-number="3"]')!
+      await waitFor(() => expect(scrollIntoViewCalls).toHaveLength(2))
+      expect(scrollIntoViewCalls[1].target).toBe(page3)
+
+      act(() => {
+        ioCallback!([ioEntry(page3, 0.9)], {} as IntersectionObserver)
+      })
+      resizeContainer(760)
+
+      await waitFor(() =>
+        expect(document.querySelector('[data-page-number="3"]')).toBeInTheDocument()
+      )
+      expect(scrollIntoViewCalls).toHaveLength(2)
     })
 
     it('pageWidth（コンテナ幅）が未確定の間は復元スクロールしない', async () => {

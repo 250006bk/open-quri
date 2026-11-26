@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { AuthError } from '@quri/auth-react'
 import { formatErrorDiagnostic } from './diagnostics'
 
 describe('formatErrorDiagnostic', () => {
@@ -8,14 +9,10 @@ describe('formatErrorDiagnostic', () => {
     )
   })
 
-  it('Auth0 エラーは `auth <code>: <description>` に整形する', () => {
-    expect(
-      formatErrorDiagnostic({ error: 'consent_required', error_description: 'Consent required' })
-    ).toBe('auth consent_required: Consent required')
-  })
-
-  it('description が無い Auth0 エラーは `auth <code>` に整形する', () => {
-    expect(formatErrorDiagnostic({ error: 'login_required' })).toBe('auth login_required')
+  it('ログインの失敗（AuthError）は `auth <code>: <message>` に整形する', () => {
+    expect(formatErrorDiagnostic(new AuthError('consent_required', 'Consent required'))).toBe(
+      'auth consent_required: Consent required'
+    )
   })
 
   it('ネットワーク等の Error は `<name>: <message>` に整形する', () => {

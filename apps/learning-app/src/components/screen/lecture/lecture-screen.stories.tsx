@@ -5,6 +5,7 @@ import { LectureScreen } from './lecture-screen'
 import type { MaterialItem, QuizSummary, ChatHistoryItem } from './lecture-screen'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { mockPdfCoverUrl } from '../_shared/material-card-story-data'
+import { materialGridColumns } from '../_shared/material-grid-columns'
 import { mockSidebarProps } from '../_shared/mock-sidebar-data'
 
 const meta = {
@@ -160,6 +161,30 @@ export const WithQuizResult: Story = {
     await expect(args.onMaterialClick).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'mat-1', documentType: 'file' })
     )
+    await expect(
+      materialGridColumns(
+        canvas.getByText('講義スライド'),
+        canvas.getByText('Attention Is All You Need')
+      )
+    ).toBe(2)
+  },
+}
+
+/** 新レイアウトでは、教材カードを入力欄と同じ幅の 3 列に並べる */
+export const MaterialCardLayout: Story = {
+  args: {
+    title: '第2回: Transformer アーキテクチャ',
+    materials: mockMaterials,
+    quizSummary: mockQuizSummary,
+    materialCardLayout: true,
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      materialGridColumns(
+        canvas.getByText('講義スライド'),
+        canvas.getByText('Attention Is All You Need')
+      )
+    ).toBe(3)
   },
 }
 

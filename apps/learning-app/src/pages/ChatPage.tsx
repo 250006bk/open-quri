@@ -241,8 +241,6 @@ export default function ChatPage() {
     ensureStoreThread()
     const references = thread?.references ?? []
     sendMessage(text, { threadId, references })
-    // chat_message_send: 既存スレッドへの送信（threadId が確定している）。
-    // course_slug / lecture_slug はスコープから取得できる場合のみ送る。
     const scopeType = effectiveScope?.type ?? 'none'
     trackEvent('chat_message_send', {
       screen_name: 'chat_thread',

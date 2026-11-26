@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import ChangelogPage from './ChangelogPage'
-import { changelogEntries } from '@/features/changelog'
+import { CHANGELOG_VERSION, changelogEntries, useChangelogSeenStore } from '@/features/changelog'
 import { useLocaleStore } from '@/stores/localeStore'
 
 // 実辞書は ja / en のみのため、辞書のある第三の UI 言語として部分的な fr 辞書を足す
@@ -162,5 +162,13 @@ describe('ChangelogPage', () => {
     const dates = changelogEntries.map((entry) => entry.date)
 
     expect(dates).toEqual([...dates].sort().reverse())
+  })
+
+  it('開くと現在の版を既読として保存する', () => {
+    useChangelogSeenStore.setState({ seenVersion: null })
+
+    render(<ChangelogPage />)
+
+    expect(useChangelogSeenStore.getState().seenVersion).toBe(CHANGELOG_VERSION)
   })
 })

@@ -1,0 +1,24 @@
+id: hcl-schema-table-created-at
+language: hcl
+severity: error
+message: Add a created_at column (timestamptz, default now()) to every table in the Atlas schema.
+files:
+  - '**/schema.hcl'
+# 既存のテーブルの列を編集しただけで報告しないよう、テーブルの見出しの行だけを報告する
+rule:
+  kind: identifier
+  regex: '^table$'
+  inside:
+    kind: block
+    not:
+      has:
+        kind: body
+        has:
+          kind: block
+          all:
+            - has:
+                kind: identifier
+                regex: '^column$'
+            - has:
+                kind: string_lit
+                regex: '^"created_at"$'
