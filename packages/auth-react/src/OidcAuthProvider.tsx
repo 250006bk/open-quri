@@ -159,9 +159,17 @@ export function OidcAuthProvider({
       if (isSigninCallback()) {
         try {
           // SDK はここで共有のセッションを保存する。ほかのタブで応答を待つ取り直しが、あとから前の利用者のセッションで上書きしないよう、同じロックの中で行う
-          const user = await withSessionLock(() => userManager.signinRedirectCallback())
-          // ログインし直せたので、パスワードを求めるのはここまで（signinRedirect は移動を待って完了しないので、こちらで消す）
-          clearPromptLogin()
+          const user = await withSessionLock(async () => {
+            const signedIn = await userManager.signinRedirectCallback()
+            // ログインし直せたので、パスワードを求めるのはここまで（signinRedirect は移動を待って完了しないので、こちらで消す）。ただし交換のあいだにほかのタブでログアウトしていたら、そのログアウトの印は残す
+            if (!isLogoutPending()) clearPromptLogin()
+            return signedIn
+          })
+          // 交換のあいだにほかのタブでログアウトしていたら、いま保存したセッションもそのログアウトで消す
+          if (isLogoutPending()) {
+            await finishLogout()
+            return { kind: 'signedOut' }
+          }
           const returnTo = (user.state as SigninState | undefined)?.returnTo
           return { kind: 'callback', user, returnTo }
         } finally {

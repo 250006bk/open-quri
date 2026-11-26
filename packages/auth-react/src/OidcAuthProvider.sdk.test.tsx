@@ -457,6 +457,55 @@ describe('共用の端末での利用者の交代', () => {
   })
 })
 
+describe('ログインからの戻りとほかのタブのログアウト', () => {
+  it('認可コードを交換するあいだにほかのタブでログアウトしたら、パスワードを求める印を残し、そのセッションも消す', async () => {
+    stubWebLocks()
+    const exchange = deferredResponse()
+    stubAuthServer({
+      token: () => exchange.promise,
+      revocation: () => Promise.resolve(new Response(null)),
+    })
+    // タブ B は先に開いておく（ログアウトを押すタブ）
+    renderPage({ tab: 'B' })
+    await screen.findByText('B: unauthenticated')
+    // タブ A がログインを始め、認可サーバーから戻って認可コードを交換する
+    tabs.B.login()
+    await vi.waitFor(() => expect(assign).toHaveBeenCalled())
+    const state = new URL(String(assign.mock.calls[0][0])).searchParams.get('state')
+    window.history.replaceState(null, '', `/?code=abc&state=${state}`)
+    const tabA = renderPage({ tab: 'A' })
+    await vi.waitFor(() => expect(requestCount(TOKEN_ENDPOINT)).toBe(1))
+
+    act(() => tabs.B.logout())
+    const now = Math.floor(Date.now() / 1000)
+    await act(async () => {
+      exchange.resolve(
+        jsonResponse({
+          ...tokenBody('access-a', 'refresh-a'),
+          id_token: unsignedIdToken({
+            iss: AUTHORITY,
+            aud: CLIENT_ID,
+            sub: 'user_01',
+            exp: now + 3600,
+            iat: now,
+          }),
+        })
+      )
+    })
+    await screen.findByText('A: unauthenticated')
+    tabA.unmount()
+
+    expect(window.localStorage.getItem(USER_STORE_KEY)).toBeNull()
+    expect(revokedTokens()).toEqual(['refresh-a'])
+    // 次のログインはパスワードを求める
+    await openPage('unauthenticated')
+    assign.mockClear()
+    auth.login()
+    await vi.waitFor(() => expect(assign).toHaveBeenCalled())
+    expect(new URL(String(assign.mock.calls[0][0])).searchParams.get('prompt')).toBe('login')
+  })
+})
+
 describe('ログインからの戻り', () => {
   it('認可コードを 1 回だけ交換して URL のパスを残し、login に渡した returnTo で onLoginComplete を 1 回だけ呼び、開き直しても呼ばない', async () => {
     const now = Math.floor(Date.now() / 1000)
