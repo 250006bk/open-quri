@@ -6,9 +6,8 @@ import path from "node:path";
 const REQUIRED = [
   "QURI_CLOUD_API_URL",
   "QURI_CLOUD_MATERIALS_ORIGIN",
-  "QURI_CLOUD_AUTH0_DOMAIN",
-  "QURI_CLOUD_AUTH0_CLIENT_ID",
-  "QURI_CLOUD_AUTH0_AUDIENCE",
+  "QURI_CLOUD_AUTHKIT_DOMAIN",
+  "QURI_CLOUD_AUTHKIT_CLIENT_ID",
 ] as const;
 
 function bundledSettings(): Record<string, string> {
@@ -32,17 +31,16 @@ export const cloudApiUrl = setting("QURI_CLOUD_API_URL").replace(/\/$/, "");
 // 教材ファイルの配信元（API が返す署名付き URL の先）
 export const materialsOrigin = setting("QURI_CLOUD_MATERIALS_ORIGIN").replace(/\/$/, "");
 
-// Auth0 のドメインはホスト名だけを受け付ける（パスやほかのホストへの要求にならないように）
-const auth0Domain = setting("QURI_CLOUD_AUTH0_DOMAIN");
-if (auth0Domain && !/^[a-z0-9.-]+$/i.test(auth0Domain)) {
-  invalidSettings.push("QURI_CLOUD_AUTH0_DOMAIN（ホスト名だけを指定してください）");
+// AuthKit のドメインはホスト名だけを受け付ける（パスやほかのホストへの要求にならないように）
+const authkitDomain = setting("QURI_CLOUD_AUTHKIT_DOMAIN");
+if (authkitDomain && !/^[a-z0-9.-]+$/i.test(authkitDomain)) {
+  invalidSettings.push("QURI_CLOUD_AUTHKIT_DOMAIN（ホスト名だけを指定してください）");
 }
 
-export const auth0 = {
+export const authkit = {
   // Device Authorization Flow のエンドポイントの起点
-  origin: `https://${auth0Domain}`,
-  clientId: setting("QURI_CLOUD_AUTH0_CLIENT_ID"),
-  audience: setting("QURI_CLOUD_AUTH0_AUDIENCE"),
-  // Refresh Token は要求しない（期限が切れたらログインし直す）
+  origin: `https://${authkitDomain}`,
+  clientId: setting("QURI_CLOUD_AUTHKIT_CLIENT_ID"),
+  // 更新用トークンは要求しない（期限が切れたらログインし直す）
   scope: "openid profile",
 };

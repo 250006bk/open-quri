@@ -1,8 +1,8 @@
-// クラウドの Quri への Auth0 の Device Authorization Flow。トークンは main だけが持ち、safeStorage で保存する
+// クラウドの Quri への WorkOS AuthKit（Connect の OAuth アプリ）の Device Authorization Flow。トークンは main だけが持ち、safeStorage で保存する
 import { app, safeStorage, shell } from "electron";
 import fs from "node:fs";
 import path from "node:path";
-import { auth0 } from "./config";
+import { authkit } from "./config";
 
 interface Session {
   accessToken: string;
@@ -87,10 +87,9 @@ async function postForm<T>(url: URL, params: Record<string, string>) {
 
 // ログインを始め、利用者に見せるコードを onCode で知らせ、承認されるまで待つ
 export async function login(onCode: (userCode: string) => void): Promise<void> {
-  const device = await postForm<DeviceCodeResponse>(new URL("/oauth/device/code", auth0.origin), {
-    client_id: auth0.clientId,
-    scope: auth0.scope,
-    audience: auth0.audience,
+  const device = await postForm<DeviceCodeResponse>(new URL("/oauth2/device_authorization", authkit.origin), {
+    client_id: authkit.clientId,
+    scope: authkit.scope,
   });
   if (device.status !== 200) {
     throw new Error(
@@ -98,10 +97,10 @@ export async function login(onCode: (userCode: string) => void): Promise<void> {
     );
   }
   const { device_code, user_code, verification_uri_complete, interval, expires_in } = device.body;
-  // 確認画面の URL は Auth0 の応答に入っているもの。設定した Auth0 のホストのときだけ OS のブラウザで開く
+  // 確認画面の URL は AuthKit の応答に入っているもの。設定した AuthKit のホストのときだけ OS のブラウザで開く
   const verificationUrl = URL.parse(verification_uri_complete);
-  if (verificationUrl?.protocol !== "https:" || verificationUrl.host !== new URL(auth0.origin).host) {
-    throw new Error("Auth0 から想定外の確認画面の URL が返りました。");
+  if (verificationUrl?.protocol !== "https:" || verificationUrl.host !== new URL(authkit.origin).host) {
+    throw new Error("AuthKit から想定外の確認画面の URL が返りました。");
   }
   onCode(user_code);
   void shell.openExternal(verificationUrl.toString());
@@ -110,10 +109,10 @@ export async function login(onCode: (userCode: string) => void): Promise<void> {
   const deadline = Date.now() + expires_in * 1000;
   while (Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, wait));
-    const token = await postForm<TokenResponse>(new URL("/oauth/token", auth0.origin), {
+    const token = await postForm<TokenResponse>(new URL("/oauth2/token", authkit.origin), {
       grant_type: "urn:ietf:params:oauth:grant-type:device_code",
       device_code,
-      client_id: auth0.clientId,
+      client_id: authkit.clientId,
     });
     if (token.status === 200) {
       session = {
