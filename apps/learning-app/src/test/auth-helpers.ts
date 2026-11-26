@@ -1,24 +1,29 @@
-import { vi } from 'vitest'
+import { vi, type Mock } from 'vitest'
+import type { Auth, AuthState } from '@quri/auth-react'
 
-export interface MockAuth0State {
-  isAuthenticated: boolean
-  isLoading: boolean
-  error?: Error
-  user?: { name?: string; sub?: string }
-  loginWithRedirect: ReturnType<typeof vi.fn>
-  logout: ReturnType<typeof vi.fn>
-  getAccessTokenSilently: ReturnType<typeof vi.fn>
+/** useAuth() の戻り値の偽物。メソッドは vi.fn() なので、呼び出しを確かめられる */
+export type MockAuth = Auth & {
+  getAccessToken: Mock<Auth['getAccessToken']>
+  login: Mock<Auth['login']>
+  logout: Mock<Auth['logout']>
 }
 
-export function createMockAuth0State(overrides: Partial<MockAuth0State> = {}): MockAuth0State {
+export const AUTHENTICATED: AuthState = {
+  status: 'authenticated',
+  user: { sub: 'user-1', name: 'Test User' },
+}
+
+const UNAUTHENTICATED: AuthState = { status: 'unauthenticated' }
+
+export function createMockAuth(
+  state: AuthState = UNAUTHENTICATED,
+  actions: Partial<Pick<MockAuth, 'getAccessToken' | 'login' | 'logout'>> = {}
+): MockAuth {
   return {
-    isAuthenticated: false,
-    isLoading: false,
-    error: undefined,
-    user: undefined,
-    loginWithRedirect: vi.fn(),
-    logout: vi.fn(),
-    getAccessTokenSilently: vi.fn().mockResolvedValue('mock-access-token'),
-    ...overrides,
+    ...state,
+    getAccessToken: vi.fn<Auth['getAccessToken']>().mockResolvedValue('mock-access-token'),
+    login: vi.fn<Auth['login']>(),
+    logout: vi.fn<Auth['logout']>(),
+    ...actions,
   }
 }

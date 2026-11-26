@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { useAuth0 } from '@auth0/auth0-react'
+import { useAuth } from '@quri/auth-react'
 import createQueryClient from 'openapi-react-query'
 import { Loader2 } from 'lucide-react'
 import { createAuthenticatedClient } from '@/lib/api'
@@ -13,18 +13,19 @@ type EnsureUserState = 'pending' | 'ready' | 'failed'
 
 /** AuthGuard の中で使う。users 行の未作成で 409 になる race を防ぐため、PUT /v1/users/me の成功まで children を出さない (issue #828)。 */
 export default function AuthApiProvider({ children }: { children: ReactNode }) {
-  const { user, getAccessTokenSilently, logout, loginWithRedirect } = useAuth0()
+  const auth = useAuth()
+  const { getAccessToken, login, logout } = auth
+  const user = auth.status === 'authenticated' ? auth.user : undefined
   const [ensureState, setEnsureState] = useState<EnsureUserState>('pending')
   const [errorDetail, setErrorDetail] = useState<string | null>(null)
   const [retryCount, setRetryCount] = useState(0)
 
   const fetchClient = useMemo(
     () =>
-      createAuthenticatedClient(getAccessTokenSilently, () => {
-        const returnTo = window.location.pathname + window.location.search
-        loginWithRedirect({ appState: { returnTo } })
+      createAuthenticatedClient(getAccessToken, () => {
+        login({ returnTo: window.location.pathname + window.location.search })
       }),
-    [getAccessTokenSilently, loginWithRedirect]
+    [getAccessToken, login]
   )
 
   const $api = useMemo(() => createQueryClient(fetchClient), [fetchClient])
@@ -71,7 +72,7 @@ export default function AuthApiProvider({ children }: { children: ReactNode }) {
       userName: user?.name ?? user?.email ?? '',
       onLogout: () => {
         clearAnalyticsUserId()
-        logout({ logoutParams: { returnTo: window.location.origin } })
+        logout()
       },
     }),
     [user?.name, user?.email, logout]
