@@ -339,6 +339,42 @@ describe('logout', () => {
     await expect(failure).rejects.not.toBeInstanceOf(LoginRequiredError)
   })
 
+  describe('ほかのタブで共有のセッションが変わったとき', () => {
+    const USER_STORE_KEY = `oidc.user:${AUTHORITY}:${CLIENT_ID}`
+    const stored = (sub: string) => JSON.stringify({ access_token: 'x', profile: { sub } })
+
+    it.each([
+      ['別の利用者に入れ替わった', stored('user_02OTHER')],
+      ['消えた', null],
+    ])('%s ら、このタブも画面を外してトップへ移る', async (_, newValue) => {
+      userManager.getUser.mockResolvedValue(validUser())
+      renderProvider()
+      await screen.findByText('signed in as ada@example.com')
+
+      act(() => {
+        window.dispatchEvent(new StorageEvent('storage', { key: USER_STORE_KEY, newValue }))
+      })
+
+      expect(screen.getByText('loading')).toBeInTheDocument()
+      expect(assign).toHaveBeenCalledWith(window.location.origin)
+    })
+
+    it('同じ利用者のまま取り直されただけなら、そのまま使い続ける', async () => {
+      userManager.getUser.mockResolvedValue(validUser())
+      renderProvider()
+      await screen.findByText('signed in as ada@example.com')
+
+      act(() => {
+        window.dispatchEvent(
+          new StorageEvent('storage', { key: USER_STORE_KEY, newValue: stored('user_01ABC') })
+        )
+      })
+
+      expect(screen.getByText('signed in as ada@example.com')).toBeInTheDocument()
+      expect(assign).not.toHaveBeenCalled()
+    })
+  })
+
   it('ほかのタブでログアウトしたら、このタブもログイン済みの画面を外してトップへ移る', async () => {
     userManager.getUser.mockResolvedValue(validUser())
     renderProvider()
@@ -353,23 +389,26 @@ describe('logout', () => {
     await expect(auth.getAccessToken()).rejects.toMatchObject({ code: 'logged_out' })
   })
 
-  it('ログアウトして離れたページが「戻る」でメモリから復元されたら、読み込み直す', async () => {
+  it.each([
+    ['ログアウトして離れたページ', true],
+    ['ログイン済みのままのページ', false],
+  ])('%s が「戻る」でメモリから復元されたら、読み込み直す', async (_, loggedOut) => {
     userManager.getUser.mockResolvedValue(validUser())
     renderProvider()
     await screen.findByText('signed in as ada@example.com')
-    act(() => auth.logout())
+    if (loggedOut) act(() => auth.logout())
 
     window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
 
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
-  it('ログアウトしていないページが復元されても、読み込み直さない', async () => {
+  it('普通に開いたページ（復元ではない）は、読み込み直さない', async () => {
     userManager.getUser.mockResolvedValue(validUser())
     renderProvider()
     await screen.findByText('signed in as ada@example.com')
 
-    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: false }))
 
     expect(reload).not.toHaveBeenCalled()
   })

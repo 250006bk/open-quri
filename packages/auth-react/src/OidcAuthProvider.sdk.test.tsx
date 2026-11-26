@@ -90,18 +90,25 @@ function requestCount(url: string): number {
 
 /** 保存済みのセッションを置く。refreshToken が null なら更新用トークンの無いセッション、expiresInSeconds が null なら期限の分からないセッション */
 function storeSession({
+  sub = 'user_01',
+  accessToken = 'access-1',
   refreshToken = 'refresh-1',
   expiresInSeconds = 3600,
-}: { refreshToken?: string | null; expiresInSeconds?: number | null } = {}) {
+}: {
+  sub?: string
+  accessToken?: string
+  refreshToken?: string | null
+  expiresInSeconds?: number | null
+} = {}) {
   const now = Math.floor(Date.now() / 1000)
   window.localStorage.setItem(
     USER_STORE_KEY,
     new User({
-      access_token: 'access-1',
+      access_token: accessToken,
       refresh_token: refreshToken ?? undefined,
       token_type: 'Bearer',
       scope: 'openid profile email offline_access',
-      profile: { sub: 'user_01', iss: AUTHORITY, aud: CLIENT_ID, exp: now + 3600, iat: now },
+      profile: { sub, iss: AUTHORITY, aud: CLIENT_ID, exp: now + 3600, iat: now },
       expires_at: expiresInSeconds === null ? undefined : now + expiresInSeconds,
     }).toStorageString()
   )
@@ -360,6 +367,22 @@ describe('取り直し', () => {
 
     await expect(Promise.all([fromA, fromB])).resolves.toEqual(['access-2', 'access-2'])
     expect(requestCount(TOKEN_ENDPOINT)).toBe(1)
+  })
+})
+
+describe('共有のセッションの入れ替わり', () => {
+  it('ほかのタブで別の利用者がログインしたら、このタブはその利用者のトークンを使わずトップへ移る', async () => {
+    stubAuthServer({})
+    storeSession()
+    await openPage('authenticated')
+    // 共用の端末で、ほかのタブから別の利用者がログインし直した
+    storeSession({ sub: 'user_02', accessToken: 'access-other', refreshToken: 'refresh-other' })
+
+    const failure = auth.getAccessToken()
+
+    await expect(failure).rejects.toBeInstanceOf(AuthError)
+    await expect(failure).rejects.toMatchObject({ code: 'logged_out' })
+    expect(assign).toHaveBeenCalledWith(window.location.origin)
   })
 })
 

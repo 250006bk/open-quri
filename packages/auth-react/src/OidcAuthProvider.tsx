@@ -78,7 +78,11 @@ export function OidcAuthProvider({
       oidcClient: new OidcClient(settings),
     }
   }, [authority, clientId, redirectUri])
+  // oidc-client-ts が localStorage にセッションを置くキー（prefix の oidc. と user:<authority>:<client_id>）
+  const userStoreKey = `oidc.user:${authority}:${clientId}`
   const [state, setState] = useState<AuthState>({ status: 'loading' })
+  // このタブが画面に出している利用者。共有のセッションが別の利用者に入れ替わったら、このタブを離れる
+  const shownSub = useRef<string | null>(null)
   const refreshing = useRef<Promise<OidcUser> | null>(null)
   // ログアウトしたページは移動を待つだけになる。並んで動く処理がログインを始めたりトークンを使ったりしない
   const leaving = useRef(false)
@@ -139,6 +143,11 @@ export function OidcAuthProvider({
     window.location.assign(window.location.origin)
   }, [])
 
+  const showUser = useCallback((user: OidcUser) => {
+    shownSub.current = user.profile.sub
+    setState({ status: 'authenticated', user: toAuthUser(user) })
+  }, [])
+
   useEffect(() => {
     // StrictMode の二重実行で、使い切りの認可コードを 2 回交換しない。props が変わってもやり直さない（最初の値だけを使う）
     if (started.current) return
@@ -182,7 +191,7 @@ export function OidcAuthProvider({
           setState({ status: 'unauthenticated' })
           return
         }
-        setState({ status: 'authenticated', user: toAuthUser(session.user) })
+        showUser(session.user)
         if (session.kind === 'callback') onLoginCompleteRef.current(session.returnTo)
       },
       (error: unknown) => {
@@ -190,16 +199,23 @@ export function OidcAuthProvider({
         setState({ status: 'error', error: toAuthError(error) })
       }
     )
-  }, [userManager, refresh, finishLogout])
+  }, [userManager, refresh, finishLogout, showUser])
 
   useEffect(() => {
-    // ほかのタブでログアウトしたら、このタブも離れる（仕上げは移った先のページのどれか 1 つが行う）
+    // ほかのタブでログアウトしたら、このタブも離れる（仕上げは移った先のページのどれか 1 つが行う）。共有のセッションが消えたり別の利用者になったりしたときも離れる
     const onStorage = (event: StorageEvent) => {
       if (event.key === LOGOUT_PENDING_KEY && event.newValue === '1') leave()
+      if (
+        event.key === userStoreKey &&
+        shownSub.current !== null &&
+        subOf(event.newValue) !== shownSub.current
+      ) {
+        leave()
+      }
     }
-    // ログアウトして離れたページが「戻る」でメモリから復元されたら、前の利用者の画面を出さずに読み込み直す
+    // 「戻る」でメモリから復元されたページは、ほかのタブでの変化を受け取れていないので、前の画面を出さずに読み込み直す
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted && leaving.current) window.location.reload()
+      if (event.persisted) window.location.reload()
     }
     window.addEventListener('storage', onStorage)
     window.addEventListener('pageshow', onPageShow)
@@ -207,25 +223,36 @@ export function OidcAuthProvider({
       window.removeEventListener('storage', onStorage)
       window.removeEventListener('pageshow', onPageShow)
     }
-  }, [leave])
+  }, [leave, userStoreKey])
 
   const getAccessToken = useCallback(async (): Promise<string> => {
     // ログアウトしたあとは、成功・失敗のどちらでも logged_out にする（呼び出し側がログインを始めないよう、LoginRequiredError にしない）
     const loggedOut = () => new AuthError('logged_out', 'Logged out')
     if (leaving.current) throw loggedOut()
+    // 共有のセッションが別の利用者に入れ替わっていたら、その利用者のトークンをこのタブの画面から使わせない
+    const ensureShownUser = (user: OidcUser) => {
+      if (shownSub.current !== null && user.profile.sub !== shownSub.current) {
+        leave()
+        throw loggedOut()
+      }
+    }
     try {
       const stored = await userManager.getUser()
-      if (stored && isUsable(stored)) return stored.access_token
+      if (stored && isUsable(stored)) {
+        ensureShownUser(stored)
+        return stored.access_token
+      }
       const user = await refresh()
       // 取り直しを待つあいだにログアウトしたら、得たトークンを呼び出し側に渡さない（移動を待つページで API を送らせない）
       if (leaving.current) throw loggedOut()
-      setState({ status: 'authenticated', user: toAuthUser(user) })
+      ensureShownUser(user)
+      showUser(user)
       return user.access_token
     } catch (error: unknown) {
       if (leaving.current) throw loggedOut()
       throw toAuthError(error)
     }
-  }, [userManager, refresh])
+  }, [userManager, refresh, leave, showUser])
 
   const login = useCallback(
     (options?: LoginOptions): void => {
@@ -265,6 +292,17 @@ function withSessionLock<T>(task: () => Promise<T>): Promise<T> {
 function isSigninCallback(): boolean {
   const params = new URLSearchParams(window.location.search)
   return params.has('state') && (params.has('code') || params.has('error'))
+}
+
+/** 保存されたセッション（JSON）の利用者。消えたときや読めないときは null */
+function subOf(storedUser: string | null): string | null {
+  if (storedUser === null) return null
+  try {
+    const sub: unknown = JSON.parse(storedUser)?.profile?.sub
+    return typeof sub === 'string' ? sub : null
+  } catch {
+    return null
+  }
 }
 
 function delay(ms: number): Promise<void> {
