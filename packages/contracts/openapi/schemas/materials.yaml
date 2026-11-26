@@ -111,7 +111,16 @@ MaterialListItem:
   allOf:
     - $ref: '#/MaterialBase'
     - type: object
+      required:
+        - revised_at_display_enabled
       properties:
+        revised_at_display_enabled:
+          type: boolean
+          description: |
+            `revised_at`（改訂日時）を受講生の教材一覧に表示するか。教材単位の設定。
+            true は表示する、false は表示しない（デフォルト）。
+            値は教材の設定で決まり、閲覧者によって変わらない。
+          example: false
         course_title:
           type: string
           nullable: true

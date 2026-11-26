@@ -174,6 +174,7 @@ class CatalogQueryService:
             revised_at=_FIXED_REVISED_AT,
             visible=bool(row["visible"]),
             downloadable=False,
+            revised_at_display_enabled=False,
             display_order=row["position"],
             course_title=course_title,
             external_url=None,

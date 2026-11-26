@@ -997,6 +997,13 @@ class MaterialBase(BaseModel):
 
 
 class MaterialListItem(MaterialBase):
+    revised_at_display_enabled: Annotated[
+        bool,
+        Field(
+            description="`revised_at`（改訂日時）を受講生の教材一覧に表示するか。教材単位の設定。\ntrue は表示する、false は表示しない（デフォルト）。\n値は教材の設定で決まり、閲覧者によって変わらない。\n",
+            examples=[False],
+        ),
+    ]
     course_title: Annotated[
         str | None,
         Field(
