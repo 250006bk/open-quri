@@ -31,6 +31,9 @@ vi.mock('oidc-client-ts', () => ({
   OidcClient: vi.fn(function () {
     return oidcClient
   }),
+  WebStorageStateStore: vi.fn(function (options: { store: Storage }) {
+    return { store: options.store }
+  }),
 }))
 
 const AUTHORITY = 'https://example-staging.authkit.app'
@@ -81,6 +84,7 @@ function renderProvider(onLoginComplete: (returnTo: string | undefined) => void 
 }
 
 const assign = vi.fn()
+const reload = vi.fn()
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -89,7 +93,6 @@ beforeEach(() => {
   oidcClient.revokeToken.mockResolvedValue(undefined)
   userManager.signinRedirect.mockResolvedValue(undefined)
   window.localStorage.clear()
-  window.sessionStorage.clear()
   window.history.replaceState(null, '', '/')
   // jsdom の location.assign は差し替えられないので assign だけ横取りし、URL は本物から読む
   const realLocation = window.location
@@ -107,6 +110,7 @@ beforeEach(() => {
       return realLocation.search
     },
     assign,
+    reload,
   })
 })
 
@@ -127,6 +131,13 @@ describe('設定', () => {
       scope: 'openid profile email offline_access',
       automaticSilentRenew: false,
     })
+  })
+
+  it('セッションを localStorage に置き、全タブで共有する', async () => {
+    renderProvider()
+    await screen.findByText('signed out')
+
+    expect(userManager.settings?.userStore).toEqual({ store: window.localStorage })
   })
 })
 
@@ -178,7 +189,18 @@ describe('起動時のセッション', () => {
     renderProvider()
 
     expect(await screen.findByText('error: Failed to fetch')).toBeInTheDocument()
+    expect(auth).toMatchObject({ status: 'error', error: { code: 'network_error' } })
     expect(userManager.removeUser).not.toHaveBeenCalled()
+  })
+
+  it('保存済みのセッションを開いても、ログインから戻ったときの処理（onLoginComplete）は呼ばない', async () => {
+    userManager.getUser.mockResolvedValue(validUser({ state: { returnTo: '/courses/1' } }))
+    const onLoginComplete = vi.fn()
+
+    renderProvider(onLoginComplete)
+
+    await screen.findByText('signed in as ada@example.com')
+    expect(onLoginComplete).not.toHaveBeenCalled()
   })
 })
 
@@ -246,6 +268,15 @@ describe('getAccessToken', () => {
     expect(userManager.signinSilent).toHaveBeenCalledTimes(1)
   })
 
+  it('期限の分からないトークンは、取り直さずにそのまま返す', async () => {
+    userManager.getUser.mockResolvedValue(validUser({ expires_in: undefined, expired: undefined }))
+    renderProvider()
+    await screen.findByText('signed in as ada@example.com')
+
+    await expect(auth.getAccessToken()).resolves.toBe('access-1')
+    expect(userManager.signinSilent).not.toHaveBeenCalled()
+  })
+
   it('セッションが無ければ LoginRequiredError で失敗する', async () => {
     renderProvider()
     await screen.findByText('signed out')
@@ -260,24 +291,36 @@ describe('login', () => {
     renderProvider()
     await screen.findByText('signed out')
 
-    await act(() => auth.login({ returnTo: '/courses/1' }))
+    act(() => auth.login({ returnTo: '/courses/1' }))
 
     expect(userManager.signinRedirect).toHaveBeenCalledWith({ state: { returnTo: '/courses/1' } })
+  })
+
+  it('ログインを始められなければ、失敗を返さず status を error にする', async () => {
+    userManager.signinRedirect.mockRejectedValue(new TypeError('Failed to fetch'))
+    renderProvider()
+    await screen.findByText('signed out')
+
+    act(() => auth.login())
+
+    expect(await screen.findByText('error: Failed to fetch')).toBeInTheDocument()
+    expect(auth).toMatchObject({ status: 'error', error: { code: 'network_error' } })
   })
 })
 
 describe('logout', () => {
   const LOGOUT_PENDING_KEY = 'quri.auth.logout-pending'
 
-  it('このページではセッションを消さず、仕上げを頼む印を残してすぐトップへ移る', async () => {
+  it('このページではセッションを消さず、仕上げを頼む印を残し、ログイン済みの画面を外してすぐトップへ移る', async () => {
     userManager.getUser.mockResolvedValue(validUser())
     renderProvider()
     await screen.findByText('signed in as ada@example.com')
 
-    await act(() => auth.logout())
+    act(() => auth.logout())
 
+    expect(screen.getByText('loading')).toBeInTheDocument()
     expect(assign).toHaveBeenCalledWith(window.location.origin)
-    expect(window.sessionStorage.getItem(LOGOUT_PENDING_KEY)).toBe('1')
+    expect(window.localStorage.getItem(LOGOUT_PENDING_KEY)).toBe('1')
     expect(userManager.removeUser).not.toHaveBeenCalled()
     expect(oidcClient.revokeToken).not.toHaveBeenCalled()
   })
@@ -287,8 +330,8 @@ describe('logout', () => {
     renderProvider()
     await screen.findByText('signed in as ada@example.com')
 
-    await act(() => auth.logout())
-    await act(() => auth.login())
+    act(() => auth.logout())
+    act(() => auth.login())
     const failure = auth.getAccessToken()
 
     expect(userManager.signinRedirect).not.toHaveBeenCalled()
@@ -296,8 +339,43 @@ describe('logout', () => {
     await expect(failure).rejects.not.toBeInstanceOf(LoginRequiredError)
   })
 
+  it('ほかのタブでログアウトしたら、このタブもログイン済みの画面を外してトップへ移る', async () => {
+    userManager.getUser.mockResolvedValue(validUser())
+    renderProvider()
+    await screen.findByText('signed in as ada@example.com')
+
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: LOGOUT_PENDING_KEY, newValue: '1' }))
+    })
+
+    expect(screen.getByText('loading')).toBeInTheDocument()
+    expect(assign).toHaveBeenCalledWith(window.location.origin)
+    await expect(auth.getAccessToken()).rejects.toMatchObject({ code: 'logged_out' })
+  })
+
+  it('ログアウトして離れたページが「戻る」でメモリから復元されたら、読み込み直す', async () => {
+    userManager.getUser.mockResolvedValue(validUser())
+    renderProvider()
+    await screen.findByText('signed in as ada@example.com')
+    act(() => auth.logout())
+
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('ログアウトしていないページが復元されても、読み込み直さない', async () => {
+    userManager.getUser.mockResolvedValue(validUser())
+    renderProvider()
+    await screen.findByText('signed in as ada@example.com')
+
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+
+    expect(reload).not.toHaveBeenCalled()
+  })
+
   it('移った先のページは、ほかの処理より先にセッションを消して更新用トークンを取り消し、未ログインにする', async () => {
-    window.sessionStorage.setItem(LOGOUT_PENDING_KEY, '1')
+    window.localStorage.setItem(LOGOUT_PENDING_KEY, '1')
     userManager.getUser.mockResolvedValue(validUser())
 
     renderProvider()
@@ -305,37 +383,43 @@ describe('logout', () => {
     expect(await screen.findByText('signed out')).toBeInTheDocument()
     expect(userManager.removeUser).toHaveBeenCalled()
     expect(oidcClient.revokeToken).toHaveBeenCalledWith('refresh-1', 'refresh_token')
-    expect(window.sessionStorage.getItem(LOGOUT_PENDING_KEY)).toBeNull()
+    expect(window.localStorage.getItem(LOGOUT_PENDING_KEY)).toBeNull()
   })
 
-  it('移った先のページで取り消しに失敗しても、未ログインにする', async () => {
-    window.sessionStorage.setItem(LOGOUT_PENDING_KEY, '1')
+  it('移った先のページで取り消しに失敗しても未ログインにし、トークンの値を含まない警告を残す', async () => {
+    window.localStorage.setItem(LOGOUT_PENDING_KEY, '1')
     userManager.getUser.mockResolvedValue(validUser())
-    oidcClient.revokeToken.mockRejectedValue(new Error('network'))
+    oidcClient.revokeToken.mockRejectedValue(
+      Object.assign(new Error('CORS'), { form: new URLSearchParams({ token: 'refresh-1' }) })
+    )
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
     renderProvider()
 
     expect(await screen.findByText('signed out')).toBeInTheDocument()
     expect(userManager.removeUser).toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('refresh-1')
+    expect(warn.mock.calls[0][1]).not.toHaveProperty('form')
   })
 
   it('ログアウトのあとは、ログインに成功して戻るまでパスワードを求める（認可サーバー側のログイン状態は残るため）', async () => {
     userManager.getUser.mockResolvedValue(validUser())
     const oldPage = renderProvider()
     await screen.findByText('signed in as ada@example.com')
-    await act(() => auth.logout())
+    act(() => auth.logout())
     oldPage.unmount()
 
     const signedOutPage = renderProvider()
     await screen.findByText('signed out')
-    await act(() => auth.login())
+    act(() => auth.login())
     signedOutPage.unmount()
     // ログインから戻り、成功する
     window.history.replaceState(null, '', '/?code=abc&state=xyz')
     userManager.signinRedirectCallback.mockResolvedValue(validUser())
     renderProvider()
     await screen.findByText('signed in as ada@example.com')
-    await act(() => auth.login())
+    act(() => auth.login())
 
     expect(userManager.signinRedirect).toHaveBeenNthCalledWith(1, {
       state: { returnTo: undefined },

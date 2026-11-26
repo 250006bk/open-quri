@@ -1,6 +1,6 @@
 import { render, cleanup, waitFor, screen, fireEvent } from '@testing-library/react'
 import { vi, type Mock } from 'vitest'
-import { LoginRequiredError, useAuth } from '@quri/auth-react'
+import { AuthError, LoginRequiredError, useAuth } from '@quri/auth-react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createAuthenticatedClient } from '@/lib/api'
 import { useApi } from '@/lib/api-context'
@@ -244,7 +244,7 @@ describe('AuthApiProvider', () => {
   it('トークン取得失敗 (ログインし直しが必要) のとき診断情報に auth エラーコードを表示する', async () => {
     const putMock = vi
       .fn()
-      .mockRejectedValue(new LoginRequiredError('Consent required', 'consent_required'))
+      .mockRejectedValue(new LoginRequiredError('consent_required', 'Consent required'))
     mockCreateAuthenticatedClient.mockReturnValue({ GET: vi.fn(), PUT: putMock })
     mockUseAuth.mockReturnValue(createMockAuth(AUTHENTICATED))
 
@@ -259,6 +259,26 @@ describe('AuthApiProvider', () => {
     await waitFor(() => {
       expect(screen.getByTestId('error-diagnostic-detail')).toHaveTextContent(
         'auth consent_required: Consent required'
+      )
+    })
+  })
+
+  it('トークン取得失敗 (通信の失敗) のとき診断情報に auth network_error を表示する', async () => {
+    const putMock = vi.fn().mockRejectedValue(new AuthError('network_error', 'Failed to fetch'))
+    mockCreateAuthenticatedClient.mockReturnValue({ GET: vi.fn(), PUT: putMock })
+    mockUseAuth.mockReturnValue(createMockAuth(AUTHENTICATED))
+
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <AuthApiProvider>
+          <div>テストコンテンツ</div>
+        </AuthApiProvider>
+      </QueryClientProvider>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('error-diagnostic-detail')).toHaveTextContent(
+        'auth network_error: Failed to fetch'
       )
     })
   })

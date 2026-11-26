@@ -161,5 +161,9 @@ jobs:
       - name: Check code style (lint)
         run: pnpm --filter @quri/auth-react lint
 
+      # learning-app の tsc -b は learning-app が import する範囲しか見ないので、テストや StaticAuthProvider もここで確かめる
+      - name: Check types
+        run: pnpm --filter @quri/auth-react typecheck
+
       - name: Execute test suite
         run: pnpm --filter @quri/auth-react test:run

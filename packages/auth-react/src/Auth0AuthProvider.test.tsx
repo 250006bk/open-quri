@@ -1,4 +1,4 @@
-import { renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { useAuth, AuthError } from './auth'
 import { Auth0AuthProvider } from './Auth0AuthProvider'
@@ -53,6 +53,8 @@ function renderAuth() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  loginWithRedirect.mockResolvedValue(undefined)
+  logout.mockResolvedValue(undefined)
   setAuth0State({})
 })
 
@@ -129,17 +131,33 @@ describe('getAccessToken（失敗の分類は getAccessToken.contract.test.tsx�
 })
 
 describe('login / logout', () => {
-  it('login は returnTo を appState に載せる', async () => {
-    await renderAuth().current.login({ returnTo: '/courses/1' })
+  it('login は returnTo を appState に載せる', () => {
+    renderAuth().current.login({ returnTo: '/courses/1' })
 
     expect(loginWithRedirect).toHaveBeenCalledWith({ appState: { returnTo: '/courses/1' } })
   })
 
-  it('logout はサイトのトップへ戻す', async () => {
-    await renderAuth().current.logout()
+  it('logout はサイトのトップへ戻す', () => {
+    renderAuth().current.logout()
 
     expect(logout).toHaveBeenCalledWith({ logoutParams: { returnTo: window.location.origin } })
   })
+
+  it.each(['login', 'logout'] as const)(
+    '%s を始められなければ、失敗を返さず status を error にする',
+    async (action) => {
+      loginWithRedirect.mockRejectedValue(new TypeError('Failed to fetch'))
+      logout.mockRejectedValue(new TypeError('Failed to fetch'))
+      setAuth0State({ isAuthenticated: true, user: { sub: 'auth0|1' } })
+      const result = renderAuth()
+
+      act(() => result.current[action]())
+
+      await waitFor(() =>
+        expect(result.current).toMatchObject({ status: 'error', error: { code: 'network_error' } })
+      )
+    }
+  )
 })
 
 describe('useAuth', () => {

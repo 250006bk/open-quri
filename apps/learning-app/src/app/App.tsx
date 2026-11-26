@@ -153,6 +153,10 @@ function App() {
     if (missingOidc.length > 0) {
       throw new Error(t('auth_env_missing', { names: missingOidc.join(', ') }))
     }
+    // tenant.auth0.com のようにスキームなしで書くと、discovery をアプリ自身の origin から引いてしまう
+    if (!authority.startsWith('https://')) {
+      throw new Error(t('auth_env_invalid_url', { name: 'VITE_OIDC_AUTHORITY' }))
+    }
     return (
       <BrowserRouter>
         <OidcLoginProvider authority={authority} clientId={oidcClientId}>

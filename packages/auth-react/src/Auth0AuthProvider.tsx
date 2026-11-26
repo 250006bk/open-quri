@@ -1,7 +1,7 @@
-import { useCallback, useMemo, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { Auth0Provider, useAuth0, type AppState } from '@auth0/auth0-react'
-import { AuthContext, AuthError, type Auth, type LoginOptions } from './auth'
-import { classifyTokenFailure, oauthErrorCode } from './loginRequired'
+import { AuthContext, type Auth, type AuthError, type LoginOptions } from './auth'
+import { toAuthError } from './authErrors'
 
 export type Auth0AuthProviderProps = Readonly<{
   /** Auth0 のテナントのドメイン（例: tenant.auth0.com） */
@@ -51,35 +51,37 @@ function Auth0Bridge({ children }: Readonly<{ children: ReactNode }>) {
     loginWithRedirect,
     logout,
   } = useAuth0()
+  // login / logout は待てない契約なので、Auth0 SDK の失敗はここで受けて status に出す
+  const [actionError, setActionError] = useState<AuthError | null>(null)
 
   const getAccessToken = useCallback(async (): Promise<string> => {
     try {
       return await getAccessTokenSilently()
     } catch (e: unknown) {
-      throw classifyTokenFailure(e)
+      throw toAuthError(e)
     }
   }, [getAccessTokenSilently])
 
   const login = useCallback(
-    (options?: LoginOptions) => loginWithRedirect({ appState: { returnTo: options?.returnTo } }),
+    (options?: LoginOptions) => {
+      loginWithRedirect({ appState: { returnTo: options?.returnTo } }).catch((e: unknown) =>
+        setActionError(toAuthError(e))
+      )
+    },
     [loginWithRedirect]
   )
 
-  const logoutToTop = useCallback(
-    () => logout({ logoutParams: { returnTo: window.location.origin } }),
-    [logout]
-  )
+  const logoutToTop = useCallback(() => {
+    logout({ logoutParams: { returnTo: window.location.origin } }).catch((e: unknown) =>
+      setActionError(toAuthError(e))
+    )
+  }, [logout])
 
   const value = useMemo<Auth>(() => {
     const actions = { getAccessToken, login, logout: logoutToTop }
+    if (actionError) return { status: 'error', error: actionError, ...actions }
     if (isLoading) return { status: 'loading', ...actions }
-    if (error) {
-      return {
-        status: 'error',
-        error: new AuthError(oauthErrorCode(error) ?? error.name, error.message),
-        ...actions,
-      }
-    }
+    if (error) return { status: 'error', error: toAuthError(error), ...actions }
     if (isAuthenticated && user?.sub) {
       return {
         status: 'authenticated',
@@ -88,7 +90,7 @@ function Auth0Bridge({ children }: Readonly<{ children: ReactNode }>) {
       }
     }
     return { status: 'unauthenticated', ...actions }
-  }, [isLoading, isAuthenticated, user, error, getAccessToken, login, logoutToTop])
+  }, [actionError, isLoading, isAuthenticated, user, error, getAccessToken, login, logoutToTop])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

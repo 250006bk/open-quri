@@ -24,18 +24,30 @@ export default function AuthGuard({ children }: AuthGuardProps) {
   }
 
   if (auth.status === 'error') {
+    // 通信の失敗はログインし直しても直らない。セッションは残してあるので、再読み込みで取り直す
+    const isNetworkError = auth.error.code === 'network_error'
     return (
       <div className="flex min-h-dvh items-center justify-center bg-background px-4">
         <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-xl bg-card p-6 text-center">
           <AlertCircle className="size-8 text-destructive" />
           <div className="space-y-1">
-            <p className="text-xl font-semibold">{t('auth_error_title')}</p>
-            <p className="text-sm text-secondary-foreground">{t('auth_error_description')}</p>
+            <p className="text-xl font-semibold">
+              {t(isNetworkError ? 'auth_network_error_title' : 'auth_error_title')}
+            </p>
+            <p className="text-sm text-secondary-foreground">
+              {t(isNetworkError ? 'auth_network_error_description' : 'auth_error_description')}
+            </p>
           </div>
           <ErrorDiagnostic errorDetail={formatErrorDiagnostic(auth.error)} />
-          <Button className="w-full" onClick={() => auth.login()}>
-            {t('auth_error_back_to_login')}
-          </Button>
+          {isNetworkError ? (
+            <Button className="w-full" onClick={() => window.location.reload()}>
+              {t('auth_network_error_reload')}
+            </Button>
+          ) : (
+            <Button className="w-full" onClick={() => auth.login()}>
+              {t('auth_error_back_to_login')}
+            </Button>
+          )}
         </div>
       </div>
     )

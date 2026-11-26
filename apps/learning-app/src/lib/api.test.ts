@@ -62,7 +62,7 @@ describe('createAuthenticatedClient', () => {
 
   describe('トークン取得エラー', () => {
     it('ログインし直す必要があるとき（LoginRequiredError）は onLoginRequired を呼び出す', async () => {
-      const error = new LoginRequiredError('Consent required', 'consent_required')
+      const error = new LoginRequiredError('consent_required', 'Consent required')
       const onLoginRequired = vi.fn()
       const authFetch = setupClient(vi.fn().mockRejectedValue(error), onLoginRequired)
 

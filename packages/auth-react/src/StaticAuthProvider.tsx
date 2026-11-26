@@ -10,9 +10,9 @@ export function StaticAuthProvider({
     () => ({
       ...state,
       getAccessToken: () =>
-        Promise.reject(new LoginRequiredError('StaticAuthProvider has no token')),
-      login: () => Promise.resolve(),
-      logout: () => Promise.resolve(),
+        Promise.reject(new LoginRequiredError('login_required', 'StaticAuthProvider has no token')),
+      login: () => undefined,
+      logout: () => undefined,
     }),
     [state]
   )

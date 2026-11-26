@@ -251,6 +251,13 @@ describe('App', () => {
 
       expect(() => render(<App />)).toThrow('VITE_OIDC_AUTHORITY')
     })
+
+    it('OIDC の発行元が https:// で始まらなければ、変数名を示して止める', () => {
+      vi.stubEnv('VITE_OIDC_AUTHORITY', 'example.authkit.app')
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      expect(() => render(<App />)).toThrow(/VITE_OIDC_AUTHORITY.*https:\/\//)
+    })
   })
 
   describe('ローカル demo-api モード (VITE_API_BASE_URL 設定 + Auth0 変数なし)', () => {

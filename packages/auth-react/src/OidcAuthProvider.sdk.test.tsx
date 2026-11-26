@@ -17,12 +17,16 @@ const PROMPT_LOGIN_KEY = 'quri.auth.prompt-login'
 
 let auth: Auth
 
-function Probe() {
+/** タブごとの最後の useAuth() の値。2 つのタブを同時に開くテストで使う */
+const tabs: Record<string, Auth> = {}
+
+function Probe({ tab }: Readonly<{ tab?: string }>) {
   const value = useAuth()
   useEffect(() => {
     auth = value
+    tabs[tab ?? ''] = value
   })
-  return <p>{value.status}</p>
+  return <p>{tab ? `${tab}: ${value.status}` : value.status}</p>
 }
 
 /** 応答を、テストが決めたときに返す */
@@ -84,13 +88,13 @@ function requestCount(url: string): number {
   return vi.mocked(fetch).mock.calls.filter(([input]) => String(input) === url).length
 }
 
-/** 保存済みのセッションを置く。refreshToken が null なら更新用トークンの無いセッション */
+/** 保存済みのセッションを置く。refreshToken が null なら更新用トークンの無いセッション、expiresInSeconds が null なら期限の分からないセッション */
 function storeSession({
   refreshToken = 'refresh-1',
   expiresInSeconds = 3600,
-}: { refreshToken?: string | null; expiresInSeconds?: number } = {}) {
+}: { refreshToken?: string | null; expiresInSeconds?: number | null } = {}) {
   const now = Math.floor(Date.now() / 1000)
-  window.sessionStorage.setItem(
+  window.localStorage.setItem(
     USER_STORE_KEY,
     new User({
       access_token: 'access-1',
@@ -98,21 +102,24 @@ function storeSession({
       token_type: 'Bearer',
       scope: 'openid profile email offline_access',
       profile: { sub: 'user_01', iss: AUTHORITY, aud: CLIENT_ID, exp: now + 3600, iat: now },
-      expires_at: now + expiresInSeconds,
+      expires_at: expiresInSeconds === null ? undefined : now + expiresInSeconds,
     }).toStorageString()
   )
 }
 
 /** 1 つのページ（ドキュメント）を開く。移動を模すときは unmount してから次を開く */
-function renderPage() {
+function renderPage({
+  onLoginComplete = vi.fn(),
+  tab,
+}: { onLoginComplete?: () => void; tab?: string } = {}) {
   return render(
     <OidcAuthProvider
       authority={AUTHORITY}
       clientId={CLIENT_ID}
       redirectUri="https://app.example.com"
-      onLoginComplete={vi.fn()}
+      onLoginComplete={onLoginComplete}
     >
-      <Probe />
+      <Probe tab={tab} />
     </OidcAuthProvider>
   )
 }
@@ -130,7 +137,7 @@ function callApi(): Promise<Outcome> {
   return auth.getAccessToken().then(
     (token) => ({ token }),
     async (error: unknown) => {
-      if (error instanceof LoginRequiredError) await auth.login()
+      if (error instanceof LoginRequiredError) auth.login()
       return { error }
     }
   )
@@ -154,11 +161,42 @@ function revokedTokens(): (string | null)[] {
     .map(([, init]) => new URLSearchParams(String(init?.body)).get('token'))
 }
 
+/** Web Locks API の代わり。同じ名前のロックを、頼まれた順に 1 つずつ渡す */
+function stubWebLocks() {
+  let tail: Promise<unknown> = Promise.resolve()
+  const locks = {
+    request: (_name: string, task: () => Promise<unknown>) => {
+      const run = tail.then(task)
+      tail = run.catch(() => undefined)
+      return run
+    },
+  }
+  vi.stubGlobal('navigator', Object.assign(Object.create(window.navigator), { locks }))
+}
+
+function tokenBody(accessToken: string, refreshToken: string) {
+  return {
+    access_token: accessToken,
+    refresh_token: refreshToken,
+    token_type: 'Bearer',
+    expires_in: 3600,
+  }
+}
+
+function tokenResponse(accessToken: string, refreshToken: string) {
+  return jsonResponse(tokenBody(accessToken, refreshToken))
+}
+
+/** 署名は確かめられないので、中身だけの ID トークン */
+function unsignedIdToken(claims: object): string {
+  const encode = (part: object) => btoa(JSON.stringify(part)).replace(/=+$/, '')
+  return `${encode({ alg: 'none' })}.${encode(claims)}.`
+}
+
 const assign = vi.fn()
 
 beforeEach(() => {
   assign.mockClear()
-  window.sessionStorage.clear()
   window.localStorage.clear()
   const realLocation = window.location
   vi.stubGlobal('location', {
@@ -191,12 +229,16 @@ describe('ログアウト', () => {
     await openPage('authenticated')
     const { calling } = await startRefresh()
 
-    await act(() => auth.logout())
+    act(() => auth.logout())
+    let outcome!: Outcome
     await act(async () => {
       token.resolve(jsonResponse({ error: 'invalid_grant' }, 400))
-      await calling
+      outcome = await calling
     })
 
+    // ログインし直しではなく、ログアウトしたことを返す
+    expect(outcome).toEqual({ error: expect.any(AuthError) })
+    expect(outcome).toMatchObject({ error: { code: 'logged_out' } })
     expect(assign.mock.calls).toEqual([[window.location.origin]])
     expect(revokedTokens()).toEqual([])
   })
@@ -210,18 +252,11 @@ describe('ログアウト', () => {
     storeSession()
     const oldPage = await openPage('authenticated')
     const { calling } = await startRefresh()
-    await act(() => auth.logout())
+    act(() => auth.logout())
     // 移動が終わる前に、古いページで取り直しが成功して保存される
     let outcome!: Outcome
     await act(async () => {
-      token.resolve(
-        jsonResponse({
-          access_token: 'access-2',
-          refresh_token: 'refresh-2',
-          token_type: 'Bearer',
-          expires_in: 3600,
-        })
-      )
+      token.resolve(tokenResponse('access-2', 'refresh-2'))
       outcome = await calling
     })
     expect(outcome).toEqual({ error: expect.any(AuthError) })
@@ -231,7 +266,7 @@ describe('ログアウト', () => {
 
     await openPage('unauthenticated')
 
-    expect(window.sessionStorage.getItem(USER_STORE_KEY)).toBeNull()
+    expect(window.localStorage.getItem(USER_STORE_KEY)).toBeNull()
     expect(revokedTokens()).toEqual(['refresh-2'])
   })
 
@@ -240,19 +275,21 @@ describe('ログアウト', () => {
     stubAuthServer({ revocation: () => revocation.promise })
     storeSession()
     const oldPage = await openPage('authenticated')
-    await act(() => auth.logout())
+    act(() => auth.logout())
     oldPage.unmount()
     vi.useFakeTimers({ toFake: ['setTimeout'] })
 
     renderPage()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     await act(() => vi.advanceTimersByTimeAsync(3000))
     vi.useRealTimers()
     expect(await screen.findByText('unauthenticated')).toBeInTheDocument()
+    expect(warn).toHaveBeenCalledWith('[auth] Refresh token revocation timed out')
 
     revocation.resolve(new Response(null, { status: 200 }))
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
 
-    expect(window.sessionStorage.getItem(USER_STORE_KEY)).toBeNull()
+    expect(window.localStorage.getItem(USER_STORE_KEY)).toBeNull()
     expect(revokedTokens()).toEqual(['refresh-1'])
   })
 })
@@ -263,16 +300,7 @@ describe('取り直し', () => {
     stubAuthServer({
       token: () => {
         tokenRequests += 1
-        return tokenRequests === 1
-          ? NEVER
-          : Promise.resolve(
-              jsonResponse({
-                access_token: 'access-2',
-                refresh_token: 'refresh-2',
-                token_type: 'Bearer',
-                expires_in: 3600,
-              })
-            )
+        return tokenRequests === 1 ? NEVER : Promise.resolve(tokenResponse('access-2', 'refresh-2'))
       },
     })
     storeSession()
@@ -300,7 +328,79 @@ describe('取り直し', () => {
     await openPage('unauthenticated')
 
     expect(document.querySelector('iframe')).toBeNull()
-    expect(window.sessionStorage.getItem(USER_STORE_KEY)).toBeNull()
+    expect(window.localStorage.getItem(USER_STORE_KEY)).toBeNull()
+  })
+
+  it('認可サーバーが期限を返さなかったトークンは、取り直さずに使う', async () => {
+    stubAuthServer({})
+    storeSession({ expiresInSeconds: null })
+    await openPage('authenticated')
+
+    await expect(auth.getAccessToken()).resolves.toBe('access-1')
+    await expect(auth.getAccessToken()).resolves.toBe('access-1')
+    expect(requestCount(TOKEN_ENDPOINT)).toBe(0)
+  })
+
+  it('2 つのタブで同時に期限が近づいても、更新用トークンを使うのは 1 回で、両方のタブが新しいトークンを得る', async () => {
+    stubWebLocks()
+    const token = deferredResponse()
+    stubAuthServer({ token: () => token.promise })
+    storeSession()
+    renderPage({ tab: 'A' })
+    renderPage({ tab: 'B' })
+    await screen.findByText('A: authenticated')
+    await screen.findByText('B: authenticated')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.now() + 3590 * 1000)
+
+    const fromA = tabs.A.getAccessToken()
+    const fromB = tabs.B.getAccessToken()
+    await vi.waitFor(() => expect(requestCount(TOKEN_ENDPOINT)).toBe(1))
+    token.resolve(tokenResponse('access-2', 'refresh-2'))
+
+    await expect(Promise.all([fromA, fromB])).resolves.toEqual(['access-2', 'access-2'])
+    expect(requestCount(TOKEN_ENDPOINT)).toBe(1)
+  })
+})
+
+describe('ログインからの戻り', () => {
+  it('login に渡した returnTo で onLoginComplete を 1 回だけ呼び、開き直しても呼ばない', async () => {
+    const now = Math.floor(Date.now() / 1000)
+    stubAuthServer({
+      token: () =>
+        Promise.resolve(
+          jsonResponse({
+            ...tokenBody('access-1', 'refresh-1'),
+            id_token: unsignedIdToken({
+              iss: AUTHORITY,
+              aud: CLIENT_ID,
+              sub: 'user_01',
+              exp: now + 3600,
+              iat: now,
+            }),
+          })
+        ),
+    })
+    const signedOutPage = await openPage('unauthenticated')
+    auth.login({ returnTo: '/courses/1' })
+    await vi.waitFor(() => expect(assign).toHaveBeenCalled())
+    const state = new URL(String(assign.mock.calls[0][0])).searchParams.get('state')
+    signedOutPage.unmount()
+
+    // 認可サーバーから戻ってきたページ
+    window.history.replaceState(null, '', `/?code=abc&state=${state}`)
+    const onLoginComplete = vi.fn()
+    const callbackPage = renderPage({ onLoginComplete })
+    await screen.findByText('authenticated')
+    callbackPage.unmount()
+    // 同じページを開き直す
+    const onReopen = vi.fn()
+    renderPage({ onLoginComplete: onReopen })
+    await screen.findByText('authenticated')
+
+    expect(onLoginComplete.mock.calls).toEqual([['/courses/1']])
+    expect(onReopen).not.toHaveBeenCalled()
+    expect(window.location.search).toBe('')
   })
 })
 
@@ -327,11 +427,11 @@ describe('ログインの開始', () => {
     window.localStorage.setItem(PROMPT_LOGIN_KEY, '1')
     await openPage('unauthenticated')
 
-    await act(() => auth.login())
+    act(() => auth.login())
     expect(await screen.findByText('error')).toBeInTheDocument()
+    expect(auth).toMatchObject({ error: { code: 'network_error' } })
 
-    // ログイン画面へ移ると、signinRedirect はページが離れるのを待って完了しないので待たない
-    void auth.login()
+    auth.login()
     await vi.waitFor(() => expect(assign).toHaveBeenCalled())
 
     const authorizeUrls = assign.mock.calls.map(([url]) => new URL(String(url)))

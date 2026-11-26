@@ -28,7 +28,9 @@ describe('StaticAuthProvider', () => {
     })
 
     await expect(result.current.getAccessToken()).rejects.toBeInstanceOf(LoginRequiredError)
-    await expect(result.current.login()).resolves.toBeUndefined()
-    await expect(result.current.logout()).resolves.toBeUndefined()
+    expect(() => {
+      result.current.login()
+      result.current.logout()
+    }).not.toThrow()
   })
 })

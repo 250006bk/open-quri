@@ -1,6 +1,6 @@
 import { renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { LoginRequiredError, useAuth } from './auth'
+import { AuthError, LoginRequiredError, useAuth } from './auth'
 import { Auth0AuthProvider } from './Auth0AuthProvider'
 import { OidcAuthProvider } from './OidcAuthProvider'
 
@@ -40,6 +40,7 @@ vi.mock('oidc-client-ts', () => ({
   OidcClient: vi.fn(function () {
     return { revokeToken: () => Promise.resolve() }
   }),
+  WebStorageStateStore: vi.fn(),
 }))
 
 const implementations = [
@@ -96,17 +97,33 @@ describe.each(implementations)('$name の getAccessToken', ({ wrapper }) => {
     }
   )
 
-  it('通信の失敗は、ログインし直しにせず元の失敗のまま返す', async () => {
-    const networkFailure = new TypeError('Failed to fetch')
-    sdk.failure = networkFailure
+  it('通信の失敗は、ログインし直しにせず network_error の AuthError にする', async () => {
+    sdk.failure = new TypeError('Failed to fetch')
 
-    await expect(getAccessToken()).rejects.toBe(networkFailure)
+    const failure = getAccessToken()
+
+    await expect(failure).rejects.toBeInstanceOf(AuthError)
+    await expect(failure).rejects.not.toBeInstanceOf(LoginRequiredError)
+    await expect(failure).rejects.toMatchObject({ code: 'network_error' })
   })
 
-  it('ログインし直しを意味しない OAuth のエラー（server_error）も元の失敗のまま返す', async () => {
-    const serverError = oauthError('server_error')
-    sdk.failure = serverError
+  it('ログインし直しを意味しない OAuth のエラーは、そのコードを持つ AuthError にし、送った本文（更新用トークン）を持ち出さない', async () => {
+    sdk.failure = Object.assign(oauthError('temporarily_unavailable'), {
+      form: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: 'secret-refresh' }),
+    })
 
-    await expect(getAccessToken()).rejects.toBe(serverError)
+    const error: unknown = await getAccessToken().catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(AuthError)
+    expect(error).not.toBeInstanceOf(LoginRequiredError)
+    expect(error).toMatchObject({ code: 'temporarily_unavailable' })
+    expect(error).not.toHaveProperty('form')
+    expect(error).not.toHaveProperty('cause')
+  })
+
+  it('OAuth のコードも通信の失敗でもない失敗は、unknown の AuthError にする', async () => {
+    sdk.failure = new Error('something broke')
+
+    await expect(getAccessToken()).rejects.toMatchObject({ code: 'unknown' })
   })
 })

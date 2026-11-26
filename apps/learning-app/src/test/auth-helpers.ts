@@ -22,8 +22,8 @@ export function createMockAuth(
   return {
     ...state,
     getAccessToken: vi.fn<Auth['getAccessToken']>().mockResolvedValue('mock-access-token'),
-    login: vi.fn<Auth['login']>().mockResolvedValue(undefined),
-    logout: vi.fn<Auth['logout']>().mockResolvedValue(undefined),
+    login: vi.fn<Auth['login']>(),
+    logout: vi.fn<Auth['logout']>(),
     ...actions,
   }
 }

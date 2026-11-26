@@ -1,0 +1,49 @@
+# @quri/auth-react
+
+React アプリのログインを、認可サーバーの SDK から切り離して `useAuth()` で扱うためのパッケージです。learning-app と private 側の lecture-console が使います。
+
+## 入口
+
+| import 元 | 中身 | 必要な SDK |
+|---|---|---|
+| `@quri/auth-react` | `useAuth`・型・`AuthError` / `LoginRequiredError`・`StaticAuthProvider` | なし |
+| `@quri/auth-react/oidc` | `OidcAuthProvider`（汎用 OIDC・認可コードフロー + PKCE） | `oidc-client-ts` |
+| `@quri/auth-react/auth0` | `Auth0AuthProvider` | `@auth0/auth0-react` |
+
+SDK は任意の peerDependencies です。使う入口の SDK だけを入れてください。
+
+## `useAuth()` の契約
+
+- `status` は `loading` / `unauthenticated` / `authenticated` / `error` のどれか 1 つです。`error` のときだけ `error: AuthError` を持ちます。
+- `getAccessToken()` の失敗は、いつも `AuthError` です。ログインし直しが必要なときは、その子クラスの `LoginRequiredError` です。SDK のエラーはそのまま渡しません（SDK のエラーは送った本文、つまり更新用トークンを持つことがあるため、コードとメッセージだけを写します）。
+- `login()` / `logout()` は画面の移動で終わるので、戻り値は `void` です。始められなかったときは、`status` が `error` になります。
+
+### `AuthError.code`
+
+| code | 意味 |
+|---|---|
+| `login_required` | セッションが無い・切れた（`LoginRequiredError`） |
+| `consent_required` / `interaction_required` / `invalid_grant` | 認可サーバーがログインし直しを求めた（`LoginRequiredError`） |
+| `logged_out` | ログアウトして移動を待っているページで呼ばれた。ログインを始めない |
+| `network_error` | 通信の失敗・時間切れ。ログインし直しでは直らないので、再読み込みを案内する |
+| `unknown` | 上のどれにも当たらない失敗 |
+| そのほか | 認可サーバーが返した OAuth / OIDC のエラーコード（例: `access_denied`・`server_error`） |
+
+## `OidcAuthProvider` のセッション
+
+- セッション（アクセストークン・更新用トークン）は `localStorage` に置き、同じブラウザの全タブで共有します。新しいタブでもログインし直しません。
+- ログアウトは全タブに及びます。押したタブが印を書き、ほかのタブは `storage` イベントでそれを受けてトップへ移ります。セッションの削除と更新用トークンの取り消しは、移った先のページが行います。
+- 取り直しとログアウトの仕上げは、Web Locks API でタブをまたいで 1 つずつ行います。同じ更新用トークンを 2 回使わないためです（Web Locks API の無いブラウザでは、タブの中だけでそろえます）。
+- アクセストークンは、期限まで 60 秒を切ったら使う前に取り直します。認可サーバーが期限（`expires_in`）を返さなければ、使えるものとして扱います。
+- ログアウトしたページが「戻る」でメモリから復元（bfcache）されたら、読み込み直します。
+- 印のキー（`quri.auth.*`）は固定です。同じ origin に 2 つのアプリを置くと、印を共有します。
+
+## 認可サーバーに求める設定（OIDC）
+
+更新用トークンをブラウザの `localStorage` に置くため、XSS があると読まれます。被害を抑えるのは認可サーバー側の設定です。
+
+- **public client（PKCE）** として登録し、ログイン後に戻る URL を許可する
+- **`offline_access`** で更新用トークンを発行する
+- **更新用トークンの入れ替え（rotation）** と **有効期間の上限** を設定する
+- **取り消しのエンドポイント**（`revocation_endpoint`）を discovery に載せ、ブラウザから **CORS** で呼べるようにする。取り消せないと、ログアウトしても更新用トークンはサーバー側で有効なまま残ります（失敗・時間切れは `console.warn` に残します）
+- **`prompt=login`** を守る。ログアウトの次のログインではパスワードを求めるため、これを送ります。無視されると、ログアウトしてもボタン 1 つで同じ利用者に戻ります

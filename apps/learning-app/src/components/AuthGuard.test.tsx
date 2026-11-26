@@ -13,6 +13,10 @@ vi.mock('@quri/auth-react', async (importOriginal) => ({
 const mockUseAuth = useAuth as unknown as Mock
 
 describe('AuthGuard', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   it('認証済みの場合、子コンポーネントを表示する', () => {
     mockUseAuth.mockReturnValue(createMockAuth(AUTHENTICATED))
 
@@ -105,5 +109,30 @@ describe('AuthGuard', () => {
     await user.click(screen.getByRole('button', { name: /ログインへ戻る/ }))
 
     expect(login).toHaveBeenCalled()
+  })
+
+  it('通信の失敗では、ログインし直しではなく再読み込みを案内する', async () => {
+    const user = userEvent.setup()
+    const reload = vi.fn()
+    vi.stubGlobal('location', { ...window.location, reload })
+    const login = vi.fn()
+    mockUseAuth.mockReturnValue(
+      createMockAuth(
+        { status: 'error', error: new AuthError('network_error', 'Failed to fetch') },
+        { login }
+      )
+    )
+
+    render(
+      <AuthGuard>
+        <div>コンテンツ</div>
+      </AuthGuard>
+    )
+    await user.click(screen.getByRole('button', { name: '再読み込み' }))
+
+    expect(screen.getByText('通信に失敗しました')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /ログインへ戻る/ })).not.toBeInTheDocument()
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(login).not.toHaveBeenCalled()
   })
 })

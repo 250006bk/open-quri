@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { OidcClient, UserManager, type User as OidcUser } from 'oidc-client-ts'
+import {
+  OidcClient,
+  UserManager,
+  WebStorageStateStore,
+  type User as OidcUser,
+} from 'oidc-client-ts'
 import {
   AuthContext,
   AuthError,
@@ -9,21 +14,29 @@ import {
   type AuthUser,
   type LoginOptions,
 } from './auth'
-import { classifyTokenFailure, oauthErrorCode } from './loginRequired'
+import { toAuthError } from './authErrors'
 
 /** 期限まで残りがこれより短いアクセストークンは、使う前に取り直す（秒） */
 const REFRESH_MARGIN_SECONDS = 60
-/** 更新用トークンの取り消しを待つ上限（ミリ秒）。oidc-client-ts の取り消しは時間切れを持たない */
+/** 移った先のページが取り消しを待つ上限（ミリ秒）。そのあいだ画面は loading なので、通信の時間切れ（10 秒）より短く切り上げる */
 const REVOKE_TIMEOUT_MS = 3000
-/** discovery・トークンの要求を打ち切る秒数。oidc-client-ts は既定では打ち切らない */
+/** discovery・トークン・取り消しの要求を打ち切る秒数。oidc-client-ts は既定では打ち切らない */
 const REQUEST_TIMEOUT_SECONDS = 10
-/** ログアウトした印。次のログインでパスワードを求める */
+/** ログアウトした印。次のログインでパスワードを求める（全タブ共通） */
 const PROMPT_LOGIN_KEY = 'quri.auth.prompt-login'
-/** ログアウトの仕上げを、移った先のページに頼む印（タブごと） */
+/** ログアウトの仕上げを、移った先のページに頼む印。ほかのタブはこの印の書き込みを storage イベントで受けてログアウトする */
 const LOGOUT_PENDING_KEY = 'quri.auth.logout-pending'
+/** セッションを書き換える処理（取り直し・ログアウトの仕上げ）を、タブをまたいで 1 つずつ行うためのロック名 */
+const SESSION_LOCK_NAME = 'quri.auth.session'
 
-/** login で認可サーバーに預け、戻ってきたときに受け取る値 */
+/** login で SDK がブラウザ（localStorage）に保存し、ログインから戻ったときに受け取る値。認可サーバーへは state の ID だけを送る */
 type SigninState = { returnTo?: string }
+
+/** 起動時に決まるセッション。ログインから戻ったところかどうかを、種類で明示する */
+type InitialSession =
+  | { kind: 'callback'; user: OidcUser; returnTo: string | undefined }
+  | { kind: 'restored'; user: OidcUser }
+  | { kind: 'signedOut' }
 
 export type OidcAuthProviderProps = Readonly<{
   /** OIDC の発行元（discovery を引く起点。例: https://example.authkit.app） */
@@ -37,7 +50,7 @@ export type OidcAuthProviderProps = Readonly<{
   children: ReactNode
 }>
 
-/** 汎用 OIDC の認可コードフロー（PKCE）でログインし、useAuth() に状態を渡す */
+/** 汎用 OIDC の認可コードフロー（PKCE）でログインし、useAuth() に状態を渡す。セッションは全タブで共有する（README を参照） */
 export function OidcAuthProvider({
   authority,
   clientId,
@@ -55,33 +68,42 @@ export function OidcAuthProvider({
       requestTimeoutInSeconds: REQUEST_TIMEOUT_SECONDS,
     }
     return {
-      // 取り直しは getAccessToken で必要になったときだけ行う
-      userManager: new UserManager({ ...settings, automaticSilentRenew: false }),
+      // 取り直しは getAccessToken で必要になったときだけ行う。保存先を全タブ共通にする
+      userManager: new UserManager({
+        ...settings,
+        automaticSilentRenew: false,
+        userStore: new WebStorageStateStore({ store: window.localStorage }),
+      }),
       // UserManager.revokeTokens は取り消しの成功後に利用者を保存し直すので、ログアウトの仕上げでは保存しない取り消しに使う
       oidcClient: new OidcClient(settings),
     }
   }, [authority, clientId, redirectUri])
   const [state, setState] = useState<AuthState>({ status: 'loading' })
   const refreshing = useRef<Promise<OidcUser> | null>(null)
-  // ログアウトを押したページは移動を待つだけになる。並んで動く処理がログインを始めたりトークンを使ったりしない
+  // ログアウトしたページは移動を待つだけになる。並んで動く処理がログインを始めたりトークンを使ったりしない
   const leaving = useRef(false)
   const started = useRef(false)
   const onLoginCompleteRef = useRef(onLoginComplete)
   onLoginCompleteRef.current = onLoginComplete
 
   const refresh = useCallback((): Promise<OidcUser> => {
-    // 並んだ呼び出しが別々に更新用トークンを使うと、入れ替わる認可サーバーでは後の呼び出しが失敗する
-    const run = async (): Promise<OidcUser> => {
-      // 更新用トークンが無いと signinSilent は iframe での認証に切り替わるが、このプロバイダはその戻り先を持たない
-      const current = await userManager.getUser()
-      if (!current?.refresh_token) throw new LoginRequiredError('No refresh token')
-      // 省略すると signinSilent は時間切れを undefined で上書きし、応答が止まると取り直しが終わらない
-      const user = await userManager.signinSilent({
-        silentRequestTimeoutInSeconds: REQUEST_TIMEOUT_SECONDS,
+    // 更新用トークンを入れ替える認可サーバーでは、同じ更新用トークンを 2 回使うと後のほうが失敗する。タブの中でも外でも 1 つずつ使う
+    const run = () =>
+      withSessionLock(async (): Promise<OidcUser> => {
+        if (isLogoutPending()) throw new AuthError('logged_out', 'Logged out')
+        const current = await userManager.getUser()
+        // ほかのタブがロックを持つあいだに取り直していれば、それを使う
+        if (current && isUsable(current)) return current
+        // 更新用トークンが無いと signinSilent は iframe での認証に切り替わるが、このプロバイダはその戻り先を持たない
+        if (!current?.refresh_token)
+          throw new LoginRequiredError('login_required', 'No refresh token')
+        // 省略すると signinSilent は時間切れを undefined で上書きし、応答が止まると取り直しが終わらない
+        const user = await userManager.signinSilent({
+          silentRequestTimeoutInSeconds: REQUEST_TIMEOUT_SECONDS,
+        })
+        if (!user) throw new LoginRequiredError('login_required', 'No session after refresh')
+        return user
       })
-      if (!user) throw new LoginRequiredError('No session after refresh')
-      return user
-    }
     refreshing.current ??= run().finally(() => {
       refreshing.current = null
     })
@@ -90,112 +112,141 @@ export function OidcAuthProvider({
 
   /** 古いページが遅れて保存したものも含めてセッションを消し、その更新用トークンを取り消す（ほかの処理より先に行う） */
   const finishLogout = useCallback(async (): Promise<void> => {
-    const user = await userManager.getUser()
-    await userManager.removeUser()
-    clearLogoutPending()
-    if (!user?.refresh_token) return
+    // 取り直しの途中なら、その保存が終わるのを待ってから消す
+    const refreshToken = await withSessionLock(async () => {
+      const user = await userManager.getUser()
+      await userManager.removeUser()
+      clearLogoutPending()
+      return user?.refresh_token
+    })
+    if (!refreshToken) return
+    // 取り消せなくても、この端末のセッションはもう消してある。サーバー側で有効なまま残るので、気づけるように警告だけ残す（トークンの値は出さない）
     try {
-      await Promise.race([
-        oidcClient.revokeToken(user.refresh_token, 'refresh_token'),
-        delay(REVOKE_TIMEOUT_MS),
+      const result = await Promise.race([
+        oidcClient.revokeToken(refreshToken, 'refresh_token').then(() => 'revoked' as const),
+        delay(REVOKE_TIMEOUT_MS).then(() => 'timeout' as const),
       ])
-    } catch {
-      // 取り消せなくても、この端末のセッションはもう消してある
+      if (result === 'timeout') console.warn('[auth] Refresh token revocation timed out')
+    } catch (error: unknown) {
+      console.warn('[auth] Failed to revoke refresh token', toAuthError(error))
     }
   }, [userManager, oidcClient])
 
+  /** このページを離れてトップへ移る。前の利用者の画面を残さないよう、移動を待つあいだは loading にする */
+  const leave = useCallback(() => {
+    leaving.current = true
+    setState({ status: 'loading' })
+    window.location.assign(window.location.origin)
+  }, [])
+
   useEffect(() => {
-    // StrictMode の二重実行で、使い切りの認可コードを 2 回交換しない
+    // StrictMode の二重実行で、使い切りの認可コードを 2 回交換しない。props が変わってもやり直さない（最初の値だけを使う）
     if (started.current) return
     started.current = true
 
-    const signIn = async (): Promise<OidcUser | null> => {
+    const resolveInitialSession = async (): Promise<InitialSession> => {
       if (isLogoutPending()) {
         await finishLogout()
-        return null
+        return { kind: 'signedOut' }
       }
-      const params = new URLSearchParams(window.location.search)
-      if (params.has('state') && (params.has('code') || params.has('error'))) {
+      if (isSigninCallback()) {
         try {
           const user = await userManager.signinRedirectCallback()
           // ログインし直せたので、パスワードを求めるのはここまで（signinRedirect は移動を待って完了しないので、こちらで消す）
           clearPromptLogin()
-          return user
+          const returnTo = (user.state as SigninState | undefined)?.returnTo
+          return { kind: 'callback', user, returnTo }
         } finally {
           // 成功しても失敗しても、使い終えた code / state を URL に残さない
           window.history.replaceState(window.history.state, '', window.location.pathname)
         }
       }
       const stored = await userManager.getUser()
-      if (!stored || isUsable(stored)) return stored
+      if (!stored) return { kind: 'signedOut' }
+      if (isUsable(stored)) return { kind: 'restored', user: stored }
       try {
-        return await refresh()
+        return { kind: 'restored', user: await refresh() }
       } catch (error: unknown) {
-        // 通信の失敗ではセッションを消さない（エラーとして見せ、つながったら取り直せるようにする）
-        if (!(classifyTokenFailure(error) instanceof LoginRequiredError)) throw error
+        const authError = toAuthError(error)
+        // 通信の失敗ではセッションを消さない（network_error として見せ、再読み込みで取り直せるようにする）
+        if (!(authError instanceof LoginRequiredError)) throw authError
         await userManager.removeUser()
-        return null
+        return { kind: 'signedOut' }
       }
     }
 
-    signIn().then(
-      (user) => {
-        if (!user) {
+    resolveInitialSession().then(
+      (session) => {
+        if (leaving.current) return
+        if (session.kind === 'signedOut') {
           setState({ status: 'unauthenticated' })
           return
         }
-        setState({ status: 'authenticated', user: toAuthUser(user) })
-        if (user.state !== undefined) {
-          onLoginCompleteRef.current((user.state as SigninState).returnTo)
-        }
+        setState({ status: 'authenticated', user: toAuthUser(session.user) })
+        if (session.kind === 'callback') onLoginCompleteRef.current(session.returnTo)
       },
       (error: unknown) => {
+        if (leaving.current) return
         setState({ status: 'error', error: toAuthError(error) })
       }
     )
   }, [userManager, refresh, finishLogout])
 
-  const getAccessToken = useCallback(async (): Promise<string> => {
-    // ログインし直しを求めない（呼び出し側がログインを始めないよう、LoginRequiredError にしない）
-    if (leaving.current) throw new AuthError('logged_out', 'Logged out')
-    const stored = await userManager.getUser()
-    if (stored && isUsable(stored)) return stored.access_token
-    if (!stored?.refresh_token) throw new LoginRequiredError('No session')
-    let user: OidcUser
-    try {
-      user = await refresh()
-    } catch (error: unknown) {
-      throw classifyTokenFailure(error)
+  useEffect(() => {
+    // ほかのタブでログアウトしたら、このタブも離れる（仕上げは移った先のページのどれか 1 つが行う）
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === LOGOUT_PENDING_KEY && event.newValue === '1') leave()
     }
-    // 取り直しを待つあいだにログアウトしたら、得たトークンを呼び出し側に渡さない（移動を待つページで API を送らせない）
-    if (leaving.current) throw new AuthError('logged_out', 'Logged out')
-    setState({ status: 'authenticated', user: toAuthUser(user) })
-    return user.access_token
+    // ログアウトして離れたページが「戻る」でメモリから復元されたら、前の利用者の画面を出さずに読み込み直す
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted && leaving.current) window.location.reload()
+    }
+    window.addEventListener('storage', onStorage)
+    window.addEventListener('pageshow', onPageShow)
+    return () => {
+      window.removeEventListener('storage', onStorage)
+      window.removeEventListener('pageshow', onPageShow)
+    }
+  }, [leave])
+
+  const getAccessToken = useCallback(async (): Promise<string> => {
+    // ログアウトしたあとは、成功・失敗のどちらでも logged_out にする（呼び出し側がログインを始めないよう、LoginRequiredError にしない）
+    const loggedOut = () => new AuthError('logged_out', 'Logged out')
+    if (leaving.current) throw loggedOut()
+    try {
+      const stored = await userManager.getUser()
+      if (stored && isUsable(stored)) return stored.access_token
+      const user = await refresh()
+      // 取り直しを待つあいだにログアウトしたら、得たトークンを呼び出し側に渡さない（移動を待つページで API を送らせない）
+      if (leaving.current) throw loggedOut()
+      setState({ status: 'authenticated', user: toAuthUser(user) })
+      return user.access_token
+    } catch (error: unknown) {
+      if (leaving.current) throw loggedOut()
+      throw toAuthError(error)
+    }
   }, [userManager, refresh])
 
   const login = useCallback(
-    async (options?: LoginOptions): Promise<void> => {
+    (options?: LoginOptions): void => {
       if (leaving.current) return
       const promptLogin = readPromptLogin()
       const state: SigninState = { returnTo: options?.returnTo }
-      try {
-        await userManager.signinRedirect(promptLogin ? { state, prompt: 'login' } : { state })
-      } catch (error: unknown) {
-        // 失敗を画面に出す。パスワードを求める印は消さない（ログインに成功して戻ったときに消す）
-        setState({ status: 'error', error: toAuthError(error) })
-      }
+      // 成功するとページが移るので、この Promise は完了しない。失敗だけを画面に出す（パスワードを求める印は、ログインに成功して戻ったときに消す）
+      userManager
+        .signinRedirect(promptLogin ? { state, prompt: 'login' } : { state })
+        .catch((error: unknown) => setState({ status: 'error', error: toAuthError(error) }))
     },
     [userManager]
   )
 
   // このページでは消さず、移った先のページで仕上げる。このページで並んで動く取り直しなどが、消したあとに書き戻せないようにするため
-  const logout = useCallback((): Promise<void> => {
+  const logout = useCallback((): void => {
     leaving.current = true
     markLogoutPending()
     markPromptLogin()
-    window.location.assign(window.location.origin)
-    return Promise.resolve()
-  }, [])
+    leave()
+  }, [leave])
 
   const value = useMemo<Auth>(
     () => ({ ...state, getAccessToken, login, logout }),
@@ -205,12 +256,24 @@ export function OidcAuthProvider({
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
+/** Web Locks API があればタブをまたいで 1 つずつ実行する。無いブラウザでは、このタブの中だけでそろえる */
+function withSessionLock<T>(task: () => Promise<T>): Promise<T> {
+  if (typeof navigator === 'undefined' || !navigator.locks) return task()
+  return navigator.locks.request(SESSION_LOCK_NAME, task) as Promise<T>
+}
+
+function isSigninCallback(): boolean {
+  const params = new URLSearchParams(window.location.search)
+  return params.has('state') && (params.has('code') || params.has('error'))
+}
+
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
+/** 期限まで余裕があるか。認可サーバーが期限（expires_in）を返さなければ、使えるものとして扱い、API に断られるまで使う */
 function isUsable(user: OidcUser): boolean {
-  return !user.expired && (user.expires_in ?? 0) > REFRESH_MARGIN_SECONDS
+  return user.expires_in === undefined || user.expires_in > REFRESH_MARGIN_SECONDS
 }
 
 function toAuthUser(user: OidcUser): AuthUser {
@@ -218,14 +281,7 @@ function toAuthUser(user: OidcUser): AuthUser {
   return { sub, name, email }
 }
 
-/** 認可サーバーが返したエラー（error / error_description）を AuthError にする */
-function toAuthError(error: unknown): AuthError {
-  if (error instanceof AuthError) return error
-  const message = error instanceof Error ? error.message : String(error)
-  return new AuthError(oauthErrorCode(error) ?? 'unknown', message)
-}
-
-// localStorage が使えない環境（プライベートブラウズ等）では、印を残さず通常のログインにする
+// localStorage が使えない環境（プライベートブラウズ等）では、セッションも印も残らない。印が無ければ通常のログイン・ログアウトになる
 function readPromptLogin(): boolean {
   try {
     return window.localStorage.getItem(PROMPT_LOGIN_KEY) === '1'
@@ -242,10 +298,17 @@ function markPromptLogin(): void {
   }
 }
 
-// sessionStorage が使えなければセッションもそもそも保存されないので、印も要らない
+function clearPromptLogin(): void {
+  try {
+    window.localStorage.removeItem(PROMPT_LOGIN_KEY)
+  } catch {
+    // 消せなくても次のログインでパスワードを求めるだけ
+  }
+}
+
 function isLogoutPending(): boolean {
   try {
-    return window.sessionStorage.getItem(LOGOUT_PENDING_KEY) === '1'
+    return window.localStorage.getItem(LOGOUT_PENDING_KEY) === '1'
   } catch {
     return false
   }
@@ -253,7 +316,7 @@ function isLogoutPending(): boolean {
 
 function markLogoutPending(): void {
   try {
-    window.sessionStorage.setItem(LOGOUT_PENDING_KEY, '1')
+    window.localStorage.setItem(LOGOUT_PENDING_KEY, '1')
   } catch {
     // 印を残せなければ、セッションも保存できていない
   }
@@ -261,16 +324,8 @@ function markLogoutPending(): void {
 
 function clearLogoutPending(): void {
   try {
-    window.sessionStorage.removeItem(LOGOUT_PENDING_KEY)
+    window.localStorage.removeItem(LOGOUT_PENDING_KEY)
   } catch {
     // 消せなくても、次のページで仕上げをもう一度するだけ
-  }
-}
-
-function clearPromptLogin(): void {
-  try {
-    window.localStorage.removeItem(PROMPT_LOGIN_KEY)
-  } catch {
-    // 消せなくても次のログインでパスワードを求めるだけ
   }
 }
