@@ -20,7 +20,7 @@ learning-app（app://quri/。ローカル demo-api モードでビルドし、le
    ▼
 Electron の main（src/main/router.ts）
    ├─ /v1/chat・/v1/threads・/v1/messages → バックエンド（標準入出力でつなぎ、ポートを開かない）
-   └─ そのほかの /v1/*                       → クラウドの Quri。main が Auth0 のトークンを付ける
+   └─ そのほかの /v1/*                       → クラウドの Quri。main が WorkOS のトークンを付ける
 ```
 
 バックエンドは、`packages/chat-core` と `apps/demo-api` のチャット・スレッドの部品を、Pydantic AI の
@@ -47,15 +47,14 @@ pnpm typecheck   # 型検査だけ
 | --- | --- |
 | `QURI_CLOUD_API_URL` | クラウドの Quri の API の URL |
 | `QURI_CLOUD_MATERIALS_ORIGIN` | 教材ファイルの配信元のオリジン |
-| `QURI_CLOUD_AUTH0_DOMAIN` | Auth0 のテナントのドメイン |
-| `QURI_CLOUD_AUTH0_CLIENT_ID` | Device Authorization Flow を許可した Native Application の client_id |
-| `QURI_CLOUD_AUTH0_AUDIENCE` | API の audience |
+| `QURI_CLOUD_AUTHKIT_DOMAIN` | WorkOS AuthKit のドメイン（ホスト名だけ） |
+| `QURI_CLOUD_AUTHKIT_CLIENT_ID` | AuthKit の Connect の OAuth アプリ（public client）の client_id。API がトークンの aud として受け付けるもの |
 | `QURI_DESKTOP_MODEL` | 回答するモデル（任意。既定 `gpt-6.1-sol`。ChatGPT のプラン経由では `gpt-5.4` は使えない） |
 
 準備画面で次の 2 つを済ませると、「Quri を開く」で learning-app が開きます。
 
-1. **Quri にログイン**: OS のブラウザで Auth0 が開きます。表示されたコードを確かめて承認してください
-   （Refresh Token は要求しないので、期限が切れたらログインし直します）
+1. **Quri にログイン**: OS のブラウザで WorkOS AuthKit が開きます。表示されたコードを確かめて承認してください
+   （更新用トークンは要求しないので、期限が切れたらログインし直します）
 2. **ChatGPT に接続**: **個人の Plus / Pro** のアカウントで「Quri Desktop (dev)」にプランの利用を許可してください。
    組織のワークスペース（Business・Enterprise・Edu）は `3p_delegated_access_policy_denied` で断られることがあります
 

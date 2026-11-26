@@ -9,7 +9,7 @@
 http は learning-app の要求（チャット・スレッド・メッセージ）をローカルの API で処理し、応答を http_start と
 http_body（base64）で少しずつ返す（SSE をそのまま流すため）。
 
-バックエンドからクラウドの Quri を読むときは、外殻に頼む（Auth0 のトークンは外殻だけが持つ）。
+バックエンドからクラウドの Quri を読むときは、外殻に頼む（クラウドのトークンは外殻だけが持つ）。
   バックエンド → 外殻: {"event": "cloud_get", "request_id": "c1", "path": "/v1/courses/..."}
   外殻 → バックエンド: {"method": "cloud_result", "params": {"request_id": "c1", "status": 200, "body": {...}}}
 
