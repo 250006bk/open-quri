@@ -998,12 +998,12 @@ class MaterialBase(BaseModel):
 
 class MaterialListItem(MaterialBase):
     revised_at_display_enabled: Annotated[
-        bool,
+        bool | None,
         Field(
-            description="`revised_at`（改訂日時）を受講生の教材一覧に表示するか。教材単位の設定。\ntrue は表示する、false は表示しない（デフォルト）。\n値は教材の設定で決まり、閲覧者によって変わらない。\n",
+            description="選ばれたドキュメントの改訂日時（`document.revised_at`）を受講生の教材一覧に表示するか。教材単位の設定。\ntrue は表示する、false は表示しない（デフォルト）。\n省略された場合も表示しない。旧サーバーでは省略される。\n`document` が省略された場合は、この値にかかわらず改訂日時を表示しない。\n値は教材の設定で決まり、閲覧者によって変わらない。\n",
             examples=[False],
         ),
-    ]
+    ] = None
     course_title: Annotated[
         str | None,
         Field(
