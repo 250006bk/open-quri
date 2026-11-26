@@ -26,6 +26,8 @@ const REQUEST_TIMEOUT_SECONDS = 10
 const PROMPT_LOGIN_KEY = 'quri.auth.prompt-login'
 /** ログアウトの仕上げを、移った先のページに頼む印。ほかのタブはこの印の書き込みを storage イベントで受けてログアウトする */
 const LOGOUT_PENDING_KEY = 'quri.auth.logout-pending'
+/** セッションの保存キーの接頭辞。SDK が state に使う oidc. と分ける */
+const SESSION_STORE_PREFIX = 'quri.auth.'
 /** セッションを書き換える処理（取り直し・ログアウトの仕上げ）を、タブをまたいで 1 つずつ行うためのロック名 */
 const SESSION_LOCK_NAME = 'quri.auth.session'
 
@@ -72,7 +74,11 @@ export function OidcAuthProvider({
       userManager: new UserManager({
         ...settings,
         automaticSilentRenew: false,
-        userStore: new WebStorageStateStore({ store: window.localStorage }),
+        // SDK はログインからの戻りで、URL の state をキー（既定の接頭辞 oidc.）にして localStorage の値を消す。同じ接頭辞だと、細工した state でセッションを消せてしまう
+        userStore: new WebStorageStateStore({
+          store: window.localStorage,
+          prefix: SESSION_STORE_PREFIX,
+        }),
       }),
       // UserManager.revokeTokens は取り消しの成功後に利用者を保存し直すので、ログアウトの仕上げでは保存しない取り消しに使う
       oidcClient: new OidcClient(settings),

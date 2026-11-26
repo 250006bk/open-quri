@@ -8,7 +8,7 @@ import { OidcAuthProvider } from './OidcAuthProvider'
 
 const AUTHORITY = 'https://example.authkit.app'
 const CLIENT_ID = 'client_01QURI'
-const USER_STORE_KEY = `oidc.user:${AUTHORITY}:${CLIENT_ID}`
+const USER_STORE_KEY = `quri.auth.user:${AUTHORITY}:${CLIENT_ID}`
 const DISCOVERY_ENDPOINT = `${AUTHORITY}/.well-known/openid-configuration`
 const AUTHORIZATION_ENDPOINT = `${AUTHORITY}/oauth2/authorize`
 const TOKEN_ENDPOINT = `${AUTHORITY}/oauth2/token`
@@ -319,6 +319,20 @@ describe('保存済みのトークン', () => {
     act(() => auth.logout())
 
     await expect(pending).rejects.toMatchObject({ code: 'logged_out' })
+  })
+})
+
+describe('細工したリンク', () => {
+  it('URL の state にセッションの保存キーの名前を入れられても、保存済みのセッションは消えない', async () => {
+    stubAuthServer({})
+    storeSession()
+    // SDK は URL の state をキーにして、保存済みの state を取り出して消す
+    window.history.replaceState(null, '', `/?code=x&state=user:${AUTHORITY}:${CLIENT_ID}`)
+
+    renderPage()
+    await screen.findByText('error')
+
+    expect(subOfStoredSession()).toBe('user_01')
   })
 })
 
