@@ -168,17 +168,23 @@ function revokedTokens(): (string | null)[] {
     .map(([, init]) => new URLSearchParams(String(init?.body)).get('token'))
 }
 
-/** Web Locks API の代わり。同じ名前のロックを、頼まれた順に 1 つずつ渡す */
+/** Web Locks API の代わり。同じ名前のロックを、頼まれた順に 1 つずつ渡す。waiting はまだロックを得ていない数 */
 function stubWebLocks() {
   let tail: Promise<unknown> = Promise.resolve()
+  const status = { waiting: 0 }
   const locks = {
     request: (_name: string, task: () => Promise<unknown>) => {
-      const run = tail.then(task)
+      status.waiting += 1
+      const run = tail.then(() => {
+        status.waiting -= 1
+        return task()
+      })
       tail = run.catch(() => undefined)
       return run
     },
   }
   vi.stubGlobal('navigator', Object.assign(Object.create(window.navigator), { locks }))
+  return status
 }
 
 function tokenBody(accessToken: string, refreshToken: string) {
@@ -301,6 +307,19 @@ describe('ログアウト', () => {
   })
 })
 
+describe('保存済みのトークン', () => {
+  it('取り出すあいだにログアウトしたら、そのトークンを返さない', async () => {
+    stubAuthServer({})
+    storeSession()
+    await openPage('authenticated')
+
+    const pending = auth.getAccessToken()
+    act(() => auth.logout())
+
+    await expect(pending).rejects.toMatchObject({ code: 'logged_out' })
+  })
+})
+
 describe('取り直し', () => {
   it('応答が止まっても 10 秒で失敗し、待っていた呼び出しも返り、次の呼び出しは新しく取り直す', async () => {
     let tokenRequests = 0
@@ -386,6 +405,56 @@ describe('共有のセッションの入れ替わり', () => {
   })
 })
 
+describe('共用の端末での利用者の交代', () => {
+  it('前の利用者の取り直しの応答を待つあいだに別の利用者がログインしても、遅れた応答で前の利用者に戻さない', async () => {
+    const locks = stubWebLocks()
+    const refreshResponse = deferredResponse()
+    let tokenRequests = 0
+    stubAuthServer({
+      token: () => {
+        tokenRequests += 1
+        if (tokenRequests === 1) return refreshResponse.promise
+        const now = Math.floor(Date.now() / 1000)
+        return Promise.resolve(
+          jsonResponse({
+            ...tokenBody('access-b', 'refresh-b'),
+            id_token: unsignedIdToken({
+              iss: AUTHORITY,
+              aud: CLIENT_ID,
+              sub: 'user_02',
+              exp: now + 3600,
+              iat: now,
+            }),
+          })
+        )
+      },
+    })
+    storeSession()
+    await openPage('authenticated')
+    // 別の利用者がログインを始める（SDK は state を localStorage に置く）
+    auth.login()
+    await vi.waitFor(() => expect(assign).toHaveBeenCalled())
+    const state = new URL(String(assign.mock.calls[0][0])).searchParams.get('state')
+    // 前の利用者のタブで取り直しが始まり、応答を待つ
+    const { calling } = await startRefresh()
+
+    // 別のタブで、認可サーバーから戻ってくる
+    window.history.replaceState(null, '', `/?code=abc&state=${state}`)
+    renderPage({ tab: 'B' })
+    // ログインからの戻りが、ロックを待つか、セッションを保存し終えるまで進める
+    await vi.waitFor(() =>
+      expect(locks.waiting > 0 || subOfStoredSession() === 'user_02').toBe(true)
+    )
+    await act(async () => {
+      refreshResponse.resolve(tokenResponse('access-a2', 'refresh-a2'))
+      await calling
+    })
+    await screen.findByText('B: authenticated')
+
+    expect(subOfStoredSession()).toBe('user_02')
+  })
+})
+
 describe('ログインからの戻り', () => {
   it('login に渡した returnTo で onLoginComplete を 1 回だけ呼び、開き直しても呼ばない', async () => {
     const now = Math.floor(Date.now() / 1000)
@@ -463,3 +532,8 @@ describe('ログインの開始', () => {
     expect(authorizeUrls[0].searchParams.get('prompt')).toBe('login')
   })
 })
+
+function subOfStoredSession(): string | undefined {
+  const stored = window.localStorage.getItem(USER_STORE_KEY)
+  return stored === null ? undefined : User.fromStorageString(stored).profile.sub
+}

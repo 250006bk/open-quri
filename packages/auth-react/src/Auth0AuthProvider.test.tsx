@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { useAuth, AuthError } from './auth'
+import { useAuth, AuthError, LoginRequiredError } from './auth'
 import { Auth0AuthProvider } from './Auth0AuthProvider'
 
 const auth0 = vi.hoisted(() => ({
@@ -15,6 +15,11 @@ vi.mock('@auth0/auth0-react', () => ({
   },
   useAuth0: () => auth0.state,
 }))
+
+/** 本物の Auth0 SDK のエラークラス（このファイルでは SDK を差し替えているので、元のものを読む） */
+function auth0Sdk() {
+  return vi.importActual<typeof import('@auth0/auth0-react')>('@auth0/auth0-react')
+}
 
 const loginWithRedirect = vi.fn()
 const logout = vi.fn()
@@ -127,6 +132,31 @@ describe('getAccessToken（失敗の分類は getAccessToken.contract.test.tsx�
     getAccessTokenSilently.mockResolvedValue('token-1')
 
     await expect(renderAuth().current.getAccessToken()).resolves.toBe('token-1')
+  })
+
+  it.each([
+    [
+      'iframe の時間切れ（auth0-spa-js の TimeoutError）',
+      async () => new (await auth0Sdk()).TimeoutError(),
+    ],
+    // fetchWithTimeout は書き出されていないので、同じ形（メッセージだけの Error）を作る
+    ['fetch の時間切れ', async () => new Error("Timeout when executing 'fetch'")],
+  ])('%s は、ログインし直しにせず network_error にする', async (_, makeError) => {
+    getAccessTokenSilently.mockRejectedValue(await makeError())
+
+    const failure = renderAuth().current.getAccessToken()
+
+    await expect(failure).rejects.toMatchObject({ code: 'network_error' })
+    await expect(failure).rejects.not.toBeInstanceOf(LoginRequiredError)
+  })
+
+  it('起動時の失敗が時間切れなら、status の error も network_error にする', async () => {
+    setAuth0State({ error: new (await auth0Sdk()).TimeoutError() })
+
+    expect(renderAuth().current).toMatchObject({
+      status: 'error',
+      error: { code: 'network_error' },
+    })
   })
 })
 

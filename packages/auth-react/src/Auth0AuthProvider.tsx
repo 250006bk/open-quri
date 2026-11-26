@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { Auth0Provider, useAuth0, type AppState } from '@auth0/auth0-react'
-import { AuthContext, type Auth, type AuthError, type LoginOptions } from './auth'
+import { AuthContext, AuthError, type Auth, type LoginOptions } from './auth'
 import { toAuthError } from './authErrors'
 
 export type Auth0AuthProviderProps = Readonly<{
@@ -58,14 +58,14 @@ function Auth0Bridge({ children }: Readonly<{ children: ReactNode }>) {
     try {
       return await getAccessTokenSilently()
     } catch (e: unknown) {
-      throw toAuthError(e)
+      throw toAuth0AuthError(e)
     }
   }, [getAccessTokenSilently])
 
   const login = useCallback(
     (options?: LoginOptions) => {
       loginWithRedirect({ appState: { returnTo: options?.returnTo } }).catch((e: unknown) =>
-        setActionError(toAuthError(e))
+        setActionError(toAuth0AuthError(e))
       )
     },
     [loginWithRedirect]
@@ -73,7 +73,7 @@ function Auth0Bridge({ children }: Readonly<{ children: ReactNode }>) {
 
   const logoutToTop = useCallback(() => {
     logout({ logoutParams: { returnTo: window.location.origin } }).catch((e: unknown) =>
-      setActionError(toAuthError(e))
+      setActionError(toAuth0AuthError(e))
     )
   }, [logout])
 
@@ -81,7 +81,7 @@ function Auth0Bridge({ children }: Readonly<{ children: ReactNode }>) {
     const actions = { getAccessToken, login, logout: logoutToTop }
     if (actionError) return { status: 'error', error: actionError, ...actions }
     if (isLoading) return { status: 'loading', ...actions }
-    if (error) return { status: 'error', error: toAuthError(error), ...actions }
+    if (error) return { status: 'error', error: toAuth0AuthError(error), ...actions }
     if (isAuthenticated && user?.sub) {
       return {
         status: 'authenticated',
@@ -93,4 +93,19 @@ function Auth0Bridge({ children }: Readonly<{ children: ReactNode }>) {
   }, [actionError, isLoading, isAuthenticated, user, error, getAccessToken, login, logoutToTop])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+/** auth0-spa-js の fetchWithTimeout が時間切れで投げる Error のメッセージ（コードも名前も持たない） */
+const AUTH0_FETCH_TIMEOUT_MESSAGE = "Timeout when executing 'fetch'"
+
+/** Auth0 SDK の時間切れは、OAuth のコード timeout（iframe）か素の Error（fetch）で届くので、network_error にそろえる */
+function toAuth0AuthError(error: unknown): AuthError {
+  if (isAuth0Timeout(error)) return new AuthError('network_error', error.message)
+  return toAuthError(error)
+}
+
+function isAuth0Timeout(error: unknown): error is Error {
+  if (!(error instanceof Error)) return false
+  if ('error' in error && error.error === 'timeout') return true
+  return error.message === AUTH0_FETCH_TIMEOUT_MESSAGE
 }

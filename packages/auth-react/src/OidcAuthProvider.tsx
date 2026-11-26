@@ -160,7 +160,8 @@ export function OidcAuthProvider({
       }
       if (isSigninCallback()) {
         try {
-          const user = await userManager.signinRedirectCallback()
+          // SDK はここで共有のセッションを保存する。ほかのタブで応答を待つ取り直しが、あとから前の利用者のセッションで上書きしないよう、同じロックの中で行う
+          const user = await withSessionLock(() => userManager.signinRedirectCallback())
           // ログインし直せたので、パスワードを求めるのはここまで（signinRedirect は移動を待って完了しないので、こちらで消す）
           clearPromptLogin()
           const returnTo = (user.state as SigninState | undefined)?.returnTo
@@ -229,8 +230,9 @@ export function OidcAuthProvider({
     // ログアウトしたあとは、成功・失敗のどちらでも logged_out にする（呼び出し側がログインを始めないよう、LoginRequiredError にしない）
     const loggedOut = () => new AuthError('logged_out', 'Logged out')
     if (leaving.current) throw loggedOut()
-    // 共有のセッションが別の利用者に入れ替わっていたら、その利用者のトークンをこのタブの画面から使わせない
+    // 待つあいだにログアウトした、または共有のセッションが別の利用者に入れ替わっていたら、トークンをこのタブの画面から使わせない
     const ensureShownUser = (user: OidcUser) => {
+      if (leaving.current) throw loggedOut()
       if (shownSub.current !== null && user.profile.sub !== shownSub.current) {
         leave()
         throw loggedOut()
@@ -243,8 +245,6 @@ export function OidcAuthProvider({
         return stored.access_token
       }
       const user = await refresh()
-      // 取り直しを待つあいだにログアウトしたら、得たトークンを呼び出し側に渡さない（移動を待つページで API を送らせない）
-      if (leaving.current) throw loggedOut()
       ensureShownUser(user)
       showUser(user)
       return user.access_token
