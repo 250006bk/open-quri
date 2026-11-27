@@ -81,7 +81,8 @@ describe('ChatFigure', () => {
       ...quriFigureExamples.bars,
       items: Array.from({ length: 12 }, (_, i) => ({
         label: `Transformerエンコーダー${i + 1}`,
-        value: (i + 1) * 100,
+        // 数値は棒の間隔に収まる短さにして、名前だけで番号が振られることを確かめる
+        value: i % 3,
       })),
     }
 
@@ -91,6 +92,19 @@ describe('ChatFigure', () => {
       expect(names.map((item) => item.textContent)).toEqual(
         encoders.items.map((item) => item.label)
       )
+      expect(screen.getByText('12', { selector: 'text' })).toBeInTheDocument()
+    })
+
+    it('数値が棒の間隔に収まらないときは、棒の上には書かず、名前と並べて図の下に出す', () => {
+      render(<FigureBars figure={quriFigureExamples.bars_close_values} width={MIN_FIGURE_WIDTH} />)
+      const names = within(screen.getByRole('list')).getAllByRole('listitem')
+      expect(names.map((item) => item.textContent)).toEqual(
+        quriFigureExamples.bars_close_values.items.map((item) => `${item.label}1000`)
+      )
+      // 縦軸の目盛りにも 1000 はあるので、棒の上に中央ぞろえで書く数値だけを見る
+      expect(
+        screen.queryByText('1000', { selector: 'text[text-anchor="middle"]' })
+      ).not.toBeInTheDocument()
       expect(screen.getByText('12', { selector: 'text' })).toBeInTheDocument()
     })
 

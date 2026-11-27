@@ -43,8 +43,10 @@ export function FigureBars({
   const left = 30 + Math.max(textWidth(formatNumber(top)), textWidth(formatNumber(bottom)))
   const slot = (width - left - 10) / items.length
   const wrapped = items.map((item) => wrapText(item.label, slot - 4, LABEL_FONT_SIZE))
+  // 棒の上の数値は、棒の間隔より長いと隣の数値と重なるので、棒の上には書かず図の下の並びに回す
+  const valuesOnBars = items.every((item) => textWidth(formatNumber(item.value)) <= slot - 4)
   // 2 行に収まらない名前は、切ると棒を見分けられないので、棒に番号を書いて名前は図の下に並べる
-  const numbered = wrapped.some((lines) => lines.length > MAX_LABEL_LINES)
+  const numbered = !valuesOnBars || wrapped.some((lines) => lines.length > MAX_LABEL_LINES)
   const labels = numbered ? items.map((_, index) => [String(index + 1)]) : wrapped
   const labelHeight = Math.max(...labels.map((lines) => lines.length)) * LABEL_LINE_HEIGHT
   const area: PlotArea = { left, top: 20, width: width - left - 10, height: 200 }
@@ -81,9 +83,11 @@ export function FigureBars({
                 fill={highlighted ? ACCENT : MUTED}
                 opacity={highlighted ? 1 : 0.55}
               />
-              <text x={x + barWidth / 2} y={negative ? y + 14 : y - 6} textAnchor="middle">
-                {formatNumber(item.value)}
-              </text>
+              {valuesOnBars && (
+                <text x={x + barWidth / 2} y={negative ? y + 14 : y - 6} textAnchor="middle">
+                  {formatNumber(item.value)}
+                </text>
+              )}
               {labels[index].map((line, k) => (
                 <text
                   key={line + k}
@@ -108,7 +112,14 @@ export function FigureBars({
       {numbered && (
         <ol className="mt-1.5 list-inside list-decimal text-xs text-muted-foreground">
           {items.map((item, index) => (
-            <li key={`${item.label}-${index}`}>{item.label}</li>
+            <li key={`${item.label}-${index}`}>
+              {item.label}
+              {!valuesOnBars && (
+                <span className="ms-2 font-semibold text-foreground">
+                  {formatNumber(item.value)}
+                </span>
+              )}
+            </li>
           ))}
         </ol>
       )}

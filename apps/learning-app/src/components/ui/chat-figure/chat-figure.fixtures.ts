@@ -139,6 +139,27 @@ export const quriFigureExamples = {
       { label: 'Transformerエンコーダー12', value: 58 },
     ],
   },
+  // 値の近い棒が多い図。数値が棒の間隔に収まらないときは、棒に番号を振り、数値は図の下に並べる
+  bars_close_values: {
+    kind: 'bars',
+    title: '月ごとの問い合わせ件数',
+    caption: 'どの月も 1000 件前後で、大きな変化はない。',
+    y: { label: '件数' },
+    items: [
+      { label: '1月', value: 1000 },
+      { label: '2月', value: 1000 },
+      { label: '3月', value: 1000 },
+      { label: '4月', value: 1000 },
+      { label: '5月', value: 1000 },
+      { label: '6月', value: 1000 },
+      { label: '7月', value: 1000 },
+      { label: '8月', value: 1000 },
+      { label: '9月', value: 1000 },
+      { label: '10月', value: 1000 },
+      { label: '11月', value: 1000 },
+      { label: '12月', value: 1000 },
+    ],
+  },
   grid: {
     kind: 'grid',
     title: 'Attention重みの模式図',
