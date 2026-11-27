@@ -26,7 +26,7 @@ function isDrawableFunctionPlot(figure: QuriFigureFunctionPlot): boolean {
   const series = figure.series ?? []
   const data = figure.data ?? []
   const lineCount = series.length + data.length
-  if (lineCount === 0 || lineCount > MAX_LINES) return false
+  if (lineCount > MAX_LINES) return false
   if (!isAxisInOrder(figure.x) || !isAxisInOrder(figure.y)) return false
   const logX = !!figure.x?.log
   const logY = !!figure.y?.log

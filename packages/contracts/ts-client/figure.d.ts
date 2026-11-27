@@ -20,6 +20,57 @@ export type QuriFigure =
   | QuriFigureScatter
   | QuriFigureSequence;
 /**
+ * 関数の形、変化、分布、学習曲線のようなデータの線。
+ */
+export type QuriFigureFunctionPlot = (
+  | {
+      series: QuriFigureFunctionPlotSeries;
+    }
+  | {
+      data: QuriFigureFunctionPlotData;
+    }
+) & {
+  kind: "function_plot";
+  /**
+   * 図の題
+   */
+  title?: string;
+  /**
+   * 図が示すことを 1 文で書いたもの。図の下の説明と aria-label に使う
+   */
+  caption: string;
+  x?: QuriFigureAxis;
+  y?: QuriFigureAxis;
+  series?: QuriFigureFunctionPlotSeries;
+  data?: QuriFigureFunctionPlotData;
+  /**
+   * 縦の補助線
+   *
+   * @maxItems 4
+   */
+  marks?: {
+    x: number;
+    /**
+     * 補助線の説明
+     */
+    label: string;
+  }[];
+};
+/**
+ * x の式で描く線
+ *
+ * @minItems 1
+ * @maxItems 4
+ */
+export type QuriFigureFunctionPlotSeries = [QuriFigureFunctionSeries, ...QuriFigureFunctionSeries[]];
+/**
+ * 点を結んで描く線（学習曲線や時系列など）
+ *
+ * @minItems 1
+ * @maxItems 4
+ */
+export type QuriFigureFunctionPlotData = [QuriFigureDataSeries, ...QuriFigureDataSeries[]];
+/**
  * 座標 [x, y]
  *
  * @minItems 2
@@ -94,60 +145,6 @@ export interface QuriFigureSteps {
     label?: string;
   };
 }
-/**
- * 関数の形、変化、分布、学習曲線のようなデータの線。
- */
-export interface QuriFigureFunctionPlot {
-  kind: "function_plot";
-  /**
-   * 図の題
-   */
-  title?: string;
-  /**
-   * 図が示すことを 1 文で書いたもの。図の下の説明と aria-label に使う
-   */
-  caption: string;
-  x?: QuriFigureAxis;
-  y?: QuriFigureAxis;
-  /**
-   * x の式で描く線
-   *
-   * @minItems 1
-   * @maxItems 4
-   */
-  series?: [QuriFigureFunctionSeries, ...QuriFigureFunctionSeries[]];
-  /**
-   * 点を結んで描く線（学習曲線や時系列など）
-   *
-   * @minItems 1
-   * @maxItems 4
-   */
-  data?: [QuriFigureDataSeries, ...QuriFigureDataSeries[]];
-  /**
-   * 縦の補助線
-   *
-   * @maxItems 4
-   */
-  marks?: {
-    x: number;
-    /**
-     * 補助線の説明
-     */
-    label: string;
-  }[];
-}
-/**
- * 軸。log は 10 のべき乗の対数の目盛り
- */
-export interface QuriFigureAxis {
-  /**
-   * 軸の名前
-   */
-  label?: string;
-  min?: number;
-  max?: number;
-  log?: boolean;
-}
 export interface QuriFigureFunctionSeries {
   /**
    * 線の名前
@@ -176,6 +173,18 @@ export interface QuriFigureDataSeries {
    * 強調する要素。色はアプリが決める（モデルは色の値を書かない）。1 枚の図で 2 つまでを目安にする
    */
   emphasis?: boolean;
+}
+/**
+ * 軸。log は 10 のべき乗の対数の目盛り
+ */
+export interface QuriFigureAxis {
+  /**
+   * 軸の名前
+   */
+  label?: string;
+  min?: number;
+  max?: number;
+  log?: boolean;
 }
 /**
  * 2 次元のベクトルと点。縦横の目盛りは常に同じ縮尺で描く。
