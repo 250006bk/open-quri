@@ -118,6 +118,27 @@ export const quriFigureExamples = {
       },
     ],
   },
+  // 名前が長く棒が多い図。名前が棒の幅に収まらないときは、棒に番号を振る
+  bars_long_labels: {
+    kind: 'bars',
+    title: '層ごとの注意の広がり',
+    caption: '深い層ほど、注意を向ける範囲が広い。',
+    y: { label: '平均の距離（トークン）' },
+    items: [
+      { label: 'Transformerエンコーダー1', value: 12 },
+      { label: 'Transformerエンコーダー2', value: 15 },
+      { label: 'Transformerエンコーダー3', value: 19 },
+      { label: 'Transformerエンコーダー4', value: 22 },
+      { label: 'Transformerエンコーダー5', value: 26 },
+      { label: 'Transformerエンコーダー6', value: 31 },
+      { label: 'Transformerエンコーダー7', value: 35 },
+      { label: 'Transformerエンコーダー8', value: 38 },
+      { label: 'Transformerエンコーダー9', value: 44 },
+      { label: 'Transformerエンコーダー10', value: 47 },
+      { label: 'Transformerエンコーダー11', value: 52 },
+      { label: 'Transformerエンコーダー12', value: 58 },
+    ],
+  },
   grid: {
     kind: 'grid',
     title: 'Attention重みの模式図',

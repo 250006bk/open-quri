@@ -87,6 +87,9 @@ export const BarsOnLogScale: Story = {
   },
 }
 
+/** 名前が長く棒が多いとき。棒に番号を振り、名前は図の下に並べる。 */
+export const BarsLongLabels: Story = { args: { figure: quriFigureExamples.bars_long_labels } }
+
 /** 行列や表のマス目。注目してほしいマスを強調する。 */
 export const Grid: Story = { args: { figure: quriFigureExamples.grid } }
 

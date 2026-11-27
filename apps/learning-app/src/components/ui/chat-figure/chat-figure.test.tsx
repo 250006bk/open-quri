@@ -4,6 +4,7 @@ import type { QuriFigureFunctionPlot } from '@quri/contracts/figure'
 import { ChatFigure } from './chat-figure'
 import { quriFigureExamples } from './chat-figure.fixtures'
 
+import { FigureBars } from './figure-bars'
 import { FigureTree } from './figure-tree'
 import { MIN_FIGURE_WIDTH } from './layout'
 
@@ -72,6 +73,31 @@ describe('ChatFigure', () => {
     it('direction が down のときは、最初の箱を一番上に描く', () => {
       render(<ChatFigure figure={quriFigureExamples.stack_down} />)
       expect(textY('受付')).toBeLessThan(textY('完了'))
+    })
+  })
+
+  describe('棒の名前', () => {
+    const encoders = {
+      ...quriFigureExamples.bars,
+      items: Array.from({ length: 12 }, (_, i) => ({
+        label: `Transformerエンコーダー${i + 1}`,
+        value: (i + 1) * 100,
+      })),
+    }
+
+    it('棒の幅で 2 行に収まらないときは、棒に番号を振り、名前を番号と並べて図の下に出す', () => {
+      render(<FigureBars figure={encoders} width={MIN_FIGURE_WIDTH} />)
+      const names = within(screen.getByRole('list')).getAllByRole('listitem')
+      expect(names.map((item) => item.textContent)).toEqual(
+        encoders.items.map((item) => item.label)
+      )
+      expect(screen.getByText('12', { selector: 'text' })).toBeInTheDocument()
+    })
+
+    it('2 行に収まるときは、名前を棒の下に書き、図の下には並べない', () => {
+      render(<FigureBars figure={quriFigureExamples.bars} width={MIN_FIGURE_WIDTH} />)
+      expect(screen.getByText('FP32')).toBeInTheDocument()
+      expect(screen.queryByRole('list')).not.toBeInTheDocument()
     })
   })
 
