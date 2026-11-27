@@ -34,8 +34,8 @@ _REVIEW_INSTRUCTIONS = """You check a figure before it is shown to a student. Yo
 - `steps` numbers the items 1, 2, 3... by itself; `repeat` draws a loop over the items by index.
 - `function_plot` evaluates each `expr` over x.min..x.max; `data` lines go through their points; `marks` are vertical lines at x.
 - `vectors` and `scatter` with equal_axes draw both axes at the same scale; vectors start at `from` and end at `to`.
-- `layers` draws the blocks in order from input to output; `skips` are side paths between block indexes; `repeat` draws the stacked blocks once with the count.
-- `tree` with "branches" draws `edge_label` on the line from the parent; "nested" does not draw `edge_label`; `network` draws `neurons[i]` circles per layer and the lines given by `connect`.
+- `stack` draws the blocks in order, from the bottom up ("direction": "up", the default) or from the top down ("down"); `skips` are side paths between block indexes; `repeat` draws the stacked blocks once with the count.
+- `tree` with "branches" draws `edge_label` on the line from the parent; "nested" does not draw `edge_label`; `neural_network` draws `neurons[i]` circles per layer and the lines given by `connect`.
 - Labels are drawn as plain text; `emphasis` uses the accent color.
 Work out what the drawn figure would show, computing values from the JSON when needed (lines, minima, lengths, angles, which side of a line points fall), and check that the figure is correct and teaches what the text says:
 - the structure is right for the concept (e.g. which neurons connect, how many lines, local vs full connections, shared weights, which neurons are dropped, the order of blocks, where skip connections go, the shape of curves)

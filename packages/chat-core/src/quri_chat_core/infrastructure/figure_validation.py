@@ -11,6 +11,7 @@
 
 import json
 from functools import cache
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,8 @@ FIGURE_SCHEMA_PATH = Path(__file__).with_name("figure_schema.json")
 _MAX_LINES = 4
 _MAX_TREE_DEPTH = 4
 _MAX_TREE_LEAVES = 8
+# 局所接続の幅を省略したとき。learning-app の neural-network-layout.ts と同じ
+_DEFAULT_KERNEL = 3
 
 
 @cache
@@ -71,7 +74,7 @@ def _drawing_problems(figure: dict[str, Any]) -> list[str]:
             return _function_plot_problems(figure)
         case "steps":
             return _repeat_problems(figure.get("repeat"), len(figure["items"]), "items")
-        case "layers":
+        case "stack":
             count = len(figure["blocks"])
             problems = _repeat_problems(figure.get("repeat"), count, "blocks")
             problems += [
@@ -93,11 +96,11 @@ def _drawing_problems(figure: dict[str, Any]) -> list[str]:
                 for p, panel in enumerate(figure["panels"])
                 for problem in _grid_panel_problems(panel, f"panels/{p}")
             ]
-        case "network":
+        case "neural_network":
             return [
                 problem
                 for p, panel in enumerate(figure["panels"])
-                for problem in _network_panel_problems(panel, f"panels/{p}")
+                for problem in _neural_network_panel_problems(panel, f"panels/{p}")
             ]
         case "tree":
             depth, leaves = _tree_shape(figure["root"])
@@ -130,7 +133,7 @@ def _grid_panel_problems(panel: dict[str, Any], at: str) -> list[str]:
     return problems
 
 
-def _network_panel_problems(panel: dict[str, Any], at: str) -> list[str]:
+def _neural_network_panel_problems(panel: dict[str, Any], at: str) -> list[str]:
     layers = len(panel["neurons"])
     problems = (
         [f"{at}/layer_labels: write at most {layers} labels, one for each layer."]
@@ -142,7 +145,20 @@ def _network_panel_problems(panel: dict[str, Any], at: str) -> list[str]:
         for layer, neuron in _indexes(panel.get("dropped", []))
         if layer >= layers or neuron >= panel["neurons"][layer]
     ]
+    # learning-app は共有する重みの位置が決まらないと、共有を色で示せないので図を出さない
+    if panel.get("shared") and not _weights_placeable(panel):
+        problems.append(
+            f"{at}/shared: with shared weights, each next layer must have the same number of "
+            "neurons as the layer before it, or that number - kernel + 1."
+        )
     return problems
+
+
+def _weights_placeable(panel: dict[str, Any]) -> bool:
+    """learning-app の neural-network-layout.ts の sharesWeights と同じ。隣の層の数が畳み込みとして合うか。"""
+    kernel = panel.get("kernel", _DEFAULT_KERNEL)
+    neurons = panel["neurons"]
+    return all(after in (before, before - kernel + 1) for before, after in pairwise(neurons))
 
 
 def _indexes(pairs: list[list[float]]) -> list[tuple[int, int]]:

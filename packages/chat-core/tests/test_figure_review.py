@@ -121,7 +121,7 @@ class TestReviewFigure:
         assert json.loads(result) == FIXED
 
     async def test_見直しに失敗したら図を外す(self) -> None:
-        def fail(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        def fail(_messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
             raise RuntimeError("接続できない")
 
         assert await _review(FunctionModel(function=fail), STEPS) is None

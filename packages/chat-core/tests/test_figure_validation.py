@@ -10,8 +10,8 @@ from quri_chat_core.infrastructure.figure_validation import FIGURE_SCHEMA_PATH, 
 # 図の形式の JSON Schema の正（learning-app が検証に使う契約）
 _CONTRACTS_FIGURE_DIR = Path(__file__).resolve().parents[2] / "contracts" / "figure"
 
-LAYERS = {
-    "kind": "layers",
+STACK = {
+    "kind": "stack",
     "title": "Transformer のエンコーダ",
     "caption": "注意機構と全結合層を、残差接続をはさんで 6 回重ねる。",
     "blocks": [
@@ -51,8 +51,8 @@ GRID = {
     ],
 }
 
-NETWORK = {
-    "kind": "network",
+NEURAL_NETWORK = {
+    "kind": "neural_network",
     "caption": "全結合の 2 層。",
     "panels": [{"neurons": [3, 2], "connect": "full", "layer_labels": ["入力", "出力"]}],
 }
@@ -94,22 +94,22 @@ class TestFigureProblems:
     @pytest.mark.parametrize(
         "figure",
         [
-            LAYERS,
+            STACK,
             STEPS,
             _tree(4),
             PLOT,
             GRID,
-            NETWORK,
+            NEURAL_NETWORK,
             _with_panel(GRID, col_labels=["列1"]),
-            _with_panel(NETWORK, layer_labels=["入力"]),
+            _with_panel(NEURAL_NETWORK, layer_labels=["入力"]),
         ],
         ids=[
-            "layers",
+            "stack",
             "steps",
             "tree",
             "function_plot",
             "grid",
-            "network",
+            "neural_network",
             "列の見出しが列より少ない",
             "層の名前が層より少ない",
         ],
@@ -142,8 +142,8 @@ class TestFigureProblems:
     @pytest.mark.parametrize(
         "figure",
         [
-            _with(LAYERS, skips=[{"from": 0, "to": 5}]),
-            _with(LAYERS, repeat={"from": 3, "to": 1, "label": "× 2"}),
+            _with(STACK, skips=[{"from": 0, "to": 5}]),
+            _with(STACK, repeat={"from": 3, "to": 1, "label": "× 2"}),
             _with(STEPS, repeat={"from": 0, "to": 3}),
             _tree(5),
             _with(PLOT, y={"min": 10, "max": 0}),
@@ -152,7 +152,8 @@ class TestFigureProblems:
             _with_panel(GRID, cells=[["0.9", "0.1"], ["0.2"]]),
             _with_panel(GRID, col_labels=["列1", "列2", "列3"]),
             _with_panel(GRID, row_labels=["行1", "行2", "行3"]),
-            _with_panel(NETWORK, layer_labels=["入力", "中間", "出力"]),
+            _with_panel(NEURAL_NETWORK, layer_labels=["入力", "中間", "出力"]),
+            _with_panel(NEURAL_NETWORK, neurons=[5, 2], connect="local", kernel=3, shared=True),
         ],
         ids=[
             "残差の番号が範囲外",
@@ -166,6 +167,7 @@ class TestFigureProblems:
             "列の見出しが列より多い",
             "行の見出しが行より多い",
             "層の名前が層より多い",
+            "共有する重みの位置が決まらない",
         ],
     )
     def test_スキーマに合っても描けない図は問題を返す(self, figure: dict) -> None:

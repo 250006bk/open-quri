@@ -188,7 +188,7 @@ class TestFiguresEnabled:
         sent: list[str] = []
 
         async def capture(  # pragma: no cover
-            messages: list[ModelMessage], info: AgentInfo
+            _messages: list[ModelMessage], info: AgentInfo
         ) -> AsyncIterator[str]:
             sent.append(info.instructions or "")
             yield "回答"
@@ -208,12 +208,12 @@ class TestFiguresEnabled:
 
     async def _stream_with_review(self, answer: str, fixed: dict) -> list[object]:
         async def stream_answer(  # pragma: no cover
-            messages: list[ModelMessage], info: AgentInfo
+            _messages: list[ModelMessage], _info: AgentInfo
         ) -> AsyncIterator[str]:
             for i in range(0, len(answer), 5):
                 yield answer[i : i + 5]
 
-        def review(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        def review(_messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
             tool = next(tool for tool in info.output_tools if tool.name.endswith("FigureFixed"))
             output = {"problems": ["くり返しがない"], "fixed_figure": json.dumps(fixed)}
             return ModelResponse(parts=[ToolCallPart(tool_name=tool.name, args=output)])

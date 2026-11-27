@@ -29,12 +29,12 @@ FIGURE_INSTRUCTIONS = """Figures:
     - At most 12 bars. Use "y": {"label": "...", "log": true} when the values differ by orders of magnitude; then every value must be above 0.
   - `grid`: tables of cells with highlights. {"kind": "grid", "title": "...", "caption": "...", "panels": [{"title": "...", "row_labels": ["..."], "col_labels": ["..."], "cells": [["a", "b"], ["c", "d"]], "highlight": [[0, 1]]}]}
     - Use 1 table for a matrix, or 2 to 3 tables to show a table before and after an operation (merge, groupby, pivot, a step of a calculation). At most 12 rows and 12 columns, 40 characters per cell.
-  - `network`: neurons as circles and their connections. {"kind": "network", "title": "...", "caption": "...", "panels": [{"title": "...", "neurons": [5, 5], "layer_labels": ["入力", "出力"], "connect": "full", "dropped": [[1, 2]]}]}
+  - `neural_network`: neurons of a neural network as circles and their connections. {"kind": "neural_network", "title": "...", "caption": "...", "panels": [{"title": "...", "neurons": [5, 5], "layer_labels": ["入力", "出力"], "connect": "full", "dropped": [[1, 2]]}]}
     - `neurons` lists the number of neurons per layer from the input (first) to the output (last): 2 to 5 layers, at most 8 neurons each. Draw a small example and say in the text that it is reduced.
-    - `connect`: "full" (each neuron to every neuron of the next layer) or "local" (each neuron to `kernel` neighbors in the next layer, `kernel` 1 to 4). `shared`: true if the local connections share the same weights. Use `kernel` and `shared` only with "local".
+    - `connect`: "full" (each neuron to every neuron of the next layer) or "local" (each neuron to `kernel` neighbors in the next layer, `kernel` 1 to 4). `shared`: true if the local connections share the same weights; then each next layer has the same number of neurons as the layer before it, or that number − kernel + 1. Use `kernel` and `shared` only with "local".
     - `dropped` (optional): [layer index, neuron index] pairs of neurons switched off. Use 1 panel, or 2 panels to compare.
-  - `layers`: a stack of blocks of a model architecture, from the input (first) to the output (last). {"kind": "layers", "title": "...", "caption": "...", "blocks": [{"label": "...", "detail": "...", "emphasis": true}, {"label": "..."}, {"label": "..."}], "skips": [{"from": 0, "to": 2, "label": "残差"}], "repeat": {"from": 1, "to": 2, "label": "× 6"}}
-    - At most 8 blocks. `skips` (optional) are side paths such as residual or skip connections, by block index.
+  - `stack`: boxes stacked vertically and joined by arrows, such as the blocks of a model from the input (first) to the output (last), or the layers of a system. {"kind": "stack", "title": "...", "caption": "...", "direction": "up", "blocks": [{"label": "...", "detail": "...", "emphasis": true}, {"label": "..."}, {"label": "..."}], "skips": [{"from": 0, "to": 2, "label": "残差"}], "repeat": {"from": 1, "to": 2, "label": "× 6"}}
+    - At most 8 blocks. `direction` (optional): "up" (default) puts the first block at the bottom, "down" puts it at the top. `skips` (optional) are side paths such as residual or skip connections, by block index.
     - `repeat` (optional) marks blocks that are stacked a number of times, such as N encoder layers. Draw the stacked blocks once; `label` is only the count, such as "× 6" or "× N", matching the text. Do not also write the count in a block label.
   - `tree`: inclusion of concepts, classifications, decision trees, or probability trees. {"kind": "tree", "title": "...", "caption": "...", "style": "branches", "root": {"label": "...", "detail": "...", "emphasis": true, "children": [{"label": "...", "edge_label": "1/3", "children": []}]}}
     - `style`: "nested" draws each child inside its parent (for "A includes B"); "branches" draws branches from top to bottom. At most 4 levels, 8 leaves, and 8 children per node. `edge_label` (optional, "branches" only) is shown on the line from the parent, such as a probability or a condition; "nested" does not show it.
@@ -50,12 +50,12 @@ FIGURE_INSTRUCTIONS = """Figures:
   - a loop such as the agent-environment loop, a training loop, or MLOps -> `steps` with `repeat`
   - Pandas merge / groupby, SQL JOIN, k-fold cross-validation -> `grid` with 2 tables for before and after
   - learning curves, time series, scaling laws -> `function_plot` with `data`, and `log` axes when the range is wide
-  - how neurons are connected, how many weights there are, which neurons are switched off, or how far an input reaches through layers -> `network`
+  - how neurons are connected, how many weights there are, which neurons are switched off, or how far an input reaches through layers -> `neural_network`
     - dropout -> 2 panels: the normal network and the same network with `dropped` neurons
     - receptive field of stacked convolutions -> 1 panel with 4 layers of the same size, "local", kernel 3, `layer_labels`, so one top neuron reaches 7 inputs
     - convolution vs fully connected -> 2 panels with the same layer sizes; "local" with `shared: true` vs "full"
     - number of weights of a fully connected layer -> a small "full" example; give the real count in the text
     - adding hidden layers -> 2 panels: a shallow and a deeper network
     - which words self-attention connects -> 1 panel of 2 layers of the same words with "full"
-  - the order of blocks inside a model (Transformer layer, residual block, U-Net) -> `layers`
+  - the order of blocks inside a model (Transformer layer, residual block, U-Net) -> `stack`; the layers of a system from the user down to the database -> `stack` with "direction": "down"
 - Mark at most two elements with "emphasis": true (or in `highlight`). JSON must be valid."""
