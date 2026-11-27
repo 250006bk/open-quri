@@ -15,7 +15,7 @@ export type QuriFigure =
   | QuriFigureBars
   | QuriFigureGrid
   | QuriFigureNeuralNetwork
-  | QuriFigureLayers
+  | QuriFigureStack
   | QuriFigureTree
   | QuriFigureScatter
   | QuriFigureSequence;
@@ -430,10 +430,10 @@ export interface QuriFigureNeuralNetwork {
   ];
 }
 /**
- * モデルのブロックの並び。下が入力、上が出力。残差などの横の流れも描く。
+ * 箱を縦に積み、矢印でつなぐ。処理の流れ、システムの構成、モデルのブロックの並び。残差などの横の流れも描く。
  */
-export interface QuriFigureLayers {
-  kind: "layers";
+export interface QuriFigureStack {
+  kind: "stack";
   /**
    * 図の題
    */
@@ -443,17 +443,21 @@ export interface QuriFigureLayers {
    */
   caption: string;
   /**
+   * 矢印の向き。up（省略時）は最初の箱を一番下に置いて上へ、down は一番上に置いて下へ進む
+   */
+  direction?: "up" | "down";
+  /**
    * @minItems 1
    * @maxItems 8
    */
   blocks: [
     {
       /**
-       * ブロックの名前
+       * 箱の名前
        */
       label: string;
       /**
-       * ブロックの補足
+       * 箱の補足
        */
       detail?: string;
       /**
@@ -463,11 +467,11 @@ export interface QuriFigureLayers {
     },
     ...{
       /**
-       * ブロックの名前
+       * 箱の名前
        */
       label: string;
       /**
-       * ブロックの補足
+       * 箱の補足
        */
       detail?: string;
       /**
@@ -477,7 +481,7 @@ export interface QuriFigureLayers {
     }[]
   ];
   /**
-   * 残差やスキップ接続のような横の流れ（blocks の番号）
+   * 残差やスキップ接続のように、箱を飛ばしてつなぐ横の流れ（blocks の番号）
    *
    * @maxItems 6
    */
@@ -496,7 +500,7 @@ export interface QuriFigureLayers {
     label?: string;
   }[];
   /**
-   * 何回も重ねるブロックの範囲（blocks の番号）。重ねるブロックは 1 回だけ描く
+   * 何回も重ねる箱の範囲（blocks の番号）。重ねる箱は 1 回だけ描く
    */
   repeat?: {
     /**

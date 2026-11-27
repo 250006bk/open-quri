@@ -59,7 +59,7 @@ function isDrawable(figure: QuriFigure): boolean {
       return isDrawableFunctionPlot(figure)
     case 'steps':
       return isRepeatInRange(figure.repeat, figure.items.length)
-    case 'layers':
+    case 'stack':
       return (
         isRepeatInRange(figure.repeat, figure.blocks.length) &&
         (figure.skips ?? []).every(

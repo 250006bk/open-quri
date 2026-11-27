@@ -96,20 +96,23 @@ export const GridBeforeAndAfter: Story = { args: { figure: quriFigureExamples.gr
 /** ニューロンのつながり方。2 つを並べ、線の本数でつなぎ方の差を見せる。 */
 export const NeuralNetwork: Story = { args: { figure: quriFigureExamples.neural_network } }
 
-/** モデルを構成するブロックの並び。残差などの横の流れは右側に描く。 */
-export const Layers: Story = { args: { figure: quriFigureExamples.layers } }
+/** 縦に積んだ箱。モデルのブロックの並びは下から上へ積み、残差などの横の流れは右側に描く。 */
+export const Stack: Story = { args: { figure: quriFigureExamples.stack } }
 
 /** 同じブロックを何回も重ねるモデル。重ねるブロックは 1 回だけ描き、左の括弧に回数を書く。 */
-export const StackedLayers: Story = {
+export const StackRepeat: Story = {
   args: {
     figure: {
-      ...quriFigureExamples.layers,
+      ...quriFigureExamples.stack,
       title: 'Transformer エンコーダ',
       caption: '自己注意とフィードフォワードからなる層を 6 回重ねる。',
       repeat: { from: 1, to: 4, label: '× 6' },
     },
   },
 }
+
+/** 上から下へ進む処理の流れ（direction: down）。 */
+export const StackDown: Story = { args: { figure: quriFigureExamples.stack_down } }
 
 /** 分類や決定木。条件や確率を枝のラベルに書く。 */
 export const Tree: Story = { args: { figure: quriFigureExamples.tree } }

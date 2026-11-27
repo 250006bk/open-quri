@@ -12,7 +12,7 @@ const SVG_KINDS = [
   'vectors',
   'bars',
   'neural_network',
-  'layers',
+  'stack',
   'tree',
   'scatter',
   'sequence',
@@ -56,9 +56,23 @@ describe('ChatFigure', () => {
   })
 
   it('ブロックの並びで重ねる範囲に、重ねる回数を添える', () => {
-    const figure = { ...quriFigureExamples.layers, repeat: { from: 1, to: 4, label: '× 6' } }
+    const figure = { ...quriFigureExamples.stack, repeat: { from: 1, to: 4, label: '× 6' } }
     render(<ChatFigure figure={figure} />)
     expect(screen.getByText('× 6')).toBeInTheDocument()
+  })
+
+  describe('縦に積む図の向き', () => {
+    const textY = (label: string) => Number(screen.getByText(label).getAttribute('y'))
+
+    it('向きを省略すると、最初の箱を一番下に描く', () => {
+      render(<ChatFigure figure={quriFigureExamples.stack} />)
+      expect(textY('入力')).toBeGreaterThan(textY('出力'))
+    })
+
+    it('direction が down のときは、最初の箱を一番上に描く', () => {
+      render(<ChatFigure figure={quriFigureExamples.stack_down} />)
+      expect(textY('受付')).toBeLessThan(textY('完了'))
+    })
   })
 
   it('マス目は表として表示し、強調したマスを強調する', () => {

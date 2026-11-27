@@ -190,8 +190,8 @@ export const quriFigureExamples = {
       },
     ],
   },
-  layers: {
-    kind: 'layers',
+  stack: {
+    kind: 'stack',
     title: 'Transformer エンコーダ 1 層',
     caption:
       'エンコーダの 1 層は、自己注意とフィードフォワードの後に、それぞれ残差を足して正規化する。',
@@ -232,6 +232,19 @@ export const quriFigureExamples = {
         to: 4,
         label: '残差',
       },
+    ],
+  },
+  // 上から下へ進む処理の流れ
+  stack_down: {
+    kind: 'stack',
+    title: '問い合わせの処理',
+    caption: '問い合わせは受付、担当者の割り当て、回答を経て完了する。',
+    direction: 'down',
+    blocks: [
+      { label: '受付', detail: 'フォームから届く' },
+      { label: '担当者の割り当て' },
+      { label: '回答', detail: '担当者がメールで返す', emphasis: true },
+      { label: '完了' },
     ],
   },
   tree: {

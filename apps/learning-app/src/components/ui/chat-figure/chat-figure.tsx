@@ -4,7 +4,7 @@ import { FigureCaptionIdContext } from './figure-caption-context'
 import { FigureBars } from './figure-bars'
 import { FigureFunctionPlot } from './figure-function-plot'
 import { FigureGrid } from './figure-grid'
-import { FigureLayers } from './figure-layers'
+import { FigureStack } from './figure-stack'
 import { FigureNeuralNetwork } from './figure-neural-network'
 import { FigureSaveButton } from './figure-save-button'
 import { FigureScatter } from './figure-scatter'
@@ -28,8 +28,8 @@ function FigureBody({ figure, width }: Readonly<{ figure: QuriFigure; width: num
       return <FigureGrid figure={figure} width={width} />
     case 'neural_network':
       return <FigureNeuralNetwork figure={figure} width={width} />
-    case 'layers':
-      return <FigureLayers figure={figure} width={width} />
+    case 'stack':
+      return <FigureStack figure={figure} width={width} />
     case 'tree':
       return <FigureTree figure={figure} width={width} />
     case 'scatter':
