@@ -1,0 +1,949 @@
+{
+  "$comment": "図の形式（スキーマ）には合うが、描けるかどうかが分かれる図の例。learning-app の parse-quri-figure.ts と chat-core の figure_validation.py のテストが同じ例を読み、判定がそろうことを確かめる。",
+  "drawable": [
+    {
+      "name": "横の流れと重ねる範囲のある縦に積む図",
+      "figure": {
+        "kind": "stack",
+        "title": "Transformer のエンコーダ",
+        "caption": "注意機構と全結合層を、残差接続をはさんで 6 回重ねる。",
+        "blocks": [
+          {
+            "label": "入力の埋め込み"
+          },
+          {
+            "label": "自己注意"
+          },
+          {
+            "label": "足し算と正規化"
+          },
+          {
+            "label": "全結合層"
+          },
+          {
+            "label": "足し算と正規化"
+          }
+        ],
+        "skips": [
+          {
+            "from": 0,
+            "to": 2,
+            "label": "残差"
+          }
+        ],
+        "repeat": {
+          "from": 1,
+          "to": 4,
+          "label": "× 6"
+        }
+      }
+    },
+    {
+      "name": "手順",
+      "figure": {
+        "kind": "steps",
+        "title": "k-means の反復手順",
+        "caption": "割り当てと中心の更新を、変わらなくなるまでくり返す。",
+        "items": [
+          {
+            "label": "初期化"
+          },
+          {
+            "label": "割り当て"
+          },
+          {
+            "label": "中心の更新"
+          }
+        ]
+      }
+    },
+    {
+      "name": "4 段の木",
+      "figure": {
+        "kind": "tree",
+        "caption": "木の大きさ。",
+        "style": "branches",
+        "root": {
+          "label": "節1",
+          "children": [
+            {
+              "label": "節2",
+              "children": [
+                {
+                  "label": "節3",
+                  "children": [
+                    {
+                      "label": "葉4"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "データの線だけの関数のグラフ",
+      "figure": {
+        "kind": "function_plot",
+        "caption": "値は少しずつ増える。",
+        "x": {
+          "min": 1,
+          "max": 100
+        },
+        "data": [
+          {
+            "label": "値",
+            "points": [
+              [
+                1,
+                1
+              ],
+              [
+                10,
+                2
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "対数の軸で 0 より大きい点だけのデータの線",
+      "figure": {
+        "kind": "function_plot",
+        "caption": "値は少しずつ増える。",
+        "x": {
+          "min": 1,
+          "max": 100
+        },
+        "data": [
+          {
+            "label": "値",
+            "points": [
+              [
+                1,
+                1
+              ],
+              [
+                10,
+                2
+              ]
+            ]
+          }
+        ],
+        "y": {
+          "log": true
+        }
+      }
+    },
+    {
+      "name": "マス目",
+      "figure": {
+        "kind": "grid",
+        "caption": "対角のマスが大きい。",
+        "panels": [
+          {
+            "row_labels": [
+              "行1",
+              "行2"
+            ],
+            "col_labels": [
+              "列1",
+              "列2"
+            ],
+            "cells": [
+              [
+                "0.9",
+                "0.1"
+              ],
+              [
+                "0.2",
+                "0.8"
+              ]
+            ],
+            "highlight": [
+              [
+                0,
+                0
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "列の見出しが列より少ないマス目",
+      "figure": {
+        "kind": "grid",
+        "caption": "対角のマスが大きい。",
+        "panels": [
+          {
+            "row_labels": [
+              "行1",
+              "行2"
+            ],
+            "col_labels": [
+              "列1"
+            ],
+            "cells": [
+              [
+                "0.9",
+                "0.1"
+              ],
+              [
+                "0.2",
+                "0.8"
+              ]
+            ],
+            "highlight": [
+              [
+                0,
+                0
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "全結合のニューラルネットワーク",
+      "figure": {
+        "kind": "neural_network",
+        "caption": "全結合の 2 層。",
+        "panels": [
+          {
+            "neurons": [
+              3,
+              2
+            ],
+            "connect": "full",
+            "layer_labels": [
+              "入力",
+              "出力"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "層の名前が層より少ないニューラルネットワーク",
+      "figure": {
+        "kind": "neural_network",
+        "caption": "全結合の 2 層。",
+        "panels": [
+          {
+            "neurons": [
+              3,
+              2
+            ],
+            "connect": "full",
+            "layer_labels": [
+              "入力"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "重みの位置が決まる重みの共有",
+      "figure": {
+        "kind": "neural_network",
+        "caption": "全結合の 2 層。",
+        "panels": [
+          {
+            "neurons": [
+              6,
+              4
+            ],
+            "connect": "local",
+            "layer_labels": [
+              "入力",
+              "出力"
+            ],
+            "kernel": 3,
+            "shared": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "重みを共有しない局所接続で、数が畳み込みとして合わない",
+      "figure": {
+        "kind": "neural_network",
+        "caption": "全結合の 2 層。",
+        "panels": [
+          {
+            "neurons": [
+              5,
+              2
+            ],
+            "connect": "local",
+            "layer_labels": [
+              "入力",
+              "出力"
+            ],
+            "kernel": 3
+          }
+        ]
+      }
+    },
+    {
+      "name": "やりとり",
+      "figure": {
+        "kind": "sequence",
+        "caption": "利用者が質問し、アプリが答える。",
+        "actors": [
+          "利用者",
+          "アプリ"
+        ],
+        "messages": [
+          {
+            "from": 0,
+            "to": 1,
+            "label": "質問"
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "label": "回答",
+            "reply": true
+          }
+        ]
+      }
+    }
+  ],
+  "not_drawable": [
+    {
+      "name": "横の流れが範囲外の箱を指す",
+      "figure": {
+        "kind": "stack",
+        "title": "Transformer のエンコーダ",
+        "caption": "注意機構と全結合層を、残差接続をはさんで 6 回重ねる。",
+        "blocks": [
+          {
+            "label": "入力の埋め込み"
+          },
+          {
+            "label": "自己注意"
+          },
+          {
+            "label": "足し算と正規化"
+          },
+          {
+            "label": "全結合層"
+          },
+          {
+            "label": "足し算と正規化"
+          }
+        ],
+        "skips": [
+          {
+            "from": 0,
+            "to": 5
+          }
+        ],
+        "repeat": {
+          "from": 1,
+          "to": 4,
+          "label": "× 6"
+        }
+      }
+    },
+    {
+      "name": "重ねる範囲が逆順",
+      "figure": {
+        "kind": "stack",
+        "title": "Transformer のエンコーダ",
+        "caption": "注意機構と全結合層を、残差接続をはさんで 6 回重ねる。",
+        "blocks": [
+          {
+            "label": "入力の埋め込み"
+          },
+          {
+            "label": "自己注意"
+          },
+          {
+            "label": "足し算と正規化"
+          },
+          {
+            "label": "全結合層"
+          },
+          {
+            "label": "足し算と正規化"
+          }
+        ],
+        "skips": [
+          {
+            "from": 0,
+            "to": 2,
+            "label": "残差"
+          }
+        ],
+        "repeat": {
+          "from": 3,
+          "to": 1,
+          "label": "× 2"
+        }
+      }
+    },
+    {
+      "name": "くり返す手順が範囲外",
+      "figure": {
+        "kind": "steps",
+        "title": "k-means の反復手順",
+        "caption": "割り当てと中心の更新を、変わらなくなるまでくり返す。",
+        "items": [
+          {
+            "label": "初期化"
+          },
+          {
+            "label": "割り当て"
+          },
+          {
+            "label": "中心の更新"
+          }
+        ],
+        "repeat": {
+          "from": 0,
+          "to": 3
+        }
+      }
+    },
+    {
+      "name": "5 段の木",
+      "figure": {
+        "kind": "tree",
+        "caption": "木の大きさ。",
+        "style": "branches",
+        "root": {
+          "label": "節1",
+          "children": [
+            {
+              "label": "節2",
+              "children": [
+                {
+                  "label": "節3",
+                  "children": [
+                    {
+                      "label": "節4",
+                      "children": [
+                        {
+                          "label": "葉5"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "葉が 9 個の木",
+      "figure": {
+        "kind": "tree",
+        "caption": "木の大きさ。",
+        "style": "branches",
+        "root": {
+          "label": "節1",
+          "children": [
+            {
+              "label": "節2",
+              "children": [
+                {
+                  "label": "葉3"
+                },
+                {
+                  "label": "葉3"
+                },
+                {
+                  "label": "葉3"
+                }
+              ]
+            },
+            {
+              "label": "節2",
+              "children": [
+                {
+                  "label": "葉3"
+                },
+                {
+                  "label": "葉3"
+                },
+                {
+                  "label": "葉3"
+                }
+              ]
+            },
+            {
+              "label": "節2",
+              "children": [
+                {
+                  "label": "葉3"
+                },
+                {
+                  "label": "葉3"
+                },
+                {
+                  "label": "葉3"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "縦軸の範囲が逆",
+      "figure": {
+        "kind": "function_plot",
+        "caption": "値は少しずつ増える。",
+        "x": {
+          "min": 1,
+          "max": 100
+        },
+        "data": [
+          {
+            "label": "値",
+            "points": [
+              [
+                1,
+                1
+              ],
+              [
+                10,
+                2
+              ]
+            ]
+          }
+        ],
+        "y": {
+          "min": 10,
+          "max": 0
+        }
+      }
+    },
+    {
+      "name": "横軸の最小と最大が同じ",
+      "figure": {
+        "kind": "function_plot",
+        "caption": "値は少しずつ増える。",
+        "x": {
+          "min": 1,
+          "max": 1
+        },
+        "data": [
+          {
+            "label": "値",
+            "points": [
+              [
+                1,
+                1
+              ],
+              [
+                10,
+                2
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "対数の横軸に 0 以下の補助線",
+      "figure": {
+        "kind": "function_plot",
+        "caption": "値は少しずつ増える。",
+        "x": {
+          "min": 1,
+          "max": 100,
+          "log": true
+        },
+        "data": [
+          {
+            "label": "値",
+            "points": [
+              [
+                1,
+                1
+              ],
+              [
+                10,
+                2
+              ]
+            ]
+          }
+        ],
+        "marks": [
+          {
+            "x": -1,
+            "label": "下限"
+          }
+        ]
+      }
+    },
+    {
+      "name": "対数の縦軸に 0 の点",
+      "figure": {
+        "kind": "function_plot",
+        "caption": "値は少しずつ増える。",
+        "x": {
+          "min": 1,
+          "max": 100
+        },
+        "data": [
+          {
+            "label": "値",
+            "points": [
+              [
+                1,
+                1
+              ],
+              [
+                10,
+                0
+              ]
+            ]
+          }
+        ],
+        "y": {
+          "log": true
+        }
+      }
+    },
+    {
+      "name": "線が合わせて 5 本",
+      "figure": {
+        "kind": "function_plot",
+        "caption": "値は少しずつ増える。",
+        "x": {
+          "min": 1,
+          "max": 100
+        },
+        "data": [
+          {
+            "label": "線1",
+            "points": [
+              [
+                1,
+                1
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "label": "線2",
+            "points": [
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ]
+            ]
+          },
+          {
+            "label": "線3",
+            "points": [
+              [
+                1,
+                3
+              ],
+              [
+                2,
+                4
+              ]
+            ]
+          },
+          {
+            "label": "線4",
+            "points": [
+              [
+                1,
+                4
+              ],
+              [
+                2,
+                5
+              ]
+            ]
+          }
+        ],
+        "series": [
+          {
+            "label": "式",
+            "expr": "x"
+          }
+        ]
+      }
+    },
+    {
+      "name": "行ごとにマスの数が違う",
+      "figure": {
+        "kind": "grid",
+        "caption": "対角のマスが大きい。",
+        "panels": [
+          {
+            "row_labels": [
+              "行1",
+              "行2"
+            ],
+            "col_labels": [
+              "列1",
+              "列2"
+            ],
+            "cells": [
+              [
+                "0.9",
+                "0.1"
+              ],
+              [
+                "0.2"
+              ]
+            ],
+            "highlight": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "列の見出しが列より多い",
+      "figure": {
+        "kind": "grid",
+        "caption": "対角のマスが大きい。",
+        "panels": [
+          {
+            "row_labels": [
+              "行1",
+              "行2"
+            ],
+            "col_labels": [
+              "列1",
+              "列2",
+              "列3"
+            ],
+            "cells": [
+              [
+                "0.9",
+                "0.1"
+              ],
+              [
+                "0.2",
+                "0.8"
+              ]
+            ],
+            "highlight": [
+              [
+                0,
+                0
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "行の見出しが行より多い",
+      "figure": {
+        "kind": "grid",
+        "caption": "対角のマスが大きい。",
+        "panels": [
+          {
+            "row_labels": [
+              "行1",
+              "行2",
+              "行3"
+            ],
+            "col_labels": [
+              "列1",
+              "列2"
+            ],
+            "cells": [
+              [
+                "0.9",
+                "0.1"
+              ],
+              [
+                "0.2",
+                "0.8"
+              ]
+            ],
+            "highlight": [
+              [
+                0,
+                0
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "強調するマスが範囲外",
+      "figure": {
+        "kind": "grid",
+        "caption": "対角のマスが大きい。",
+        "panels": [
+          {
+            "row_labels": [
+              "行1",
+              "行2"
+            ],
+            "col_labels": [
+              "列1",
+              "列2"
+            ],
+            "cells": [
+              [
+                "0.9",
+                "0.1"
+              ],
+              [
+                "0.2",
+                "0.8"
+              ]
+            ],
+            "highlight": [
+              [
+                2,
+                0
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "層の名前が層より多い",
+      "figure": {
+        "kind": "neural_network",
+        "caption": "全結合の 2 層。",
+        "panels": [
+          {
+            "neurons": [
+              3,
+              2
+            ],
+            "connect": "full",
+            "layer_labels": [
+              "入力",
+              "中間",
+              "出力"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "止めたニューロンが範囲外",
+      "figure": {
+        "kind": "neural_network",
+        "caption": "全結合の 2 層。",
+        "panels": [
+          {
+            "neurons": [
+              3,
+              2
+            ],
+            "connect": "full",
+            "layer_labels": [
+              "入力",
+              "出力"
+            ],
+            "dropped": [
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "重みの共有を指定したのに、重みの位置が決まらない",
+      "figure": {
+        "kind": "neural_network",
+        "caption": "全結合の 2 層。",
+        "panels": [
+          {
+            "neurons": [
+              5,
+              2
+            ],
+            "connect": "local",
+            "layer_labels": [
+              "入力",
+              "出力"
+            ],
+            "kernel": 3,
+            "shared": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "メッセージが範囲外の登場者を指す",
+      "figure": {
+        "kind": "sequence",
+        "caption": "利用者が質問し、アプリが答える。",
+        "actors": [
+          "利用者",
+          "アプリ"
+        ],
+        "messages": [
+          {
+            "from": 0,
+            "to": 2,
+            "label": "質問"
+          }
+        ]
+      }
+    }
+  ],
+  "not_drawable_in_learning_app_only": [
+    {
+      "name": "計算器で読めない式",
+      "figure": {
+        "kind": "function_plot",
+        "caption": "値は少しずつ増える。",
+        "x": {
+          "min": 1,
+          "max": 100
+        },
+        "series": [
+          {
+            "label": "式",
+            "expr": "alert(1)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "範囲に描ける点が 1 つもない式",
+      "figure": {
+        "kind": "function_plot",
+        "caption": "値は少しずつ増える。",
+        "x": {
+          "min": -2,
+          "max": -1
+        },
+        "series": [
+          {
+            "label": "式",
+            "expr": "sqrt(x)"
+          }
+        ]
+      }
+    }
+  ]
+}

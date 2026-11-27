@@ -3,6 +3,8 @@
 図の見直しでモデルが直した図を、回答に出す前に確かめるために使う。
 スキーマの正は packages/contracts/figure にある。chat-core だけで動くように、
 同じスキーマを figure_schema.json に同梱し、テストで contracts と同じであることを守る。
+スキーマでは書けない「描けるか」の条件は、learning-app と同じ例（packages/contracts/figure-cases）で
+テストし、判定がずれないことを守る。
 同梱し直すときは、chat-core のディレクトリで次を実行する。
 
     jq -s . ../contracts/figure/quri-figure.json ../contracts/figure/schemas/*.json \
