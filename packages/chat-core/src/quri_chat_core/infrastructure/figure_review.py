@@ -1,7 +1,7 @@
 """回答の図を、出す前にモデルに見直させる。
 
 形式が正しい図でも、内容に誤りがあることが多い（quri#1935 の実験では 41%）。
-回答の quri-figure ブロックが閉じたら、質問・図の前の本文・図の JSON をモデルに渡し、
+回答の quri-figure ブロックが閉じたら、直前のやりとり・質問・図の前の本文・図の JSON をモデルに渡し、
 誤りを見つけて直させる。見直しが終わるまで、図とその後の本文は出さない。
 方針は quri の docs/adr/20261112T0722_adr_chatbot-answer-figures.md と open-quri#252 にある。
 """
@@ -20,6 +20,8 @@ from pydantic_ai.models import Model
 from pydantic_ai.usage import RunUsage
 
 from quri_chat_core.application.chat_engine_event import FigureDrawing, TextDelta
+from quri_chat_core.domain.entities.message import Message
+from quri_chat_core.domain.value_objects.message_role import MessageRole
 from quri_chat_core.infrastructure.figure_validation import figure_problems
 
 logger = logging.getLogger(__name__)
@@ -30,7 +32,7 @@ _REVIEW_BUDGET_SECONDS = 20
 # 直した図が描けないときに、問題を伝えて直させる回数
 _OUTPUT_RETRIES = 2
 
-_REVIEW_INSTRUCTIONS = """You check a figure before it is shown to a student. You get the question, the answer text written before the figure, and the figure JSON (`quri-figure`). You do not see an image; the app draws the JSON as follows:
+_REVIEW_INSTRUCTIONS = """You check a figure before it is shown to a student. You get the previous exchange when there is one (the question may refer to it, such as "redraw the last figure"), the question, the answer text written before the figure, and the figure JSON (`quri-figure`). You do not see an image; the app draws the JSON as follows:
 - `steps` numbers the items 1, 2, 3... by itself; `repeat` draws a loop over the items by index.
 - `function_plot` evaluates each `expr` over x.min..x.max; `data` lines go through their points; `marks` are vertical lines at x.
 - `vectors` and `scatter` with equal_axes draw both axes at the same scale; vectors start at `from` and end at `to`.
@@ -80,6 +82,7 @@ async def review_figure(
     answer_before: str,
     figure_json: str,
     usage: RunUsage,
+    previous_exchange: tuple[Message, ...] = (),
 ) -> str | None:
     """図を見直し、出す図の JSON を返す。図を出さないときは None を返す。
 
@@ -87,6 +90,7 @@ async def review_figure(
     問題を伝えて直させる。それでも描けないときや、見直しに失敗したときは、
     誤りを含むかもしれない図を出すより、図を外して本文だけにする。
     使ったトークンは、直させた分も含めて usage に足す。
+    previous_exchange は直前のやりとり。「さっきの図を描き直して」のような続きの質問で、何を指すかを分からせる。
     """
     started = time.monotonic()
     original_problems = _json_problems(figure_json, "The figure")
@@ -122,7 +126,7 @@ async def review_figure(
         return review
 
     prompt = (
-        f"Question:\n{question}\n\n"
+        _previous_exchange_text(previous_exchange) + f"Question:\n{question}\n\n"
         f"Answer text before the figure:\n{answer_before}\n\n"
         f"Figure JSON:\n{figure_json}"
     )
@@ -144,6 +148,16 @@ async def review_figure(
         case FigureUnfixable():
             _log_outcome("unfixable", started, len(review.problems))
             return None
+
+
+def _previous_exchange_text(messages: tuple[Message, ...]) -> str:
+    speakers = {MessageRole.USER: "Student", MessageRole.ASSISTANT: "Assistant"}
+    turns = [
+        f"{speakers[message.role]}:\n{message.content}"
+        for message in messages
+        if message.role in speakers
+    ]
+    return f"Previous exchange:\n{'\n\n'.join(turns)}\n\n" if turns else ""
 
 
 def _log_outcome(outcome: str, started: float, problem_count: int = 0) -> None:

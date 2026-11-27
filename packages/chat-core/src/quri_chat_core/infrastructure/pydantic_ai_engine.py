@@ -304,6 +304,7 @@ class PydanticAIChatEngine:
                 lambda answer_before, figure_json: review_figure(
                     self._model,
                     question=message,
+                    previous_exchange=history[-2:],
                     answer_before=answer_before,
                     figure_json=figure_json,
                     usage=review_usage,

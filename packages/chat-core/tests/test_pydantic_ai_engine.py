@@ -238,6 +238,43 @@ class TestFiguresEnabled:
         text = "".join(event.content for event in events if isinstance(event, TextDelta))
         assert text == answer.replace(json.dumps(figure), json.dumps(fixed))
 
+    async def test_続きの質問では直前のやりとりも見直しに渡す(self) -> None:
+        figure = {"kind": "steps", "caption": "手順。", "items": [{"label": "a"}, {"label": "b"}]}
+        answer = f"描き直しました。\n\n```quri-figure\n{json.dumps(figure)}\n```\n"
+        previous_answer = "学習曲線です。\n\n```quri-figure\n{}\n```"
+        history = (
+            _make_message(MessageRole.USER, "学習曲線を図にして"),
+            _make_message(MessageRole.ASSISTANT, previous_answer),
+        )
+        prompts: list[str] = []
+
+        async def stream_answer(  # pragma: no cover
+            _messages: list[ModelMessage], _info: AgentInfo
+        ) -> AsyncIterator[str]:
+            yield answer
+
+        def review(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+            prompts.extend(
+                str(part.content)
+                for message in messages
+                for part in message.parts
+                if isinstance(part, UserPromptPart)
+            )
+            tool = next(tool for tool in info.output_tools if tool.name.endswith("FigureCorrect"))
+            return ModelResponse(parts=[ToolCallPart(tool_name=tool.name, args={})])
+
+        engine = PydanticAIChatEngine(
+            model=FunctionModel(function=review, stream_function=stream_answer),
+            figures_enabled=True,
+        )
+        question = "さっきの図を対数の軸で描き直して"
+        _ = [event async for event in engine.stream_response(question, history)]
+
+        assert len(prompts) == 1
+        assert "学習曲線を図にして" in prompts[0]
+        assert previous_answer in prompts[0]
+        assert question in prompts[0]
+
     async def test_有効にすると図を書いている間をクライアントに合図する(self) -> None:
         figure = {"kind": "steps", "caption": "手順。", "items": [{"label": "a"}, {"label": "b"}]}
         answer = f"手順です。\n```quri-figure\n{json.dumps(figure)}\n```\n以上です。"
