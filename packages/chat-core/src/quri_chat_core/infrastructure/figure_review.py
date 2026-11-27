@@ -215,7 +215,7 @@ class FigureBlockReviewer:
         self._drawing = False
 
     async def feed(self, chunk: str) -> AsyncIterator[TextDelta | FigureDrawing]:
-        """テキストの断片を受け取り、今出してよいテキストと、図を書いている間の合図を順に返す。"""
+        """テキストの断片を受け取り、今出してよいテキストと、図を書き始めてから見直し終えるまでの間の合図を順に返す。"""
         self._pending += chunk
         async for event in self._release(at_end=False):
             yield event

@@ -43,7 +43,7 @@ class TextDelta:
 
 @dataclass(frozen=True)
 class FigureDrawing:
-    """図を書いている間かどうか（UI: 「図を描いています…」）。図を見直し終えるまで、図とその後の本文は流れない"""
+    """図を書き始めてから見直し終えるまでの間かどうか（UI: 「図を検証中...」）。この間は、図とその後の本文は流れない"""
 
     drawing: bool
 

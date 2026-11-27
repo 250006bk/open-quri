@@ -62,7 +62,7 @@ class TextDeltaEvent:
 
 @dataclass(frozen=True)
 class FigureDrawingEvent:
-    """図を書いている間かどうか。SSE の data-figure になり、保存する本文には入れない"""
+    """図を書き始めてから見直し終えるまでの間かどうか。SSE の data-figure になり、保存する本文には入れない"""
 
     drawing: bool
 
