@@ -23,10 +23,12 @@
     "preview": "vite preview",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
-    "test:math-layout": "node scripts/check-chat-math-layout.mjs"
+    "test:math-layout": "node scripts/check-chat-math-layout.mjs",
+    "test:figure-layout": "node scripts/check-chat-figure-layout.mjs"
   },
   "dependencies": {
     "@auth0/auth0-react": "^2.15.0",
+    "@cfworker/json-schema": "4.1.1",
     "@quri/auth-react": "workspace:*",
     "@quri/contracts": "workspace:*",
     "@quri/material-viewer": "workspace:*",
@@ -46,6 +48,7 @@
     "@zip.js/zip.js": "^2.17.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "html-to-image": "1.11.13",
     "katex": "^0.16.45",
     "lucide-react": "^0.562.0",
     "msw": "^2.12.7",

@@ -14,7 +14,9 @@ export function StreamingStatus({ phase }: StreamingStatusProps) {
   return (
     <div className="flex items-center gap-2 py-2 text-sm text-muted-foreground">
       <Loader2 className="size-4 animate-spin" />
-      <span>{t('chat_streaming_thinking')}</span>
+      <span>
+        {phase === 'figure' ? t('chat_streaming_verifying_figure') : t('chat_streaming_thinking')}
+      </span>
     </div>
   )
 }

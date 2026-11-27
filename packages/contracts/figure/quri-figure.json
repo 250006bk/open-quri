@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "quri-figure",
+  "title": "QuriFigure",
+  "$comment": "ChatBot の回答の quri-figure コードブロックに書く JSON（図の形式）。ADR: quri の docs/adr/20261112T0722_adr_chatbot-answer-figures.md",
+  "description": "図の種類（kind）と値だけを持つ。描き方の指定やプログラムは含めず、learning-app が描く。discriminator は kind フィールド。",
+  "oneOf": [
+    {
+      "$ref": "schemas/steps.json"
+    },
+    {
+      "$ref": "schemas/function-plot.json"
+    },
+    {
+      "$ref": "schemas/vectors.json"
+    },
+    {
+      "$ref": "schemas/bars.json"
+    },
+    {
+      "$ref": "schemas/grid.json"
+    },
+    {
+      "$ref": "schemas/neural-network.json"
+    },
+    {
+      "$ref": "schemas/stack.json"
+    },
+    {
+      "$ref": "schemas/tree.json"
+    },
+    {
+      "$ref": "schemas/scatter.json"
+    },
+    {
+      "$ref": "schemas/sequence.json"
+    }
+  ]
+}

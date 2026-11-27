@@ -213,3 +213,48 @@ print("hello")
     )
   })
 })
+
+describe('ChatMarkdown — 図の形式（quri-figure）', () => {
+  const figure = {
+    kind: 'bars',
+    title: '重みのメモリ',
+    caption: 'INT8 にすると、重みのメモリは FP32 の 4 分の 1 になる。',
+    items: [
+      { label: 'FP32', value: 28, emphasis: true },
+      { label: 'INT8', value: 7 },
+    ],
+  }
+  const block = (code: string) =>
+    `説明の本文。\n\n\`\`\`quri-figure\n${code}\n\`\`\`\n\n続きの本文。`
+
+  it('図の形式のコードブロックを図として描く', async () => {
+    render(<ChatMarkdown>{block(JSON.stringify(figure))}</ChatMarkdown>)
+
+    expect(await screen.findByRole('img', { name: figure.caption })).toBeInTheDocument()
+    expect(screen.getByText('説明の本文。')).toBeInTheDocument()
+    expect(screen.getByText('続きの本文。')).toBeInTheDocument()
+  })
+
+  // 図のコードは遅延読み込みなので、正しい図が出るのを待ってから「出ないもの」を確かめる
+  const withValidFigure = (rest: string) =>
+    `\`\`\`quri-figure\n${JSON.stringify(figure)}\n\`\`\`\n\n${rest}`
+
+  it('図の形式に合わないときは、コードも図も出さずに本文だけを表示する', async () => {
+    const invalid = block(JSON.stringify({ ...figure, color: '#ff0000' }))
+    const { container } = render(<ChatMarkdown>{withValidFigure(invalid)}</ChatMarkdown>)
+
+    await screen.findByRole('img', { name: figure.caption })
+    expect(screen.getAllByRole('figure')).toHaveLength(1)
+    expect(screen.getByText('続きの本文。')).toBeInTheDocument()
+    expect(container.textContent).not.toContain('#ff0000')
+  })
+
+  it('ストリーミングで閉じていない図の形式は、JSON を表示しない', async () => {
+    const partial = `説明の本文。\n\n\`\`\`quri-figure\n${JSON.stringify(figure).slice(0, 40)}`
+    const { container } = render(<ChatMarkdown>{withValidFigure(partial)}</ChatMarkdown>)
+
+    await screen.findByRole('img', { name: figure.caption })
+    expect(screen.getAllByRole('figure')).toHaveLength(1)
+    expect(container.textContent).not.toContain('"kind"')
+  })
+})

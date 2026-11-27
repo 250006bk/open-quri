@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/grid.json",
+  "title": "QuriFigureGrid",
+  "description": "行列のマス目や表。変形の前と後は、表を 2〜3 枚並べる。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "caption",
+    "panels"
+  ],
+  "properties": {
+    "kind": {
+      "const": "grid"
+    },
+    "title": {
+      "$ref": "common.json#/$defs/title"
+    },
+    "caption": {
+      "$ref": "common.json#/$defs/caption"
+    },
+    "panels": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+        "$ref": "#/$defs/panel"
+      }
+    }
+  },
+  "$defs": {
+    "panel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cells"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "表の題"
+        },
+        "row_labels": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "maxLength": 40
+          }
+        },
+        "col_labels": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "maxLength": 40
+          }
+        },
+        "cells": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "items": {
+              "type": [
+                "string",
+                "number"
+              ],
+              "maxLength": 40
+            }
+          }
+        },
+        "highlight": {
+          "type": "array",
+          "maxItems": 24,
+          "description": "強調するマスの [行, 列]",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "common.json#/$defs/index"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        }
+      },
+      "title": "QuriFigureGridPanel",
+      "description": "マス目 1 枚。前と後を並べるときは 2〜3 枚にする"
+    }
+  }
+}

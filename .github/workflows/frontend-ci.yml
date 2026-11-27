@@ -102,6 +102,12 @@ jobs:
           "$CHROMIUM_EXECUTABLE_PATH" --version
           pnpm --filter learning-app test:math-layout
 
+      # 図はスマホの幅でも、本文からはみ出さず、文字が切れたり重なったりしないことを測る
+      - name: Verify chat figure layout in Chromium
+        env:
+          CHROMIUM_EXECUTABLE_PATH: /usr/bin/chromium
+        run: pnpm --filter learning-app test:figure-layout
+
       # hover・見切れ・要素の位置など、jsdom では計算されないレイアウトに依存する振る舞いを
       # Storybook の play function で検証する。
       - name: Run Storybook play functions in Chromium

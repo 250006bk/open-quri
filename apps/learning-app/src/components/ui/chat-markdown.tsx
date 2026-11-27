@@ -1,10 +1,37 @@
 import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown'
-import { Children, createContext, createElement, isValidElement, useContext } from 'react'
+import { ErrorBoundary } from 'react-error-boundary'
+import {
+  Children,
+  createContext,
+  createElement,
+  isValidElement,
+  lazy,
+  Suspense,
+  useContext,
+} from 'react'
 import type { ComponentProps, JSX, ReactElement } from 'react'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import { CodeBlock } from './code-block'
+
+/** 読み込みに失敗してから読み込み直すまでの時間。回答が流れている間に、届いた文字ごとに読み込み直さない。 */
+const FIGURE_RELOAD_DELAY_MS = 10_000
+
+/** 図のコードは図が出たときだけ読み込む。lazy は失敗を覚え続けるので、失敗したら少し待って作り直す。 */
+const loadChatFigureBlock = () =>
+  lazy(() =>
+    import('./chat-figure/chat-figure-block').catch((error: unknown) => {
+      setTimeout(() => {
+        ChatFigureBlock = loadChatFigureBlock()
+      }, FIGURE_RELOAD_DELAY_MS)
+      throw error
+    })
+  )
+let ChatFigureBlock = loadChatFigureBlock()
+
+/** モデルが図の形式（JSON）を書くコードブロックの言語名。 */
+const FIGURE_LANGUAGE_CLASS = 'language-quri-figure'
 
 type MarkdownElementProps<Tag extends keyof JSX.IntrinsicElements> = ComponentProps<Tag> &
   ExtraProps
@@ -89,7 +116,7 @@ const autoDirectionComponents = Object.fromEntries(
   autoDirectionTags.map((tag) => [tag, autoDirection(tag)])
 ) as Pick<Components, (typeof autoDirectionTags)[number]>
 
-/** fenced code block は <pre><code class="language-*"> で来るので、言語と本文を取り出して CodeBlock に委譲する */
+/** fenced code block は <pre><code class="language-*"> で来るので、言語と本文を取り出し、図の形式は図に、それ以外は CodeBlock に委譲する */
 function PreRenderer({ children }: { children?: React.ReactNode }) {
   if (!isValidElement(children))
     return (
@@ -101,11 +128,21 @@ function PreRenderer({ children }: { children?: React.ReactNode }) {
   const props = codeEl.props as Record<string, unknown>
   const className = props.className as string | undefined
   const codeChildren = props.children as React.ReactNode
-  const language = /language-(\w+)/.exec(className ?? '')?.[1]
   const code = Children.toArray(codeChildren)
     .filter((c): c is string => typeof c === 'string')
     .join('')
     .replace(/\n$/, '')
+  if (className?.split(/\s+/).includes(FIGURE_LANGUAGE_CLASS)) {
+    return (
+      // 図の読み込みや描画に失敗しても、図だけを出さずに回答の本文は読めるようにする
+      <ErrorBoundary resetKeys={[code]} fallback={null}>
+        <Suspense fallback={null}>
+          <ChatFigureBlock code={code} />
+        </Suspense>
+      </ErrorBoundary>
+    )
+  }
+  const language = /language-(\w+)/.exec(className ?? '')?.[1]
   return <CodeBlock code={code} language={language} />
 }
 

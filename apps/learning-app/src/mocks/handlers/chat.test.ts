@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { setupServer } from 'msw/node'
 import type { components } from '@quri/contracts/types'
 
+import { getMockResponse } from '../data/sample-responses'
 import { chatHandlers, resetChatState } from './chat'
 
 const server = setupServer(...chatHandlers)
@@ -218,6 +219,28 @@ describe('Chat API Handler', () => {
       detail: 'invalid request',
       error_code: null,
     })
+  })
+
+  it('図を含む回答では、本物のサーバーと同じく図の前後に data-figure を送り、本文は変えない', async () => {
+    const response = await postChat({ message: '畳み込み層と全結合層の違いを図で教えて' })
+    const events = (await response.text())
+      .split('\n\n')
+      .filter((line) => line.startsWith('data: {'))
+      .map(
+        (line) =>
+          JSON.parse(line.slice('data: '.length)) as { type: string; [key: string]: unknown }
+      )
+    const deltas = events.filter((event) => event.type === 'text-delta')
+    const text = deltas.map((event) => event.delta).join('')
+    const figureDelta = events.findIndex((event) =>
+      String(event.delta ?? '').includes('```quri-figure')
+    )
+
+    expect(text).toBe(getMockResponse('畳み込み層と全結合層の違いを図で教えて').response)
+    expect(
+      events.filter((event) => event.type === 'data-figure').map((event) => event.data)
+    ).toEqual([{ drawing: true }, { drawing: false }])
+    expect(events[figureDelta - 1]).toEqual({ type: 'data-figure', data: { drawing: false } })
   })
 
   it('stores sequence metadata and current leaf for a new message', async () => {

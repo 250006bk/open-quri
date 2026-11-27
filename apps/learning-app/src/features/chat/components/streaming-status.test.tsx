@@ -19,6 +19,12 @@ describe('StreamingStatus', () => {
     expect(screen.queryByText('考え中...')).not.toBeInTheDocument()
   })
 
+  it('phase が figure のとき「考え中...」ではなく「図を検証中...」を表示する（図を見直し終えるまで本文が止まるため）', () => {
+    render(<StreamingStatus phase="figure" />)
+    expect(screen.getByText('図を検証中...')).toBeInTheDocument()
+    expect(screen.queryByText('考え中...')).not.toBeInTheDocument()
+  })
+
   it('phase が generating のとき何も表示しない（応答本文のストリーミング自体が進行を示すため）', () => {
     render(<StreamingStatus phase="generating" />)
     expect(screen.queryByText('考え中...')).not.toBeInTheDocument()

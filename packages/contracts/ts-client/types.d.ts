@@ -407,6 +407,8 @@ export interface paths {
          *        - reasoning: `reasoning-start` → `reasoning-delta`（0回以上）→ `reasoning-end`
          *        - tool: `tool-input-start` → `tool-input-available` → `tool-output-available`
          *        - text: `text-start` → `text-delta`（0回以上）
+         *        - figure: `data-figure`（drawing: true）→ `data-figure`（drawing: false）。図を書いている間を
+         *          知らせる。text-delta の間に現れ、エラーで終わると drawing: false を送らないことがある
          *        reasoning / tool の組は生成内容に応じて0回以上現れ、互いに前後しうる。
          *        `text-start` は最初の `text-delta` より前に1回だけ送信する。
          *     5. `text-end`: テキストブロック終了（id、`text-start` と同じID）

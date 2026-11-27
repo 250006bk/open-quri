@@ -56,7 +56,7 @@ export type TraceDraftStep =
   | { kind: 'tool'; toolCallId: string }
 
 /** ストリーミング中の処理ステータス */
-export type StreamingPhase = 'reasoning' | 'tool' | 'generating' | null
+export type StreamingPhase = 'reasoning' | 'tool' | 'generating' | 'figure' | null
 
 /** チャット画面に渡すストリーミング状態（phase + 進行中ツールステップ） */
 export type StreamingState = {
