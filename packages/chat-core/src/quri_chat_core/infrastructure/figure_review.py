@@ -160,7 +160,7 @@ def _previous_exchange_text(messages: tuple[Message, ...]) -> str:
 
 
 def _log_outcome(outcome: str, started: float, problem_count: int = 0) -> None:
-    # 問題の文面は質問や教材を引用しうるので、件数と時間だけを残す
+    # 問題の文面と直した図は Logfire の pydantic-ai のスパンに残るので、ここでは件数と時間だけを書く
     logger.info(
         "図の見直し: outcome=%s, problem_count=%d, seconds=%.1f",
         outcome,
