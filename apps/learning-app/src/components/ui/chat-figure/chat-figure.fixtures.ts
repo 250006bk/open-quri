@@ -353,4 +353,18 @@ export const quriFigureExamples = {
       },
     ],
   },
+  // 右端の登場者が自分に送るメッセージ。幅の狭い画面でも、折り返した文字が図の枠に収まるか確かめる
+  sequence_self_message: {
+    kind: 'sequence',
+    title: '非同期の処理',
+    caption: 'API が仕事をキューに入れ、右端のサーバーが取り出して自分で処理する。',
+    actors: ['利用者', 'ブラウザ', 'API', 'キュー', 'サーバー'],
+    messages: [
+      { from: 0, to: 1, label: '送信' },
+      { from: 1, to: 2, label: '処理を依頼' },
+      { from: 2, to: 3, label: '仕事を入れる' },
+      { from: 3, to: 4, label: '仕事を渡す' },
+      { from: 4, to: 4, label: '結果をデータベースに保存する', emphasis: true },
+    ],
+  },
 } satisfies Record<string, QuriFigure>
