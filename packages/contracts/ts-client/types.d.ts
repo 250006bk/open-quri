@@ -309,6 +309,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/materials/{material_id}/annotations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 教材に書いた自分の注釈の一覧を取得する
+         * @description 教材閲覧ページの注釈一覧に使う。自分がその教材に書いた注釈を区切らずにすべて返す。
+         *     並びは作成日時の新しい順で、同じ作成日時は ID の昇順。ページ順などへの並べ替えはクライアントが行う。
+         *     ドキュメントをまたいで同じ一覧を返す。
+         *
+         *     受講生として閲覧できない教材（提供終了したコースの教材・非公開の教材を含む）は、
+         *     本人の注釈があっても 404 を返す。
+         */
+        get: operations["listMaterialAnnotations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/materials/{material_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 教材にメモを作成する
+         * @description 教材閲覧ページでメモの自動保存の最初の送信に使う。ID はクライアントが発行する。
+         *
+         *     同じ ID のメモがこの教材に既にある場合は、新しく作らずに既存のメモを 200 で返す（再送しても重複しない）。
+         *     このとき要求の本文で上書きしないため、返った本文が送った本文と違えば、クライアントは続けて `updateNote` を送る。
+         */
+        post: operations["createMaterialNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 自分のメモを削除する
+         * @description 教材を閲覧できなくなった後や、教材が削除された後も削除できる。削除したメモは戻せない。
+         */
+        delete: operations["deleteNote"];
+        options?: never;
+        head?: never;
+        /**
+         * 自分のメモの本文を更新する
+         * @description メモの自動保存の 2 回目以降の送信に使う。本文を置き換え、作成日時とページ参照は変えない。
+         *     同時に更新した場合は後に保存した内容が残る。教材を閲覧できなくなった後や、教材が削除された後も更新できる。
+         */
+        patch: operations["updateNote"];
+        trace?: never;
+    };
     "/v1/chat": {
         parameters: {
             query?: never;
@@ -917,6 +990,48 @@ export interface components {
              */
             content_url_expires_in?: number | null;
         };
+        /**
+         * @description 教材に書いた注釈。`kind` で種類が分かれ、種類ごとに項目が違う。今の種類は `note`（メモ）だけで、種類は今後増える。
+         *     クライアントは知らない `kind` の注釈を表示せずに無視する
+         */
+        Annotation: components["schemas"]["Note"];
+        Note: {
+            /**
+             * Format: uuid
+             * @description 注釈のID。ID は注釈の種類をまたいで一意
+             * @example 7c9e6679-7425-40de-944b-e07fc1f90ae7
+             */
+            id: string;
+            /**
+             * @description 注釈の種類。メモは `note`。作成後は変わらない (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            kind: "note";
+            /** @description メモの本文。プレーンな文字列で、記法や HTML として解釈しない。改行を含むことがある */
+            body: string;
+            /** @description 記入時のページ参照。ページ参照なしで作ったメモ（Notebook の教材など）は null */
+            page: components["schemas"]["NotePageReference"] | null;
+            /**
+             * Format: date-time
+             * @description 作成日時。作成後は変わらず、新着順の基準になる
+             * @example 2026-11-18T10:00:00Z
+             */
+            created_at: string;
+        };
+        CreateNoteRequest: {
+            /**
+             * Format: uuid
+             * @description クライアントが発行する注釈のID。以降の更新・再送でも同じIDを使う。
+             *     推測できないよう UUIDv4（乱数）で発行する（推測できる ID は他の利用者に先に使われ、作成が 409 になりうる）
+             * @example 7c9e6679-7425-40de-944b-e07fc1f90ae7
+             */
+            id: string;
+            body: components["schemas"]["NoteBody"];
+            page?: components["schemas"]["CreateNotePageReference"];
+        };
+        UpdateNoteRequest: {
+            body: components["schemas"]["NoteBody"];
+        };
         QuizQuestionItem: {
             /**
              * Format: uuid
@@ -996,7 +1111,7 @@ export interface components {
             /** @description エラーメッセージ */
             detail: string;
             /**
-             * @description 機械可読のエラー識別子。`active_job_exists` / `material_not_indexed` / `material_not_attached_to_lecture` / `no_topic_attached` / `lambda_invoke_failed` / `invalid_explanation` / `quiz_disabled` / `document_not_found` / `reference_document_required` のいずれか。
+             * @description 機械可読のエラー識別子。`active_job_exists` / `material_not_indexed` / `material_not_attached_to_lecture` / `no_topic_attached` / `lambda_invoke_failed` / `invalid_explanation` / `quiz_disabled` / `document_not_found` / `reference_document_required` / `annotation_limit_reached` / `annotation_id_conflict` のいずれか。
              *     既存エラーは error_code 未設定で互換。
              */
             error_code?: string | null;
@@ -1285,6 +1400,42 @@ export interface components {
          * @enum {string|null}
          */
         FileType: "pdf" | "ipynb" | "txt" | null;
+        NotePageReference: {
+            /**
+             * @description 記入元のドキュメントのID。ドキュメントが削除されると null になり、ページ番号は残る
+             * @example 550e8400-e29b-41d4-a716-446655440010
+             */
+            document_id: string | null;
+            /**
+             * @description 記入時のページ番号（1 始まり）。教材の差し替えで今の PDF の総ページ数を超えることがあり、
+             *     移動できるかはクライアントが表示中のドキュメントに対して判定する。
+             * @example 3
+             */
+            page_number: number;
+        };
+        /**
+         * @description メモの本文。装飾のないプレーンな文字列で、記法や HTML として解釈しない。改行を含められる。
+         *     JavaScript の `String.prototype.trim` が取り除く文字だけからなる本文は不可。空でない本文の前後の空白は削らない。
+         *     U+0000 は含められない（PostgreSQL の text 型に保存できないため）。
+         *     長さはコードポイント単位で数える（JavaScript の `String.length` とは異なる）。
+         * @example 勾配は出力側から伝わる
+         */
+        NoteBody: string;
+        /** @description 記入時に表示していた PDF のドキュメントとページ。ページ参照のないメモでは省略する */
+        CreateNotePageReference: {
+            /**
+             * Format: uuid
+             * @description 記入時に表示していたドキュメントのID。対象の教材に属する PDF のドキュメントに限る
+             * @example 550e8400-e29b-41d4-a716-446655440010
+             */
+            document_id: string;
+            /**
+             * @description 記入時にビューアが現在ページとしていたページ番号（1 始まり）。
+             *     今の PDF の総ページ数とは照合しない（差し替えでページが減った直後の保存を拒否しないため）
+             * @example 3
+             */
+            page_number: number;
+        };
         RootParent: {
             /**
              * @description 第一階層に新しい sequence を作成する（最初のやりとりの編集）。
@@ -2383,6 +2534,309 @@ export interface operations {
              *     教材ごと削除済み（`error_code: document_not_found`）。これらは区別しない
              */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listMaterialAnnotations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 教材のID */
+                material_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 自分の注釈の一覧 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Annotation"][];
+                };
+            };
+            /** @description 認証エラー（トークンが無効または期限切れ） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description いずれのコースにも所属していない */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 教材が存在しない、または受講生として閲覧できない */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description material_id が UUID でない */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Omnicampus API 一時利用不可 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    createMaterialNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 教材のID */
+                material_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description 同じ ID のメモが既にあり、そのメモを返した */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Note"];
+                };
+            };
+            /** @description メモを作成した */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Note"];
+                };
+            };
+            /** @description 認証エラー（トークンが無効または期限切れ） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description いずれのコースにも所属していない */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 教材が存在しない、または受講生として閲覧できない */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /**
+             * @description この教材の自分の注釈が件数の上限に達している（`error_code: annotation_limit_reached`）、
+             *     または ID が別の注釈で使われている（`error_code: annotation_id_conflict`。その ID が使用中であることは分かるが、所有者や内容は返さない）
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /**
+             * @description 本文・ID・ページ参照が不正。ページ参照のドキュメントが対象の教材に属さない、削除済み、
+             *     または PDF でない場合を含む
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Omnicampus API 一時利用不可 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description メモのID */
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description メモを削除した */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 認証エラー（トークンが無効または期限切れ） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description いずれのコースにも所属していない */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /**
+             * @description メモが存在しない（削除済みを含む）、または自分のメモではない。
+             *     削除の再送で 404 が返った場合、クライアントは削除済みとして扱える
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description note_id が UUID でない */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Omnicampus API 一時利用不可 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description メモのID */
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description メモを更新した */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 認証エラー（トークンが無効または期限切れ） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description いずれのコースにも所属していない */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description メモが存在しない、または自分のメモではない */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 本文が不正、更新できない項目を含む、または note_id が UUID でない */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Omnicampus API 一時利用不可 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

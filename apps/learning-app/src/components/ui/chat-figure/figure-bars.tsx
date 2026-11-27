@@ -16,6 +16,7 @@ import {
 
 const LABEL_FONT_SIZE = 11
 const LABEL_LINE_HEIGHT = 13
+const MAX_LABEL_LINES = 2
 
 /** 縦の範囲。普通の目盛りは 0 を必ず含め、負の値の棒は 0 から下へ描く。 */
 function valueRange(values: number[], log: boolean): [number, number] {
@@ -41,8 +42,10 @@ export function FigureBars({
   )
   const left = 30 + Math.max(textWidth(formatNumber(top)), textWidth(formatNumber(bottom)))
   const slot = (width - left - 10) / items.length
-  // 名前は棒の幅で 2 行まで折り返す
-  const labels = items.map((item) => wrapText(item.label, slot - 4, LABEL_FONT_SIZE).slice(0, 2))
+  const wrapped = items.map((item) => wrapText(item.label, slot - 4, LABEL_FONT_SIZE))
+  // 2 行に収まらない名前は、切ると棒を見分けられないので、棒に番号を書いて名前は図の下に並べる
+  const numbered = wrapped.some((lines) => lines.length > MAX_LABEL_LINES)
+  const labels = numbered ? items.map((_, index) => [String(index + 1)]) : wrapped
   const labelHeight = Math.max(...labels.map((lines) => lines.length)) * LABEL_LINE_HEIGHT
   const area: PlotArea = { left, top: 20, width: width - left - 10, height: 200 }
   const height = area.top + area.height + 12 + labelHeight
@@ -102,6 +105,13 @@ export function FigureBars({
           xLabelY={height}
         />
       </FigureSvg>
+      {numbered && (
+        <ol className="mt-1.5 list-inside list-decimal text-xs text-muted-foreground">
+          {items.map((item, index) => (
+            <li key={`${item.label}-${index}`}>{item.label}</li>
+          ))}
+        </ol>
+      )}
       {log && <FigureNote>{t('chat_figure_log_scale_y')}</FigureNote>}
     </>
   )

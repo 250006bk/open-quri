@@ -6,7 +6,7 @@ import sqlite3
 from collections.abc import Callable
 from datetime import UTC, datetime
 from threading import Lock
-from typing import Any, TypeVar
+from typing import Any, TypeVar, override
 from uuid import UUID, uuid4
 
 from quri_chat_core.domain.entities.message import Message
@@ -19,6 +19,7 @@ from quri_chat_core.domain.errors import (
     ThreadCreationFailedError,
     ThreadNotFoundError,
 )
+from quri_chat_core.domain.thread_repository import ThreadRepository
 from quri_chat_core.domain.thread_summary import ThreadSummary
 from quri_chat_core.domain.trace.trace import Trace
 from quri_chat_core.domain.trace.trace_id import TraceId
@@ -243,7 +244,7 @@ def _json_to_trace(s: str | None, sequence_id: UUID) -> Trace | None:
 # ──────────────────────────────────────────────────────
 
 
-class SqliteThreadRepository:
+class SqliteThreadRepository(ThreadRepository):
     """ThreadRepository Protocol の SQLite 実装。
 
     単一ユーザー向けのため user_sub は受け取るが無視する。
@@ -265,21 +266,25 @@ class SqliteThreadRepository:
     # ThreadRepository Protocol メソッド (async → to_thread)
     # ──────────────────────────────────────────────────────
 
+    @override
     async def create_thread(
         self, user_sub: UserId, title: str, scope: Scope | None = None
     ) -> Thread:
         return await self._run(self._create_thread_sync, title, scope)
 
+    @override
     async def get_thread_by_external_id(
         self, external_id: ThreadId, user_sub: UserId
     ) -> Thread | None:
         return await self._run(self._get_thread_sync, external_id.value)
 
+    @override
     async def list_threads_by_user(
         self, user_sub: UserId, limit: int | None = None
     ) -> tuple[ThreadSummary, ...]:
         return await self._run(self._list_threads_sync, limit)
 
+    @override
     async def add_sequence_with_messages(
         self,
         thread_external_id: ThreadId,
@@ -295,6 +300,7 @@ class SqliteThreadRepository:
             parent,
         )
 
+    @override
     async def get_ancestor_path(
         self, thread_external_id: ThreadId, sequence_id: SequenceId, user_sub: UserId
     ) -> tuple[Sequence, ...] | None:
@@ -302,6 +308,7 @@ class SqliteThreadRepository:
             self._get_ancestor_path_sync, thread_external_id.value, sequence_id.value
         )
 
+    @override
     async def set_active_sequence(
         self, thread_external_id: ThreadId, sequence_id: SequenceId, user_sub: UserId
     ) -> None:
@@ -309,11 +316,13 @@ class SqliteThreadRepository:
             self._set_active_sequence_sync, thread_external_id.value, sequence_id.value
         )
 
+    @override
     async def update_thread_scope(
         self, external_id: ThreadId, user_sub: UserId, scope: Scope | None
     ) -> None:
         return await self.update_thread(external_id, user_sub, scope=scope, update_scope=True)
 
+    @override
     async def update_thread(
         self,
         external_id: ThreadId,
@@ -331,11 +340,13 @@ class SqliteThreadRepository:
             title,
         )
 
+    @override
     async def get_message_owned_by(
         self, message_external_id: MessageId, user_sub: UserId
     ) -> Message | None:
         return await self._run(self._get_message_sync, message_external_id.value)
 
+    @override
     async def save_message(self, message: Message, user_sub: UserId) -> None:
         return await self._run(self._save_message_sync, message)
 

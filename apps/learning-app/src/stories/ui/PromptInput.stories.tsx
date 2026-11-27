@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, userEvent } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   PromptInput,
   PromptInputTextarea,
@@ -209,6 +209,21 @@ function InteractiveContextPicker() {
 
 export const WithContextPicker: Story = {
   render: () => <InteractiveContextPicker />,
+  play: async ({ canvasElement }) => {
+    const trigger = canvasElement.querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')!
+    const portal = within(canvasElement.ownerDocument.body)
+    await userEvent.click(trigger)
+    const search = await portal.findByPlaceholderText('情報源を検索…')
+    await waitFor(() => expect(search).toHaveFocus())
+    await userEvent.type(search, '講義')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(portal.queryByPlaceholderText('情報源を検索…')).toBeNull())
+
+    await userEvent.click(trigger)
+    const reopened = await portal.findByPlaceholderText('情報源を検索…')
+    await expect(reopened).toHaveValue('')
+    await waitFor(() => expect(reopened).toHaveFocus())
+  },
 }
 
 // --- Disabled ---

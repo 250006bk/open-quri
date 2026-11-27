@@ -121,22 +121,12 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-/**
- * ダイアログを開いた直後の 1 枚目。表紙を挟まず、いきなり画面つきで
- * 「何がリリースされたか」を伝える。
- *
- * @summary 開いた直後（1 枚目）
- */
+/** 開いた直後の 1 枚目。表紙を挟まず、いきなり画面つきで「何がリリースされたか」を伝える */
 export const FirstStep: Story = {
   render: () => <OpenDialog entry={MULTI_STEP_ENTRY} />,
 }
 
-/**
- * 「次へ」で進んだ 2 枚目。タイトルの下に、見出し・説明と同じ左右の余白で
- * スクリーンショットを置く。
- *
- * @summary ステップ途中（画像つき）
- */
+/** 「次へ」で進んだ 2 枚目。スクリーンショットは見出し・説明と同じ左右の余白で置く */
 export const Step: Story = {
   render: () => <OpenDialog entry={MULTI_STEP_ENTRY} />,
   play: async () => {
@@ -144,11 +134,7 @@ export const Step: Story = {
   },
 }
 
-/**
- * 最後のステップ。ここだけ右のボタンが「完了」になり、押すと閉じる。
- *
- * @summary 最終ステップ（ボタンが「完了」に変わる）
- */
+/** 最後のステップ。ここだけ右のボタンが「完了」になり、押すと閉じる */
 export const LastStep: Story = {
   render: () => <OpenDialog entry={MULTI_STEP_ENTRY} />,
   play: async () => {
@@ -156,22 +142,12 @@ export const LastStep: Story = {
   },
 }
 
-/**
- * 1 枚だけのアップデート。ページ送りのドットが出ず、開いた直後から
- * ボタンが「完了」になる。小さな改善を告知するときの見え方の確認用。
- *
- * @summary 1 枚だけの場合
- */
+/** 小さな改善を告知する 1 枚だけのアップデート。ドットが出ず、開いた直後から「完了」になる */
 export const SingleStep: Story = {
   render: () => <OpenDialog entry={SINGLE_STEP_ENTRY} />,
 }
 
-/**
- * スマートフォン幅での表示。余白とタイトルが一段小さくなり、画像もその幅に合わせて縮む。
- * この幅でもカードは画面に収まり、スクロールは出ない。
- *
- * @summary スマートフォン幅（画像つきステップ）
- */
+/** スマートフォン幅。余白とタイトルが一段小さくなり、カードは画面に収まってスクロールは出ない */
 export const MobileStep: Story = {
   globals: { viewport: { value: 'iphonePro' } },
   render: () => <OpenDialog entry={MULTI_STEP_ENTRY} />,
@@ -180,12 +156,7 @@ export const MobileStep: Story = {
   },
 }
 
-/**
- * 画面の高さが足りない window。画像だけを縮めて左右に余白を作るのではなく、
- * 文字も余白も含めてカードごと同じ比率で縮める。
- *
- * @summary 低い window（カードごと縮む）
- */
+/** 画面の高さが足りない window。画像だけでなく、文字も余白も含めてカードごと同じ比率で縮める */
 export const ShortViewport: Story = {
   globals: { viewport: { value: 'desktopShort' } },
   render: () => <OpenDialog entry={MULTI_STEP_ENTRY} />,
@@ -194,11 +165,7 @@ export const ShortViewport: Story = {
   },
 }
 
-/**
- * 説明が2行を超え、省略記号で切られる状態。
- *
- * @summary 説明が 2 行に収まらない場合
- */
+/** 説明が 2 行を超え、省略記号で切られる状態 */
 export const LongDescription: Story = {
   globals: { viewport: { value: 'iphonePro' } },
   render: () => (
@@ -222,12 +189,7 @@ export const LongDescription: Story = {
   ),
 }
 
-/**
- * 画像の読み込みに失敗した状態。画像が幅を持てず帯ごと畳まれてカードが縮むが、
- * タイトル・説明・ページ送りはそのまま使える。
- *
- * @summary 画像が読み込めなかったとき
- */
+/** 画像が読み込めなかった状態。帯ごと畳まれてカードが縮むが、タイトル・説明・ページ送りは使える */
 export const BrokenImage: Story = {
   render: () => (
     <OpenDialog

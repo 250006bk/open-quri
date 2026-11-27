@@ -84,7 +84,7 @@ export function FigureFunctionPlot({
   const logY = !!figure.y?.log
   const range = expressionRange(figure.x)
 
-  // 読み取る関数で、式の線があるときは range があり、線が 1 本以上あることを確かめている
+  // 式の線があるときに range があることと、線が 1 本以上あることは、図の形式の検証で確かめている
   const lines: Line[] = [
     ...(figure.series ?? []).map((s) => ({
       ...s,

@@ -6,10 +6,7 @@ import { buildDictionaries, dictionaries, hasUiDictionary, UI_LOCALES } from './
 const jaDict = dictionaries.get('ja') ?? {}
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
 
-/**
- * 実際の辞書ファイル (locales/*.json) と言語マスタの整合を CI で検証する。
- * 辞書の追加は「locales/<code>.json を置く」＋「マスタで has_ui_dictionary を true にする」の 2 つだけ。
- */
+// 辞書の追加は locales/<code>.json を置き、マスタの has_ui_dictionary を true にするだけで済む
 describe('辞書ファイルと言語マスタの整合', () => {
   it('辞書ファイルの言語はすべて言語マスタに存在する', () => {
     const masterCodes = locales.map((e) => e.code)

@@ -1,0 +1,46 @@
+id: hcl-schema-table-created-at
+valid:
+  - |
+    table "users" {
+      schema = schema.public
+      column "id" {
+        type = bigint
+      }
+      column "created_at" {
+        type    = timestamptz
+        default = sql("now()")
+      }
+    }
+  - |
+    table "lecture_topics" {
+      column "lecture_id" {
+        type = bigint
+      }
+      foreign_key "lecture_topics_lecture_id_fkey" {
+        columns     = [column.lecture_id]
+        ref_columns = [table.lectures.column.id]
+      }
+      column "created_at" {
+        type = timestamptz
+      }
+    }
+  - |
+    schema "public" {
+    }
+invalid:
+  - |
+    table "users" {
+      schema = schema.public
+      column "id" {
+        type = bigint
+      }
+    }
+  - |
+    table "users" {
+      column "updated_at" {
+        type = timestamptz
+      }
+      index "users_created_at_idx" {
+        columns = [column.created_at]
+      }
+    }

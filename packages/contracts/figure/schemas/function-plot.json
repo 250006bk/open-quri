@@ -26,6 +26,7 @@
       "$ref": "common.json#/$defs/axis"
     },
     "series": {
+      "title": "QuriFigureFunctionPlotSeries",
       "type": "array",
       "minItems": 1,
       "maxItems": 4,
@@ -58,6 +59,7 @@
       }
     },
     "data": {
+      "title": "QuriFigureFunctionPlotData",
       "type": "array",
       "minItems": 1,
       "maxItems": 4,
@@ -116,6 +118,28 @@
       }
     }
   },
+  "anyOf": [
+    {
+      "required": [
+        "series"
+      ],
+      "properties": {
+        "series": {
+          "$ref": "#/properties/series"
+        }
+      }
+    },
+    {
+      "required": [
+        "data"
+      ],
+      "properties": {
+        "data": {
+          "$ref": "#/properties/data"
+        }
+      }
+    }
+  ],
   "if": {
     "required": [
       "series"
@@ -135,5 +159,5 @@
       }
     }
   },
-  "$comment": "式の線は x の範囲がないと描けないので、series があるときは x.min と x.max を必須にする。線が 1 本以上あることと、series と data を合わせて 4 本までであることは、読み取る関数で確かめる"
+  "$comment": "線が 1 本もない図は描けないので、series と data の少なくとも一方を必須にする。式の線は x の範囲がないと描けないので、series があるときは x.min と x.max を必須にする。series と data を合わせて 4 本までであることは、読み取る関数で確かめる"
 }

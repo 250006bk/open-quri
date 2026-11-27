@@ -10,6 +10,6 @@ describe('getMockResponse', () => {
     const code = FIGURE_BLOCK.exec(response)?.[1]
 
     expect(code).toBeDefined()
-    expect(parseQuriFigure(code!)).toMatchObject({ kind: 'network' })
+    expect(parseQuriFigure(code!)).toMatchObject({ kind: 'neural_network' })
   })
 })

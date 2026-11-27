@@ -29,7 +29,7 @@ export const ApiError: Story = {
   args: { errorDetail: 'api 500: Internal Server Error' },
 }
 
-/** Auth0 のトークン取得 / 認証コールバック失敗 */
+/** ログインのトークン取得 / 認証コールバック失敗 */
 export const AuthError: Story = {
   args: { errorDetail: 'auth consent_required: Consent required' },
 }

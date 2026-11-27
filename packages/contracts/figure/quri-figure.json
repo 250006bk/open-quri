@@ -21,10 +21,10 @@
       "$ref": "schemas/grid.json"
     },
     {
-      "$ref": "schemas/network.json"
+      "$ref": "schemas/neural-network.json"
     },
     {
-      "$ref": "schemas/layers.json"
+      "$ref": "schemas/stack.json"
     },
     {
       "$ref": "schemas/tree.json"

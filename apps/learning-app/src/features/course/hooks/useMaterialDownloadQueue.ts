@@ -5,26 +5,13 @@ import { createZipArchive, type ZipArchiveEntry } from '@/lib/createZipArchive'
 import { readLimitedResponse, ResponseTooLargeError } from '@/lib/readLimitedResponse'
 import { archiveFileName, materialDownloadFileName } from '@/lib/material-document'
 
-/**
- * 教材 1 件のダウンロード進行状態。
- * `started` は「ブラウザに保存を渡した」であって「保存が終わった」ではない
- * （保存を渡した後の完了・中止・失敗は JS からは観測できない）。
- */
+/** `started` はブラウザに保存を渡したことで、その後の完了・中止・失敗は JS から観測できない */
 export type MaterialDownloadState = 'idle' | 'queued' | 'downloading' | 'started' | 'error'
 
-/**
- * 失敗の理由の分類。
- * unavailable = 自動再試行しない失敗（4xx）。
- * network = 通信系の失敗（ネットワーク断・5xx）。
- */
+/** unavailable は自動再試行しない 4xx、network はネットワーク断・5xx */
 export type MaterialDownloadErrorReason = 'unavailable' | 'network'
 
-/**
- * 一括処理の待機状態と結果。
- * fetch = 全件取得失敗。
- * archive = ZIP作成・保存起動時の失敗。
- * too_large = ZIPにまとめる教材の合計読み込みサイズが上限を超えた失敗。
- */
+/** fetch は全件取得失敗、archive は ZIP 作成・保存起動の失敗、too_large は合計読み込みサイズの上限超過 */
 export type ArchiveDownloadState =
   | { phase: 'downloading' }
   | { phase: 'creating_zip' }
@@ -34,11 +21,7 @@ export type ArchiveDownloadState =
 type DownloadTarget = {
   id: string
   title: string
-  /**
-   * 一覧に表示しているドキュメントの ID。指定があればその版を取得し、言語設定の変更で
-   * 通常閲覧の解決先が変わっていても、表示中の版とは別のファイルを保存しない。
-   * ドキュメントを返さない旧サーバーの一覧では未指定で、従来どおり教材詳細から取得する。
-   */
+  /** 一覧に表示している版で、言語設定が変わっても別のファイルを保存しない。旧サーバーでは未指定で教材詳細から取得する */
   documentId?: string | null
   fileType?: string | null
 }
@@ -115,17 +98,7 @@ async function fetchArchiveFile(url: string, maxBytes: number, signal: AbortSign
   }, signal)
 }
 
-/**
- * 個別ダウンロードとZIP一括ダウンロードを、押した順に処理する待ち行列。
- *
- * 教材一覧 API は取得 URL を返さないため、1 件ごとにドキュメント詳細（旧サーバーでは教材詳細）を引いて署名付き URL を
- * 取り直す（有効期限があるのでキャッシュしない）。
- *
- * 同時には走らせず、処理役（drain）は常に 1 つ。
- * 個別保存では URL の取得とブラウザへの保存起動までを順に行い、
- * 一括保存では各教材の本文取得後、1つのZIPを作って保存を起動する。
- * ブラウザへ渡した後の保存完了・中止・失敗は JS から観測できない。
- */
+/** 個別保存と ZIP 一括保存を押した順に 1 つずつ処理する。署名付き URL は期限があるので 1 件ごとに取り直す */
 export function useMaterialDownloadQueue({
   screenName,
   courseSlug,
@@ -194,9 +167,7 @@ export function useMaterialDownloadQueue({
           })
       signal?.throwIfAborted()
       if (error || !data?.content_url) {
-        // openapi-fetch は本文が空の 500 で error に空文字（falsy）を返すため、
-        // `if (error)` だけに単純化すると 500 が成功として通ってしまう。
-        // status は retryDownload の再試行可否判定に要る
+        // openapi-fetch は本文が空の 500 で error に空文字を返すので、`if (error)` だけでは 500 が成功として通る
         throw Object.assign(
           new Error(
             `content_url を取得できませんでした: ${target.id} (status: ${response?.status})`
@@ -218,8 +189,7 @@ export function useMaterialDownloadQueue({
   const downloadOne = useCallback(
     async (target: DownloadTarget) => {
       const content = await retryDownload(() => fetchSource(target))
-      // dev/モックの同一オリジン URL には Content-Disposition が無く、download 属性だけが
-      // 「遷移せず保存」を保証する。外すとクリックがページ遷移になり待ち行列ごと破棄される
+      // 同一オリジンの dev/モック URL には Content-Disposition が無く、download 属性が無いと遷移して待ち行列ごと破棄される
       const anchor = document.createElement('a')
       anchor.href = content.contentUrl
       anchor.download = content.fileName
@@ -370,8 +340,7 @@ export function useMaterialDownloadQueue({
 
         if (started) {
           setDownloadStates((prev) => ({ ...prev, [target.id]: 'started' }))
-          // ZIPや後続教材を待たず、各教材の保存起動から5秒で表示を片付ける。
-          // 離脱後はcleanup済みなので、片付ける者のいないタイマーを張らない。
+          // 離脱後は cleanup 済みなので、片付ける者のいないタイマーを張らない
           if (!detachedRef.current) {
             clearTimeout(resetTimersRef.current.get(target.id))
             resetTimersRef.current.set(
@@ -388,8 +357,7 @@ export function useMaterialDownloadQueue({
               }, STARTED_RESET_MS)
             )
           }
-          // 計測を上の try に含めると、計測の失敗で起動済みの資料が「失敗」表示になり、
-          // 利用者に二重取得を促してしまう
+          // 計測を上の try に含めると、計測の失敗で起動済みの資料が「失敗」表示になり二重取得を促す
           trackMaterialDownload(target, context)
         }
       }
@@ -454,8 +422,7 @@ export function useMaterialDownloadQueue({
     [enqueueDownloads]
   )
 
-  // cleanup 時点の最新の行列を捨てたいので関数に切り出す（cleanup 内で直接 ref.current を
-  // 読むと exhaustive-deps が警告するが、ここでは「変わっている」ことが望む動作）
+  // cleanup 時点の最新の行列を捨てたいので、cleanup で ref.current を直接読まず関数に切り出す
   const dropPendingQueue = useCallback(() => {
     const dropped = queueRef.current.splice(drainingRef.current ? 1 : 0)
     if (dropped.length === 0) return
@@ -470,12 +437,9 @@ export function useMaterialDownloadQueue({
     }
   }, [])
 
-  // 画面を離れたら順番待ちを捨てる。戻って押し直したとき旧インスタンスの残りと並走させない。
-  // 同じインスタンスで講義の slug が変わった場合も順番待ちの破棄とZIPの中止を行うため、
-  // slug を依存に含める。
+  // 画面離脱や講義の slug 変更で順番待ちを捨て、押し直したとき旧インスタンスの残りと並走させない
   useEffect(() => {
-    // StrictMode の「setup → cleanup → setup」で cleanup が立てた印を戻さないと、
-    // 開発時は最初から「離脱済み」扱いになり後始末が二度と走らなくなる
+    // StrictMode の再 setup で印を戻さないと、開発時は最初から離脱済み扱いになり後始末が走らない
     detachedRef.current = false
     const resetTimers = resetTimersRef.current
     return () => {

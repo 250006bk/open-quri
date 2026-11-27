@@ -118,6 +118,27 @@ export const quriFigureExamples = {
       },
     ],
   },
+  // 名前が長く棒が多い図。名前が棒の幅に収まらないときは、棒に番号を振る
+  bars_long_labels: {
+    kind: 'bars',
+    title: '層ごとの注意の広がり',
+    caption: '深い層ほど、注意を向ける範囲が広い。',
+    y: { label: '平均の距離（トークン）' },
+    items: [
+      { label: 'Transformerエンコーダー1', value: 12 },
+      { label: 'Transformerエンコーダー2', value: 15 },
+      { label: 'Transformerエンコーダー3', value: 19 },
+      { label: 'Transformerエンコーダー4', value: 22 },
+      { label: 'Transformerエンコーダー5', value: 26 },
+      { label: 'Transformerエンコーダー6', value: 31 },
+      { label: 'Transformerエンコーダー7', value: 35 },
+      { label: 'Transformerエンコーダー8', value: 38 },
+      { label: 'Transformerエンコーダー9', value: 44 },
+      { label: 'Transformerエンコーダー10', value: 47 },
+      { label: 'Transformerエンコーダー11', value: 52 },
+      { label: 'Transformerエンコーダー12', value: 58 },
+    ],
+  },
   grid: {
     kind: 'grid',
     title: 'Attention重みの模式図',
@@ -168,8 +189,63 @@ export const quriFigureExamples = {
       },
     ],
   },
-  network: {
-    kind: 'network',
+  // 列の多い表。幅の狭い画面でも、ページを横に広げない
+  grid_wide: {
+    kind: 'grid',
+    title: '12 か月の売上',
+    caption: '月ごとの売上を 2 年分並べた表。',
+    panels: [
+      {
+        row_labels: ['昨年', '今年'],
+        col_labels: [
+          '1月',
+          '2月',
+          '3月',
+          '4月',
+          '5月',
+          '6月',
+          '7月',
+          '8月',
+          '9月',
+          '10月',
+          '11月',
+          '12月',
+        ],
+        cells: [
+          [
+            '1000',
+            '1001',
+            '1002',
+            '1003',
+            '1004',
+            '1005',
+            '1006',
+            '1007',
+            '1008',
+            '1009',
+            '1010',
+            '1011',
+          ],
+          [
+            '2000',
+            '2001',
+            '2002',
+            '2003',
+            '2004',
+            '2005',
+            '2006',
+            '2007',
+            '2008',
+            '2009',
+            '2010',
+            '2011',
+          ],
+        ],
+      },
+    ],
+  },
+  neural_network: {
+    kind: 'neural_network',
     title: '畳み込み層と全結合層の接続の違い（縮小した模式図）',
     caption: '畳み込み層は近くの入力だけに同じ重みでつなぐため、全結合層より線と重みが少ない。',
     panels: [
@@ -190,8 +266,8 @@ export const quriFigureExamples = {
       },
     ],
   },
-  layers: {
-    kind: 'layers',
+  stack: {
+    kind: 'stack',
     title: 'Transformer エンコーダ 1 層',
     caption:
       'エンコーダの 1 層は、自己注意とフィードフォワードの後に、それぞれ残差を足して正規化する。',
@@ -232,6 +308,19 @@ export const quriFigureExamples = {
         to: 4,
         label: '残差',
       },
+    ],
+  },
+  // 上から下へ進む処理の流れ
+  stack_down: {
+    kind: 'stack',
+    title: '問い合わせの処理',
+    caption: '問い合わせは受付、担当者の割り当て、回答を経て完了する。',
+    direction: 'down',
+    blocks: [
+      { label: '受付', detail: 'フォームから届く' },
+      { label: '担当者の割り当て' },
+      { label: '回答', detail: '担当者がメールで返す', emphasis: true },
+      { label: '完了' },
     ],
   },
   tree: {
@@ -351,6 +440,20 @@ export const quriFigureExamples = {
         reply: true,
         emphasis: true,
       },
+    ],
+  },
+  // 右端の登場者が自分に送るメッセージ。幅の狭い画面でも、折り返した文字が図の枠に収まるか確かめる
+  sequence_self_message: {
+    kind: 'sequence',
+    title: '非同期の処理',
+    caption: 'API が仕事をキューに入れ、右端のサーバーが取り出して自分で処理する。',
+    actors: ['利用者', 'ブラウザ', 'API', 'キュー', 'サーバー'],
+    messages: [
+      { from: 0, to: 1, label: '送信' },
+      { from: 1, to: 2, label: '処理を依頼' },
+      { from: 2, to: 3, label: '仕事を入れる' },
+      { from: 3, to: 4, label: '仕事を渡す' },
+      { from: 4, to: 4, label: '結果をデータベースに保存する', emphasis: true },
     ],
   },
 } satisfies Record<string, QuriFigure>

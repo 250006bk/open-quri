@@ -5,8 +5,8 @@ import bars from '@quri/contracts/figure/schemas/bars.json'
 import common from '@quri/contracts/figure/schemas/common.json'
 import functionPlot from '@quri/contracts/figure/schemas/function-plot.json'
 import grid from '@quri/contracts/figure/schemas/grid.json'
-import layers from '@quri/contracts/figure/schemas/layers.json'
-import network from '@quri/contracts/figure/schemas/network.json'
+import stack from '@quri/contracts/figure/schemas/stack.json'
+import neuralNetwork from '@quri/contracts/figure/schemas/neural-network.json'
 import scatter from '@quri/contracts/figure/schemas/scatter.json'
 import sequence from '@quri/contracts/figure/schemas/sequence.json'
 import steps from '@quri/contracts/figure/schemas/steps.json'
@@ -22,8 +22,8 @@ for (const schema of [
   vectors,
   bars,
   grid,
-  network,
-  layers,
+  neuralNetwork,
+  stack,
   tree,
   scatter,
   sequence,

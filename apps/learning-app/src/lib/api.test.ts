@@ -1,13 +1,6 @@
+import { LoginRequiredError } from '@quri/auth-react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { isApiError, isDocumentNotFoundError, errorStatusMiddleware } from './api'
-
-/**
- * createAuthenticatedClient が返す fetch client のテスト
- *
- * openapi-fetch の内部実装に依存せず、createAuthenticatedClient が生成する
- * カスタム fetch の振る舞いを検証する。createAuthenticatedClient は内部で
- * createAuthFetch を呼んでいるため、ここでは統合的にテストする。
- */
 
 // openapi-fetch をモックして、渡された fetch オプションを取り出す
 let capturedFetch: typeof fetch
@@ -68,17 +61,8 @@ describe('createAuthenticatedClient', () => {
   })
 
   describe('トークン取得エラー', () => {
-    it('login_required エラー時に onLoginRequired を呼び出す', async () => {
-      const error = { error: 'login_required' }
-      const onLoginRequired = vi.fn()
-      const authFetch = setupClient(vi.fn().mockRejectedValue(error), onLoginRequired)
-
-      await expect(authFetch(new Request('https://api.example.com/test'))).rejects.toBe(error)
-      expect(onLoginRequired).toHaveBeenCalled()
-    })
-
-    it('consent_required エラー時に onLoginRequired を呼び出す', async () => {
-      const error = { error: 'consent_required' }
+    it('ログインし直す必要があるとき（LoginRequiredError）は onLoginRequired を呼び出す', async () => {
+      const error = new LoginRequiredError('consent_required', 'Consent required')
       const onLoginRequired = vi.fn()
       const authFetch = setupClient(vi.fn().mockRejectedValue(error), onLoginRequired)
 
@@ -109,7 +93,7 @@ describe('createAuthenticatedClient', () => {
       expect(onLoginRequired).not.toHaveBeenCalled()
       expect(consoleError).toHaveBeenCalledWith(
         'API auth error: token was obtained but API returned 401.',
-        'Check API auth configuration (AUTH0_DOMAIN, AUTH0_AUDIENCE, etc.).',
+        'Check that the API accepts tokens from this login provider (issuer and audience).',
         expect.any(String)
       )
       consoleError.mockRestore()
@@ -134,8 +118,7 @@ describe('errorStatusMiddleware', () => {
       response,
       request: new Request('https://api.example.com'),
       options: {},
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any)
+    } as Parameters<NonNullable<typeof errorStatusMiddleware.onResponse>>[0])
 
   it('エラーレスポンスのボディに HTTP ステータスコードを注入する', async () => {
     const response = new Response(JSON.stringify({ detail: 'Not found' }), {

@@ -8,6 +8,7 @@ on:
       - 'packages/chat-presentation-adapters/**'
       - 'packages/primitives/**'
       - 'packages/contracts/**'
+      - 'packages/ruff-config/**'
       - '.github/workflows/backend-ci.yml'
   push:
     branches:
@@ -18,6 +19,7 @@ on:
       - 'packages/chat-presentation-adapters/**'
       - 'packages/primitives/**'
       - 'packages/contracts/**'
+      - 'packages/ruff-config/**'
       - '.github/workflows/backend-ci.yml'
 
 env:
@@ -39,6 +41,7 @@ jobs:
           - packages/chat-core
           - packages/chat-presentation-adapters
           - packages/primitives
+          - packages/ruff-config
 
     defaults:
       run:

@@ -241,9 +241,9 @@ describe('parseQuriFigure', () => {
         'やりとりの相手',
         { ...quriFigureExamples.sequence, messages: [{ from: 0, to: 9, label: '質問を送る' }] },
       ],
-      ['横の流れ', { ...quriFigureExamples.layers, skips: [{ from: 0, to: 6, label: '残差' }] }],
+      ['横の流れ', { ...quriFigureExamples.stack, skips: [{ from: 0, to: 6, label: '残差' }] }],
       ['くり返す手順', { ...quriFigureExamples.steps, repeat: { from: 1, to: 4 } }],
-      ['重ねる層', { ...quriFigureExamples.layers, repeat: { from: 1, to: 6, label: '× 6' } }],
+      ['重ねる層', { ...quriFigureExamples.stack, repeat: { from: 1, to: 6, label: '× 6' } }],
       [
         '強調するマス',
         {
@@ -262,14 +262,22 @@ describe('parseQuriFigure', () => {
       ['行ごとにマスの数が違う', withGridPanel({ cells: [['1', '2', '3'], ['4', '5'], ['6']] })],
       ['列の見出しがマスの列より多い', withGridPanel({ col_labels: ['a', 'b', 'c', 'd'] })],
       ['行の見出しがマスの行より多い', withGridPanel({ row_labels: ['a', 'b', 'c', 'd'] })],
-      ['層の名前が層より多い', withNetworkLabels(['入力', '中間', '出力'])],
+      ['層の名前が層より多い', withNeuralNetworkLabels(['入力', '中間', '出力'])],
+      [
+        '重みの共有を指定したのに、ニューロンの数が畳み込みとして合わず、共有する重みの位置が決まらない',
+        withLocalPanel({ neurons: [5, 2], kernel: 3, shared: true }),
+      ],
     ])('%s', (_, figure) => {
       expect(parseQuriFigure(json(figure))).toBeNull()
     })
 
     it.each([
       ['列の見出しがマスの列より少ない', withGridPanel({ col_labels: ['a', 'b'] })],
-      ['層の名前が層より少ない', withNetworkLabels(['入力'])],
+      ['層の名前が層より少ない', withNeuralNetworkLabels(['入力'])],
+      [
+        '重みを共有しない局所接続で、層のニューロンの数が畳み込みとして合わない',
+        withLocalPanel({ neurons: [5, 2], kernel: 3, shared: false }),
+      ],
     ])('%s ときも読み取る', (_, figure) => {
       expect(parseQuriFigure(json(figure))).toEqual(figure)
     })
@@ -285,25 +293,30 @@ function withGridPanel(change: {
   return { ...quriFigureExamples.grid, panels: [{ ...panel, ...change }] }
 }
 
-function withNetworkLabels(layerLabels: string[]) {
-  const [first, second] = quriFigureExamples.network.panels
+function withNeuralNetworkLabels(layerLabels: string[]) {
+  const [first, second] = quriFigureExamples.neural_network.panels
   return {
-    ...quriFigureExamples.network,
+    ...quriFigureExamples.neural_network,
     panels: [{ ...first, layer_labels: layerLabels }, second],
   }
 }
 
+function withLocalPanel(change: { neurons: number[]; kernel: number; shared: boolean }) {
+  const [first, second] = quriFigureExamples.neural_network.panels
+  return { ...quriFigureExamples.neural_network, panels: [{ ...first, ...change }, second] }
+}
+
 function withKernel(kernel: number) {
-  const [first, second] = quriFigureExamples.network.panels
-  return { ...quriFigureExamples.network, panels: [{ ...first, kernel }, second] }
+  const [first, second] = quriFigureExamples.neural_network.panels
+  return { ...quriFigureExamples.neural_network, panels: [{ ...first, kernel }, second] }
 }
 
 function withDropped(dropped: number[][]) {
-  const [first, second] = quriFigureExamples.network.panels
-  return { ...quriFigureExamples.network, panels: [{ ...first, dropped }, second] }
+  const [first, second] = quriFigureExamples.neural_network.panels
+  return { ...quriFigureExamples.neural_network, panels: [{ ...first, dropped }, second] }
 }
 
 function withFullPanel(change: { shared?: boolean; kernel?: number }) {
-  const [first, second] = quriFigureExamples.network.panels
-  return { ...quriFigureExamples.network, panels: [first, { ...second, ...change }] }
+  const [first, second] = quriFigureExamples.neural_network.panels
+  return { ...quriFigureExamples.neural_network, panels: [first, { ...second, ...change }] }
 }

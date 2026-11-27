@@ -17,8 +17,10 @@ apps/
 packages/
   ui/               # @quri/ui            共有 UI コンポーネント
   material-viewer/  # @quri/material-viewer 教材ビューア（PDF / ipynb）
+  auth-react/       # @quri/auth-react    ログイン（useAuth()。Auth0 / 汎用 OIDC）
   contracts/        # @quri/contracts     受講者向け API 契約
   chat-core/        # quri-chat-core      chat ドメイン + RAG チャットエンジン（Python）
+  ast-grep-rules/   # quri-ast-grep-rules ESLint と ruff にない自作の lint ルール（ast-grep・Python）
 ```
 
 ## 必要なもの
@@ -62,6 +64,8 @@ pnpm test           # 各ワークスペースの単体テスト
 pnpm lint           # TypeScript の各パッケージの ESLint
 pnpm format         # Prettier
 ```
+
+ESLint と ruff にない自作のルール（Python の複数行コメントの禁止など）は、PR で追加した行だけを検査します。使い方は [`packages/ast-grep-rules/README.md`](packages/ast-grep-rules/README.md) を参照してください。
 
 ## 貢献・脆弱性の報告
 

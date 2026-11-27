@@ -14,11 +14,62 @@ export type QuriFigure =
   | QuriFigureVectors
   | QuriFigureBars
   | QuriFigureGrid
-  | QuriFigureNetwork
-  | QuriFigureLayers
+  | QuriFigureNeuralNetwork
+  | QuriFigureStack
   | QuriFigureTree
   | QuriFigureScatter
   | QuriFigureSequence;
+/**
+ * 関数の形、変化、分布、学習曲線のようなデータの線。
+ */
+export type QuriFigureFunctionPlot = (
+  | {
+      series: QuriFigureFunctionPlotSeries;
+    }
+  | {
+      data: QuriFigureFunctionPlotData;
+    }
+) & {
+  kind: "function_plot";
+  /**
+   * 図の題
+   */
+  title?: string;
+  /**
+   * 図が示すことを 1 文で書いたもの。図の下の説明と aria-label に使う
+   */
+  caption: string;
+  x?: QuriFigureAxis;
+  y?: QuriFigureAxis;
+  series?: QuriFigureFunctionPlotSeries;
+  data?: QuriFigureFunctionPlotData;
+  /**
+   * 縦の補助線
+   *
+   * @maxItems 4
+   */
+  marks?: {
+    x: number;
+    /**
+     * 補助線の説明
+     */
+    label: string;
+  }[];
+};
+/**
+ * x の式で描く線
+ *
+ * @minItems 1
+ * @maxItems 4
+ */
+export type QuriFigureFunctionPlotSeries = [QuriFigureFunctionSeries, ...QuriFigureFunctionSeries[]];
+/**
+ * 点を結んで描く線（学習曲線や時系列など）
+ *
+ * @minItems 1
+ * @maxItems 4
+ */
+export type QuriFigureFunctionPlotData = [QuriFigureDataSeries, ...QuriFigureDataSeries[]];
 /**
  * 座標 [x, y]
  *
@@ -94,60 +145,6 @@ export interface QuriFigureSteps {
     label?: string;
   };
 }
-/**
- * 関数の形、変化、分布、学習曲線のようなデータの線。
- */
-export interface QuriFigureFunctionPlot {
-  kind: "function_plot";
-  /**
-   * 図の題
-   */
-  title?: string;
-  /**
-   * 図が示すことを 1 文で書いたもの。図の下の説明と aria-label に使う
-   */
-  caption: string;
-  x?: QuriFigureAxis;
-  y?: QuriFigureAxis;
-  /**
-   * x の式で描く線
-   *
-   * @minItems 1
-   * @maxItems 4
-   */
-  series?: [QuriFigureFunctionSeries, ...QuriFigureFunctionSeries[]];
-  /**
-   * 点を結んで描く線（学習曲線や時系列など）
-   *
-   * @minItems 1
-   * @maxItems 4
-   */
-  data?: [QuriFigureDataSeries, ...QuriFigureDataSeries[]];
-  /**
-   * 縦の補助線
-   *
-   * @maxItems 4
-   */
-  marks?: {
-    x: number;
-    /**
-     * 補助線の説明
-     */
-    label: string;
-  }[];
-}
-/**
- * 軸。log は 10 のべき乗の対数の目盛り
- */
-export interface QuriFigureAxis {
-  /**
-   * 軸の名前
-   */
-  label?: string;
-  min?: number;
-  max?: number;
-  log?: boolean;
-}
 export interface QuriFigureFunctionSeries {
   /**
    * 線の名前
@@ -176,6 +173,18 @@ export interface QuriFigureDataSeries {
    * 強調する要素。色はアプリが決める（モデルは色の値を書かない）。1 枚の図で 2 つまでを目安にする
    */
   emphasis?: boolean;
+}
+/**
+ * 軸。log は 10 のべき乗の対数の目盛り
+ */
+export interface QuriFigureAxis {
+  /**
+   * 軸の名前
+   */
+  label?: string;
+  min?: number;
+  max?: number;
+  log?: boolean;
 }
 /**
  * 2 次元のベクトルと点。縦横の目盛りは常に同じ縮尺で描く。
@@ -331,10 +340,10 @@ export interface QuriFigureGridPanel {
   highlight?: [number, number][];
 }
 /**
- * ニューロンを丸、つながりを線で描く。2 枚並べて比べられる。
+ * ニューラルネットワークのニューロンを丸、つながりを線で描く。2 枚並べて比べられる。
  */
-export interface QuriFigureNetwork {
-  kind: "network";
+export interface QuriFigureNeuralNetwork {
+  kind: "neural_network";
   /**
    * 図の題
    */
@@ -421,10 +430,10 @@ export interface QuriFigureNetwork {
   ];
 }
 /**
- * モデルのブロックの並び。下が入力、上が出力。残差などの横の流れも描く。
+ * 箱を縦に積み、矢印でつなぐ。処理の流れ、システムの構成、モデルのブロックの並び。残差などの横の流れも描く。
  */
-export interface QuriFigureLayers {
-  kind: "layers";
+export interface QuriFigureStack {
+  kind: "stack";
   /**
    * 図の題
    */
@@ -434,17 +443,21 @@ export interface QuriFigureLayers {
    */
   caption: string;
   /**
+   * 矢印の向き。up（省略時）は最初の箱を一番下に置いて上へ、down は一番上に置いて下へ進む
+   */
+  direction?: "up" | "down";
+  /**
    * @minItems 1
    * @maxItems 8
    */
   blocks: [
     {
       /**
-       * ブロックの名前
+       * 箱の名前
        */
       label: string;
       /**
-       * ブロックの補足
+       * 箱の補足
        */
       detail?: string;
       /**
@@ -454,11 +467,11 @@ export interface QuriFigureLayers {
     },
     ...{
       /**
-       * ブロックの名前
+       * 箱の名前
        */
       label: string;
       /**
-       * ブロックの補足
+       * 箱の補足
        */
       detail?: string;
       /**
@@ -468,7 +481,7 @@ export interface QuriFigureLayers {
     }[]
   ];
   /**
-   * 残差やスキップ接続のような横の流れ（blocks の番号）
+   * 残差やスキップ接続のように、箱を飛ばしてつなぐ横の流れ（blocks の番号）
    *
    * @maxItems 6
    */
@@ -487,7 +500,7 @@ export interface QuriFigureLayers {
     label?: string;
   }[];
   /**
-   * 何回も重ねるブロックの範囲（blocks の番号）。重ねるブロックは 1 回だけ描く
+   * 何回も重ねる箱の範囲（blocks の番号）。重ねる箱は 1 回だけ描く
    */
   repeat?: {
     /**

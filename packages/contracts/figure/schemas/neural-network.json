@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "schemas/network.json",
-  "title": "QuriFigureNetwork",
-  "description": "ニューロンを丸、つながりを線で描く。2 枚並べて比べられる。",
+  "$id": "schemas/neural-network.json",
+  "title": "QuriFigureNeuralNetwork",
+  "description": "ニューラルネットワークのニューロンを丸、つながりを線で描く。2 枚並べて比べられる。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -12,7 +12,7 @@
   ],
   "properties": {
     "kind": {
-      "const": "network"
+      "const": "neural_network"
     },
     "title": {
       "$ref": "common.json#/$defs/title"

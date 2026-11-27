@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { listConnections, sharesWeights } from './network-layout'
+import { listConnections, sharesWeights } from './neural-network-layout'
 
 const count = (panel: Parameters<typeof listConnections>[0]) => listConnections(panel).length
 

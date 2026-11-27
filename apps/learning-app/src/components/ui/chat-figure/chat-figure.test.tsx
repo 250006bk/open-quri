@@ -4,6 +4,7 @@ import type { QuriFigureFunctionPlot } from '@quri/contracts/figure'
 import { ChatFigure } from './chat-figure'
 import { quriFigureExamples } from './chat-figure.fixtures'
 
+import { FigureBars } from './figure-bars'
 import { FigureTree } from './figure-tree'
 import { MIN_FIGURE_WIDTH } from './layout'
 
@@ -11,8 +12,8 @@ const SVG_KINDS = [
   'function_plot',
   'vectors',
   'bars',
-  'network',
-  'layers',
+  'neural_network',
+  'stack',
   'tree',
   'scatter',
   'sequence',
@@ -56,9 +57,48 @@ describe('ChatFigure', () => {
   })
 
   it('ブロックの並びで重ねる範囲に、重ねる回数を添える', () => {
-    const figure = { ...quriFigureExamples.layers, repeat: { from: 1, to: 4, label: '× 6' } }
+    const figure = { ...quriFigureExamples.stack, repeat: { from: 1, to: 4, label: '× 6' } }
     render(<ChatFigure figure={figure} />)
     expect(screen.getByText('× 6')).toBeInTheDocument()
+  })
+
+  describe('縦に積む図の向き', () => {
+    const textY = (label: string) => Number(screen.getByText(label).getAttribute('y'))
+
+    it('向きを省略すると、最初の箱を一番下に描く', () => {
+      render(<ChatFigure figure={quriFigureExamples.stack} />)
+      expect(textY('入力')).toBeGreaterThan(textY('出力'))
+    })
+
+    it('direction が down のときは、最初の箱を一番上に描く', () => {
+      render(<ChatFigure figure={quriFigureExamples.stack_down} />)
+      expect(textY('受付')).toBeLessThan(textY('完了'))
+    })
+  })
+
+  describe('棒の名前', () => {
+    const encoders = {
+      ...quriFigureExamples.bars,
+      items: Array.from({ length: 12 }, (_, i) => ({
+        label: `Transformerエンコーダー${i + 1}`,
+        value: (i + 1) * 100,
+      })),
+    }
+
+    it('棒の幅で 2 行に収まらないときは、棒に番号を振り、名前を番号と並べて図の下に出す', () => {
+      render(<FigureBars figure={encoders} width={MIN_FIGURE_WIDTH} />)
+      const names = within(screen.getByRole('list')).getAllByRole('listitem')
+      expect(names.map((item) => item.textContent)).toEqual(
+        encoders.items.map((item) => item.label)
+      )
+      expect(screen.getByText('12', { selector: 'text' })).toBeInTheDocument()
+    })
+
+    it('2 行に収まるときは、名前を棒の下に書き、図の下には並べない', () => {
+      render(<FigureBars figure={quriFigureExamples.bars} width={MIN_FIGURE_WIDTH} />)
+      expect(screen.getByText('FP32')).toBeInTheDocument()
+      expect(screen.queryByRole('list')).not.toBeInTheDocument()
+    })
   })
 
   it('マス目は表として表示し、強調したマスを強調する', () => {
@@ -79,7 +119,7 @@ describe('ChatFigure', () => {
   })
 
   it('ネットワークは、線の本数と、重みを共有するパネルの注記を表示する', () => {
-    render(<ChatFigure figure={quriFigureExamples.network} />)
+    render(<ChatFigure figure={quriFigureExamples.neural_network} />)
     // 幅 3 の畳み込み（6 → 6、端を埋める）は 16 本、全結合（6 → 6）は 36 本
     expect(screen.getByText('線 16 本')).toBeInTheDocument()
     expect(screen.getByText('線 36 本')).toBeInTheDocument()
@@ -305,9 +345,9 @@ describe('ChatFigure', () => {
   it('変形の前と後の表は、右から左へ書く回答の中でも、矢印の向きに左から右へ並べる', () => {
     render(<ChatFigure figure={quriFigureExamples.grid_before_after} />)
     const [before, after] = screen.getAllByRole('table')
-    const row = before.parentElement?.parentElement
+    // 表そのものも dir="ltr" なので、表の外側で一番近い dir="ltr" の要素を、表を並べる枠とみなす
+    const row = before.parentElement?.closest('[dir="ltr"]')
     expect(row?.contains(after)).toBe(true)
-    expect(row).toHaveAttribute('dir', 'ltr')
   })
 
   it('やりとりで自分に返す返事も、点線で描く', () => {

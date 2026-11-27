@@ -1,4 +1,4 @@
-import type { QuriFigureLayers } from '@quri/contracts/figure'
+import type { QuriFigureStack } from '@quri/contracts/figure'
 import { ArrowMarker, FigureSvg, TextLines } from './figure-parts'
 import { useMarkerId } from './use-marker-id'
 import {
@@ -15,12 +15,12 @@ import { MIN_FIGURE_WIDTH, textWidth, wrapText } from './layout'
 
 const GAP = 22
 
-/** ブロックの並び。下が入力、上が出力。残差などの横の流れは右側に描く。 */
-export function FigureLayers({
+/** 縦に積んだ箱。direction が up なら下から上、down なら上から下へ進む。残差などの横の流れは右側に描く。 */
+export function FigureStack({
   figure,
   width: boxWidth,
 }: Readonly<{
-  figure: QuriFigureLayers
+  figure: QuriFigureStack
   width: number
 }>) {
   const markerId = useMarkerId()
@@ -47,15 +47,21 @@ export function FigureLayers({
     (_, i) => 14 + titleLines[i].length * 16 + detailLines[i].length * 14 + 6
   )
   const height = heights.reduce((sum, h) => sum + h, 0) + GAP * (blocks.length - 1) + 20
-  // i = 0 が一番下
+  const down = figure.direction === 'down'
+  // up では i = 0 が一番下、down では一番上
   const tops: number[] = []
-  let y = height - 10
+  let y = down ? 10 : height - 10
   heights.forEach((h) => {
-    y -= h
-    tops.push(y)
-    y -= GAP
+    tops.push(down ? y : y - h)
+    y += down ? h + GAP : -(h + GAP)
   })
+  const bottom = (i: number) => tops[i] + heights[i]
   const centerY = (i: number) => tops[i] + heights[i] / 2
+  // 重ねる範囲の上端と下端。向きによって from と to のどちらが上になるかが変わる
+  const repeatSpan = repeat && {
+    top: Math.min(tops[repeat.from], tops[repeat.to]),
+    bottom: Math.max(bottom(repeat.from), bottom(repeat.to)),
+  }
   // 同じ名前の横の流れ（残差が何本もあるときなど）は、名前を 1 回だけ書く
   const skipLabels = new Map<string, number>()
   skips.forEach((s) => {
@@ -117,9 +123,9 @@ export function FigureLayers({
             {i < blocks.length - 1 && (
               <line
                 x1={(x0 + x1) / 2}
-                y1={top}
+                y1={down ? bottom(i) : top}
                 x2={(x0 + x1) / 2}
-                y2={top - GAP + 2}
+                y2={down ? bottom(i) + GAP - 2 : top - GAP + 2}
                 stroke={MUTED}
                 markerEnd={`url(#${markerId}-flow)`}
               />
@@ -140,10 +146,10 @@ export function FigureLayers({
           />
         )
       })}
-      {repeat && (
+      {repeatSpan && (
         <g>
           <path
-            d={`M${x0 - 3},${tops[repeat.to]} H${x0 - 9} V${tops[repeat.from] + heights[repeat.from]} H${x0 - 3}`}
+            d={`M${x0 - 3},${repeatSpan.top} H${x0 - 9} V${repeatSpan.bottom} H${x0 - 3}`}
             fill="none"
             stroke={ACCENT}
             strokeWidth={1.5}
@@ -151,11 +157,7 @@ export function FigureLayers({
           <TextLines
             lines={repeatLines}
             x={x0 - 13}
-            y={
-              (tops[repeat.to] + tops[repeat.from] + heights[repeat.from]) / 2 +
-              4 -
-              ((repeatLines.length - 1) / 2) * 15
-            }
+            y={(repeatSpan.top + repeatSpan.bottom) / 2 + 4 - ((repeatLines.length - 1) / 2) * 15}
             lineHeight={15}
             textAnchor="end"
             fontWeight={600}

@@ -5,6 +5,7 @@ import type {
   QuriFigureTreeNode,
 } from '@quri/contracts/figure'
 import { dataSegments, expressionRange, expressionSegments } from './function-plot-layout'
+import { sharesWeights } from './neural-network-layout'
 import { validateQuriFigure } from './validate-quri-figure'
 
 /** 関数のグラフで、式の線とデータの線を合わせた本数の上限。 */
@@ -26,7 +27,7 @@ function isDrawableFunctionPlot(figure: QuriFigureFunctionPlot): boolean {
   const series = figure.series ?? []
   const data = figure.data ?? []
   const lineCount = series.length + data.length
-  if (lineCount === 0 || lineCount > MAX_LINES) return false
+  if (lineCount > MAX_LINES) return false
   if (!isAxisInOrder(figure.x) || !isAxisInOrder(figure.y)) return false
   const logX = !!figure.x?.log
   const logY = !!figure.y?.log
@@ -52,14 +53,14 @@ function treeShape(node: QuriFigureTreeNode): { depth: number; leaves: number } 
   }
 }
 
-/** JSON Schema では書けない条件（番号の参照、行や列や層の数、描ける点、木の大きさ）を満たすか。 */
+/** JSON Schema では書けない条件（番号の参照、行や列や層の数、共有する重みの位置、描ける点、木の大きさ）を満たすか。 */
 function isDrawable(figure: QuriFigure): boolean {
   switch (figure.kind) {
     case 'function_plot':
       return isDrawableFunctionPlot(figure)
     case 'steps':
       return isRepeatInRange(figure.repeat, figure.items.length)
-    case 'layers':
+    case 'stack':
       return (
         isRepeatInRange(figure.repeat, figure.blocks.length) &&
         (figure.skips ?? []).every(
@@ -85,9 +86,11 @@ function isDrawable(figure: QuriFigure): boolean {
           )
         )
       })
-    case 'network':
+    case 'neural_network':
+      // 重みの共有を指定しても位置が決まらないと、共有を色で示せず本文の説明と食い違うので、図ごと出さない
       return figure.panels.every(
         (panel) =>
+          (!panel.shared || sharesWeights(panel)) &&
           (panel.layer_labels ?? []).length <= panel.neurons.length &&
           (panel.dropped ?? []).every(
             ([layer, neuron]) =>

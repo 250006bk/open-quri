@@ -72,7 +72,7 @@ def _make_tool_factories(
     """指定されたツール名の tool_factory リストを返す"""
     from pydantic_ai import RunContext
 
-    async def _keyword_search(ctx: RunContext[AgentRunState], query: str) -> str:
+    async def _keyword_search(ctx: RunContext[AgentRunState], query: str) -> str:  # noqa: ARG001 -- 引数名がツールのスキーマになる
         if blocks:
             ctx.deps.collected_blocks.extend(blocks)
             return "\n\n".join(f"[block_id:{b.block_id}]\n[{b.title}]\n{b.content}" for b in blocks)
@@ -80,7 +80,7 @@ def _make_tool_factories(
 
     _keyword_search.__name__ = "keyword_search"
 
-    async def _vector_search(ctx: RunContext[AgentRunState], query: str) -> str:
+    async def _vector_search(ctx: RunContext[AgentRunState], query: str) -> str:  # noqa: ARG001 -- 引数名がツールのスキーマになる
         if blocks:
             ctx.deps.collected_blocks.extend(blocks)
             return "\n\n".join(f"[block_id:{b.block_id}]\n[{b.title}]\n{b.content}" for b in blocks)
@@ -94,7 +94,7 @@ def _make_tool_factories(
     }
 
     def make_factory(tool: RetrievalTool) -> RetrievalToolFactory:
-        def factory(scope: ResolvedScope | None) -> RetrievalTool:
+        def factory(_scope: ResolvedScope | None) -> RetrievalTool:
             return tool
 
         return factory  # type: ignore[return-value]
@@ -354,7 +354,7 @@ class TestStreamResponseWithToolFactories:
         blocks = [_make_block()]
         scope = ResolvedScope(course_slug="ml-course", course_name="機械学習入門")
 
-        async def _kw(ctx: RunContext[AgentRunState], query: str) -> str:
+        async def _kw(ctx: RunContext[AgentRunState], query: str) -> str:  # noqa: ARG001 -- 引数名がツールのスキーマになる
             ctx.deps.collected_blocks.extend(blocks)
             return "result"
 
@@ -706,7 +706,7 @@ class TestStreamResponseWithToolFactories:
         chunks = ["こんに", "ちは、", "世界！"]
 
         async def streaming_text(  # pragma: no cover
-            messages: list[ModelMessage], info: AgentInfo
+            _messages: list[ModelMessage], _info: AgentInfo
         ) -> AsyncIterator[str]:
             for chunk in chunks:
                 yield chunk
@@ -740,7 +740,7 @@ class TestStreamResponseWithToolFactories:
         chunks = ["正則化について学びます。", marker, "続きの説明です。"]
 
         async def streaming_text(
-            messages: list[ModelMessage], info: AgentInfo
+            _messages: list[ModelMessage], _info: AgentInfo
         ) -> AsyncIterator[str]:
             for chunk in chunks:
                 yield chunk
@@ -770,7 +770,7 @@ class TestStreamResponseWithToolFactories:
         chunks = ["過学習対策として", *marker, "ドロップアウトを扱います。"]
 
         async def streaming_text(
-            messages: list[ModelMessage], info: AgentInfo
+            _messages: list[ModelMessage], _info: AgentInfo
         ) -> AsyncIterator[str]:
             for chunk in chunks:
                 yield chunk
@@ -807,7 +807,7 @@ class TestStreamResponseWithToolFactories:
         chunks = ["こんにちは、", "citation の話ではありません。"]
 
         async def streaming_text(
-            messages: list[ModelMessage], info: AgentInfo
+            _messages: list[ModelMessage], _info: AgentInfo
         ) -> AsyncIterator[str]:
             for chunk in chunks:
                 yield chunk

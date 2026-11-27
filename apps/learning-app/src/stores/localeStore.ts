@@ -14,11 +14,7 @@ export function getLocaleDirection(locale: string): 'ltr' | 'rtl' {
 /** ISO 639-1 小文字 2 文字の言語コード (例: `ja` / `en` / `fr`)。 */
 export type Locale = string
 
-/**
- * `Locale` 型ガード (形式チェック)。`@/lib/i18n` は本 module から re-export する。
- * 本 module は辞書登録簿 (`import.meta.glob`) を import するため、Vite / Vitest 環境
- * (アプリ・Storybook・MSW handler・テスト) からのみ import できる。
- */
+/** この module は `import.meta.glob` の辞書登録簿を import するため、Vite / Vitest 環境からしか使えない。 */
 export function isLocale(value: unknown): value is Locale {
   return typeof value === 'string' && /^[a-z]{2}$/.test(value)
 }
@@ -28,13 +24,7 @@ interface LocaleState {
   setLocale: (locale: Locale) => void
 }
 
-/**
- * 現在表示中のロケールを React コンポーネントから読むための store。
- *
- * 真実値は DB の `user_settings.display_locale`。本 store は永続化しない:
- * 別端末ログイン時に localStorage キャッシュが DB 値と乖離するのを防ぐため、
- * 起動時に GET /v1/users/me/settings の応答を applyLocale 経由で反映する。
- */
+/** 別端末で DB の display_locale と食い違わないよう永続化せず、起動時に設定の応答を反映する。 */
 export const useLocaleStore = create<LocaleState>()((set) => ({
   locale: 'ja',
   setLocale: (locale) => set({ locale }),

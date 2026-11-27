@@ -126,7 +126,7 @@ export const mockResponses: Record<string, MockResponse> = {
 
 \`\`\`quri-figure
 {
-  "kind": "network",
+  "kind": "neural_network",
   "title": "畳み込み層と全結合層のつなぎ方（縮小した模式図）",
   "caption": "畳み込み層は近くの入力だけに同じ重みでつなぐため、全結合層より線と重みが少ない。",
   "panels": [

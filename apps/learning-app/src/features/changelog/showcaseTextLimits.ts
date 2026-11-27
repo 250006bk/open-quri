@@ -1,5 +1,5 @@
 import type { ShowcaseEntry } from './constants'
-import type { ChangelogLocale } from './content'
+import type { ChangelogLocale } from './locale'
 
 const STEP_TITLE_MAX: Record<ChangelogLocale, number> = { ja: 22, en: 38 }
 const STEP_DESCRIPTION_MAX: Record<ChangelogLocale, number> = { ja: 40, en: 80 }

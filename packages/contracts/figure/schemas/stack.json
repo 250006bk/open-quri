@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "schemas/layers.json",
-  "title": "QuriFigureLayers",
-  "description": "モデルのブロックの並び。下が入力、上が出力。残差などの横の流れも描く。",
+  "$id": "schemas/stack.json",
+  "title": "QuriFigureStack",
+  "description": "箱を縦に積み、矢印でつなぐ。処理の流れ、システムの構成、モデルのブロックの並び。残差などの横の流れも描く。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -12,13 +12,20 @@
   ],
   "properties": {
     "kind": {
-      "const": "layers"
+      "const": "stack"
     },
     "title": {
       "$ref": "common.json#/$defs/title"
     },
     "caption": {
       "$ref": "common.json#/$defs/caption"
+    },
+    "direction": {
+      "enum": [
+        "up",
+        "down"
+      ],
+      "description": "矢印の向き。up（省略時）は最初の箱を一番下に置いて上へ、down は一番上に置いて下へ進む"
     },
     "blocks": {
       "type": "array",
@@ -35,13 +42,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 80,
-            "description": "ブロックの名前"
+            "description": "箱の名前"
           },
           "detail": {
             "type": "string",
             "minLength": 1,
             "maxLength": 160,
-            "description": "ブロックの補足"
+            "description": "箱の補足"
           },
           "emphasis": {
             "$ref": "common.json#/$defs/emphasis"
@@ -52,7 +59,7 @@
     "skips": {
       "type": "array",
       "maxItems": 6,
-      "description": "残差やスキップ接続のような横の流れ（blocks の番号）",
+      "description": "残差やスキップ接続のように、箱を飛ばしてつなぐ横の流れ（blocks の番号）",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -84,7 +91,7 @@
         "to",
         "label"
       ],
-      "description": "何回も重ねるブロックの範囲（blocks の番号）。重ねるブロックは 1 回だけ描く",
+      "description": "何回も重ねる箱の範囲（blocks の番号）。重ねる箱は 1 回だけ描く",
       "properties": {
         "from": {
           "$ref": "common.json#/$defs/index"

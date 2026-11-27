@@ -1,6 +1,6 @@
-import type { QuriFigureNetwork } from '@quri/contracts/figure'
+import type { QuriFigureNeuralNetwork } from '@quri/contracts/figure'
 
-type Panel = QuriFigureNetwork['panels'][number]
+type Panel = QuriFigureNeuralNetwork['panels'][number]
 
 const DEFAULT_KERNEL = 3
 
