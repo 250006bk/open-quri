@@ -40,6 +40,9 @@ type MarkdownListItemState = { firstDirectionSource: ExtraProps['node'] }
 
 const MarkdownListContext = createContext<MarkdownListItemState | null>(null)
 
+/** 引用やリストの中か。chat-core は中の図を見直さないので、中の図は描かない。 */
+const NestedBlockContext = createContext(false)
+
 function cleanMarkdownElementProps<Tag extends keyof JSX.IntrinsicElements>(
   props: MarkdownElementProps<Tag>
 ) {
@@ -74,9 +77,21 @@ function MarkdownListItem(props: MarkdownElementProps<'li'>) {
   const cleanProps = cleanMarkdownElementProps<'li'>(props)
   const state = { firstDirectionSource: findFirstDirectionSource(props.node) }
   return (
-    <MarkdownListContext.Provider value={state}>
-      <li {...cleanProps} dir="auto" lang="" />
-    </MarkdownListContext.Provider>
+    <NestedBlockContext.Provider value={true}>
+      <MarkdownListContext.Provider value={state}>
+        <li {...cleanProps} dir="auto" lang="" />
+      </MarkdownListContext.Provider>
+    </NestedBlockContext.Provider>
+  )
+}
+
+const AutoDirectionBlockquote = autoDirection('blockquote')
+
+function BlockquoteRenderer(props: MarkdownElementProps<'blockquote'>) {
+  return (
+    <NestedBlockContext.Provider value={true}>
+      <AutoDirectionBlockquote {...props} />
+    </NestedBlockContext.Provider>
   )
 }
 
@@ -98,19 +113,7 @@ function TableRenderer(props: MarkdownElementProps<'table'>) {
   return <table {...cleanProps} dir="ltr" lang="" />
 }
 
-const autoDirectionTags = [
-  'p',
-  'h1',
-  'h2',
-  'h3',
-  'h4',
-  'h5',
-  'h6',
-  'li',
-  'blockquote',
-  'th',
-  'td',
-] as const
+const autoDirectionTags = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'th', 'td'] as const
 
 const autoDirectionComponents = Object.fromEntries(
   autoDirectionTags.map((tag) => [tag, autoDirection(tag)])
@@ -118,6 +121,7 @@ const autoDirectionComponents = Object.fromEntries(
 
 /** fenced code block は <pre><code class="language-*"> で来るので、言語と本文を取り出し、図の形式は図に、それ以外は CodeBlock に委譲する */
 function PreRenderer({ children }: { children?: React.ReactNode }) {
+  const nested = useContext(NestedBlockContext)
   if (!isValidElement(children))
     return (
       <pre dir="ltr" lang="">
@@ -133,6 +137,8 @@ function PreRenderer({ children }: { children?: React.ReactNode }) {
     .join('')
     .replace(/\n$/, '')
   if (className?.split(/\s+/).includes(FIGURE_LANGUAGE_CLASS)) {
+    // 見直していない図を出すより、図ごと出さない
+    if (nested) return null
     return (
       // 図の読み込みや描画に失敗しても、図だけを出さずに回答の本文は読めるようにする
       <ErrorBoundary resetKeys={[code]} fallback={null}>
@@ -194,6 +200,7 @@ export function ChatMarkdown({ children }: { children: string }) {
       components={{
         ...autoDirectionComponents,
         ...listDirectionComponents,
+        blockquote: BlockquoteRenderer,
         a: LinkRenderer,
         span: SpanRenderer,
         code: InlineCodeRenderer,

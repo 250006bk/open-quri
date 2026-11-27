@@ -299,6 +299,20 @@ class TestFigureBlockReviewer:
         assert await _stream(FigureBlockReviewer(review), [text]) == text
         assert review.calls == []
 
+    @pytest.mark.parametrize(
+        "text",
+        [
+            f"> ```quri-figure\n> {json.dumps(STEPS)}\n> ```\n",
+            f"- 手順\n\n     ```quri-figure\n     {json.dumps(STEPS)}\n     ```\n",
+        ],
+        ids=["引用", "入れ子のリスト"],
+    )
+    async def test_引用やリストの中の図は見直さずに流す(self, text: str) -> None:
+        # learning-app はルート直下の図だけを描き、ここで見直さない入れ子の図は描かない
+        review = _RecordingReview(None)
+        assert await _stream(FigureBlockReviewer(review), [text]) == text
+        assert review.calls == []
+
     async def test_行の途中で区切られた断片の先頭のフェンスは図として見ない(self) -> None:
         review = _RecordingReview(None)
         chunks = ["書き方は ", f"```quri-figure\n{json.dumps(STEPS)}\n```\nです。"]
