@@ -21,7 +21,7 @@
       "$ref": "schemas/grid.json"
     },
     {
-      "$ref": "schemas/network.json"
+      "$ref": "schemas/neural-network.json"
     },
     {
       "$ref": "schemas/layers.json"

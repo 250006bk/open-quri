@@ -11,7 +11,7 @@ const SVG_KINDS = [
   'function_plot',
   'vectors',
   'bars',
-  'network',
+  'neural_network',
   'layers',
   'tree',
   'scatter',
@@ -79,7 +79,7 @@ describe('ChatFigure', () => {
   })
 
   it('ネットワークは、線の本数と、重みを共有するパネルの注記を表示する', () => {
-    render(<ChatFigure figure={quriFigureExamples.network} />)
+    render(<ChatFigure figure={quriFigureExamples.neural_network} />)
     // 幅 3 の畳み込み（6 → 6、端を埋める）は 16 本、全結合（6 → 6）は 36 本
     expect(screen.getByText('線 16 本')).toBeInTheDocument()
     expect(screen.getByText('線 36 本')).toBeInTheDocument()

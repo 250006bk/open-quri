@@ -168,8 +168,8 @@ export const quriFigureExamples = {
       },
     ],
   },
-  network: {
-    kind: 'network',
+  neural_network: {
+    kind: 'neural_network',
     title: '畳み込み層と全結合層の接続の違い（縮小した模式図）',
     caption: '畳み込み層は近くの入力だけに同じ重みでつなぐため、全結合層より線と重みが少ない。',
     panels: [

@@ -85,7 +85,7 @@ function isDrawable(figure: QuriFigure): boolean {
           )
         )
       })
-    case 'network':
+    case 'neural_network':
       return figure.panels.every(
         (panel) =>
           (panel.layer_labels ?? []).length <= panel.neurons.length &&

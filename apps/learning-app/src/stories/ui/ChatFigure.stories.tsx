@@ -94,7 +94,7 @@ export const Grid: Story = { args: { figure: quriFigureExamples.grid } }
 export const GridBeforeAndAfter: Story = { args: { figure: quriFigureExamples.grid_before_after } }
 
 /** ニューロンのつながり方。2 つを並べ、線の本数でつなぎ方の差を見せる。 */
-export const Network: Story = { args: { figure: quriFigureExamples.network } }
+export const NeuralNetwork: Story = { args: { figure: quriFigureExamples.neural_network } }
 
 /** モデルを構成するブロックの並び。残差などの横の流れは右側に描く。 */
 export const Layers: Story = { args: { figure: quriFigureExamples.layers } }

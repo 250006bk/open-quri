@@ -1,8 +1,8 @@
-import type { QuriFigureNetwork } from '@quri/contracts/figure'
+import type { QuriFigureNeuralNetwork } from '@quri/contracts/figure'
 import { useTranslation } from '@/i18n/messages'
 import { FigureNote, FigureSvg } from './figure-parts'
 import { MIN_FIGURE_WIDTH, textWidth, wrapText } from './layout'
-import { listConnections, neuronKey, sharesWeights } from './network-layout'
+import { listConnections, neuronKey, sharesWeights } from './neural-network-layout'
 import {
   BACKGROUND,
   BORDER,
@@ -12,7 +12,7 @@ import {
   SHARED_WEIGHT_COLORS,
 } from './figure-colors'
 
-type Panel = QuriFigureNetwork['panels'][number]
+type Panel = QuriFigureNeuralNetwork['panels'][number]
 
 /** パネル 1 枚の置き場所。left はパネルの左端、height は図全体の高さ。 */
 type PanelFrame = Readonly<{
@@ -52,7 +52,7 @@ function Neuron({
 }
 
 /** パネル 1 枚。層ごとのニューロンを横に並べ、下の層から上の層へ線を引く。 */
-function NetworkPanel({ panel, frame }: Readonly<{ panel: Panel; frame: PanelFrame }>) {
+function NeuralNetworkPanel({ panel, frame }: Readonly<{ panel: Panel; frame: PanelFrame }>) {
   const t = useTranslation()
   const { left: left0, width, height, titleLines, titleHeight } = frame
   const layers = panel.neurons
@@ -124,11 +124,11 @@ function NetworkPanel({ panel, frame }: Readonly<{ panel: Panel; frame: PanelFra
 }
 
 /** ネットワーク。層ごとのニューロンの数とつなぎ方だけから、丸と線の配置を計算する。 */
-export function FigureNetwork({
+export function FigureNeuralNetwork({
   figure,
   width: boxWidth,
 }: Readonly<{
-  figure: QuriFigureNetwork
+  figure: QuriFigureNeuralNetwork
   width: number
 }>) {
   const t = useTranslation()
@@ -153,7 +153,7 @@ export function FigureNetwork({
     <>
       <FigureSvg width={panelWidth * panels.length} height={height}>
         {panels.map((panel, pi) => (
-          <NetworkPanel
+          <NeuralNetworkPanel
             // パネルは図の形式に書かれた順に並べるだけで、並べ替えや追加は起きない
             key={`${pi}-${panel.title ?? ''}`}
             panel={panel}

@@ -14,7 +14,7 @@ export type QuriFigure =
   | QuriFigureVectors
   | QuriFigureBars
   | QuriFigureGrid
-  | QuriFigureNetwork
+  | QuriFigureNeuralNetwork
   | QuriFigureLayers
   | QuriFigureTree
   | QuriFigureScatter
@@ -340,10 +340,10 @@ export interface QuriFigureGridPanel {
   highlight?: [number, number][];
 }
 /**
- * ニューロンを丸、つながりを線で描く。2 枚並べて比べられる。
+ * ニューラルネットワークのニューロンを丸、つながりを線で描く。2 枚並べて比べられる。
  */
-export interface QuriFigureNetwork {
-  kind: "network";
+export interface QuriFigureNeuralNetwork {
+  kind: "neural_network";
   /**
    * 図の題
    */

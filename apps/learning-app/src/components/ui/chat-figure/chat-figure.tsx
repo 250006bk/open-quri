@@ -5,7 +5,7 @@ import { FigureBars } from './figure-bars'
 import { FigureFunctionPlot } from './figure-function-plot'
 import { FigureGrid } from './figure-grid'
 import { FigureLayers } from './figure-layers'
-import { FigureNetwork } from './figure-network'
+import { FigureNeuralNetwork } from './figure-neural-network'
 import { FigureSaveButton } from './figure-save-button'
 import { FigureScatter } from './figure-scatter'
 import { FigureSequence } from './figure-sequence'
@@ -26,8 +26,8 @@ function FigureBody({ figure, width }: Readonly<{ figure: QuriFigure; width: num
       return <FigureBars figure={figure} width={width} />
     case 'grid':
       return <FigureGrid figure={figure} width={width} />
-    case 'network':
-      return <FigureNetwork figure={figure} width={width} />
+    case 'neural_network':
+      return <FigureNeuralNetwork figure={figure} width={width} />
     case 'layers':
       return <FigureLayers figure={figure} width={width} />
     case 'tree':
