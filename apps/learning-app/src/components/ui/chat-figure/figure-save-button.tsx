@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from 'react'
+import { useState } from 'react'
 import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -22,6 +22,36 @@ function figureFileName(title: string | undefined) {
   return archiveFileName(`${base || 'figure'}.png`)
 }
 
+/** 図の中で横にスクロールする所の印（figure-grid.tsx）。保存する画像では、スクロールを外して隠れた所まで入れる。 */
+const FIGURE_SCROLL_ATTRIBUTE = 'data-figure-scroll'
+
+/** 保存のボタンの印。図を複製してもボタンを画像から外せるよう、要素ではなく印で見分ける。 */
+const SAVE_BUTTON_ATTRIBUTE = 'data-figure-save'
+
+/** スクロールで隠れた所があれば、図を複製してスクロールを外し、すべてが入る幅に広げる。画面の図は変えない。 */
+function expandForImage(figure: HTMLElement): { node: HTMLElement; remove: () => void } {
+  const scrollAreas = [...figure.querySelectorAll<HTMLElement>(`[${FIGURE_SCROLL_ATTRIBUTE}]`)]
+  if (scrollAreas.every((area) => area.scrollWidth <= area.clientWidth)) {
+    return { node: figure, remove: () => {} }
+  }
+  const clone = figure.cloneNode(true) as HTMLElement
+  const clonedAreas = [...clone.querySelectorAll<HTMLElement>(`[${FIGURE_SCROLL_ATTRIBUTE}]`)]
+  for (const area of clonedAreas) area.style.overflow = 'visible'
+  // 文字の色や大きさを画面の図と同じに受け継ぐよう、図の隣に置いて画面の外へ出す
+  const holder = document.createElement('div')
+  holder.style.cssText = 'position: fixed; top: 0; left: -100000px;'
+  holder.append(clone)
+  figure.after(holder)
+  clone.style.width = `${figure.offsetWidth}px`
+  // 図の枠のはみ出しでは右の余白が測れないので、表の枠ごとのはみ出しで広げる。表が横に並ぶと広げた幅が表ごとに分かれるので、数回くり返す
+  const overflow = () =>
+    Math.max(0, ...clonedAreas.map((area) => Math.ceil(area.scrollWidth - area.clientWidth)))
+  for (let i = 0; i < 3 && overflow() > 0; i++) {
+    clone.style.width = `${clone.offsetWidth + overflow()}px`
+  }
+  return { node: clone, remove: () => holder.remove() }
+}
+
 /** 図を、題・凡例・説明を含めて PNG の画像で保存するボタン。画像はブラウザで、表示中の図から作る。 */
 export function FigureSaveButton({
   getFigure,
@@ -35,14 +65,14 @@ export function FigureSaveButton({
   const t = useTranslation()
   const [failed, setFailed] = useState(false)
 
-  const save = async (event: MouseEvent<HTMLButtonElement>) => {
-    const button = event.currentTarget
+  const save = async () => {
     const figure = getFigure()
     if (!figure) return
+    const image = expandForImage(figure)
     try {
       // 保存するときだけ読み込み、図を最初に描くときの読み込みを増やさない
       const { toPng } = await import('html-to-image')
-      const png = await toPng(figure, {
+      const png = await toPng(image.node, {
         // ダークの図の枠の色は半透明なので、画面と同じに見えるようページの色を下に敷く
         backgroundColor: getComputedStyle(document.body).backgroundColor,
         // backgroundColor は枠の背景にも書かれるので、枠には元の色を戻す
@@ -50,7 +80,7 @@ export function FigureSaveButton({
         pixelRatio: 2,
         // Noto Sans JP は文字の範囲ごとに 500 以上に分かれていて、埋め込むと 1 秒ほどかかるので、端末のフォントで描く
         skipFonts: true,
-        filter: (node) => node !== button,
+        filter: (node) => !(node instanceof Element && node.hasAttribute(SAVE_BUTTON_ATTRIBUTE)),
       })
       const link = document.createElement('a')
       link.href = png
@@ -58,6 +88,8 @@ export function FigureSaveButton({
       link.click()
     } catch {
       setFailed(true)
+    } finally {
+      image.remove()
     }
   }
 
@@ -65,6 +97,7 @@ export function FigureSaveButton({
     <>
       <button
         type="button"
+        data-figure-save
         onClick={save}
         aria-label={t('chat_figure_save')}
         title={t('chat_figure_save')}

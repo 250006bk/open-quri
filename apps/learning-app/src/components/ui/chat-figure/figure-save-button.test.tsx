@@ -90,6 +90,36 @@ describe('図を画像で保存する', () => {
     expect(downloads).toEqual([])
   })
 
+  it('表の列がスクロールで隠れているときは、複製した図でスクロールを外して画像にし、画面の図は変えない', async () => {
+    const shown: { connected: boolean; overflow: string; hasTable: boolean }[] = []
+    toPng.mockImplementation(async (node: HTMLElement) => {
+      const area = node.querySelector<HTMLElement>('[data-figure-scroll]')
+      shown.push({
+        connected: node.isConnected,
+        overflow: area?.style.overflow ?? '',
+        hasTable: !!node.querySelector('table'),
+      })
+      return PNG
+    })
+    render(<ChatFigure figure={quriFigureExamples.grid_wide} />)
+    const figure = screen.getByRole('figure')
+    const area = figure.querySelector<HTMLElement>('[data-figure-scroll]')!
+    // jsdom は幅を測らないので、12 列のうち画面に見えるのが一部だけの状態を作る
+    Object.defineProperty(area, 'scrollWidth', { value: 900 })
+    Object.defineProperty(area, 'clientWidth', { value: 300 })
+    const button = screen.getByRole('button', { name: '図を画像で保存' })
+
+    await userEvent.click(button)
+
+    const [node, options] = toPng.mock.calls[0]
+    expect(node).not.toBe(figure)
+    expect(shown).toEqual([{ connected: true, overflow: 'visible', hasTable: true }])
+    expect(options.filter(node.querySelector('[data-figure-save]'))).toBe(false)
+    expect(area.style.overflow).toBe('')
+    expect(node.isConnected).toBe(false)
+    expect(downloads.map((a) => a.download)).toEqual(['12 か月の売上.png'])
+  })
+
   it('Windows で使えない名前は、教材の保存と同じく作り直す', async () => {
     toPng.mockResolvedValue(PNG)
     render(<ChatFigure figure={{ ...quriFigureExamples.function_plot, title: 'CON' }} />)

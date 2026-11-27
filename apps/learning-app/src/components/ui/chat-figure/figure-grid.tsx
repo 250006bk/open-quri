@@ -12,8 +12,8 @@ function GridTable({ panel }: Readonly<{ panel: QuriFigureGridPanel }>) {
   return (
     <div className="min-w-0 flex-1 basis-36">
       {panel.title && <div className="mb-1 text-xs font-semibold">{panel.title}</div>}
-      {/* 列の多い表は、ページを横に広げず、表の中で横にスクロールさせる */}
-      <div className="overflow-x-auto">
+      {/* 列の多い表は、ページを横に広げず、表の中で横にスクロールさせる。保存する画像ではスクロールを外す */}
+      <div className="overflow-x-auto" data-figure-scroll>
         <table className="w-full border-collapse text-xs" dir="ltr">
           {colLabels.length > 0 && (
             <thead>
