@@ -90,7 +90,9 @@ Info is a one-line note plus an Issue link for follow-ups. Consolidate Low findi
 
 - One sentence per paragraph, one point per sentence.
 - Explain the problem in at most two prose-only paragraphs; the request and the priority follow them.
-- Put parallel changes or options in a bullet list, with no full stop (`。`) at the end of an item. Write the reasons as sentences; do not split them out into bullets.
+- Use a bullet list only when there are two or more parallel changes or options, with no full stop (`。`) at the end of an item. Write the reasons as sentences; do not split them out into bullets.
+- Write a single change as a sentence, not as a one-item list. Do not split one change into several items.
+- Write each item as a noun phrase or a verb in its plain form (「`kind` を `stack` にする」). Use the request wording (「〜してほしいです」) once, in the sentence that introduces the list, not in the items.
 - Use a table only when comparing several targets side by side shows the difference.
 - State a clear finding as a request: 「〜にしてほしいです」. Ask a question only when you are unsure, and end it with 「？」.
 - Evidence is one minimal reproducible example. Leave out commit hashes, browser names, and measurement steps.
