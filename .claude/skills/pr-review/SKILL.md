@@ -42,7 +42,7 @@ When using subagents:
 | **Low** | Cosmetic, naming, formatting |
 | **Info** | Non-blocking note or follow-up Issue link |
 
-Explain **why** with evidence; acknowledge good parts; confirm with user before posting.
+Explain **why** with evidence, in the form the Comment style section sets; acknowledge good parts; confirm with user before posting.
 
 ## Phase 3: Pending Review (GraphQL)
 
@@ -63,18 +63,59 @@ User submits from **GitHub UI**, not CLI.
 
 ## Comment style
 
-Japanese body, `###` heading per item, questions over assertions. Reviews are read by everyone from senior engineers to student interns — keep it accessible.
+Japanese body, one `###` heading per finding. Reviews are read by everyone from senior engineers to student interns — keep it accessible.
 
 ```
-### [High/Medium/Low/Info] <topic>
+### [High/Medium/Low/Info] <short phrase naming the problem>
 
-<observation or concern — phrased as question>
+<what happens>
 
-<suggestion, if any>
+<the condition it happens under, and why it should be fixed>
+
+<what to change; parallel changes as a bullet list>
+
+<priority, in one sentence>
 ```
+
+### Body
+
+- What happens, in terms of the result the user or the author sees
+- What the author needs to fix it: the condition under which it happens and why it should be fixed now
+- What you want changed
+- Priority as the last sentence (「マージ前に直したいです」, 「後からでも大丈夫です」)
+
+Info is a one-line note plus an Issue link for follow-ups. Consolidate Low findings into one comment; skip what a formatter or linter fixes automatically.
+
+### Form
+
+- One sentence per paragraph, one point per sentence.
+- Explain the problem in at most two prose-only paragraphs; the request and the priority follow them.
+- Put parallel changes or options in a bullet list, with no full stop (`。`) at the end of an item. Write the reasons as sentences; do not split them out into bullets.
+- Use a table only when comparing several targets side by side shows the difference.
+- State a clear finding as a request: 「〜にしてほしいです」. Ask a question only when you are unsure, and end it with 「？」.
+- Evidence is one minimal reproducible example. Leave out commit hashes, browser names, and measurement steps.
+- Ask for a test only when the test itself is the point.
+
+### Wording
 
 - Plain Japanese. No English design jargon (`load-bearing`, `smell`, `Hexagonal`, `transparent container`).
 - Code identifiers, paths, and CLI commands stay in English.
 - Name the concrete API/contract/code path instead of abstract critique.
-- Info: one-line note + Issue link for follow-ups.
-- Consolidate Low; skip auto-fixable.
+
+### Example
+
+```
+### [Medium] 縦に積む図が用途と向きで限定されている
+
+`layers` は箱を縦に積んで矢印でつなぐ汎用的な図ですが、名前と説明がモデルの層に寄っています。
+
+向きも下から上に固定されていて、処理の流れを上から下へ描けません。
+
+処理の流れや構成図も描けるよう、次のように変えてほしいです。
+
+- `kind` を `stack` にする
+- 説明文をモデルの層に限らない書き方にする
+- 任意の `direction` で `up`（省略時）と `down` を選べるようにする
+
+種類名は公開契約に入ると変えにくいので、マージ前に直したいです。
+```
