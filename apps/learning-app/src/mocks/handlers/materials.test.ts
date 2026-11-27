@@ -239,11 +239,11 @@ describe('Materials API Handler', () => {
       ]
       for (const path of paths) {
         const response = await fetch(path)
-        const data = (await response.json()) as Array<{ revised_at_display_enabled?: boolean }>
+        const data = (await response.json()) as Array<{ revision_date_display_enabled?: boolean }>
 
         expect(data.length).toBeGreaterThan(0)
         for (const item of data) {
-          expect(item.revised_at_display_enabled).toBe(false)
+          expect(item.revision_date_display_enabled).toBe(false)
         }
       }
     })

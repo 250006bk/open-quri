@@ -902,7 +902,7 @@ export interface components {
              *     値は教材の設定で決まり、閲覧者によって変わらない。
              * @example false
              */
-            revised_at_display_enabled?: boolean;
+            revision_date_display_enabled?: boolean;
             /**
              * @description 紐づくコースのタイトル（ContextPicker表示用）
              * @example LLM講座 2026 Spring

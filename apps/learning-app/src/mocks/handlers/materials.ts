@@ -455,7 +455,7 @@ function toMaterialListItem<
   const { content_url, ...listItem } = withSelectedDocument(material)
   void content_url
   // 一覧項目にだけある設定。モックには設定元がないため常に既定の「表示しない」を返す
-  return { ...listItem, revised_at_display_enabled: false }
+  return { ...listItem, revision_date_display_enabled: false }
 }
 
 export type MaterialDocumentInfo = { isPdf: boolean; documentIds: string[] }

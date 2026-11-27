@@ -112,7 +112,7 @@ MaterialListItem:
     - $ref: '#/MaterialBase'
     - type: object
       properties:
-        revised_at_display_enabled:
+        revision_date_display_enabled:
           type: boolean
           description: |
             選ばれたドキュメントの改訂日時（`document.revised_at`）を受講生の教材一覧に表示するか。教材単位の設定。
