@@ -58,7 +58,6 @@ class TestFigureInstructions:
         )
 
     def test_色はアプリが決めるので描いたものを色で呼ばせない(self) -> None:
-        # staging で、灰色の補助線を説明文が「赤い位置」と書いた。
         # 色そのものを教える回答（RGB など）は妨げないよう、描いたものの呼び方に絞る
         assert "Never refer to what is drawn by its color" in FIGURE_INSTRUCTIONS
         assert "Never mention colors" not in FIGURE_INSTRUCTIONS

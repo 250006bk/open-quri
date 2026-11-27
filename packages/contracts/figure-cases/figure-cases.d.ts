@@ -1,7 +1,4 @@
-/**
- * figure-cases.json の型定義。
- * 描けるかの判定を learning-app と chat-core でそろえるための図の例。
- */
+/** figure-cases.json の型定義。描けるかの判定を learning-app と chat-core でそろえるための図の例。 */
 export interface FigureCase {
   /** 例の名前 */
   name: string

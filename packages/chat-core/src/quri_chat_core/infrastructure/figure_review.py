@@ -26,8 +26,7 @@ from quri_chat_core.infrastructure.figure_validation import figure_problems
 
 logger = logging.getLogger(__name__)
 
-# 回答 1 つで図の見直しに使える時間。見直しは中央値で約 5 秒。図が何枚あっても待ちはこの時間までにし、
-# 長く止まるよりは、図を外して本文を続ける
+# 回答 1 つで図の見直しに使える時間。長く止まるよりは、使い切った後の図を外して本文を続ける
 _REVIEW_BUDGET_SECONDS = 20
 # 直した図が描けないときに、問題を伝えて直させる回数
 _OUTPUT_RETRIES = 2
