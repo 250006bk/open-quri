@@ -897,6 +897,15 @@ export interface components {
         /** @description 教材一覧用の軽量スキーマ。 */
         MaterialListItem: components["schemas"]["MaterialBase"] & {
             /**
+             * @description 選ばれたドキュメントの改訂日時（`document.revised_at`）を受講生の教材一覧に表示するか。教材単位の設定。
+             *     true は表示する、false は表示しない（デフォルト）。
+             *     省略された場合も表示しない。旧サーバーでは省略される。
+             *     `document` が省略された場合は、この値にかかわらず改訂日時を表示しない。
+             *     値は教材の設定で決まり、閲覧者によって変わらない。
+             * @example false
+             */
+            revision_date_display_enabled?: boolean;
+            /**
              * @description 紐づくコースのタイトル（ContextPicker表示用）
              * @example LLM講座 2026 Spring
              */

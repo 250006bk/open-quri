@@ -231,6 +231,22 @@ describe('Materials API Handler', () => {
       expect(data[0].course_title).toBe('LLM Course 2026 Spring')
       expect(data[0].lecture_title).toBe('Lecture 1: Fundamentals of Large Language Models')
     })
+
+    it('MaterialListItem は改訂日時の表示設定を既定の false で返す', async () => {
+      const paths = [
+        '/v1/courses/llm-2026s/materials',
+        '/v1/courses/llm-2026s/lectures/lecture-01/materials',
+      ]
+      for (const path of paths) {
+        const response = await fetch(path)
+        const data = (await response.json()) as Array<{ revision_date_display_enabled?: boolean }>
+
+        expect(data.length).toBeGreaterThan(0)
+        for (const item of data) {
+          expect(item.revision_date_display_enabled).toBe(false)
+        }
+      }
+    })
   })
 
   describe('教材のドキュメント', () => {
