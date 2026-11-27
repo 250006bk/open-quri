@@ -90,6 +90,9 @@ export const BarsOnLogScale: Story = {
 /** 行列や表のマス目。注目してほしいマスを強調する。 */
 export const Grid: Story = { args: { figure: quriFigureExamples.grid } }
 
+/** 列の多い表。幅の狭い画面では、表の中で横にスクロールする。 */
+export const GridWide: Story = { args: { figure: quriFigureExamples.grid_wide } }
+
 /** 表の変形（groupby や merge）。変形の前と後の表を矢印でつないで並べる。 */
 export const GridBeforeAndAfter: Story = { args: { figure: quriFigureExamples.grid_before_after } }
 

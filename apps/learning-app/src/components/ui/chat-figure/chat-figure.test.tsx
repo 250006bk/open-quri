@@ -319,9 +319,9 @@ describe('ChatFigure', () => {
   it('変形の前と後の表は、右から左へ書く回答の中でも、矢印の向きに左から右へ並べる', () => {
     render(<ChatFigure figure={quriFigureExamples.grid_before_after} />)
     const [before, after] = screen.getAllByRole('table')
-    const row = before.parentElement?.parentElement
+    // 表そのものも dir="ltr" なので、表の外側で一番近い dir="ltr" の要素を、表を並べる枠とみなす
+    const row = before.parentElement?.closest('[dir="ltr"]')
     expect(row?.contains(after)).toBe(true)
-    expect(row).toHaveAttribute('dir', 'ltr')
   })
 
   it('やりとりで自分に返す返事も、点線で描く', () => {
