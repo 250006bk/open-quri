@@ -263,6 +263,10 @@ describe('parseQuriFigure', () => {
       ['列の見出しがマスの列より多い', withGridPanel({ col_labels: ['a', 'b', 'c', 'd'] })],
       ['行の見出しがマスの行より多い', withGridPanel({ row_labels: ['a', 'b', 'c', 'd'] })],
       ['層の名前が層より多い', withNeuralNetworkLabels(['入力', '中間', '出力'])],
+      [
+        '重みの共有を指定したのに、ニューロンの数が畳み込みとして合わず、共有する重みの位置が決まらない',
+        withLocalPanel({ neurons: [5, 2], kernel: 3, shared: true }),
+      ],
     ])('%s', (_, figure) => {
       expect(parseQuriFigure(json(figure))).toBeNull()
     })
@@ -270,6 +274,10 @@ describe('parseQuriFigure', () => {
     it.each([
       ['列の見出しがマスの列より少ない', withGridPanel({ col_labels: ['a', 'b'] })],
       ['層の名前が層より少ない', withNeuralNetworkLabels(['入力'])],
+      [
+        '重みを共有しない局所接続で、層のニューロンの数が畳み込みとして合わない',
+        withLocalPanel({ neurons: [5, 2], kernel: 3, shared: false }),
+      ],
     ])('%s ときも読み取る', (_, figure) => {
       expect(parseQuriFigure(json(figure))).toEqual(figure)
     })
@@ -291,6 +299,11 @@ function withNeuralNetworkLabels(layerLabels: string[]) {
     ...quriFigureExamples.neural_network,
     panels: [{ ...first, layer_labels: layerLabels }, second],
   }
+}
+
+function withLocalPanel(change: { neurons: number[]; kernel: number; shared: boolean }) {
+  const [first, second] = quriFigureExamples.neural_network.panels
+  return { ...quriFigureExamples.neural_network, panels: [{ ...first, ...change }, second] }
 }
 
 function withKernel(kernel: number) {
