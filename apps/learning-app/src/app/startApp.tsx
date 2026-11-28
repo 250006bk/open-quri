@@ -36,7 +36,7 @@ export function startApp(shell: ReactElement): void {
   // 本番ビルドかつ VITE_GA_MEASUREMENT_ID 設定済みのときのみ GA4 を読み込む
   initAnalytics()
 
-  enableMocking().then(() => {
+  void enableMocking().then(() => {
     createRoot(document.getElementById('root')!).render(
       <StrictMode>
         <ErrorBoundary FallbackComponent={RootErrorFallback}>

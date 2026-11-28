@@ -101,7 +101,7 @@ export type SidebarFooterProps = {
   onLogout?: () => void
 }
 
-function SidebarSection({ label, children }: { label: string; children: ReactNode }) {
+function SidebarSection({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
   return (
     <div className="mt-6">
       <div className="px-3 text-xs font-medium text-muted-foreground">{label}</div>
@@ -116,13 +116,13 @@ function CourseTree({
   activeLectureSlug,
   onCourseClick,
   onLectureClick,
-}: {
+}: Readonly<{
   course: SidebarCourse
   activeCourseSlug?: string
   activeLectureSlug?: string
   onCourseClick?: (slug: string) => void
   onLectureClick?: (courseSlug: string, lectureSlug: string) => void
-}) {
+}>) {
   const t = useTranslation()
   const isActiveCourse = course.slug === activeCourseSlug
   const hasLectures = course.lectures && course.lectures.length > 0
@@ -196,13 +196,13 @@ function ClosedCourses({
   activeLectureSlug,
   onCourseClick,
   onLectureClick,
-}: {
+}: Readonly<{
   courses: SidebarCourse[]
   activeCourseSlug?: string
   activeLectureSlug?: string
   onCourseClick?: (slug: string) => void
   onLectureClick?: (courseSlug: string, lectureSlug: string) => void
-}) {
+}>) {
   const t = useTranslation()
   const containsActive = courses.some((c) => c.slug === activeCourseSlug)
   const [expanded, setExpanded] = useState(containsActive)
@@ -251,10 +251,10 @@ function ClosedCourses({
 function InstructorQuestionListItem({
   instructorQuestion,
   onClick,
-}: {
+}: Readonly<{
   instructorQuestion: SidebarInstructorQuestion
   onClick?: (id: string) => void
-}) {
+}>) {
   const t = useTranslation()
   const answered = instructorQuestion.status === 'answered'
   const StatusIcon = answered ? CircleCheck : Clock
@@ -290,10 +290,10 @@ function InstructorQuestionListItem({
 function InstructorQuestionInbox({
   instructorQuestions,
   onInstructorQuestionClick,
-}: {
+}: Readonly<{
   instructorQuestions: SidebarInstructorQuestion[]
   onInstructorQuestionClick?: (id: string) => void
-}) {
+}>) {
   const t = useTranslation()
   const unread = instructorQuestions.filter((q) => q.unread)
   const read = instructorQuestions.filter((q) => !q.unread)
@@ -350,7 +350,7 @@ export function SidebarNav({
   onChatClick,
   onRenameChat,
   onInstructorQuestionClick,
-}: SidebarNavProps) {
+}: Readonly<SidebarNavProps>) {
   const activeCourses = courses.filter((c) => !c.closed)
   const closedCourses = courses.filter((c) => c.closed)
 
@@ -426,7 +426,7 @@ export function SidebarUserFooter({
   onToggleTheme,
   onChangelogClick,
   onLogout,
-}: SidebarFooterProps) {
+}: Readonly<SidebarFooterProps>) {
   const t = useTranslation()
   if (!user) return null
 
