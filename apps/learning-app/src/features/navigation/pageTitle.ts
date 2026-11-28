@@ -1,4 +1,4 @@
-import type { SidebarNavProps } from '@/components/layout/sidebar'
+import type { SidebarNavProps } from './components/SidebarContent'
 
 type PageTitleInput = Pick<
   SidebarNavProps,

@@ -1,4 +1,4 @@
-import type { SidebarCourse, SidebarChat, SidebarUser } from '@/components/layout/sidebar'
+import type { SidebarCourse, SidebarChat, SidebarUser } from '@/features/navigation'
 
 export const mockCourses: SidebarCourse[] = [
   {

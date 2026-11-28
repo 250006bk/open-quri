@@ -3,6 +3,7 @@ import { Provider as DirectionProvider } from '@radix-ui/react-direction'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, within } from 'storybook/test'
 import { mockSidebarProps } from '@/components/screen/_shared/mock-sidebar-data'
+import { SidebarContent } from '@/features/navigation'
 import { DesktopLayout } from './DesktopLayout'
 
 const meta = {
@@ -10,7 +11,7 @@ const meta = {
   component: DesktopLayout,
   parameters: { layout: 'fullscreen' },
   args: {
-    ...mockSidebarProps,
+    sidebar: <SidebarContent {...mockSidebarProps} />,
     sidebarOpen: true,
     onToggleSidebar: fn(),
     onBack: fn(),

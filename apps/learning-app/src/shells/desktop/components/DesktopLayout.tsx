@@ -1,23 +1,17 @@
 import type { ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, PanelLeft, PanelLeftClose } from 'lucide-react'
 import { useTranslation } from '@/i18n/messages'
-import {
-  SidebarNav,
-  SidebarUserFooter,
-  type SidebarFooterProps,
-  type SidebarNavProps,
-} from '@/components/layout/sidebar'
-
-type DesktopLayoutProps = SidebarNavProps &
-  SidebarFooterProps & {
-    sidebarOpen: boolean
-    onToggleSidebar: () => void
-    onBack: () => void
-    onForward: () => void
-    /** いま開いている画面の題名。分からなければ出さない */
-    title?: string | null
-    children: ReactNode
-  }
+type DesktopLayoutProps = {
+  sidebarOpen: boolean
+  onToggleSidebar: () => void
+  onBack: () => void
+  onForward: () => void
+  /** いま開いている画面の題名。分からなければ出さない */
+  title?: string | null
+  /** サイドバーの中身（ナビゲーションとユーザーのメニュー） */
+  sidebar: ReactNode
+  children: ReactNode
+}
 
 const iconButton =
   'rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground [-webkit-app-region:no-drag]'
@@ -29,28 +23,10 @@ export function DesktopLayout({
   onBack,
   onForward,
   title,
+  sidebar,
   children,
-  user,
-  theme,
-  activeChangelog,
-  hasUnreadChangelogNotification,
-  onSettings,
-  onToggleTheme,
-  onChangelogClick,
-  onLogout,
-  ...navProps
-}: DesktopLayoutProps) {
+}: Readonly<DesktopLayoutProps>) {
   const t = useTranslation()
-  const footerProps = {
-    user,
-    theme,
-    activeChangelog,
-    hasUnreadChangelogNotification,
-    onSettings,
-    onToggleTheme,
-    onChangelogClick,
-    onLogout,
-  }
 
   return (
     <div className="flex h-dvh flex-col">
@@ -88,10 +64,7 @@ export function DesktopLayout({
       <div className="flex min-h-0 flex-1">
         {sidebarOpen && (
           <aside className="flex w-72 shrink-0 flex-col border-e border-border bg-background">
-            <nav className="flex-1 overflow-y-auto px-1 py-1">
-              <SidebarNav {...navProps} />
-            </nav>
-            <SidebarUserFooter {...footerProps} />
+            {sidebar}
           </aside>
         )}
         {/* tabIndex を外すと、閉じたダイアログがフォーカスの戻り先を失って body へ落ちる */}

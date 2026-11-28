@@ -1,9 +1,9 @@
 import { Suspense, useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Link, Outlet } from 'react-router-dom'
 import { ErrorBoundary } from 'react-error-boundary'
 import { useTranslation } from '@/i18n/messages'
 import { AppLayout } from '@/shells/web/components/AppLayout'
-import { useShellSidebar } from '@/shells/shared/useShellSidebar'
+import { Sidebar } from '@/features/navigation'
 import ErrorFallback from '@/components/ErrorFallback'
 import { useLayoutStore } from '@/stores/layoutStore'
 import { UpdateShowcase } from '@/features/changelog'
@@ -14,15 +14,14 @@ function WebShellContent() {
   const { sidebarOpen, toggleSidebar } = useLayoutStore()
   const isDesktop = useIsDesktop()
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const { navProps, footerProps } = useShellSidebar({ onSettings: () => setSettingsOpen(true) })
 
   return (
     <>
       <AppLayout
         sidebarOpen={sidebarOpen}
         onToggleSidebar={toggleSidebar}
-        {...navProps}
-        {...footerProps}
+        renderHomeLink={(props) => <Link to="/" {...props} />}
+        sidebar={<Sidebar onOpenSettings={() => setSettingsOpen(true)} />}
       >
         <div className="h-full">
           <Outlet />

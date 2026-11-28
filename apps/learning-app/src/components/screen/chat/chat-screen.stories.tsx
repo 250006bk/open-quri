@@ -8,7 +8,7 @@ import type {
   ChatMessageItem,
   InstructorQuestionDetailItem,
 } from '@/features/chat'
-import type { SidebarInstructorQuestion } from '@/components/layout/sidebar'
+import { SidebarContent, type SidebarInstructorQuestion } from '@/features/navigation'
 import { AppLayout } from '@/shells/web/components/AppLayout'
 import { mockSidebarProps } from '../_shared/mock-sidebar-data'
 
@@ -41,11 +41,15 @@ function ChatLayout({
     <AppLayout
       sidebarOpen={sidebarOpen}
       onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
-      {...mockSidebarProps}
-      activeChatId="1"
-      instructorQuestions={instructorQuestions}
-      activeInstructorQuestionId={activeInstructorQuestionId}
-      onInstructorQuestionClick={onInstructorQuestionClick}
+      sidebar={
+        <SidebarContent
+          {...mockSidebarProps}
+          activeChatId="1"
+          instructorQuestions={instructorQuestions}
+          activeInstructorQuestionId={activeInstructorQuestionId}
+          onInstructorQuestionClick={onInstructorQuestionClick}
+        />
+      }
     >
       {children}
     </AppLayout>

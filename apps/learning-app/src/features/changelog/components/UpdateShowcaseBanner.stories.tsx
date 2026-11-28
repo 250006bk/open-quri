@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { AppLayout } from '@/shells/web/components/AppLayout'
+import { SidebarContent } from '@/features/navigation'
 import { UpdateShowcaseBanner } from './UpdateShowcaseBanner'
 
 const SHORT_TITLE = 'PDF教材内のリンクをクリックして開けるようになりました'
@@ -14,23 +15,27 @@ function AppWithBanner({ title, sidebarOpen }: { title: string; sidebarOpen: boo
       sidebarOpen={sidebarOpen}
       onToggleSidebar={() => {}}
       renderHomeLink={(props) => <a href="/" {...props} />}
-      courses={[
-        {
-          slug: 'llm-2026s',
-          title: 'LLM講座 2026 Spring',
-          lectures: [
-            { slug: 'lecture-01', title: '第1回: LLMの概要と歴史' },
-            { slug: 'lecture-02', title: '第2回: Transformer アーキテクチャ' },
-          ],
-        },
-      ]}
-      activeCourseSlug="llm-2026s"
-      recentChats={[
-        { id: '1', title: 'Attention機構の直感的な理解' },
-        { id: '2', title: 'バッチ正規化の効果' },
-      ]}
-      user={{ email: 'tanaka@example.com' }}
-      theme="light"
+      sidebar={
+        <SidebarContent
+          courses={[
+            {
+              slug: 'llm-2026s',
+              title: 'LLM講座 2026 Spring',
+              lectures: [
+                { slug: 'lecture-01', title: '第1回: LLMの概要と歴史' },
+                { slug: 'lecture-02', title: '第2回: Transformer アーキテクチャ' },
+              ],
+            },
+          ]}
+          activeCourseSlug="llm-2026s"
+          recentChats={[
+            { id: '1', title: 'Attention機構の直感的な理解' },
+            { id: '2', title: 'バッチ正規化の効果' },
+          ]}
+          user={{ email: 'tanaka@example.com' }}
+          theme="light"
+        />
+      }
     >
       <div className="flex h-full items-center justify-center">
         <p className="text-muted-foreground">メインコンテンツ領域</p>

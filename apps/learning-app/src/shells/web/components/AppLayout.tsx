@@ -4,19 +4,20 @@ import { useTranslation } from '@/i18n/messages'
 import { BookOpen, PanelLeftClose, PanelLeft } from 'lucide-react'
 import { OverlayPanel } from '@/components/ui/overlay-panel'
 import { useIsDesktop } from '@/lib/useMediaQuery'
-import {
-  SidebarNav,
-  SidebarUserFooter,
-  type RenderHomeLink,
-  type SidebarFooterProps,
-  type SidebarNavProps,
-} from '@/components/layout/sidebar'
 
-interface AppLayoutProps extends SidebarNavProps, SidebarFooterProps {
+export type RenderHomeLink = (props: {
+  children: ReactNode
+  className: string
+  'aria-label': string
+}) => ReactNode
+
+interface AppLayoutProps {
   /** サイドバーの開閉状態 */
   sidebarOpen: boolean
   /** サイドバー開閉トグル */
   onToggleSidebar: () => void
+  /** サイドバーの中身（ナビゲーションとユーザーのメニュー） */
+  sidebar: ReactNode
   /** メインコンテンツ領域 */
   children: ReactNode
   renderHomeLink?: RenderHomeLink
@@ -26,19 +27,15 @@ interface AppLayoutProps extends SidebarNavProps, SidebarFooterProps {
 
 function SidebarPanel({
   onToggleSidebar,
-  navProps,
-  footerProps,
-}: {
-  onToggleSidebar: () => void
-  navProps: SidebarNavProps & Pick<AppLayoutProps, 'renderHomeLink'>
-  footerProps: SidebarFooterProps
-}) {
+  renderHomeLink,
+  sidebar,
+}: Readonly<Pick<AppLayoutProps, 'onToggleSidebar' | 'renderHomeLink' | 'sidebar'>>) {
   const t = useTranslation()
   return (
     <>
       {/* ブランドヘッダー + 折りたたみボタン */}
       <header className="flex h-14 shrink-0 items-center justify-between px-4">
-        {navProps.renderHomeLink?.({
+        {renderHomeLink?.({
           children: (
             <>
               <BookOpen className="size-4 text-foreground" />
@@ -63,14 +60,7 @@ function SidebarPanel({
           <PanelLeftClose className="size-4 rtl:-scale-x-100" />
         </button>
       </header>
-
-      {/* ナビゲーション（スクロール） */}
-      <nav className="flex-1 overflow-y-auto px-1 py-1">
-        <SidebarNav {...navProps} />
-      </nav>
-
-      {/* ユーザーメニュー（固定） */}
-      <SidebarUserFooter {...footerProps} />
+      {sidebar}
     </>
   )
 }
@@ -81,56 +71,13 @@ function SidebarPanel({
 export function AppLayout({
   sidebarOpen,
   onToggleSidebar,
+  sidebar,
   children,
-  courses,
-  activeCourseSlug,
-  activeLectureSlug,
-  recentChats,
-  activeChatId,
-  instructorQuestions,
-  activeChangelog,
-  hasUnreadChangelogNotification,
-  user,
-  theme,
   renderHomeLink,
-  onNewChat,
-  onChangelogClick,
-  onCourseClick,
-  onLectureClick,
-  onChatClick,
-  onRenameChat,
-  onInstructorQuestionClick,
-  onSettings,
-  onToggleTheme,
-  onLogout,
 }: AppLayoutProps) {
   const sidebarTriggerRef = useRef<HTMLButtonElement>(null)
   const t = useTranslation()
-  const navProps = {
-    courses,
-    activeCourseSlug,
-    activeLectureSlug,
-    recentChats,
-    activeChatId,
-    instructorQuestions,
-    renderHomeLink,
-    onNewChat,
-    onCourseClick,
-    onLectureClick,
-    onChatClick,
-    onRenameChat,
-    onInstructorQuestionClick,
-  }
-  const footerProps = {
-    user,
-    theme,
-    activeChangelog,
-    hasUnreadChangelogNotification,
-    onSettings,
-    onToggleTheme,
-    onChangelogClick,
-    onLogout,
-  }
+  const panelProps = { onToggleSidebar, renderHomeLink, sidebar }
 
   // <lg ではサイドバーを Radix overlay（モーダル）として描画する。lg+ では下のインライン aside を使う。
   const isDesktop = useIsDesktop()
@@ -144,11 +91,7 @@ export function AppLayout({
           sidebarOpen ? 'w-72' : 'w-0 overflow-hidden border-e-0'
         )}
       >
-        <SidebarPanel
-          onToggleSidebar={onToggleSidebar}
-          navProps={navProps}
-          footerProps={footerProps}
-        />
+        <SidebarPanel {...panelProps} />
       </aside>
 
       {/* メイン領域 */}
@@ -193,11 +136,7 @@ export function AppLayout({
           ariaLabel={t('nav_menu')}
           restoreFocusRef={sidebarTriggerRef}
         >
-          <SidebarPanel
-            onToggleSidebar={onToggleSidebar}
-            navProps={navProps}
-            footerProps={footerProps}
-          />
+          <SidebarPanel {...panelProps} />
         </OverlayPanel>
       )}
     </div>
