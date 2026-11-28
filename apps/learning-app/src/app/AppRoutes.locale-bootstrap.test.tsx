@@ -17,7 +17,7 @@ vi.mock('@/lib/api', async () => {
   return { ...actual, api: { GET: (...args: unknown[]) => mockApiGet(...args) } }
 })
 
-vi.mock('./AppShell', () => ({ default: () => <Outlet /> }))
+vi.mock('@/shells/web/WebShell', () => ({ default: () => <Outlet /> }))
 vi.mock('./QuizEnabledGuard', () => ({ default: () => <Outlet /> }))
 vi.mock('@/pages/HomePage', () => ({ default: () => <div>home route</div> }))
 vi.mock('@/pages/MaterialPage', () => ({ default: () => <div>material route</div> }))

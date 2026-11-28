@@ -8,7 +8,7 @@ import type {
   ChatMessageItem,
   InstructorQuestionDetailItem,
 } from '@/features/chat'
-import { AppLayout, type SidebarInstructorQuestion } from '@/components/layout/AppLayout'
+import { AppLayout, type SidebarInstructorQuestion } from '@/shells/web/components/AppLayout'
 import { mockSidebarProps } from '../_shared/mock-sidebar-data'
 
 const meta = {

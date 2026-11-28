@@ -3,7 +3,7 @@ import { expect, userEvent } from 'storybook/test'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { HomeScreen } from './home-screen'
 import type { CourseSchedule } from './home-screen'
-import { AppLayout } from '@/components/layout/AppLayout'
+import { AppLayout } from '@/shells/web/components/AppLayout'
 import { mockSidebarProps } from '../_shared/mock-sidebar-data'
 
 const meta = {

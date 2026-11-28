@@ -29,7 +29,7 @@ const SAVE_SETTINGS_MUTATION_KEY = ['patch', '/v1/users/me/settings']
 interface SettingsDialogProps {
   /** モーダルが開いているかどうか。Page 層で state を保持する。 */
   open: boolean
-  /** モーダル開閉トグル。AppShell の useState setter を渡す想定。 */
+  /** モーダル開閉トグル。WebShell の useState setter を渡す想定。 */
   onOpenChange: (open: boolean) => void
 }
 
@@ -50,7 +50,7 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
           <DialogTitle>{t('settings_dialog_title')}</DialogTitle>
           <DialogDescription>{t('settings_dialog_description')}</DialogDescription>
         </DialogHeader>
-        {/* bootstrap と共有する query の error で AppShell の ErrorBoundary まで全 UI を倒さない */}
+        {/* bootstrap と共有する query の error で WebShell の ErrorBoundary まで全 UI を倒さない */}
         <QueryErrorResetBoundary>
           {({ reset }) => (
             <ErrorBoundary onReset={reset} FallbackComponent={SettingsLoadErrorFallback}>
