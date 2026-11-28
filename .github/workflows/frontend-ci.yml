@@ -72,6 +72,10 @@ jobs:
       - name: Verify production build
         run: pnpm --filter learning-app build
 
+      # デスクトップ版のエントリポイントは Web 版のビルドでは通らないので、別にビルドして壊れていないかを見る
+      - name: Verify desktop build
+        run: pnpm --filter learning-app build:desktop
+
   # jsdom では計算されないレイアウト (数式・hover・見切れ・要素の位置) を Chromium で検証する。
   # learning-app ジョブと並列に走らせ、ジョブの時間上限を圧迫しないよう分けている。
   learning-app-browser:
