@@ -11,14 +11,14 @@ Directory-specific rules:
 The app uses Bulletproof React as a base, but narrows shared UI more aggressively:
 
 - `app/`: providers, routes, composition root
-- `shells/`: window layout per platform (`shells/web`: sidebar layout). Shells compose pages and features; features never import shells
+- `shells/`: window layout per platform (`shells/web`, `shells/desktop`). A shell only places things, such as where `<Sidebar />` from `features/navigation` goes and how it opens; shells compose pages and features, and features never import shells
 - `pages/`: route-level containers
 - `features/`: primary unit of domain ownership
 - `components/`: app-wide presentational components only
 - `lib/`: shared utilities and API setup
 - `mocks/`: MSW handlers and mock data
 
-`pages` may compose `@/components/screen/*`, `@/components/layout/*`, and feature barrels. Pages render content only; the sidebar and other window chrome belong to the shell.
+`pages` may compose `@/components/screen/*`, `@/components/layout/*`, and feature barrels. Pages render content only; window chrome such as where the sidebar sits belongs to the shell, and the sidebar's content belongs to `features/navigation`.
 Prefer route-level layout application; see `src/components/CLAUDE.md` for exceptions.
 
 Do not import feature internals from outside a feature. Use `@/features/<feature>` as the public API.
