@@ -50,6 +50,12 @@ describe('DesktopLayout', () => {
     expect(screen.getByRole('button', { name: 'サイドバーを開く' })).toBeInTheDocument()
   })
 
+  it('開いている画面の題名を、上端の行に出す', () => {
+    renderLayout({ title: 'Attention機構の直感的な理解' })
+
+    expect(screen.getByRole('banner')).toHaveTextContent('Attention機構の直感的な理解')
+  })
+
   it('本文を出す', () => {
     renderLayout()
 
