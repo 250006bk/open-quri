@@ -94,6 +94,8 @@ export async function login(
     client_id: authkit.clientId,
     scope: authkit.scope,
   });
+  // 応答を待つ間に押し直されていたら、古いコードで表示や URL を上書きせずに終える
+  if (signal.aborted) return false;
   if (device.status !== 200) {
     throw new Error(
       `ログインを始められませんでした: ${device.body.error_description ?? device.status}`,
