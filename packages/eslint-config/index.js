@@ -4,10 +4,15 @@ import reactYouMightNotNeedAnEffect from 'eslint-plugin-react-you-might-not-need
 import tseslint from 'typescript-eslint'
 import noCatchAllFolder from './rules/no-catch-all-folder.js'
 import noMultilineComment from './rules/no-multiline-comment.js'
+import noRelativeCrossUnit from './rules/no-relative-cross-unit.js'
 
 // 自前の規則は 1 つのプラグインにまとめる（同じ名前のプラグインを別の中身で 2 度は登録できない）
 const quri = {
-  rules: { 'no-catch-all-folder': noCatchAllFolder, 'no-multiline-comment': noMultilineComment },
+  rules: {
+    'no-catch-all-folder': noCatchAllFolder,
+    'no-multiline-comment': noMultilineComment,
+    'no-relative-cross-unit': noRelativeCrossUnit,
+  },
 }
 
 export const comments = {

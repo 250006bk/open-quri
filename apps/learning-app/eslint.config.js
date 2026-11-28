@@ -106,6 +106,8 @@ export default defineConfig([
         'error',
         { allow: ['src/components/screen/_shared', 'src/stories/screen/_shared'] },
       ],
+      // 層や機能をまたぐ import を @/ で書かせ、下の依存の向きの規則を相対パスですり抜けられないようにする
+      'quri/no-relative-cross-unit': ['error', { root: 'src', nested: ['features', 'shells'] }],
     },
   },
   // 依存の向き: app → shells・pages → features → components → lib・stores・i18n
