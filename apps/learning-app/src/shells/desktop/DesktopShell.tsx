@@ -3,8 +3,7 @@ import { Outlet, useNavigate } from 'react-router-dom'
 import { ErrorBoundary } from 'react-error-boundary'
 import { useTranslation } from '@/i18n/messages'
 import { DesktopLayout } from '@/shells/desktop/components/DesktopLayout'
-import { useShellSidebar } from '@/shells/shared/useShellSidebar'
-import { pageTitle } from '@/shells/desktop/pageTitle'
+import { Sidebar, useCurrentPageTitle } from '@/features/navigation'
 import ErrorFallback from '@/components/ErrorFallback'
 import { useLayoutStore } from '@/stores/layoutStore'
 import { UpdateShowcase } from '@/features/changelog'
@@ -14,7 +13,7 @@ function DesktopShellContent() {
   const navigate = useNavigate()
   const { sidebarOpen, toggleSidebar } = useLayoutStore()
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const { navProps, footerProps } = useShellSidebar({ onSettings: () => setSettingsOpen(true) })
+  const title = useCurrentPageTitle()
 
   return (
     <>
@@ -23,9 +22,8 @@ function DesktopShellContent() {
         onToggleSidebar={toggleSidebar}
         onBack={() => navigate(-1)}
         onForward={() => navigate(1)}
-        title={pageTitle(navProps)}
-        {...navProps}
-        {...footerProps}
+        title={title}
+        sidebar={<Sidebar onOpenSettings={() => setSettingsOpen(true)} />}
       >
         <div className="h-full">
           <Outlet />

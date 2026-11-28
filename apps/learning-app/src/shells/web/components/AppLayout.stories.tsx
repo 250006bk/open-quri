@@ -3,12 +3,13 @@ import { Provider as DirectionProvider } from '@radix-ui/react-direction'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { AppLayout } from './AppLayout'
-import type {
-  SidebarCourse,
-  SidebarChat,
-  SidebarInstructorQuestion,
-  SidebarUser,
-} from '@/components/layout/sidebar'
+import {
+  SidebarContent,
+  type SidebarCourse,
+  type SidebarChat,
+  type SidebarInstructorQuestion,
+  type SidebarUser,
+} from '@/features/navigation'
 
 const meta = {
   title: 'Shells/web/AppLayout',
@@ -86,18 +87,22 @@ function InteractiveAppLayout({
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
           renderHomeLink={(props) => <a href="/" {...props} />}
-          courses={courses}
-          activeCourseSlug={activeCourseSlug}
-          recentChats={recentChats}
-          onRenameChat={
-            renameable
-              ? (id, title) =>
-                  setRecentChats((prev) => prev.map((c) => (c.id === id ? { ...c, title } : c)))
-              : undefined
+          sidebar={
+            <SidebarContent
+              courses={courses}
+              activeCourseSlug={activeCourseSlug}
+              recentChats={recentChats}
+              onRenameChat={
+                renameable
+                  ? (id, title) =>
+                      setRecentChats((prev) => prev.map((c) => (c.id === id ? { ...c, title } : c)))
+                  : undefined
+              }
+              instructorQuestions={instructorQuestions}
+              user={mockUser}
+              theme="light"
+            />
           }
-          instructorQuestions={instructorQuestions}
-          user={mockUser}
-          theme="light"
         >
           <div className="flex h-full items-center justify-center">
             <p className="text-muted-foreground">メインコンテンツ領域</p>

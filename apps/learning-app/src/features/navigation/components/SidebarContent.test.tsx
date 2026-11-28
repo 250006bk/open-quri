@@ -3,8 +3,8 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { stubMatchMedia } from '@/test/matchMedia'
-import type { SidebarChat, SidebarCourse } from '@/components/layout/sidebar'
-import { AppLayout } from './AppLayout'
+import type { SidebarChat, SidebarCourse } from './SidebarContent'
+import { SidebarContent } from './SidebarContent'
 
 const chats: SidebarChat[] = [
   { id: 'chat-1', title: 'Attention機構の直感的な理解' },
@@ -13,16 +13,7 @@ const chats: SidebarChat[] = [
 
 function renderLayout(onRenameChat: (id: string, title: string) => void | Promise<void>) {
   stubMatchMedia(true)
-  render(
-    <AppLayout
-      sidebarOpen
-      onToggleSidebar={vi.fn()}
-      recentChats={chats}
-      onRenameChat={onRenameChat}
-    >
-      <div>メインコンテンツ</div>
-    </AppLayout>
-  )
+  render(<SidebarContent recentChats={chats} onRenameChat={onRenameChat} />)
 }
 
 async function startRenaming(user: ReturnType<typeof userEvent.setup>) {
@@ -31,18 +22,14 @@ async function startRenaming(user: ReturnType<typeof userEvent.setup>) {
   return screen.getByRole('textbox', { name: `${chats[0].title}の名前を変更` })
 }
 
-describe('AppLayout のサイドバー', () => {
+describe('SidebarContent', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
   })
 
   it('名前変更のコールバックがないときは操作メニューを表示しない', () => {
     stubMatchMedia(true)
-    render(
-      <AppLayout sidebarOpen onToggleSidebar={vi.fn()} recentChats={chats}>
-        <div>メインコンテンツ</div>
-      </AppLayout>
-    )
+    render(<SidebarContent recentChats={chats} />)
 
     expect(screen.queryByRole('button', { name: `${chats[0].title}のその他の操作` })).toBeNull()
   })
@@ -60,7 +47,7 @@ describe('AppLayout のサイドバー', () => {
   })
 })
 
-describe('AppLayout のサイドバーの提供終了したコース', () => {
+describe('SidebarContent の提供終了したコース', () => {
   const courses: SidebarCourse[] = [
     { slug: 'active', title: '継続中コース' },
     { slug: 'closed', title: '終了コース', closed: true },
@@ -68,11 +55,7 @@ describe('AppLayout のサイドバーの提供終了したコース', () => {
 
   function renderCourses(props: { activeCourseSlug?: string; onCourseClick?: () => void } = {}) {
     stubMatchMedia(true)
-    render(
-      <AppLayout sidebarOpen onToggleSidebar={vi.fn()} courses={courses} {...props}>
-        <div>メインコンテンツ</div>
-      </AppLayout>
-    )
+    render(<SidebarContent courses={courses} {...props} />)
   }
 
   afterEach(() => {
@@ -88,15 +71,7 @@ describe('AppLayout のサイドバーの提供終了したコース', () => {
 
   it('終了コースがなければ折りたたみ領域を出さない', () => {
     stubMatchMedia(true)
-    render(
-      <AppLayout
-        sidebarOpen
-        onToggleSidebar={vi.fn()}
-        courses={[{ slug: 'active', title: '継続中コース' }]}
-      >
-        <div>メインコンテンツ</div>
-      </AppLayout>
-    )
+    render(<SidebarContent courses={[{ slug: 'active', title: '継続中コース' }]} />)
 
     expect(screen.queryByRole('button', { name: /提供終了したコース/ })).toBeNull()
   })
@@ -129,14 +104,7 @@ describe('AppLayout のサイドバーの提供終了したコース', () => {
   it('サイドバーを開いたまま表示中のコースが終了コースへ変わると、折りたたみ領域を開く', () => {
     stubMatchMedia(true)
     const layout = (activeCourseSlug: string) => (
-      <AppLayout
-        sidebarOpen
-        onToggleSidebar={vi.fn()}
-        courses={courses}
-        activeCourseSlug={activeCourseSlug}
-      >
-        <div>メインコンテンツ</div>
-      </AppLayout>
+      <SidebarContent courses={courses} activeCourseSlug={activeCourseSlug} />
     )
     const { rerender } = render(layout('active'))
     expect(screen.getByRole('button', { name: /提供終了したコース/ })).toHaveAttribute(

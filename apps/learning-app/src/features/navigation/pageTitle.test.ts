@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { SidebarChat, SidebarCourse } from '@/components/layout/sidebar'
+import type { SidebarChat, SidebarCourse } from './components/SidebarContent'
 import { pageTitle } from './pageTitle'
 
 const courses: SidebarCourse[] = [

@@ -24,7 +24,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { EditableChatList } from '@/components/ui/editable-chat-list'
 
-// どのシェルでも使うサイドバーの中身（ナビゲーションとユーザーのメニュー）。枠と開閉はシェルが持つ
+// サイドバーの中身（講座・最近のチャット・講師への質問・ユーザーのメニュー）。枠と開閉はシェルが持つ
 
 export type SidebarLecture = {
   slug: string
@@ -57,12 +57,6 @@ export type SidebarInstructorQuestion = {
 export type SidebarUser = {
   email: string
 }
-
-export type RenderHomeLink = (props: {
-  children: ReactNode
-  className: string
-  'aria-label': string
-}) => ReactNode
 
 export type SidebarNavProps = {
   /** 受講中のコース */
@@ -337,7 +331,7 @@ function InstructorQuestionInbox({
   )
 }
 
-export function SidebarNav({
+function SidebarNav({
   courses = [],
   activeCourseSlug,
   activeLectureSlug,
@@ -417,7 +411,7 @@ export function SidebarNav({
   )
 }
 
-export function SidebarUserFooter({
+function SidebarUserFooter({
   user,
   theme,
   activeChangelog,
@@ -482,4 +476,35 @@ export function SidebarUserFooter({
   )
 }
 
-// --- サイドバーパネル（デスクトップ / モバイル共用） ---
+export type SidebarContentProps = SidebarNavProps & SidebarFooterProps
+
+// ナビゲーションは縦にスクロールし、ユーザーのメニューは下に固定する。親は縦に並ぶ枠（flex-col）にする
+export function SidebarContent({
+  user,
+  theme,
+  activeChangelog,
+  hasUnreadChangelogNotification,
+  onSettings,
+  onToggleTheme,
+  onChangelogClick,
+  onLogout,
+  ...navProps
+}: Readonly<SidebarContentProps>) {
+  return (
+    <>
+      <nav className="flex-1 overflow-y-auto px-1 py-1">
+        <SidebarNav {...navProps} />
+      </nav>
+      <SidebarUserFooter
+        user={user}
+        theme={theme}
+        activeChangelog={activeChangelog}
+        hasUnreadChangelogNotification={hasUnreadChangelogNotification}
+        onSettings={onSettings}
+        onToggleTheme={onToggleTheme}
+        onChangelogClick={onChangelogClick}
+        onLogout={onLogout}
+      />
+    </>
+  )
+}

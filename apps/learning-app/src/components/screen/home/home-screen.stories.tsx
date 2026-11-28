@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { HomeScreen } from './home-screen'
 import type { CourseSchedule } from './home-screen'
 import { AppLayout } from '@/shells/web/components/AppLayout'
+import { SidebarContent } from '@/features/navigation'
 import { mockSidebarProps } from '../_shared/mock-sidebar-data'
 
 const meta = {
@@ -18,7 +19,7 @@ const meta = {
         <AppLayout
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
-          {...mockSidebarProps}
+          sidebar={<SidebarContent {...mockSidebarProps} />}
         >
           <Story />
         </AppLayout>
