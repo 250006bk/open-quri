@@ -58,6 +58,12 @@ export type SidebarUser = {
   email: string
 }
 
+export type RenderHomeLink = (props: {
+  children: ReactNode
+  className: string
+  'aria-label': string
+}) => ReactNode
+
 export type SidebarNavProps = {
   /** 受講中のコース */
   courses?: SidebarCourse[]

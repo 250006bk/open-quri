@@ -7,6 +7,7 @@ import { useIsDesktop } from '@/lib/useMediaQuery'
 import {
   SidebarNav,
   SidebarUserFooter,
+  type RenderHomeLink,
   type SidebarFooterProps,
   type SidebarNavProps,
 } from '@/components/layout/sidebar'
@@ -18,11 +19,7 @@ interface AppLayoutProps extends SidebarNavProps, SidebarFooterProps {
   onToggleSidebar: () => void
   /** メインコンテンツ領域 */
   children: ReactNode
-  renderHomeLink?: (props: {
-    children: ReactNode
-    className: string
-    'aria-label': string
-  }) => ReactNode
+  renderHomeLink?: RenderHomeLink
 }
 
 // --- サイドバー内部コンポーネント ---
