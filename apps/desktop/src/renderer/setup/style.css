@@ -63,6 +63,49 @@ section {
   font-weight: 600;
 }
 
+.url-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.url-row[hidden] {
+  display: none;
+}
+
+.url {
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: all;
+}
+
+button.copy {
+  display: flex;
+  flex-shrink: 0;
+  padding: 4px;
+  border: 0;
+  color: var(--muted);
+}
+
+button.copy:hover,
+button.copy.copied {
+  color: var(--accent);
+}
+
+button.copy svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .error {
   color: var(--error);
 }

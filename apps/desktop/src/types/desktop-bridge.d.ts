@@ -10,9 +10,10 @@ interface SetupStatus {
 interface DesktopBridge {
   status(): Promise<SetupStatus>;
   quriLogin(): Promise<void>;
+  copyQuriLoginUrl(): Promise<void>;
   chatgptLogin(): Promise<void>;
   openApp(): Promise<void>;
-  onQuriCode(callback: (code: string) => void): void;
+  onQuriCode(callback: (code: string, url: string) => void): void;
 }
 
 interface Window {

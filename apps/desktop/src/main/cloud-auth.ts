@@ -2,6 +2,7 @@
 import { app, safeStorage, shell } from "electron";
 import fs from "node:fs";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { authkit } from "./config";
 
 interface Session {
@@ -85,12 +86,17 @@ async function postForm<T>(url: URL, params: Record<string, string>) {
   return { status: response.status, body: (await response.json()) as T & Partial<OAuthError> };
 }
 
-// ログインを始め、利用者に見せるコードを onCode で知らせ、承認されるまで待つ
-export async function login(onCode: (userCode: string) => void): Promise<void> {
+// コードと確認画面の URL を onCode で知らせて承認を待つ。押し直しで signal が止めたら false を返す
+export async function login(
+  onCode: (userCode: string, verificationUrl: string) => void,
+  signal: AbortSignal,
+): Promise<boolean> {
   const device = await postForm<DeviceCodeResponse>(new URL("/oauth2/device_authorization", authkit.origin), {
     client_id: authkit.clientId,
     scope: authkit.scope,
   });
+  // 応答を待つ間に押し直されていたら、古いコードで表示や URL を上書きせずに終える
+  if (signal.aborted) return false;
   if (device.status !== 200) {
     throw new Error(
       `ログインを始められませんでした: ${device.body.error_description ?? device.status}`,
@@ -102,25 +108,29 @@ export async function login(onCode: (userCode: string) => void): Promise<void> {
   if (verificationUrl?.protocol !== "https:" || verificationUrl.host !== new URL(authkit.origin).host) {
     throw new Error("AuthKit から想定外の確認画面の URL が返りました。");
   }
-  onCode(user_code);
+  onCode(user_code, verificationUrl.toString());
   void shell.openExternal(verificationUrl.toString());
 
   let wait = (interval ?? 5) * 1000;
   const deadline = Date.now() + expires_in * 1000;
   while (Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, wait));
+    // 止められると AbortError で待ちを抜ける（時間切れのときは、待ちが abort のリスナーを外す）
+    await sleep(wait, undefined, { signal }).catch(() => undefined);
+    if (signal.aborted) return false;
     const token = await postForm<TokenResponse>(new URL("/oauth2/token", authkit.origin), {
       grant_type: "urn:ietf:params:oauth:grant-type:device_code",
       device_code,
       client_id: authkit.clientId,
     });
+    // 応答を待つ間に押し直されていたら、承認済みでも保存せずに終える（画面は新しいログインだけを見ている）
+    if (signal.aborted) return false;
     if (token.status === 200) {
       session = {
         accessToken: token.body.access_token,
         expiresAt: Date.now() + token.body.expires_in * 1000,
       };
       save();
-      return;
+      return true;
     }
     if (token.body.error === "slow_down") wait += 5000;
     else if (token.body.error !== "authorization_pending") {
