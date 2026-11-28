@@ -90,6 +90,10 @@ function createWindow(): void {
     width: 1280,
     height: 860,
     title: "Quri",
+    // macOS ではタイトルバーを隠し、上端の行（learning-app のデスクトップ版のシェルが描く）に信号機のボタンを重ねる
+    ...(process.platform === "darwin"
+      ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 16, y: 13 } }
+      : {}),
     webPreferences: {
       preload: path.join(__dirname, "..", "preload", "setup.js"),
       contextIsolation: true,
