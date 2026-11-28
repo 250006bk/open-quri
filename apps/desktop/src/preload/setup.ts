@@ -5,10 +5,11 @@ if (location.protocol === "file:") {
   const bridge: DesktopBridge = {
     status: () => ipcRenderer.invoke("setup:status"),
     quriLogin: () => ipcRenderer.invoke("setup:quri-login"),
+    copyQuriLoginUrl: () => ipcRenderer.invoke("setup:quri-copy-url"),
     chatgptLogin: () => ipcRenderer.invoke("setup:chatgpt-login"),
     openApp: () => ipcRenderer.invoke("setup:open-app"),
     onQuriCode: (callback) => {
-      ipcRenderer.on("setup:quri-code", (_event, code: string) => callback(code));
+      ipcRenderer.on("setup:quri-code", (_event, code: string, url: string) => callback(code, url));
     },
   };
   contextBridge.exposeInMainWorld("desktop", bridge);

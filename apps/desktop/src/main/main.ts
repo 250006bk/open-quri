@@ -1,6 +1,7 @@
 import {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   type IpcMainInvokeEvent,
   ipcMain,
@@ -128,9 +129,31 @@ ipcMain.handle("setup:status", async (event): Promise<SetupStatus> => {
   };
 });
 
+let quriLogin: AbortController | null = null;
+// コピーできるのは、待っているログインの確認画面の URL だけ（準備画面から任意の文字を書き込ませない）
+let quriLoginUrl: string | null = null;
+
 ipcMain.handle("setup:quri-login", async (event) => {
   assertFromSetupPage(event);
-  await cloudAuth.login((code) => event.sender.send("setup:quri-code", code));
+  quriLogin?.abort();
+  const controller = new AbortController();
+  quriLogin = controller;
+  try {
+    await cloudAuth.login((code, url) => {
+      quriLoginUrl = url;
+      event.sender.send("setup:quri-code", code, url);
+    }, controller.signal);
+  } finally {
+    if (quriLogin === controller) {
+      quriLogin = null;
+      quriLoginUrl = null;
+    }
+  }
+});
+
+ipcMain.handle("setup:quri-copy-url", (event) => {
+  assertFromSetupPage(event);
+  if (quriLoginUrl) clipboard.writeText(quriLoginUrl);
 });
 
 ipcMain.handle("setup:chatgpt-login", async (event) => {
