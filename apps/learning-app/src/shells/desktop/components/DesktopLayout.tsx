@@ -14,6 +14,8 @@ type DesktopLayoutProps = SidebarNavProps &
     onToggleSidebar: () => void
     onBack: () => void
     onForward: () => void
+    /** いま開いている画面の題名。分からなければ出さない */
+    title?: string | null
     children: ReactNode
   }
 
@@ -26,6 +28,7 @@ export function DesktopLayout({
   onToggleSidebar,
   onBack,
   onForward,
+  title,
   children,
   user,
   theme,
@@ -75,6 +78,11 @@ export function DesktopLayout({
         >
           <ChevronRight className="size-4 rtl:-scale-x-100" />
         </button>
+        {title && (
+          <span className="min-w-0 truncate ps-2 text-sm font-medium text-foreground" title={title}>
+            {title}
+          </span>
+        )}
       </header>
 
       <div className="flex min-h-0 flex-1">

@@ -4,6 +4,7 @@ import { ErrorBoundary } from 'react-error-boundary'
 import { useTranslation } from '@/i18n/messages'
 import { DesktopLayout } from '@/shells/desktop/components/DesktopLayout'
 import { useShellSidebar } from '@/shells/shared/useShellSidebar'
+import { pageTitle } from '@/shells/desktop/pageTitle'
 import ErrorFallback from '@/components/ErrorFallback'
 import { useLayoutStore } from '@/stores/layoutStore'
 import { UpdateShowcase } from '@/features/changelog'
@@ -22,6 +23,7 @@ function DesktopShellContent() {
         onToggleSidebar={toggleSidebar}
         onBack={() => navigate(-1)}
         onForward={() => navigate(1)}
+        title={pageTitle(navProps)}
         {...navProps}
         {...footerProps}
       >

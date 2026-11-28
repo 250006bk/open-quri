@@ -29,6 +29,6 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-export const SidebarOpen: Story = {}
+export const SidebarOpen: Story = { args: { title: 'Attention機構の直感的な理解' } }
 
 export const SidebarClosed: Story = { args: { sidebarOpen: false } }
