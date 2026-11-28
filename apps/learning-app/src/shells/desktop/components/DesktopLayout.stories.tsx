@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Provider as DirectionProvider } from '@radix-ui/react-direction'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { fn } from 'storybook/test'
 import { mockSidebarProps } from '@/components/screen/_shared/mock-sidebar-data'
@@ -32,3 +33,16 @@ type Story = StoryObj<typeof meta>
 export const SidebarOpen: Story = { args: { title: 'Attention機構の直感的な理解' } }
 
 export const SidebarClosed: Story = { args: { sidebarOpen: false } }
+
+// 右から左の言語でも、信号機のボタンの余白は物理的な左に残る
+export const RightToLeft: Story = {
+  decorators: [
+    (Story) => (
+      <DirectionProvider dir="rtl">
+        <div dir="rtl">
+          <Story />
+        </div>
+      </DirectionProvider>
+    ),
+  ],
+}
