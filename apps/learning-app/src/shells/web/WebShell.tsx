@@ -5,7 +5,7 @@ import { useViewTransitionNavigate as useNavigate } from '@/lib/useViewTransitio
 import { ErrorBoundary } from 'react-error-boundary'
 import { useTranslation } from '@/i18n/messages'
 import { AppLayout } from '@/shells/web/components/AppLayout'
-import type { SidebarCourse, SidebarInstructorQuestion } from '@/shells/web/components/AppLayout'
+import type { SidebarCourse, SidebarInstructorQuestion } from '@/components/layout/sidebar'
 import ErrorFallback from '@/components/ErrorFallback'
 import { useApi } from '@/lib/api-context'
 import { useAuthUser } from '@/lib/auth-context'
