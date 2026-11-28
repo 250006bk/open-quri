@@ -1,9 +1,9 @@
-import { StrictMode, type ReactElement } from 'react'
+import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ErrorBoundary } from 'react-error-boundary'
 import '@/index.css'
 import App from './App'
-import { ShellContext } from './shell'
+import { ShellContext, type Shell } from './shell'
 import RootErrorFallback from '@/components/RootErrorFallback'
 import { useThemeStore } from '@/stores/themeStore'
 import { initAnalytics } from '@/lib/analytics'
@@ -29,7 +29,7 @@ async function enableMocking() {
 }
 
 // エントリポイント（Web 版・デスクトップ版）から、窓の配置を受け持つシェルを渡して起動する
-export function startApp(shell: ReactElement): void {
+export function startApp(shell: Shell): void {
   // Apply persisted theme before first render
   useThemeStore.getState()
 

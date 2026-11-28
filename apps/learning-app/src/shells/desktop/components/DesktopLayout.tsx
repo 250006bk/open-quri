@@ -20,7 +20,7 @@ type DesktopLayoutProps = SidebarNavProps &
 const iconButton =
   'rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground [-webkit-app-region:no-drag]'
 
-// デスクトップ版の窓。上端の行は窓を動かす領域で、左端は macOS の信号機のボタンのために空ける
+// デスクトップ版の窓。上端の行は窓を動かす領域で、左端は macOS の信号機のボタンのために空ける（右から左の言語でも物理的な左）
 export function DesktopLayout({
   sidebarOpen,
   onToggleSidebar,
@@ -51,7 +51,7 @@ export function DesktopLayout({
 
   return (
     <div className="flex h-dvh flex-col">
-      <header className="flex h-10 shrink-0 items-center gap-1 border-b border-border ps-20 pe-3 [-webkit-app-region:drag]">
+      <header className="flex h-10 shrink-0 items-center gap-1 border-b border-border pl-20 pr-3 [-webkit-app-region:drag]">
         <button
           type="button"
           onClick={onToggleSidebar}

@@ -55,7 +55,7 @@ export function ImmersiveLayout({
       <main className="h-full w-full overflow-y-auto">{children}</main>
 
       {/* 外枠に pointer-events-none を付けると実機でヘッダーボタンがタップ不能になる回帰が 2 度起きたため付けない */}
-      <div className="absolute inset-x-0 top-0 z-10 flex items-start justify-between p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+      <div className="absolute inset-x-0 top-0 z-10 flex items-start justify-between p-3 pt-[max(0.75rem,env(safe-area-inset-top),var(--shell-inset-top,0px))]">
         {/* 左: 閉じる（常時表示） */}
         <div className="pointer-events-auto flex min-w-0 items-center gap-2">
           <button

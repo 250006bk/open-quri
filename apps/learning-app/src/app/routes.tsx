@@ -56,7 +56,7 @@ export default function AppRoutes() {
   const shell = useShell()
   return (
     <Routes>
-      <Route element={shell}>
+      <Route element={shell.layout}>
         <Route path="/" element={<HomePage />} />
         <Route path={CHANGELOG_PATH} element={<ChangelogPage />} />
         <Route path="/chat" element={<Navigate to="/" replace />} />
@@ -69,13 +69,15 @@ export default function AppRoutes() {
           element={<Navigate to=".." relative="path" replace />}
         />
       </Route>
-      <Route path="/courses/:courseSlug/materials/:materialId" element={<MaterialPage />} />
-      <Route element={<QuizEnabledGuard />}>
-        <Route path="/courses/:courseSlug/lectures/:lectureSlug/quiz" element={<QuizPage />} />
-        <Route
-          path="/courses/:courseSlug/lectures/:lectureSlug/results/:sessionId"
-          element={<QuizResultDetailPage />}
-        />
+      <Route element={shell.fullScreen}>
+        <Route path="/courses/:courseSlug/materials/:materialId" element={<MaterialPage />} />
+        <Route element={<QuizEnabledGuard />}>
+          <Route path="/courses/:courseSlug/lectures/:lectureSlug/quiz" element={<QuizPage />} />
+          <Route
+            path="/courses/:courseSlug/lectures/:lectureSlug/results/:sessionId"
+            element={<QuizResultDetailPage />}
+          />
+        </Route>
       </Route>
     </Routes>
   )
