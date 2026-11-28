@@ -60,6 +60,7 @@ export default defineConfig([
       'src/components/layout/**/*.{ts,tsx}',
       'src/components/screen/**/*.{ts,tsx}',
       'src/components/ui/**/*.{ts,tsx}',
+      'src/shells/*/components/**/*.{ts,tsx}',
     ],
     rules: {
       'no-restricted-imports': [
@@ -90,9 +91,11 @@ export default defineConfig([
       ],
     },
   },
-  // Features must not depend on route-level screens
+  // Features must not depend on route-level screens or on a shell's layout
   {
     files: ['src/features/**/*.{ts,tsx}'],
+    // Stories may render a feature inside a shell's layout to show it in context
+    ignores: ['**/*.stories.tsx'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -102,6 +105,11 @@ export default defineConfig([
               group: ['@/components/screen/*'],
               message:
                 'Feature code must not depend on route-level screens. Screens may compose feature components, not the reverse.',
+            },
+            {
+              group: ['@/shells/*', '@/shells/**'],
+              message:
+                'Feature code must not depend on a shell. Shells compose features; pass shell state in as props.',
             },
           ],
         },

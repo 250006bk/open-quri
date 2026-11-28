@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { AppLayout } from '@/components/layout/AppLayout'
+import { AppLayout } from '@/shells/web/components/AppLayout'
 import { UpdateShowcaseBanner } from './UpdateShowcaseBanner'
 
 const SHORT_TITLE = 'PDF教材内のリンクをクリックして開けるようになりました'

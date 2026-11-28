@@ -4,8 +4,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useViewTransitionNavigate as useNavigate } from '@/lib/useViewTransitionNavigate'
 import { ErrorBoundary } from 'react-error-boundary'
 import { useTranslation } from '@/i18n/messages'
-import { AppLayout } from '@/components/layout/AppLayout'
-import type { SidebarCourse, SidebarInstructorQuestion } from '@/components/layout/AppLayout'
+import { AppLayout } from '@/shells/web/components/AppLayout'
+import type { SidebarCourse, SidebarInstructorQuestion } from '@/shells/web/components/AppLayout'
 import ErrorFallback from '@/components/ErrorFallback'
 import { useApi } from '@/lib/api-context'
 import { useAuthUser } from '@/lib/auth-context'
@@ -15,8 +15,9 @@ import { useRenameThread } from '@/features/chat'
 import { isCourseClosed } from '@/lib/course-closure'
 import { CHANGELOG_PATH, UpdateShowcase, useChangelogNotification } from '@/features/changelog'
 import { SettingsDialog } from '@/features/settings'
+import { useIsDesktop } from '@/lib/useMediaQuery'
 
-function AppShellContent() {
+function WebShellContent() {
   const $api = useApi()
   const navigate = useNavigate()
   const location = useLocation()
@@ -42,6 +43,7 @@ function AppShellContent() {
 
   // ストア
   const { sidebarOpen, toggleSidebar } = useLayoutStore()
+  const isDesktop = useIsDesktop()
   const { theme, toggleTheme } = useThemeStore()
   const { userName, onLogout } = useAuthUser()
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -125,12 +127,13 @@ function AppShellContent() {
         </div>
       </AppLayout>
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
-      <UpdateShowcase />
+      {/* 狭い画面でサイドバーを開いている間は、バナーが見えているのに押せない */}
+      <UpdateShowcase hideBanner={!isDesktop && sidebarOpen} />
     </>
   )
 }
 
-export default function AppShell() {
+export default function WebShell() {
   const t = useTranslation()
   return (
     <ErrorBoundary FallbackComponent={ErrorFallback}>
@@ -139,7 +142,7 @@ export default function AppShell() {
           <div className="flex h-dvh items-center justify-center">{t('common_loading')}</div>
         }
       >
-        <AppShellContent />
+        <WebShellContent />
       </Suspense>
     </ErrorBoundary>
   )

@@ -306,7 +306,7 @@ describe('SettingsDialog', () => {
     await screen.findByText(jaMessages.error_load_title)
     expect(screen.getByText(jaMessages.error_load_description)).toBeInTheDocument()
 
-    // AppShell 用 ErrorBoundary 相当 (renderDialog の外側) は trigger しない
+    // WebShell 用 ErrorBoundary 相当 (renderDialog の外側) は trigger しない
     expect(screen.queryByText('ErrorBoundary')).toBeNull()
   })
 

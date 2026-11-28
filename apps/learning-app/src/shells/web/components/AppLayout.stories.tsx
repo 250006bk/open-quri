@@ -11,7 +11,7 @@ import type {
 } from './AppLayout'
 
 const meta = {
-  title: 'Components/layout/AppLayout',
+  title: 'Shells/web/AppLayout',
   component: AppLayout,
   tags: ['autodocs'],
   parameters: { layout: 'fullscreen' },

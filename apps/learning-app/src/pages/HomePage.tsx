@@ -24,7 +24,7 @@ export default function HomePage() {
           t('home_suggest_check_understanding'),
         ]
 
-  // AppShell が既にフェッチ済みなので TanStack Query のキャッシュから取得（追加リクエストなし）
+  // WebShell が既にフェッチ済みなので TanStack Query のキャッシュから取得（追加リクエストなし）
   const { data: coursesData } = $api.useSuspenseQuery('get', '/v1/users/me/courses')
 
   // 開いたままの画面でも closes_at を過ぎたら終了扱いにするため、メモ化せず描画のたびに現在時刻で計算する

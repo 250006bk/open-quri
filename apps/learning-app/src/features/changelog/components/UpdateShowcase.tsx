@@ -1,26 +1,24 @@
-import { useIsDesktop } from '@/lib/useMediaQuery'
-import { useLayoutStore } from '@/stores/layoutStore'
 import { useUiLocale } from '@/stores/localeStore'
 import { useUpdateShowcase } from '../hooks/useUpdateShowcase'
 import { toChangelogLocale } from '../locale'
 import { UpdateShowcaseBanner } from './UpdateShowcaseBanner'
 import { UpdateShowcaseDialog } from './UpdateShowcaseDialog'
 
-export function UpdateShowcase() {
+type UpdateShowcaseProps = {
+  /** バナーを出しても押せないとき（シェルの配置で覆われているとき）は true */
+  hideBanner: boolean
+}
+
+export function UpdateShowcase({ hideBanner }: UpdateShowcaseProps) {
   const uiLocale = toChangelogLocale(useUiLocale())
-  const isDesktop = useIsDesktop()
-  const sidebarOpen = useLayoutStore((s) => s.sidebarOpen)
   const { entry, isBannerVisible, isDialogOpen, openShowcase, closeShowcase, dismissBanner } =
     useUpdateShowcase()
 
   if (!entry) return null
 
-  // 出したままだと、サイドバーを開いている間は見えているのに押せない
-  const isCoveredBySidebar = !isDesktop && sidebarOpen
-
   return (
     <>
-      {isBannerVisible && !isCoveredBySidebar && (
+      {isBannerVisible && !hideBanner && (
         <UpdateShowcaseBanner
           title={entry.title[uiLocale]}
           onOpen={openShowcase}
