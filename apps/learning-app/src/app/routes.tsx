@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { ErrorBoundary } from 'react-error-boundary'
-import WebShell from '@/shells/web/WebShell'
+import { useShell } from './shell'
 import QuizEnabledGuard from './QuizEnabledGuard'
 import HomePage from '@/pages/HomePage'
 import ChatPage from '@/pages/ChatPage'
@@ -53,9 +53,10 @@ function CourseRedirectWithSuspense() {
 }
 
 export default function AppRoutes() {
+  const shell = useShell()
   return (
     <Routes>
-      <Route element={<WebShell />}>
+      <Route element={shell}>
         <Route path="/" element={<HomePage />} />
         <Route path={CHANGELOG_PATH} element={<ChangelogPage />} />
         <Route path="/chat" element={<Navigate to="/" replace />} />

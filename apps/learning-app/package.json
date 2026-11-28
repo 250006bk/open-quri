@@ -9,7 +9,9 @@
   },
   "scripts": {
     "dev": "vite",
+    "dev:desktop": "vite --mode desktop",
     "build": "tsc -b && vite build",
+    "build:desktop": "tsc -b && vite build --mode desktop",
     "test": "vitest --project unit",
     "test:ui": "vitest --ui --project unit",
     "test:run": "vitest run --project unit",
