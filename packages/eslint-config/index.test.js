@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { Linter } from 'eslint'
-import { comments, react, testing } from './index.js'
+import { comments, react, structure, testing } from './index.js'
 
 const lint = (code) =>
   new Linter().verify(code, [comments], 'example.ts').map((message) => message.ruleId)
@@ -103,5 +103,14 @@ describe('react', () => {
       lintReact('export function Name({ first }: { first: string }) {\n  return <p>{first}</p>\n}'),
       []
     )
+  })
+})
+
+describe('structure', () => {
+  it('中身を言わない名前のフォルダに置いたファイルを止める', () => {
+    const ruleIds = new Linter()
+      .verify('export const a = 1', [comments, structure], 'src/shared/example.ts')
+      .map((message) => message.ruleId)
+    assert.deepEqual(ruleIds, ['quri/no-catch-all-folder'])
   })
 })
