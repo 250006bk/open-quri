@@ -23,6 +23,17 @@ Prefer route-level layout application; see `src/components/CLAUDE.md` for except
 
 Do not import feature internals from outside a feature. Use `@/features/<feature>` as the public API.
 
+### Dependency direction (enforced by `eslint.config.js`)
+
+`app` → `shells` / `pages` → `features` → `components` → `lib` / `stores` / `i18n`
+
+- Only `app` imports `pages`, `shells`, `mocks` and `test`. A component that needs a page (like `AuthGuard` showing `LoginPage`) is composition and lives in `app`.
+- `lib`, `stores` and `i18n` are the bottom layer: they import no feature and no component.
+- `components/ui` and `components/layout` know nothing about Quri's domain: they import no feature. `components/screen` may compose feature components.
+- Stories and tests may combine layers to show or exercise a part in context.
+- Write imports that leave a layer (or a feature or shell) with the `@/` alias. `quri/no-relative-cross-unit` enforces this so a relative path cannot slip past the layer rules.
+- Do not create catch-all folders (`shared`, `common`, `misc`, `helpers`). Put code in the feature that owns it, or in `lib` when it depends on no feature. `quri/no-catch-all-folder` enforces this; the two existing `_shared` folders under `screen` are allowed until renamed.
+
 ## Data and state
 
 - Server state: TanStack Query via `$api`
