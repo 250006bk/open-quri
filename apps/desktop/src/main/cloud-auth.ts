@@ -2,6 +2,7 @@
 import { app, safeStorage, shell } from "electron";
 import fs from "node:fs";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { authkit } from "./config";
 
 interface Session {
@@ -113,16 +114,16 @@ export async function login(
   let wait = (interval ?? 5) * 1000;
   const deadline = Date.now() + expires_in * 1000;
   while (Date.now() < deadline) {
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, wait);
-      signal.addEventListener("abort", () => (clearTimeout(timer), resolve()), { once: true });
-    });
+    // 止められると AbortError で待ちを抜ける（時間切れのときは、待ちが abort のリスナーを外す）
+    await sleep(wait, undefined, { signal }).catch(() => undefined);
     if (signal.aborted) return false;
     const token = await postForm<TokenResponse>(new URL("/oauth2/token", authkit.origin), {
       grant_type: "urn:ietf:params:oauth:grant-type:device_code",
       device_code,
       client_id: authkit.clientId,
     });
+    // 応答を待つ間に押し直されていたら、承認済みでも保存せずに終える（画面は新しいログインだけを見ている）
+    if (signal.aborted) return false;
     if (token.status === 200) {
       session = {
         accessToken: token.body.access_token,
