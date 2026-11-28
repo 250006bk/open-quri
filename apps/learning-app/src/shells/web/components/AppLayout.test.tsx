@@ -3,7 +3,8 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { stubMatchMedia } from '@/test/matchMedia'
-import { AppLayout, type SidebarChat, type SidebarCourse } from './AppLayout'
+import type { SidebarChat, SidebarCourse } from '@/components/layout/sidebar'
+import { AppLayout } from './AppLayout'
 
 const chats: SidebarChat[] = [
   { id: 'chat-1', title: 'Attention機構の直感的な理解' },

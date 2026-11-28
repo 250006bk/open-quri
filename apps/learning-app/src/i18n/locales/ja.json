@@ -33,6 +33,8 @@
   "nav_sidebar_close": "サイドバーを閉じる",
   "nav_sidebar_open": "サイドバーを開く",
   "nav_menu": "メニュー",
+  "nav_back": "戻る",
+  "nav_forward": "進む",
   "nav_collapse": "折りたたむ",
   "nav_expand": "展開する",
   "nav_new_chat": "新しいチャット",

@@ -8,7 +8,7 @@ import type {
   SidebarChat,
   SidebarInstructorQuestion,
   SidebarUser,
-} from './AppLayout'
+} from '@/components/layout/sidebar'
 
 const meta = {
   title: 'Shells/web/AppLayout',

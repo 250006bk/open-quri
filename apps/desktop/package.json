@@ -8,11 +8,11 @@
   "scripts": {
     "build": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json && node scripts/copy-static.mjs",
     "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.renderer.json --noEmit",
-    "build:web": "cd ../learning-app && VITE_API_BASE_URL=/ VITE_MATERIAL_CARD_LAYOUT_ENABLED=true node_modules/.bin/vite build --outDir ../desktop/web-dist --emptyOutDir",
+    "build:web": "cd ../learning-app && VITE_API_BASE_URL=/ VITE_MATERIAL_CARD_LAYOUT_ENABLED=true node_modules/.bin/vite build --mode desktop --outDir ../desktop/web-dist --emptyOutDir",
     "start": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json && node scripts/copy-static.mjs && electron .",
     "build:backend": "./scripts/build-backend.sh",
-    "dist:mac": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json && node scripts/copy-static.mjs && (cd ../learning-app && VITE_API_BASE_URL=/ VITE_MATERIAL_CARD_LAYOUT_ENABLED=true node_modules/.bin/vite build --outDir ../desktop/web-dist --emptyOutDir) && ./scripts/build-backend.sh && electron-builder --mac",
-    "dist:mac:unsigned": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json && node scripts/copy-static.mjs && (cd ../learning-app && VITE_API_BASE_URL=/ VITE_MATERIAL_CARD_LAYOUT_ENABLED=true node_modules/.bin/vite build --outDir ../desktop/web-dist --emptyOutDir) && ./scripts/build-backend.sh && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac",
+    "dist:mac": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json && node scripts/copy-static.mjs && (cd ../learning-app && VITE_API_BASE_URL=/ VITE_MATERIAL_CARD_LAYOUT_ENABLED=true node_modules/.bin/vite build --mode desktop --outDir ../desktop/web-dist --emptyOutDir) && ./scripts/build-backend.sh && electron-builder --mac",
+    "dist:mac:unsigned": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json && node scripts/copy-static.mjs && (cd ../learning-app && VITE_API_BASE_URL=/ VITE_MATERIAL_CARD_LAYOUT_ENABLED=true node_modules/.bin/vite build --mode desktop --outDir ../desktop/web-dist --emptyOutDir) && ./scripts/build-backend.sh && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac",
     "lint": "eslint ."
   },
   "devDependencies": {

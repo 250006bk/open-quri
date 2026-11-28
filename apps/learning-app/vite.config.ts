@@ -109,9 +109,22 @@ function mockApiPlugin(): Plugin {
   }
 }
 
+// デスクトップ版（--mode desktop）は、同じ index.html からデスクトップ版のエントリポイントを読み込む
+function desktopEntryPlugin(mode: string): Plugin {
+  return {
+    name: 'desktop-entry',
+    // ビルドがエントリポイントを読む前に書き換える
+    transformIndexHtml: {
+      order: 'pre',
+      handler: (html) =>
+        mode === 'desktop' ? html.replace('/src/main.tsx', '/src/main.desktop.tsx') : html,
+    },
+  }
+}
+
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [mockApiPlugin(), react(), tailwindcss()],
+export default defineConfig(({ mode }) => ({
+  plugins: [desktopEntryPlugin(mode), mockApiPlugin(), react(), tailwindcss()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
@@ -189,4 +202,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))

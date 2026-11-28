@@ -33,6 +33,8 @@
   "nav_sidebar_close": "Cerrar barra lateral",
   "nav_sidebar_open": "Abrir barra lateral",
   "nav_menu": "Menú",
+  "nav_back": "Atrás",
+  "nav_forward": "Adelante",
   "nav_collapse": "Contraer",
   "nav_expand": "Expandir",
   "nav_new_chat": "Nuevo chat",

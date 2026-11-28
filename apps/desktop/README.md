@@ -36,7 +36,7 @@ uv と Node.js 24、pnpm が要ります。リポジトリのルートで `pnpm 
 ```bash
 cd apps/desktop/backend && uv sync
 cd ..
-pnpm build:web   # learning-app を web-dist/ にビルドする
+pnpm build:web   # learning-app のデスクトップ版（--mode desktop）を web-dist/ にビルドする
 pnpm start       # TypeScript をビルドして起動する（初回は Electron 本体を取得する）
 pnpm typecheck   # 型検査だけ
 ```

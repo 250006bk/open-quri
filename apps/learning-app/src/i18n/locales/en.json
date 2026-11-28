@@ -33,6 +33,8 @@
   "nav_sidebar_close": "Close sidebar",
   "nav_sidebar_open": "Open sidebar",
   "nav_menu": "Menu",
+  "nav_back": "Back",
+  "nav_forward": "Forward",
   "nav_collapse": "Collapse",
   "nav_expand": "Expand",
   "nav_new_chat": "New chat",
