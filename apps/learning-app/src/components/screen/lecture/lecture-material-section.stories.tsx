@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { longMaterialTitles, mockPdfCoverUrl } from '../_shared/material-card-story-data'
+import { longMaterialTitles, mockPdfCoverUrl } from '@/stories/fixtures/material-card-story-data'
 import { LectureMaterialSection } from './lecture-material-section'
 import type { MaterialItem } from './lecture-material-section'
 

@@ -16,10 +16,10 @@ import type {
   MaterialDownloadErrorReason,
 } from '@/features/course'
 import { useTranslation } from '@/i18n/messages'
-import { ContentCard } from '../_shared/content-card'
-import type { MaterialFileType } from '../_shared/material-card'
-import { MaterialGrid, MaterialListItem } from '../_shared/material-list-card'
-import { MaterialDownloadButton } from '../_shared/material-download-button'
+import { ContentCard } from '@/components/material/content-card'
+import type { MaterialFileType } from '@/components/material/material-card'
+import { MaterialGrid, MaterialListItem } from '@/components/material/material-list-card'
+import { MaterialDownloadButton } from '@/components/material/material-download-button'
 
 export type MaterialItem = {
   id: string

@@ -2,7 +2,7 @@ export { useChatStore, mapServerTraceSteps } from './stores/chatStore'
 export { hydrateThreadFromServer, mapServerScope } from './threadHydration'
 export { toChatMessageItemFromStore, toChatMessageItemFromServer } from './messageView'
 export { toOperationError, toStreamingStatus } from './conversationState'
-export type { ChatMessageItem, ChatInstructorQuestionConfig } from './types'
+export type { ChatMessageItem, ChatInstructorQuestionConfig, ChatHistoryItem } from './types'
 export { useChatStream } from './hooks/useChatStream'
 export { useRenameThread } from './hooks/useRenameThread'
 export {
@@ -45,3 +45,8 @@ export type {
   ThoughtStep,
   ToolCallStep,
 } from './stores/chatStore'
+export { ChatHistoryList } from './components/chat-history-list'
+export { ChatPromptComposer } from './components/chat-prompt-composer'
+export type { ChatPromptComposerProps } from './components/chat-prompt-composer'
+export { CitationPreviewDialog } from './components/citation-preview-dialog'
+export type { CitationPreviewDialogProps } from './components/citation-preview-dialog'

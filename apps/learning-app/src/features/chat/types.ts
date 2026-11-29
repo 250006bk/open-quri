@@ -55,3 +55,8 @@ export type ChatInstructorQuestionDetailConfig = {
   /** 画面幅に関わらず詳細パネルを overlay で開く。 */
   forceOverlay?: boolean
 }
+
+export type ChatHistoryItem = {
+  id: string
+  title: string
+}

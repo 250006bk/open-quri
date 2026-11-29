@@ -5,9 +5,9 @@ import { CourseScreen } from './course-screen'
 import type { ChatHistoryItem, CourseMaterialItem, CourseLectureItem } from './course-screen'
 import { AppLayout } from '@/shells/web/components/AppLayout'
 import { SidebarContent } from '@/features/navigation'
-import { longMaterialTitles, mockPdfCoverUrl } from '../_shared/material-card-story-data'
-import { materialGridColumns } from '../_shared/material-grid-columns'
-import { mockSidebarProps } from '../_shared/mock-sidebar-data'
+import { longMaterialTitles, mockPdfCoverUrl } from '@/stories/fixtures/material-card-story-data'
+import { materialGridColumns } from '@/components/material/material-grid-columns'
+import { mockSidebarProps } from '@/stories/fixtures/mock-sidebar-data'
 
 const meta = {
   title: 'Screens/CourseScreen',

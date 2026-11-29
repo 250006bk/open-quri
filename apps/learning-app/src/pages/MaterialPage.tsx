@@ -5,16 +5,10 @@ import { useViewTransitionNavigate as useNavigate } from '@/lib/useViewTransitio
 import { ErrorBoundary } from 'react-error-boundary'
 import { Download, ExternalLink, FolderOpen, ZoomIn, ZoomOut } from 'lucide-react'
 import { MaterialScreen } from '@/components/screen/material/material-screen'
-import { PageCount } from '@/components/screen/_shared/page-count'
-import { CitationPreviewDialog } from '@/components/screen/_shared/citation-preview-dialog'
-import { Button } from '@/components/ui/button'
-import type { CitationSourceItem } from '@/components/ui/citation-sources'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import ErrorCard from '@/components/ErrorCard'
-import ErrorFallback from '@/components/ErrorFallback'
-import { useApi } from '@/lib/api-context'
-import type { ChatMessageItem } from '@/features/chat'
+import { PageCount } from '@/components/material/page-count'
 import {
+  CitationPreviewDialog,
+  type ChatMessageItem,
   hydrateThreadFromServer,
   useChatStream,
   useChatStore,
@@ -28,12 +22,19 @@ import {
   useRenameThread,
   useScopeCourseDetail,
 } from '@/features/chat'
+import { Button } from '@/components/ui/button'
+import type { CitationSourceItem } from '@/components/ui/citation-sources'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import ErrorCard from '@/components/ErrorCard'
+import ErrorFallback from '@/components/ErrorFallback'
+import { useApi } from '@/lib/api-context'
 import type { ContextReference, ScopeRef } from '@/features/context'
 import { useLayoutStore } from '@/stores/layoutStore'
 import { useThemeStore } from '@/stores/themeStore'
 import {
   buildColabUrl,
   MaterialFullViewer,
+  MaterialPreview,
   MY_DRIVE_URL,
   useColabOpenedStore,
   useMaterialLastPageStore,
@@ -467,7 +468,17 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
         )}
       </MaterialScreen>
 
-      <CitationPreviewDialog source={previewSource} onClose={() => setPreviewSource(null)} />
+      <CitationPreviewDialog
+        source={previewSource}
+        onClose={() => setPreviewSource(null)}
+        renderPreview={(s) => (
+          <MaterialPreview
+            materialId={s.materialId}
+            documentId={s.documentId}
+            initialPage={s.pageNumber}
+          />
+        )}
+      />
     </>
   )
 }

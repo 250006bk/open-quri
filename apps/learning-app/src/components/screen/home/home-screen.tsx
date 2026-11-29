@@ -9,8 +9,8 @@ import { useState } from 'react'
 import { ArrowUp, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useTranslation } from '@/i18n/messages'
-import type { LectureScheduleItem } from '../_shared/lecture-schedule-list'
-import { ScheduleTimeline, type TimelineEntry } from '../_shared/schedule-timeline'
+import type { LectureScheduleItem } from '@/components/schedule/lecture-schedule-list'
+import { ScheduleTimeline, type TimelineEntry } from '@/components/schedule/schedule-timeline'
 
 // --- 型定義 ---
 

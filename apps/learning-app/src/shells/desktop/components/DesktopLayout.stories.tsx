@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Provider as DirectionProvider } from '@radix-ui/react-direction'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, within } from 'storybook/test'
-import { mockSidebarProps } from '@/components/screen/_shared/mock-sidebar-data'
+import { mockSidebarProps } from '@/stories/fixtures/mock-sidebar-data'
 import { SidebarContent } from '@/features/navigation'
 import { DesktopLayout } from './DesktopLayout'
 

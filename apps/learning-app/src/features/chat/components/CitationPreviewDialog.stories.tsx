@@ -7,7 +7,8 @@ import createQueryClient from 'openapi-react-query'
 import type { components, paths } from '@quri/contracts/types'
 import { ApiProvider } from '@/lib/api-context'
 import { t } from '@/i18n/messages'
-import { CitationPreviewDialog } from '@/components/screen/_shared/citation-preview-dialog'
+import { MaterialPreview } from '@/features/course'
+import { CitationPreviewDialog } from './citation-preview-dialog'
 
 // 抜粋の方向確認に絞るため、内容 URL のないドキュメントを契約どおりに返す。
 const arabicDocument = {
@@ -47,11 +48,20 @@ function CitationStoryProvider({ children }: { children: ReactNode }) {
 }
 
 const meta = {
-  title: 'Components/screen/_shared/CitationPreviewDialog',
+  title: 'Components/chat/CitationPreviewDialog',
   component: CitationPreviewDialog,
   tags: ['autodocs'],
   parameters: { layout: 'centered' },
-  args: { onClose: () => {} },
+  args: {
+    onClose: () => {},
+    renderPreview: (s) => (
+      <MaterialPreview
+        materialId={s.materialId}
+        documentId={s.documentId}
+        initialPage={s.pageNumber}
+      />
+    ),
+  },
 } satisfies Meta<typeof CitationPreviewDialog>
 
 export default meta

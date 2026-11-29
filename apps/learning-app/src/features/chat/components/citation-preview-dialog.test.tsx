@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MaterialPreview } from '@/features/course'
 import { CitationPreviewDialog } from './citation-preview-dialog'
 import { TestApiProvider } from '@/test/api-test-utils'
 import { stubMatchMedia } from '@/test/matchMedia'
@@ -23,7 +24,17 @@ function renderDialog(source: React.ComponentProps<typeof CitationPreviewDialog>
   return render(
     <QueryClientProvider client={queryClient}>
       <TestApiProvider>
-        <CitationPreviewDialog source={source} onClose={vi.fn()} />
+        <CitationPreviewDialog
+          source={source}
+          onClose={vi.fn()}
+          renderPreview={(s) => (
+            <MaterialPreview
+              materialId={s.materialId}
+              documentId={s.documentId}
+              initialPage={s.pageNumber}
+            />
+          )}
+        />
       </TestApiProvider>
     </QueryClientProvider>
   )

@@ -1,7 +1,6 @@
-import { Suspense } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import { ErrorBoundary, type FallbackProps } from 'react-error-boundary'
 import type { CitationSourceItem } from '@/components/ui/citation-sources'
-import { MaterialPreview } from '@/features/course'
 import { isDocumentNotFoundError } from '@/lib/api'
 import { useTranslation } from '@/i18n/messages'
 import { getLocaleDirection } from '@/stores/localeStore'
@@ -10,6 +9,8 @@ import { ContentPreviewDialog } from './content-preview-dialog'
 export type CitationPreviewDialogProps = {
   /** 表示中の引用元。null なら閉じている。 */
   source: CitationSourceItem | null
+  /** 引用元の中身を描く。教材の描き方は教材の機能が持つので、ページが差し込む */
+  renderPreview: (source: CitationSourceItem) => ReactNode
   onClose: () => void
 }
 
@@ -28,7 +29,11 @@ function CitationPreviewErrorFallback({ error }: FallbackProps) {
 }
 
 /** 回答が参照したドキュメントを該当ページから開く。表示言語を変えても別のドキュメントへは置き換えない */
-export function CitationPreviewDialog({ source, onClose }: CitationPreviewDialogProps) {
+export function CitationPreviewDialog({
+  source,
+  onClose,
+  renderPreview,
+}: Readonly<CitationPreviewDialogProps>) {
   const t = useTranslation()
   const documentLocale = source?.documentLocale || null
   const excerptDirection = documentLocale ? getLocaleDirection(documentLocale) : 'auto'
@@ -54,11 +59,7 @@ export function CitationPreviewDialog({ source, onClose }: CitationPreviewDialog
             FallbackComponent={CitationPreviewErrorFallback}
           >
             <Suspense fallback={<div className={PREVIEW_MESSAGE_CLASS}>{t('common_loading')}</div>}>
-              <MaterialPreview
-                materialId={source.materialId}
-                documentId={source.documentId}
-                initialPage={source.pageNumber}
-              />
+              {renderPreview(source)}
             </Suspense>
           </ErrorBoundary>
         )

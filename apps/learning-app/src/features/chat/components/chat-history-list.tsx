@@ -1,5 +1,5 @@
 import { EditableChatList } from '@/components/ui/editable-chat-list'
-import type { ChatHistoryItem } from './types'
+import type { ChatHistoryItem } from '../types'
 
 export function ChatHistoryList({
   heading,

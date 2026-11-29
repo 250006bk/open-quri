@@ -10,7 +10,7 @@ import type {
 } from '@/features/chat'
 import { SidebarContent, type SidebarInstructorQuestion } from '@/features/navigation'
 import { AppLayout } from '@/shells/web/components/AppLayout'
-import { mockSidebarProps } from '../_shared/mock-sidebar-data'
+import { mockSidebarProps } from '@/stories/fixtures/mock-sidebar-data'
 
 const meta = {
   title: 'Screens/ChatScreen',

@@ -5,7 +5,7 @@ import { HomeScreen } from './home-screen'
 import type { CourseSchedule } from './home-screen'
 import { AppLayout } from '@/shells/web/components/AppLayout'
 import { SidebarContent } from '@/features/navigation'
-import { mockSidebarProps } from '../_shared/mock-sidebar-data'
+import { mockSidebarProps } from '@/stories/fixtures/mock-sidebar-data'
 
 const meta = {
   title: 'Screens/HomeScreen',

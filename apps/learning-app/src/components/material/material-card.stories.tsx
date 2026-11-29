@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { MaterialCard } from './material-card'
-import { mockPdfCoverUrl } from './material-card-story-data'
+import { mockPdfCoverUrl } from '@/stories/fixtures/material-card-story-data'
 
 const meta = {
-  title: 'Components/screen/_shared/MaterialCard',
+  title: 'Components/material/MaterialCard',
   component: MaterialCard,
   tags: ['autodocs'],
   decorators: [

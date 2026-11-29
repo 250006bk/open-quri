@@ -3,11 +3,14 @@ import { Download, History, PanelRightClose, Plus } from 'lucide-react'
 import { ImmersiveLayout } from '@/components/layout/ImmersiveLayout'
 import { ChatPanel, ChatPanelHeader } from '@/components/ui/chat'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { ChatConversation, type ChatConversationProps } from '@/features/chat'
+import {
+  ChatConversation,
+  type ChatConversationProps,
+  ChatHistoryList,
+  type ChatHistoryItem,
+} from '@/features/chat'
 import { useTranslation } from '@/i18n/messages'
-import { ChatHistoryList } from '../_shared/chat-history-list'
-import { PageCount } from '../_shared/page-count'
-import type { ChatHistoryItem } from '../_shared/types'
+import { PageCount } from '@/components/material/page-count'
 
 // --- 型定義 ---
 

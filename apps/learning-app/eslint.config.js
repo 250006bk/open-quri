@@ -101,11 +101,6 @@ export default defineConfig([
   {
     files: ['**/*.{ts,tsx}'],
     rules: {
-      // 複数の画面で使う部品と stories の見本の置き場所。名前を変えるかは別に決める
-      'quri/no-catch-all-folder': [
-        'error',
-        { allow: ['src/components/screen/_shared', 'src/stories/screen/_shared'] },
-      ],
       // 層や機能をまたぐ import を @/ で書かせ、下の依存の向きの規則を相対パスですり抜けられないようにする
       'quri/no-relative-cross-unit': ['error', { root: 'src', nested: ['features', 'shells'] }],
     },
@@ -136,7 +131,12 @@ export default defineConfig([
     rules: { 'no-restricted-imports': restrict(FEATURE_BARREL, COMPOSED_BY_APP, DEV_ONLY) },
   },
   {
-    files: ['src/components/screen/**/*.{ts,tsx}'],
+    // 画面と、複数の画面で使う見た目だけの部品（教材・講義の予定）
+    files: [
+      'src/components/screen/**/*.{ts,tsx}',
+      'src/components/material/**/*.{ts,tsx}',
+      'src/components/schedule/**/*.{ts,tsx}',
+    ],
     rules: {
       'no-restricted-imports': restrict(FEATURE_BARREL, COMPOSED_BY_APP, DEV_ONLY, PRESENTATIONAL),
     },

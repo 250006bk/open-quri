@@ -29,10 +29,10 @@ Do not import feature internals from outside a feature. Use `@/features/<feature
 
 - Only `app` imports `pages`, `shells`, `mocks` and `test`. A component that needs a page (like `AuthGuard` showing `LoginPage`) is composition and lives in `app`.
 - `lib`, `stores` and `i18n` are the bottom layer: they import no feature and no component.
-- `components/ui` and `components/layout` know nothing about Quri's domain: they import no feature. `components/screen` may compose feature components.
+- `components/ui` and `components/layout` know nothing about Quri's domain: they import no feature. `components/screen`, `components/material` and `components/schedule` may compose feature components.
 - Stories and tests may combine layers to show or exercise a part in context.
 - Write imports that leave a layer (or a feature or shell) with the `@/` alias. `quri/no-relative-cross-unit` enforces this so a relative path cannot slip past the layer rules.
-- Do not create catch-all folders (`shared`, `common`, `misc`, `helpers`). Put code in the feature that owns it, or in `lib` when it depends on no feature. `quri/no-catch-all-folder` enforces this; the two existing `_shared` folders under `screen` are allowed until renamed.
+- Do not create catch-all folders (`shared`, `common`, `misc`, `helpers`). Put code in the feature that owns it, or in `lib` when it depends on no feature. `quri/no-catch-all-folder` enforces this. Presentational parts used by several screens live in a folder named for their content (`components/material`, `components/schedule`), and story-only fixtures in `src/stories/fixtures`.
 
 ## Data and state
 

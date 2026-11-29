@@ -2,8 +2,8 @@ import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, within } from 'storybook/test'
 import { Button } from '@/components/ui/button'
-import { ContentPreviewDialog } from '@/components/screen/_shared/content-preview-dialog'
-import type { ContentPreviewDialogProps } from '@/components/screen/_shared/content-preview-dialog'
+import { ContentPreviewDialog } from './content-preview-dialog'
+import type { ContentPreviewDialogProps } from './content-preview-dialog'
 
 function DialogStory({
   buttonLabel = '引用元を確認',
@@ -24,7 +24,7 @@ function DialogStory({
 }
 
 const meta = {
-  title: 'Components/screen/_shared/ContentPreviewDialog',
+  title: 'Components/chat/ContentPreviewDialog',
   component: ContentPreviewDialog,
   tags: ['autodocs'],
   parameters: { layout: 'centered' },

@@ -1,13 +1,11 @@
 import { Info } from 'lucide-react'
 import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { useTranslation } from '@/i18n/messages'
-import { ChatHistoryList } from '../_shared/chat-history-list'
-import { ChatPromptComposer } from '../_shared/chat-prompt-composer'
-import { LectureScheduleList } from '../_shared/lecture-schedule-list'
-import type { LectureScheduleItem } from '../_shared/lecture-schedule-list'
-import type { MaterialFileType } from '../_shared/material-card'
-import { MaterialGrid, MaterialListItem } from '../_shared/material-list-card'
-import type { ChatHistoryItem } from '../_shared/types'
+import { ChatHistoryList, ChatPromptComposer, type ChatHistoryItem } from '@/features/chat'
+import { LectureScheduleList } from '@/components/schedule/lecture-schedule-list'
+import type { LectureScheduleItem } from '@/components/schedule/lecture-schedule-list'
+import type { MaterialFileType } from '@/components/material/material-card'
+import { MaterialGrid, MaterialListItem } from '@/components/material/material-list-card'
 
 // --- 型定義 ---
 

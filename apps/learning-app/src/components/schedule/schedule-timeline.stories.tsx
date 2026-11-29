@@ -3,7 +3,7 @@ import { ScheduleTimeline } from './schedule-timeline'
 import type { TimelineEntry } from './schedule-timeline'
 
 const meta = {
-  title: 'Screen/_shared/ScheduleTimeline',
+  title: 'Components/schedule/ScheduleTimeline',
   component: ScheduleTimeline,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },
