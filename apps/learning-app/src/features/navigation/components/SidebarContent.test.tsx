@@ -86,10 +86,8 @@ describe('SidebarContent', () => {
     )
 
     const emailValue = screen.getByText(email)
-    const emailTruncation = emailValue.closest('div')
     expect(document.documentElement.dir).toBe('rtl')
-    expect(emailValue).toHaveTextContent(email)
-    expect(emailTruncation).toHaveAttribute('dir', 'ltr')
+    expect(emailValue).toHaveAttribute('dir', 'ltr')
   })
 })
 

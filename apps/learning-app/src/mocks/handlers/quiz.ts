@@ -245,7 +245,7 @@ export const quizHandlers = [
     const shuffled = [...mockQuizQuestions.slice(2)].sort(() => Math.random() - 0.5)
     const selected = [...mockQuizQuestions.slice(0, 2), ...shuffled.slice(0, 8)]
 
-    // question_text は currentLocale 解決済みの単一フィールドで返す（shape 不変）。
+    // question_text は表示言語で解決した単一フィールドで返し、その本文を選んだ翻訳行の locale を添える
     const payload = selected.map((q) => ({
       id: q.id,
       ...selectedQuizRow(q),
