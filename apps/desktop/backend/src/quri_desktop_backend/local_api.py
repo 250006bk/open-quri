@@ -26,6 +26,7 @@ from quri_chat_core.infrastructure.agent_factory import DEFAULT_USAGE_LIMITS
 from quri_chat_core.infrastructure.pydantic_ai_engine import PydanticAIChatEngine
 
 from quri_desktop_backend.engine import credential_store, model_name
+from quri_desktop_backend.slide_decks import SlideDeckRepository, slide_decks_router
 
 # demo-api はパッケージとしてインストールできない（uv の package = false、モジュール名 src）ため、
 # 検証ではパスを通して読み込む。配布用のアプリでは同梱した場所を QURI_DESKTOP_DEMO_API_DIR で受け取る
@@ -98,4 +99,6 @@ def create_local_api(*, data_dir: Path, cloud_get: CloudGet) -> FastAPI:
     app.include_router(threads_router)
     app.include_router(messages_router)
     app.include_router(chat_router)
+    app.state.slide_deck_repo = SlideDeckRepository(data_dir / "materials")
+    app.include_router(slide_decks_router)
     return app

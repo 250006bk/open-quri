@@ -1,0 +1,59 @@
+SlideDeckCheckpointSummary:
+  type: object
+  required:
+    - checkpoint
+    - created_at
+  properties:
+    checkpoint:
+      type: integer
+      minimum: 1
+      description: チェックポイントの番号（1 から。編集するたびに自動で積み上がり、後から戻れる）
+      example: 2
+    created_at:
+      type: string
+      format: date-time
+      description: このチェックポイントを保存した日時
+SlideDeck:
+  type: object
+  required:
+    - id
+    - title
+    - current_checkpoint
+    - markdown
+    - checkpoints
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: スライドの ID
+    title:
+      type: string
+      description: スライドの題
+      example: 第1週｜プロパティによる仕様の記述
+    current_checkpoint:
+      type: integer
+      minimum: 1
+      description: 最新のチェックポイントの番号
+      example: 2
+    markdown:
+      type: string
+      description: 最新のチェックポイントの Marp の原稿（生の HTML は描かない。図は quri-figure のコードブロック）
+    checkpoints:
+      type: array
+      description: チェックポイントの一覧（古い順）
+      items:
+        $ref: '#/SlideDeckCheckpointSummary'
+SlideDeckCheckpoint:
+  type: object
+  required:
+    - checkpoint
+    - markdown
+  properties:
+    checkpoint:
+      type: integer
+      minimum: 1
+      description: チェックポイントの番号
+      example: 1
+    markdown:
+      type: string
+      description: このチェックポイントの Marp の原稿

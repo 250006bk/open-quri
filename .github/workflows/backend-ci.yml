@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'apps/demo-api/**'
+      - 'apps/desktop/backend/**'
       - 'packages/chat-core/**'
       - 'packages/chat-presentation-adapters/**'
       - 'packages/primitives/**'
@@ -15,6 +16,7 @@ on:
       - main
     paths:
       - 'apps/demo-api/**'
+      - 'apps/desktop/backend/**'
       - 'packages/chat-core/**'
       - 'packages/chat-presentation-adapters/**'
       - 'packages/primitives/**'
@@ -38,6 +40,7 @@ jobs:
         # 各パッケージは独立した uv プロジェクト（個別 uv.lock）。
         package:
           - apps/demo-api
+          - apps/desktop/backend
           - packages/chat-core
           - packages/chat-presentation-adapters
           - packages/primitives

@@ -1,0 +1,96 @@
+openapi: 3.1.0
+info:
+  title: Quri Desktop local API
+  description: |
+    デスクトップ版の手元のバックエンドだけが実装する API（クラウドの Quri の API は root.yaml）。
+    外殻（Electron）が app://quri/v1/... の要求のうち、ここにあるものを手元のバックエンドに振り分ける。
+    手元で動くので認証は要らない。
+  version: 0.1.0
+  contact:
+    name: Quri Team
+servers:
+  - url: app://quri
+    description: デスクトップ版の外殻
+tags:
+  - name: slide-decks
+    description: 手元のスライドAPI（試作）
+paths:
+  /v1/slide-decks/{deck_id}:
+    get:
+      operationId: getSlideDeck
+      summary: 手元のスライドの最新のチェックポイントを取得する
+      description: |
+        スライドの最新のチェックポイントの Marp の原稿と、チェックポイントの一覧を返す。
+      tags:
+        - slide-decks
+      security: []
+      parameters:
+        - name: deck_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: スライドの ID
+      responses:
+        '200':
+          description: スライドの最新のチェックポイント
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlideDeck'
+        '404':
+          description: 指定されたスライドが存在しない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: none
+      x-authz-filter: none
+  /v1/slide-decks/{deck_id}/checkpoints/{checkpoint}:
+    get:
+      operationId: getSlideDeckCheckpoint
+      summary: 手元のスライドの指定したチェックポイントを取得する
+      description: |
+        スライドの指定したチェックポイントの Marp の原稿を返す。前の状態を見比べたり戻したりするときに使う。
+      tags:
+        - slide-decks
+      security: []
+      parameters:
+        - name: deck_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: スライドの ID
+        - name: checkpoint
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          description: チェックポイントの番号
+      responses:
+        '200':
+          description: 指定したチェックポイントの原稿
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlideDeckCheckpoint'
+        '404':
+          description: 指定されたスライドかチェックポイントが存在しない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: none
+      x-authz-filter: none
+components:
+  schemas:
+    ErrorResponse:
+      $ref: schemas/common.yaml#/ErrorResponse
+    SlideDeck:
+      $ref: schemas/slide-decks.yaml#/SlideDeck
+    SlideDeckCheckpoint:
+      $ref: schemas/slide-decks.yaml#/SlideDeckCheckpoint
