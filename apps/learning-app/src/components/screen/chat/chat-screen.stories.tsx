@@ -251,6 +251,7 @@ function ArabicScopeTitlesStory() {
         messages={mockMessages}
         scopeLabel="Quri: مقدمة في النماذج اللغوية"
         scopeLabelLocale="ar"
+        scopeLabelIsContent
         courses={[
           {
             slug: 'llm-2026s',
@@ -279,7 +280,11 @@ export const ArabicScopeTitles: Story = {
   globals: { locale: 'en' },
   render: () => <ArabicScopeTitlesStory />,
   play: async ({ canvas, canvasElement }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Quri: مقدمة في النماذج اللغوية' }))
+    const scopeButton = canvas.getByRole('button', { name: 'Quri: مقدمة في النماذج اللغوية' })
+    const scopeLabel = within(scopeButton).getByText('Quri: مقدمة في النماذج اللغوية')
+    await expect(scopeLabel).toHaveAttribute('lang', 'ar')
+    await expect(scopeLabel).toHaveAttribute('dir', 'rtl')
+    await userEvent.click(scopeButton)
     const portal = within(canvasElement.ownerDocument.body)
     const popover = await portal.findByRole('dialog')
     const courseTitle = within(popover).getByText('Quri: مقدمة في النماذج اللغوية')
