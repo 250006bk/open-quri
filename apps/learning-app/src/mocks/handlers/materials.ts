@@ -8,7 +8,7 @@ import {
 } from './users'
 import { isCourseClosed } from '@/lib/course-closure'
 
-// コース・講義タイトルは実 backend と同じく表示言語で解決し、単一の `title` で返す
+// コース・講義タイトルは実 backend と同じく表示言語で解決し、単一の `title` と、そのタイトルを選んだ翻訳行の `title_locale` を返す
 const mockCourseList: Array<{
   slug: string
   titles: Localized
