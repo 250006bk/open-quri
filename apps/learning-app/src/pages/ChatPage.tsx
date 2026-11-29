@@ -19,13 +19,14 @@ import {
   serverMessageToStore,
   useInstructorQuestionFlow,
   useMessageFeedback,
+  toContextItem,
+  toMaterialReference,
+  type ScopeRef,
 } from '@/features/chat'
 import { MaterialPreview } from '@/features/course'
 import { RecommendedQuestionsCard } from '@/features/recommendations'
-import { toContextItem, toMaterialReference } from '@/features/context'
 import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { selectedMaterialDocument } from '@/lib/material-document'
-import type { ScopeRef } from '@/features/context'
 import { useApi, useClient } from '@/lib/api-context'
 import { useTranslation } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'

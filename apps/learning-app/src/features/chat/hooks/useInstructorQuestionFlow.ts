@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { components } from '@quri/contracts/types'
-import type { ScopeRef } from '@/features/context'
+import type { ScopeRef } from '../threadContext'
 import { useClient } from '@/lib/api-context'
 import { useTranslation } from '@/i18n/messages'
 import type { InstructorQuestionDetailItem } from '../components/InstructorQuestionDetailPanel'

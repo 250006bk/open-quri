@@ -34,6 +34,11 @@ const FEATURES = {
   message:
     'This layer is shared by every feature and shell, so it must not depend on a feature. Move the code into the feature that owns it.',
 }
+const OTHER_FEATURES = {
+  group: ['@/features/*', '@/features/**'],
+  message:
+    'Features do not depend on each other. Compose them in pages or shells, or pass what you need in as props or slots.',
+}
 const SCREENS = {
   group: ['@/components/screen/*'],
   message:
@@ -123,7 +128,7 @@ export default defineConfig([
   {
     files: ['src/features/**/*.{ts,tsx}'],
     rules: {
-      'no-restricted-imports': restrict(FEATURE_BARREL, COMPOSED_BY_APP, DEV_ONLY, SCREENS),
+      'no-restricted-imports': restrict(COMPOSED_BY_APP, DEV_ONLY, SCREENS, OTHER_FEATURES),
     },
   },
   {

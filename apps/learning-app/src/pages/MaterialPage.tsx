@@ -21,6 +21,8 @@ import {
   toStreamingStatus,
   useRenameThread,
   useScopeCourseDetail,
+  type ContextReference,
+  type ScopeRef,
 } from '@/features/chat'
 import { Button } from '@/components/ui/button'
 import type { CitationSourceItem } from '@/components/ui/citation-sources'
@@ -28,7 +30,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import ErrorCard from '@/components/ErrorCard'
 import ErrorFallback from '@/components/ErrorFallback'
 import { useApi } from '@/lib/api-context'
-import type { ContextReference, ScopeRef } from '@/features/context'
 import { useLayoutStore } from '@/stores/layoutStore'
 import { useThemeStore } from '@/stores/themeStore'
 import {

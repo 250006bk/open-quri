@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { isAttachableReference, toContextItem, toMaterialReference } from './types'
-import type { ContextReference } from './types'
+import { isAttachableReference, toContextItem, toMaterialReference } from './threadContext'
+import type { ContextReference } from './threadContext'
 
 describe('toContextItem', () => {
   it('material 参照を PromptInputContextItem に変換する', () => {

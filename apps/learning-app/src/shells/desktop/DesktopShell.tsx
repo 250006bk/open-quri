@@ -6,13 +6,16 @@ import { DesktopLayout } from '@/shells/desktop/components/DesktopLayout'
 import { Sidebar, useCurrentPageTitle } from '@/features/navigation'
 import ErrorFallback from '@/components/ErrorFallback'
 import { useLayoutStore } from '@/stores/layoutStore'
-import { UpdateShowcase } from '@/features/changelog'
+import { UpdateShowcase, useChangelogLink } from '@/features/changelog'
+import { useRenameThread } from '@/features/chat'
 import { SettingsDialog } from '@/features/settings'
 
 function DesktopShellContent() {
   const navigate = useNavigate()
   const { sidebarOpen, toggleSidebar } = useLayoutStore()
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const renameChat = useRenameThread()
+  const changelogLink = useChangelogLink()
   const title = useCurrentPageTitle()
 
   return (
@@ -23,7 +26,13 @@ function DesktopShellContent() {
         onBack={() => navigate(-1)}
         onForward={() => navigate(1)}
         title={title}
-        sidebar={<Sidebar onOpenSettings={() => setSettingsOpen(true)} />}
+        sidebar={
+          <Sidebar
+            onSettings={() => setSettingsOpen(true)}
+            onRenameChat={renameChat}
+            {...changelogLink}
+          />
+        }
       >
         <div className="h-full">
           <Outlet />

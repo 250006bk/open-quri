@@ -1,5 +1,4 @@
 import { useCallback, useMemo } from 'react'
-import { useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useViewTransitionNavigate as useNavigate } from '@/lib/useViewTransitionNavigate'
 import type { SidebarContentProps, SidebarInstructorQuestion } from '../components/SidebarContent'
@@ -7,14 +6,23 @@ import { useSidebarEntries } from './useSidebarEntries'
 import { useApi } from '@/lib/api-context'
 import { useAuthUser } from '@/lib/auth-context'
 import { useThemeStore } from '@/stores/themeStore'
-import { useRenameThread } from '@/features/chat'
-import { CHANGELOG_PATH, useChangelogNotification } from '@/features/changelog'
+
+// ほかの機能が持つ操作。機能どうしは依存しないので、シェルが組み合わせて渡す（渡し忘れを型で止めるため必須）
+export type SidebarConnections = Required<
+  Pick<
+    SidebarContentProps,
+    | 'onSettings'
+    | 'onRenameChat'
+    | 'activeChangelog'
+    | 'hasUnreadChangelogNotification'
+    | 'onChangelogClick'
+  >
+>
 
 // サイドバーの中身に渡すデータと、サイドバーからの遷移
-export function useSidebarData({ onSettings }: { onSettings: () => void }): SidebarContentProps {
+export function useSidebarData(connections: SidebarConnections): SidebarContentProps {
   const $api = useApi()
   const navigate = useNavigate()
-  const location = useLocation()
   const queryClient = useQueryClient()
   const entries = useSidebarEntries()
 
@@ -33,17 +41,11 @@ export function useSidebarData({ onSettings }: { onSettings: () => void }): Side
     [queryClient, navigate]
   )
 
-  const renameThread = useRenameThread()
   const { theme, toggleTheme } = useThemeStore()
   const { userName, onLogout } = useAuthUser()
 
   // 講師への質問インボックス（回答が届いた質問のみ・横断一覧）
   const { data: inboxData } = $api.useQuery('get', '/v1/users/me/instructor-questions')
-
-  const activeChangelog = location.pathname === CHANGELOG_PATH
-  const { hasUnreadChangelogNotification } = useChangelogNotification({
-    isActive: activeChangelog,
-  })
 
   // 講師への質問インボックス（回答済みのみ）。未読 = answer_read_at が null。
   const instructorQuestions: SidebarInstructorQuestion[] = (inboxData?.items ?? []).map((q) => ({
@@ -66,18 +68,14 @@ export function useSidebarData({ onSettings }: { onSettings: () => void }): Side
     onCourseClick: (slug) => navigate(`/courses/${slug}`),
     onLectureClick: (cs, ls) => navigate(`/courses/${cs}/lectures/${ls}`),
     onChatClick: (id) => openThread(id),
-    onRenameChat: renameThread,
     onInstructorQuestionClick: (id) => {
       const threadId = inboxThreadByQuestionId.get(id)
       if (threadId) openThread(threadId, `?instructorQuestion=${id}`)
     },
     user: { email: userName },
     theme,
-    activeChangelog,
-    hasUnreadChangelogNotification,
-    onSettings,
     onToggleTheme: toggleTheme,
-    onChangelogClick: () => navigate(CHANGELOG_PATH),
     onLogout,
+    ...connections,
   }
 }

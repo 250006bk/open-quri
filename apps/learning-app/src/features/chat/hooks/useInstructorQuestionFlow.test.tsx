@@ -12,7 +12,7 @@ import {
 } from './useInstructorQuestionFlow'
 import { useChatStore, type InstructorQuestionEntry } from '../stores/chatStore'
 import type { ChatMessageItem } from '../types'
-import type { ScopeRef } from '@/features/context'
+import type { ScopeRef } from '../threadContext'
 
 // $api.useQuery は api.GET を経由するため、@/lib/api をモックして制御する
 const mockApiGet = vi.fn()

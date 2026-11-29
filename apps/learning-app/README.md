@@ -45,6 +45,47 @@ VITE_API_BASE_URL=http://localhost:8001 pnpm dev   # http://localhost:5173
 > ローカル demo-api モードでは OIDC 変数と Auth0 変数をすべて空にしてください。
 > クイズ・講師質問インボックス・推薦トピックは demo-api 側で未提供のため、その導線のみ無効化（空表示 / pill 非表示）されます。
 
+## コードの置き場所と依存の向き
+
+上の層は下の層を読めますが、下の層から上の層は読めません。同じ層の機能どうしも読み合いません。この向きは `eslint.config.js` で止めています。
+
+```mermaid
+flowchart TD
+  app["app（組み立ての起点）"]
+  shells["shells（Web 版・デスクトップ版の配置）"]
+  pages["pages（ページ）"]
+  screen["components/screen・material・schedule（見た目）"]
+  subgraph features["features（機能どうしは読まない）"]
+    chat
+    course
+    navigation
+    others["changelog など"]
+  end
+  parts["components/ui・layout（最小の部品と枠）"]
+  base["lib・stores・i18n"]
+  app --> shells
+  app --> pages
+  shells --> features
+  pages --> screen
+  pages --> features
+  screen --> features
+  features --> parts
+  parts --> base
+```
+
+- `pages`・`shells`・`mocks`・`test` を読めるのは `app` だけです。
+- `components/ui`・`components/layout` は機能を読みません。`components/screen`（と、複数の画面で使う見た目だけの部品の `components/material`・`components/schedule`）は機能の部品を組み合わせてよい層です。
+- 層や機能をまたぐ import は `@/` で書きます（相対パスで層をまたぐと lint で止まります）。
+- `shared`・`common`・`misc`・`helpers` のような、中身を言わない名前のフォルダは作りません。
+- stories とテストは、部品を見せたり試したりするために層をまたいでかまいません。
+
+機能をまたぐ用事は、上の層で組み合わせます。
+
+| 用事 | 組み合わせる場所 | 形 |
+| --- | --- | --- |
+| 出典のプレビュー（チャットの回答から教材を開く） | `pages`（`ChatPage`・`MaterialPage`） | `chat` の出典のプレビューに、`course` の `MaterialPreview` を差し込む |
+| サイドバーの名前の変更と変更履歴の未読 | `shells` | `navigation` の `<Sidebar />` に、`chat` の名前の変更と `changelog` の入口を渡す |
+
 ## Google Analytics
 
 production / staging 環境で Google Analytics 4 (gtag.js) を読み込む。本セクションは **コードを書く時の参照** をまとめる。GA4 property / Admin 操作 / staging 検証手順 / カスタムディメンション登録などの**運用情報は [`docs/runbooks/learning-app-ga4-operations.md`](../../docs/runbooks/learning-app-ga4-operations.md)** にある。設計判断は [ADR](../../docs/stories/20260511T1914_adr_learning-app-analytics-events.md) を参照。

@@ -25,10 +25,13 @@ Do not import feature internals from outside a feature. Use `@/features/<feature
 
 ### Dependency direction (enforced by `eslint.config.js`)
 
+The diagram and the table of cross-feature compositions live in `README.md` (コードの置き場所と依存の向き). Keep both in sync when the rules change.
+
 `app` → `shells` / `pages` → `features` → `components` → `lib` / `stores` / `i18n`
 
 - Only `app` imports `pages`, `shells`, `mocks` and `test`. A component that needs a page (like `AuthGuard` showing `LoginPage`) is composition and lives in `app`.
 - `lib`, `stores` and `i18n` are the bottom layer: they import no feature and no component.
+- Features do not import each other. Compose them in `pages` or `shells`, or pass what one needs in as props or slots.
 - `components/ui` and `components/layout` know nothing about Quri's domain: they import no feature. `components/screen`, `components/material` and `components/schedule` may compose feature components.
 - Stories and tests may combine layers to show or exercise a part in context.
 - Write imports that leave a layer (or a feature or shell) with the `@/` alias. `quri/no-relative-cross-unit` enforces this so a relative path cannot slip past the layer rules.

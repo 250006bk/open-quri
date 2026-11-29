@@ -11,8 +11,12 @@ import {
 import ErrorFallback from '@/components/ErrorFallback'
 import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { useApi } from '@/lib/api-context'
-import { useChatStream, useRenameThread } from '@/features/chat'
-import { toMaterialReference, type ContextReference } from '@/features/context'
+import {
+  useChatStream,
+  useRenameThread,
+  toMaterialReference,
+  type ContextReference,
+} from '@/features/chat'
 import { useMaterialDownloadQueue } from '@/features/course'
 import { isMaterialCardLayoutEnabled } from '@/lib/materialCardLayoutFlag'
 import { useRecommendedQuestions } from '@/features/recommendations'

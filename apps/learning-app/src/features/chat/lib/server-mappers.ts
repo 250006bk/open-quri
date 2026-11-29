@@ -1,5 +1,5 @@
 import type { components } from '@quri/contracts/types'
-import type { ContextReference } from '@/features/context'
+import type { ContextReference } from '../threadContext'
 import type { ChatMessage, Citation } from '../stores/chatStore'
 import { mapServerTraceSteps } from '../stores/chatStore'
 

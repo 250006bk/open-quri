@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { isAttachableReference, type ScopeRef, type ContextReference } from '@/features/context'
+import { isAttachableReference, type ScopeRef, type ContextReference } from '../threadContext'
 
 /** SSE source-document イベントから構築される引用元 */
 export interface Citation {
