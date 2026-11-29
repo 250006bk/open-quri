@@ -120,19 +120,27 @@ function rejectInfinity(_: string, value: unknown): unknown {
   return value
 }
 
+/** JSON は読めたのに図を出さないことを残す。chat-core の見直しを通っても画面からだけ消えることがあるため。 */
+function notDrawn(reason: string, data: unknown): null {
+  const kind = (data as { kind?: unknown } | null)?.kind
+  console.warn(`[quri-figure] ${reason}ため、図を出しません: kind=${String(kind)}`)
+  return null
+}
+
 /** quri-figure コードブロックの中身を図の形式として読む。読めない・描けないときは null を返す。 */
 export function parseQuriFigure(code: string): QuriFigure | null {
   let data: unknown
   try {
     data = JSON.parse(code, rejectInfinity)
   } catch {
+    // ストリーミング中の書きかけもここに来るので、ログには残さない
     return null
   }
   try {
-    if (!validateQuriFigure(data)) return null
+    if (!validateQuriFigure(data)) return notDrawn('図の形式に合わない', data)
   } catch {
     // とても深い木は、スキーマの検証で呼び出しが尽きて例外になる。描けない図と同じく外す
-    return null
+    return notDrawn('図の形式に合わない', data)
   }
-  return isDrawable(data) ? data : null
+  return isDrawable(data) ? data : notDrawn('描けない', data)
 }

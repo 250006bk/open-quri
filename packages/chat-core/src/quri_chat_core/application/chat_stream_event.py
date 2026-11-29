@@ -19,6 +19,7 @@ from quri_chat_core.domain.value_objects.thread_id import ThreadId
 
 __all__ = [
     "ChatEvent",
+    "FigureDrawingEvent",
     "ReasoningDeltaEvent",
     "ReasoningEndEvent",
     "ReasoningStartEvent",
@@ -57,6 +58,13 @@ class TextDeltaEvent:
     """テキスト差分イベント"""
 
     content: str
+
+
+@dataclass(frozen=True)
+class FigureDrawingEvent:
+    """図を書き始めてから見直し終えるまでの間かどうか。SSE の data-figure になり、保存する本文には入れない"""
+
+    drawing: bool
 
 
 @dataclass(frozen=True)
@@ -133,6 +141,7 @@ class PersistenceResultUnconfirmedError(RuntimeError):
 type ChatEvent = (
     ThreadConfirmed
     | TextDeltaEvent
+    | FigureDrawingEvent
     | ReasoningStartEvent
     | ReasoningDeltaEvent
     | ReasoningEndEvent

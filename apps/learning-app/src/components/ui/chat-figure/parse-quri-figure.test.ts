@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import figureCases from '@quri/contracts/figure-cases'
 import { quriFigureExamples } from './chat-figure.fixtures'
 import { parseQuriFigure } from './parse-quri-figure'
+import { validateQuriFigure } from './validate-quri-figure'
 
 const json = (value: unknown) => JSON.stringify(value)
 const { function_plot: functionPlot } = quriFigureExamples
@@ -12,6 +14,65 @@ function treeRoot(depth: number, width: number): object {
 }
 
 describe('parseQuriFigure', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  describe('図を出さないときのログ', () => {
+    it('JSON として読めないとき（書きかけを含む）は残さない', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      expect(parseQuriFigure('{"kind": "steps",')).toBeNull()
+      expect(warn).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['図の形式に合わない', json({ ...quriFigureExamples.bars, color: '#ff0000' }), 'bars'],
+      [
+        '描けない',
+        json({ ...functionPlot, series: [{ label: '線', expr: 'alert(1)' }] }),
+        'function_plot',
+      ],
+    ])('JSON は読めたのに%sときは、種類を残す', (reason, code, kind) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      expect(parseQuriFigure(code)).toBeNull()
+      expect(warn).toHaveBeenCalledWith(`[quri-figure] ${reason}ため、図を出しません: kind=${kind}`)
+    })
+
+    it('描ける図では残さない', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      expect(parseQuriFigure(json(quriFigureExamples.bars))).not.toBeNull()
+      expect(warn).not.toHaveBeenCalled()
+    })
+  })
+
+  // chat-core の figure_validation.py のテストも同じ例を読み、描けるかの判定がそろうことを確かめる
+  describe('chat-core と共有する例', () => {
+    const named = (cases: typeof figureCases.drawable) =>
+      cases.map(({ name, figure }) => [name, figure] as const)
+
+    it('例はすべて図の形式に合い、描けるかだけで判定が分かれる', () => {
+      const cases = [
+        ...figureCases.drawable,
+        ...figureCases.not_drawable,
+        ...figureCases.not_drawable_in_learning_app_only,
+      ]
+      expect(
+        cases.filter(({ figure }) => !validateQuriFigure(figure)).map(({ name }) => name)
+      ).toEqual([])
+    })
+
+    it.each(named(figureCases.drawable))('%s は読み取る', (_, figure) => {
+      expect(parseQuriFigure(json(figure))).toEqual(figure)
+    })
+
+    it.each(named([...figureCases.not_drawable, ...figureCases.not_drawable_in_learning_app_only]))(
+      '%s は null を返す',
+      (_, figure) => {
+        expect(parseQuriFigure(json(figure))).toBeNull()
+      }
+    )
+  })
+
   it.each(Object.entries(quriFigureExamples))(
     'モデルが書いた %s の図の形式を読み取れる',
     (_, figure) => {

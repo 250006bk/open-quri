@@ -11,6 +11,10 @@
       "default": "./locales/locales.json"
     },
     "./figure": "./ts-client/figure.d.ts",
+    "./figure-cases": {
+      "types": "./figure-cases/figure-cases.d.ts",
+      "default": "./figure-cases/figure-cases.json"
+    },
     "./figure/*.json": {
       "types": "./figure/json-schema.d.ts",
       "default": "./figure/*.json"

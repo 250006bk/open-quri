@@ -25,7 +25,7 @@ from pydantic_ai.messages import (
     UserPromptPart,
 )
 from pydantic_ai.models import Model
-from pydantic_ai.usage import UsageLimits
+from pydantic_ai.usage import RunUsage, UsageLimits
 
 from quri_chat_core.application.chat_engine_event import (
     ChatEngineEvent,
@@ -52,6 +52,8 @@ from quri_chat_core.infrastructure.agent_run_state import (
     AnswerType,
     RetrievalToolFactory,
 )
+from quri_chat_core.infrastructure.figure_instructions import FIGURE_INSTRUCTIONS
+from quri_chat_core.infrastructure.figure_review import FigureBlockReviewer, review_figure
 
 logger = logging.getLogger(__name__)
 
@@ -144,7 +146,7 @@ def _media_type_from_source_uri(source_uri: str) -> str:
     return "application/octet-stream"
 
 
-_BASE_SYSTEM_PROMPT = (
+_ANSWER_RULES = (
     "You are an educational assistant. Answer students' questions carefully.\n"
     "If a learning context (course/lecture) is specified, answer within that scope "
     "and mention the course or lecture name in your response.\n"
@@ -175,9 +177,12 @@ _BASE_SYSTEM_PROMPT = (
     "- Inline formulas: $...$ (e.g., $E = mc^2$)\n"
     "- Display (block) formulas: $$...$$ on their own line (e.g., $$\\frac{d}{dx}e^x = e^x$$)\n"
     "Never output raw LaTeX without delimiters or use plain-text approximations for math.\n\n"
+)
+_LANGUAGE_RULE = (
     "Language rule: detect the language of the latest user message and respond in that same language. "
     "For any other language, respond in English."
 )
+_BASE_SYSTEM_PROMPT = _ANSWER_RULES + _LANGUAGE_RULE
 
 
 def _build_source_documents(
@@ -240,10 +245,13 @@ class PydanticAIChatEngine:
         model: Model,
         tool_factories: Sequence[RetrievalToolFactory] = (),
         usage_limits: UsageLimits | None = None,
+        figures_enabled: bool = False,
     ):
         self._model = model
         self._tool_factories = tool_factories
         self._usage_limits = usage_limits or DEFAULT_USAGE_LIMITS
+        # 図を書かせる指示は環境ごとに有効にする（quri#2041 の ADR）。既定では入れない
+        self._figures_enabled = figures_enabled
 
     async def stream_response(
         self,
@@ -263,7 +271,9 @@ class PydanticAIChatEngine:
             最後に TokenUsage を1回だけ yield する
         """
         logger.info("AnswerAgent 起動: model=%s", self._model.model_name)
-        instructions = self._build_system_prompt(resolved_scope)
+        instructions = self._build_system_prompt(
+            resolved_scope, figures_enabled=self._figures_enabled
+        )
 
         tools = [factory(resolved_scope) for factory in self._tool_factories]
         deps = AgentRunState()
@@ -287,6 +297,22 @@ class PydanticAIChatEngine:
         collected_reasoning: dict[str, list[str]] = {}
         emitted_text_length = 0
         citation_marker_filter = _CitationMarkerFilter()
+        # 図を書かせるときは、回答の図を出す前に見直す（quri#2041 の ADR）
+        review_usage = RunUsage()
+        figure_blocks = (
+            FigureBlockReviewer(
+                lambda answer_before, figure_json: review_figure(
+                    self._model,
+                    question=message,
+                    previous_exchange=history[-2:],
+                    answer_before=answer_before,
+                    figure_json=figure_json,
+                    usage=review_usage,
+                )
+            )
+            if self._figures_enabled
+            else None
+        )
 
         async def _event_handler(
             _ctx: RunContext[AgentRunState],
@@ -389,11 +415,18 @@ class PydanticAIChatEngine:
             while not run_task.done() or not event_queue.empty():
                 try:
                     ev = await asyncio.wait_for(event_queue.get(), timeout=0.05)
-                    if ev is not None:
-                        yield ev
                 except TimeoutError:
                     if run_task.done() and event_queue.empty():
                         break
+                    continue
+                if ev is None:
+                    continue
+                if isinstance(ev, TextDelta) and figure_blocks is not None:
+                    # 見直しを待つ間も、モデルは続きを書き、キューにたまる
+                    async for event in figure_blocks.feed(ev.content):
+                        yield event
+                    continue
+                yield ev
         finally:
             if not run_task.done():
                 run_task.cancel()
@@ -423,20 +456,36 @@ class PydanticAIChatEngine:
         # TextPartDelta が emit されなかった場合（TestModel等）のフォールバック
         if emitted_text_length < len(final_text):
             filtered_tail = citation_marker_filter.feed(final_text[emitted_text_length:])
-            if filtered_tail:
+            if filtered_tail and figure_blocks is not None:
+                async for event in figure_blocks.feed(filtered_tail):
+                    yield event
+            elif filtered_tail:
                 yield TextDelta(content=filtered_tail)
+        if figure_blocks is not None:
+            async for event in figure_blocks.finish():
+                yield event
 
         for source_doc in _build_source_documents(deps.collected_blocks, deps.used_block_ids):
             yield source_doc
 
         usage = result.usage
-        yield TokenUsage(input_tokens=usage.input_tokens, output_tokens=usage.output_tokens)
+        yield TokenUsage(
+            input_tokens=usage.input_tokens + review_usage.input_tokens,
+            output_tokens=usage.output_tokens + review_usage.output_tokens,
+        )
 
     @staticmethod
-    def _build_system_prompt(resolved_scope: ResolvedScope | None) -> str:
+    def _build_system_prompt(
+        resolved_scope: ResolvedScope | None, *, figures_enabled: bool = False
+    ) -> str:
         """スコープ情報を含むシステムプロンプトを構築する"""
+        base = (
+            f"{_ANSWER_RULES}{FIGURE_INSTRUCTIONS}\n\n{_LANGUAGE_RULE}"
+            if figures_enabled
+            else _BASE_SYSTEM_PROMPT
+        )
         if resolved_scope is None:
-            return _BASE_SYSTEM_PROMPT
+            return base
 
         if resolved_scope.lecture_name is not None:
             scope_line = (
@@ -447,7 +496,7 @@ class PydanticAIChatEngine:
         else:
             scope_line = f"\n\n現在の学習コンテキスト: コース『{resolved_scope.course_name}』"
 
-        return _BASE_SYSTEM_PROMPT + scope_line
+        return base + scope_line
 
     def _convert_history(self, history: tuple[Message, ...]) -> list[ModelRequest | ModelResponse]:
         """ドメインメッセージを Pydantic AI メッセージ履歴に変換する"""

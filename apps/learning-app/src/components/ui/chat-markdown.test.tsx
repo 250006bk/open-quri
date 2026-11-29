@@ -257,4 +257,23 @@ describe('ChatMarkdown — 図の形式（quri-figure）', () => {
     expect(screen.getAllByRole('figure')).toHaveLength(1)
     expect(container.textContent).not.toContain('"kind"')
   })
+
+  // chat-core が見直すのはルート直下の図だけなので、引用やリストの中の図は見直していない
+  it.each([
+    ['引用', (code: string) => `> \`\`\`quri-figure\n> ${code}\n> \`\`\`\n\n続きの本文。`],
+    [
+      '入れ子のリスト',
+      (code: string) =>
+        `- 手順\n\n     \`\`\`quri-figure\n     ${code}\n     \`\`\`\n\n続きの本文。`,
+    ],
+  ])('%s の中の図の形式は、図にせずコードのまま出す', async (_, nested) => {
+    const { container } = render(
+      <ChatMarkdown>{withValidFigure(nested(JSON.stringify(figure)))}</ChatMarkdown>
+    )
+
+    await screen.findByRole('img', { name: figure.caption })
+    expect(screen.getAllByRole('figure')).toHaveLength(1)
+    expect(screen.getByText('続きの本文。')).toBeInTheDocument()
+    expect(container.textContent).toContain('"kind"')
+  })
 })
