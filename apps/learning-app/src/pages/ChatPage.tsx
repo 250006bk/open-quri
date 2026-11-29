@@ -172,6 +172,7 @@ export default function ChatPage() {
     threadId,
     scope: effectiveScope,
     scopeLabel,
+    scopeLabelLocale: scopeDisplay.locale,
     serverInstructorQuestions: serverThread?.instructor_questions,
     ensureStoreThread,
   })

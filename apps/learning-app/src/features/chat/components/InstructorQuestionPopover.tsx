@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { getContentLocaleAttributes } from '@/lib/content-locale'
 import { cn } from '@/lib/utils'
 import { useTranslation } from '@/i18n/messages'
 import { INSTRUCTOR_QUESTION_COACHMARK_TITLE_ID } from './InstructorQuestionCoachmark'
@@ -22,6 +23,8 @@ export type InstructorQuestionPopoverProps = {
   disabledReason?: string
   /** 送信先スコープの表示名 (例: コース名 / 講義名)。 */
   scopeLabel?: string
+  /** 送信先スコープ名の翻訳 locale。省略時は本文方向を自動判定する。 */
+  scopeLabelLocale?: string
   /** 質問文の既定値。その回答に対応する自分の質問 (編集可能)。 */
   initialQuestion: string
   /** 送信。編集後の question_text を渡す。 */
@@ -42,6 +45,7 @@ export function InstructorQuestionPopover({
   canAskInstructor,
   disabledReason,
   scopeLabel,
+  scopeLabelLocale,
   initialQuestion,
   onSubmit,
   isSubmitting = false,
@@ -144,7 +148,12 @@ export function InstructorQuestionPopover({
               <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">
                 {t('chat_instructor_question_scope_prefix')}
-                <span className="font-medium text-foreground">{scopeLabel}</span>
+                <span
+                  className="font-medium text-foreground"
+                  {...getContentLocaleAttributes(scopeLabelLocale)}
+                >
+                  {scopeLabel}
+                </span>
               </span>
             </p>
 

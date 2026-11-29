@@ -730,6 +730,7 @@ export function ChatConversation({
                                     canAskInstructor={instructorQuestion.canAskInstructor}
                                     disabledReason={instructorQuestion.disabledReason}
                                     scopeLabel={instructorQuestion.scopeLabel}
+                                    scopeLabelLocale={instructorQuestion.scopeLabelLocale}
                                     initialQuestion={precedingUserContent(messages, idx)}
                                     onSubmit={(question) =>
                                       instructorQuestion.onSubmit(msg.id, question)

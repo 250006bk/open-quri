@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useApi } from '@/lib/api-context'
 import { useAuthUser } from '@/lib/auth-context'
+import { getContentLocaleAttributes } from '@/lib/content-locale'
 import { cn } from '@/lib/utils'
 import { useTranslation } from '@/i18n/messages'
 
@@ -48,7 +49,7 @@ function LectureAccordion({
   onClose,
 }: {
   courseSlug: string
-  lecture: { slug: string; title: string }
+  lecture: { slug: string; title: string; title_locale?: string }
   activeMaterialId: string
   defaultExpanded: boolean
   onClose?: () => void
@@ -84,6 +85,7 @@ function LectureAccordion({
           to={`/courses/${courseSlug}/lectures/${lecture.slug}`}
           onClick={handleMobileClose}
           className="relative z-10 text-sm font-medium text-foreground leading-snug line-clamp-2 hover:underline"
+          {...getContentLocaleAttributes(lecture.title_locale)}
         >
           {lecture.title}
         </Link>
@@ -172,7 +174,10 @@ export default function MaterialSidebar({
         aria-label={t('nav_back_to_course')}
       >
         <ArrowLeft className="size-3.5 text-secondary-foreground group-hover:text-foreground transition-colors flex-shrink-0" />
-        <p className="text-xs text-secondary-foreground group-hover:text-foreground transition-colors truncate">
+        <p
+          className="text-xs text-secondary-foreground group-hover:text-foreground transition-colors truncate"
+          {...getContentLocaleAttributes(course?.title_locale)}
+        >
           {course?.title}
         </p>
       </Link>
