@@ -564,10 +564,7 @@ describe('ChatPage', () => {
   })
 
   it('onEditSubmit is a no-op while the thread is streaming', async () => {
-    // 編集フォームを開いたまま streaming に入ると、sendMessage は no-op になる一方で
-    // trackEvent だけ進み「API は送られないのに計測が飛ぶ」不整合が起きる。streaming 中は
-    // handleEditSubmit 自体を早期 return する。下書きが残ることも併せて固定し、
-    // 送信時クリアが再導入されて編集欄が空になる退行を検出する。
+    // sendMessage が no-op でも trackEvent だけ飛ぶ不整合を防ぎ、下書きも消さないことを確かめる
     useChatStore.getState().setMessages('thread-edit-streaming', [
       {
         id: 'u-1',
@@ -620,9 +617,7 @@ describe('ChatPage', () => {
   })
 
   it('編集送信が失敗したら編集モードと入力中の編集文が戻る', async () => {
-    // 送信失敗時、ストア側は置換前の枝へロールバックする。しかし編集欄が閉じたまま
-    // 下書きも消えていると、ユーザーは書いた編集文を丸ごと失って書き直しになる。
-    // 枝を戻すのと同時に編集モードを開き直し、入力中の編集文を残す。
+    // 枝のロールバックだけでは書いた編集文を失い、書き直しになる
     useChatStore.getState().setMessages('thread-edit-rollback', [
       {
         id: 'u-1',
@@ -692,9 +687,7 @@ describe('ChatPage', () => {
   })
 
   it('編集モードが開いたままのスレッドを開き直すと編集欄に本文が入る', async () => {
-    // 編集モードはストア（editingMessageId）が持ち、下書きは ChatPage のローカル state。
-    // 送信失敗のロールバックが編集モードを開き直したあとにスレッドを移動して戻ると、
-    // ローカルの下書きだけ捨てられて編集欄が空で開く。空のときは対象メッセージの本文で補う。
+    // 編集モードはストアに残るがローカル state の下書きはスレッド移動で捨てられるため、本文で補う
     useChatStore.getState().setMessages('thread-edit-reopen', [
       {
         id: 'u-1',
@@ -956,11 +949,7 @@ describe('ChatPage', () => {
   })
 
   it('onVersionSwitch works on the first click even when only serverThread has hydrated the UI', async () => {
-    // 既存スレッドの初回表示は serverThread（GET /v1/threads/{id}）由来の messages で
-    // 描画され chatStore はまだ hydrate されていない。この状態でも n/m 切替 UI は出るが、
-    // resolveSiblingSequenceId が store しか見ないため、ensureStoreThread より前に呼ぶと
-    // sibling を解決できず初回クリックが無反応（PUT もエラーも出ない）になっていた。
-    // store を事前投入せず GET 応答のみで sibling を供給し、初回切替が PUT を撃つことを固定する。
+    // chatStore が hydrate される前は sibling を解決できず、初回クリックが無反応になっていた
     const threadDetail = (idx: number) => ({
       id: 'thread-server-only',
       title: 'server only',
@@ -999,8 +988,7 @@ describe('ChatPage', () => {
       ],
     })
 
-    // 初回表示の serverThread は $api.useQuery（= @/lib/api モック mockApiGet・
-    // ルートテンプレートキー）経由。index 0（現在バージョン）を返す。
+    // 初回表示の serverThread は mockApiGet 経由で、現在のバージョンを返す
     mockApiGet.mockImplementation((url: string) => {
       if (url === '/v1/threads/{thread_id}') return Promise.resolve(mockResponse(threadDetail(0)))
       if (url === '/v1/users/me/courses') return Promise.resolve(mockResponse([]))
@@ -1060,8 +1048,7 @@ describe('ChatPage', () => {
   })
 
   it('onVersionSwitch is rejected while the thread is streaming', async () => {
-    // 応答生成中に表示パスを差し替えると text-delta が別バージョンへ追記され
-    // 内容が壊れるため、streaming 中は PUT 自体を発行しない。
+    // 応答の生成中に差し替えると text-delta が別バージョンへ追記されて壊れる
     useChatStore.getState().setMessages('thread-version-streaming', [
       {
         id: 'u-1',
@@ -1823,9 +1810,7 @@ describe('ChatPage', () => {
   })
 
   it('初回フィードバック送信: SSE で配信された messageId を用いてフィードバックが成功する', async () => {
-    // このテストは「SSE ストリーミング直後に Good ボタンを押す」シナリオで、
-    // thread refetch に頼らずに BE の DB external_id と一致する messageId が
-    // assistant message.id として保持されていることを保証する（初回 404 再発防止）。
+    // 初回の 404 の再発を防ぐため、thread の refetch なしで DB と同じ messageId を使うことを確かめる
     const sseMessageId = '11111111-2222-3333-4444-555555555555'
     const serverThreadId = '99999999-aaaa-bbbb-cccc-dddddddddddd'
 
@@ -1872,8 +1857,6 @@ describe('ChatPage', () => {
         return new Response(null, { status: 204 })
       }
 
-      // 誤って `/v1/threads/{thread_id}` 詳細を fetch したらテスト失敗させる
-      // （パス末尾に threadId がある、または末尾にクエリ付きでぶら下がっている形だけを検知）
       const threadDetailPattern = new RegExp(`/v1/threads/${serverThreadId}(?:[/?].*)?$`)
       if (threadDetailPattern.test(url)) {
         throw new Error(`thread detail refetch は行わずに feedback できるべき: ${url}`)
@@ -1882,9 +1865,6 @@ describe('ChatPage', () => {
       return new Response(JSON.stringify(null), { status: 200 })
     })
 
-    // serverThreadId でレンダーし、onSubmit → sendMessage → SSE 受信を経て
-    // assistant message.id が start.messageId に確定する流れを再現する
-    // （thread 詳細 refetch に頼らず feedback API を叩く）。
     useChatStore.setState({ threads: new Map() })
     useChatStore
       .getState()
@@ -2718,8 +2698,7 @@ describe('ChatPage', () => {
         )
       })
 
-      // パネルを開いたまま2つ目の質問を開く（サイドバーから別質問を選ぶ操作に相当）。
-      // URL を SoT にしたことで、古い選択に引きずられず切り替わる。
+      // サイドバーから別の質問を選ぶ操作に相当する
       await act(async () => {
         ;(lastChatScreenProps.instructorQuestionDetail as DetailConfig).onOpen('iq-closed-2')
       })
@@ -2957,8 +2936,7 @@ describe('ChatPage', () => {
     })
 
     it('コーススコープでは受付期間判定を受けない（コース有効なら送信可能）', async () => {
-      // beforeEach の default mock（instructor_question_enabled: true）をそのまま使う。
-      // コーススコープなので講義詳細の取得は発生せず、受付期間チェックも不要。
+      // beforeEach の instructor_question_enabled: true をそのまま使う
       useChatStore
         .getState()
         .setMessages('thread-course-scope-only', [

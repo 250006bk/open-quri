@@ -6,16 +6,7 @@ export type StreamingStatusProps = {
   phase: StreamingPhase
 }
 
-/**
- * ストリーミング中に「考え中...」を表示するコンポーネント。
- *
- * reasoning フェーズに加え、phase が null（ツール実行完了〜次のイベント――次のツール
- * 呼び出しや最初のテキストトークン――が届くまでの間など、まだ何も進行中表示が無い状態）
- * でも同じ表示を出し、応答ターンが完了するまで進行中表示が途切れないようにする。
- * tool フェーズは {@link ToolStepCollapsible} の running 表示が、generating フェーズは
- * 応答本文のストリーミング自体が進行を示すため、このコンポーネントは何も表示しない
- * （重複表示を避ける）。
- */
+/** phase=null でも「考え中...」を出して進行中表示を途切れさせない。tool/generating は他の表示が担う。 */
 export function StreamingStatus({ phase }: StreamingStatusProps) {
   const t = useTranslation()
   if (phase === 'tool' || phase === 'generating') return null
@@ -23,7 +14,9 @@ export function StreamingStatus({ phase }: StreamingStatusProps) {
   return (
     <div className="flex items-center gap-2 py-2 text-sm text-muted-foreground">
       <Loader2 className="size-4 animate-spin" />
-      <span>{t('chat_streaming_thinking')}</span>
+      <span>
+        {phase === 'figure' ? t('chat_streaming_verifying_figure') : t('chat_streaming_thinking')}
+      </span>
     </div>
   )
 }

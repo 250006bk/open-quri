@@ -8,7 +8,7 @@ outbound presentation adapter。auth・storage・ルート配線は各アプリ�
 （learning-app に接続する複数サーバ間でのドリフトを防ぐため）。
 
 イベント順序（契約）:
-    start → data-thread → start-step → (reasoning-start/delta/end・tool・text-delta)* →
+    start → data-thread → start-step → (reasoning-start/delta/end・tool・text-delta・data-figure)* →
     text-end → source-document* → data-sequence → finish-step → finish → [DONE]
 """
 
@@ -19,6 +19,7 @@ from pydantic import AnyUrl, BaseModel
 from pydantic_ai.exceptions import ModelHTTPError, UsageLimitExceeded
 from quri_chat_core.application.chat_stream_event import (
     ChatEvent,
+    FigureDrawingEvent,
     PersistenceResultUnconfirmedError,
     ReasoningDeltaEvent,
     ReasoningEndEvent,
@@ -33,6 +34,7 @@ from quri_chat_core.application.chat_stream_event import (
 )
 
 from quri_chat_presentation_adapters.sse_models import (
+    ChatStreamDataFigure,
     ChatStreamDataSequence,
     ChatStreamDataThread,
     ChatStreamError,
@@ -50,6 +52,7 @@ from quri_chat_presentation_adapters.sse_models import (
     ChatStreamToolInputAvailable,
     ChatStreamToolInputStart,
     ChatStreamToolOutputAvailable,
+    DataFigurePayload,
     DataSequencePayload,
     DataThreadPayload,
     DocumentType,
@@ -160,6 +163,12 @@ async def serialize_chat_stream(
                             type="tool-output-available",
                             toolCallId=tc_id,
                             output=out,
+                        )
+                    )
+                case FigureDrawingEvent(drawing=drawing):
+                    yield _sse_event(
+                        ChatStreamDataFigure(
+                            type="data-figure", data=DataFigurePayload(drawing=drawing)
                         )
                     )
                 case TextDeltaEvent(content=delta):

@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/scatter.json",
+  "title": "QuriFigureScatter",
+  "description": "点の散らばり、回帰直線、決定境界、クラスタ。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "caption",
+    "groups"
+  ],
+  "properties": {
+    "kind": {
+      "const": "scatter"
+    },
+    "title": {
+      "$ref": "common.json#/$defs/title"
+    },
+    "caption": {
+      "$ref": "common.json#/$defs/caption"
+    },
+    "x": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "軸の名前"
+        }
+      }
+    },
+    "y": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "軸の名前"
+        }
+      }
+    },
+    "equal_axes": {
+      "type": "boolean",
+      "description": "縦横の目盛りを同じ縮尺にする"
+    },
+    "groups": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label",
+          "points"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "点の集まりの名前"
+          },
+          "points": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 60,
+            "items": {
+              "$ref": "common.json#/$defs/point"
+            }
+          },
+          "emphasis": {
+            "$ref": "common.json#/$defs/emphasis"
+          }
+        }
+      }
+    },
+    "lines": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "$ref": "common.json#/$defs/point"
+          },
+          "to": {
+            "$ref": "common.json#/$defs/point"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "線の名前"
+          },
+          "dashed": {
+            "type": "boolean"
+          },
+          "emphasis": {
+            "$ref": "common.json#/$defs/emphasis"
+          }
+        }
+      }
+    }
+  }
+}

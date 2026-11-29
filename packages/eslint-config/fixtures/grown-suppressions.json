@@ -1,0 +1,7 @@
+{
+  "src/a.ts": {
+    "quri/no-multiline-comment": {
+      "count": 3
+    }
+  }
+}

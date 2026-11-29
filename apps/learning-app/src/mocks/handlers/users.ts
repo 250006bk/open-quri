@@ -12,25 +12,12 @@ export function resetUserSettingsState() {
   availableLocales = DEFAULT_AVAILABLE_LOCALES
 }
 
-/**
- * content handler (materials / quiz) が現在の表示 locale を読むための getter。
- *
- * source は PATCH コミット連動の `currentLocale` (実 backend の
- * `user_settings.display_locale` 解決と同じ commit ベース意味論)。Zustand を
- * 直読みしないのは、楽観タイミングで content が新 locale 化すると onSuccess
- * invalidate のタイミング検証が無意味化するため。
- */
+/** Zustand を直読みすると楽観タイミングで新 locale になり、onSuccess の invalidate を検証できないので PATCH コミット後の値を返す */
 export function getCurrentLocale(): Locale {
   return currentLocale
 }
 
-/**
- * Storybook decorator 連動用の setter。
- *
- * toolbar の `globals.locale` は `applyLocale` (Zustand + `<html lang>`) しか
- * 駆動しないため、decorator から本 setter も呼んで MSW の `currentLocale` を
- * 一致駆動する。これで toolbar 切替が MSW 経由の title / 問題本文にも反映される。
- */
+/** Storybook の toolbar は `applyLocale` しか駆動しないので、decorator からこれも呼んで MSW 経由の文言を揃える */
 export function setCurrentLocale(locale: Locale): void {
   currentLocale = locale
 }
@@ -46,16 +33,7 @@ export function setAvailableLocales(locales: string[]): void {
   availableLocales = locales
 }
 
-/**
- * 両言語持ちの値を `getCurrentLocale()` に応じて解決する。解決順は
- * 表示言語 → en → ja。実 backend の 表示言語 → en → 主言語 に相当し
- * (mock の主言語は ja)、単一値で返す。
- *
- * 全て欠落した場合は ops コンソールに警告を出してから空文字を返す。
- * 返り値は API レスポンスの必須 string フィールド (title / question_text) に
- * 入るため `resolveTopicName` のように null へは倒さず、observability だけ
- * 揃える（黙って空タイトルを描画させない）。
- */
+/** 表示言語 → en → ja で選んだ本文と locale を返す。必須の string に入るので、全て欠落したら null ではなく警告して空文字を返す */
 export function resolveLocalizedSelection(values: Localized): LocalizedSelection {
   const candidates = [getCurrentLocale(), 'en', 'ja']
   for (const locale of candidates) {

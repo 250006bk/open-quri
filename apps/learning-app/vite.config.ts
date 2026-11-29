@@ -109,18 +109,29 @@ function mockApiPlugin(): Plugin {
   }
 }
 
+// デスクトップ版（--mode desktop）は、同じ index.html からデスクトップ版のエントリポイントを読み込む
+function desktopEntryPlugin(mode: string): Plugin {
+  return {
+    name: 'desktop-entry',
+    // ビルドがエントリポイントを読む前に書き換える
+    transformIndexHtml: {
+      order: 'pre',
+      handler: (html) =>
+        mode === 'desktop' ? html.replace('/src/main.tsx', '/src/main.desktop.tsx') : html,
+    },
+  }
+}
+
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [mockApiPlugin(), react(), tailwindcss()],
+export default defineConfig(({ mode }) => ({
+  plugins: [desktopEntryPlugin(mode), mockApiPlugin(), react(), tailwindcss()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
     },
   },
   server: {
-    // Proxy /v1 requests to real API when configured
-    // VITE_API_PROXY_TARGET: for server-side proxy (e.g., http://api:8000 in Docker)
-    // VITE_API_BASE_URL: fallback, also used client-side
+    // VITE_API_PROXY_TARGET は Docker などサーバー側だけの宛先で、無ければクライアントと兼用の VITE_API_BASE_URL を使う
     proxy:
       process.env.VITE_API_PROXY_TARGET || process.env.VITE_API_BASE_URL
         ? {
@@ -146,10 +157,10 @@ export default defineConfig({
       {
         extends: true,
         plugins: [storybookTest({ configDir: path.join(__dirname, '.storybook') })],
-        // story は 1 ファイルずつ読み込まれるため、後の story が初めて import する依存は実行中に最適化され、
-        // ページの再読み込みでテストが中断される (キャッシュのない CI では毎回起きる)。
-        // ログに `new dependencies optimized: xxx` と `Vite unexpectedly reloaded a test` が出たら、xxx をここに足す
-        optimizeDeps: { include: ['@auth0/auth0-react', '@radix-ui/react-radio-group'] },
+        // ログに「new dependencies optimized: <依存>」と「Vite unexpectedly reloaded a test」が出たら、その依存をここに足す
+        optimizeDeps: {
+          include: ['@auth0/auth0-react', '@radix-ui/react-radio-group', 'oidc-client-ts'],
+        },
         test: {
           name: 'storybook',
           // 複数ファイルを同じページで並列に実行するとフォーカスを取り合い、フォーカスを確かめる play function が不安定になる
@@ -179,8 +190,7 @@ export default defineConfig({
         '**/*.d.ts',
         '**/mocks/**',
         '**/*.stories.{ts,tsx}',
-        // ページ / サイドバー: API+Router+Suspense の統合コンポーネント。
-        // モック過多で価値が薄いためユニットテスト対象外（E2E で担保）
+        // API・Router・Suspense を統合したページやサイドバーはモックが多く価値が薄いため、E2E で担保する
         'src/pages/LecturePage.tsx',
         'src/pages/MaterialPage.tsx',
         'src/features/course/components/MaterialSidebar.tsx',
@@ -188,9 +198,8 @@ export default defineConfig({
         'src/components/ui/dropdown-menu.tsx',
       ],
       thresholds: {
-        // TODO: Presentational Screen 追加でカバレッジが希釈されたため一時的に引き下げ。リリース前までに 60% に戻す
-        lines: 50,
+        lines: 60,
       },
     },
   },
-})
+}))

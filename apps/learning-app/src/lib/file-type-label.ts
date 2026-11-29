@@ -6,9 +6,6 @@ const FILE_TYPE_KEYS: Record<string, MessageKey> = {
   txt: 'material_filetype_text',
 }
 
-/**
- * document_type と file_type から表示用ラベルを返す
- */
 export function fileTypeLabel(
   documentType: string,
   fileType: string | null | undefined,

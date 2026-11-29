@@ -17,9 +17,7 @@ import { CodeBlock } from './code-block'
 
 const HIGHLIGHT_TIMEOUT = 15000
 
-// code-block.tsx はモジュールレベルで highlighterPromise をキャッシュする。
-// reject された Promise がキャッシュに残ると、以降すべての CodeBlock が
-// 永久にプレーン表示になる（レビュー指摘の回帰防止）。
+// モジュールにキャッシュした highlighterPromise が reject のまま残ると、以降の CodeBlock が永久にプレーン表示になる
 describe('CodeBlock — ハイライター生成失敗時のフォールバックと再試行', () => {
   it(
     '生成失敗時はプレーン表示に degrade し、次のマウントで再試行してハイライトが復活する',

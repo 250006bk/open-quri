@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { longMaterialTitles, mockPdfCoverUrl } from '../_shared/material-card-story-data'
+import { longMaterialTitles, mockPdfCoverUrl } from '@/stories/fixtures/material-card-story-data'
 import { LectureMaterialSection } from './lecture-material-section'
 import type { MaterialItem } from './lecture-material-section'
 
@@ -85,24 +85,14 @@ const unopenableLink: MaterialItem = {
 
 const downloadableSet = [slide, handout, notebook, supplement, restricted, paperLink]
 
-/**
- * ファイル教材と外部リンク教材が並ぶ基本の状態。
- * ダウンロード導線を持たない講義では、カードを押すと教材閲覧ページへ移動するだけになる。
- *
- * @summary 教材カードの基本形（リンク混在）
- */
+/** ダウンロード導線を持たない講義では、カードを押すと教材閲覧ページへ移動するだけになる */
 export const Default: Story = {
   args: {
     materials: [slide, paperLink, unopenableLink],
   },
 }
 
-/**
- * ダウンロードできるファイル教材が 2 件以上ある講義。
- * カード右端の個別ボタンに加えて、右上に一括ダウンロードが出る。
- *
- * @summary ダウンロード導線（個別 + 一括）
- */
+/** ダウンロードできる教材が 2 件以上あると、カード右端の個別ボタンに加えて一括ダウンロードが出る */
 export const WithBulkDownload: Story = {
   args: {
     materials: downloadableSet,
@@ -111,12 +101,7 @@ export const WithBulkDownload: Story = {
   },
 }
 
-/**
- * ダウンロードできるファイルが 1 件しかない講義。
- * 一括ボタンは個別ボタンと変わらないため出さない。
- *
- * @summary ダウンロード対象が 1 件
- */
+/** ダウンロード対象が 1 件なら、一括ボタンは個別ボタンと変わらないので出さない */
 export const SingleDownloadable: Story = {
   args: {
     materials: [slide, restricted, paperLink],
@@ -124,12 +109,7 @@ export const SingleDownloadable: Story = {
   },
 }
 
-/**
- * 順次ダウンロードが進行中の瞬間。
- * 処理中はスピナー、順番待ちは薄いアイコン、保存を起動できた資料はチェックになる。
- *
- * @summary ダウンロードの進行中表示
- */
+/** 順次ダウンロード中は、処理中がスピナー、順番待ちが薄いアイコン、保存を起動できた資料がチェックになる */
 export const DownloadInProgress: Story = {
   args: {
     materials: downloadableSet,
@@ -143,13 +123,7 @@ export const DownloadInProgress: Story = {
   },
 }
 
-/**
- * ダウンロードに失敗した資料が混ざった状態。
- * 失敗したボタンは警告色になり、押し直しで再試行できる。
- * ホバーすると理由（通信失敗 / 配布停止・削除）が出る。
- *
- * @summary ダウンロード失敗と再試行
- */
+/** 失敗したボタンは警告色になってホバーで理由を出し、押し直しで再試行できる */
 export const DownloadFailed: Story = {
   args: {
     materials: downloadableSet,
@@ -159,12 +133,7 @@ export const DownloadFailed: Story = {
   },
 }
 
-/**
- * 設定言語の版がなく、英語版が選ばれた教材。
- * 一覧は 1 教材につき 1 件で、選ばれた版のタイトルを表示する（言語別に重複しない）。
- *
- * @summary 選ばれたドキュメントのタイトル
- */
+/** 設定言語の版が無く英語版が選ばれた教材も 1 件だけ並び、選ばれた版のタイトルを出す */
 export const SelectedLanguageVersion: Story = {
   args: {
     materials: [
@@ -181,11 +150,7 @@ export const SelectedLanguageVersion: Story = {
   },
 }
 
-/**
- * 理解度チェックが準備中の講義。教材と同じグリッドの末尾に案内カードが並ぶ。
- *
- * @summary 理解度チェック準備中のカードを含む
- */
+/** 理解度チェックが準備中の講義では、教材と同じグリッドの末尾に案内カードが並ぶ */
 export const WithQuizUnavailableCard: Story = {
   args: {
     materials: [slide, paperLink],
@@ -199,12 +164,7 @@ const longTitleMaterials: MaterialItem[] = [
   { ...paperLink, isIndexingSkipped: true },
 ].map((m, i) => ({ ...m, id: `long-${i}`, title: longMaterialTitles[i] }))
 
-/**
- * 新レイアウト（MaterialCard + 3 列）での長い教材名の確認用。
- * 日本語・英語混在や非常に長い題名でも、カード内で省略されてはみ出さないことを見る。
- *
- * @summary 新レイアウトで長い教材名を表示
- */
+/** 新レイアウトでは日英混在や非常に長い教材名も、カード内で省略されてはみ出さない */
 export const MaterialCardLayoutLongTitles: Story = {
   args: {
     materials: longTitleMaterials,

@@ -102,6 +102,7 @@ class TestListLectureMaterials:
         for item in data:
             assert "id" in item
             assert "title" in item
+            assert item["revision_date_display_enabled"] is False
 
     async def test_存在しない講義は404になる(self, client: AsyncClient) -> None:
         response = await client.get("/v1/courses/ml-basics/lectures/nonexistent/materials")

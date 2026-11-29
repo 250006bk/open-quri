@@ -1,8 +1,3 @@
-// app://quri/ の要求を振り分ける
-//
-// - /v1/chat・/v1/threads・/v1/messages: ローカルのバックエンド（ChatGPT のプランで回答し、会話は手元に保存）
-// - そのほかの /v1/*: クラウドの Quri（講座・講義・教材・設定など）。main が Auth0 のトークンを付ける
-// - それ以外: learning-app のビルド（画面の中の移動先には index.html を返す）
 import { app, net } from "electron";
 import fs from "node:fs";
 import path from "node:path";
@@ -16,8 +11,7 @@ const WEB_DIR = app.isPackaged
 const LOCAL_API = /^\/v1\/(chat|threads|messages)(\/|$)/;
 // 本文を持てない応答の status
 const NULL_BODY_STATUSES = new Set([101, 204, 205, 304]);
-// learning-app（material-viewer）が「//unpkg.com/...」で読む PDF の部品。app:// の画面では
-// app://unpkg.com/... になるため、この部品だけ https で取りに行く（製品では部品をアプリに同梱する）
+// 試作での回避: material-viewer が「//unpkg.com/...」で読む PDF の部品は app:// では届かないので https で取りに行く
 const PDF_WORKER_HOST = "unpkg.com";
 const PDF_WORKER_PATH = /^\/pdfjs-dist@[\d.]+\/build\/pdf\.worker\.min\.mjs$/;
 // クラウドへそのまま渡さない要求ヘッダー
@@ -80,8 +74,7 @@ async function forwardToBackend(request: Request, url: URL, backend: Backend): P
   return new Promise((resolve, reject) => {
     let controller!: ReadableStreamDefaultController<Uint8Array>;
     let requestId = "";
-    // 本文を閉じたあと（画面が読むのをやめた、本文を持たない応答だった）は、遅れて届く
-    // バックエンドの通知で controller を操作しない（閉じたストリームの操作は例外になる）
+    // 閉じたストリームの操作は例外になるので、閉じたあとに遅れて届くバックエンドの通知では controller を触らない
     let closed = false;
     const close = () => {
       if (closed) return;

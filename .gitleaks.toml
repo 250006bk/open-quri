@@ -1,0 +1,30 @@
+# gitleaks の既定ルールをそのまま使い、確認済みのダミー値だけを除外する。
+# 除外は「ファイル」と「値」の両方が一致したときに限り、同じファイルに本物の鍵が足されたら検出されるようにする。
+# targetRules を付けるのは、付けない（全ルール共通の）allowlist に paths を書くと、condition = "AND" でも
+# そのファイル全体が走査の対象から外れてしまうため（gitleaks 8.30.1 で確認）。
+# 検出結果の確認の経緯は https://github.com/matsuolab/open-quri/issues/240 にある。
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "チャットのストーリーで、長い URL の折り返しを見せるためのクエリ文字列のダミー値"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^apps/learning-app/src/stories/ui/ChatMessage\.stories\.tsx$''']
+regexTarget = "secret"
+regexes = ['''^abcdef1234567890$''']
+
+[[allowlists]]
+description = "端末出力の秘匿化のテストで、伏せ字にされることを確かめるための AWS アクセスキー形式のダミー値"
+targetRules = ["aws-access-token"]
+condition = "AND"
+paths = ['''^apps/desktop/src/main/terminal/sanitize\.test\.ts$''']
+regexTarget = "secret"
+regexes = ['''^AKIAABCDEFGHIJKLMNOP$''']
+
+[[allowlists]]
+description = "テストの ID に使う、RFC 4122 の例として広く知られた UUID（550e8400-e29b-41d4-a716-446655440000）を連番にした値"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+regexes = ['''^[0-9a-f]{8}-e29b-41d4-a716-[0-9a-f]{12}$''']

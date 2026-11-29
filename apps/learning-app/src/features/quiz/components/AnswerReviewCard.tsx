@@ -17,10 +17,7 @@ interface AnswerReviewCardProps {
   isCorrect: boolean
   userAnswer: string | null
   correctAnswer: string
-  /**
-   * 講師が設定した解説文。`null` の場合は解説セクションを描画しない。
-   * 空文字列は API 側のバリデーションで reject されるため、ここでは空文字判定を行わない。
-   */
+  /** `null` なら解説を描画しない。空文字は API が reject するので判定しない */
   explanation: string | null
 }
 

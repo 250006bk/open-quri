@@ -3,8 +3,9 @@ import { expect, userEvent } from 'storybook/test'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { HomeScreen } from './home-screen'
 import type { CourseSchedule } from './home-screen'
-import { AppLayout } from '@/components/layout/AppLayout'
-import { mockSidebarProps } from '../_shared/mock-sidebar-data'
+import { AppLayout } from '@/shells/web/components/AppLayout'
+import { SidebarContent } from '@/features/navigation'
+import { mockSidebarProps } from '@/stories/fixtures/mock-sidebar-data'
 
 const meta = {
   title: 'Screens/HomeScreen',
@@ -18,7 +19,7 @@ const meta = {
         <AppLayout
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
-          {...mockSidebarProps}
+          sidebar={<SidebarContent {...mockSidebarProps} />}
         >
           <Story />
         </AppLayout>

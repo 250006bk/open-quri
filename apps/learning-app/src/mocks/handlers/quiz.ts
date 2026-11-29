@@ -2,12 +2,9 @@ import { http, HttpResponse, delay } from 'msw'
 
 import { resolveLocalizedSelection, type Localized } from './users'
 
-// 問題本文と解説は同じ選択済み翻訳行から返し、その本文の locale を付与する。
+// 問題本文と解説は同じ選択済み翻訳行から返し、その本文の locale を付与する
 
-// トピック定義。
-// transformer / llm / training / prompting は ja・en 両方を持つ。
-// evaluation は ja のみ、safety は en のみ。FE `resolveTopicName` の
-// 他 locale フォールバック（viewer→他 locale）を dev / Storybook で確認するため。
+// evaluation は ja のみ、safety は en のみにして、`resolveTopicName` のフォールバックを確認できるようにする
 const topics = {
   transformer: {
     slug: 'transformer-architecture',
@@ -49,8 +46,7 @@ const topics = {
   },
 }
 
-// LLM/AI/ML テーマの yes_no 問題プール（12問以上）。
-// 大半は ja・en 両方を持つが、一部は ja のみ / en のみにして 2 段フォールバックを再現する。
+// 一部の問題は ja のみ / en のみにして 2 段フォールバックを再現する
 const mockQuizQuestions: Array<{
   id: string
   texts: Localized
@@ -245,7 +241,7 @@ export const quizHandlers = [
       )
     }
 
-    // 先頭2問は locale フォールバック確認用に固定し、残りはランダムにする。
+    // 先頭2問は locale フォールバック確認用に固定し、残りはランダムにする
     const shuffled = [...mockQuizQuestions.slice(2)].sort(() => Math.random() - 0.5)
     const selected = [...mockQuizQuestions.slice(0, 2), ...shuffled.slice(0, 8)]
 
@@ -373,7 +369,7 @@ export const quizHandlers = [
       return HttpResponse.json({ detail: 'Forbidden' }, { status: 403 })
     }
 
-    // 履歴の正解は各問題の定義から取り、回答の正誤だけを順序で変える。
+    // 履歴の正解は各問題の定義から取り、回答の正誤だけを順序で変える
     const mockAnswers = mockQuizQuestions.slice(0, 10).map((question, index) => {
       const correctAnswer = question.correct_answer
       const isCorrect = index % 3 !== 2

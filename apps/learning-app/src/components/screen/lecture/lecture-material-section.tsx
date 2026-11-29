@@ -16,10 +16,10 @@ import type {
   MaterialDownloadErrorReason,
 } from '@/features/course'
 import { useTranslation } from '@/i18n/messages'
-import { ContentCard } from '../_shared/content-card'
-import type { MaterialFileType } from '../_shared/material-card'
-import { MaterialGrid, MaterialListItem } from '../_shared/material-list-card'
-import { MaterialDownloadButton } from '../_shared/material-download-button'
+import { ContentCard } from '@/components/material/content-card'
+import type { MaterialFileType } from '@/components/material/material-card'
+import { MaterialGrid, MaterialListItem } from '@/components/material/material-list-card'
+import { MaterialDownloadButton } from '@/components/material/material-download-button'
 
 export type MaterialItem = {
   id: string
@@ -31,16 +31,9 @@ export type MaterialItem = {
   thumbnailUrl: string | null
   /** 補助テキスト（例: 'PDF · 42ページ', '外部リンク'） */
   description?: string
-  /**
-   * LinkDocument の外部 URL。HTTP(S) リンクのときに設定される。
-   * 非 HTTP(S) の LinkDocument の場合は null（クリック不可として表示）。
-   * FileDocument の場合も null。
-   */
+  /** HTTP(S) の LinkDocument の外部 URL。非 HTTP(S) のリンク（クリック不可）と FileDocument は null */
   externalUrl: string | null
-  /**
-   * インデックス処理が skipped かどうか。true の場合、受講生に
-   * 「この資料に対する質問は現在サポートされていません」の補助テキストを表示する。
-   */
+  /** インデックス処理が skipped か。true なら質問に対応していない旨の補助テキストを出す */
   isIndexingSkipped: boolean
   /** 配布を許可するか（外部リンク教材にも立ちうる） */
   downloadable: boolean
@@ -70,10 +63,7 @@ export type LectureMaterialSectionProps = {
   showQuizUnavailableCard?: boolean
 }
 
-/**
- * 講義画面の教材カード領域。
- * 教材・ダウンロード状態はpropsで受け取り、一括結果の表示・開閉だけを内部で管理する。
- */
+/** 教材・ダウンロード状態は props で受け取り、一括結果の表示・開閉だけを内部で管理する */
 export function LectureMaterialSection({
   materials,
   onMaterialClick,

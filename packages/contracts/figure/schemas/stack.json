@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/stack.json",
+  "title": "QuriFigureStack",
+  "description": "箱を縦に積み、矢印でつなぐ。処理の流れ、システムの構成、モデルのブロックの並び。残差などの横の流れも描く。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "caption",
+    "blocks"
+  ],
+  "properties": {
+    "kind": {
+      "const": "stack"
+    },
+    "title": {
+      "$ref": "common.json#/$defs/title"
+    },
+    "caption": {
+      "$ref": "common.json#/$defs/caption"
+    },
+    "direction": {
+      "enum": [
+        "up",
+        "down"
+      ],
+      "description": "矢印の向き。up（省略時）は最初の箱を一番下に置いて上へ、down は一番上に置いて下へ進む"
+    },
+    "blocks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "箱の名前"
+          },
+          "detail": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "箱の補足"
+          },
+          "emphasis": {
+            "$ref": "common.json#/$defs/emphasis"
+          }
+        }
+      }
+    },
+    "skips": {
+      "type": "array",
+      "maxItems": 6,
+      "description": "残差やスキップ接続のように、箱を飛ばしてつなぐ横の流れ（blocks の番号）",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "$ref": "common.json#/$defs/index"
+          },
+          "to": {
+            "$ref": "common.json#/$defs/index"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "横の流れの名前"
+          }
+        }
+      }
+    },
+    "repeat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to",
+        "label"
+      ],
+      "description": "何回も重ねる箱の範囲（blocks の番号）。重ねる箱は 1 回だけ描く",
+      "properties": {
+        "from": {
+          "$ref": "common.json#/$defs/index"
+        },
+        "to": {
+          "$ref": "common.json#/$defs/index"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "重ねる回数（例: × 6）"
+        }
+      }
+    }
+  }
+}

@@ -18,7 +18,7 @@ Existing root-level files such as `AuthGuard` and `AuthApiProvider` are historic
 ## Directory roles
 
 - `ui/`: Primitive reusable UI parts with minimal app-specific knowledge. Prefer `@quri/ui` / shadcn/ui wrappers and thin composition helpers here.
-- `layout/`: Shared SPA layout patterns used across routes. Standardize page chrome, sidebar structure, panel layout, and immersive/full-layout variants here instead of recreating them per page.
+- `layout/`: Layouts shared by every shell, such as the immersive full-screen frame. The sidebar's content is a feature (`src/features/navigation`); where it sits is decided by each shell (`src/shells/*`).
 - `screen/`: Screen-level presentational components. These define what one screen looks like, receive all state and callbacks via props, and are designed to be previewed in Storybook.
 
 ## Layout application
@@ -39,7 +39,7 @@ This split exists so screens can be visually reviewed in Storybook and tested in
 Add a component to `src/components` only when it is app-wide and reusable across multiple features/routes, and it fits one of these:
 
 - UI primitive or thin composition helper in `src/components/ui`
-- Shared SPA layout shell in `src/components/layout`
+- Shared full-screen frame in `src/components/layout` (the sidebar's content belongs to `src/features/navigation`, its placement to each shell)
 - Screen-level presentational component in `src/components/screen`
 
 Otherwise, place it in the owning feature under `src/features/<feature>/components` or keep it in the route/page layer.

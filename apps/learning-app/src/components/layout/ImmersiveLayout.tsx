@@ -11,10 +11,7 @@ interface ImmersiveLayoutProps {
   onClose: () => void
   /** アクション領域（ページ送り・ダウンロード等）。パネルトグルと同じピル内に並ぶ */
   headerActions?: ReactNode
-  /**
-   * ピルの外に独立して置くアクション。
-   * ラベル付きボタン等、アイコン列のピルに同居させると見た目が崩れるものに使う
-   */
+  /** ピルの外に置くアクション。ラベル付きボタン等、アイコン列のピルに同居させると見た目が崩れるものに使う */
   headerStandaloneActions?: ReactNode
   /** メインコンテンツ領域 */
   children: ReactNode
@@ -26,12 +23,7 @@ interface ImmersiveLayoutProps {
   onToggleSidePanel?: () => void
 }
 
-/**
- * 没入レイアウト。
- * ヘッダーバーなし。コンテンツが全面を占め、操作UIはフローティングで重ねる。
- * 閉じるボタンと操作アクション（zoom/download/パネル開閉等）は常時表示。
- * lg+ ではメイン領域と補助パネルの境界をドラッグでリサイズできる。
- */
+/** 没入レイアウト。ヘッダーバーを持たず、コンテンツが全面を占めて操作UIをフローティングで重ねる */
 export function ImmersiveLayout({
   onClose,
   headerActions,
@@ -62,11 +54,8 @@ export function ImmersiveLayout({
     <div className="relative flex size-full overflow-hidden">
       <main className="h-full w-full overflow-y-auto">{children}</main>
 
-      {/* フローティング操作UI（top は基準 0.75rem を保ちつつ、ノッチ分まで拡張）。z-10 で main より確実に前面に出す。
-          注意: 外枠に pointer-events-none を付けると実機でヘッダーボタンがタップ不能になる回帰が
-          2 度発生している（理屈上は子の pointer-events-auto で再有効化されるはずだが実機では効かない）。
-          外枠には pointer-events を設定しないこと。 */}
-      <div className="absolute inset-x-0 top-0 z-10 flex items-start justify-between p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+      {/* 外枠に pointer-events-none を付けると実機でヘッダーボタンがタップ不能になる回帰が 2 度起きたため付けない */}
+      <div className="absolute inset-x-0 top-0 z-10 flex items-start justify-between p-3 pt-[max(0.75rem,env(safe-area-inset-top),var(--shell-inset-top,0px))]">
         {/* 左: 閉じる（常時表示） */}
         <div className="pointer-events-auto flex min-w-0 items-center gap-2">
           <button
@@ -107,10 +96,7 @@ export function ImmersiveLayout({
 
   return (
     <div className="flex h-dvh bg-background">
-      {/* メイン + 補助パネル: lg+ リサイズ可能インライン。
-          パネル開閉に関わらず Group とメインパネルは常にマウントしたままにし、
-          右パネル（と Handle）だけを出し入れすることで、メイン側（react-pdf 等）の
-          unmount/remount を避ける。 */}
+      {/* メイン側（react-pdf 等）の再マウントを避けるため、パネル開閉に関わらず Group とメインパネルは常にマウントしておく */}
       {isDesktop ? (
         <ResizablePanelGroup orientation="horizontal" dir={direction}>
           {/* react-resizable-panels v4 は数値の size 指定を px として解釈するため、％文字列で指定する */}

@@ -1,0 +1,135 @@
+id: hcl-schema-no-check-in
+valid:
+  - |
+    table "users" {
+      check "check_locale_iso639_1" {
+        expr = "locale ~ '^[a-z]{2}$'"
+      }
+    }
+  - |
+    table "materials" {
+      check "check_downloadable_requires_visible" {
+        expr = "NOT downloadable OR visible"
+      }
+    }
+  - |
+    table "users" {
+      column "status" {
+        type = enum.user_status
+      }
+    }
+  - |
+    table "users" {
+      check "check_preferred_locale_supported" {
+        expr = "preferred_locale = ANY (supported_locales)"
+      }
+    }
+  - |
+    table "users" {
+      check "check_preferred_locale_supported" {
+        expr = "(preferred_locale)::text = ANY ((supported_locales)::text[])"
+      }
+    }
+  - |
+    table "users" {
+      check "check_preferred_locale_supported" {
+        expr = "preferred_locale = ANY (ARRAY['en', 'ja'] || supported_locales)"
+      }
+    }
+  - |
+    table "users" {
+      check "check_preferred_locale_supported" {
+        expr = "preferred_locale = ANY ((ARRAY['en'::text] || supported_locales)::text[])"
+      }
+    }
+  - |
+    table "papers" {
+      check "check_reviewer_differs" {
+        expr = "reviewer_id IN (author_id, editor_id) IS NOT TRUE"
+      }
+    }
+  - |
+    table "papers" {
+      check "check_title_not_placeholder" {
+        expr = "title <> 'IN (1)'"
+      }
+    }
+  - |
+    table "papers" {
+      check "check_title_not_placeholder" {
+        expr = "title <> 'x = ANY (ARRAY[''a''])'"
+      }
+    }
+  - |
+    table "users" {
+      check "check_name_not_reserved" {
+        expr = "name NOT IN ('admin', 'root')"
+      }
+    }
+  - |
+    table "users" {
+      check "check_name_not_reserved" {
+        expr = "NOT (name IN ('admin', 'root'))"
+      }
+    }
+  - |
+    table "scores" {
+      check "check_score_above_minimum" {
+        expr = "score >= ANY (ARRAY[1, 2])"
+      }
+    }
+  - |
+    table "users" {
+      check "check_status_unless_deleted" {
+        expr = "status IN ('active', 'invited') OR deleted_at IS NOT NULL"
+      }
+    }
+  - |
+    table "users" {
+      check "check_name_not_reserved" {
+        expr = "name::text NOT IN ('admin', 'root')"
+      }
+    }
+  - |
+    table "users" {
+      check "check_name_not_reserved" {
+        expr = "(name)::character varying NOT IN ('admin'::character varying)"
+      }
+    }
+invalid:
+  - |
+    table "papers" {
+      check "papers_source_check" {
+        expr = "source IN ('arxiv', 'manual')"
+      }
+    }
+  - |
+    table "papers" {
+      check "papers_source_check" {
+        expr = "(source)::text in ('arxiv'::text, 'manual'::text)"
+      }
+    }
+  - |
+    table "papers" {
+      check "papers_source_check" {
+        expr = "((source)::text = ANY ((ARRAY['arxiv'::character varying, 'manual'::character varying])::text[]))"
+      }
+    }
+  - |
+    table "papers" {
+      check "papers_level_check" {
+        expr = "level IN (1, 2, 3)"
+      }
+    }
+  - |
+    table "papers" {
+      check "papers_source_check" {
+        expr = "source IN ('a (b)', 'c, d', 'it''s')"
+      }
+    }
+  - |
+    table "papers" {
+      check "papers_source_check" {
+        expr = "source = ANY (ARRAY['arxiv', 'manual'])"
+      }
+    }

@@ -10,8 +10,8 @@ import { ArrowUp, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useTranslation } from '@/i18n/messages'
 import { getContentLocaleAttributes } from '@/lib/content-locale'
-import type { LectureScheduleItem } from '../_shared/lecture-schedule-list'
-import { ScheduleTimeline, type TimelineEntry } from '../_shared/schedule-timeline'
+import type { LectureScheduleItem } from '@/components/schedule/lecture-schedule-list'
+import { ScheduleTimeline, type TimelineEntry } from '@/components/schedule/schedule-timeline'
 
 // --- 型定義 ---
 
@@ -82,10 +82,7 @@ function CourseList({
   )
 }
 
-/**
- * ホーム画面 — 新規チャットのウェルカム画面。
- * Presentational component: props で受け取った状態を描画するだけ。
- */
+/** 新規チャットのウェルカム画面。props で受け取った状態を描画するだけ */
 export function HomeScreen({
   greeting,
   placeholder,

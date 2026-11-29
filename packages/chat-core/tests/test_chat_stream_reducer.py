@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from quri_chat_core.application.chat_engine_event import (
     ChatEngineEvent,
+    FigureDrawing,
     ReasoningCompleted,
     ReasoningStarted,
     TextDelta,
@@ -18,6 +19,7 @@ from quri_chat_core.application.chat_engine_event import (
     ToolOutputAvailable,
 )
 from quri_chat_core.application.chat_stream_event import (
+    FigureDrawingEvent,
     ReasoningDeltaEvent,
     ReasoningEndEvent,
     ReasoningStartEvent,
@@ -145,3 +147,20 @@ class TestEmptyStream:
         assert reducer.citations == ()
         assert reducer.build_trace() is None
         assert reducer.usage is None
+
+
+class TestFigureDrawing:
+    async def test_図を書いている合図はそのまま配信し応答の本文には入れない(self) -> None:
+        reducer, events = await _run(
+            [
+                TextDelta(content="前です。"),
+                FigureDrawing(drawing=True),
+                FigureDrawing(drawing=False),
+            ]
+        )
+        assert events == [
+            TextDeltaEvent(content="前です。"),
+            FigureDrawingEvent(drawing=True),
+            FigureDrawingEvent(drawing=False),
+        ]
+        assert reducer.full_response == "前です。"

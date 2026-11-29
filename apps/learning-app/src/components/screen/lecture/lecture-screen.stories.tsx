@@ -3,17 +3,18 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, userEvent, within } from 'storybook/test'
 import { LectureScreen } from './lecture-screen'
 import type { MaterialItem, QuizSummary, ChatHistoryItem } from './lecture-screen'
-import { AppLayout } from '@/components/layout/AppLayout'
-import { mockPdfCoverUrl } from '../_shared/material-card-story-data'
-import { mockSidebarProps } from '../_shared/mock-sidebar-data'
+import { AppLayout } from '@/shells/web/components/AppLayout'
+import { SidebarContent } from '@/features/navigation'
+import { mockPdfCoverUrl } from '@/stories/fixtures/material-card-story-data'
+import { materialGridColumns } from '@/components/material/material-grid-columns'
+import { mockSidebarProps } from '@/stories/fixtures/mock-sidebar-data'
 
 const meta = {
   title: 'Screens/LectureScreen',
   component: LectureScreen,
   tags: ['autodocs'],
   parameters: { layout: 'fullscreen' },
-  // ファイル教材カードは onMaterialClick の有無で button / div が切り替わるため、
-  // 本番同様のクリック可能な見た目・セマンティクスを再現する
+  // 教材カードは onMaterialClick の有無で button / div が変わるので、本番と同じく渡しておく
   args: { onMaterialClick: fn() },
   decorators: [
     (Story) => {
@@ -22,7 +23,7 @@ const meta = {
         <AppLayout
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
-          {...mockSidebarProps}
+          sidebar={<SidebarContent {...mockSidebarProps} />}
           activeCourseSlug="llm-2026s"
           activeLectureSlug="lecture-02"
         >
@@ -161,6 +162,30 @@ export const WithQuizResult: Story = {
     await expect(args.onMaterialClick).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'mat-1', documentType: 'file' })
     )
+    await expect(
+      materialGridColumns(
+        canvas.getByText('講義スライド'),
+        canvas.getByText('Attention Is All You Need')
+      )
+    ).toBe(2)
+  },
+}
+
+/** 新レイアウトでは、教材カードを入力欄と同じ幅の 3 列に並べる */
+export const MaterialCardLayout: Story = {
+  args: {
+    title: '第2回: Transformer アーキテクチャ',
+    materials: mockMaterials,
+    quizSummary: mockQuizSummary,
+    materialCardLayout: true,
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      materialGridColumns(
+        canvas.getByText('講義スライド'),
+        canvas.getByText('Attention Is All You Need')
+      )
+    ).toBe(3)
   },
 }
 
@@ -212,14 +237,7 @@ export const QuizNotAvailable: Story = {
   },
 }
 
-/**
- * コース単位で理解度チェックを利用しない設定（コースの quiz_disabled = true）。
- * 受験サマリや講義単位の利用可否に関わらず、理解度チェック関連 UI
- * （未受験カード・準備中カード・受験済み詳細・受験履歴）が一切表示されない。
- * 講義単位の is_quiz_available = false による「準備中」表示（QuizNotAvailable）とは別物。
- *
- * @summary コース単位で理解度チェック無効
- */
+/** コースが理解度チェックを使わない設定なら、講義単位の「準備中」と違い関連 UI を一切出さない */
 export const QuizDisabledCourse: Story = {
   args: {
     title: '第8回: 理解度チェックを運用しないコースの講義',
@@ -232,14 +250,7 @@ export const QuizDisabledCourse: Story = {
   },
 }
 
-/**
- * インデックス化対象外（isIndexingSkipped=true）の教材が混在するケース。
- * Notion 以外の外部 URL を教材として登録した場合、受講生にはカードの
- * document_type ラベルの下に「この資料に対する質問は現在サポートされていません」
- * というサブラベルが表示される。リンクは別タブで開ける。
- *
- * @summary skipped 教材を含む講義
- */
+/** Notion 以外の外部 URL の教材はインデックス化されず、質問に対応していない旨のサブラベルが出る */
 export const WithSkippedMaterial: Story = {
   args: {
     title: '第7回: 外部リンク教材を含む講義',
@@ -250,13 +261,7 @@ export const WithSkippedMaterial: Story = {
   },
 }
 
-/**
- * 資料カードからそのまま保存できる講義。ダウンロードが許可されたファイル教材だけ、
- * カード右端にボタンが出る。カード本体を押すと従来どおり教材閲覧ページへ移動する。
- * 状態ごとの見え方は `Components/screen/lecture/LectureMaterialSection` を参照。
- *
- * @summary ダウンロードの導線を持つ講義画面
- */
+/** ダウンロードが許可されたファイル教材だけ右端にボタンが出る。状態ごとの見え方は LectureMaterialSection を参照 */
 export const MaterialDownload: Story = {
   args: {
     title: '第1回: 大規模言語モデルの基礎',
@@ -278,19 +283,12 @@ const bulkDownloadArgs = {
   onDownloadAllMaterials: fn(),
 }
 
-/**
- * 教材取得中は対象の個別保存を止め、読み上げとツールチップで理由を伝える。
- * 外部リンクの閲覧は引き続き利用できる。
- * @summary 一括処理中
- */
+/** 一括の教材取得中は対象の個別保存を止めて理由を伝えるが、外部リンクは開ける */
 export const BulkDownloadInProgress: Story = {
   args: { ...bulkDownloadArgs, archiveDownload: { phase: 'downloading' } },
 }
 
-/**
- * 先に押した個別保存の準備中・順番待ちの表示を保ち、一括対象から重複して保存を開始しない。
- * @summary 個別保存後の一括処理待ち
- */
+/** 先に押した個別保存の表示を保ち、一括対象から重複して保存を開始しない */
 export const BulkDownloadWaiting: Story = {
   args: {
     ...bulkDownloadArgs,
@@ -299,27 +297,17 @@ export const BulkDownloadWaiting: Story = {
   },
 }
 
-/**
- * 取得した教材をZIPへまとめている間、一括ボタンでZIP作成中と知らせる。
- * 対象の個別保存は引き続き操作を止める。
- * @summary ZIP作成中
- */
+/** ZIP 作成中は一括ボタンで知らせ、対象の個別保存は止めたままにする */
 export const BulkDownloadCreatingZip: Story = {
   args: { ...bulkDownloadArgs, archiveDownload: { phase: 'creating_zip' } },
 }
 
-/**
- * ZIP保存をブラウザへ渡したことを一括ボタンで知らせる。保存完了とは表示しない。
- * @summary 保存開始
- */
+/** ZIP 保存をブラウザへ渡したことを知らせる。保存完了とは表示しない */
 export const BulkDownloadStarted: Story = {
   args: { ...bulkDownloadArgs, archiveDownload: { phase: 'started', failedIds: [] } },
 }
 
-/**
- * 成功分のZIP保存を開始し、含まれなかった教材名だけを既存のダイアログで知らせる。
- * @summary 部分失敗
- */
+/** 一部失敗では成功分の ZIP 保存を開始し、含まれなかった教材名をダイアログで知らせる */
 export const BulkDownloadPartialFailure: Story = {
   args: {
     ...bulkDownloadArgs,
@@ -327,10 +315,7 @@ export const BulkDownloadPartialFailure: Story = {
   },
 }
 
-/**
- * 全件取得できなかったため、保存未開始と教材名を知らせる。
- * @summary 全件取得失敗
- */
+/** 全件取得に失敗したら、保存を開始していないことと教材名を知らせる */
 export const BulkDownloadAllFailed: Story = {
   args: {
     ...bulkDownloadArgs,
@@ -338,10 +323,7 @@ export const BulkDownloadAllFailed: Story = {
   },
 }
 
-/**
- * 本文取得後にZIP作成・保存準備に失敗し、ZIPを保存できなかったことを知らせる。
- * @summary ZIP作成・保存準備失敗
- */
+/** 取得後の ZIP 作成・保存準備に失敗したら、ZIP を保存できなかったことを知らせる */
 export const BulkDownloadArchiveFailed: Story = {
   args: {
     ...bulkDownloadArgs,
@@ -349,10 +331,7 @@ export const BulkDownloadArchiveFailed: Story = {
   },
 }
 
-/**
- * 合計100MBを超えたため保存を開始しなかったことを知らせる。追加の保存操作は置かない。
- * @summary 容量超過
- */
+/** 合計 100MB を超えたら保存を開始せずに知らせ、追加の保存操作は置かない */
 export const BulkDownloadTooLarge: Story = {
   args: {
     ...bulkDownloadArgs,

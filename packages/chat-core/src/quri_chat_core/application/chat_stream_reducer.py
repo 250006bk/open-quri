@@ -26,6 +26,7 @@ from uuid import uuid4
 
 from quri_chat_core.application.chat_engine_event import (
     ChatEngineEvent,
+    FigureDrawing,
     ReasoningCompleted,
     ReasoningStarted,
     TextDelta,
@@ -36,6 +37,7 @@ from quri_chat_core.application.chat_engine_event import (
 )
 from quri_chat_core.application.chat_stream_event import (
     ChatEvent,
+    FigureDrawingEvent,
     ReasoningDeltaEvent,
     ReasoningEndEvent,
     ReasoningStartEvent,
@@ -82,6 +84,8 @@ class ChatStreamReducer:
                 case TextDelta(content=delta):
                     self._full_response += delta
                     yield TextDeltaEvent(content=delta)
+                case FigureDrawing(drawing=drawing):
+                    yield FigureDrawingEvent(drawing=drawing)
                 case SourceDocument() as src_doc:
                     self._citations.append(src_doc)
                 case TokenUsage() as usage:

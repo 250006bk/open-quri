@@ -49,8 +49,7 @@ vi.mock('@/features/chat/hooks/useChatStream', () => ({
   }),
 }))
 
-// barrel 全体を import すると material-viewer/pdfjs を引き込み、jsdom（DOMMatrix なし）で
-// 落ちるため、この画面が使う useMaterialDownloadQueue だけ実 submodule から通す
+// barrel は pdfjs を引き込み DOMMatrix の無い jsdom で落ちるため、使う hook だけ submodule から通す
 vi.mock('@/features/course', async () => {
   const { useMaterialDownloadQueue } =
     await import('@/features/course/hooks/useMaterialDownloadQueue')
@@ -729,8 +728,7 @@ describe('LecturePage', () => {
       expect(screen.queryByText('理解度チェック')).not.toBeInTheDocument()
     })
 
-    // この 2 本は backend では拒否されない（過去の受験結果の閲覧のため）。無効コースで
-    // 受験結果を取りに行かないことはフロント側の判定でしか担保できないので、ここで固定する
+    // 過去の受験結果の閲覧のため backend は拒否しないので、フロントの判定をここで固定する
     it('quiz/summary と quiz/my-sessions を呼ばない', async () => {
       mockApiGet.mockImplementation((url: string) => {
         if (url === '/v1/courses/{course_slug}')
@@ -924,9 +922,7 @@ describe('LecturePage', () => {
   })
 
   describe('資料カードからのダウンロード', () => {
-    // downloadable: false の出し分けは「ファイル教材どうし」で比べないと確かめられない。
-    // リンク教材は downloadable の値に関わらずボタンを持たないため、
-    // 対照にリンクを置くと downloadable の判定を消しても件数が変わらない
+    // リンク教材は downloadable に関わらずボタンを持たないため、ファイル教材どうしで比べる
     const downloadableMaterials = [
       { ...mockMaterials[0], downloadable: true },
       { ...mockMaterials[0], id: 'mat-3', title: '配布不可ノート', downloadable: false },
@@ -972,8 +968,6 @@ describe('LecturePage', () => {
         expect(screen.getByText('スライド')).toBeInTheDocument()
       })
 
-      // 3 件のうちボタンが出るのは downloadable なファイル教材 1 件だけ。
-      // 残りは配布不可のファイル教材（downloadable: false）と、downloadable な外部リンク教材
       expect(screen.getAllByRole('button', { name: 'ダウンロード' })).toHaveLength(1)
 
       fireEvent.click(screen.getByRole('button', { name: 'ダウンロード' }))

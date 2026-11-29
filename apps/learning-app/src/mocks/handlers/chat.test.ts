@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { setupServer } from 'msw/node'
 import type { components } from '@quri/contracts/types'
 
+import { getMockResponse } from '../data/sample-responses'
 import { chatHandlers, resetChatState } from './chat'
 
 const server = setupServer(...chatHandlers)
@@ -220,6 +221,28 @@ describe('Chat API Handler', () => {
     })
   })
 
+  it('図を含む回答では、本物のサーバーと同じく図の前後に data-figure を送り、本文は変えない', async () => {
+    const response = await postChat({ message: '畳み込み層と全結合層の違いを図で教えて' })
+    const events = (await response.text())
+      .split('\n\n')
+      .filter((line) => line.startsWith('data: {'))
+      .map(
+        (line) =>
+          JSON.parse(line.slice('data: '.length)) as { type: string; [key: string]: unknown }
+      )
+    const deltas = events.filter((event) => event.type === 'text-delta')
+    const text = deltas.map((event) => event.delta).join('')
+    const figureDelta = events.findIndex((event) =>
+      String(event.delta ?? '').includes('```quri-figure')
+    )
+
+    expect(text).toBe(getMockResponse('畳み込み層と全結合層の違いを図で教えて').response)
+    expect(
+      events.filter((event) => event.type === 'data-figure').map((event) => event.data)
+    ).toEqual([{ drawing: true }, { drawing: false }])
+    expect(events[figureDelta - 1]).toEqual({ type: 'data-figure', data: { drawing: false } })
+  })
+
   it('stores sequence metadata and current leaf for a new message', async () => {
     const response = await completeChat({
       thread_id: 'thread-sequence',
@@ -257,8 +280,7 @@ describe('Chat API Handler', () => {
   })
 
   it('streams data-sequence carrying the same metadata the thread detail returns', async () => {
-    // クライアントはこの SSE イベントだけで編集・バージョン切替ができる必要があるため、
-    // GET /v1/threads/{thread_id} が返す値と一致していることまで確かめる。
+    // クライアントはこのイベントだけで編集・バージョン切替をするため、スレッド詳細と一致することまで確かめる
     const response = await postChat({
       thread_id: 'thread-data-sequence',
       message: 'First prompt',
@@ -439,8 +461,7 @@ describe('Chat API Handler', () => {
   })
 
   it('drops descendants of the edited sequence from the active path', async () => {
-    // A→B→D を作り、B の親 A を指定して編集（B の兄弟 E を作成）。
-    // 編集後のアクティブパスは A→E で、B と その子孫 D は経路外になる。
+    // A→B→D から B の兄弟 E を作ると、アクティブパスは A→E になる
     await completeChat({ thread_id: 'thread-edit-drop', message: 'A prompt' })
     const afterA = await getThread('thread-edit-drop')
     const seqA = afterA.messages[0].sequence_id
@@ -479,9 +500,7 @@ describe('Chat API Handler', () => {
   })
 
   it('returns 400 when a sequence parent is given while creating a new thread', async () => {
-    // 契約: 新規スレッド作成時（thread_id が null）に parent {type: sequence} を指定したら 400。
-    // 新規スレッドには親にできる sequence が存在しないため、404（存在隠蔽）ではなく
-    // リクエスト自体の誤りとして返す。
+    // 新規スレッドには親にできる sequence が無いので、404 ではなくリクエストの誤りとして返す
     const response = await postChat({
       thread_id: null,
       message: 'New thread prompt',

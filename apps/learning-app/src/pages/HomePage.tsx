@@ -15,8 +15,6 @@ export default function HomePage() {
   const { sendMessage } = useChatStream()
   const { questions: recommendedQuestions } = useRecommendedQuestions()
 
-  // 苦手トピックの推薦質問があればプロンプトサジェストに使い、
-  // 無ければ（未ログイン直後・推薦が空など）汎用の例にフォールバックする
   const promptSuggestions =
     recommendedQuestions.length > 0
       ? recommendedQuestions
@@ -26,12 +24,10 @@ export default function HomePage() {
           t('home_suggest_check_understanding'),
         ]
 
-  // AppShell が既にフェッチ済みなので TanStack Query のキャッシュから取得（追加リクエストなし）
+  // WebShell が既にフェッチ済みなので TanStack Query のキャッシュから取得（追加リクエストなし）
   const { data: coursesData } = $api.useSuspenseQuery('get', '/v1/users/me/courses')
 
-  // 各コースの直近の過去講義1件 + 未来講義1件を抽出。
-  // 提供終了・過去/未来の判定は現在時刻に依存するため、コース一覧が変わらなくても描画のたびに
-  // 再計算する（メモ化すると、開いたままの画面で closes_at を過ぎても終了扱いにならない）。
+  // 開いたままの画面でも closes_at を過ぎたら終了扱いにするため、メモ化せず描画のたびに現在時刻で計算する
   const now = new Date()
   const courseSchedules: CourseSchedule[] = (coursesData ?? []).map((course) => {
     const scheduled = course.lectures

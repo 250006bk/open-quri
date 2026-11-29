@@ -1,5 +1,6 @@
 """PydanticAIChatEngine のテスト"""
 
+import json
 from collections.abc import AsyncIterator, Sequence
 from datetime import UTC, datetime
 from unittest.mock import MagicMock
@@ -11,12 +12,14 @@ from pydantic_ai.messages import (
     ModelRequest,
     ModelResponse,
     TextPart,
+    ToolCallPart,
     UserPromptPart,
 )
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.models.test import TestModel
 
 from quri_chat_core.application.chat_engine_event import (
+    FigureDrawing,
     TextDelta,
     TokenUsage,
     ToolCallStarted,
@@ -35,6 +38,7 @@ from quri_chat_core.infrastructure.agent_run_state import (
     RetrievalTool,
     RetrievalToolFactory,
 )
+from quri_chat_core.infrastructure.figure_instructions import FIGURE_INSTRUCTIONS
 from quri_chat_core.infrastructure.pydantic_ai_engine import (
     _ANSWER_BASIS_TOOL_NAME,
     _BASE_SYSTEM_PROMPT,
@@ -68,7 +72,7 @@ def _make_tool_factories(
     """指定されたツール名の tool_factory リストを返す"""
     from pydantic_ai import RunContext
 
-    async def _keyword_search(ctx: RunContext[AgentRunState], query: str) -> str:
+    async def _keyword_search(ctx: RunContext[AgentRunState], query: str) -> str:  # noqa: ARG001 -- 引数名がツールのスキーマになる
         if blocks:
             ctx.deps.collected_blocks.extend(blocks)
             return "\n\n".join(f"[block_id:{b.block_id}]\n[{b.title}]\n{b.content}" for b in blocks)
@@ -76,7 +80,7 @@ def _make_tool_factories(
 
     _keyword_search.__name__ = "keyword_search"
 
-    async def _vector_search(ctx: RunContext[AgentRunState], query: str) -> str:
+    async def _vector_search(ctx: RunContext[AgentRunState], query: str) -> str:  # noqa: ARG001 -- 引数名がツールのスキーマになる
         if blocks:
             ctx.deps.collected_blocks.extend(blocks)
             return "\n\n".join(f"[block_id:{b.block_id}]\n[{b.title}]\n{b.content}" for b in blocks)
@@ -90,7 +94,7 @@ def _make_tool_factories(
     }
 
     def make_factory(tool: RetrievalTool) -> RetrievalToolFactory:
-        def factory(scope: ResolvedScope | None) -> RetrievalTool:
+        def factory(_scope: ResolvedScope | None) -> RetrievalTool:
             return tool
 
         return factory  # type: ignore[return-value]
@@ -108,6 +112,7 @@ def _make_engine(
     call_tools に tool 名のリストを指定すると、それらのツールを順に呼ぶ。
     """
     engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+    engine._figures_enabled = False
     engine._model = TestModel(
         call_tools=call_tools or [],
         custom_output_text=result_text,
@@ -128,6 +133,7 @@ def _make_scripted_engine(
     """検索と回答根拠申告を行う scripted engine を作る。"""
     tool_factories = _make_tool_factories(blocks, [search_tool_name])
     engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+    engine._figures_enabled = False
     engine._model = make_scripted_chat_model(
         search_tool_name=search_tool_name,
         answer_type=answer_type,
@@ -173,6 +179,131 @@ class TestBuildSystemPrompt:
         assert result.startswith(_BASE_SYSTEM_PROMPT)
         assert "コース『機械学習入門』" in result
         assert "講義『線形回帰』" in result
+
+
+class TestFiguresEnabled:
+    """図の指示を入れるかの引数（figures_enabled）のテスト"""
+
+    async def _instructions_sent(self, engine: PydanticAIChatEngine) -> str:
+        sent: list[str] = []
+
+        async def capture(  # pragma: no cover
+            _messages: list[ModelMessage], info: AgentInfo
+        ) -> AsyncIterator[str]:
+            sent.append(info.instructions or "")
+            yield "回答"
+
+        engine._model = FunctionModel(stream_function=capture)  # type: ignore[assignment]
+        async for _ in engine.stream_response("質問", (), resolved_scope=None):
+            pass
+        return sent[0]
+
+    async def test_既定では図の指示をモデルに渡さない(self) -> None:
+        engine = PydanticAIChatEngine(model=TestModel())
+        assert FIGURE_INSTRUCTIONS not in await self._instructions_sent(engine)
+
+    async def test_有効にすると図の指示をモデルに渡す(self) -> None:
+        engine = PydanticAIChatEngine(model=TestModel(), figures_enabled=True)
+        assert FIGURE_INSTRUCTIONS in await self._instructions_sent(engine)
+
+    async def _stream_with_review(self, answer: str, fixed: dict) -> list[object]:
+        async def stream_answer(  # pragma: no cover
+            _messages: list[ModelMessage], _info: AgentInfo
+        ) -> AsyncIterator[str]:
+            for i in range(0, len(answer), 5):
+                yield answer[i : i + 5]
+
+        def review(_messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+            tool = next(tool for tool in info.output_tools if tool.name.endswith("FigureFixed"))
+            output = {"problems": ["くり返しがない"], "fixed_figure": json.dumps(fixed)}
+            return ModelResponse(parts=[ToolCallPart(tool_name=tool.name, args=output)])
+
+        engine = PydanticAIChatEngine(
+            model=FunctionModel(function=review, stream_function=stream_answer),
+            figures_enabled=True,
+        )
+        return [event async for event in engine.stream_response("質問", (), resolved_scope=None)]
+
+    async def test_有効にすると回答の図を見直した図に差し替える(self) -> None:
+        figure = {
+            "kind": "steps",
+            "caption": "割り当てと中心の更新をくり返す。",
+            "items": [{"label": "割り当て"}, {"label": "中心の更新"}],
+        }
+        fixed = {**figure, "repeat": {"from": 0, "to": 1}}
+        answer = f"手順です。\n\n```quri-figure\n{json.dumps(figure)}\n```\n\n以上です。"
+
+        events = await self._stream_with_review(answer, fixed)
+
+        text = "".join(event.content for event in events if isinstance(event, TextDelta))
+        assert text == answer.replace(json.dumps(figure), json.dumps(fixed))
+
+    async def test_続きの質問では直前のやりとりも見直しに渡す(self) -> None:
+        figure = {"kind": "steps", "caption": "手順。", "items": [{"label": "a"}, {"label": "b"}]}
+        answer = f"描き直しました。\n\n```quri-figure\n{json.dumps(figure)}\n```\n"
+        previous_answer = "学習曲線です。\n\n```quri-figure\n{}\n```"
+        history = (
+            _make_message(MessageRole.USER, "学習曲線を図にして"),
+            _make_message(MessageRole.ASSISTANT, previous_answer),
+        )
+        prompts: list[str] = []
+
+        async def stream_answer(  # pragma: no cover
+            _messages: list[ModelMessage], _info: AgentInfo
+        ) -> AsyncIterator[str]:
+            yield answer
+
+        def review(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+            prompts.extend(
+                str(part.content)
+                for message in messages
+                for part in message.parts
+                if isinstance(part, UserPromptPart)
+            )
+            tool = next(tool for tool in info.output_tools if tool.name.endswith("FigureCorrect"))
+            return ModelResponse(parts=[ToolCallPart(tool_name=tool.name, args={})])
+
+        engine = PydanticAIChatEngine(
+            model=FunctionModel(function=review, stream_function=stream_answer),
+            figures_enabled=True,
+        )
+        question = "さっきの図を対数の軸で描き直して"
+        _ = [event async for event in engine.stream_response(question, history)]
+
+        assert len(prompts) == 1
+        assert "学習曲線を図にして" in prompts[0]
+        assert previous_answer in prompts[0]
+        assert question in prompts[0]
+
+    async def test_有効にすると図を書いている間をクライアントに合図する(self) -> None:
+        figure = {"kind": "steps", "caption": "手順。", "items": [{"label": "a"}, {"label": "b"}]}
+        answer = f"手順です。\n```quri-figure\n{json.dumps(figure)}\n```\n以上です。"
+
+        events = await self._stream_with_review(answer, figure)
+
+        shown = [
+            event
+            for event in events
+            if isinstance(event, FigureDrawing)
+            or (isinstance(event, TextDelta) and "quri-figure" in event.content)
+        ]
+        # 書き始めの合図、終わりの合図、図のブロックの順に届く
+        assert shown[:2] == [FigureDrawing(drawing=True), FigureDrawing(drawing=False)]
+        assert isinstance(shown[2], TextDelta)
+
+    async def test_見直しで使ったトークンも回答の使用量に含める(self) -> None:
+        figure = {"kind": "steps", "caption": "手順。", "items": [{"label": "a"}, {"label": "b"}]}
+        without_figure = "手順です。"
+
+        with_review = await self._stream_with_review(
+            f"{without_figure}\n```quri-figure\n{json.dumps(figure)}\n```\n", figure
+        )
+        no_review = await self._stream_with_review(without_figure, figure)
+
+        usage = next(event for event in with_review if isinstance(event, TokenUsage))
+        baseline = next(event for event in no_review if isinstance(event, TokenUsage))
+        # 見直しには質問・本文・図の JSON を渡すので、入力のトークンが増える
+        assert usage.input_tokens > baseline.input_tokens + 20
 
 
 class TestConvertHistory:
@@ -260,7 +391,7 @@ class TestStreamResponseWithToolFactories:
         blocks = [_make_block()]
         scope = ResolvedScope(course_slug="ml-course", course_name="機械学習入門")
 
-        async def _kw(ctx: RunContext[AgentRunState], query: str) -> str:
+        async def _kw(ctx: RunContext[AgentRunState], query: str) -> str:  # noqa: ARG001 -- 引数名がツールのスキーマになる
             ctx.deps.collected_blocks.extend(blocks)
             return "result"
 
@@ -612,12 +743,14 @@ class TestStreamResponseWithToolFactories:
         chunks = ["こんに", "ちは、", "世界！"]
 
         async def streaming_text(  # pragma: no cover
-            messages: list[ModelMessage], info: AgentInfo
+            _messages: list[ModelMessage], _info: AgentInfo
         ) -> AsyncIterator[str]:
             for chunk in chunks:
                 yield chunk
 
         engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+
+        engine._figures_enabled = False
         engine._model = FunctionModel(stream_function=streaming_text)  # type: ignore[assignment]
         engine._tool_factories = ()
         engine._usage_limits = DEFAULT_USAGE_LIMITS
@@ -644,12 +777,14 @@ class TestStreamResponseWithToolFactories:
         chunks = ["正則化について学びます。", marker, "続きの説明です。"]
 
         async def streaming_text(
-            messages: list[ModelMessage], info: AgentInfo
+            _messages: list[ModelMessage], _info: AgentInfo
         ) -> AsyncIterator[str]:
             for chunk in chunks:
                 yield chunk
 
         engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+
+        engine._figures_enabled = False
         engine._model = FunctionModel(stream_function=streaming_text)  # type: ignore[assignment]
         engine._tool_factories = ()
         engine._usage_limits = DEFAULT_USAGE_LIMITS
@@ -672,12 +807,14 @@ class TestStreamResponseWithToolFactories:
         chunks = ["過学習対策として", *marker, "ドロップアウトを扱います。"]
 
         async def streaming_text(
-            messages: list[ModelMessage], info: AgentInfo
+            _messages: list[ModelMessage], _info: AgentInfo
         ) -> AsyncIterator[str]:
             for chunk in chunks:
                 yield chunk
 
         engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+
+        engine._figures_enabled = False
         engine._model = FunctionModel(stream_function=streaming_text)  # type: ignore[assignment]
         engine._tool_factories = ()
         engine._usage_limits = DEFAULT_USAGE_LIMITS
@@ -707,12 +844,14 @@ class TestStreamResponseWithToolFactories:
         chunks = ["こんにちは、", "citation の話ではありません。"]
 
         async def streaming_text(
-            messages: list[ModelMessage], info: AgentInfo
+            _messages: list[ModelMessage], _info: AgentInfo
         ) -> AsyncIterator[str]:
             for chunk in chunks:
                 yield chunk
 
         engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
+
+        engine._figures_enabled = False
         engine._model = FunctionModel(stream_function=streaming_text)  # type: ignore[assignment]
         engine._tool_factories = ()
         engine._usage_limits = DEFAULT_USAGE_LIMITS

@@ -16,6 +16,7 @@
     { "$ref": "schemas/tool-output-available.json" },
     { "$ref": "schemas/text-start.json" },
     { "$ref": "schemas/text-delta.json" },
+    { "$ref": "schemas/data-figure.json" },
     { "$ref": "schemas/text-end.json" },
     { "$ref": "schemas/source-document.json" },
     { "$ref": "schemas/data-sequence.json" },

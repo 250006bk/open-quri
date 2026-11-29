@@ -1,5 +1,5 @@
 import type { components } from '@quri/contracts/types'
-import type { ScopeRef } from '@/features/context'
+import type { ScopeRef } from './threadContext'
 import { serverCitationToItem } from './messageView'
 import { mapServerTraceSteps, useChatStore, type InstructorQuestionEntry } from './stores/chatStore'
 

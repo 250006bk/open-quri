@@ -1,13 +1,12 @@
+import { Info } from 'lucide-react'
 import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { useTranslation } from '@/i18n/messages'
 import { getContentLocaleAttributes } from '@/lib/content-locale'
-import { ChatHistoryList } from '../_shared/chat-history-list'
-import { ChatPromptComposer } from '../_shared/chat-prompt-composer'
-import { LectureScheduleList } from '../_shared/lecture-schedule-list'
-import type { LectureScheduleItem } from '../_shared/lecture-schedule-list'
-import type { MaterialFileType } from '../_shared/material-card'
-import { MaterialGrid, MaterialListItem } from '../_shared/material-list-card'
-import type { ChatHistoryItem } from '../_shared/types'
+import { ChatHistoryList, ChatPromptComposer, type ChatHistoryItem } from '@/features/chat'
+import { LectureScheduleList } from '@/components/schedule/lecture-schedule-list'
+import type { LectureScheduleItem } from '@/components/schedule/lecture-schedule-list'
+import type { MaterialFileType } from '@/components/material/material-card'
+import { MaterialGrid, MaterialListItem } from '@/components/material/material-list-card'
 
 // --- 型定義 ---
 
@@ -21,16 +20,9 @@ export type CourseMaterialItem = {
   thumbnailUrl: string | null
   /** 補助テキスト（例: 'PDF · 3ページ', '外部リンク'） */
   description?: string
-  /**
-   * LinkDocument の外部 URL。HTTP(S) リンクのときに設定される。
-   * 非 HTTP(S) の LinkDocument の場合は null（クリック不可として表示）。
-   * FileDocument の場合も null。
-   */
+  /** HTTP(S) の LinkDocument の外部 URL。非 HTTP(S) のリンク（クリック不可）と FileDocument は null */
   externalUrl: string | null
-  /**
-   * インデックス処理が skipped かどうか。true の場合、受講生に
-   * 「この資料に対する質問は現在サポートされていません」の補助テキストを表示する。
-   */
+  /** インデックス処理が skipped か。true なら質問に対応していない旨の補助テキストを出す */
   isIndexingSkipped: boolean
 }
 
@@ -83,10 +75,7 @@ export type CourseScreenProps = {
 
 // --- メインコンポーネント ---
 
-/**
- * コース画面 — コーススコープの会話空間。
- * Presentational component: props で受け取った状態を描画するだけ。
- */
+/** コーススコープの会話空間。props で受け取った状態を描画するだけ */
 export function CourseScreen(props: Readonly<CourseScreenProps>) {
   const {
     title,
@@ -126,12 +115,14 @@ export function CourseScreen(props: Readonly<CourseScreenProps>) {
 
         {/* 提供終了の案内 */}
         {closed && (
-          <p
+          <div
             role="status"
-            className="rounded-xl border border-border bg-background px-4 py-3 text-sm text-muted-foreground"
+            className="flex items-start gap-2 rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground"
           >
-            {t('course_closed_notice')}
-          </p>
+            {/* 受講生の行動に関わる状態通知なので本文は補足色にせず、アイコンで通知だと示す（警告色は使わない） */}
+            <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <p>{t('course_closed_notice')}</p>
+          </div>
         )}
 
         {/* プロンプトサジェスト + 入力 */}

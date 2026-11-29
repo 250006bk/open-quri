@@ -1,11 +1,4 @@
-/**
- * AuthApiProvider のローカル demo-api 版。
- * 本家（quri）に還流しない open-quri 限定の変更。
- * 本家からのコピー追従時のコンフリクトを最小化するため、既存ファイルを触らず複製している。
- *
- * Auth0 に依存せず、素の api クライアント（認証ヘッダなし）をそのまま使用する。
- * AuthApiProvider と同じ ensure-user フローで PUT /v1/users/me を実行する。
- */
+// AuthApiProvider の demo-api 版。本家 quri からのコピー追従で衝突しないよう、元ファイルを触らず複製した open-quri 限定のもの。
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import createQueryClient from 'openapi-react-query'
 import { AlertCircle, Loader2, RotateCcw } from 'lucide-react'
@@ -20,13 +13,6 @@ type EnsureUserState = 'pending' | 'ready' | 'failed'
 
 const noop = () => {}
 
-/**
- * ローカル demo-api モード用プロバイダー
- *
- * apps/demo-api（認証なし、http://localhost:8001）への接続に使用する。
- * PUT /v1/users/me 成功後に children を render する。
- * 失敗時は retry UI を表示し、ユーザーが進めないようにする。
- */
 export default function LocalApiProvider({ children }: { children: ReactNode }) {
   const t = useTranslation()
   const [ensureState, setEnsureState] = useState<EnsureUserState>('pending')

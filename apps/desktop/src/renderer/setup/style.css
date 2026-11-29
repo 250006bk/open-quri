@@ -21,6 +21,15 @@
   }
 }
 
+/* タイトルバーを隠したので、上端を窓を動かす領域にする（learning-app の上端の行と同じ高さ） */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: 40px;
+  -webkit-app-region: drag;
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -61,6 +70,49 @@ section {
 
 .code {
   font-weight: 600;
+}
+
+.url-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.url-row[hidden] {
+  display: none;
+}
+
+.url {
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: all;
+}
+
+button.copy {
+  display: flex;
+  flex-shrink: 0;
+  padding: 4px;
+  border: 0;
+  color: var(--muted);
+}
+
+button.copy:hover,
+button.copy.copied {
+  color: var(--accent);
+}
+
+button.copy svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .error {

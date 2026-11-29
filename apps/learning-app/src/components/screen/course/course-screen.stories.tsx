@@ -3,17 +3,18 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, userEvent, within } from 'storybook/test'
 import { CourseScreen } from './course-screen'
 import type { ChatHistoryItem, CourseMaterialItem, CourseLectureItem } from './course-screen'
-import { AppLayout } from '@/components/layout/AppLayout'
-import { longMaterialTitles, mockPdfCoverUrl } from '../_shared/material-card-story-data'
-import { mockSidebarProps } from '../_shared/mock-sidebar-data'
+import { AppLayout } from '@/shells/web/components/AppLayout'
+import { SidebarContent } from '@/features/navigation'
+import { longMaterialTitles, mockPdfCoverUrl } from '@/stories/fixtures/material-card-story-data'
+import { materialGridColumns } from '@/components/material/material-grid-columns'
+import { mockSidebarProps } from '@/stories/fixtures/mock-sidebar-data'
 
 const meta = {
   title: 'Screens/CourseScreen',
   component: CourseScreen,
   tags: ['autodocs'],
   parameters: { layout: 'fullscreen' },
-  // ファイル教材カードは onMaterialClick の有無で button / div が切り替わるため、
-  // 本番同様のクリック可能な見た目・セマンティクスを再現する
+  // 教材カードは onMaterialClick の有無で button / div が変わるので、本番と同じく渡しておく
   args: { onMaterialClick: fn() },
   decorators: [
     (Story) => {
@@ -22,7 +23,7 @@ const meta = {
         <AppLayout
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
-          {...mockSidebarProps}
+          sidebar={<SidebarContent {...mockSidebarProps} />}
           activeCourseSlug="llm-2026s"
         >
           <Story />
@@ -133,6 +134,9 @@ export const Default: Story = {
     await expect(args.onMaterialClick).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'cmat-1', documentType: 'file' })
     )
+    await expect(
+      materialGridColumns(canvas.getByText('コースシラバス'), canvas.getByText('参考文献リスト'))
+    ).toBe(2)
   },
 }
 
@@ -145,12 +149,7 @@ export const LecturesOnly: Story = {
   },
 }
 
-/**
- * 提供終了したコース。案内を表示し、教材は空状態の文言にする。
- * 過去のチャットと講義（理解度チェックの入口）への導線は残る。
- *
- * @summary 提供終了したコース
- */
+/** 提供終了したコースは情報アイコン付きの案内を本文色で出し、教材を空状態にするが、過去のチャットと講義への導線は残す */
 export const Closed: Story = {
   args: {
     title: 'LLM講座 2026 Spring',
@@ -168,14 +167,7 @@ export const Empty: Story = {
   },
 }
 
-/**
- * インデックス化対象外（isIndexingSkipped=true）の教材が混在するケース。
- * Notion 以外の外部 URL を教材として登録した場合、受講生にはカードの
- * document_type ラベルの下に「この資料に対する質問は現在サポートされていません」
- * というサブラベルが表示される。リンクは別タブで開ける。
- *
- * @summary skipped 教材を含むコース
- */
+/** Notion 以外の外部 URL の教材はインデックス化されず、質問に対応していない旨のサブラベルが出る */
 export const WithSkippedMaterial: Story = {
   args: {
     title: 'LLM講座 2026 Spring',
@@ -215,12 +207,7 @@ export const RenameChat: Story = {
   },
 }
 
-/**
- * 新レイアウト（MaterialCard + 3 列）での長い教材名の確認用。
- * 日本語・英語混在や非常に長い題名でも、カード内で省略されてはみ出さないことを見る。
- *
- * @summary 新レイアウトで長い教材名を表示
- */
+/** 新レイアウトでは日英混在や非常に長い教材名も、カード内で省略されてはみ出さない */
 export const MaterialCardLayoutLongTitles: Story = {
   args: {
     title: 'LLM講座 2026 Spring',
@@ -228,6 +215,14 @@ export const MaterialCardLayoutLongTitles: Story = {
       (m, i) => ({ ...m, id: `long-${i}`, title: longMaterialTitles[i] })
     ),
     materialCardLayout: true,
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      materialGridColumns(
+        canvas.getByText(longMaterialTitles[0]),
+        canvas.getByText(longMaterialTitles[1])
+      )
+    ).toBe(3)
   },
 }
 

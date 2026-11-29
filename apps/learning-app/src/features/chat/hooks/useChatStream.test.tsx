@@ -79,16 +79,7 @@ async function waitForStreamComplete(threadKey: string) {
   })
 }
 
-/**
- * happy path 用の fetch モック。
- *
- * 本体実装は `text-start` より前に `start` イベントが無い場合を契約違反として扱い、
- * assistant message を追加せず `chat_stream_unexpected_error` を設定する。よって成功系の
- * 検証には `start` の配信が必須。送信後にスレッド詳細を取り直さないので、モックする
- * リクエストは POST /v1/chat だけでよい。
- *
- * 契約違反シナリオ（start 欠落）はこの helper に混ぜず、専用テストがインライン mock を持つ。
- */
+/** happy path 用。`start` が無いと契約違反として扱われるため、成功系では必ず配信する。 */
 function mockSSEFetch(
   requestToken: string,
   threadId: string,
@@ -211,8 +202,7 @@ describe('useChatStream', () => {
     expect(entry.messages.length).toBe(2)
     expect(entry.messages[1].role).toBe('assistant')
     expect(entry.messages[1].content).toBe('こんにちは、質問です')
-    // start.messageId が assistant メッセージの id として採用される
-    // （feedback API でこの id を参照するため、SSE 発行 ID と一致していないと 404 になる）
+    // SSE 発行 ID と一致しないと feedback API が 404 になる
     expect(entry.messages[1].id).toBe('m-1')
   })
 
@@ -858,8 +848,7 @@ describe('useChatStream', () => {
     })
     const entry = useChatStore.getState().threads.get(requestId)!
     expect(entry.error).not.toMatch(/[$¥]|USD|円/)
-    // 送信文はどこにも失われない（楽観的に追加したuser messageはエラーでもロールバックしない、
-    // 既存の全送信エラー共通の挙動）。
+    // 楽観的に追加した user message は、どの送信エラーでもロールバックしない
     expect(entry.messages).toHaveLength(1)
     expect(entry.messages[0].content).toBe('テスト送信文')
   })
@@ -1068,9 +1057,7 @@ describe('useChatStream', () => {
   })
 
   it('編集送信が SSE error で失敗したら置換前の枝へロールバックする', async () => {
-    // 編集は applyOptimisticEdit で対象 sequence 以降を即時置換する。SSE error 時に
-    // 置換前へ戻さないと、サーバーには新 sequence が無いのにクライアントは編集後のまま
-    // 残る（リロードで元に戻る不整合）。error 時は置換前の枝へ戻しつつエラーを表示する。
+    // サーバーに新 sequence が無いのにクライアントだけ編集後のまま残る不整合を防ぐ
     vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue('req-edit-err')
 
     useChatStore.getState().setMessages('thread-edit-err', [
@@ -1143,8 +1130,7 @@ describe('useChatStream', () => {
     ])
     // 無音で戻さず、失敗をエラー表示で知らせる
     expect(entry.error).toContain('AIの応答を生成できませんでした')
-    // 編集モードを復帰させる。applyOptimisticEdit が editingMessageId を null にしたまま
-    // だと、編集欄が閉じたうえに入力中の編集文がどこにも残らず、書き直しを強いられる。
+    // 編集モードを復帰させないと、入力中の編集文が消えて書き直しを強いられる
     expect(entry.editingMessageId).toBe('u-follow')
   })
 
@@ -1486,9 +1472,7 @@ describe('useChatStream', () => {
   })
 
   it('sendMessage is a no-op while the thread is streaming', async () => {
-    // ストリーミング中の再送信を許すと、appendDelta が「最後の assistant メッセージ」へ
-    // 盲目に追記するため直前の楽観メッセージが壊れ、abortRef も上書きされて
-    // 先行ストリームを中断できなくなる。streaming 中は送信自体を拒否する。
+    // 再送信を許すと appendDelta が直前の楽観メッセージを壊し、先行ストリームも中断できなくなる
     useChatStore
       .getState()
       .setMessages('thread-streaming-guard', [
@@ -1760,6 +1744,77 @@ describe('useChatStream', () => {
       expect(entry.versionStateIsStale).toBe(true)
       expect(entry.traceDraft).toEqual([])
       expect(entry.streamingPhase).toBeNull()
+    })
+  })
+
+  describe('data-figure による図を書いている間の表示', () => {
+    // 図を見直し終えるまでサーバーは本文を止めるので、その間を phase で示す
+    it.each([
+      ['書き始めの合図だけが届いた間は figure', [true], 'figure'],
+      ['終わりの合図が届いたら generating に戻る', [true, false], 'generating'],
+    ] as const)('%s', async (_, drawings, expected) => {
+      const requestId = 'req-figure'
+      vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
+      const { response } = createOpenSSEResponse([
+        sseEvent({ type: 'start', messageId: 'a-new' }),
+        sseEvent({
+          type: 'data-thread',
+          data: { threadId: 'thread-figure', requestToken: requestId },
+        }),
+        sseEvent({ type: 'text-start', id: 'tp-1' }),
+        sseEvent({ type: 'text-delta', id: 'tp-1', delta: '説明です。\n' }),
+        ...drawings.map((drawing) => sseEvent({ type: 'data-figure', data: { drawing } })),
+      ])
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(response)
+
+      const { result } = renderHook(() => useChatStream('thread-figure'), { wrapper: TestWrapper })
+      act(() => {
+        result.current.sendMessage('図で教えて', { threadId: 'thread-figure' })
+      })
+
+      await waitFor(() => {
+        const entry = useChatStore.getState().threads.get('thread-figure')
+        expect(entry?.streamingPhase).toBe(expected)
+        expect(entry?.messages.at(-1)?.content).toBe('説明です。\n')
+      })
+    })
+
+    // サーバーは図を見直す途中で失敗すると、終わりの合図を送らずに error を送るか、接続を切る
+    it.each([
+      [
+        'error で終わる',
+        [sseEvent({ type: 'error', errorCode: 'generation_failed', errorText: 'failed' })],
+      ],
+      ['合図なしで接続が切れる', []],
+    ] as const)('図を見直す途中で%s場合も、待ちの表示を残さない', async (_, tail) => {
+      const requestId = 'req-figure-failed'
+      vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue(requestId)
+      const response = createSSEResponse([
+        sseEvent({ type: 'start', messageId: 'a-new' }),
+        sseEvent({
+          type: 'data-thread',
+          data: { threadId: 'thread-figure-failed', requestToken: requestId },
+        }),
+        sseEvent({ type: 'text-start', id: 'tp-1' }),
+        sseEvent({ type: 'text-delta', id: 'tp-1', delta: '説明です。\n' }),
+        sseEvent({ type: 'data-figure', data: { drawing: true } }),
+        ...tail,
+      ])
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(response)
+
+      const { result } = renderHook(() => useChatStream('thread-figure-failed'), {
+        wrapper: TestWrapper,
+      })
+      act(() => {
+        result.current.sendMessage('図で教えて', { threadId: 'thread-figure-failed' })
+      })
+
+      await waitFor(() => {
+        const entry = useChatStore.getState().threads.get('thread-figure-failed')
+        expect(entry?.status).toBe('idle')
+        expect(entry?.streamingPhase).toBeNull()
+        expect(entry?.error).not.toBeNull()
+      })
     })
   })
 

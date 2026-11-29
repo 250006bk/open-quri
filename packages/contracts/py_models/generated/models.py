@@ -160,6 +160,66 @@ class MaterialDocumentDetail(BaseModel):
     ] = None
 
 
+class NotePageReference(BaseModel):
+    document_id: Annotated[
+        UUID | None,
+        Field(
+            description="記入元のドキュメントのID。ドキュメントが削除されると null になり、ページ番号は残る",
+            examples=["550e8400-e29b-41d4-a716-446655440010"],
+        ),
+    ]
+    page_number: Annotated[
+        int,
+        Field(
+            description="記入時のページ番号（1 始まり）。教材の差し替えで今の PDF の総ページ数を超えることがあり、\n移動できるかはクライアントが表示中のドキュメントに対して判定する。\n",
+            examples=[3],
+            ge=1,
+        ),
+    ]
+
+
+class CreateNotePageReference(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    document_id: Annotated[
+        UUID,
+        Field(
+            description="記入時に表示していたドキュメントのID。対象の教材に属する PDF のドキュメントに限る",
+            examples=["550e8400-e29b-41d4-a716-446655440010"],
+        ),
+    ]
+    page_number: Annotated[
+        int,
+        Field(
+            description="記入時にビューアが現在ページとしていたページ番号（1 始まり）。\n今の PDF の総ページ数とは照合しない（差し替えでページが減った直後の保存を拒否しないため）\n",
+            examples=[3],
+            ge=1,
+            le=100000,
+        ),
+    ]
+
+
+class NoteBody(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="メモの本文。装飾のないプレーンな文字列で、記法や HTML として解釈しない。改行を含められる。\nJavaScript の `String.prototype.trim` が取り除く文字だけからなる本文は不可。空でない本文の前後の空白は削らない。\nU+0000 は含められない（PostgreSQL の text 型に保存できないため）。\n長さはコードポイント単位で数える（JavaScript の `String.length` とは異なる）。\n",
+            examples=["勾配は出力側から伝わる"],
+            max_length=10000,
+            min_length=1,
+            pattern="^[\\u0009-\\u000D\\u0020\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]*[^\\u0000\\u0009-\\u000D\\u0020\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF][^\\u0000]*$",
+        ),
+    ]
+
+
+class UpdateNoteRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    body: NoteBody
+
+
 class QuestionType(StrEnum):
     yes_no = "yes_no"
 
@@ -259,7 +319,7 @@ class ErrorResponse(BaseModel):
     error_code: Annotated[
         str | None,
         Field(
-            description="機械可読のエラー識別子。`active_job_exists` / `material_not_indexed` / `material_not_attached_to_lecture` / `no_topic_attached` / `lambda_invoke_failed` / `invalid_explanation` / `quiz_disabled` / `document_not_found` / `reference_document_required` のいずれか。\n既存エラーは error_code 未設定で互換。\n"
+            description="機械可読のエラー識別子。`active_job_exists` / `material_not_indexed` / `material_not_attached_to_lecture` / `no_topic_attached` / `lambda_invoke_failed` / `invalid_explanation` / `quiz_disabled` / `document_not_found` / `reference_document_required` / `annotation_limit_reached` / `annotation_id_conflict` のいずれか。\n既存エラーは error_code 未設定で互換。\n"
         ),
     ] = None
 
@@ -711,6 +771,13 @@ class MaterialBase(BaseModel):
 
 
 class MaterialListItem(MaterialBase):
+    revision_date_display_enabled: Annotated[
+        bool | None,
+        Field(
+            description="選ばれたドキュメントの改訂日時（`document.revised_at`）を受講生の教材一覧に表示するか。教材単位の設定。\ntrue は表示する、false は表示しない（デフォルト）。\n省略された場合も表示しない。旧サーバーでは省略される。\n`document` が省略された場合は、この値にかかわらず改訂日時を表示しない。\n値は教材の設定で決まり、閲覧者によって変わらない。\n",
+            examples=[False],
+        ),
+    ] = None
     course_title: Annotated[
         str | None,
         Field(
@@ -749,6 +816,54 @@ class MaterialListItem(MaterialBase):
             examples=["第1回 大規模言語モデルの基礎"],
         ),
     ] = None
+
+
+class Note(BaseModel):
+    id: Annotated[
+        UUID,
+        Field(
+            description="注釈のID。ID は注釈の種類をまたいで一意",
+            examples=["7c9e6679-7425-40de-944b-e07fc1f90ae7"],
+        ),
+    ]
+    kind: Annotated[
+        Literal["note"],
+        Field(description="注釈の種類。メモは `note`。作成後は変わらない"),
+    ]
+    body: Annotated[
+        str,
+        Field(
+            description="メモの本文。プレーンな文字列で、記法や HTML として解釈しない。改行を含むことがある"
+        ),
+    ]
+    page: Annotated[
+        NotePageReference | None,
+        Field(
+            description="記入時のページ参照。ページ参照なしで作ったメモ（Notebook の教材など）は null"
+        ),
+    ]
+    created_at: Annotated[
+        AwareDatetime,
+        Field(
+            description="作成日時。作成後は変わらず、新着順の基準になる",
+            examples=["2026-11-18T10:00:00Z"],
+        ),
+    ]
+
+
+class CreateNoteRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    id: Annotated[
+        UUID,
+        Field(
+            description="クライアントが発行する注釈のID。以降の更新・再送でも同じIDを使う。\n推測できないよう UUIDv4（乱数）で発行する（推測できる ID は他の利用者に先に使われ、作成が 409 になりうる）\n",
+            examples=["7c9e6679-7425-40de-944b-e07fc1f90ae7"],
+        ),
+    ]
+    body: NoteBody
+    page: CreateNotePageReference | None = None
 
 
 class QuizQuestionItem(BaseModel):
@@ -1011,6 +1126,16 @@ class MaterialDetail(MaterialBase):
             examples=["1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU"],
         ),
     ] = None
+
+
+class Annotation(RootModel[Note]):
+    root: Annotated[
+        Note,
+        Field(
+            description="教材に書いた注釈。`kind` で種類が分かれ、種類ごとに項目が違う。今の種類は `note`（メモ）だけで、種類は今後増える。\nクライアントは知らない `kind` の注釈を表示せずに無視する\n",
+            discriminator="kind",
+        ),
+    ]
 
 
 class ChatRequest(BaseModel):

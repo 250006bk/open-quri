@@ -35,19 +35,8 @@ testpaths = ["tests"]
 asyncio_mode = "auto"
 
 [tool.ruff]
-line-length = 100
-target-version = "py313"
+extend = "../../packages/ruff-config/ruff.toml"
 
-[tool.ruff.lint]
-select = [
-    "E",  # pycodestyle errors
-    "W",  # pycodestyle warnings
-    "F",  # pyflakes
-    "I",  # isort
-    "B",  # flake8-bugbear
-    "C4", # flake8-comprehensions
-    "UP", # pyupgrade
-]
-ignore = [
-    "E501", # line too long (handled by formatter)
-]
+[tool.ruff.lint.per-file-ignores]
+# クイズのスタブは引数を使わないが、OpenAPI に契約どおりの path と body を出すために宣言する
+"src/presentation/rest/quiz.py" = ["ARG001"]

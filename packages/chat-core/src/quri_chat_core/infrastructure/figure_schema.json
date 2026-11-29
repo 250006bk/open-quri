@@ -1,0 +1,1134 @@
+[
+  {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "quri-figure",
+    "title": "QuriFigure",
+    "$comment": "ChatBot の回答の quri-figure コードブロックに書く JSON（図の形式）。ADR: quri の docs/adr/20261112T0722_adr_chatbot-answer-figures.md",
+    "description": "図の種類（kind）と値だけを持つ。描き方の指定やプログラムは含めず、learning-app が描く。discriminator は kind フィールド。",
+    "oneOf": [
+      {
+        "$ref": "schemas/steps.json"
+      },
+      {
+        "$ref": "schemas/function-plot.json"
+      },
+      {
+        "$ref": "schemas/vectors.json"
+      },
+      {
+        "$ref": "schemas/bars.json"
+      },
+      {
+        "$ref": "schemas/grid.json"
+      },
+      {
+        "$ref": "schemas/neural-network.json"
+      },
+      {
+        "$ref": "schemas/stack.json"
+      },
+      {
+        "$ref": "schemas/tree.json"
+      },
+      {
+        "$ref": "schemas/scatter.json"
+      },
+      {
+        "$ref": "schemas/sequence.json"
+      }
+    ]
+  },
+  {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "schemas/bars.json",
+    "title": "QuriFigureBars",
+    "description": "量の比較。値の幅が広いときは対数の目盛りにする。",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "kind",
+      "caption",
+      "items"
+    ],
+    "properties": {
+      "kind": {
+        "const": "bars"
+      },
+      "title": {
+        "$ref": "common.json#/$defs/title"
+      },
+      "caption": {
+        "$ref": "common.json#/$defs/caption"
+      },
+      "y": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "縦軸の名前"
+          },
+          "log": {
+            "type": "boolean",
+            "description": "10 のべき乗の対数の目盛りにする"
+          }
+        }
+      },
+      "items": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 12,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "label",
+            "value"
+          ],
+          "properties": {
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "棒の名前"
+            },
+            "value": {
+              "type": "number"
+            },
+            "emphasis": {
+              "$ref": "common.json#/$defs/emphasis"
+            }
+          }
+        }
+      }
+    },
+    "if": {
+      "properties": {
+        "y": {
+          "type": "object",
+          "properties": {
+            "log": {
+              "const": true
+            }
+          },
+          "required": [
+            "log"
+          ]
+        }
+      },
+      "required": [
+        "y"
+      ]
+    },
+    "then": {
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "$comment": "対数の目盛りでは 0 以下の値を描けない"
+  },
+  {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "schemas/common.json",
+    "title": "QuriFigureCommon",
+    "description": "図の種類をまたいで使う定義。",
+    "$defs": {
+      "point": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        },
+        "minItems": 2,
+        "maxItems": 2,
+        "title": "QuriFigurePoint",
+        "description": "座標 [x, y]"
+      },
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120,
+        "description": "図の題"
+      },
+      "caption": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "図が示すことを 1 文で書いたもの。図の下の説明と aria-label に使う"
+      },
+      "index": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "同じ図の中の要素を指す 0 始まりの番号"
+      },
+      "emphasis": {
+        "type": "boolean",
+        "description": "強調する要素。色はアプリが決める（モデルは色の値を書かない）。1 枚の図で 2 つまでを目安にする"
+      },
+      "axis": {
+        "title": "QuriFigureAxis",
+        "type": "object",
+        "additionalProperties": false,
+        "description": "軸。log は 10 のべき乗の対数の目盛り",
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "軸の名前"
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "log": {
+            "type": "boolean"
+          }
+        },
+        "if": {
+          "properties": {
+            "log": {
+              "const": true
+            }
+          },
+          "required": [
+            "log"
+          ]
+        },
+        "then": {
+          "properties": {
+            "min": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "max": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "$comment": "対数の目盛りでは 0 以下を描けないので、min と max を 0 より大きくする"
+      }
+    },
+    "$comment": "図の形式は保存済みの回答に残るので、項目を足す・上限を緩める変更だけにする。消す・狭める・名前を変える変更は過去の回答の図を消す"
+  },
+  {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "schemas/function-plot.json",
+    "title": "QuriFigureFunctionPlot",
+    "description": "関数の形、変化、分布、学習曲線のようなデータの線。",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "kind",
+      "caption"
+    ],
+    "properties": {
+      "kind": {
+        "const": "function_plot"
+      },
+      "title": {
+        "$ref": "common.json#/$defs/title"
+      },
+      "caption": {
+        "$ref": "common.json#/$defs/caption"
+      },
+      "x": {
+        "$ref": "common.json#/$defs/axis"
+      },
+      "y": {
+        "$ref": "common.json#/$defs/axis"
+      },
+      "series": {
+        "title": "QuriFigureFunctionPlotSeries",
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 4,
+        "description": "x の式で描く線",
+        "items": {
+          "title": "QuriFigureFunctionSeries",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "label",
+            "expr"
+          ],
+          "properties": {
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "線の名前"
+            },
+            "expr": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "x の式。使えるのは x、数、+ - * / **（^）、括弧、pi、e、sin cos tan exp log sqrt abs tanh min max だけ。アプリは eval を使わず、決めた記号だけを扱う計算器で評価する"
+            },
+            "emphasis": {
+              "$ref": "common.json#/$defs/emphasis"
+            }
+          }
+        }
+      },
+      "data": {
+        "title": "QuriFigureFunctionPlotData",
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 4,
+        "description": "点を結んで描く線（学習曲線や時系列など）",
+        "items": {
+          "title": "QuriFigureDataSeries",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "label",
+            "points"
+          ],
+          "properties": {
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "線の名前"
+            },
+            "points": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 200,
+              "items": {
+                "$ref": "common.json#/$defs/point"
+              }
+            },
+            "emphasis": {
+              "$ref": "common.json#/$defs/emphasis"
+            }
+          }
+        }
+      },
+      "marks": {
+        "type": "array",
+        "maxItems": 4,
+        "description": "縦の補助線",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "x",
+            "label"
+          ],
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "補助線の説明"
+            }
+          }
+        }
+      }
+    },
+    "anyOf": [
+      {
+        "required": [
+          "series"
+        ],
+        "properties": {
+          "series": {
+            "$ref": "#/properties/series"
+          }
+        }
+      },
+      {
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/properties/data"
+          }
+        }
+      }
+    ],
+    "if": {
+      "required": [
+        "series"
+      ]
+    },
+    "then": {
+      "required": [
+        "x"
+      ],
+      "properties": {
+        "x": {
+          "type": "object",
+          "required": [
+            "min",
+            "max"
+          ]
+        }
+      }
+    },
+    "$comment": "線が 1 本もない図は描けないので、series と data の少なくとも一方を必須にする。式の線は x の範囲がないと描けないので、series があるときは x.min と x.max を必須にする。series と data を合わせて 4 本までであることは、読み取る関数で確かめる"
+  },
+  {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "schemas/grid.json",
+    "title": "QuriFigureGrid",
+    "description": "行列のマス目や表。変形の前と後は、表を 2〜3 枚並べる。",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "kind",
+      "caption",
+      "panels"
+    ],
+    "properties": {
+      "kind": {
+        "const": "grid"
+      },
+      "title": {
+        "$ref": "common.json#/$defs/title"
+      },
+      "caption": {
+        "$ref": "common.json#/$defs/caption"
+      },
+      "panels": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 3,
+        "items": {
+          "$ref": "#/$defs/panel"
+        }
+      }
+    },
+    "$defs": {
+      "panel": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "cells"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "表の題"
+          },
+          "row_labels": {
+            "type": "array",
+            "maxItems": 12,
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          "col_labels": {
+            "type": "array",
+            "maxItems": 12,
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          "cells": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 12,
+              "items": {
+                "type": [
+                  "string",
+                  "number"
+                ],
+                "maxLength": 40
+              }
+            }
+          },
+          "highlight": {
+            "type": "array",
+            "maxItems": 24,
+            "description": "強調するマスの [行, 列]",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "common.json#/$defs/index"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        "title": "QuriFigureGridPanel",
+        "description": "マス目 1 枚。前と後を並べるときは 2〜3 枚にする"
+      }
+    }
+  },
+  {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "schemas/neural-network.json",
+    "title": "QuriFigureNeuralNetwork",
+    "description": "ニューラルネットワークのニューロンを丸、つながりを線で描く。2 枚並べて比べられる。",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "kind",
+      "caption",
+      "panels"
+    ],
+    "properties": {
+      "kind": {
+        "const": "neural_network"
+      },
+      "title": {
+        "$ref": "common.json#/$defs/title"
+      },
+      "caption": {
+        "$ref": "common.json#/$defs/caption"
+      },
+      "panels": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 2,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "neurons",
+            "connect"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "パネルの題"
+            },
+            "neurons": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 5,
+              "description": "入力から出力へ、層ごとのニューロンの数",
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8
+              }
+            },
+            "layer_labels": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "type": "string",
+                "maxLength": 40
+              }
+            },
+            "connect": {
+              "enum": [
+                "full",
+                "local"
+              ],
+              "description": "full は次の層の全部へ、local は近い kernel 個へつなぐ"
+            },
+            "kernel": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4,
+              "description": "local のときにつなぐ数。省略時は 3。共有する重みを色で見分けるため 4 まで"
+            },
+            "shared": {
+              "type": "boolean",
+              "description": "local のつながりが同じ重みを共有するか"
+            },
+            "dropped": {
+              "type": "array",
+              "maxItems": 20,
+              "description": "止めたニューロンの [層, 番号]",
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "common.json#/$defs/index"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "connect": {
+                "const": "full"
+              }
+            }
+          },
+          "then": {
+            "$comment": "全結合では kernel と重みの共有を描けないので、指定させない",
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "kernel"
+                  ]
+                },
+                {
+                  "required": [
+                    "shared"
+                  ],
+                  "properties": {
+                    "shared": {
+                      "const": true
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "schemas/scatter.json",
+    "title": "QuriFigureScatter",
+    "description": "点の散らばり、回帰直線、決定境界、クラスタ。",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "kind",
+      "caption",
+      "groups"
+    ],
+    "properties": {
+      "kind": {
+        "const": "scatter"
+      },
+      "title": {
+        "$ref": "common.json#/$defs/title"
+      },
+      "caption": {
+        "$ref": "common.json#/$defs/caption"
+      },
+      "x": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "軸の名前"
+          }
+        }
+      },
+      "y": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "軸の名前"
+          }
+        }
+      },
+      "equal_axes": {
+        "type": "boolean",
+        "description": "縦横の目盛りを同じ縮尺にする"
+      },
+      "groups": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 4,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "label",
+            "points"
+          ],
+          "properties": {
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "点の集まりの名前"
+            },
+            "points": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 60,
+              "items": {
+                "$ref": "common.json#/$defs/point"
+              }
+            },
+            "emphasis": {
+              "$ref": "common.json#/$defs/emphasis"
+            }
+          }
+        }
+      },
+      "lines": {
+        "type": "array",
+        "maxItems": 4,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "from",
+            "to"
+          ],
+          "properties": {
+            "from": {
+              "$ref": "common.json#/$defs/point"
+            },
+            "to": {
+              "$ref": "common.json#/$defs/point"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "線の名前"
+            },
+            "dashed": {
+              "type": "boolean"
+            },
+            "emphasis": {
+              "$ref": "common.json#/$defs/emphasis"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "schemas/sequence.json",
+    "title": "QuriFigureSequence",
+    "description": "誰が誰に何を渡すかを、時間の順に上から下へ描く。",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "kind",
+      "caption",
+      "actors",
+      "messages"
+    ],
+    "properties": {
+      "kind": {
+        "const": "sequence"
+      },
+      "title": {
+        "$ref": "common.json#/$defs/title"
+      },
+      "caption": {
+        "$ref": "common.json#/$defs/caption"
+      },
+      "actors": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 5,
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        }
+      },
+      "messages": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 10,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "from",
+            "to",
+            "label"
+          ],
+          "properties": {
+            "from": {
+              "$ref": "common.json#/$defs/index"
+            },
+            "to": {
+              "$ref": "common.json#/$defs/index"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "渡すもの"
+            },
+            "reply": {
+              "type": "boolean",
+              "description": "返事を点線の矢印で描く"
+            },
+            "emphasis": {
+              "$ref": "common.json#/$defs/emphasis"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "schemas/stack.json",
+    "title": "QuriFigureStack",
+    "description": "箱を縦に積み、矢印でつなぐ。処理の流れ、システムの構成、モデルのブロックの並び。残差などの横の流れも描く。",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "kind",
+      "caption",
+      "blocks"
+    ],
+    "properties": {
+      "kind": {
+        "const": "stack"
+      },
+      "title": {
+        "$ref": "common.json#/$defs/title"
+      },
+      "caption": {
+        "$ref": "common.json#/$defs/caption"
+      },
+      "direction": {
+        "enum": [
+          "up",
+          "down"
+        ],
+        "description": "矢印の向き。up（省略時）は最初の箱を一番下に置いて上へ、down は一番上に置いて下へ進む"
+      },
+      "blocks": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 8,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "label"
+          ],
+          "properties": {
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "箱の名前"
+            },
+            "detail": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "description": "箱の補足"
+            },
+            "emphasis": {
+              "$ref": "common.json#/$defs/emphasis"
+            }
+          }
+        }
+      },
+      "skips": {
+        "type": "array",
+        "maxItems": 6,
+        "description": "残差やスキップ接続のように、箱を飛ばしてつなぐ横の流れ（blocks の番号）",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "from",
+            "to"
+          ],
+          "properties": {
+            "from": {
+              "$ref": "common.json#/$defs/index"
+            },
+            "to": {
+              "$ref": "common.json#/$defs/index"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "横の流れの名前"
+            }
+          }
+        }
+      },
+      "repeat": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to",
+          "label"
+        ],
+        "description": "何回も重ねる箱の範囲（blocks の番号）。重ねる箱は 1 回だけ描く",
+        "properties": {
+          "from": {
+            "$ref": "common.json#/$defs/index"
+          },
+          "to": {
+            "$ref": "common.json#/$defs/index"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "重ねる回数（例: × 6）"
+          }
+        }
+      }
+    }
+  },
+  {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "schemas/steps.json",
+    "title": "QuriFigureSteps",
+    "description": "順番のある手順・処理の流れ。番号はアプリが振る。",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "kind",
+      "caption",
+      "items"
+    ],
+    "properties": {
+      "kind": {
+        "const": "steps"
+      },
+      "title": {
+        "$ref": "common.json#/$defs/title"
+      },
+      "caption": {
+        "$ref": "common.json#/$defs/caption"
+      },
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 7,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "label"
+          ],
+          "properties": {
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "手順の名前。番号は書かない"
+            },
+            "detail": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "description": "手順の補足"
+            }
+          }
+        }
+      },
+      "repeat": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to"
+        ],
+        "description": "くり返す手順の範囲（items の番号）",
+        "properties": {
+          "from": {
+            "$ref": "common.json#/$defs/index"
+          },
+          "to": {
+            "$ref": "common.json#/$defs/index"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "くり返しの説明"
+          }
+        }
+      }
+    }
+  },
+  {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "schemas/tree.json",
+    "title": "QuriFigureTree",
+    "description": "包含関係（入れ子の箱）、分類・決定木・確率の木（上から下への分岐）。",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "kind",
+      "caption",
+      "style",
+      "root"
+    ],
+    "properties": {
+      "kind": {
+        "const": "tree"
+      },
+      "title": {
+        "$ref": "common.json#/$defs/title"
+      },
+      "caption": {
+        "$ref": "common.json#/$defs/caption"
+      },
+      "style": {
+        "enum": [
+          "nested",
+          "branches"
+        ],
+        "description": "nested は子を親の箱の中に描く。branches は上から下へ枝分かれさせる"
+      },
+      "root": {
+        "$ref": "#/$defs/node"
+      }
+    },
+    "$defs": {
+      "node": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "ノードの名前"
+          },
+          "detail": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "ノードの補足"
+          },
+          "edge_label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "親からの線のラベル（確率や条件）"
+          },
+          "emphasis": {
+            "$ref": "common.json#/$defs/emphasis"
+          },
+          "children": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/$defs/node"
+            }
+          }
+        },
+        "title": "QuriFigureTreeNode"
+      }
+    },
+    "$comment": "深さ 4 段・葉 8 個までは、JSON Schema で書けないので読み取る関数で確かめる"
+  },
+  {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "schemas/vectors.json",
+    "title": "QuriFigureVectors",
+    "description": "2 次元のベクトルと点。縦横の目盛りは常に同じ縮尺で描く。",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "kind",
+      "caption",
+      "vectors"
+    ],
+    "properties": {
+      "kind": {
+        "const": "vectors"
+      },
+      "title": {
+        "$ref": "common.json#/$defs/title"
+      },
+      "caption": {
+        "$ref": "common.json#/$defs/caption"
+      },
+      "vectors": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 8,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "from",
+            "to"
+          ],
+          "properties": {
+            "from": {
+              "$ref": "common.json#/$defs/point"
+            },
+            "to": {
+              "$ref": "common.json#/$defs/point"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "ベクトルの名前"
+            },
+            "emphasis": {
+              "$ref": "common.json#/$defs/emphasis"
+            }
+          }
+        }
+      },
+      "points": {
+        "type": "array",
+        "maxItems": 8,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "at"
+          ],
+          "properties": {
+            "at": {
+              "$ref": "common.json#/$defs/point"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "点の名前"
+            }
+          }
+        }
+      }
+    }
+  }
+]

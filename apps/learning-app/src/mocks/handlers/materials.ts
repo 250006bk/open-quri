@@ -8,18 +8,7 @@ import {
 } from './users'
 import { isCourseClosed } from '@/lib/course-closure'
 
-// コース・講義タイトルは ja/en を両持ちし、`resolveLocalized` (users.ts) で currentLocale に
-// 応じて解決する。実 backend は read 経路で `user_settings.display_locale` を解決し、副言語
-// 未登録時は主言語へフォールバックして単一 `title` で返す。MSW でもこの意味論を再現する。
-// （レスポンス shape は単一 `title` のまま。教材タイトル `def.title` は対象外。）
-
-// Mock data for openapi-fetch (courses/lectures list endpoints)
-// - llm-2026s: ja 主言語・英訳ありコース（lecture-05 のみ英訳なし＝講義単位フォールバック）
-// - dl-2026s: ja 主言語・英訳なしコース（en 設定でも ja 値＝コース単位フォールバック）
-// - ml-intro: en 主言語・日本語訳なしコース（ja 設定でも en 値＝逆方向フォールバック）
-// - machine-learning-101: 講師質問デモ用コース（instructor_question_enabled: true）
-// - ai-seminar-2026s: 理解度チェック無効デモ用コース（quiz_disabled: true）
-// - nlp-2025f: 提供終了デモ用コース（closes_at が過去。実 backend と同様に教材一覧は空で返す）
+// コース・講義タイトルは実 backend と同じく表示言語で解決し、単一の `title` で返す
 const mockCourseList: Array<{
   slug: string
   titles: Localized
@@ -32,6 +21,7 @@ const mockCourseList: Array<{
   closes_at?: string | null
 }> = [
   {
+    // lecture-05 だけ英訳が無く、講義単位でフォールバックする
     slug: 'llm-2026s',
     titles: {
       ja: 'LLM講座 2026 Spring',
@@ -42,20 +32,21 @@ const mockCourseList: Array<{
     instructor_question_enabled: false,
   },
   {
+    // 英訳が無く、en 設定でも ja を返す
     slug: 'dl-2026s',
     titles: { ja: '深層学習 応用講座 2026 Spring' },
     start_date: '2026-04-15',
     instructor_question_enabled: false,
   },
   {
+    // en 主言語で日本語訳が無く、ja 設定でも en を返す
     slug: 'ml-intro',
     titles: { en: 'Intro to Machine Learning 2026' },
     start_date: null,
     instructor_question_enabled: false,
   },
   {
-    // 講師質問フロー（Story 6）のデモ用コース。
-    // instructor_question_enabled: true / window_days: 7 で受付判定が機能する。
+    // 講師質問フロー（Story 6）のデモ用
     slug: 'machine-learning-101',
     titles: { ja: '機械学習入門', en: 'Introduction to Machine Learning' },
     start_date: '2026-06-01',
@@ -63,8 +54,7 @@ const mockCourseList: Array<{
     instructor_question_window_days: 7,
   },
   {
-    // 理解度チェックを運用しないコースのデモ用。
-    // quiz_disabled: true で learning-app の quiz 関連 UI が一切表示されない。
+    // 理解度チェックを運用しないコースのデモ用
     slug: 'ai-seminar-2026s',
     titles: { ja: 'AI応用セミナー 2026 Spring', en: 'Applied AI Seminar 2026 Spring' },
     start_date: '2026-05-01',
@@ -72,6 +62,7 @@ const mockCourseList: Array<{
     quiz_disabled: true,
   },
   {
+    // 提供終了のデモ用。実 backend と同様に教材一覧は空で返す
     slug: 'nlp-2025f',
     titles: { ja: '自然言語処理 2025 Fall', en: 'Natural Language Processing 2025 Fall' },
     start_date: '2025-10-01',
@@ -145,8 +136,7 @@ const mockLectures: Record<
       scheduled_at: null,
     },
   ],
-  // 理解度チェック無効デモ用。scheduled_at あり（is_quiz_available: true）でも
-  // コース単位の quiz_disabled: true が優先されて quiz UI が非表示になることを確認できる。
+  // scheduled_at があっても、コース単位の quiz_disabled が優先されて quiz UI が出ないことを確認する
   'ai-seminar-2026s': [
     {
       slug: 'lecture-01',
@@ -161,12 +151,7 @@ const mockLectures: Record<
       scheduled_at: '2025-10-08T10:00:00+09:00',
     },
   ],
-  // 講師質問デモ用。各 slug で受付状態が異なる。
-  // - lecture-01: 受付中（scheduled_at 3日前、window 7日 → 今日は期間内）
-  // - lecture-guest: 除外（instructor_question_excluded: true）
-  // - lecture-closed: 受付終了（instructor_question_closes_at が過去）
-  // - lecture-future: 受付前（instructor_question_opens_at が未来）
-  // 日付経過で状態が変わらないよう、受付日時は起動時刻からの相対値にする。
+  // slug ごとに受付状態を変える。日付経過で状態が変わらないよう、起動時刻からの相対値にする
   'machine-learning-101': [
     {
       slug: 'lecture-01',
@@ -232,8 +217,7 @@ const lectureMaterials: Record<
       external_url: 'https://example.com/llm-history',
     },
     {
-      // 非 HTTP(S) URI を持つ LinkDocument。API は external_url: null で返すため
-      // learning-app 側でクリック不可カードとして表示される。
+      // 非 HTTP(S) URI の LinkDocument は API が external_url: null で返し、クリック不可カードになる
       suffix: 'mat-3',
       title: 'Notion メモ（非対応スキーマ）',
       document_type: 'link',
@@ -296,9 +280,7 @@ const defaultMaterials = [
   },
 ]
 
-// 動作確認用のサンプル教材。権利保護のためリポジトリには同梱しない。
-// 手元で教材ビューアを確認する場合は、ルート README「動作確認用のサンプル教材」に従い
-// 任意の PDF / ipynb を public/ に同名で配置する（未配置なら 404 になる）。
+// 権利保護のため同梱しない。ルート README「動作確認用のサンプル教材」に従い public/ に置く（未配置なら 404）
 const SAMPLE_PDF_PORTRAIT = '/sample_portrait.pdf'
 const SAMPLE_PDF_LANDSCAPE = '/sample_landscape.pdf'
 const SAMPLE_NOTEBOOK = '/sample_notebook.ipynb'
@@ -315,8 +297,7 @@ function getSampleFileUrl(title: string): string {
     : SAMPLE_PDF_PORTRAIT
 }
 
-// 多言語教材のデモ。教材の主言語は日本語（コース主言語 ja）で、ここに載せた教材だけ英語版を持つ。
-// 英語版は改訂日時も日本語版と別にして、一覧・閲覧が選ばれた版の値を表示することを確認できる。
+// ここに載せた教材だけ英語版を持ち、改訂日時も分けて、選ばれた版の値を表示することを確認する
 const englishTitles: Record<string, string> = {
   'llm-2026s-lecture-01-mat-1': 'Lecture slides',
   'llm-2026s-course-mat-1': 'Course syllabus',
@@ -348,10 +329,7 @@ function documentsOf(materialId: string, japaneseTitle: string): MockDocument[] 
   return documents
 }
 
-/**
- * 通常閲覧の言語解決（設定言語 → 英語 → コース主言語 → 残りの言語コード昇順）。
- * 実 backend と同じ順序で選ぶ。
- */
+/** 実 backend と同じく、設定言語 → 英語 → コース主言語 → 残りの言語コード昇順で選ぶ */
 function resolveDocument(documents: MockDocument[]): MockDocument {
   for (const locale of [getCurrentLocale(), 'en', COURSE_PRIMARY_LOCALE]) {
     const document = documents.find((d) => d.locale === locale)
@@ -490,7 +468,20 @@ function toMaterialListItem<
 >(material: T) {
   const { content_url, ...listItem } = withSelectedDocument(material)
   void content_url
-  return listItem
+  // 一覧項目にだけある設定。モックには設定元がないため常に既定の「表示しない」を返す
+  return { ...listItem, revision_date_display_enabled: false }
+}
+
+export type MaterialDocumentInfo = { isPdf: boolean; documentIds: string[] }
+
+/** 注釈モックが、教材の存在とドキュメントの帰属・PDF 判定を引くための参照 */
+export function findMaterialDocumentInfo(materialId: string): MaterialDocumentInfo | null {
+  const material = getAllMaterials().find((m) => m.id === materialId)
+  if (!material) return null
+  return {
+    isPdf: material.file_type === 'pdf',
+    documentIds: documentsOf(material.id, material.title).map((d) => d.id),
+  }
 }
 
 export const materialsHandlers = [
@@ -550,8 +541,7 @@ export const materialsHandlers = [
     return HttpResponse.json(withSelectedDocument(material))
   }),
 
-  // 特定のドキュメント。言語は解決せず、指定された版だけを返す（引用・添付参照・ダウンロード用）。
-  // 存在しない ID（デモの `<教材ID>-deleted` など）は、削除済みの版として別のドキュメントへ置き換えず 404 になる。
+  // 言語を解決せず指定された版だけを返し、存在しない ID は別の版に置き換えず 404 にする
   http.get('/v1/documents/:documentId', async ({ params }) => {
     const { documentId } = params as { documentId: string }
     await delay(200)

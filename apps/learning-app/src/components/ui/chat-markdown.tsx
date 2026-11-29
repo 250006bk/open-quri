@@ -1,10 +1,37 @@
 import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown'
-import { Children, createContext, createElement, isValidElement, useContext } from 'react'
+import { ErrorBoundary } from 'react-error-boundary'
+import {
+  Children,
+  createContext,
+  createElement,
+  isValidElement,
+  lazy,
+  Suspense,
+  useContext,
+} from 'react'
 import type { ComponentProps, JSX, ReactElement } from 'react'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import { CodeBlock } from './code-block'
+
+/** 読み込みに失敗してから読み込み直すまでの時間。回答が流れている間に、届いた文字ごとに読み込み直さない。 */
+const FIGURE_RELOAD_DELAY_MS = 10_000
+
+/** 図のコードは図が出たときだけ読み込む。lazy は失敗を覚え続けるので、失敗したら少し待って作り直す。 */
+const loadChatFigureBlock = () =>
+  lazy(() =>
+    import('./chat-figure/chat-figure-block').catch((error: unknown) => {
+      setTimeout(() => {
+        ChatFigureBlock = loadChatFigureBlock()
+      }, FIGURE_RELOAD_DELAY_MS)
+      throw error
+    })
+  )
+let ChatFigureBlock = loadChatFigureBlock()
+
+/** モデルが図の形式（JSON）を書くコードブロックの言語名。 */
+const FIGURE_LANGUAGE_CLASS = 'language-quri-figure'
 
 type MarkdownElementProps<Tag extends keyof JSX.IntrinsicElements> = ComponentProps<Tag> &
   ExtraProps
@@ -12,6 +39,9 @@ type MarkdownElementProps<Tag extends keyof JSX.IntrinsicElements> = ComponentPr
 type MarkdownListItemState = { firstDirectionSource: ExtraProps['node'] }
 
 const MarkdownListContext = createContext<MarkdownListItemState | null>(null)
+
+/** 引用やリストの中か。chat-core は中の図を見直さないので、中の図は描かずにコードのまま出す。 */
+const NestedBlockContext = createContext(false)
 
 function cleanMarkdownElementProps<Tag extends keyof JSX.IntrinsicElements>(
   props: MarkdownElementProps<Tag>
@@ -47,9 +77,21 @@ function MarkdownListItem(props: MarkdownElementProps<'li'>) {
   const cleanProps = cleanMarkdownElementProps<'li'>(props)
   const state = { firstDirectionSource: findFirstDirectionSource(props.node) }
   return (
-    <MarkdownListContext.Provider value={state}>
-      <li {...cleanProps} dir="auto" lang="" />
-    </MarkdownListContext.Provider>
+    <NestedBlockContext.Provider value={true}>
+      <MarkdownListContext.Provider value={state}>
+        <li {...cleanProps} dir="auto" lang="" />
+      </MarkdownListContext.Provider>
+    </NestedBlockContext.Provider>
+  )
+}
+
+const AutoDirectionBlockquote = autoDirection('blockquote')
+
+function BlockquoteRenderer(props: MarkdownElementProps<'blockquote'>) {
+  return (
+    <NestedBlockContext.Provider value={true}>
+      <AutoDirectionBlockquote {...props} />
+    </NestedBlockContext.Provider>
   )
 }
 
@@ -71,30 +113,15 @@ function TableRenderer(props: MarkdownElementProps<'table'>) {
   return <table {...cleanProps} dir="ltr" lang="" />
 }
 
-const autoDirectionTags = [
-  'p',
-  'h1',
-  'h2',
-  'h3',
-  'h4',
-  'h5',
-  'h6',
-  'li',
-  'blockquote',
-  'th',
-  'td',
-] as const
+const autoDirectionTags = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'th', 'td'] as const
 
 const autoDirectionComponents = Object.fromEntries(
   autoDirectionTags.map((tag) => [tag, autoDirection(tag)])
 ) as Pick<Components, (typeof autoDirectionTags)[number]>
 
-/**
- * react-markdown の components.pre に渡すレンダラ。
- * fenced code block は <pre><code class="language-xxx">...</code></pre> で来るので、
- * 子要素から言語とコード本文を抽出して CodeBlock に委譲する。
- */
+/** fenced code block は <pre><code class="language-*"> で来るので、言語と本文を取り出し、図の形式は図に、それ以外は CodeBlock に委譲する */
 function PreRenderer({ children }: { children?: React.ReactNode }) {
+  const nested = useContext(NestedBlockContext)
   if (!isValidElement(children))
     return (
       <pre dir="ltr" lang="">
@@ -105,11 +132,21 @@ function PreRenderer({ children }: { children?: React.ReactNode }) {
   const props = codeEl.props as Record<string, unknown>
   const className = props.className as string | undefined
   const codeChildren = props.children as React.ReactNode
-  const language = /language-(\w+)/.exec(className ?? '')?.[1]
   const code = Children.toArray(codeChildren)
     .filter((c): c is string => typeof c === 'string')
     .join('')
     .replace(/\n$/, '')
+  if (!nested && className?.split(/\s+/).includes(FIGURE_LANGUAGE_CLASS)) {
+    return (
+      // 図の読み込みや描画に失敗しても、図だけを出さずに回答の本文は読めるようにする
+      <ErrorBoundary resetKeys={[code]} fallback={null}>
+        <Suspense fallback={null}>
+          <ChatFigureBlock code={code} />
+        </Suspense>
+      </ErrorBoundary>
+    )
+  }
+  const language = /language-(\w+)/.exec(className ?? '')?.[1]
   return <CodeBlock code={code} language={language} />
 }
 
@@ -161,6 +198,7 @@ export function ChatMarkdown({ children }: { children: string }) {
       components={{
         ...autoDirectionComponents,
         ...listDirectionComponents,
+        blockquote: BlockquoteRenderer,
         a: LinkRenderer,
         span: SpanRenderer,
         code: InlineCodeRenderer,

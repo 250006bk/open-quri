@@ -225,6 +225,20 @@ describe('SettingsDialog', () => {
     expect(screen.getByText(jaMessages.saving_indicator)).toBeInTheDocument()
   })
 
+  it('PATCH 失敗 (422) の後は dialog を閉じられる', async () => {
+    const user = userEvent.setup()
+    const onOpenChange = vi.fn()
+    mockGets({ settings: 'ja' })
+    mockApiPatch.mockResolvedValue(mockErrorResponse({ detail: 'unsupported', status: 422 }, 422))
+    renderDialog(onOpenChange)
+
+    await user.click(await screen.findByRole('radio', { name: 'English' }))
+    await screen.findByText(jaMessages.error_unsupported_locale)
+    await user.click(screen.getByRole('button', { name: /close/i }))
+
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
   it('PATCH 成功後に dialog を閉じて再 open しても、radio は新しい locale を保持する (cache 同期)', async () => {
     const user = userEvent.setup()
     // GET は初回 mount 時 ja。setQueryData で cache が書き戻されれば 2 回目以降は使われない。
@@ -292,7 +306,7 @@ describe('SettingsDialog', () => {
     await screen.findByText(jaMessages.error_load_title)
     expect(screen.getByText(jaMessages.error_load_description)).toBeInTheDocument()
 
-    // AppShell 用 ErrorBoundary 相当 (renderDialog の外側) は trigger しない
+    // WebShell 用 ErrorBoundary 相当 (renderDialog の外側) は trigger しない
     expect(screen.queryByText('ErrorBoundary')).toBeNull()
   })
 
@@ -308,8 +322,7 @@ describe('SettingsDialog', () => {
     await user.click(enRadio)
     await screen.findByText(jaMessages.save_success_toast)
 
-    // onSuccess (PATCH 204 コミット後) で 1 度だけ invalidate が配線される。
-    // どの query を弾くか (predicate の仕様) は i18n.test.ts のユニットテストに委譲する。
+    // どの query を弾くかは i18n.test.ts で確かめる
     expect(invalidateSpy).toHaveBeenCalledTimes(1)
   })
 

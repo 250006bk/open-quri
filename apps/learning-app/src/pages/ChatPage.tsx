@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, Navigate } from 'react-router-dom'
 import { ChatScreen } from '@/components/screen/chat/chat-screen'
 import type { CitationSourceItem } from '@/components/ui/citation-sources'
-import { CitationPreviewDialog } from '@/components/screen/_shared/citation-preview-dialog'
-import type { ChatMessageItem } from '@/features/chat'
 import {
+  CitationPreviewDialog,
+  type ChatMessageItem,
   hydrateThreadFromServer,
   useChatStream,
   useChatStore,
@@ -19,12 +19,14 @@ import {
   serverMessageToStore,
   useInstructorQuestionFlow,
   useMessageFeedback,
+  toContextItem,
+  toMaterialReference,
+  type ScopeRef,
 } from '@/features/chat'
+import { MaterialPreview } from '@/features/course'
 import { RecommendedQuestionsCard } from '@/features/recommendations'
-import { toContextItem, toMaterialReference } from '@/features/context'
 import type { PromptInputContextItem } from '@/components/ui/prompt-input'
 import { selectedMaterialDocument } from '@/lib/material-document'
-import type { ScopeRef } from '@/features/context'
 import { useApi, useClient } from '@/lib/api-context'
 import { useTranslation } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
@@ -251,8 +253,6 @@ export default function ChatPage() {
     ensureStoreThread()
     const references = thread?.references ?? []
     sendMessage(text, { threadId, references })
-    // chat_message_send: 既存スレッドへの送信（threadId が確定している）。
-    // course_slug / lecture_slug はスコープから取得できる場合のみ送る。
     const scopeType = effectiveScope?.type ?? 'none'
     trackEvent('chat_message_send', {
       screen_name: 'chat_thread',
@@ -495,7 +495,17 @@ export default function ChatPage() {
         }
       />
 
-      <CitationPreviewDialog source={previewSource} onClose={() => setPreviewSource(null)} />
+      <CitationPreviewDialog
+        source={previewSource}
+        onClose={() => setPreviewSource(null)}
+        renderPreview={(s) => (
+          <MaterialPreview
+            materialId={s.materialId}
+            documentId={s.documentId}
+            initialPage={s.pageNumber}
+          />
+        )}
+      />
     </>
   )
 }
