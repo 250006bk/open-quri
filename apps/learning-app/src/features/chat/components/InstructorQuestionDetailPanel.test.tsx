@@ -4,6 +4,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { LocaleProvider } from '@/app/LocaleProvider'
 import { useLocaleStore } from '@/stores/localeStore'
+import { resetLocaleDirectionTestState } from '@/test/locale-direction-test-utils'
 import { stubMatchMedia } from '@/test/matchMedia'
 import {
   InstructorQuestionDetailPanel,
@@ -110,40 +111,26 @@ describe('InstructorQuestionDetailPanel', () => {
 })
 
 describe('InstructorQuestionDetailPanel のスコープ名の言語', () => {
-  afterEach(() => {
-    act(() => useLocaleStore.setState({ locale: 'ja' }))
-    document.documentElement.lang = ''
-    document.documentElement.dir = ''
-  })
+  afterEach(() => act(() => resetLocaleDirectionTestState()))
 
-  function renderWithUiLocale(uiLocale: string, scopeLabel: string, scopeLabelLocale: string) {
+  it.each([
+    { ui: 'en', uiDir: 'ltr', label: '2026: أساسيات النماذج اللغوية', lang: 'ar', dir: 'rtl' },
+    { ui: 'ar', uiDir: 'rtl', label: 'Intro to LLMs', lang: 'en', dir: 'ltr' },
+  ])('$ui UI でスコープ名 $lang を $dir で表示する', ({ ui, uiDir, label, lang, dir }) => {
     stubMatchMedia(true)
-    act(() => useLocaleStore.setState({ locale: uiLocale }))
+    act(() => useLocaleStore.setState({ locale: ui }))
     render(
       <LocaleProvider>
         <InstructorQuestionDetailPanel
           open
           onOpenChange={() => {}}
-          detail={{ ...detail, scopeLabel, scopeLabelLocale }}
+          detail={{ ...detail, scopeLabel: label, scopeLabelLocale: lang }}
         />
       </LocaleProvider>
     )
-    return screen.getByText(scopeLabel)
-  }
 
-  it('英語 UI でもアラビア語のスコープ名を ar / RTL で表示する', () => {
-    const label = renderWithUiLocale('en', '2026: أساسيات النماذج اللغوية', 'ar')
-
-    expect(document.documentElement.dir).toBe('ltr')
-    expect(label).toHaveAttribute('lang', 'ar')
-    expect(label).toHaveAttribute('dir', 'rtl')
-  })
-
-  it('アラビア語 UI で英語へフォールバックしたスコープ名を en / LTR で表示する', () => {
-    const label = renderWithUiLocale('ar', 'Intro to LLMs', 'en')
-
-    expect(document.documentElement.dir).toBe('rtl')
-    expect(label).toHaveAttribute('lang', 'en')
-    expect(label).toHaveAttribute('dir', 'ltr')
+    expect(document.documentElement.dir).toBe(uiDir)
+    expect(screen.getByText(label)).toHaveAttribute('lang', lang)
+    expect(screen.getByText(label)).toHaveAttribute('dir', dir)
   })
 })

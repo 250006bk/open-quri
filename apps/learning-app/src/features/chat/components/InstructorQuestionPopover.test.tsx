@@ -3,46 +3,33 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { LocaleProvider } from '@/app/LocaleProvider'
 import { useLocaleStore } from '@/stores/localeStore'
+import { resetLocaleDirectionTestState } from '@/test/locale-direction-test-utils'
 import { InstructorQuestionPopover } from './InstructorQuestionPopover'
 
-function renderWithUiLocale(uiLocale: string, scopeLabel: string, scopeLabelLocale: string) {
-  act(() => useLocaleStore.setState({ locale: uiLocale }))
-  render(
-    <LocaleProvider>
-      <InstructorQuestionPopover
-        open
-        onOpenChange={() => {}}
-        canAskInstructor
-        scopeLabel={scopeLabel}
-        scopeLabelLocale={scopeLabelLocale}
-        initialQuestion=""
-        onSubmit={() => {}}
-      />
-    </LocaleProvider>
-  )
-  return screen.getByText(scopeLabel)
-}
-
 describe('InstructorQuestionPopover のスコープ名の言語', () => {
-  afterEach(() => {
-    act(() => useLocaleStore.setState({ locale: 'ja' }))
-    document.documentElement.lang = ''
-    document.documentElement.dir = ''
-  })
+  afterEach(() => act(() => resetLocaleDirectionTestState()))
 
-  it('英語 UI でもアラビア語のスコープ名を ar / RTL で表示する', () => {
-    const label = renderWithUiLocale('en', 'Quri: مقدمة في النماذج اللغوية', 'ar')
+  it.each([
+    { ui: 'en', uiDir: 'ltr', label: 'Quri: مقدمة في النماذج اللغوية', lang: 'ar', dir: 'rtl' },
+    { ui: 'ar', uiDir: 'rtl', label: 'Intro to LLMs', lang: 'en', dir: 'ltr' },
+  ])('$ui UI でスコープ名 $lang を $dir で表示する', ({ ui, uiDir, label, lang, dir }) => {
+    act(() => useLocaleStore.setState({ locale: ui }))
+    render(
+      <LocaleProvider>
+        <InstructorQuestionPopover
+          open
+          onOpenChange={() => {}}
+          canAskInstructor
+          scopeLabel={label}
+          scopeLabelLocale={lang}
+          initialQuestion=""
+          onSubmit={() => {}}
+        />
+      </LocaleProvider>
+    )
 
-    expect(document.documentElement.dir).toBe('ltr')
-    expect(label).toHaveAttribute('lang', 'ar')
-    expect(label).toHaveAttribute('dir', 'rtl')
-  })
-
-  it('アラビア語 UI で英語へフォールバックしたスコープ名を en / LTR で表示する', () => {
-    const label = renderWithUiLocale('ar', 'Intro to LLMs', 'en')
-
-    expect(document.documentElement.dir).toBe('rtl')
-    expect(label).toHaveAttribute('lang', 'en')
-    expect(label).toHaveAttribute('dir', 'ltr')
+    expect(document.documentElement.dir).toBe(uiDir)
+    expect(screen.getByText(label)).toHaveAttribute('lang', lang)
+    expect(screen.getByText(label)).toHaveAttribute('dir', dir)
   })
 })
