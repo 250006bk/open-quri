@@ -266,7 +266,7 @@ describe('ChatMarkdown — 図の形式（quri-figure）', () => {
       (code: string) =>
         `- 手順\n\n     \`\`\`quri-figure\n     ${code}\n     \`\`\`\n\n続きの本文。`,
     ],
-  ])('%s の中の図の形式は、図もコードも出さない', async (_, nested) => {
+  ])('%s の中の図の形式は、図にせずコードのまま出す', async (_, nested) => {
     const { container } = render(
       <ChatMarkdown>{withValidFigure(nested(JSON.stringify(figure)))}</ChatMarkdown>
     )
@@ -274,6 +274,6 @@ describe('ChatMarkdown — 図の形式（quri-figure）', () => {
     await screen.findByRole('img', { name: figure.caption })
     expect(screen.getAllByRole('figure')).toHaveLength(1)
     expect(screen.getByText('続きの本文。')).toBeInTheDocument()
-    expect(container.textContent).not.toContain('"kind"')
+    expect(container.textContent).toContain('"kind"')
   })
 })

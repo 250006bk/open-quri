@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import figureCases from '@quri/contracts/figure-cases'
 import { quriFigureExamples } from './chat-figure.fixtures'
 import { parseQuriFigure } from './parse-quri-figure'
@@ -14,6 +14,37 @@ function treeRoot(depth: number, width: number): object {
 }
 
 describe('parseQuriFigure', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  describe('図を出さないときのログ', () => {
+    it('JSON として読めないとき（書きかけを含む）は残さない', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      expect(parseQuriFigure('{"kind": "steps",')).toBeNull()
+      expect(warn).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['図の形式に合わない', json({ ...quriFigureExamples.bars, color: '#ff0000' }), 'bars'],
+      [
+        '描けない',
+        json({ ...functionPlot, series: [{ label: '線', expr: 'alert(1)' }] }),
+        'function_plot',
+      ],
+    ])('JSON は読めたのに%sときは、種類を残す', (reason, code, kind) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      expect(parseQuriFigure(code)).toBeNull()
+      expect(warn).toHaveBeenCalledWith(`[quri-figure] ${reason}ため、図を出しません: kind=${kind}`)
+    })
+
+    it('描ける図では残さない', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      expect(parseQuriFigure(json(quriFigureExamples.bars))).not.toBeNull()
+      expect(warn).not.toHaveBeenCalled()
+    })
+  })
+
   // chat-core の figure_validation.py のテストも同じ例を読み、描けるかの判定がそろうことを確かめる
   describe('chat-core と共有する例', () => {
     const named = (cases: typeof figureCases.drawable) =>

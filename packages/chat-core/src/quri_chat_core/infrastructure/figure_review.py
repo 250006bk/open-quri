@@ -206,6 +206,11 @@ _OPEN_FENCE = re.compile(
     r"^ {0,3}(`{3,}|~{3,})[ \t]*quri-figure(?=[ \t\r\n])[^\n]*\n", re.MULTILINE
 )
 
+# 引用やリストの中（4 字下げのコードも含む）の quri-figure の行。見直さず、learning-app も図にしない
+_NESTED_FENCE = re.compile(
+    r"^(?! {0,3}[`~])[ \t>*+\-.)\d]*(?:`{3,}|~{3,})[ \t]*quri-figure(?=[ \t\r\n]|$)", re.MULTILINE
+)
+
 ReviewFigure = Callable[[str, str], Awaitable[str | None]]
 """図の前の本文と図の JSON を受け取り、出す図の JSON か、図を出さないときは None を返す。"""
 
@@ -238,6 +243,7 @@ class FigureBlockReviewer:
 
         閉じていない quri-figure ブロックは、見直していないので外す。
         learning-app は閉じていないブロックでも、JSON が読めれば図を描くため。
+        図を出さなかった理由は、見直したときと同じくログに残す。
         """
         async for event in self._release(at_end=True):
             yield event
@@ -245,6 +251,10 @@ class FigureBlockReviewer:
         if text := self._take(len(self._pending) if opening is None else opening.start()):
             yield TextDelta(content=text)
         self._pending = ""
+        if opening is not None:
+            _log_outcome("unclosed", time.monotonic())
+        for _ in _NESTED_FENCE.finditer("".join(self._emitted)):
+            _log_outcome("nested", time.monotonic())
         if self._drawing:
             yield self._drawing_changed(False)
 

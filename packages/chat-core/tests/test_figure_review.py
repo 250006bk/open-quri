@@ -279,6 +279,14 @@ class TestFigureBlockReviewer:
         assert await _stream(FigureBlockReviewer(review), [text]) == "前です。\n"
         assert review.calls == []
 
+    async def test_閉じていない図のブロックを外したことをログに残す(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        caplog.set_level(logging.INFO, logger="quri_chat_core.infrastructure.figure_review")
+        text = f"前です。\n```quri-figure\n{json.dumps(STEPS)}"
+        await _stream(FigureBlockReviewer(_RecordingReview(None)), [text])
+        assert "outcome=unclosed" in caplog.text
+
     async def test_回答の最後で閉じた図のブロックも見直す(self) -> None:
         review = _RecordingReview(json.dumps(FIXED, ensure_ascii=False))
         result = await _stream(FigureBlockReviewer(review), [f"前です。\n{_block(STEPS)}"])
@@ -312,6 +320,34 @@ class TestFigureBlockReviewer:
         review = _RecordingReview(None)
         assert await _stream(FigureBlockReviewer(review), [text]) == text
         assert review.calls == []
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            f"> ```quri-figure\n> {json.dumps(STEPS)}\n> ```\n",
+            f"- 手順\n\n     ```quri-figure\n     {json.dumps(STEPS)}\n     ```\n",
+            f"1. ```quri-figure\n   {json.dumps(STEPS)}\n   ```\n",
+        ],
+        ids=["引用", "入れ子のリスト", "リストの項目"],
+    )
+    async def test_引用やリストの中の図を見直さなかったことをログに残す(
+        self, text: str, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        caplog.set_level(logging.INFO, logger="quri_chat_core.infrastructure.figure_review")
+        await _stream(FigureBlockReviewer(_RecordingReview(None)), [text[:9], text[9:]])
+        assert caplog.text.count("outcome=nested") == 1
+
+    @pytest.mark.parametrize(
+        "text",
+        [f"前です。\n{_block(STEPS)}\n後です。", "書き方は ```quri-figure です。\n"],
+        ids=["ルート直下の図", "行の途中"],
+    )
+    async def test_入れ子でない図は入れ子としてログに残さない(
+        self, text: str, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        caplog.set_level(logging.INFO, logger="quri_chat_core.infrastructure.figure_review")
+        await _stream(FigureBlockReviewer(_RecordingReview(None)), [text])
+        assert "outcome=nested" not in caplog.text
 
     async def test_行の途中で区切られた断片の先頭のフェンスは図として見ない(self) -> None:
         review = _RecordingReview(None)

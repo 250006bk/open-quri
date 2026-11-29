@@ -41,6 +41,10 @@ class TestFigureInstructions:
         assert "Put each figure right after the paragraph it supports" in FIGURE_INSTRUCTIONS
         assert "Put the figure after the explanation" not in FIGURE_INSTRUCTIONS
 
+    def test_図はリストや引用の中に置かせない(self) -> None:
+        # 入れ子の図は見直さないので、learning-app は図にせずコードのまま出す
+        assert "Never put a figure inside a list or a quote" in FIGURE_INSTRUCTIONS
+
     def test_図がなくても読める本文を書かせる(self) -> None:
         assert "The text must read well without the figure" in FIGURE_INSTRUCTIONS
 

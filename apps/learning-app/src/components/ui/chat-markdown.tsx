@@ -40,7 +40,7 @@ type MarkdownListItemState = { firstDirectionSource: ExtraProps['node'] }
 
 const MarkdownListContext = createContext<MarkdownListItemState | null>(null)
 
-/** 引用やリストの中か。chat-core は中の図を見直さないので、中の図は描かない。 */
+/** 引用やリストの中か。chat-core は中の図を見直さないので、中の図は描かずにコードのまま出す。 */
 const NestedBlockContext = createContext(false)
 
 function cleanMarkdownElementProps<Tag extends keyof JSX.IntrinsicElements>(
@@ -136,9 +136,7 @@ function PreRenderer({ children }: { children?: React.ReactNode }) {
     .filter((c): c is string => typeof c === 'string')
     .join('')
     .replace(/\n$/, '')
-  if (className?.split(/\s+/).includes(FIGURE_LANGUAGE_CLASS)) {
-    // 見直していない図を出すより、図ごと出さない
-    if (nested) return null
+  if (!nested && className?.split(/\s+/).includes(FIGURE_LANGUAGE_CLASS)) {
     return (
       // 図の読み込みや描画に失敗しても、図だけを出さずに回答の本文は読めるようにする
       <ErrorBoundary resetKeys={[code]} fallback={null}>
