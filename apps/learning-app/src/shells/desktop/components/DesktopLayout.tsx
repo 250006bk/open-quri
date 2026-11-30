@@ -10,6 +10,8 @@ type DesktopLayoutProps = {
   title?: string | null
   /** サイドバーの中身（ナビゲーションとユーザーのメニュー） */
   sidebar: ReactNode
+  /** 本文の横（行の終わりの側）に並べる欄。スライドなど、本文と見比べるもの。渡さなければ出さない */
+  aside?: ReactNode
   children: ReactNode
 }
 
@@ -24,6 +26,7 @@ export function DesktopLayout({
   onForward,
   title,
   sidebar,
+  aside,
   children,
 }: Readonly<DesktopLayoutProps>) {
   const t = useTranslation()
@@ -71,6 +74,14 @@ export function DesktopLayout({
         <main tabIndex={-1} className="flex-1 overflow-y-auto outline-none">
           {children}
         </main>
+        {aside && (
+          <aside
+            aria-label={t('nav_aside')}
+            className="flex w-[45%] min-w-80 max-w-[960px] shrink-0 flex-col border-s border-border bg-background"
+          >
+            {aside}
+          </aside>
+        )}
       </div>
     </div>
   )

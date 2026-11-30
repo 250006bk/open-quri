@@ -9,6 +9,7 @@ import { useLayoutStore } from '@/stores/layoutStore'
 import { UpdateShowcase, useChangelogLink } from '@/features/changelog'
 import { useRenameThread } from '@/features/chat'
 import { SettingsDialog } from '@/features/settings'
+import { SlidesPanel, useSlidesPanelStore } from '@/features/slides'
 
 function DesktopShellContent() {
   const navigate = useNavigate()
@@ -17,6 +18,7 @@ function DesktopShellContent() {
   const renameChat = useRenameThread()
   const changelogLink = useChangelogLink()
   const title = useCurrentPageTitle()
+  const slidesOpen = useSlidesPanelStore((state) => state.deckId !== null)
 
   return (
     <>
@@ -33,6 +35,7 @@ function DesktopShellContent() {
             {...changelogLink}
           />
         }
+        aside={slidesOpen ? <SlidesPanel /> : undefined}
       >
         <div className="h-full">
           <Outlet />

@@ -31,6 +31,7 @@
   "dependencies": {
     "@auth0/auth0-react": "^2.15.0",
     "@cfworker/json-schema": "4.1.1",
+    "@marp-team/marp-core": "4.1.0",
     "@quri/auth-react": "workspace:*",
     "@quri/contracts": "workspace:*",
     "@quri/material-viewer": "workspace:*",
@@ -53,6 +54,7 @@
     "html-to-image": "1.11.13",
     "katex": "^0.16.45",
     "lucide-react": "^0.562.0",
+    "markdown-it-cjk-friendly": "3.0.0",
     "msw": "^2.12.7",
     "oidc-client-ts": "^3.5.0",
     "openapi-fetch": "^0.17.0",
