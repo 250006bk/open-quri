@@ -44,6 +44,7 @@ from quri_chat_core.infrastructure.pydantic_ai_engine import (
     _BASE_SYSTEM_PROMPT,
     _CITATION_MARKER_END,
     _CITATION_MARKER_START,
+    _USER_VISIBLE_TOOLS,
     PydanticAIChatEngine,
 )
 from tests.conftest import make_scripted_chat_model
@@ -119,6 +120,9 @@ def _make_engine(
     )  # type: ignore[assignment]
     engine._tool_factories = tool_factories
     engine._usage_limits = DEFAULT_USAGE_LIMITS
+    engine._extra_tools = ()
+    engine._visible_tools = _USER_VISIBLE_TOOLS
+    engine._extra_instructions = None
     return engine
 
 
@@ -142,6 +146,9 @@ def _make_scripted_engine(
     )  # type: ignore[assignment]
     engine._tool_factories = tool_factories
     engine._usage_limits = DEFAULT_USAGE_LIMITS
+    engine._extra_tools = ()
+    engine._visible_tools = _USER_VISIBLE_TOOLS
+    engine._extra_instructions = None
     return engine
 
 
@@ -748,12 +755,9 @@ class TestStreamResponseWithToolFactories:
             for chunk in chunks:
                 yield chunk
 
-        engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
-
-        engine._figures_enabled = False
-        engine._model = FunctionModel(stream_function=streaming_text)  # type: ignore[assignment]
-        engine._tool_factories = ()
-        engine._usage_limits = DEFAULT_USAGE_LIMITS
+        engine = PydanticAIChatEngine(
+            model=FunctionModel(stream_function=streaming_text), usage_limits=DEFAULT_USAGE_LIMITS
+        )
 
         events: list[object] = []
         async for event in engine.stream_response("質問", (), resolved_scope=None):
@@ -782,12 +786,9 @@ class TestStreamResponseWithToolFactories:
             for chunk in chunks:
                 yield chunk
 
-        engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
-
-        engine._figures_enabled = False
-        engine._model = FunctionModel(stream_function=streaming_text)  # type: ignore[assignment]
-        engine._tool_factories = ()
-        engine._usage_limits = DEFAULT_USAGE_LIMITS
+        engine = PydanticAIChatEngine(
+            model=FunctionModel(stream_function=streaming_text), usage_limits=DEFAULT_USAGE_LIMITS
+        )
 
         events = [event async for event in engine.stream_response("質問", (), resolved_scope=None)]
 
@@ -812,12 +813,9 @@ class TestStreamResponseWithToolFactories:
             for chunk in chunks:
                 yield chunk
 
-        engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
-
-        engine._figures_enabled = False
-        engine._model = FunctionModel(stream_function=streaming_text)  # type: ignore[assignment]
-        engine._tool_factories = ()
-        engine._usage_limits = DEFAULT_USAGE_LIMITS
+        engine = PydanticAIChatEngine(
+            model=FunctionModel(stream_function=streaming_text), usage_limits=DEFAULT_USAGE_LIMITS
+        )
 
         events = [event async for event in engine.stream_response("質問", (), resolved_scope=None)]
 
@@ -849,12 +847,9 @@ class TestStreamResponseWithToolFactories:
             for chunk in chunks:
                 yield chunk
 
-        engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
-
-        engine._figures_enabled = False
-        engine._model = FunctionModel(stream_function=streaming_text)  # type: ignore[assignment]
-        engine._tool_factories = ()
-        engine._usage_limits = DEFAULT_USAGE_LIMITS
+        engine = PydanticAIChatEngine(
+            model=FunctionModel(stream_function=streaming_text), usage_limits=DEFAULT_USAGE_LIMITS
+        )
 
         events = [event async for event in engine.stream_response("質問", (), resolved_scope=None)]
 
@@ -894,3 +889,55 @@ class TestTokenUsage:
         assert len(usage_events) == 1
         assert usage_events[0].input_tokens > 0
         assert usage_events[0].output_tokens > 0
+
+
+async def _make_slides(title: str, brief: str) -> str:  # noqa: ARG001 -- 引数名がツールのスキーマになる
+    """スライドを作る（テスト用の道具）"""
+    return "スライドを作りました"
+
+
+class TestExtraToolsAndInstructions:
+    """検索以外の道具（デスクトップ版のスライドの道具など）と、追加の指示"""
+
+    async def test_extra_tool_is_offered_and_its_steps_are_shown_when_visible(self) -> None:
+        engine = PydanticAIChatEngine(
+            model=TestModel(call_tools=["_make_slides"]),
+            extra_tools=[_make_slides],
+            visible_tool_names=["_make_slides"],
+        )
+
+        events = [e async for e in engine.stream_response("作って", (), resolved_scope=None)]
+
+        starts = [e for e in events if isinstance(e, ToolCallStarted)]
+        outputs = [e for e in events if isinstance(e, ToolOutputAvailable)]
+        assert [e.tool_name for e in starts] == ["_make_slides"]
+        assert outputs[0].output == {"result": "スライドを作りました"}
+
+    async def test_extra_tool_steps_are_hidden_unless_listed_as_visible(self) -> None:
+        engine = PydanticAIChatEngine(
+            model=TestModel(call_tools=["_make_slides"]),
+            extra_tools=[_make_slides],
+        )
+
+        events = [e async for e in engine.stream_response("作って", (), resolved_scope=None)]
+
+        assert not [e for e in events if isinstance(e, ToolCallStarted)]
+
+    async def test_extra_instructions_are_added_after_the_base_prompt(self) -> None:
+        seen: list[str | None] = []
+
+        async def stream(messages: list[ModelMessage], info: AgentInfo) -> AsyncIterator[str]:  # noqa: ARG001 -- FunctionModel の呼び出しの形
+            seen.append(info.instructions)
+            yield "はい"
+
+        engine = PydanticAIChatEngine(
+            model=FunctionModel(stream_function=stream),
+            extra_instructions="スライドを作るときは、先に構成を確かめる。",
+        )
+
+        async for _ in engine.stream_response("質問", (), resolved_scope=None):
+            pass
+
+        assert seen[0] is not None
+        assert seen[0].startswith(_BASE_SYSTEM_PROMPT)
+        assert seen[0].endswith("スライドを作るときは、先に構成を確かめる。")

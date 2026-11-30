@@ -2,6 +2,7 @@
 
 import json
 import os
+import secrets
 import tempfile
 import threading
 import uuid
@@ -26,6 +27,13 @@ _LOCAL = ".local"
 class SlideDeckCheckpoint:
     checkpoint: int
     created_at: str
+
+
+@dataclass(frozen=True)
+class SlideDeckSummary:
+    id: str
+    title: str
+    current_checkpoint: int
 
 
 @dataclass(frozen=True)
@@ -62,7 +70,7 @@ class SlideDeckRepository:
         self._locks_guard = threading.Lock()
 
     def _lock(self, deck_id: str) -> threading.Lock:
-        # 一覧を読んでから書き終えるまでを教材ごとに排他し、同時に足したチェックポイントの番号がぶつからないようにする
+        # チェックポイントの一覧を読んでから書き終えるまでを教材ごとに排他し、同時に足したチェックポイントが同じ番号にならないようにする
         with self._locks_guard:
             return self._locks.setdefault(deck_id, threading.Lock())
 
@@ -85,25 +93,36 @@ class SlideDeckRepository:
     def _save_checkpoint(
         self, folder: FilePath, checkpoints: list[dict[str, Any]], markdown: str
     ) -> None:
-        checkpoint = checkpoints[-1]["checkpoint"]
-        _write_atomically(folder / _LOCAL / "checkpoints" / f"{checkpoint}.md", markdown)
+        latest = checkpoints[-1]
+        previous_file = latest.get("file")
+        # 同じチェックポイントを書き換えるときも別の名前のファイルに書く（一覧が切り替わるまで、前の原稿を読めるように）
+        latest["file"] = (
+            f"{latest['checkpoint']}.md"
+            if previous_file is None
+            else f"{latest['checkpoint']}.{secrets.token_hex(4)}.md"
+        )
+        _write_atomically(folder / _LOCAL / "checkpoints" / latest["file"], markdown)
         _write_atomically(folder / _SLIDES, markdown)
-        # 一覧を最後に書き、一覧に載ったものだけを読む（途中で止まっても、読む側は前の状態のまま揃う）
+        # チェックポイントの一覧を最後に書き、一覧に載ったチェックポイントだけを読む（途中で止まっても、読む側は前のチェックポイントのまま揃う）
         _write_atomically(
             folder / _LOCAL / "checkpoints.json",
             json.dumps(checkpoints, ensure_ascii=False, indent=2),
         )
+        if previous_file is not None:
+            (folder / _LOCAL / "checkpoints" / previous_file).unlink(missing_ok=True)
 
-    def _read_checkpoint(self, folder: FilePath, checkpoint: int) -> str:
-        return (folder / _LOCAL / "checkpoints" / f"{checkpoint}.md").read_text(
-            encoding="utf-8", newline=""
-        )
+    # API は slides.md（書き出しやほかの道具で開くための写し）ではなく、一覧が指すチェックポイントから読む
+    def _read_checkpoint(self, folder: FilePath, entry: dict[str, Any]) -> str:
+        file = entry.get("file", f"{entry['checkpoint']}.md")
+        return (folder / _LOCAL / "checkpoints" / file).read_text(encoding="utf-8", newline="")
 
-    def create(self, *, title: str, markdown: str) -> str:
+    def create(self, *, title: str, markdown: str, run_id: str | None = None) -> str:
         deck_id = str(uuid.uuid4())
         folder = self._root / deck_id
         _write_atomically(folder / ".gitignore", f"{_LOCAL}/\n")
-        self._save_checkpoint(folder, [{"checkpoint": 1, "created_at": _now()}], markdown)
+        self._save_checkpoint(
+            folder, [{"checkpoint": 1, "created_at": _now(), "run_id": run_id}], markdown
+        )
         # 目録を最後に置く（目録のあるフォルダだけを教材として扱う）
         _write_atomically(
             folder / _MANIFEST,
@@ -115,40 +134,62 @@ class SlideDeckRepository:
         )
         return deck_id
 
-    def add_checkpoint(self, deck_id: str, *, markdown: str) -> int:
+    def add_checkpoint(self, deck_id: str, *, markdown: str, run_id: str | None = None) -> int:
+        """新しいチェックポイントとして保存する。最新のチェックポイントが同じ返事（run_id）で作ったものなら、チェックポイントを増やさずに書き換える"""
         folder = self._folder(deck_id)
         if folder is None:
             raise KeyError(deck_id)
         with self._lock(deck_id):
             checkpoints = self._checkpoints(folder)
-            checkpoint = checkpoints[-1]["checkpoint"] + 1
-            checkpoints.append({"checkpoint": checkpoint, "created_at": _now()})
+            latest = checkpoints[-1]
+            if run_id is not None and latest.get("run_id") == run_id:
+                latest["created_at"] = _now()
+            else:
+                checkpoints.append(
+                    {"checkpoint": latest["checkpoint"] + 1, "created_at": _now(), "run_id": run_id}
+                )
             self._save_checkpoint(folder, checkpoints, markdown)
-        return checkpoint
+            return checkpoints[-1]["checkpoint"]
 
     def get(self, deck_id: str) -> SlideDeck | None:
         folder = self._folder(deck_id)
         if folder is None:
             return None
         manifest = json.loads((folder / _MANIFEST).read_text(encoding="utf-8", newline=""))
-        checkpoints = self._checkpoints(folder)
+        # 書き換えで前のファイルを消すので、一覧を読んでから原稿を読み終えるまでも同じロックで排他する
+        with self._lock(deck_id):
+            checkpoints = self._checkpoints(folder)
+            markdown = self._read_checkpoint(folder, checkpoints[-1])
         return SlideDeck(
             id=deck_id,
             title=manifest["title"],
             current_checkpoint=checkpoints[-1]["checkpoint"],
-            # slides.md は書き出しやほかの道具で開くための写しで、API は一覧が指すチェックポイントから読む
-            markdown=self._read_checkpoint(folder, checkpoints[-1]["checkpoint"]),
+            markdown=markdown,
             checkpoints=tuple(
                 SlideDeckCheckpoint(checkpoint=v["checkpoint"], created_at=v["created_at"])
                 for v in checkpoints
             ),
         )
 
+    def recent(self, limit: int | None = None) -> list[SlideDeckSummary]:
+        """新しく作った・直した順に返す"""
+        decks = [
+            deck for folder in self._root.iterdir() if (deck := self.get(folder.name)) is not None
+        ]
+        decks.sort(key=lambda deck: deck.checkpoints[-1].created_at, reverse=True)
+        return [
+            SlideDeckSummary(id=d.id, title=d.title, current_checkpoint=d.current_checkpoint)
+            for d in decks[:limit]
+        ]
+
     def get_checkpoint(self, deck_id: str, checkpoint: int) -> str | None:
         folder = self._folder(deck_id)
-        if folder is None or checkpoint not in {v["checkpoint"] for v in self._checkpoints(folder)}:
+        if folder is None:
             return None
-        return self._read_checkpoint(folder, checkpoint)
+        with self._lock(deck_id):
+            checkpoints = self._checkpoints(folder)
+            entry = next((v for v in checkpoints if v["checkpoint"] == checkpoint), None)
+            return self._read_checkpoint(folder, entry) if entry else None
 
 
 slide_decks_router = APIRouter(prefix="/v1/slide-decks")

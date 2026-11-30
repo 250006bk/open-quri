@@ -182,3 +182,58 @@ def test_原稿の改行の文字は_書いたとおりに読める(repo: SlideD
     assert deck is not None
     assert deck.markdown == markdown + "\r\n"
     assert repo.get_checkpoint(deck_id, 1) == markdown
+
+
+def test_同じ返事の中で保存し直すと_チェックポイントを増やさずにそのチェックポイントを書き換える(
+    repo: SlideDeckRepository,
+) -> None:
+    deck_id = repo.create(title="第1週", markdown="## 最初", run_id="run-1")
+
+    first = repo.add_checkpoint(deck_id, markdown="## 直した", run_id="run-2")
+    second = repo.add_checkpoint(deck_id, markdown="## もう一度直した", run_id="run-2")
+    third = repo.add_checkpoint(deck_id, markdown="## 次の返事で直した", run_id="run-3")
+
+    assert (first, second, third) == (2, 2, 3)
+    assert repo.get_checkpoint(deck_id, 2) == "## もう一度直した"
+    assert repo.get_checkpoint(deck_id, 1) == "## 最初"
+
+
+def test_一覧は新しく作った_直した順に返す(repo: SlideDeckRepository) -> None:
+    first = repo.create(title="第1週", markdown="## 一")
+    second = repo.create(title="第2週", markdown="## 二")
+    repo.add_checkpoint(first, markdown="## 一（直した）")
+
+    assert [(d.id, d.title, d.current_checkpoint) for d in repo.recent()] == [
+        (first, "第1週", 2),
+        (second, "第2週", 1),
+    ]
+
+
+def test_読んでいる途中に同じ返事のチェックポイントを書き換えても_読む側は失敗しない(
+    repo: SlideDeckRepository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import threading
+    import time
+
+    deck_id = repo.create(title="第1週", markdown="## 最初", run_id="run-1")
+    repo.add_checkpoint(deck_id, markdown="## 一度目", run_id="run-2")
+    read_checkpoints = SlideDeckRepository._checkpoints
+    reading = threading.Event()
+
+    def slow_read(self: SlideDeckRepository, folder: Path) -> list:
+        checkpoints = read_checkpoints(self, folder)
+        if threading.current_thread().name == "reader":
+            reading.set()
+            time.sleep(0.05)
+        return checkpoints
+
+    monkeypatch.setattr(SlideDeckRepository, "_checkpoints", slow_read)
+    results: list = []
+    reader = threading.Thread(target=lambda: results.append(repo.get(deck_id)), name="reader")
+    reader.start()
+    reading.wait()
+    repo.add_checkpoint(deck_id, markdown="## 二度目", run_id="run-2")
+    reader.join()
+
+    assert results[0] is not None
+    assert results[0].markdown in {"## 一度目", "## 二度目"}

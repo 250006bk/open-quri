@@ -3,7 +3,7 @@
 import asyncio
 import json
 import logging
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Sequence
 from typing import Any
 from uuid import UUID
 
@@ -246,12 +246,24 @@ class PydanticAIChatEngine:
         tool_factories: Sequence[RetrievalToolFactory] = (),
         usage_limits: UsageLimits | None = None,
         figures_enabled: bool = False,
+        extra_tools: Sequence[Callable[..., Awaitable[str] | str]] = (),
+        visible_tool_names: Collection[str] = (),
+        extra_instructions: str | None = None,
     ):
+        """
+        Args:
+            extra_tools: 検索以外に AI に渡す道具（デスクトップ版のスライドの道具など）。スコープに依存しない
+            visible_tool_names: 検索の道具に加えて、画面に道具の動きを出す道具の名前
+            extra_instructions: 基本の指示の後に足す指示（道具の使い方など）
+        """
         self._model = model
         self._tool_factories = tool_factories
         self._usage_limits = usage_limits or DEFAULT_USAGE_LIMITS
         # 図を書かせる指示は環境ごとに有効にする（quri#2041 の ADR）。既定では入れない
         self._figures_enabled = figures_enabled
+        self._extra_tools = tuple(extra_tools)
+        self._visible_tools = _USER_VISIBLE_TOOLS | frozenset(visible_tool_names)
+        self._extra_instructions = extra_instructions
 
     async def stream_response(
         self,
@@ -274,6 +286,8 @@ class PydanticAIChatEngine:
         instructions = self._build_system_prompt(
             resolved_scope, figures_enabled=self._figures_enabled
         )
+        if self._extra_instructions:
+            instructions = f"{instructions}\n\n{self._extra_instructions}"
 
         tools = [factory(resolved_scope) for factory in self._tool_factories]
         deps = AgentRunState()
@@ -282,7 +296,7 @@ class PydanticAIChatEngine:
             self._model,
             instructions=instructions,
             deps_type=AgentRunState,
-            tools=[*tools, record_answer_basis],
+            tools=[*tools, *self._extra_tools, record_answer_basis],
         )
 
         pydantic_history = self._convert_history(history)
@@ -344,7 +358,7 @@ class PydanticAIChatEngine:
                             if filtered:
                                 await event_queue.put(TextDelta(content=filtered))
                     case PartStartEvent(part=ToolCallPart() as part) if (
-                        part.tool_name in _USER_VISIBLE_TOOLS
+                        part.tool_name in self._visible_tools
                     ):
                         if pending_reasoning_id is not None:
                             content = "".join(collected_reasoning.get(pending_reasoning_id, []))
@@ -364,7 +378,7 @@ class PydanticAIChatEngine:
                         content = "".join(collected_reasoning.get(reasoning_id, []))
                         await event_queue.put(ReasoningCompleted(id=reasoning_id, content=content))
                     case FunctionToolCallEvent() as tool_event if (
-                        tool_event.part.tool_name in _USER_VISIBLE_TOOLS
+                        tool_event.part.tool_name in self._visible_tools
                     ):
                         part = tool_event.part
                         args = part.args
@@ -382,7 +396,7 @@ class PydanticAIChatEngine:
                             )
                         )
                     case FunctionToolResultEvent() as result_event if (
-                        result_event.part.tool_name in _USER_VISIBLE_TOOLS
+                        result_event.part.tool_name in self._visible_tools
                     ):
                         result_part = result_event.part
                         output: dict[str, Any] = {}

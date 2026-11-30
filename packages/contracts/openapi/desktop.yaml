@@ -3,14 +3,14 @@ info:
   title: Quri Desktop local API
   description: |
     デスクトップ版の手元のバックエンドだけが実装する API（クラウドの Quri の API は root.yaml）。
-    外殻（Electron）が app://quri/v1/... の要求のうち、ここにあるものを手元のバックエンドに振り分ける。
+    Electron のメインプロセスが app://quri/v1/... の要求のうち、ここにあるものを手元のバックエンドに振り分ける。
     手元で動くので認証は要らない。
   version: 0.1.0
   contact:
     name: Quri Team
 servers:
   - url: app://quri
-    description: デスクトップ版の外殻
+    description: デスクトップ版のアプリ
 tags:
   - name: slide-decks
     description: 手元のスライドAPI（試作）

@@ -2,10 +2,10 @@
 
 open-quri の demo-api のルーター（learning-app の契約どおりのチャット・スレッド・フィードバック）と
 SQLite のスレッド保存をそのまま使い、回答のモデルだけを ChatGPT のプランに差し替える。
-外殻（Electron の main）が app:// で受けた要求を標準入出力で渡し、この FastAPI に ASGI で直接流す。
+Electron のメインプロセスが app:// で受けた要求を標準入出力で渡し、この FastAPI に ASGI で直接流す。
 
-講座・講義の名前（回答の前提として AI に伝える）はクラウドの Quri にあるため、外殻にクラウドへの GET を
-頼んで取得する（クラウドのトークンは外殻だけが持つ）。教材検索は、クラウドに検索の API がまだないので使わない。
+講座・講義の名前（回答の前提として AI に伝える）はクラウドの Quri にあるため、メインプロセスにクラウドへの GET を
+頼んで取得する（クラウドのトークンはメインプロセスだけが持つ）。教材検索は、クラウドに検索の API がまだないので使わない。
 """
 
 import os
@@ -19,14 +19,20 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic_ai.models.openai import OpenAIResponsesModel
 from pydantic_ai.providers.openai_chatgpt import OpenAIChatGPTProvider
+from pydantic_ai.usage import UsageLimits
 from quri_chat_core.domain.errors import ScopeResolutionError
 from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
 from quri_chat_core.domain.value_objects.scope import LectureScope, Scope
-from quri_chat_core.infrastructure.agent_factory import DEFAULT_USAGE_LIMITS
 from quri_chat_core.infrastructure.pydantic_ai_engine import PydanticAIChatEngine
 
 from quri_desktop_backend.engine import credential_store, model_name
 from quri_desktop_backend.slide_decks import SlideDeckRepository, slide_decks_router
+from quri_desktop_backend.slides.tools import (
+    SLIDES_INSTRUCTIONS,
+    VISIBLE_SLIDE_TOOLS,
+    Check,
+    slide_tools,
+)
 
 # demo-api はパッケージとしてインストールできない（uv の package = false、モジュール名 src）ため、
 # 検証ではパスを通して読み込む。配布用のアプリでは同梱した場所を QURI_DESKTOP_DEMO_API_DIR で受け取る
@@ -43,7 +49,7 @@ from src.presentation.rest.messages import router as messages_router
 from src.presentation.rest.threads import router as threads_router
 from src.presentation.streaming.chat import router as chat_router
 
-# 外殻にクラウドへの GET を頼む関数。パスを渡すと JSON（見つからなければ None）を返す
+# メインプロセスにクラウドへの GET を頼む関数。パスを渡すと JSON（見つからなければ None）を返す
 CloudGet = Callable[[str], Awaitable[dict[str, Any] | None]]
 
 
@@ -74,13 +80,24 @@ class CloudScopeResolver:
         )
 
 
-def create_local_api(*, data_dir: Path, cloud_get: CloudGet) -> FastAPI:
+# スライドは 1 回の返事で道具を何度も使い、Web 版の上限（道具 6 回）では書いてから問題を直す途中で止まる
+USAGE_LIMITS = UsageLimits(request_limit=30, tool_calls_limit=24)
+
+
+def create_local_api(*, data_dir: Path, cloud_get: CloudGet, slide_check: Check) -> FastAPI:
     data_dir.mkdir(parents=True, exist_ok=True)
     thread_repo = SqliteThreadRepository(init_chat_db(data_dir / "chat.sqlite"))
+    slide_deck_repo = SlideDeckRepository(data_dir / "materials")
     model = OpenAIResponsesModel(
         model_name(), provider=OpenAIChatGPTProvider(credential_source=credential_store())
     )
-    engine = PydanticAIChatEngine(model=model, usage_limits=DEFAULT_USAGE_LIMITS)
+    engine = PydanticAIChatEngine(
+        model=model,
+        usage_limits=USAGE_LIMITS,
+        extra_tools=slide_tools(repo=slide_deck_repo, check=slide_check),
+        visible_tool_names=VISIBLE_SLIDE_TOOLS,
+        extra_instructions=SLIDES_INSTRUCTIONS,
+    )
 
     app = FastAPI(title="Quri Desktop local API")
 
@@ -99,6 +116,6 @@ def create_local_api(*, data_dir: Path, cloud_get: CloudGet) -> FastAPI:
     app.include_router(threads_router)
     app.include_router(messages_router)
     app.include_router(chat_router)
-    app.state.slide_deck_repo = SlideDeckRepository(data_dir / "materials")
+    app.state.slide_deck_repo = slide_deck_repo
     app.include_router(slide_decks_router)
     return app

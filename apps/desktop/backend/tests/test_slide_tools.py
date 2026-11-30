@@ -1,0 +1,357 @@
+"""チャットの AI に渡すスライドの道具（読む・書く・置き換える・挿入・削除・前のチェックポイントに戻す）のテスト"""
+
+import asyncio
+import json
+import re
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from quri_desktop_backend.slide_decks import SlideDeckRepository
+from quri_desktop_backend.slides.tools import slide_tools
+
+FRONT = "---\nmarp: true\ntheme: meridian\n---\n"
+DECK = f"{FRONT}\n## 表紙\n\n---\n\n## 二枚目\n\n本文\n\n---\n\n## 三枚目\n"
+OK: dict[str, Any] = {"overflowing": [], "invalidFigures": [], "figureIssues": []}
+
+
+class FakeCheck:
+    def __init__(self, report: dict[str, Any] | None = None) -> None:
+        self.report = report or OK
+        self.checked: list[str] = []
+
+    async def __call__(self, markdown: str) -> dict[str, Any]:
+        self.checked.append(markdown)
+        return self.report
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> SlideDeckRepository:
+    return SlideDeckRepository(tmp_path / "materials")
+
+
+def _tools(repo: SlideDeckRepository, check: FakeCheck | None = None) -> dict:
+    return {t.__name__: t for t in slide_tools(repo=repo, check=check or FakeCheck())}
+
+
+def _ctx(run_id: str = "run-1") -> Any:
+    return SimpleNamespace(run_id=run_id)
+
+
+def _run(result: Any) -> Any:
+    return json.loads(asyncio.run(result))
+
+
+def _content_hash(tools: dict, deck_id: str) -> str:
+    """read_slides の先頭にある、直すときに渡す content_hash"""
+    header = tools["read_slides"](deck_id=deck_id).split("\n")[0]
+    return re.search(r"content_hash (\w+)", header).group(1)
+
+
+def test_新しく書くと_描いて測った結果と一緒に1つ目のチェックポイントとして保存する(
+    repo: SlideDeckRepository,
+) -> None:
+    check = FakeCheck({**OK, "overflowing": [2]})
+    tools = _tools(repo, check)
+
+    result = _run(tools["write_slides"](_ctx(), markdown=DECK, title="第1週"))
+
+    assert check.checked == [DECK]
+    assert repo.get_checkpoint(result["deck_id"], 1) == DECK
+    assert result["content_hash"] == _content_hash(tools, result["deck_id"])
+    assert result | {"deck_id": None, "content_hash": None} == {
+        "deck_id": None,
+        "content_hash": None,
+        "title": "第1週",
+        "checkpoint": 1,
+        "slides": 3,
+        "problems": ["スライド 2: 枠からはみ出している"],
+    }
+
+
+def test_番号を付けて読み_範囲を指定すると一部だけ返す(repo: SlideDeckRepository) -> None:
+    deck_id = repo.create(title="第1週", markdown=DECK)
+    tools = _tools(repo)
+
+    header, body = tools["read_slides"](deck_id=deck_id, start=2, end=2).split("\n\n", 1)
+    assert re.fullmatch(r"「第1週」 チェックポイント 1（全 3 枚、content_hash \w{12}）", header)
+    assert body == "[スライド 2]\n## 二枚目\n\n本文"
+    assert "[front matter]\n---\nmarp: true" in tools["read_slides"](deck_id=deck_id)
+
+
+def test_文字列を置き換えると新しいチェックポイントになる(repo: SlideDeckRepository) -> None:
+    deck_id = repo.create(title="第1週", markdown=DECK)
+    tools = _tools(repo)
+
+    result = _run(
+        tools["edit_slides"](
+            _ctx(),
+            deck_id=deck_id,
+            base_hash=_content_hash(tools, deck_id),
+            old_string="本文",
+            new_string="直した本文",
+        )
+    )
+
+    assert result["checkpoint"] == 2
+    assert repo.get_checkpoint(deck_id, 2) == DECK.replace("本文", "直した本文")
+
+
+def test_置き換える文字列が見つからないか2か所以上なら変えない(repo: SlideDeckRepository) -> None:
+    deck_id = repo.create(title="第1週", markdown=DECK)
+    tools = _tools(repo)
+    edit = tools["edit_slides"]
+
+    base = _content_hash(tools, deck_id)
+    missing = asyncio.run(edit(_ctx(), deck_id, base, old_string="ない", new_string="x"))
+    ambiguous = asyncio.run(edit(_ctx(), deck_id, base, old_string="枚目", new_string="x"))
+
+    assert missing.startswith("変更していません")
+    assert "見つかりません" in missing
+    assert ambiguous.startswith("変更していません")
+    assert "2 か所" in ambiguous
+    assert repo.get(deck_id).current_checkpoint == 1
+
+
+def test_読んだ後に原稿が変わっていたら変えない(repo: SlideDeckRepository) -> None:
+    deck_id = repo.create(title="第1週", markdown=DECK)
+    tools = _tools(repo)
+    base = _content_hash(tools, deck_id)
+    repo.add_checkpoint(deck_id, markdown=DECK + "\n")
+
+    result = asyncio.run(
+        tools["edit_slides"](_ctx(), deck_id, base, old_string="本文", new_string="x")
+    )
+
+    assert "読んだ後に原稿が変わっています" in result
+    assert repo.get(deck_id).current_checkpoint == 2
+
+
+def test_指定した番号の後ろにスライドを挿入する(repo: SlideDeckRepository) -> None:
+    deck_id = repo.create(title="第1週", markdown=DECK)
+    tools = _tools(repo)
+
+    result = _run(
+        tools["insert_slides"](
+            _ctx(),
+            deck_id,
+            _content_hash(tools, deck_id),
+            after=1,
+            markdown="## 足した一枚\n\n---\n\n## 足した二枚",
+        )
+    )
+
+    assert result["slides"] == 5
+    assert "## 表紙\n\n---\n\n## 足した一枚\n\n---\n\n## 足した二枚\n\n---\n\n## 二枚目" in (
+        repo.get_checkpoint(deck_id, 2)
+    )
+
+
+def test_指定した範囲のスライドを削除し_すべては消させない(repo: SlideDeckRepository) -> None:
+    deck_id = repo.create(title="第1週", markdown=DECK)
+    tools = _tools(repo)
+
+    base = _content_hash(tools, deck_id)
+    everything = asyncio.run(tools["delete_slides"](_ctx("run-1"), deck_id, base, start=1, end=3))
+    result = _run(tools["delete_slides"](_ctx("run-1"), deck_id, base, start=2))
+
+    assert everything.startswith("変更していません")
+    assert result["slides"] == 2
+    assert repo.get_checkpoint(deck_id, 2) == f"{FRONT}\n## 表紙\n\n---\n\n## 三枚目\n"
+
+
+def test_同じ返事の中の変更は1つのチェックポイントにまとまる(repo: SlideDeckRepository) -> None:
+    deck_id = repo.create(title="第1週", markdown=DECK, run_id="run-0")
+    tools = _tools(repo)
+    edit = tools["edit_slides"]
+
+    first = _run(
+        edit(
+            _ctx("run-1"),
+            deck_id,
+            _content_hash(tools, deck_id),
+            old_string="二枚目",
+            new_string="2枚目",
+        )
+    )
+    second = _run(
+        edit(_ctx("run-1"), deck_id, first["content_hash"], old_string="三枚目", new_string="3枚目")
+    )
+
+    assert (first["checkpoint"], second["checkpoint"]) == (2, 2)
+    assert "## 2枚目" in repo.get_checkpoint(deck_id, 2)
+    assert "## 3枚目" in repo.get_checkpoint(deck_id, 2)
+
+
+def test_前のチェックポイントに戻すと_その原稿を新しいチェックポイントとして保存する(
+    repo: SlideDeckRepository,
+) -> None:
+    deck_id = repo.create(title="第1週", markdown=DECK, run_id="run-0")
+    repo.add_checkpoint(deck_id, markdown=DECK + "\n", run_id="run-1")
+    tools = _tools(repo)
+
+    result = _run(tools["restore_slide_checkpoint"](_ctx("run-2"), deck_id=deck_id, checkpoint=1))
+
+    assert result["checkpoint"] == 3
+    assert repo.get_checkpoint(deck_id, 3) == DECK
+
+
+def test_一覧は新しく直した順に_IDと題とチェックポイントと枚数を返す(
+    repo: SlideDeckRepository,
+) -> None:
+    first = repo.create(title="第1週", markdown=DECK)
+    second = repo.create(title="第2週", markdown=f"{FRONT}\n## 一枚\n")
+    repo.add_checkpoint(first, markdown=DECK)
+
+    result = json.loads(_tools(repo)["list_slides"]())
+
+    assert result == [
+        {"deck_id": first, "title": "第1週", "checkpoint": 2, "slides": 3},
+        {"deck_id": second, "title": "第2週", "checkpoint": 1, "slides": 1},
+    ]
+
+
+def test_書き方には図の形式が含まれる(repo: SlideDeckRepository) -> None:
+    guide = _tools(repo)["read_slide_guide"]()
+
+    assert "# スライドの原稿の書き方" in guide
+    assert '<schema file="quri-figure.json">' in guide
+
+
+def test_ないスライドを指したときは変えずに断る(repo: SlideDeckRepository) -> None:
+    tools = _tools(repo)
+
+    assert "見つかりません" in tools["read_slides"](deck_id="missing")
+    assert "見つかりません" in asyncio.run(
+        tools["edit_slides"](_ctx(), "missing", 1, old_string="a", new_string="b")
+    )
+
+
+def test_同じ原稿から同時に直しても_先の直しを消さず_後の直しは断る(
+    repo: SlideDeckRepository,
+) -> None:
+    deck_id = repo.create(title="第1週", markdown=DECK, run_id="run-0")
+
+    class SlowCheck(FakeCheck):
+        async def __call__(self, markdown: str) -> dict[str, Any]:
+            await asyncio.sleep(0.01)
+            return await super().__call__(markdown)
+
+    tools = _tools(repo, SlowCheck())
+    base = _content_hash(tools, deck_id)
+    edit = tools["edit_slides"]
+
+    async def edit_both() -> list[str]:
+        return await asyncio.gather(
+            edit(_ctx("run-1"), deck_id, base, old_string="二枚目", new_string="2枚目"),
+            edit(_ctx("run-1"), deck_id, base, old_string="三枚目", new_string="3枚目"),
+        )
+
+    first, second = asyncio.run(edit_both())
+
+    assert json.loads(first)["checkpoint"] == 2
+    assert "読んだ後に原稿が変わっています" in second
+    assert "## 2枚目" in repo.get(deck_id).markdown
+
+
+def test_一覧には_古い教材も含めてすべて出す(repo: SlideDeckRepository) -> None:
+    ids = {repo.create(title=f"第{n}週", markdown=DECK) for n in range(25)}
+
+    result = json.loads(_tools(repo)["list_slides"]())
+
+    assert {item["deck_id"] for item in result} == ids
+
+
+class FailingCheck(FakeCheck):
+    async def __call__(self, markdown: str) -> dict[str, Any]:
+        raise RuntimeError("メインプロセスがスライドを描いて測れませんでした")
+
+
+def test_測れなかったときは_新しいスライドを作らずに断る(repo: SlideDeckRepository) -> None:
+    tools = _tools(repo, FailingCheck())
+
+    result = asyncio.run(tools["write_slides"](_ctx(), title="第1週", markdown=DECK))
+
+    assert result.startswith("変更していません")
+    assert "測れませんでした" in result
+    assert repo.recent() == []
+
+
+def test_測れなかったときは_チェックポイントを足さずに断る(repo: SlideDeckRepository) -> None:
+    deck_id = repo.create(title="第1週", markdown=DECK)
+    base = _content_hash(_tools(repo), deck_id)
+    tools = _tools(repo, FailingCheck())
+
+    result = asyncio.run(
+        tools["edit_slides"](_ctx(), deck_id, base, old_string="本文", new_string="x")
+    )
+
+    assert result.startswith("変更していません")
+    assert repo.get(deck_id).current_checkpoint == 1
+
+
+def test_丸ごと書き直すと_新しいチェックポイントになる(repo: SlideDeckRepository) -> None:
+    deck_id = repo.create(title="第1週", markdown=DECK)
+    tools = _tools(repo)
+    rewritten = f"{FRONT}\n## 書き直した一枚目\n"
+
+    result = _run(
+        tools["rewrite_slides"](
+            _ctx(), deck_id=deck_id, base_hash=_content_hash(tools, deck_id), markdown=rewritten
+        )
+    )
+
+    assert result["checkpoint"] == 2
+    assert repo.get(deck_id).markdown == rewritten
+
+
+def test_ないチェックポイントに戻そうとすると_あるチェックポイントの範囲を返す(
+    repo: SlideDeckRepository,
+) -> None:
+    deck_id = repo.create(title="第1週", markdown=DECK)
+
+    result = asyncio.run(
+        _tools(repo)["restore_slide_checkpoint"](_ctx(), deck_id=deck_id, checkpoint=5)
+    )
+
+    assert "チェックポイント 5 はありません" in result
+    assert "1〜1" in result
+
+
+def test_CRLFの原稿も_LFにそろえて保存し_スライドの番号が描画と合う(
+    repo: SlideDeckRepository,
+) -> None:
+    tools = _tools(repo)
+    crlf = DECK.replace("\n", "\r\n")
+
+    result = _run(tools["write_slides"](_ctx("run-1"), markdown=crlf, title="第1週"))
+    deck_id = result["deck_id"]
+    assert result["slides"] == 3
+    assert repo.get_checkpoint(deck_id, 1) == DECK
+
+    inserted = "## 足した一枚\r\n\r\n---\r\n\r\n## もう一枚"
+    _run(
+        tools["insert_slides"](
+            _ctx("run-2"),
+            deck_id=deck_id,
+            base_hash=_content_hash(tools, deck_id),
+            after=1,
+            markdown=inserted,
+        )
+    )
+    _run(
+        tools["edit_slides"](
+            _ctx("run-3"),
+            deck_id=deck_id,
+            base_hash=_content_hash(tools, deck_id),
+            old_string="## 二枚目\r\n\r\n本文",
+            new_string="## 二枚目\r\n\r\n直した本文",
+        )
+    )
+
+    markdown = repo.get(deck_id).markdown
+    assert "\r" not in markdown
+    assert "## 二枚目\n\n直した本文" in markdown
+    assert tools["read_slides"](deck_id=deck_id).count("[スライド ") == 5
