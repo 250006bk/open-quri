@@ -2,6 +2,8 @@ name: Frontend CI
 
 on:
   pull_request:
+    # draft では飛ばしたジョブを、ready にしたときに流す
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'apps/learning-app/**'
       - 'packages/ui/**'
@@ -24,15 +26,22 @@ on:
       - 'pnpm-workspace.yaml'
       - '.github/workflows/frontend-ci.yml'
 
+# PR では古い実行を取り消す。main は run_id で分け、待っている実行も消さない
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 env:
   NODE_VERSION: '24'
 
+# テストとビルドは数分かかるので draft では流さない (main への push では条件が真になる)
 jobs:
   # 通常のテストは jsdom で検証する。Chromium での検証は learning-app-browser ジョブで並列に行う。
   # 単体テストを丸ごと流す検査 (カバレッジ付き・言語追加) とビルドは、それぞれ数分かかるので
   # 1 つのジョブで順に流さず、ジョブを分けて並べて流す。
   learning-app:
     name: Code Quality Checks (learning-app)
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     # network stall 等で無限ハングしても全 PR を長時間ブロックしないよう上限を設ける。
     timeout-minutes: 15
@@ -71,6 +80,7 @@ jobs:
   # 単体テストの全件をもう一度流すので、カバレッジ付きのテストと並べて流すために別のジョブにする。
   learning-app-locale-addition:
     name: Locale Addition Checks (learning-app)
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -95,6 +105,7 @@ jobs:
 
   learning-app-build:
     name: Build Checks (learning-app)
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -125,6 +136,7 @@ jobs:
   # learning-app ジョブと並列に走らせ、ジョブの時間上限を圧迫しないよう分けている。
   learning-app-browser:
     name: Browser Layout Checks (learning-app)
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -169,6 +181,7 @@ jobs:
   # PdfViewer/NotebookViewer 等のユニットテストを CI で確実に実行するため独立ジョブにする。
   material-viewer:
     name: Code Quality Checks (material-viewer)
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -194,6 +207,7 @@ jobs:
   # learning-app などのアプリが共有するログイン（useAuth）のユニットテスト。
   auth-react:
     name: Code Quality Checks (auth-react)
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
 

@@ -10,6 +10,11 @@ on:
       - 'packages/ast-grep-rules/**'
       - '.github/workflows/ast-grep-rules-ci.yml'
 
+# PR では古い実行を取り消す。main は run_id で分け、待っている実行も消さない
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 env:
   PYTHON_VERSION: '3.13'
   UV_VERSION: 'latest'

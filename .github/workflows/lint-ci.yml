@@ -31,6 +31,11 @@ on:
       - 'pnpm-workspace.yaml'
       - '.github/workflows/lint-ci.yml'
 
+# PR では古い実行を取り消す。main は run_id で分け、待っている実行も消さない
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 env:
   NODE_VERSION: '24'
 

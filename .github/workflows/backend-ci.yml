@@ -2,6 +2,8 @@ name: Backend CI
 
 on:
   pull_request:
+    # draft では飛ばしたジョブを、ready にしたときに流す
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'apps/demo-api/**'
       - 'apps/desktop/backend/**'
@@ -24,13 +26,20 @@ on:
       - 'packages/ruff-config/**'
       - '.github/workflows/backend-ci.yml'
 
+# PR では古い実行を取り消す。main は run_id で分け、待っている実行も消さない
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 env:
   PYTHON_VERSION: '3.13'
   UV_VERSION: 'latest'
 
+# テストとビルドは数分かかるので draft では流さない (main への push では条件が真になる)
 jobs:
   quality-checks:
     name: Code Quality Checks (${{ matrix.package }})
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
