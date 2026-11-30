@@ -1,4 +1,12 @@
-import { useRef, useState, useEffect, useLayoutEffect, useCallback } from 'react'
+import {
+  useRef,
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useCallback,
+  useImperativeHandle,
+} from 'react'
+import type { Ref } from 'react'
 import { Document, Page, pdfjs } from 'react-pdf'
 import type { DocumentProps } from 'react-pdf'
 import { useSuspenseQuery } from '@tanstack/react-query'
@@ -112,6 +120,13 @@ export type PdfViewerFullProps = PdfViewerCommonProps & {
   zoom?: number
   /** 復元先ページ（1-based）。mount 時の値だけを使い、2 未満・非整数は復元しない */
   initialPage?: number
+  /** 表示後のページ移動を受け付ける（initialPage と違い範囲外を丸めない） */
+  ref?: Ref<PdfViewerHandle>
+}
+
+export type PdfViewerHandle = {
+  /** 指定ページ（1-based）の先頭へ移動する。ページ枠の描画前（onLoadSuccess の直後を含む）・非表示（幅 0）・範囲外・非整数は移動せず false を返す */
+  goToPage: (page: number) => boolean
 }
 
 export type PdfViewerProps = PdfViewerPreviewProps | PdfViewerFullProps
@@ -286,6 +301,24 @@ export function PdfViewer(props: PdfViewerProps) {
     // smooth は途中ページの IO を余計に発火させるため使わない
     wrapper.scrollIntoView({ block: 'start', behavior: 'auto' })
   }, [numPages, pageDims, pageWidth])
+
+  useImperativeHandle(
+    props.mode === 'full' ? props.ref : undefined,
+    () => ({
+      goToPage: (page: number) => {
+        // 寸法と幅の確定前は着地がずれ、幅 0（非表示）では動かないまま復元の待機だけが消える
+        if (numPages == null || pageDims == null || !pageWidth) return false
+        if (!Number.isInteger(page) || page < 1 || page > numPages) return false
+        const wrapper = pageRefs.current.get(page)
+        if (wrapper == null) return false
+        // 復元の待機を残すと、IO の通知の抑止と幅変更時の再スクロールが移動を打ち消す
+        pendingRestorePageRef.current = null
+        wrapper.scrollIntoView({ block: 'start', behavior: 'auto' })
+        return true
+      },
+    }),
+    [numPages, pageDims, pageWidth]
+  )
 
   // プレビューモード: コンテナに収まるように計測。
   useEffect(() => {

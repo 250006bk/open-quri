@@ -1,5 +1,7 @@
 import { Suspense } from 'react'
+import type { Ref } from 'react'
 import { PdfViewer } from './PdfViewer'
+import type { PdfViewerHandle } from './PdfViewer'
 import { NotebookViewer } from './NotebookViewer'
 import { NotebookSkeleton } from './NotebookSkeleton'
 import { PdfSkeleton } from './PdfSkeleton'
@@ -21,6 +23,8 @@ export type MaterialFullViewerProps = {
   zoom?: number
   /** 描画後にスクロールする復元先（onPageChange と同じ単位）。2 未満・非整数は復元しない */
   initialPage?: number
+  /** PDF のときだけページ移動を受け付ける（notebook では ref を設定しない） */
+  ref?: Ref<PdfViewerHandle>
 }
 
 /** 高さは親レイアウトが与え、ビューアは内部の `h-full` で追従する */
@@ -32,6 +36,7 @@ export function MaterialFullViewer({
   onLoadSuccess,
   zoom,
   initialPage,
+  ref,
 }: MaterialFullViewerProps) {
   const materialType = detectMaterialType(url)
 
@@ -60,6 +65,7 @@ export function MaterialFullViewer({
           onLoadSuccess={onLoadSuccess}
           zoom={zoom}
           initialPage={initialPage}
+          ref={ref}
         />
       </Suspense>
     )
