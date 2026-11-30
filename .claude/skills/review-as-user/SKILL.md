@@ -29,4 +29,4 @@ The questions above find where to look; the project's written rules say what is 
 
 - **Scope** — the YAGNI section of the root `CLAUDE.md`: implement only what the current requirement needs, and prefer omission in public contracts.
 - **Verification** — the TDD section of the root `CLAUDE.md` and the `testing-test-fidelity` skill.
-- **Behavior the user sees** — `frontend-error-handling` and `frontend-i18n` for UI changes.
+- **Behavior the user sees** — `frontend-error-handling`, `frontend-i18n`, and `frontend-ux-writing` for UI changes.
