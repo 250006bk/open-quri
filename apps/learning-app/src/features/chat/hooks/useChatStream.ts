@@ -4,10 +4,12 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { ChatStreamEvent } from '@quri/contracts/sse'
 import type { components } from '@quri/contracts/types'
 import { useClient } from '@/lib/api-context'
+import { usePlatform } from '@/lib/platform'
 import { isAttachableReference, type ScopeRef, type ContextReference } from '../threadContext'
 import { t } from '@/i18n/messages'
 import { useLocaleStore } from '@/stores/localeStore'
 import { generateId, useChatStore, type ChatMessage } from '../stores/chatStore'
+import { slideDeckIdOf } from '../components/tool-slide-deck'
 import {
   collectKnownReferenceLabels,
   restoreReferenceLabels,
@@ -22,6 +24,7 @@ export function useChatStream(trackingThreadId?: string) {
   const client = useClient()
   const queryClient = useQueryClient()
   const abortRef = useRef<AbortController | null>(null)
+  const { slideDeckChanged } = usePlatform()
 
   // スレッドの状態から導出
   const threadEntry = useChatStore((state) =>
@@ -191,6 +194,12 @@ export function useChatStream(trackingThreadId?: string) {
                     status: 'completed',
                     output: event.output,
                   })
+                  const step = useChatStore
+                    .getState()
+                    .threads.get(key)
+                    ?.toolSteps.find((s) => s.toolCallId === event.toolCallId)
+                  const deckId = step ? slideDeckIdOf(step) : null
+                  if (deckId) slideDeckChanged?.(deckId)
                   store.setStreamingPhase(key, null)
                 } else if (event.type === 'text-start') {
                   if (pendingAssistantMessageId === null) {
@@ -318,7 +327,7 @@ export function useChatStream(trackingThreadId?: string) {
         }
       }
     },
-    [client, queryClient]
+    [client, queryClient, slideDeckChanged]
   )
 
   /** requestToken を即座に返し、SSE ストリーミングはバックグラウンドで実行する。 */
