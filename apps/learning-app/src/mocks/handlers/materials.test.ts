@@ -232,7 +232,7 @@ describe('Materials API Handler', () => {
       expect(data[0].lecture_title).toBe('Lecture 1: Fundamentals of Large Language Models')
     })
 
-    it('MaterialListItem は改訂日時の表示設定を既定の false で返す', async () => {
+    it('教材の一覧と詳細は改訂日時の表示設定を既定の false で返す', async () => {
       const paths = [
         '/v1/courses/llm-2026s/materials',
         '/v1/courses/llm-2026s/lectures/lecture-01/materials',
@@ -246,6 +246,11 @@ describe('Materials API Handler', () => {
           expect(item.revision_date_display_enabled).toBe(false)
         }
       }
+
+      const detail = (await (await fetch('/v1/materials/llm-2026s-lecture-01-mat-1')).json()) as {
+        revision_date_display_enabled?: boolean
+      }
+      expect(detail.revision_date_display_enabled).toBe(false)
     })
   })
 

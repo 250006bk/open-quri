@@ -365,6 +365,7 @@ function getMaterialsForLecture(courseSlug: string, lectureSlug: string, lecture
     lecture_title: lectureTitle,
     visible: def.suffix !== 'mat-hidden',
     downloadable: def.suffix !== 'mat-hidden',
+    revision_date_display_enabled: false,
     display_order: index,
   }))
 }
@@ -431,6 +432,7 @@ function getCourseMaterials(courseSlug: string) {
     lecture_title: null,
     visible: true,
     downloadable: true,
+    revision_date_display_enabled: false,
     display_order: index,
   }))
 }
@@ -454,8 +456,7 @@ function toMaterialListItem<
 >(material: T) {
   const { content_url, ...listItem } = withSelectedDocument(material)
   void content_url
-  // 一覧項目にだけある設定。モックには設定元がないため常に既定の「表示しない」を返す
-  return { ...listItem, revision_date_display_enabled: false }
+  return listItem
 }
 
 export type MaterialDocumentInfo = { isPdf: boolean; documentIds: string[] }
