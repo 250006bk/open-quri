@@ -17,6 +17,7 @@ from typing import Any
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic_ai.models import Model
 from pydantic_ai.models.openai import OpenAIResponsesModel
 from pydantic_ai.providers.openai_chatgpt import OpenAIChatGPTProvider
 from pydantic_ai.usage import UsageLimits
@@ -84,6 +85,20 @@ class CloudScopeResolver:
 USAGE_LIMITS = UsageLimits(request_limit=30, tool_calls_limit=24)
 
 
+def create_chat_engine(
+    model: Model, *, slide_deck_repo: SlideDeckRepository, slide_check: Check
+) -> PydanticAIChatEngine:
+    return PydanticAIChatEngine(
+        model=model,
+        usage_limits=USAGE_LIMITS,
+        extra_tools=slide_tools(repo=slide_deck_repo, check=slide_check),
+        visible_tool_names=VISIBLE_SLIDE_TOOLS,
+        extra_instructions=SLIDES_INSTRUCTIONS,
+        # スライドの図の種類の書き方。Web 版の回答の図と同じものを、使う種類だけ読み込ませる
+        figure_kinds_enabled=True,
+    )
+
+
 def create_local_api(*, data_dir: Path, cloud_get: CloudGet, slide_check: Check) -> FastAPI:
     data_dir.mkdir(parents=True, exist_ok=True)
     thread_repo = SqliteThreadRepository(init_chat_db(data_dir / "chat.sqlite"))
@@ -91,13 +106,7 @@ def create_local_api(*, data_dir: Path, cloud_get: CloudGet, slide_check: Check)
     model = OpenAIResponsesModel(
         model_name(), provider=OpenAIChatGPTProvider(credential_source=credential_store())
     )
-    engine = PydanticAIChatEngine(
-        model=model,
-        usage_limits=USAGE_LIMITS,
-        extra_tools=slide_tools(repo=slide_deck_repo, check=slide_check),
-        visible_tool_names=VISIBLE_SLIDE_TOOLS,
-        extra_instructions=SLIDES_INSTRUCTIONS,
-    )
+    engine = create_chat_engine(model, slide_deck_repo=slide_deck_repo, slide_check=slide_check)
 
     app = FastAPI(title="Quri Desktop local API")
 

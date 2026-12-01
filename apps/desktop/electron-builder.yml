@@ -20,11 +20,6 @@ extraResources:
     to: demo-api/src
     filter:
       - "**/*.py"
-  # スライドを書かせるときに、図の形式（公開の契約）を AI に渡す
-  - from: ../../packages/contracts/figure
-    to: figure-contract
-    filter:
-      - "**/*.json"
   # 接続先の設定（任意）。キーは環境変数と同じ。リポジトリには置かず、ビルドする側が build/config.json を用意する
   - from: build
     to: .

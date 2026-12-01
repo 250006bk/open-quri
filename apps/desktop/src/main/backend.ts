@@ -37,7 +37,6 @@ function backendCommand(): BackendCommand {
       env: {
         PYTHONDONTWRITEBYTECODE: "1",
         QURI_DESKTOP_DEMO_API_DIR: path.join(resources, "demo-api"),
-        QURI_DESKTOP_FIGURE_CONTRACT_DIR: path.join(resources, "figure-contract"),
       },
     };
   }

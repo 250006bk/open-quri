@@ -3,7 +3,6 @@
 import asyncio
 import hashlib
 import json
-import os
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
@@ -46,26 +45,9 @@ SLIDES_INSTRUCTIONS = """\
 """
 
 _GUIDE = Path(__file__).parent / "guide.md"
-# 図の形式は公開の契約（packages/contracts/figure）をそのまま渡す。配布用のアプリでは同梱した場所を環境変数で受け取る
-_FIGURE_CONTRACT = Path(
-    os.environ.get("QURI_DESKTOP_FIGURE_CONTRACT_DIR")
-    or Path(__file__).resolve().parents[6] / "packages" / "contracts" / "figure"
-)
 _NOT_FOUND = (
     "変更していません: そのスライドは見つかりません。list_slides で deck_id を確かめてください。"
 )
-
-
-def _figure_schema_text() -> str:
-    files = [
-        _FIGURE_CONTRACT / "quri-figure.json",
-        *sorted((_FIGURE_CONTRACT / "schemas").glob("*.json")),
-    ]
-    body = "\n\n".join(
-        f'<schema file="{path.relative_to(_FIGURE_CONTRACT)}">\n{path.read_text()}\n</schema>'
-        for path in files
-    )
-    return f"\n\n# 図の形式（JSON Schema）\n\n{body}\n"
 
 
 def _problems(report: dict[str, Any]) -> list[str]:
@@ -158,8 +140,9 @@ class SlideTools:
         return _result(deck.id, deck.title, checkpoint, markdown, problems)
 
     def read_slide_guide(self) -> str:
-        """スライドの原稿（Marp の Markdown）の書き方と、図の形式を読む。原稿を書く前に読む。"""
-        return _GUIDE.read_text() + _figure_schema_text()
+        """スライドの原稿（Marp の Markdown）の書き方を読む。原稿を書く前に読む。"""
+        # 図の種類ごとの書き方は、使う種類だけを load_capability で読み込ませる（figure_capabilities）
+        return _GUIDE.read_text()
 
     def list_slides(self) -> str:
         """これまでに作ったスライドを、新しく作った・直した順に返す（ID・題・最新のチェックポイント・枚数）。"""

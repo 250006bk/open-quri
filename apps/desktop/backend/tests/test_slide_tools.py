@@ -213,11 +213,16 @@ def test_一覧は新しく直した順に_IDと題とチェックポイント�
     ]
 
 
-def test_書き方には図の形式が含まれる(repo: SlideDeckRepository) -> None:
+def test_書き方には図の形式を含めず_使う種類の書き方だけを読み込ませる(
+    repo: SlideDeckRepository,
+) -> None:
+    # 図の形式の JSON Schema 全部（約 25KB）は、使わない種類の分までスライドを書く間ずっと送り直される（#322）
     guide = _tools(repo)["read_slide_guide"]()
 
     assert "# スライドの原稿の書き方" in guide
-    assert '<schema file="quri-figure.json">' in guide
+    assert "<schema" not in guide
+    assert "load_capability" in guide
+    assert "`figure-<種類>`" in guide
 
 
 def test_ないスライドを指したときは変えずに断る(repo: SlideDeckRepository) -> None:
