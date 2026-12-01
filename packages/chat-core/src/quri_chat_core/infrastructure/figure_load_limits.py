@@ -108,12 +108,16 @@ def _refusal(capability_id: str) -> str:
 
 
 def _returns(messages: list[ModelMessage]) -> dict[str, ToolReturnPart]:
+    """実行した呼び出しの結果。
+
+    引数の誤りなどでやり直させた呼び出しも、結果（outcome="retried"）として残るので除く。
+    """
     return {
         part.tool_call_id: part
         for message in messages
         if isinstance(message, ModelRequest)
         for part in message.parts
-        if isinstance(part, ToolReturnPart)
+        if isinstance(part, ToolReturnPart) and part.outcome != "retried"
     }
 
 

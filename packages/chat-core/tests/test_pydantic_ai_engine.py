@@ -4,6 +4,7 @@ import json
 import logging
 from collections.abc import AsyncIterator, Sequence
 from datetime import UTC, datetime
+from typing import Any
 from unittest.mock import MagicMock
 from uuid import UUID, uuid4
 
@@ -169,6 +170,25 @@ def _make_message(role: MessageRole, content: str) -> Message:
         content=content,
         sent_at=datetime.now(UTC),
     )
+
+
+def _sent_text(messages: list[ModelMessage]) -> str:
+    """モデルへの要求で渡った文（質問・ツールの結果・読み込んだ capability の指示）。
+
+    pydantic-ai 2.62 から、読み込んだ capability の指示は load_capability の結果ではなく、
+    その後の要求の文として渡る。どこに入るかに依らず、モデルに渡ったことを確かめる。
+    """
+    return "\n".join(
+        str(part.content)
+        for message in messages
+        if isinstance(message, ModelRequest)
+        for part in message.parts
+        if isinstance(part, UserPromptPart | ToolReturnPart)
+    )
+
+
+def _instructions(capability: Capability[Any]) -> str:
+    return "\n".join(str(part) for part in capability.get_instructions() or [])
 
 
 class TestBuildSystemPrompt:
@@ -342,14 +362,14 @@ class TestFiguresEnabled:
         return FunctionModel(function=review, stream_function=stream_answer)
 
     @staticmethod
-    def _loaded_instructions(messages: list[ModelMessage]) -> str:
-        """load_capability の結果としてモデルに渡った指示"""
-        return "\n".join(
-            part.content["instructions"]
-            for message in messages
-            for part in message.parts
-            if isinstance(part, ToolReturnPart) and part.tool_name == "load_capability"
-        )
+    def _loaded_kinds(messages: list[ModelMessage]) -> list[str]:
+        """書き方がモデルに渡った図の種類"""
+        sent = _sent_text(messages)
+        return [
+            capability.id
+            for capability in figure_capabilities()
+            if _instructions(capability) in sent
+        ]
 
     async def test_図を描かない回答では図の種類の書き方を送らず一覧だけを送る(self) -> None:
         sent: list[list[ModelMessage]] = []
@@ -363,7 +383,7 @@ class TestFiguresEnabled:
 
         assert len(instructions) == 1
         assert "- figure-bars: " in instructions[0]
-        assert self._loaded_instructions(sent[0]) == ""
+        assert self._loaded_kinds(sent[0]) == []
         for capability in figure_capabilities():
             for part in capability.get_instructions() or []:
                 assert str(part) not in instructions[0]
@@ -379,10 +399,7 @@ class TestFiguresEnabled:
 
         events = [e async for e in engine.stream_response("質問", (), resolved_scope=None)]
 
-        capabilities = {capability.id: capability for capability in figure_capabilities()}
-        assert self._loaded_instructions(sent[-1]) == "\n".join(
-            str(part) for part in capabilities["figure-bars"].get_instructions() or []
-        )
+        assert self._loaded_kinds(sent[-1]) == ["figure-bars"]
         text = "".join(event.content for event in events if isinstance(event, TextDelta))
         assert json.dumps(figure) in text
 
@@ -499,7 +516,7 @@ class TestFiguresEnabled:
         for _ in range(2):
             sent.clear()
             _ = [e async for e in engine.stream_response("質問", (), resolved_scope=None)]
-            assert "How to write a `bars` figure" in self._loaded_instructions(sent[-1])
+            assert "How to write a `bars` figure" in _sent_text(sent[-1])
 
     async def test_同じ応答で図の種類を2つ読み込んでも_足すモデルへの要求は1回分(self) -> None:
         # 読み込みのために増えた応答は 1 回なので、ほかの処理に使える要求は渡した上限のまま
@@ -1344,11 +1361,7 @@ class TestCapabilities:
         assert "- outline: 章立ての書き方" in first_instructions
         assert "章は 3〜4 個にする。" not in first_instructions
         _, last_messages = sent[-1]
-        assert any(
-            isinstance(part, ToolReturnPart) and "章は 3〜4 個にする。" in str(part.content)
-            for message in last_messages
-            for part in message.parts
-        )
+        assert "章は 3〜4 個にする。" in _sent_text(last_messages)
 
     async def test_読み込みは画面に道具の動きとして出さない(self) -> None:
         async def stream(
