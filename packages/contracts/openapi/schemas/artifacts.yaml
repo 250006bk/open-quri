@@ -1,0 +1,16 @@
+# アーティファクトの種類（slides・html）に共通の形
+ArtifactCheckpointSummary:
+  type: object
+  required:
+    - checkpoint
+    - created_at
+  properties:
+    checkpoint:
+      type: integer
+      minimum: 1
+      description: チェックポイントの番号（1 から。編集するたびに自動で積み上がり、後から戻れる）
+      example: 2
+    created_at:
+      type: string
+      format: date-time
+      description: このチェックポイントを保存した日時

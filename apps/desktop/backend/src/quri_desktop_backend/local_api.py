@@ -26,8 +26,14 @@ from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
 from quri_chat_core.domain.value_objects.scope import LectureScope, Scope
 from quri_chat_core.infrastructure.pydantic_ai_engine import PydanticAIChatEngine
 
+from quri_desktop_backend.artifacts import (
+    HTML,
+    SLIDES,
+    ArtifactRepository,
+    html_artifacts_router,
+    slide_decks_router,
+)
 from quri_desktop_backend.engine import credential_store, model_name
-from quri_desktop_backend.slide_decks import SlideDeckRepository, slide_decks_router
 from quri_desktop_backend.slides.tools import (
     SLIDES_INSTRUCTIONS,
     VISIBLE_SLIDE_TOOLS,
@@ -86,7 +92,7 @@ USAGE_LIMITS = UsageLimits(request_limit=30, tool_calls_limit=24)
 
 
 def create_chat_engine(
-    model: Model, *, slide_deck_repo: SlideDeckRepository, slide_check: Check
+    model: Model, *, slide_deck_repo: ArtifactRepository, slide_check: Check
 ) -> PydanticAIChatEngine:
     return PydanticAIChatEngine(
         model=model,
@@ -102,7 +108,8 @@ def create_chat_engine(
 def create_local_api(*, data_dir: Path, cloud_get: CloudGet, slide_check: Check) -> FastAPI:
     data_dir.mkdir(parents=True, exist_ok=True)
     thread_repo = SqliteThreadRepository(init_chat_db(data_dir / "chat.sqlite"))
-    slide_deck_repo = SlideDeckRepository(data_dir / "materials")
+    slide_deck_repo = ArtifactRepository(data_dir / "materials", kind=SLIDES)
+    html_artifact_repo = ArtifactRepository(data_dir / "materials", kind=HTML)
     model = OpenAIResponsesModel(
         model_name(), provider=OpenAIChatGPTProvider(credential_source=credential_store())
     )
@@ -127,4 +134,6 @@ def create_local_api(*, data_dir: Path, cloud_get: CloudGet, slide_check: Check)
     app.include_router(chat_router)
     app.state.slide_deck_repo = slide_deck_repo
     app.include_router(slide_decks_router)
+    app.state.html_artifact_repo = html_artifact_repo
+    app.include_router(html_artifacts_router)
     return app

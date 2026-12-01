@@ -9,10 +9,10 @@ from typing import Any
 
 from pydantic_ai import RunContext
 
-from quri_desktop_backend.slide_decks import SlideDeck, SlideDeckRepository
+from quri_desktop_backend.artifacts import Artifact, ArtifactRepository
 from quri_desktop_backend.slides.deck_text import insert_bodies, join_slides, split_slides
 
-# 原稿をメインプロセスに描いて測ってもらう（SlideCheckBridge.check）
+# 原稿をメインプロセスに描いて測ってもらう（server.SLIDE_CHECK の CheckBridge.check）
 Check = Callable[[str], Awaitable[dict[str, Any]]]
 
 # 道具の動きを画面に出すもの（learning-app が結果からスライドを開く）。読むだけの道具は出さない
@@ -71,8 +71,8 @@ def _content_hash(markdown: str) -> str:
     return hashlib.sha256(markdown.encode()).hexdigest()[:12]
 
 
-def _stale(deck: SlideDeck, base_hash: str) -> str | None:
-    if base_hash == _content_hash(deck.markdown):
+def _stale(deck: Artifact, base_hash: str) -> str | None:
+    if base_hash == _content_hash(deck.source):
         return None
     return (
         "変更していません: 読んだ後に原稿が変わっています（同時に別の直しをした、学ぶ人が前のチェックポイントに戻したなど）。"
@@ -99,7 +99,7 @@ class _Refused(Exception):
 
 
 class SlideTools:
-    def __init__(self, *, repo: SlideDeckRepository, check: Check) -> None:
+    def __init__(self, *, repo: ArtifactRepository, check: Check) -> None:
         self._repo = repo
         self._check = check
         self._locks: dict[str, asyncio.Lock] = {}
@@ -119,7 +119,7 @@ class SlideTools:
             if base_hash is not None and (stale := _stale(deck, base_hash)):
                 return stale
             try:
-                markdown = transform(deck.markdown)
+                markdown = transform(deck.source)
             except _Refused as refused:
                 return str(refused)
             return await self._save(ctx, deck, markdown)
@@ -128,15 +128,15 @@ class SlideTools:
         """メインプロセスで描いて測った問題。測れなかったときは、変更せずに断る文"""
         try:
             return _problems(await self._check(markdown))
-        # メインプロセスが測れなかった・時間切れ（SlideCheckBridge）
+        # メインプロセスが測れなかった・時間切れ（CheckBridge）
         except (RuntimeError, TimeoutError) as error:
             return f"変更していません: スライドを描いて測れませんでした（{error}）。少し待ってから、もう一度呼んでください。"
 
-    async def _save(self, ctx: RunContext[Any], deck: SlideDeck, markdown: str) -> str:
+    async def _save(self, ctx: RunContext[Any], deck: Artifact, markdown: str) -> str:
         problems = await self._measure(markdown)
         if isinstance(problems, str):
             return problems
-        checkpoint = self._repo.add_checkpoint(deck.id, markdown=markdown, run_id=ctx.run_id)
+        checkpoint = self._repo.add_checkpoint(deck.id, source=markdown, run_id=ctx.run_id)
         return _result(deck.id, deck.title, checkpoint, markdown, problems)
 
     def read_slide_guide(self) -> str:
@@ -153,7 +153,7 @@ class SlideTools:
                     "deck_id": d.id,
                     "title": d.title,
                     "checkpoint": d.current_checkpoint,
-                    "slides": len(split_slides(d.markdown)[1]),
+                    "slides": len(split_slides(d.source)[1]),
                 }
                 for d in decks
                 if d is not None
@@ -172,9 +172,9 @@ class SlideTools:
         deck = self._repo.get(deck_id)
         if deck is None:
             return _NOT_FOUND
-        front, slides = split_slides(deck.markdown)
+        front, slides = split_slides(deck.source)
         last = len(slides) if end is None else min(end, len(slides))
-        content_hash = _content_hash(deck.markdown)
+        content_hash = _content_hash(deck.source)
         parts = [
             f"「{deck.title}」 チェックポイント {deck.current_checkpoint}（全 {len(slides)} 枚、content_hash {content_hash}）"
         ]
@@ -197,7 +197,7 @@ class SlideTools:
         problems = await self._measure(markdown)
         if isinstance(problems, str):
             return problems
-        deck_id = self._repo.create(title=title, markdown=markdown, run_id=ctx.run_id)
+        deck_id = self._repo.create(title=title, source=markdown, run_id=ctx.run_id)
         return _result(deck_id, title, 1, markdown, problems)
 
     async def rewrite_slides(
@@ -320,7 +320,7 @@ class SlideTools:
 
 
 def slide_tools(
-    *, repo: SlideDeckRepository, check: Check
+    *, repo: ArtifactRepository, check: Check
 ) -> list[Callable[..., Awaitable[str] | str]]:
     tools = SlideTools(repo=repo, check=check)
     return [

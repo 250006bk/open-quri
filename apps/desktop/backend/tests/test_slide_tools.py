@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from quri_desktop_backend.slide_decks import SlideDeckRepository
+from quri_desktop_backend.artifacts import SLIDES, ArtifactRepository
 from quri_desktop_backend.slides.tools import slide_tools
 
 FRONT = "---\nmarp: true\ntheme: meridian\n---\n"
@@ -28,11 +28,11 @@ class FakeCheck:
 
 
 @pytest.fixture
-def repo(tmp_path: Path) -> SlideDeckRepository:
-    return SlideDeckRepository(tmp_path / "materials")
+def repo(tmp_path: Path) -> ArtifactRepository:
+    return ArtifactRepository(tmp_path / "materials", kind=SLIDES)
 
 
-def _tools(repo: SlideDeckRepository, check: FakeCheck | None = None) -> dict:
+def _tools(repo: ArtifactRepository, check: FakeCheck | None = None) -> dict:
     return {t.__name__: t for t in slide_tools(repo=repo, check=check or FakeCheck())}
 
 
@@ -51,7 +51,7 @@ def _content_hash(tools: dict, deck_id: str) -> str:
 
 
 def test_新しく書くと_描いて測った結果と一緒に1つ目のチェックポイントとして保存する(
-    repo: SlideDeckRepository,
+    repo: ArtifactRepository,
 ) -> None:
     check = FakeCheck({**OK, "overflowing": [2]})
     tools = _tools(repo, check)
@@ -71,8 +71,8 @@ def test_新しく書くと_描いて測った結果と一緒に1つ目のチェ
     }
 
 
-def test_番号を付けて読み_範囲を指定すると一部だけ返す(repo: SlideDeckRepository) -> None:
-    deck_id = repo.create(title="第1週", markdown=DECK)
+def test_番号を付けて読み_範囲を指定すると一部だけ返す(repo: ArtifactRepository) -> None:
+    deck_id = repo.create(title="第1週", source=DECK)
     tools = _tools(repo)
 
     header, body = tools["read_slides"](deck_id=deck_id, start=2, end=2).split("\n\n", 1)
@@ -81,8 +81,8 @@ def test_番号を付けて読み_範囲を指定すると一部だけ返す(rep
     assert "[front matter]\n---\nmarp: true" in tools["read_slides"](deck_id=deck_id)
 
 
-def test_文字列を置き換えると新しいチェックポイントになる(repo: SlideDeckRepository) -> None:
-    deck_id = repo.create(title="第1週", markdown=DECK)
+def test_文字列を置き換えると新しいチェックポイントになる(repo: ArtifactRepository) -> None:
+    deck_id = repo.create(title="第1週", source=DECK)
     tools = _tools(repo)
 
     result = _run(
@@ -99,8 +99,8 @@ def test_文字列を置き換えると新しいチェックポイントにな�
     assert repo.get_checkpoint(deck_id, 2) == DECK.replace("本文", "直した本文")
 
 
-def test_置き換える文字列が見つからないか2か所以上なら変えない(repo: SlideDeckRepository) -> None:
-    deck_id = repo.create(title="第1週", markdown=DECK)
+def test_置き換える文字列が見つからないか2か所以上なら変えない(repo: ArtifactRepository) -> None:
+    deck_id = repo.create(title="第1週", source=DECK)
     tools = _tools(repo)
     edit = tools["edit_slides"]
 
@@ -115,11 +115,11 @@ def test_置き換える文字列が見つからないか2か所以上なら変�
     assert repo.get(deck_id).current_checkpoint == 1
 
 
-def test_読んだ後に原稿が変わっていたら変えない(repo: SlideDeckRepository) -> None:
-    deck_id = repo.create(title="第1週", markdown=DECK)
+def test_読んだ後に原稿が変わっていたら変えない(repo: ArtifactRepository) -> None:
+    deck_id = repo.create(title="第1週", source=DECK)
     tools = _tools(repo)
     base = _content_hash(tools, deck_id)
-    repo.add_checkpoint(deck_id, markdown=DECK + "\n")
+    repo.add_checkpoint(deck_id, source=DECK + "\n")
 
     result = asyncio.run(
         tools["edit_slides"](_ctx(), deck_id, base, old_string="本文", new_string="x")
@@ -129,8 +129,8 @@ def test_読んだ後に原稿が変わっていたら変えない(repo: SlideDe
     assert repo.get(deck_id).current_checkpoint == 2
 
 
-def test_指定した番号の後ろにスライドを挿入する(repo: SlideDeckRepository) -> None:
-    deck_id = repo.create(title="第1週", markdown=DECK)
+def test_指定した番号の後ろにスライドを挿入する(repo: ArtifactRepository) -> None:
+    deck_id = repo.create(title="第1週", source=DECK)
     tools = _tools(repo)
 
     result = _run(
@@ -149,8 +149,8 @@ def test_指定した番号の後ろにスライドを挿入する(repo: SlideDe
     )
 
 
-def test_指定した範囲のスライドを削除し_すべては消させない(repo: SlideDeckRepository) -> None:
-    deck_id = repo.create(title="第1週", markdown=DECK)
+def test_指定した範囲のスライドを削除し_すべては消させない(repo: ArtifactRepository) -> None:
+    deck_id = repo.create(title="第1週", source=DECK)
     tools = _tools(repo)
 
     base = _content_hash(tools, deck_id)
@@ -162,8 +162,8 @@ def test_指定した範囲のスライドを削除し_すべては消させな�
     assert repo.get_checkpoint(deck_id, 2) == f"{FRONT}\n## 表紙\n\n---\n\n## 三枚目\n"
 
 
-def test_同じ返事の中の変更は1つのチェックポイントにまとまる(repo: SlideDeckRepository) -> None:
-    deck_id = repo.create(title="第1週", markdown=DECK, run_id="run-0")
+def test_同じ返事の中の変更は1つのチェックポイントにまとまる(repo: ArtifactRepository) -> None:
+    deck_id = repo.create(title="第1週", source=DECK, run_id="run-0")
     tools = _tools(repo)
     edit = tools["edit_slides"]
 
@@ -186,10 +186,10 @@ def test_同じ返事の中の変更は1つのチェックポイントにまと�
 
 
 def test_前のチェックポイントに戻すと_その原稿を新しいチェックポイントとして保存する(
-    repo: SlideDeckRepository,
+    repo: ArtifactRepository,
 ) -> None:
-    deck_id = repo.create(title="第1週", markdown=DECK, run_id="run-0")
-    repo.add_checkpoint(deck_id, markdown=DECK + "\n", run_id="run-1")
+    deck_id = repo.create(title="第1週", source=DECK, run_id="run-0")
+    repo.add_checkpoint(deck_id, source=DECK + "\n", run_id="run-1")
     tools = _tools(repo)
 
     result = _run(tools["restore_slide_checkpoint"](_ctx("run-2"), deck_id=deck_id, checkpoint=1))
@@ -199,11 +199,11 @@ def test_前のチェックポイントに戻すと_その原稿を新しいチ�
 
 
 def test_一覧は新しく直した順に_IDと題とチェックポイントと枚数を返す(
-    repo: SlideDeckRepository,
+    repo: ArtifactRepository,
 ) -> None:
-    first = repo.create(title="第1週", markdown=DECK)
-    second = repo.create(title="第2週", markdown=f"{FRONT}\n## 一枚\n")
-    repo.add_checkpoint(first, markdown=DECK)
+    first = repo.create(title="第1週", source=DECK)
+    second = repo.create(title="第2週", source=f"{FRONT}\n## 一枚\n")
+    repo.add_checkpoint(first, source=DECK)
 
     result = json.loads(_tools(repo)["list_slides"]())
 
@@ -214,7 +214,7 @@ def test_一覧は新しく直した順に_IDと題とチェックポイント�
 
 
 def test_書き方には図の形式を含めず_使う種類の書き方だけを読み込ませる(
-    repo: SlideDeckRepository,
+    repo: ArtifactRepository,
 ) -> None:
     # 図の形式の JSON Schema 全部（約 25KB）は、使わない種類の分までスライドを書く間ずっと送り直される（#322）
     guide = _tools(repo)["read_slide_guide"]()
@@ -225,7 +225,7 @@ def test_書き方には図の形式を含めず_使う種類の書き方だけ�
     assert "`figure-<種類>`" in guide
 
 
-def test_ないスライドを指したときは変えずに断る(repo: SlideDeckRepository) -> None:
+def test_ないスライドを指したときは変えずに断る(repo: ArtifactRepository) -> None:
     tools = _tools(repo)
 
     assert "見つかりません" in tools["read_slides"](deck_id="missing")
@@ -235,9 +235,9 @@ def test_ないスライドを指したときは変えずに断る(repo: SlideDe
 
 
 def test_同じ原稿から同時に直しても_先の直しを消さず_後の直しは断る(
-    repo: SlideDeckRepository,
+    repo: ArtifactRepository,
 ) -> None:
-    deck_id = repo.create(title="第1週", markdown=DECK, run_id="run-0")
+    deck_id = repo.create(title="第1週", source=DECK, run_id="run-0")
 
     class SlowCheck(FakeCheck):
         async def __call__(self, markdown: str) -> dict[str, Any]:
@@ -258,11 +258,11 @@ def test_同じ原稿から同時に直しても_先の直しを消さず_後の
 
     assert json.loads(first)["checkpoint"] == 2
     assert "読んだ後に原稿が変わっています" in second
-    assert "## 2枚目" in repo.get(deck_id).markdown
+    assert "## 2枚目" in repo.get(deck_id).source
 
 
-def test_一覧には_古い教材も含めてすべて出す(repo: SlideDeckRepository) -> None:
-    ids = {repo.create(title=f"第{n}週", markdown=DECK) for n in range(25)}
+def test_一覧には_古い教材も含めてすべて出す(repo: ArtifactRepository) -> None:
+    ids = {repo.create(title=f"第{n}週", source=DECK) for n in range(25)}
 
     result = json.loads(_tools(repo)["list_slides"]())
 
@@ -274,7 +274,7 @@ class FailingCheck(FakeCheck):
         raise RuntimeError("メインプロセスがスライドを描いて測れませんでした")
 
 
-def test_測れなかったときは_新しいスライドを作らずに断る(repo: SlideDeckRepository) -> None:
+def test_測れなかったときは_新しいスライドを作らずに断る(repo: ArtifactRepository) -> None:
     tools = _tools(repo, FailingCheck())
 
     result = asyncio.run(tools["write_slides"](_ctx(), title="第1週", markdown=DECK))
@@ -284,8 +284,8 @@ def test_測れなかったときは_新しいスライドを作らずに断る(
     assert repo.recent() == []
 
 
-def test_測れなかったときは_チェックポイントを足さずに断る(repo: SlideDeckRepository) -> None:
-    deck_id = repo.create(title="第1週", markdown=DECK)
+def test_測れなかったときは_チェックポイントを足さずに断る(repo: ArtifactRepository) -> None:
+    deck_id = repo.create(title="第1週", source=DECK)
     base = _content_hash(_tools(repo), deck_id)
     tools = _tools(repo, FailingCheck())
 
@@ -297,8 +297,8 @@ def test_測れなかったときは_チェックポイントを足さずに断�
     assert repo.get(deck_id).current_checkpoint == 1
 
 
-def test_丸ごと書き直すと_新しいチェックポイントになる(repo: SlideDeckRepository) -> None:
-    deck_id = repo.create(title="第1週", markdown=DECK)
+def test_丸ごと書き直すと_新しいチェックポイントになる(repo: ArtifactRepository) -> None:
+    deck_id = repo.create(title="第1週", source=DECK)
     tools = _tools(repo)
     rewritten = f"{FRONT}\n## 書き直した一枚目\n"
 
@@ -309,13 +309,13 @@ def test_丸ごと書き直すと_新しいチェックポイントになる(rep
     )
 
     assert result["checkpoint"] == 2
-    assert repo.get(deck_id).markdown == rewritten
+    assert repo.get(deck_id).source == rewritten
 
 
 def test_ないチェックポイントに戻そうとすると_あるチェックポイントの範囲を返す(
-    repo: SlideDeckRepository,
+    repo: ArtifactRepository,
 ) -> None:
-    deck_id = repo.create(title="第1週", markdown=DECK)
+    deck_id = repo.create(title="第1週", source=DECK)
 
     result = asyncio.run(
         _tools(repo)["restore_slide_checkpoint"](_ctx(), deck_id=deck_id, checkpoint=5)
@@ -326,7 +326,7 @@ def test_ないチェックポイントに戻そうとすると_あるチェッ�
 
 
 def test_CRLFの原稿も_LFにそろえて保存し_スライドの番号が描画と合う(
-    repo: SlideDeckRepository,
+    repo: ArtifactRepository,
 ) -> None:
     tools = _tools(repo)
     crlf = DECK.replace("\n", "\r\n")
@@ -356,7 +356,7 @@ def test_CRLFの原稿も_LFにそろえて保存し_スライドの番号が描
         )
     )
 
-    markdown = repo.get(deck_id).markdown
+    markdown = repo.get(deck_id).source
     assert "\r" not in markdown
     assert "## 二枚目\n\n直した本文" in markdown
     assert tools["read_slides"](deck_id=deck_id).count("[スライド ") == 5

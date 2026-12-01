@@ -18,7 +18,7 @@ class ErrorResponse(BaseModel):
     ] = None
 
 
-class SlideDeckCheckpointSummary(BaseModel):
+class ArtifactCheckpointSummary(BaseModel):
     checkpoint: Annotated[
         int,
         Field(
@@ -32,11 +32,11 @@ class SlideDeckCheckpointSummary(BaseModel):
     ]
 
 
-class SlideDeckCheckpoint(BaseModel):
+class HtmlArtifactCheckpoint(BaseModel):
     checkpoint: Annotated[
         int, Field(description="チェックポイントの番号", examples=[1], ge=1)
     ]
-    markdown: Annotated[str, Field(description="このチェックポイントの Marp の原稿")]
+    html: Annotated[str, Field(description="このチェックポイントの原稿")]
 
 
 class SlideDeck(BaseModel):
@@ -57,6 +57,33 @@ class SlideDeck(BaseModel):
         ),
     ]
     checkpoints: Annotated[
-        list[SlideDeckCheckpointSummary],
+        list[ArtifactCheckpointSummary],
+        Field(description="チェックポイントの一覧（古い順）"),
+    ]
+
+
+class SlideDeckCheckpoint(BaseModel):
+    checkpoint: Annotated[
+        int, Field(description="チェックポイントの番号", examples=[1], ge=1)
+    ]
+    markdown: Annotated[str, Field(description="このチェックポイントの Marp の原稿")]
+
+
+class HtmlArtifact(BaseModel):
+    id: Annotated[UUID, Field(description="HTML の教材の ID")]
+    title: Annotated[
+        str, Field(description="教材の題", examples=["二分探索を手で動かす"])
+    ]
+    current_checkpoint: Annotated[
+        int, Field(description="最新のチェックポイントの番号", examples=[2], ge=1)
+    ]
+    html: Annotated[
+        str,
+        Field(
+            description="最新のチェックポイントの原稿（1 つのファイルに収めた HTML・CSS・JS。表示する側が囲って描く）"
+        ),
+    ]
+    checkpoints: Annotated[
+        list[ArtifactCheckpointSummary],
         Field(description="チェックポイントの一覧（古い順）"),
     ]

@@ -14,6 +14,8 @@ servers:
 tags:
   - name: slide-decks
     description: 手元のスライドAPI（試作）
+  - name: html-artifacts
+    description: 手元の HTML の教材API（試作）
 paths:
   /v1/slide-decks/{deck_id}:
     get:
@@ -86,10 +88,85 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       x-authz-gate: none
       x-authz-filter: none
+  /v1/html-artifacts/{artifact_id}:
+    get:
+      operationId: getHtmlArtifact
+      summary: 手元の HTML の教材の最新のチェックポイントを取得する
+      description: |
+        HTML の教材の最新のチェックポイントの原稿と、チェックポイントの一覧を返す。
+      tags:
+        - html-artifacts
+      security: []
+      parameters:
+        - name: artifact_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: HTML の教材の ID
+      responses:
+        '200':
+          description: HTML の教材の最新のチェックポイント
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HtmlArtifact'
+        '404':
+          description: 指定された HTML の教材が存在しない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: none
+      x-authz-filter: none
+  /v1/html-artifacts/{artifact_id}/checkpoints/{checkpoint}:
+    get:
+      operationId: getHtmlArtifactCheckpoint
+      summary: 手元の HTML の教材の指定したチェックポイントを取得する
+      description: |
+        HTML の教材の指定したチェックポイントの原稿を返す。前の状態を見比べたり戻したりするときに使う。
+      tags:
+        - html-artifacts
+      security: []
+      parameters:
+        - name: artifact_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: HTML の教材の ID
+        - name: checkpoint
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          description: チェックポイントの番号
+      responses:
+        '200':
+          description: 指定したチェックポイントの原稿
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HtmlArtifactCheckpoint'
+        '404':
+          description: 指定された HTML の教材かチェックポイントが存在しない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: none
+      x-authz-filter: none
 components:
   schemas:
     ErrorResponse:
       $ref: schemas/common.yaml#/ErrorResponse
+    HtmlArtifact:
+      $ref: schemas/html-artifacts.yaml#/HtmlArtifact
+    HtmlArtifactCheckpoint:
+      $ref: schemas/html-artifacts.yaml#/HtmlArtifactCheckpoint
     SlideDeck:
       $ref: schemas/slide-decks.yaml#/SlideDeck
     SlideDeckCheckpoint:

@@ -14,7 +14,7 @@ from hypothesis import settings
 from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, initialize, invariant, precondition, rule
 
-from quri_desktop_backend.slide_decks import SlideDeckRepository
+from quri_desktop_backend.artifacts import SLIDES, ArtifactRepository
 from quri_desktop_backend.slides.deck_text import split_slides
 from quri_desktop_backend.slides.tools import slide_tools
 
@@ -29,7 +29,7 @@ class SlideToolsMachine(RuleBasedStateMachine):
     def __init__(self) -> None:
         super().__init__()
         self.root = Path(tempfile.mkdtemp())
-        self.repo = SlideDeckRepository(self.root / "materials")
+        self.repo = ArtifactRepository(self.root / "materials", kind=SLIDES)
         self.tools = {t.__name__: t for t in slide_tools(repo=self.repo, check=_no_problems)}
         self.ids = itertools.count()
         self.runs = itertools.count()
@@ -132,7 +132,7 @@ class SlideToolsMachine(RuleBasedStateMachine):
     def 原稿のスライドとチェックポイントの数が模型と同じ(self) -> None:
         deck = self.repo.get(self.deck_id)
         assert deck is not None
-        _, slides = split_slides(deck.markdown)
+        _, slides = split_slides(deck.source)
         assert [slide.strip("\n") for slide in slides] == self.current
         assert deck.current_checkpoint == len(self.history)
 

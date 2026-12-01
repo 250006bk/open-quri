@@ -1,18 +1,3 @@
-SlideDeckCheckpointSummary:
-  type: object
-  required:
-    - checkpoint
-    - created_at
-  properties:
-    checkpoint:
-      type: integer
-      minimum: 1
-      description: チェックポイントの番号（1 から。編集するたびに自動で積み上がり、後から戻れる）
-      example: 2
-    created_at:
-      type: string
-      format: date-time
-      description: このチェックポイントを保存した日時
 SlideDeck:
   type: object
   required:
@@ -42,7 +27,7 @@ SlideDeck:
       type: array
       description: チェックポイントの一覧（古い順）
       items:
-        $ref: '#/SlideDeckCheckpointSummary'
+        $ref: 'artifacts.yaml#/ArtifactCheckpointSummary'
 SlideDeckCheckpoint:
   type: object
   required:
