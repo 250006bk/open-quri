@@ -10,7 +10,7 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-quri-chat-core = { path = "../chat-core", editable = true }
+quri-chat-core = { workspace = true }
 
 [project.optional-dependencies]
 dev = [

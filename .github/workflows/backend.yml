@@ -1,0 +1,44 @@
+name: Backend
+
+# ci.yml から呼ばれ、changes ジョブが影響ありと判定した Python のパッケージだけを検査する
+on:
+  workflow_call:
+    inputs:
+      packages:
+        description: 検査するパッケージのディレクトリの JSON の配列
+        type: string
+        required: true
+
+jobs:
+  quality-checks:
+    name: Code Quality Checks (${{ matrix.package }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # 1 パッケージが落ちても他パッケージの結果を確認できるよう fail-fast を無効化する
+      fail-fast: false
+      matrix:
+        # 各パッケージはルートの uv workspace のメンバーで、パッケージのディレクトリで uv を流すとそのメンバーの依存だけを入れる
+        package: ${{ fromJSON(inputs.packages) }}
+
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - uses: ./.github/actions/setup-uv
+
+      - name: Install project dependencies
+        run: uv sync --locked --no-build --all-extras
+
+      - name: Check code style (lint)
+        run: uv run --locked --no-build ruff check .
+
+      - name: Check code formatting
+        run: uv run --locked --no-build ruff format --check .
+
+      - name: Execute test suite
+        run: uv run --locked --no-build pytest

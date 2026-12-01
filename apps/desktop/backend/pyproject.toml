@@ -22,10 +22,9 @@ dev = [
 ]
 
 [tool.uv.sources]
-quri-chat-core = { path = "../../../packages/chat-core", editable = true }
-quri-primitives = { path = "../../../packages/primitives", editable = true }
-quri-chat-presentation-adapters = { path = "../../../packages/chat-presentation-adapters", editable = true }
-quri-contracts = { path = "../../../packages/contracts", editable = true }
+quri-chat-core = { workspace = true }
+quri-chat-presentation-adapters = { workspace = true }
+quri-contracts = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

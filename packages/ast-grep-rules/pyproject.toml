@@ -5,6 +5,8 @@ description = "ESLint と ruff にない自作の lint ルールを、変更で�
 requires-python = ">=3.13"
 dependencies = [
     "ast-grep-cli>=0.51.3",
+    "packaging>=25.0",
+    "pyyaml>=6.0",
 ]
 
 [project.optional-dependencies]
@@ -15,6 +17,8 @@ dev = [
 
 [project.scripts]
 check-ast-grep-rules = "quri_ast_grep_rules.cli:main"
+check-ci-filters = "quri_ast_grep_rules.ci_filters:main"
+check-uv-build-requires = "quri_ast_grep_rules.uv_build_requires:main"
 
 [build-system]
 requires = ["hatchling"]

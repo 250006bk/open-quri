@@ -65,6 +65,18 @@ pnpm lint           # TypeScript の各パッケージの ESLint
 pnpm format         # Prettier
 ```
 
+Python のパッケージ（`packages/` と `apps/` の下で `pyproject.toml` を持つもの）は、ルートの `pyproject.toml` で 1 つの [uv workspace](https://docs.astral.sh/uv/concepts/projects/workspaces/) にまとめ、外部の依存の版を ルートの `uv.lock` 1 つで固定しています。テストと lint は、パッケージのディレクトリで流します。
+
+```bash
+cd packages/chat-core
+uv sync --all-extras   # このパッケージとそれが使う依存だけを、ルートの .venv に入れる
+uv run pytest
+uv run ruff check . && uv run ruff format --check .
+```
+
+- `.venv` はルートの 1 つを共有します。別のパッケージのディレクトリで `uv sync` すると、そのパッケージの依存に入れ替わります。すべてのパッケージの依存を入れるには、ルートで `uv sync --all-packages --all-extras` を流します
+- 依存を足したり上げたりしたら、`uv lock` でルートの `uv.lock` を更新します。パッケージ間の依存は `tool.uv.sources` の `workspace = true` で指します
+
 ESLint と ruff にない自作のルール（Python の複数行コメントの禁止など）は、PR で追加した行だけを検査します。使い方は [`packages/ast-grep-rules/README.md`](packages/ast-grep-rules/README.md) を参照してください。
 
 ## 貢献・脆弱性の報告

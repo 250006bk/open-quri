@@ -1,0 +1,21 @@
+name: Setup uv
+description: checkout したリポジトリに uv と Python を用意する
+
+runs:
+  using: composite
+  steps:
+    # 自前のパッケージのビルド用の依存を、版を決めた wheel に限る設定を、このジョブの uv のすべてに読ませる
+    - name: Use the CI uv configuration
+      shell: bash
+      run: echo "UV_CONFIG_FILE=$GITHUB_WORKSPACE/.github/uv-ci.toml" >> "$GITHUB_ENV"
+
+    - name: Setup uv package manager
+      uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
+      with:
+        version: 'latest'
+
+    - name: Setup Python environment
+      uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+      with:
+        # 手元の uv と同じく、ルートの .python-version の版を使う
+        python-version-file: .python-version

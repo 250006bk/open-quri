@@ -1,0 +1,13 @@
+# Python のパッケージを 1 つの uv workspace にまとめ、外部の依存の版を 1 つの uv.lock でそろえる
+[tool.uv.workspace]
+members = [
+    "packages/ruff-config",
+    "packages/primitives",
+    "packages/chat-core",
+    "packages/chat-presentation-adapters",
+    "packages/contracts",
+    "packages/ast-grep-rules",
+    "apps/demo-api",
+    "apps/desktop/backend",
+]
+

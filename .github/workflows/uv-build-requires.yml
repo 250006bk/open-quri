@@ -1,0 +1,25 @@
+name: uv build requirements
+
+# ci.yml から毎回呼ばれる。外部の依存は uv の --no-build で sdist からビルドしないので、ここでは自前のパッケージのビルド用の依存を確かめる
+on:
+  workflow_call:
+
+jobs:
+  check:
+    name: Check that build requirements are pinned wheels
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: packages/ast-grep-rules
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - uses: ./.github/actions/setup-uv
+
+      # 自前のパッケージのビルド用の依存が、.github/uv-ci.toml で版を決めて wheel に限ったものだけか
+      - name: Check build requirements
+        run: uv run --locked --no-build check-uv-build-requires

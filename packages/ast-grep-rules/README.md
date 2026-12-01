@@ -48,7 +48,41 @@ uv run check-ast-grep-rules origin/main         # origin/main から追加した
 
 `check-ast-grep-rules` は、違反を GitHub Actions の annotation（`::error file=…,line=…::…`）の形で出力し、違反があれば 1 で終わります。どのディレクトリから実行しても、リポジトリの根からの相対パスで検査します。
 
-CI では [`.github/workflows/ast-grep-rules-ci.yml`](../../.github/workflows/ast-grep-rules-ci.yml) が、ルールのテストと、PR で追加した行の検査を実行します。
+CI では [`.github/workflows/lint.yml`](../../.github/workflows/lint.yml) が、ルールのテストと、PR で追加した行の検査を実行します。
+
+## ビルド用の依存を wheel に限る
+
+外部の依存は、CI の `uv sync`・`uv run` に `--no-build` を付けて、sdist からビルドしないようにしています。リポジトリの Python のパッケージはルートの uv workspace のメンバーなので、`--no-build` でも uv がビルドします（uv 0.12.10 以降）。
+
+自前のパッケージをビルドするときに uv が入れるビルド用の依存（`build-system.requires`）は、`uv.lock` に載りません。CI では [`.github/uv-ci.toml`](../../.github/uv-ci.toml) を `setup-uv` が `UV_CONFIG_FILE` で読ませ、ビルド用の依存の版を `build-constraint-dependencies` で決め、`no-build-package` で wheel に限ります。
+
+`check-uv-build-requires` は、次を確かめます。
+
+- 追跡しているすべての `pyproject.toml` の `build-system.requires` が、`.github/uv-ci.toml` の `no-build-package` にあるものだけか。ないもの（sdist からビルドされうる）を書くと落ちます
+- `no-build-package` と `build-constraint-dependencies` が、同じパッケージを並べているか（wheel に限ったものの版が決まっているか）
+
+```bash
+uv run check-uv-build-requires                  # 追跡しているすべての pyproject.toml を検査する
+```
+
+ビルド用の依存を変えるときは、`.github/uv-ci.toml` の 2 つの一覧を、`uv pip compile --only-binary :all: --python-version 3.13` で解決した版にそろえてください。
+
+CI では [`.github/workflows/uv-build-requires.yml`](../../.github/workflows/uv-build-requires.yml) が、毎回の PR でこの検査を実行します。
+
+## CI の filters がすべてのパッケージを覆う
+
+`check-ci-filters` は、[`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) の `changes` ジョブの filters が、pnpm と uv の workspace のすべてのパッケージのディレクトリを覆っていることを確かめます。パッケージを足したのに filters に足し忘れると、そのパッケージだけを変えた PR で、どの検査も流れなくなるためです。
+
+```bash
+uv run check-ci-filters --always-checked packages/eslint-config --always-checked apps/desktop
+```
+
+- パッケージのディレクトリは、`pnpm-workspace.yaml` の `packages` のうち `package.json` のあるものと、ルートの `pyproject.toml` の uv workspace の `members` です
+- `D/**` か、祖先のディレクトリの `A/**` のパターンが filters にあれば、そのディレクトリは覆われています。`D/sub/**` のような一部だけのパターンでは覆われません
+- 変更によらず毎回流すジョブで確かめるパッケージは、`--always-checked` で渡します。渡したものがパッケージのディレクトリでなければ落ちます
+- filters のパターンが、リポジトリにないパスを指していても落ちます（名前を変えたパッケージの古いパターンなど）
+
+CI では [`.github/workflows/lint.yml`](../../.github/workflows/lint.yml) が、毎回の PR で実行します。
 
 ## ルールを足す
 
@@ -64,7 +98,7 @@ quri は open-quri を `vendor/open-quri` に submodule として置いていま
 uv run --project vendor/open-quri/packages/ast-grep-rules --locked --no-build check-ast-grep-rules origin/main
 ```
 
-`--locked` は `uv.lock` で固定したバージョン（ast-grep を含む）を使うため、`--no-build` は依存の build script を実行しないためです。`--no-build` でもこのパッケージ自身は build されますが、古い uv では build できずに失敗します（uv 0.12.10 以降で通り、0.12.5 では失敗することを確かめました）。
+`--locked` は open-quri のルートの `uv.lock` で固定したバージョン（ast-grep を含む）を使うため、`--no-build` は依存の build script を実行しないためです。`--no-build` でもこのパッケージ自身は build されますが、古い uv では build できずに失敗します（uv 0.12.10 以降で通り、0.12.5 では失敗することを確かめました）。
 
 `--project` は依存の解決だけに使い、検査の対象は実行したディレクトリのリポジトリ（quri）です。submodule の変更は検査しないので、`vendor/open-quri` の中のファイルは対象になりません。ルールのファイルは `vendor/open-quri` の中から読むので、pin を上げると新しいルールが効きます。
 

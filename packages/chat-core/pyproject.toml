@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-quri-primitives = { path = "../primitives", editable = true }
+quri-primitives = { workspace = true }
 
 [project.optional-dependencies]
 dev = [
