@@ -9,7 +9,7 @@ import re
 import subprocess
 import sys
 
-from quri_ast_grep_rules import ast_grep, multiline_comments
+from quri_ast_grep_rules import ast_grep, py_multiline_comments, yaml_multiline_comments
 from quri_ast_grep_rules.added_lines import on_added_lines, parse_added_lines
 from quri_ast_grep_rules.annotations import format_annotation
 
@@ -17,6 +17,8 @@ from quri_ast_grep_rules.annotations import format_annotation
 REVISION = re.compile(r"^(?!-)[A-Za-z0-9_./~^-]+$")
 # argparse が引数の誤りで終わるときと同じ値
 USAGE_ERROR = 2
+# ast-grep で書けないルール。それぞれ applies_to で対象のパスを選び、check_file で違反を返す
+SCRIPT_RULES = (py_multiline_comments, yaml_multiline_comments)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -40,8 +42,9 @@ def main(argv: list[str] | None = None) -> int:
     findings = ast_grep.scan(paths) + [
         finding
         for path in paths
-        if path.endswith(".py")
-        for finding in multiline_comments.check_file(path)
+        for rule in SCRIPT_RULES
+        if rule.applies_to(path)
+        for finding in rule.check_file(path)
     ]
     reported = on_added_lines(findings, added)
     for finding in reported:

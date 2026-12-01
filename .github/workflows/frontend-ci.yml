@@ -36,9 +36,7 @@ env:
 
 # テストとビルドは数分かかるので draft では流さない (main への push では条件が真になる)
 jobs:
-  # 通常のテストは jsdom で検証する。Chromium での検証は learning-app-browser ジョブで並列に行う。
-  # 単体テストを丸ごと流す検査 (カバレッジ付き・言語追加) とビルドは、それぞれ数分かかるので
-  # 1 つのジョブで順に流さず、ジョブを分けて並べて流す。
+  # 単体テストを丸ごと流す検査とビルドはそれぞれ数分かかるので、1 つのジョブで順に流さず、ジョブを分けて並べて流す
   learning-app:
     name: Code Quality Checks (learning-app)
     if: ${{ !github.event.pull_request.draft }}
@@ -50,8 +48,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
 
-      # pnpm のバージョンは package.json の packageManager フィールドから解決する
-      # (version 未指定時に action-setup が packageManager を参照する)。
+      # version を指定しないので、pnpm のバージョンは package.json の packageManager から解決する
       - name: Setup pnpm package manager
         uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
 
@@ -75,9 +72,7 @@ jobs:
           path: apps/learning-app/coverage/
           retention-days: 7
 
-  # 言語マスタに言語を足し辞書を置くだけで (コード変更なしで) テストが通ることを毎回検証する。
-  # 現在の言語一覧を前提にしたテストや、ja / en の直書きが戻ると落ちる。
-  # 単体テストの全件をもう一度流すので、カバレッジ付きのテストと並べて流すために別のジョブにする。
+  # 言語マスタに言語を足し辞書を置くだけでテストが通ることを確かめる。単体テストを全件流し直すのでジョブを分ける
   learning-app-locale-addition:
     name: Locale Addition Checks (learning-app)
     if: ${{ !github.event.pull_request.draft }}
@@ -132,8 +127,7 @@ jobs:
       - name: Verify desktop build
         run: pnpm --filter learning-app build:desktop
 
-  # jsdom では計算されないレイアウト (数式・hover・見切れ・要素の位置) を Chromium で検証する。
-  # learning-app ジョブと並列に走らせ、ジョブの時間上限を圧迫しないよう分けている。
+  # jsdom では計算されないレイアウトを Chromium で確かめる。learning-app ジョブの時間上限を圧迫しないよう分ける
   learning-app-browser:
     name: Browser Layout Checks (learning-app)
     if: ${{ !github.event.pull_request.draft }}
@@ -169,16 +163,13 @@ jobs:
           CHROMIUM_EXECUTABLE_PATH: /usr/bin/chromium
         run: pnpm --filter learning-app test:figure-layout
 
-      # hover・見切れ・要素の位置など、jsdom では計算されないレイアウトに依存する振る舞いを
-      # Storybook の play function で検証する。
+      # hover・見切れ・要素の位置など、jsdom では計算されないレイアウトに依存する振る舞いを確かめる
       - name: Run Storybook play functions in Chromium
         env:
           CHROMIUM_EXECUTABLE_PATH: /usr/bin/chromium
         run: pnpm --filter learning-app test:storybook
 
-  # 共有パッケージ @quri/material-viewer は独自の vitest(jsdom) スイートを持つが、
-  # learning-app の test:coverage では実行されない（別パッケージルートのため）。
-  # PdfViewer/NotebookViewer 等のユニットテストを CI で確実に実行するため独立ジョブにする。
+  # @quri/material-viewer のテストは別のパッケージなので learning-app の test:coverage では流れず、ここで流す
   material-viewer:
     name: Code Quality Checks (material-viewer)
     if: ${{ !github.event.pull_request.draft }}

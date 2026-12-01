@@ -11,18 +11,20 @@ ESLint と ruff にない自作の lint ルールを置くパッケージです�
 | ID | 実装 | 内容 |
 |---|---|---|
 | `py-domain-dataclass-frozen` | ast-grep（[`rules/`](rules)） | `domain` ディレクトリの下の dataclass は `frozen=True` にする |
-| `py-multiline-comment` | `tokenize`（[`multiline_comments.py`](src/quri_ast_grep_rules/multiline_comments.py)） | コメントは 1 塊 1 行までにする |
+| `py-multiline-comment` | `tokenize`（[`py_multiline_comments.py`](src/quri_ast_grep_rules/py_multiline_comments.py)） | コメントは 1 塊 1 行までにする |
+| `yaml-multiline-comment` | ast-grep のコメントの位置（[`yaml_multiline_comments.py`](src/quri_ast_grep_rules/yaml_multiline_comments.py)） | `.github/workflows/` のワークフローのコメントは 1 塊 1 行までにする |
 | `hcl-schema-table-created-at` | ast-grep（[`rules/`](rules)） | Atlas の `schema.hcl` のテーブルには `created_at` 列を置く |
 | `hcl-schema-no-check-in` | ast-grep（[`rules/`](rules)） | Atlas の `schema.hcl` で、1 つの列をリテラルの集合に絞るだけの `CHECK`（`col IN (...)`・`col = ANY (ARRAY[...])`）を書かず、enum にする（`NOT IN`、列との比較、他の条件との組み合わせは対象にしない） |
 
-`py-multiline-comment` は、TypeScript の `quri/no-multiline-comment` と同じ数え方をします。
+`py-multiline-comment` と `yaml-multiline-comment` は、TypeScript の `quri/no-multiline-comment` と同じ数え方をします。
 
 - 改行 1 つだけで隔てたコメントを 1 塊と数えます。空行で区切ったコメントは別の塊です
 - 行末のコメントの次の行にコメントを書くと、同じ塊になります。行末のコメントが続くだけなら塊になりません
-- docstring は対象にしません
-- `# noqa`・`# type:`・`# pragma`・`# ruff:` などのツール向けの指示コメントと、shebang・coding 宣言は数えません
+- Python の docstring と、YAML の引用符・ブロックスカラー（`run: |` のシェルのコメントを含む）の中の `#` は対象にしません
+- Python では `# noqa`・`# type:`・`# pragma`・`# ruff:` などのツール向けの指示コメントと、shebang・coding 宣言は数えません
+- YAML では `# yaml-language-server:`・`# yamllint`・`# zizmor:` などのツール向けの指示コメントは数えません
 
-ast-grep は構文木だけを見て空行を区別できないので、このルールは ast-grep ではなく `tokenize` で書いています。
+ast-grep のルールは構文木だけを見て空行を区別できないので、これらのルールは ast-grep のルールとしては書かず、Python の `tokenize` や ast-grep で取り出したコメントの位置から塊を数えています。
 
 ## 既存の違反の扱い
 

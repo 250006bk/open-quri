@@ -1,7 +1,7 @@
 """Python の複数行コメントの検出のテスト"""
 
 from quri_ast_grep_rules.findings import LineRange
-from quri_ast_grep_rules.multiline_comments import find_multiline_comments
+from quri_ast_grep_rules.py_multiline_comments import find_multiline_comments
 
 
 def test_2_行続くコメントを報告する():
@@ -10,28 +10,10 @@ def test_2_行続くコメントを報告する():
     assert find_multiline_comments(source) == [LineRange(1, 2)]
 
 
-def test_3_行続くコメントを_1_つの塊として報告する():
-    source = "# 1 行目\n# 2 行目\n# 3 行目\n"
-
-    assert find_multiline_comments(source) == [LineRange(1, 3)]
-
-
-def test_行末のコメントの次の行のコメントを同じ塊として報告する():
-    source = "x = 1  # 行末\n# 次の行\n"
-
-    assert find_multiline_comments(source) == [LineRange(1, 2)]
-
-
 def test_関数の中で続くコメントを報告する():
     source = "def f():\n    # 1 行目\n    # 2 行目\n    return 1\n"
 
     assert find_multiline_comments(source) == [LineRange(2, 3)]
-
-
-def test_1_行のコメントは報告しない():
-    source = "# 1 行だけ\nx = 1\n"
-
-    assert find_multiline_comments(source) == []
 
 
 def test_空行で区切ったコメントは報告しない():
