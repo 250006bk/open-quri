@@ -1,6 +1,7 @@
 // バックエンドが生成したスライドを、learning-app と同じ部品で描いて測る（画面に出さない窓で checkSlides を呼ぶ）
 import { BrowserWindow } from "electron";
 import path from "node:path";
+import { isolatedWebPreferences } from "./web-preferences";
 
 export interface SlideCheckRequest {
   request_id: string;
@@ -83,12 +84,9 @@ export class SlideChecker {
       // スライド（1280×720）を等倍で描ける大きさ
       width: 1400,
       height: 900,
-      webPreferences: {
-        contextIsolation: true,
-        sandbox: true,
-        nodeIntegration: false,
-        preload: path.join(__dirname, "..", "preload", "slide-check.js"),
-      },
+      webPreferences: isolatedWebPreferences(
+        path.join(__dirname, "..", "preload", "slide-check.js"),
+      ),
     });
     // 画面に出していなくても描画と requestAnimationFrame を止めない（はみ出しを測るため）
     window.webContents.setBackgroundThrottling(false);

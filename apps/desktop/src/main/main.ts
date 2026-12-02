@@ -17,6 +17,7 @@ import { cloudApiUrl, materialsOrigin, invalidSettings } from "./config";
 import { createHandler } from "./router";
 import { SlideChecker, type SlideCheckRequest } from "./slide-checker";
 import { keepSubframesInPlace } from "./subframes";
+import { isolatedWebPreferences } from "./web-preferences";
 
 const APP_ORIGIN = "app://quri";
 // バックエンドが開いてよい URL（ChatGPT のサインイン画面だけ）
@@ -109,12 +110,7 @@ function createWindow(): void {
     ...(process.platform === "darwin"
       ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 16, y: 13 } }
       : {}),
-    webPreferences: {
-      preload: path.join(__dirname, "..", "preload", "setup.js"),
-      contextIsolation: true,
-      sandbox: true,
-      nodeIntegration: false,
-    },
+    webPreferences: isolatedWebPreferences(path.join(__dirname, "..", "preload", "setup.js")),
   });
   mainWindow = window;
   // 検査用の窓は画面に出していないので、残ると window-all-closed が来ずにアプリが終わらない
@@ -130,10 +126,12 @@ function createWindow(): void {
   showSetup();
 }
 
-// 読み込み中は frame の URL がまだ空のことがあるので、準備画面であることではなく app:// でないことを確かめる
+// 読み込み中は frame の URL がまだ空のことがあるので、準備画面であることではなく app:// でないことを確かめる。枠でも preload を読むので、窓のメインの枠からであることも確かめる（教材の枠の URL は app: で始まらない）
 function assertFromSetupPage(event: IpcMainInvokeEvent): void {
   const fromSetup =
-    event.sender === mainWindow?.webContents && !event.senderFrame?.url.startsWith("app:");
+    event.sender === mainWindow?.webContents &&
+    event.senderFrame === mainWindow.webContents.mainFrame &&
+    !event.senderFrame.url.startsWith("app:");
   if (!fromSetup) throw new Error("unexpected sender");
 }
 
@@ -228,6 +226,10 @@ void app.whenReady().then(() => {
     return;
   }
   allowMaterialsFromApp();
+  session.defaultSession.registerPreloadScript({
+    type: "frame",
+    filePath: path.join(__dirname, "..", "preload", "no-webrtc.js"),
+  });
   startBackend();
   protocol.handle(
     "app",

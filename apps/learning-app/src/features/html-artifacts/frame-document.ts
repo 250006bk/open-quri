@@ -1,7 +1,11 @@
-// 外へは何も読み込ませず、送らせない。教材は 1 つのファイルに収める約束なので、外の画像・フォント・通信は要らない
+// javascript: の URL は nonce を持てないので、script 要素を nonce で許すと止まる（子の枠の最初の文書では、メインプロセスが WebRTC を消すより先に動くため）。nonce は秘密でなくてよい
+const NONCE = 'quri'
+
+// 外へは何も読み込ませず、送らせない。教材は 1 つのファイルに収める約束なので、外の画像・フォント・通信は要らない（CSP で止まらない WebRTC は、デスクトップ版のメインプロセスがどの枠からも消し、検査ではつなごうとしたことを止めた読み込みとして返す）
 const POLICY = [
   "default-src 'none'",
-  "script-src 'unsafe-inline'",
+  `script-src 'nonce-${NONCE}'`,
+  "script-src-attr 'unsafe-inline'",
   "style-src 'unsafe-inline'",
   'img-src data: blob:',
   'media-src data: blob:',
@@ -44,6 +48,14 @@ const hostScript = (check: boolean) =>
   document.addEventListener('securitypolicyviolation', (event) => {
     note(blocked, event.effectiveDirective + ' ' + event.blockedURI);
   });
+  const refuseWebRTC = function (config) {
+    let servers = '';
+    try { servers = config.iceServers.flatMap((server) => server?.urls ?? server?.url ?? []).filter((url) => typeof url === 'string' && url).join(' '); } catch {}
+    note(blocked, 'webrtc ' + (servers || 'RTCPeerConnection'));
+    throw new DOMException('WebRTC is not available in Quri HTML artifacts', 'SecurityError');
+  };
+  window.RTCPeerConnection = refuseWebRTC;
+  window.webkitRTCPeerConnection = refuseWebRTC;
   addEventListener('load', async () => {
     const report = { errors, blocked, textLength: 0, overflowsWidth: false, interactive: 0 };
     try {
@@ -77,7 +89,10 @@ const hostScript = (check: boolean) =>
     .filter(Boolean)
     .join(' ')
 
-/** sandbox="allow-scripts" の枠の srcdoc（表示と検査で同じもの）。教材の文書は丸ごと後ろに付け、CSP と口を教材のどのコードよりも先に効かせる */
+// 教材の script 要素に nonce を足す（引用符を使わないのは、スクリプトの文字列の中の <script を壊さないため）。行は増やさない
+const withNonce = (html: string) => html.replace(/<script(?=[\s/>])/gi, `<script nonce=${NONCE}`)
+
+/** sandbox="allow-scripts" の枠の srcdoc（表示と検査で同じもの）。教材の文書は後ろに付け、CSP と口を教材のどのコードよりも先に効かせる */
 export function buildFrameDocument(html: string, options: { check: boolean }): string {
-  return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY}"><script>${hostScript(options.check)}</script>${html}`
+  return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY}"><script nonce=${NONCE}>${hostScript(options.check)}</script>${withNonce(html)}`
 }
