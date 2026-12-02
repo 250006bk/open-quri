@@ -21,6 +21,19 @@ export const roadmapItems: RoadmapItem[] = [
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: '2026-12-02',
+    type: 'feature',
+    title: {
+      ja: 'AIチャットが回答の中に図を描くようになりました',
+      en: 'AI chat now draws figures in its answers',
+    },
+    description: {
+      ja: '文章だけでは伝わりにくい説明では、AIチャットが回答の中に図を描くようになりました。手順の流れ、関数のグラフ、概念の分類、ニューラルネットワークのつながりなどを図で示します。図は出す前に内容を確かめるため、図のある回答は表示に少し時間がかかることがあります。図の右上のボタンから、図を画像で保存できます。',
+      en: 'When something is hard to explain in words alone, AI chat now draws a figure in its answer, such as the steps of a process, a function graph, a classification of concepts, or the connections in a neural network. Figures are checked before they are shown, so answers with a figure may take a little longer to appear. You can save a figure as an image with the button at its top right.',
+    },
+    categories: [{ ja: 'AIチャット', en: 'AI chat' }],
+  },
+  {
     date: '2026-11-11',
     type: 'improvement',
     title: {
