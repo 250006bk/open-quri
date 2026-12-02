@@ -16,6 +16,7 @@ import * as cloudAuth from "./cloud-auth";
 import { cloudApiUrl, materialsOrigin, invalidSettings } from "./config";
 import { createHandler } from "./router";
 import { SlideChecker, type SlideCheckRequest } from "./slide-checker";
+import { keepSubframesInPlace } from "./subframes";
 
 const APP_ORIGIN = "app://quri";
 // バックエンドが開いてよい URL（ChatGPT のサインイン画面だけ）
@@ -201,6 +202,9 @@ function allowMaterialsFromApp(): void {
     },
   );
 }
+
+// 窓を足したときに掛け忘れないよう、アプリが作るすべての WebContents（メインの窓・検査の窓も）で枠を外へ移らせない
+app.on("web-contents-created", (_event, contents) => keepSubframesInPlace(contents));
 
 // 手元のデータ（会話・教材のフォルダ）に書くバックエンドが 2 つ動かないよう、アプリは 1 つだけ起動する
 const primaryInstance = app.requestSingleInstanceLock();

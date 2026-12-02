@@ -1,6 +1,5 @@
-import { Suspense, useMemo, useState } from 'react'
+import { Suspense, useState } from 'react'
 import { Outlet, useNavigate } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
 import { ErrorBoundary } from 'react-error-boundary'
 import { useTranslation } from '@/i18n/messages'
 import { DesktopLayout } from '@/shells/desktop/components/DesktopLayout'
@@ -10,8 +9,9 @@ import { useLayoutStore } from '@/stores/layoutStore'
 import { UpdateShowcase, useChangelogLink } from '@/features/changelog'
 import { useRenameThread } from '@/features/chat'
 import { SettingsDialog } from '@/features/settings'
-import { SlidesPanel, useSlidesPanelStore } from '@/features/slides'
-import { PlatformProvider, type Platform } from '@/lib/platform'
+import { PlatformProvider } from '@/lib/platform'
+import { useDesktopPlatform } from '@/shells/desktop/useDesktopPlatform'
+import { useDesktopAside } from '@/shells/desktop/useDesktopAside'
 
 function DesktopShellContent() {
   const navigate = useNavigate()
@@ -20,26 +20,8 @@ function DesktopShellContent() {
   const renameChat = useRenameThread()
   const changelogLink = useChangelogLink()
   const title = useCurrentPageTitle()
-  const slidesOpen = useSlidesPanelStore((state) => state.deckId !== null)
-  const openDeck = useSlidesPanelStore((state) => state.openDeck)
-  const queryClient = useQueryClient()
-  const platform = useMemo<Platform>(() => {
-    // 欄はスライドをキャッシュするので、AI が書き換えたら、そのスライドのクエリだけを読み直させる
-    const refetchSlideDeck = (deckId: string) =>
-      void queryClient.invalidateQueries({
-        predicate: ({ queryKey: [, path, init] }) =>
-          String(path).startsWith('/v1/slide-decks/') &&
-          (init as { params?: { path?: { deck_id?: string } } } | undefined)?.params?.path
-            ?.deck_id === deckId,
-      })
-    return {
-      openSlideDeck: (deckId) => {
-        openDeck(deckId)
-        refetchSlideDeck(deckId)
-      },
-      slideDeckChanged: refetchSlideDeck,
-    }
-  }, [openDeck, queryClient])
+  const aside = useDesktopAside()
+  const platform = useDesktopPlatform()
 
   return (
     <PlatformProvider value={platform}>
@@ -56,7 +38,7 @@ function DesktopShellContent() {
             {...changelogLink}
           />
         }
-        aside={slidesOpen ? <SlidesPanel /> : undefined}
+        aside={aside}
       >
         <div className="h-full">
           <Outlet />

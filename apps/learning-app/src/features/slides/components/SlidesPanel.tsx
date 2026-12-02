@@ -5,7 +5,7 @@ import { QueryErrorResetBoundary } from '@tanstack/react-query'
 import { $desktopApi } from '@/lib/desktop-api'
 import { useTranslation } from '@/i18n/messages'
 import { useUiLocale } from '@/stores/localeStore'
-import { checkpointLabels } from '../checkpoint-label'
+import { checkpointLabels } from '@/lib/checkpoint-label'
 import { useSlidesPanelStore } from '../stores/slidesPanelStore'
 import { SlideDeck } from './SlideDeck'
 
@@ -27,14 +27,14 @@ function SlidesPanelBody({
     return (
       <div role="alert" className="flex flex-col gap-3 text-sm">
         <p className="text-foreground">
-          {t('slides_checkpoint_load_failed', { time: failedLabel })}
+          {t('common_checkpoint_load_failed', { time: failedLabel })}
         </p>
         <button
           type="button"
           className="self-start rounded-md border border-border px-2 py-1 text-xs transition-colors hover:bg-muted"
           onClick={onBackToLatest}
         >
-          {t('slides_checkpoint_back_to_latest')}
+          {t('common_checkpoint_back_to_latest')}
         </button>
       </div>
     )
@@ -77,7 +77,7 @@ function SlidesPanelContent({ deckId }: Readonly<{ deckId: string }>) {
           {deck.title}
         </span>
         <select
-          aria-label={t('slides_checkpoint_select')}
+          aria-label={t('common_checkpoint_select')}
           className="rounded-md border border-border bg-background px-1.5 py-0.5 text-xs"
           value={shownCheckpoint}
           onChange={(event) => {
@@ -88,7 +88,7 @@ function SlidesPanelContent({ deckId }: Readonly<{ deckId: string }>) {
           {deck.checkpoints.map(({ checkpoint: v }) => (
             <option key={v} value={v}>
               {v === deck.current_checkpoint
-                ? t('slides_checkpoint_latest', { time: labels.get(v) ?? '' })
+                ? t('common_checkpoint_latest', { time: labels.get(v) ?? '' })
                 : labels.get(v)}
             </option>
           ))}

@@ -6,6 +6,10 @@ export interface Platform {
   openSlideDeck?: (deckId: string) => void
   /** AI がスライドを書き換えた（開いている欄を読み直す） */
   slideDeckChanged?: (deckId: string) => void
+  /** 手元に保存した HTML の教材を、本文の横の欄に開く */
+  openHtmlArtifact?: (artifactId: string) => void
+  /** AI が HTML の教材を書き換えた（開いている欄を読み直す） */
+  htmlArtifactChanged?: (artifactId: string) => void
 }
 
 const PlatformContext = createContext<Platform>({})

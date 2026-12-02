@@ -28,6 +28,7 @@ const ALLOWED_PREFIXES = [
   'auth_',
   'recommended_',
   'slides_',
+  'html_artifacts_',
 ] as const
 
 /** prefix の規約より前に Story 1 で入ったキー。書き換えずに許可する。 */
