@@ -1,7 +1,7 @@
 import type { Platform } from '@/lib/platform'
 import type { ToolStep } from '../stores/chatStore'
 
-type Artifact = 'slides' | 'html'
+type Artifact = 'slides' | 'html' | 'markdown'
 type ToolKind = 'write' | 'edit' | 'restore'
 type ArtifactTool = Readonly<{ artifact: Artifact; kind: ToolKind }>
 
@@ -17,12 +17,21 @@ const ARTIFACT_TOOLS: Readonly<Record<string, ArtifactTool>> = {
   rewrite_html_artifact: { artifact: 'html', kind: 'edit' },
   edit_html_artifact: { artifact: 'html', kind: 'edit' },
   restore_html_artifact_checkpoint: { artifact: 'html', kind: 'restore' },
+  write_markdown_artifact: { artifact: 'markdown', kind: 'write' },
+  rewrite_markdown_artifact: { artifact: 'markdown', kind: 'edit' },
+  edit_markdown_artifact: { artifact: 'markdown', kind: 'edit' },
+  restore_markdown_artifact_checkpoint: { artifact: 'markdown', kind: 'restore' },
 }
 
 /** 教材の種類ごとの、結果の ID の欄と、欄に開く・書き換えを知らせる Platform の操作 */
 export const ARTIFACTS = {
   slides: { idField: 'artifact_id', open: 'openSlideArtifact', changed: 'slideArtifactChanged' },
   html: { idField: 'artifact_id', open: 'openHtmlArtifact', changed: 'htmlArtifactChanged' },
+  markdown: {
+    idField: 'artifact_id',
+    open: 'openMarkdownArtifact',
+    changed: 'markdownArtifactChanged',
+  },
 } as const satisfies Record<
   Artifact,
   { idField: string; open: keyof Platform; changed: keyof Platform }

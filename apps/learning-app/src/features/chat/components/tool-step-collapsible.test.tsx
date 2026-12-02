@@ -151,3 +151,88 @@ describe('ToolStepCollapsible の HTML の教材のツール', () => {
     expect(screen.queryByRole('button', { name: 'HTML教材を開く' })).not.toBeInTheDocument()
   })
 })
+
+const TEXT_ID = '33333333-3333-3333-3333-333333333333'
+
+function markdownStep(overrides: Partial<ToolStep> = {}): ToolStep {
+  return {
+    toolCallId: 'call-3',
+    toolName: 'write_markdown_artifact',
+    status: 'completed',
+    output: {
+      result: JSON.stringify({
+        artifact_id: TEXT_ID,
+        kind: 'markdown',
+        title: '二分探索のしくみ',
+        checkpoint: 1,
+        content_hash: 'abc',
+        lines: 30,
+        problems: [],
+      }),
+    },
+    ...overrides,
+  }
+}
+
+describe('ToolStepCollapsible のテキスト教材のツール', () => {
+  it('テキスト教材を作り終えたら、何をしたかを出し、開くボタンでその教材を開く', async () => {
+    const openMarkdownArtifact = vi.fn()
+    const openHtmlArtifact = vi.fn()
+    render(
+      <PlatformProvider value={{ openMarkdownArtifact, openHtmlArtifact }}>
+        <ToolStepCollapsible step={markdownStep()} />
+      </PlatformProvider>
+    )
+
+    expect(screen.getByText('テキスト教材を作りました')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'HTML教材を開く' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'テキスト教材を開く' }))
+    expect(openMarkdownArtifact).toHaveBeenCalledWith(TEXT_ID)
+    expect(openHtmlArtifact).not.toHaveBeenCalled()
+  })
+
+  it('書き直す・直す・戻すツールも、何をしたかを出す', () => {
+    render(
+      <PlatformProvider value={{ openMarkdownArtifact: vi.fn() }}>
+        <ToolStepCollapsible
+          step={markdownStep({ toolCallId: 'a', toolName: 'rewrite_markdown_artifact' })}
+        />
+        <ToolStepCollapsible
+          step={markdownStep({
+            toolCallId: 'b',
+            toolName: 'edit_markdown_artifact',
+            status: 'running',
+          })}
+        />
+        <ToolStepCollapsible
+          step={markdownStep({ toolCallId: 'c', toolName: 'restore_markdown_artifact_checkpoint' })}
+        />
+      </PlatformProvider>
+    )
+
+    expect(screen.getByText('テキスト教材を直しました')).toBeInTheDocument()
+    expect(screen.getByText('テキスト教材を直しています...')).toBeInTheDocument()
+    expect(screen.getByText('テキスト教材を前の状態に戻しました')).toBeInTheDocument()
+  })
+
+  it('断られたとき（結果が JSON でない）やテキスト教材を開けない場所では、開くボタンを出さない', () => {
+    render(
+      <>
+        <PlatformProvider value={{ openMarkdownArtifact: vi.fn() }}>
+          <ToolStepCollapsible
+            step={markdownStep({
+              toolCallId: 'a',
+              toolName: 'edit_markdown_artifact',
+              output: { result: '変更していません: そのテキスト教材は見つかりません。' },
+            })}
+          />
+        </PlatformProvider>
+        <PlatformProvider value={{ openHtmlArtifact: vi.fn() }}>
+          <ToolStepCollapsible step={markdownStep({ toolCallId: 'b' })} />
+        </PlatformProvider>
+      </>
+    )
+
+    expect(screen.queryByRole('button', { name: 'テキスト教材を開く' })).not.toBeInTheDocument()
+  })
+})

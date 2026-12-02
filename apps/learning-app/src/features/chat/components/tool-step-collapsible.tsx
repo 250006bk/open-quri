@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AppWindow, Check, ChevronRight, Loader2, Presentation } from 'lucide-react'
+import { AppWindow, Check, ChevronRight, FileText, Loader2, Presentation } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useTranslation } from '@/i18n/messages'
 import { usePlatform } from '@/lib/platform'
@@ -10,6 +10,7 @@ import { ARTIFACTS, writtenArtifactOf } from './tool-artifact'
 const OPEN_BUTTONS = {
   slides: { icon: Presentation, label: 'chat_tool_open_slide_artifact' },
   html: { icon: AppWindow, label: 'chat_tool_open_html_artifact' },
+  markdown: { icon: FileText, label: 'chat_tool_open_markdown_artifact' },
 } as const
 
 export type ToolStepCollapsibleProps = {

@@ -21,6 +21,20 @@ const ARTIFACT_TOOL_LABELS = {
       'chat_tool_restore_html_artifact_checkpoint_completed',
     ],
   },
+  markdown: {
+    write: [
+      'chat_tool_write_markdown_artifact_running',
+      'chat_tool_write_markdown_artifact_completed',
+    ],
+    edit: [
+      'chat_tool_edit_markdown_artifact_running',
+      'chat_tool_edit_markdown_artifact_completed',
+    ],
+    restore: [
+      'chat_tool_restore_markdown_artifact_checkpoint_running',
+      'chat_tool_restore_markdown_artifact_checkpoint_completed',
+    ],
+  },
 } as const satisfies Record<string, Record<string, Labels>>
 
 function labelsOf(toolName: string): Labels {

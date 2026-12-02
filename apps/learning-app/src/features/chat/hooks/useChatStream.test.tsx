@@ -2096,11 +2096,14 @@ describe('useChatStream が教材の変更を知らせる', () => {
   async function sendAndWatch(events: string[]) {
     const slideArtifactChanged = vi.fn()
     const htmlArtifactChanged = vi.fn()
+    const markdownArtifactChanged = vi.fn()
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(createSSEResponse(events))
     const { result } = renderHook(() => useChatStream(), {
       wrapper: ({ children }) => (
         <TestWrapper>
-          <PlatformProvider value={{ slideArtifactChanged, htmlArtifactChanged }}>
+          <PlatformProvider
+            value={{ slideArtifactChanged, htmlArtifactChanged, markdownArtifactChanged }}
+          >
             {children}
           </PlatformProvider>
         </TestWrapper>
@@ -2110,7 +2113,7 @@ describe('useChatStream が教材の変更を知らせる', () => {
       result.current.sendMessage('直して')
     })
     await waitForStreamComplete('server-thread-1')
-    return { slideArtifactChanged, htmlArtifactChanged }
+    return { slideArtifactChanged, htmlArtifactChanged, markdownArtifactChanged }
   }
 
   async function send(events: string[]) {
@@ -2155,5 +2158,16 @@ describe('useChatStream が教材の変更を知らせる', () => {
 
     expect(htmlArtifactChanged).toHaveBeenCalledExactlyOnceWith(ARTIFACT_ID)
     expect(slideArtifactChanged).not.toHaveBeenCalled()
+  })
+
+  it('テキスト教材のツールの結果を受け取ったときは、書き換えたテキスト教材を知らせる', async () => {
+    const result = JSON.stringify({ artifact_id: ARTIFACT_ID, kind: 'markdown', checkpoint: 2 })
+
+    const { htmlArtifactChanged, markdownArtifactChanged } = await sendAndWatch(
+      toolEvents('edit_markdown_artifact', result)
+    )
+
+    expect(markdownArtifactChanged).toHaveBeenCalledExactlyOnceWith(ARTIFACT_ID)
+    expect(htmlArtifactChanged).not.toHaveBeenCalled()
   })
 })
