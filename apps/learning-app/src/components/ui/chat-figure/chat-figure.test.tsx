@@ -36,6 +36,14 @@ describe('ChatFigure', () => {
     }
   )
 
+  it('幅を指定したときは、置き場所の幅を測らずにその幅で描く', () => {
+    const figure = quriFigureExamples.bars
+    render(<ChatFigure figure={figure} width={680} />)
+    expect(screen.getByRole('img', { name: figure.caption }).getAttribute('viewBox')).toMatch(
+      /^0 0 680 /
+    )
+  })
+
   it('手順は番号付きのリストとして、書かれた順に表示する', () => {
     render(<ChatFigure figure={quriFigureExamples.steps} />)
     const items = within(screen.getByRole('list')).getAllByRole('listitem')

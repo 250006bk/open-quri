@@ -1,0 +1,94 @@
+import { renderHook } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { useHtmlArtifactPanelStore } from '@/features/html-artifacts'
+import { useSlidesPanelStore } from '@/features/slides'
+import { useDesktopPlatform } from './useDesktopPlatform'
+
+const DECK_ID = '11111111-1111-1111-1111-111111111111'
+const ARTIFACT_ID = '22222222-2222-2222-2222-222222222222'
+const OTHER_ID = '33333333-3333-3333-3333-333333333333'
+
+const deckKey = (deckId: string) => [
+  'get',
+  '/v1/slide-decks/{deck_id}',
+  { params: { path: { deck_id: deckId } } },
+]
+const artifactKey = (artifactId: string) => [
+  'get',
+  '/v1/html-artifacts/{artifact_id}',
+  { params: { path: { artifact_id: artifactId } } },
+]
+const artifactCheckpointKey = (artifactId: string) => [
+  'get',
+  '/v1/html-artifacts/{artifact_id}/checkpoints/{checkpoint}',
+  { params: { path: { artifact_id: artifactId, checkpoint: 1 } } },
+]
+
+function setup() {
+  const queryClient = new QueryClient()
+  for (const key of [
+    deckKey(DECK_ID),
+    artifactKey(ARTIFACT_ID),
+    artifactCheckpointKey(ARTIFACT_ID),
+    artifactKey(OTHER_ID),
+  ]) {
+    queryClient.setQueryData(key, {})
+  }
+  const { result } = renderHook(() => useDesktopPlatform(), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    ),
+  })
+  const invalidated = (key: unknown[]) => queryClient.getQueryState(key)?.isInvalidated
+  return { platform: result.current, invalidated }
+}
+
+afterEach(() => {
+  useSlidesPanelStore.getState().close()
+  useHtmlArtifactPanelStore.getState().close()
+})
+
+describe('useDesktopPlatform', () => {
+  it('HTML の教材を開くと、開いていたスライドを閉じ、その教材を最新から読み直す', () => {
+    const { platform, invalidated } = setup()
+    useSlidesPanelStore.getState().openDeck(DECK_ID)
+
+    platform.openHtmlArtifact?.(ARTIFACT_ID)
+
+    expect(useHtmlArtifactPanelStore.getState().artifactId).toBe(ARTIFACT_ID)
+    expect(useSlidesPanelStore.getState().deckId).toBeNull()
+    expect(invalidated(artifactKey(ARTIFACT_ID))).toBe(true)
+  })
+
+  it('スライドを開くと、開いていた HTML の教材を閉じる', () => {
+    const { platform } = setup()
+    useHtmlArtifactPanelStore.getState().openArtifact(ARTIFACT_ID)
+
+    platform.openSlideDeck?.(DECK_ID)
+
+    expect(useSlidesPanelStore.getState().deckId).toBe(DECK_ID)
+    expect(useHtmlArtifactPanelStore.getState().artifactId).toBeNull()
+  })
+
+  it('AI が HTML の教材を書き換えたら、その教材のクエリだけを読み直させる', () => {
+    const { platform, invalidated } = setup()
+
+    platform.htmlArtifactChanged?.(ARTIFACT_ID)
+
+    expect(invalidated(artifactKey(ARTIFACT_ID))).toBe(true)
+    expect(invalidated(artifactCheckpointKey(ARTIFACT_ID))).toBe(true)
+    expect(invalidated(artifactKey(OTHER_ID))).toBe(false)
+    expect(invalidated(deckKey(DECK_ID))).toBe(false)
+  })
+
+  it('AI がスライドを書き換えたら、そのスライドのクエリだけを読み直させる', () => {
+    const { platform, invalidated } = setup()
+
+    platform.slideDeckChanged?.(DECK_ID)
+
+    expect(invalidated(deckKey(DECK_ID))).toBe(true)
+    expect(invalidated(artifactKey(ARTIFACT_ID))).toBe(false)
+  })
+})

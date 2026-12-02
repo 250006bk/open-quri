@@ -1,0 +1,147 @@
+name: Frontend
+
+# ci.yml から呼ばれ、changes ジョブが影響ありと判定したパッケージのジョブだけを流す
+on:
+  workflow_call:
+    inputs:
+      learning-app:
+        type: boolean
+        required: true
+      material-viewer:
+        type: boolean
+        required: true
+      auth-react:
+        type: boolean
+        required: true
+
+jobs:
+  # 単体テストを丸ごと流す検査とビルドはそれぞれ数分かかるので、1 つのジョブで順に流さず、ジョブを分けて並べて流す
+  learning-app:
+    name: Code Quality Checks (learning-app)
+    if: inputs.learning-app
+    runs-on: ubuntu-latest
+    # network stall 等で無限ハングしても全 PR を長時間ブロックしないよう上限を設ける
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - uses: ./.github/actions/setup-pnpm
+
+      - name: Execute test suite with coverage
+        run: pnpm --filter learning-app test:coverage
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: coverage-learning-app
+          path: apps/learning-app/coverage/
+          retention-days: 7
+
+  # 言語マスタに言語を足し辞書を置くだけでテストが通ることを確かめる。単体テストを全件流し直すのでジョブを分ける
+  learning-app-locale-addition:
+    name: Locale Addition Checks (learning-app)
+    if: inputs.learning-app
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - uses: ./.github/actions/setup-pnpm
+
+      - name: Verify adding a UI language needs no code changes
+        run: pnpm --filter learning-app test:locale-addition
+
+  learning-app-build:
+    name: Build Checks (learning-app)
+    if: inputs.learning-app
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - uses: ./.github/actions/setup-pnpm
+
+      - name: Verify production build
+        run: pnpm --filter learning-app build
+
+      # デスクトップ版のエントリポイントは Web 版のビルドでは通らないので、別にビルドして壊れていないかを見る
+      - name: Verify desktop build
+        run: pnpm --filter learning-app build:desktop
+
+  # jsdom では計算されないレイアウトを Chromium で確かめる。learning-app ジョブの時間上限を圧迫しないよう分ける
+  learning-app-browser:
+    name: Browser Layout Checks (learning-app)
+    if: inputs.learning-app
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - uses: ./.github/actions/setup-pnpm
+
+      - name: Verify chat math layout in Chromium
+        env:
+          CHROMIUM_EXECUTABLE_PATH: /usr/bin/chromium
+        run: |
+          "$CHROMIUM_EXECUTABLE_PATH" --version
+          pnpm --filter learning-app test:math-layout
+
+      # 図はスマホの幅でも、本文からはみ出さず、文字が切れたり重なったりしないことを測る
+      - name: Verify chat figure layout in Chromium
+        env:
+          CHROMIUM_EXECUTABLE_PATH: /usr/bin/chromium
+        run: pnpm --filter learning-app test:figure-layout
+
+      # hover・見切れ・要素の位置など、jsdom では計算されないレイアウトに依存する振る舞いを確かめる
+      - name: Run Storybook play functions in Chromium
+        env:
+          CHROMIUM_EXECUTABLE_PATH: /usr/bin/chromium
+        run: pnpm --filter learning-app test:storybook
+
+  # @quri/material-viewer のテストは別のパッケージなので learning-app の test:coverage では流れず、ここで流す
+  material-viewer:
+    name: Code Quality Checks (material-viewer)
+    if: inputs.material-viewer
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - uses: ./.github/actions/setup-pnpm
+
+      - name: Execute test suite
+        run: pnpm --filter @quri/material-viewer test:run
+
+  # learning-app などのアプリが共有するログイン（useAuth）のユニットテスト
+  auth-react:
+    name: Code Quality Checks (auth-react)
+    if: inputs.auth-react
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - uses: ./.github/actions/setup-pnpm
+
+      - name: Check code style (lint)
+        run: pnpm --filter @quri/auth-react lint
+
+      # learning-app の tsc -b は learning-app が import する範囲しか見ないので、テストや StaticAuthProvider もここで確かめる
+      - name: Check types
+        run: pnpm --filter @quri/auth-react typecheck
+
+      - name: Execute test suite
+        run: pnpm --filter @quri/auth-react test:run

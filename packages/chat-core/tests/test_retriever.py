@@ -143,16 +143,16 @@ class TestEngineIntegration:
             retriever, tool_name="vector_search", description="Search course materials."
         )
 
-        engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
-        engine._figures_enabled = False
-        engine._model = make_scripted_chat_model(
-            search_tool_name="vector_search",
-            answer_type="grounded",
-            used_block_ids=[block.block_id],
-            result_text="教材に基づく回答です",
-        )  # type: ignore[assignment]
-        engine._tool_factories = [factory]
-        engine._usage_limits = DEFAULT_USAGE_LIMITS
+        engine = PydanticAIChatEngine(
+            model=make_scripted_chat_model(
+                search_tool_name="vector_search",
+                answer_type="grounded",
+                used_block_ids=[block.block_id],
+                result_text="教材に基づく回答です",
+            ),
+            tool_factories=[factory],
+            usage_limits=DEFAULT_USAGE_LIMITS,
+        )
         return engine, retriever
 
     async def test_収集したブロックが出典イベントとして_yield_される(

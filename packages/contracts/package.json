@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./types": "./ts-client/types.d.ts",
+    "./desktop-types": "./ts-client/desktop-types.d.ts",
     "./sse": "./ts-client/sse.d.ts",
     "./locales": {
       "types": "./locales/locales.d.ts",
@@ -22,11 +23,11 @@
   },
   "scripts": {
     "generate": "pnpm generate:openapi && pnpm generate:openapi:py && pnpm generate:sse && pnpm generate:figure",
-    "generate:openapi": "openapi-typescript openapi/root.yaml -o ts-client/types.d.ts",
-    "generate:openapi:py": "uv run --extra dev datamodel-codegen",
+    "generate:openapi": "openapi-typescript openapi/root.yaml -o ts-client/types.d.ts && openapi-typescript openapi/desktop.yaml -o ts-client/desktop-types.d.ts",
+    "generate:openapi:py": "uv run --extra dev datamodel-codegen && uv run --extra dev datamodel-codegen --input openapi/desktop.yaml --output py_models/generated/desktop_models.py --custom-file-header \"# datamodel-codegen が openapi/desktop.yaml から生成する（手で編集しない）\"",
     "generate:sse": "pnpm generate:sse:ts",
     "generate:sse:ts": "npx json-schema-to-typescript --cwd sse sse/chat-stream-event.json > ts-client/sse.d.ts",
-    "lint:spec": "npx @stoplight/spectral-cli lint openapi/root.yaml",
+    "lint:spec": "npx @stoplight/spectral-cli lint openapi/root.yaml openapi/desktop.yaml",
     "generate:figure": "pnpm generate:figure:ts",
     "generate:figure:ts": "npx json-schema-to-typescript --maxItems 0 --additionalProperties false --cwd figure figure/quri-figure.json > ts-client/figure.d.ts",
     "lint": "eslint ."

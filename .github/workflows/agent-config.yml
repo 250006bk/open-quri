@@ -1,0 +1,25 @@
+name: Agent config
+
+# ci.yml から、エージェントの指示や Skills が変わったときに呼ばれる
+on:
+  workflow_call:
+
+jobs:
+  validate:
+    name: Validate shared agent configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Validate shared agent configuration
+        shell: bash
+        run: |
+          test "$(readlink AGENTS.md)" = "CLAUDE.md"
+          for skill in .claude/skills/*; do
+            test -f "$skill/SKILL.md"
+            name="$(basename "$skill")"
+            test "$(readlink ".agents/skills/$name")" = "../../.claude/skills/$name"
+            grep -q '^name:' "$skill/SKILL.md"
+            grep -q '^description:' "$skill/SKILL.md"
+          done

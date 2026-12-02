@@ -11,18 +11,20 @@ ESLint と ruff にない自作の lint ルールを置くパッケージです�
 | ID | 実装 | 内容 |
 |---|---|---|
 | `py-domain-dataclass-frozen` | ast-grep（[`rules/`](rules)） | `domain` ディレクトリの下の dataclass は `frozen=True` にする |
-| `py-multiline-comment` | `tokenize`（[`multiline_comments.py`](src/quri_ast_grep_rules/multiline_comments.py)） | コメントは 1 塊 1 行までにする |
+| `py-multiline-comment` | `tokenize`（[`py_multiline_comments.py`](src/quri_ast_grep_rules/py_multiline_comments.py)） | コメントは 1 塊 1 行までにする |
+| `yaml-multiline-comment` | ast-grep のコメントの位置（[`yaml_multiline_comments.py`](src/quri_ast_grep_rules/yaml_multiline_comments.py)） | `.github/workflows/` のワークフローのコメントは 1 塊 1 行までにする |
 | `hcl-schema-table-created-at` | ast-grep（[`rules/`](rules)） | Atlas の `schema.hcl` のテーブルには `created_at` 列を置く |
 | `hcl-schema-no-check-in` | ast-grep（[`rules/`](rules)） | Atlas の `schema.hcl` で、1 つの列をリテラルの集合に絞るだけの `CHECK`（`col IN (...)`・`col = ANY (ARRAY[...])`）を書かず、enum にする（`NOT IN`、列との比較、他の条件との組み合わせは対象にしない） |
 
-`py-multiline-comment` は、TypeScript の `quri/no-multiline-comment` と同じ数え方をします。
+`py-multiline-comment` と `yaml-multiline-comment` は、TypeScript の `quri/no-multiline-comment` と同じ数え方をします。
 
 - 改行 1 つだけで隔てたコメントを 1 塊と数えます。空行で区切ったコメントは別の塊です
 - 行末のコメントの次の行にコメントを書くと、同じ塊になります。行末のコメントが続くだけなら塊になりません
-- docstring は対象にしません
-- `# noqa`・`# type:`・`# pragma`・`# ruff:` などのツール向けの指示コメントと、shebang・coding 宣言は数えません
+- Python の docstring と、YAML の引用符・ブロックスカラー（`run: |` のシェルのコメントを含む）の中の `#` は対象にしません
+- Python では `# noqa`・`# type:`・`# pragma`・`# ruff:` などのツール向けの指示コメントと、shebang・coding 宣言は数えません
+- YAML では `# yaml-language-server:`・`# yamllint`・`# zizmor:` などのツール向けの指示コメントは数えません
 
-ast-grep は構文木だけを見て空行を区別できないので、このルールは ast-grep ではなく `tokenize` で書いています。
+ast-grep のルールは構文木だけを見て空行を区別できないので、これらのルールは ast-grep のルールとしては書かず、Python の `tokenize` や ast-grep で取り出したコメントの位置から塊を数えています。
 
 ## 既存の違反の扱い
 
@@ -46,7 +48,41 @@ uv run check-ast-grep-rules origin/main         # origin/main から追加した
 
 `check-ast-grep-rules` は、違反を GitHub Actions の annotation（`::error file=…,line=…::…`）の形で出力し、違反があれば 1 で終わります。どのディレクトリから実行しても、リポジトリの根からの相対パスで検査します。
 
-CI では [`.github/workflows/ast-grep-rules-ci.yml`](../../.github/workflows/ast-grep-rules-ci.yml) が、ルールのテストと、PR で追加した行の検査を実行します。
+CI では [`.github/workflows/lint.yml`](../../.github/workflows/lint.yml) が、ルールのテストと、PR で追加した行の検査を実行します。
+
+## ビルド用の依存を wheel に限る
+
+外部の依存は、CI の `uv sync`・`uv run` に `--no-build` を付けて、sdist からビルドしないようにしています。リポジトリの Python のパッケージはルートの uv workspace のメンバーなので、`--no-build` でも uv がビルドします（uv 0.12.10 以降）。
+
+自前のパッケージをビルドするときに uv が入れるビルド用の依存（`build-system.requires`）は、`uv.lock` に載りません。CI では [`.github/uv-ci.toml`](../../.github/uv-ci.toml) を `setup-uv` が `UV_CONFIG_FILE` で読ませ、ビルド用の依存の版を `build-constraint-dependencies` で決め、`no-build-package` で wheel に限ります。
+
+`check-uv-build-requires` は、次を確かめます。
+
+- 追跡しているすべての `pyproject.toml` の `build-system.requires` が、`.github/uv-ci.toml` の `no-build-package` にあるものだけか。ないもの（sdist からビルドされうる）を書くと落ちます
+- `no-build-package` と `build-constraint-dependencies` が、同じパッケージを並べているか（wheel に限ったものの版が決まっているか）
+
+```bash
+uv run check-uv-build-requires                  # 追跡しているすべての pyproject.toml を検査する
+```
+
+ビルド用の依存を変えるときは、`.github/uv-ci.toml` の 2 つの一覧を、`uv pip compile --only-binary :all: --python-version 3.13` で解決した版にそろえてください。
+
+CI では [`.github/workflows/uv-build-requires.yml`](../../.github/workflows/uv-build-requires.yml) が、毎回の PR でこの検査を実行します。
+
+## CI の filters がすべてのパッケージを覆う
+
+`check-ci-filters` は、[`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) の `changes` ジョブの filters が、pnpm と uv の workspace のすべてのパッケージのディレクトリを覆っていることを確かめます。パッケージを足したのに filters に足し忘れると、そのパッケージだけを変えた PR で、どの検査も流れなくなるためです。
+
+```bash
+uv run check-ci-filters --always-checked packages/eslint-config --always-checked apps/desktop
+```
+
+- パッケージのディレクトリは、`pnpm-workspace.yaml` の `packages` のうち `package.json` のあるものと、ルートの `pyproject.toml` の uv workspace の `members` です
+- `D/**` か、祖先のディレクトリの `A/**` のパターンが filters にあれば、そのディレクトリは覆われています。`D/sub/**` のような一部だけのパターンでは覆われません
+- 変更によらず毎回流すジョブで確かめるパッケージは、`--always-checked` で渡します。渡したものがパッケージのディレクトリでなければ落ちます
+- filters のパターンが、リポジトリにないパスを指していても落ちます（名前を変えたパッケージの古いパターンなど）
+
+CI では [`.github/workflows/lint.yml`](../../.github/workflows/lint.yml) が、毎回の PR で実行します。
 
 ## ルールを足す
 
@@ -62,7 +98,7 @@ quri は open-quri を `vendor/open-quri` に submodule として置いていま
 uv run --project vendor/open-quri/packages/ast-grep-rules --locked --no-build check-ast-grep-rules origin/main
 ```
 
-`--locked` は `uv.lock` で固定したバージョン（ast-grep を含む）を使うため、`--no-build` は依存の build script を実行しないためです。`--no-build` でもこのパッケージ自身は build されますが、古い uv では build できずに失敗します（uv 0.12.10 以降で通り、0.12.5 では失敗することを確かめました）。
+`--locked` は open-quri のルートの `uv.lock` で固定したバージョン（ast-grep を含む）を使うため、`--no-build` は依存の build script を実行しないためです。`--no-build` でもこのパッケージ自身は build されますが、古い uv では build できずに失敗します（uv 0.12.10 以降で通り、0.12.5 では失敗することを確かめました）。
 
 `--project` は依存の解決だけに使い、検査の対象は実行したディレクトリのリポジトリ（quri）です。submodule の変更は検査しないので、`vendor/open-quri` の中のファイルは対象になりません。ルールのファイルは `vendor/open-quri` の中から読むので、pin を上げると新しいルールが効きます。
 

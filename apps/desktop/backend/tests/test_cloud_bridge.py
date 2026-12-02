@@ -1,4 +1,4 @@
-"""CloudBridge（外殻にクラウドの Quri への GET を頼む）のテスト"""
+"""CloudBridge（メインプロセスにクラウドの Quri への GET を頼む）のテスト"""
 
 import asyncio
 
@@ -9,7 +9,7 @@ from quri_desktop_backend import server
 
 @pytest.fixture(autouse=True)
 def _no_stdout(monkeypatch: pytest.MonkeyPatch) -> None:
-    # 外殻への依頼（標準出力）は書かない
+    # メインプロセスへの依頼（標準出力）は書かない
     monkeypatch.setattr(server, "_emit", lambda _message: None)
 
 

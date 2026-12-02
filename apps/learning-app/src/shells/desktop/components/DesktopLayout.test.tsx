@@ -58,4 +58,17 @@ describe('DesktopLayout', () => {
 
     expect(screen.getByRole('main')).toHaveTextContent('メインコンテンツ')
   })
+
+  it('右の欄を渡したときは、本文の外に並べて出す', () => {
+    renderLayout({ aside: <p>スライドの欄</p> })
+
+    expect(screen.getByRole('complementary', { name: '右の欄' })).toHaveTextContent('スライドの欄')
+    expect(screen.getByRole('main')).not.toHaveTextContent('スライドの欄')
+  })
+
+  it('右の欄を渡さないときは、右の欄を出さない', () => {
+    renderLayout()
+
+    expect(screen.queryByRole('complementary', { name: '右の欄' })).not.toBeInTheDocument()
+  })
 })

@@ -19,8 +19,9 @@ learning-app（app://quri/。ローカル demo-api モードでビルドし、le
    │ app://quri/v1/*
    ▼
 Electron の main（src/main/router.ts）
-   ├─ /v1/chat・/v1/threads・/v1/messages → バックエンド（標準入出力でつなぎ、ポートを開かない）
-   └─ そのほかの /v1/*                       → クラウドの Quri。main が WorkOS のトークンを付ける
+   ├─ /v1/chat・/v1/threads・/v1/messages・/v1/slide-decks・/v1/html-artifacts
+   │                                      → バックエンド（標準入出力でつなぎ、ポートを開かない）
+   └─ そのほかの /v1/*                    → クラウドの Quri。main が WorkOS のトークンを付ける
 ```
 
 バックエンドは、`packages/chat-core` と `apps/demo-api` のチャット・スレッドの部品を、Pydantic AI の

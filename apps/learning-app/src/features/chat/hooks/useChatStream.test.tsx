@@ -6,6 +6,7 @@ import { TestApiProvider } from '@/test/api-test-utils'
 import type { ChatStreamEvent } from '@quri/contracts/sse'
 import { useChatStream } from './useChatStream'
 import { useChatStore } from '../stores/chatStore'
+import { PlatformProvider } from '@/lib/platform'
 
 function TestWrapper({ children }: { children: ReactNode }) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -2069,5 +2070,69 @@ describe('useChatStream', () => {
       close()
       await waitForStreamComplete('srv-1')
     })
+  })
+})
+
+describe('useChatStream がスライドの変更を知らせる', () => {
+  const DECK_ID = '11111111-1111-1111-1111-111111111111'
+
+  function toolEvents(toolName: string, result: string): string[] {
+    return [
+      sseEvent({ type: 'start', messageId: 'm-1' }),
+      sseEvent({ type: 'data-thread', data: { threadId: 'server-thread-1', requestToken: 'x' } }),
+      sseEvent({ type: 'tool-input-start', toolCallId: 'call-1', toolName }),
+      sseEvent({ type: 'tool-input-available', toolCallId: 'call-1', toolName, input: {} }),
+      sseEvent({ type: 'tool-output-available', toolCallId: 'call-1', output: { result } }),
+      sseEvent({ type: 'text-start', id: 'tp-1' }),
+      sseEvent({ type: 'text-delta', id: 'tp-1', delta: '直しました' }),
+      sseEvent({ type: 'text-end', id: 'tp-1' }),
+      sseEvent(dataSequenceEvent()),
+      sseEvent({ type: 'finish', reason: 'stop' }),
+      'data: [DONE]\n\n',
+    ]
+  }
+
+  async function send(events: string[]) {
+    const slideDeckChanged = vi.fn()
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(createSSEResponse(events))
+    const { result } = renderHook(() => useChatStream(), {
+      wrapper: ({ children }) => (
+        <TestWrapper>
+          <PlatformProvider value={{ slideDeckChanged }}>{children}</PlatformProvider>
+        </TestWrapper>
+      ),
+    })
+    act(() => {
+      result.current.sendMessage('直して')
+    })
+    await waitForStreamComplete('server-thread-1')
+    return slideDeckChanged
+  }
+
+  beforeEach(() => {
+    useChatStore.setState({ threads: new Map() })
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('スライドの道具の結果を受け取ったときに、書き換えたスライドを知らせる', async () => {
+    const result = JSON.stringify({ deck_id: DECK_ID, title: '第1週', checkpoint: 2 })
+
+    const slideDeckChanged = await send(toolEvents('edit_slides', result))
+
+    expect(slideDeckChanged).toHaveBeenCalledExactlyOnceWith(DECK_ID)
+  })
+
+  it('スライドの道具でなかったり、変更しなかったりしたときは知らせない', async () => {
+    const notSlides = await send(
+      toolEvents('search_materials', JSON.stringify({ deck_id: DECK_ID }))
+    )
+    useChatStore.setState({ threads: new Map() })
+    const refused = await send(toolEvents('edit_slides', '変更していません: 見つかりません'))
+
+    expect(notSlides).not.toHaveBeenCalled()
+    expect(refused).not.toHaveBeenCalled()
   })
 })

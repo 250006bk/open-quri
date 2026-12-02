@@ -9,6 +9,9 @@ import { useLayoutStore } from '@/stores/layoutStore'
 import { UpdateShowcase, useChangelogLink } from '@/features/changelog'
 import { useRenameThread } from '@/features/chat'
 import { SettingsDialog } from '@/features/settings'
+import { PlatformProvider } from '@/lib/platform'
+import { useDesktopPlatform } from '@/shells/desktop/useDesktopPlatform'
+import { useDesktopAside } from '@/shells/desktop/useDesktopAside'
 
 function DesktopShellContent() {
   const navigate = useNavigate()
@@ -17,9 +20,11 @@ function DesktopShellContent() {
   const renameChat = useRenameThread()
   const changelogLink = useChangelogLink()
   const title = useCurrentPageTitle()
+  const aside = useDesktopAside()
+  const platform = useDesktopPlatform()
 
   return (
-    <>
+    <PlatformProvider value={platform}>
       <DesktopLayout
         sidebarOpen={sidebarOpen}
         onToggleSidebar={toggleSidebar}
@@ -33,6 +38,7 @@ function DesktopShellContent() {
             {...changelogLink}
           />
         }
+        aside={aside}
       >
         <div className="h-full">
           <Outlet />
@@ -41,7 +47,7 @@ function DesktopShellContent() {
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
       {/* サイドバーは本文の横に並ぶので、バナーを覆わない */}
       <UpdateShowcase hideBanner={false} />
-    </>
+    </PlatformProvider>
   )
 }
 

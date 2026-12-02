@@ -74,6 +74,7 @@ Feature-local stores:
 - Use `TestApiProvider` for tests that need `ApiContext`
 - When mocking a re-exported feature component, mock the underlying file path rather than the barrel
 - Vitest has two projects: `unit` (jsdom, `src/**/*.test.tsx`) and `storybook` (story play functions in Chromium). `pnpm test` runs only `unit`; layout-dependent behavior (hover, truncation, focus, element positions) belongs in a story play function and runs via `pnpm test:storybook`, which CI also runs
+- Property tests (`fast-check`, `it` + `fc.assert(fc.property(...))`) suit pure functions at a trust boundary (parsing data from an iframe, a tool result, the server) or with a round trip or invariant to state ("never throws", "output stays within the caps", "parsing twice gives the same result"). Do not use them for component rendering. Name the file `*.properties.test.ts` next to the code, and keep the example tests for concrete cases. Before relying on a property, break the code it guards and confirm that fast-check reports a counterexample. A failing run prints the shrunk counterexample and `{ seed, path }`; pass them back as `fc.assert(property, { seed, path })` to replay it
 
 ## Commands
 

@@ -7,7 +7,7 @@ import time
 from collections.abc import Iterator
 
 import pytest
-from pydantic_ai.messages import ModelMessage, ModelResponse, RetryPromptPart, ToolCallPart
+from pydantic_ai.messages import ModelMessage, ModelResponse, ToolCallPart, ToolReturnPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.usage import RunUsage
 
@@ -101,10 +101,11 @@ class TestReviewFigure:
         result = await _review(_reviewer_model(_fixed(UNDRAWABLE), _fixed(FIXED), seen=seen), STEPS)
         assert result is not None
         assert json.loads(result) == FIXED
+        # pydantic-ai 2.60 から、ModelRetry で直させた文は、出力のツールの結果（outcome="retried"）として渡る
         retries = [
             part
             for part in seen[-1][-1].parts  # type: ignore[union-attr]
-            if isinstance(part, RetryPromptPart)
+            if isinstance(part, ToolReturnPart) and part.outcome == "retried"
         ]
         assert "repeat" in str(retries[0].content)
 

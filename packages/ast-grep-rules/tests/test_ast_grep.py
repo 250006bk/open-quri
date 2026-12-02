@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from quri_ast_grep_rules import ast_grep
+from quri_ast_grep_rules.comment_blocks import Comment
 from quri_ast_grep_rules.findings import Finding, LineRange
 
 MUTABLE_DATACLASS = "@dataclass\nclass Job:\n    status: str\n"
@@ -37,6 +38,18 @@ def test_違反を_1_始まりの行番号で返す(workdir):
             ),
         )
     ]
+
+
+def test_コメントを_1_始まりの行と文字単位の列で返す():
+    source = "a: 1\nあい: う  # 行末\n"
+
+    assert ast_grep.comments(source, "yaml") == [Comment(row=2, column=7, text="# 行末")]
+
+
+def test_抑制コメントの次の行のコメントも返す():
+    source = "# ast-grep-ignore\n# 説明\n"
+
+    assert [comment.row for comment in ast_grep.comments(source, "yaml")] == [1, 2]
 
 
 def test_パスが無ければ走査しない(workdir):

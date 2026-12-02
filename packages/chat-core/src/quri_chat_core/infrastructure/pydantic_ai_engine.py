@@ -3,11 +3,12 @@
 import asyncio
 import json
 import logging
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Sequence
 from typing import Any
 from uuid import UUID
 
 from pydantic_ai import Agent, RunContext
+from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import (
     FunctionToolCallEvent,
     FunctionToolResultEvent,
@@ -29,6 +30,7 @@ from pydantic_ai.usage import RunUsage, UsageLimits
 
 from quri_chat_core.application.chat_engine_event import (
     ChatEngineEvent,
+    FigureDrawing,
     ReasoningCompleted,
     ReasoningStarted,
     TextDelta,
@@ -52,7 +54,16 @@ from quri_chat_core.infrastructure.agent_run_state import (
     AnswerType,
     RetrievalToolFactory,
 )
-from quri_chat_core.infrastructure.figure_instructions import FIGURE_INSTRUCTIONS
+from quri_chat_core.infrastructure.capability_load_guard import (
+    LOAD_CAPABILITY,
+    CapabilityLoadGuard,
+)
+from quri_chat_core.infrastructure.figure_instructions import (
+    FIGURE_CAPABILITY_PREFIX,
+    FIGURE_INSTRUCTIONS,
+    figure_capabilities,
+)
+from quri_chat_core.infrastructure.figure_load_limits import FigureLoadLimits
 from quri_chat_core.infrastructure.figure_review import FigureBlockReviewer, review_figure
 
 logger = logging.getLogger(__name__)
@@ -232,6 +243,16 @@ def _build_source_documents(
     return docs
 
 
+def _is_figure_load(part: ToolCallPart) -> bool:
+    if part.tool_name != LOAD_CAPABILITY:
+        return False
+    try:
+        capability_id = part.args_as_dict().get("id")
+    except ValueError:
+        return False
+    return str(capability_id).startswith(FIGURE_CAPABILITY_PREFIX)
+
+
 class PydanticAIChatEngine:
     """Pydantic AI を使用した ChatEngine 実装。
 
@@ -246,12 +267,37 @@ class PydanticAIChatEngine:
         tool_factories: Sequence[RetrievalToolFactory] = (),
         usage_limits: UsageLimits | None = None,
         figures_enabled: bool = False,
+        extra_tools: Sequence[Callable[..., Awaitable[str] | str]] = (),
+        visible_tool_names: Collection[str] = (),
+        extra_instructions: str | None = None,
+        capabilities: Sequence[AbstractCapability[Any]] = (),
+        figure_kinds_enabled: bool = False,
     ):
+        """
+        Args:
+            extra_tools: 検索以外に AI に渡す道具（デスクトップ版のスライドの道具など）。スコープに依存しない
+            visible_tool_names: 検索の道具に加えて、画面に道具の動きを出す道具の名前
+            extra_instructions: 基本の指示の後に足す指示（道具の使い方など）
+            capabilities: AI に渡す capability（使うときだけ読み込ませる書き方とツールなど）。
+                defer_loading=True のものは、AI が load_capability で読み込むまで一覧の 1 行だけを渡す
+            figure_kinds_enabled: 回答には図を書かせず、図の種類の書き方だけを読み込めるようにする
+                （デスクトップ版のスライド）。figures_enabled=True のときは、指定しなくても読み込める
+        """
         self._model = model
         self._tool_factories = tool_factories
-        self._usage_limits = usage_limits or DEFAULT_USAGE_LIMITS
         # 図を書かせる指示は環境ごとに有効にする（quri#2041 の ADR）。既定では入れない
         self._figures_enabled = figures_enabled
+        self._extra_tools = tuple(extra_tools)
+        self._visible_tools = _USER_VISIBLE_TOOLS | frozenset(visible_tool_names)
+        self._extra_instructions = extra_instructions
+        self._capabilities = tuple(capabilities)
+        self._run_limits = usage_limits or DEFAULT_USAGE_LIMITS
+        if figures_enabled or figure_kinds_enabled:
+            load_limits = FigureLoadLimits(self._run_limits)
+            self._capabilities += (*figure_capabilities(), load_limits)
+            self._run_limits = load_limits.run_limits()
+        if self._capabilities:
+            self._capabilities = (CapabilityLoadGuard(), *self._capabilities)
 
     async def stream_response(
         self,
@@ -274,6 +320,8 @@ class PydanticAIChatEngine:
         instructions = self._build_system_prompt(
             resolved_scope, figures_enabled=self._figures_enabled
         )
+        if self._extra_instructions:
+            instructions = f"{instructions}\n\n{self._extra_instructions}"
 
         tools = [factory(resolved_scope) for factory in self._tool_factories]
         deps = AgentRunState()
@@ -282,7 +330,8 @@ class PydanticAIChatEngine:
             self._model,
             instructions=instructions,
             deps_type=AgentRunState,
-            tools=[*tools, record_answer_basis],
+            tools=[*tools, *self._extra_tools, record_answer_basis],
+            capabilities=list(self._capabilities),
         )
 
         pydantic_history = self._convert_history(history)
@@ -344,7 +393,7 @@ class PydanticAIChatEngine:
                             if filtered:
                                 await event_queue.put(TextDelta(content=filtered))
                     case PartStartEvent(part=ToolCallPart() as part) if (
-                        part.tool_name in _USER_VISIBLE_TOOLS
+                        part.tool_name in self._visible_tools
                     ):
                         if pending_reasoning_id is not None:
                             content = "".join(collected_reasoning.get(pending_reasoning_id, []))
@@ -363,8 +412,13 @@ class PydanticAIChatEngine:
                         pending_reasoning_id = None
                         content = "".join(collected_reasoning.get(reasoning_id, []))
                         await event_queue.put(ReasoningCompleted(id=reasoning_id, content=content))
+                    case FunctionToolCallEvent() as load_event if (
+                        self._figures_enabled and _is_figure_load(load_event.part)
+                    ):
+                        # 図の種類を読み込む往復の間も、図を書いている間と同じく待ちを表示させる
+                        await event_queue.put(FigureDrawing(drawing=True))
                     case FunctionToolCallEvent() as tool_event if (
-                        tool_event.part.tool_name in _USER_VISIBLE_TOOLS
+                        tool_event.part.tool_name in self._visible_tools
                     ):
                         part = tool_event.part
                         args = part.args
@@ -382,7 +436,7 @@ class PydanticAIChatEngine:
                             )
                         )
                     case FunctionToolResultEvent() as result_event if (
-                        result_event.part.tool_name in _USER_VISIBLE_TOOLS
+                        result_event.part.tool_name in self._visible_tools
                     ):
                         result_part = result_event.part
                         output: dict[str, Any] = {}
@@ -406,11 +460,12 @@ class PydanticAIChatEngine:
                 message,
                 deps=deps,
                 message_history=pydantic_history,
-                usage_limits=self._usage_limits,
+                usage_limits=self._run_limits,
                 event_stream_handler=_event_handler,
             )
         )
 
+        preparing_figure = False
         try:
             while not run_task.done() or not event_queue.empty():
                 try:
@@ -421,6 +476,14 @@ class PydanticAIChatEngine:
                     continue
                 if ev is None:
                     continue
+                if isinstance(ev, FigureDrawing):
+                    if not preparing_figure:
+                        preparing_figure = True
+                        yield ev
+                    continue
+                if isinstance(ev, TextDelta) and preparing_figure:
+                    preparing_figure = False
+                    yield FigureDrawing(drawing=False)
                 if isinstance(ev, TextDelta) and figure_blocks is not None:
                     # 見直しを待つ間も、モデルは続きを書き、キューにたまる
                     async for event in figure_blocks.feed(ev.content):
@@ -430,6 +493,8 @@ class PydanticAIChatEngine:
         finally:
             if not run_task.done():
                 run_task.cancel()
+        if preparing_figure:
+            yield FigureDrawing(drawing=False)
 
         if pending_reasoning_id is not None:
             content = "".join(collected_reasoning.get(pending_reasoning_id, []))

@@ -51,6 +51,36 @@ def test_追加した複数行コメントを報告して失敗する(repo, caps
     ]
 
 
+def test_ワークフローに追加した複数行コメントを報告して失敗する(repo, capsys):
+    base = _commit(repo, {".github/workflows/ci.yml": "on: push\n"})
+    _commit(repo, {".github/workflows/ci.yml": "on: push\n" + MULTILINE_COMMENT})
+
+    assert main([base]) == 1
+    assert capsys.readouterr().out.splitlines() == [
+        "::error file=.github/workflows/ci.yml,line=2,endLine=3,title=yaml-multiline-comment::"
+        "Keep each comment block to one line. "
+        "Express anything longer through names, types, tests, or the PR description."
+    ]
+
+
+def test_ワークフローの抑制コメントの次の行に追加した複数行コメントを報告する(repo, capsys):
+    base = _commit(repo, {".github/workflows/ci.yml": "# ast-grep-ignore\non: push\n"})
+    _commit(
+        repo, {".github/workflows/ci.yml": "# ast-grep-ignore\n" + MULTILINE_COMMENT + "on: push\n"}
+    )
+
+    assert main([base]) == 1
+    assert "file=.github/workflows/ci.yml,line=2,endLine=3," in capsys.readouterr().out
+
+
+def test_ワークフローでない_YAML_の複数行コメントは報告しない(repo, capsys):
+    base = _commit(repo, {"config.yml": "a: 1\n"})
+    _commit(repo, {"config.yml": "a: 1\n" + MULTILINE_COMMENT})
+
+    assert main([base]) == 0
+    assert capsys.readouterr().out == ""
+
+
 @pytest.mark.parametrize("path", ["with space.py", "tab\tname.py", 'quo"te.py', "ノート.py"])
 def test_特殊な文字を含むパスでも追加した違反を報告する(repo, capsys, path):
     base = _commit(repo, {"README.md": "x\n"})

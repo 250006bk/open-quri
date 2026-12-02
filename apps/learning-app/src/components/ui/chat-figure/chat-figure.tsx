@@ -43,8 +43,16 @@ function FigureBody({ figure, width }: Readonly<{ figure: QuriFigure; width: num
 }
 
 /** ChatBot の回答に書かれた図の形式を描く。図の説明は図の下に出し、SVG の図では読み上げの名前にも使う。題の横のボタンで、図を画像として保存できる。 */
-export function ChatFigure({ figure }: Readonly<{ figure: QuriFigure }>) {
-  const [ref, width] = useElementWidth()
+export function ChatFigure({
+  figure,
+  width: fixedWidth,
+}: Readonly<{
+  figure: QuriFigure
+  /** 拡大・縮小して置く場所（スライドなど）では、見た目の幅を測ると拡大率で狂うので、描く幅を渡す */
+  width?: number
+}>) {
+  const [ref, measuredWidth] = useElementWidth()
+  const width = fixedWidth ?? measuredWidth
   const captionId = useId()
   const figureRef = useRef<HTMLElement>(null)
   return (

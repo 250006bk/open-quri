@@ -1,0 +1,10 @@
+# CI の uv の設定。setup-uv が UV_CONFIG_FILE で読ませる。自前のパッケージのビルド用の依存を、版を決めた wheel に限る
+no-build-package = ["hatchling", "packaging", "pathspec", "pluggy", "tomlkit", "trove-classifiers"]
+build-constraint-dependencies = [
+    "hatchling==1.33.0",
+    "packaging==26.4",
+    "pathspec==1.1.1",
+    "pluggy==1.7.0",
+    "tomlkit==0.15.3",
+    "trove-classifiers==2026.9.21.13",
+]

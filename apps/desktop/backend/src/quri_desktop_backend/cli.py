@@ -1,7 +1,7 @@
 """コマンド
 
-quri-desktop-backend serve    デスクトップアプリの外殻と標準入出力でやり取りする（外殻が起動する）
-quri-desktop-backend login    ChatGPT にサインインし、プランの利用を許可してもらう（外殻を使わずに試すとき）
+quri-desktop-backend serve    デスクトップアプリのメインプロセスと標準入出力でやり取りする（メインプロセスが起動する）
+quri-desktop-backend login    ChatGPT にサインインし、プランの利用を許可してもらう（アプリを起動せずに試すとき）
 """
 
 import argparse

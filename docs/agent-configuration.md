@@ -50,6 +50,6 @@ consumer内に取得されたopen-quriを、consumer固有の変更として直�
 
 ## 検証
 
-`Agent config CI`がrootとSkillのsymlink、およびSkill frontmatterを検証します。
+CI の `Agent config`（`.github/workflows/agent-config.yml`、`ci.yml` から呼ぶ）がrootとSkillのsymlink、およびSkill frontmatterを検証します。
 今後は、代表的な依頼に対して期待するSkillが選択されるかを確認する軽量なevalも
 追加対象とします。

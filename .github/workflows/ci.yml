@@ -1,0 +1,216 @@
+name: CI
+
+# required status check は ci-ok だけにするので、pull_request では paths で絞らずに毎回流す
+on:
+  pull_request:
+    # draft では飛ばしたジョブを、ready にしたときに流す
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches:
+      - main
+  # changes ジョブの判定から漏れた依存で壊れていても、毎晩すべてを流して気づけるようにする
+  schedule:
+    - cron: '17 18 * * *' # 03:17 JST
+
+# PR では古い実行を取り消す。main は run_id で分け、待っている実行も消さない
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Frontend と Backend は数分かかるので draft では呼ばない (main への push と定期実行では条件が真になる)
+jobs:
+  # 変更されたファイルから流すジョブを決める。main への push と定期実行では、判定を使わずにすべてを流す
+  changes:
+    name: Detect affected packages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    timeout-minutes: 5
+    env:
+      # 下の python のフィルタの名前と同じものを並べる
+      ALL_PYTHON_PACKAGES: >-
+        ["packages/ruff-config", "packages/primitives", "packages/chat-core",
+        "packages/chat-presentation-adapters", "apps/demo-api", "apps/desktop/backend"]
+    outputs:
+      learning-app: ${{ github.event_name != 'pull_request' || steps.filter.outputs.learning-app == 'true' }}
+      material-viewer: ${{ github.event_name != 'pull_request' || steps.filter.outputs.material-viewer == 'true' }}
+      auth-react: ${{ github.event_name != 'pull_request' || steps.filter.outputs.auth-react == 'true' }}
+      ast-grep-rules: ${{ github.event_name != 'pull_request' || steps.filter.outputs.ast-grep-rules == 'true' }}
+      agent-config: ${{ github.event_name != 'pull_request' || steps.filter.outputs.agent-config == 'true' }}
+      python-packages: ${{ github.event_name == 'pull_request' && steps.python.outputs.changes || env.ALL_PYTHON_PACKAGES }}
+
+    steps:
+      # pull_request では変更されたファイルを API で取るので checkout は要らない
+      - name: Detect changed packages
+        id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          # '!' で始まるパターンに当たるファイルは、ほかのパターンに当たっても除く
+          predicate-quantifier: some-with-excludes
+          # 依存しているパッケージのフィルタには、依存されているパッケージのパターンも含める
+          filters: |
+            material-viewer:
+              # lockfile・ワークフロー・CI の uv の設定が変わったら、すべてを流す
+              - &everything
+                - 'package.json'
+                - 'pnpm-lock.yaml'
+                - 'pnpm-workspace.yaml'
+                # Python のパッケージは 1 つの uv workspace で、ルートの uv.lock と Python の版を共有する
+                - 'pyproject.toml'
+                - 'uv.lock'
+                - '.python-version'
+                - '.github/workflows/**'
+                - '.github/actions/**'
+                - '.github/uv-ci.toml'
+              - &material-viewer 'packages/material-viewer/**'
+            auth-react:
+              - *everything
+              - &auth-react 'packages/auth-react/**'
+            learning-app:
+              - *everything
+              - *material-viewer
+              - *auth-react
+              - 'apps/learning-app/**'
+              - 'packages/ui/**'
+              # contracts は Python 側も兼ねるので、Python だけが読むファイルは除く
+              - 'packages/contracts/**'
+              - '!packages/contracts/py_models/**'
+              - '!packages/contracts/pyproject.toml'
+            ast-grep-rules:
+              - *everything
+              - 'packages/ast-grep-rules/**'
+            agent-config:
+              - *everything
+              - 'CLAUDE.md'
+              - 'AGENTS.md'
+              - '.claude/skills/**'
+              - '.agents/skills/**'
+              - 'docs/agent-configuration.md'
+
+      - name: Detect changed Python packages
+        id: python
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          # フィルタの名前はパッケージのディレクトリで、当たったものの一覧 (changes) がそのまま matrix になる
+          filters: |
+            packages/ruff-config:
+              # lockfile・ワークフロー・CI の uv の設定が変わったら、すべてを検査する (上の everything と同じもの)
+              - &everything
+                - 'package.json'
+                - 'pnpm-lock.yaml'
+                - 'pnpm-workspace.yaml'
+                # Python のパッケージは 1 つの uv workspace で、ルートの uv.lock と Python の版を共有する
+                - 'pyproject.toml'
+                - 'uv.lock'
+                - '.python-version'
+                - '.github/workflows/**'
+                - '.github/actions/**'
+                - '.github/uv-ci.toml'
+              - &ruff-config 'packages/ruff-config/**'
+            # ruff-config は extend で読むパッケージにだけ足し、依存をたどって広げない
+            packages/primitives:
+              - &primitives
+                - *everything
+                - 'packages/primitives/**'
+              - *ruff-config
+            packages/chat-core:
+              - &chat-core
+                - *primitives
+                - 'packages/chat-core/**'
+                # テストで、同梱した図のスキーマと例が contracts と同じかを確かめている
+                - 'packages/contracts/figure/**'
+                - 'packages/contracts/figure-cases/**'
+              - *ruff-config
+            packages/chat-presentation-adapters:
+              - &chat-presentation-adapters
+                - *chat-core
+                - 'packages/chat-presentation-adapters/**'
+              - *ruff-config
+            apps/demo-api:
+              - &demo-api
+                - *chat-presentation-adapters
+                - 'packages/contracts/py_models/**'
+                - 'packages/contracts/pyproject.toml'
+                - 'apps/demo-api/**'
+              - *ruff-config
+            apps/desktop/backend:
+              # local_api.py が demo-api を sys.path に足して、そのソースを直接 import している
+              - *demo-api
+              - 'apps/desktop/backend/**'
+
+  frontend:
+    name: Frontend
+    needs: changes
+    if: >-
+      ${{ !github.event.pull_request.draft && (needs.changes.outputs.learning-app == 'true'
+      || needs.changes.outputs.material-viewer == 'true' || needs.changes.outputs.auth-react == 'true') }}
+    uses: ./.github/workflows/frontend.yml
+    with:
+      learning-app: ${{ needs.changes.outputs.learning-app == 'true' }}
+      material-viewer: ${{ needs.changes.outputs.material-viewer == 'true' }}
+      auth-react: ${{ needs.changes.outputs.auth-react == 'true' }}
+
+  # 自前のパッケージのビルド用の依存を、版を決めた wheel に限っているかの検査
+  uv-build-requires:
+    name: uv build requirements
+    uses: ./.github/workflows/uv-build-requires.yml
+
+  backend:
+    name: Backend
+    needs: changes
+    if: ${{ !github.event.pull_request.draft && needs.changes.outputs.python-packages != '[]' }}
+    uses: ./.github/workflows/backend.yml
+    with:
+      packages: ${{ needs.changes.outputs.python-packages }}
+
+  # ESLint と追加行の検査はリポジトリ全体に掛かるので、変更の判定を使わずに毎回呼ぶ
+  lint:
+    name: Lint
+    needs: changes
+    uses: ./.github/workflows/lint.yml
+    with:
+      rules-package: ${{ needs.changes.outputs.ast-grep-rules == 'true' }}
+
+  secret-scan:
+    name: Secret scan
+    uses: ./.github/workflows/secret-scan.yml
+
+  agent-config:
+    name: Agent config
+    needs: changes
+    if: needs.changes.outputs.agent-config == 'true'
+    uses: ./.github/workflows/agent-config.yml
+
+  # required status check に設定するジョブ。skip された呼び出し (変更の影響がない・draft) は成功とみなす
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs:
+      - changes
+      - frontend
+      - backend
+      - uv-build-requires
+      - lint
+      - secret-scan
+      - agent-config
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 5
+
+    steps:
+      - name: Show results of needed jobs
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+
+      # ジョブの結果は success・failure・cancelled・skipped のどれかなので、success か skipped 以外で落ちる
+      - name: Fail if a needed job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

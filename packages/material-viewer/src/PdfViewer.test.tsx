@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query'
 import { ErrorBoundary } from 'react-error-boundary'
 import { PdfViewer } from './PdfViewer'
+import type { PdfViewerFullProps, PdfViewerHandle } from './PdfViewer'
 
 // --- IntersectionObserver / ResizeObserver stubs ---
 
@@ -28,6 +29,17 @@ function resetIO() {
     }
   }
 }
+
+const ioEntry = (target: Element, ratio: number) =>
+  ({
+    target,
+    isIntersecting: ratio > 0,
+    intersectionRatio: ratio,
+    boundingClientRect: {} as DOMRectReadOnly,
+    intersectionRect: {} as DOMRectReadOnly,
+    rootBounds: null,
+    time: 0,
+  }) as IntersectionObserverEntry
 
 // jsdom はスクロールを計算しないので、検証できるのは呼び出し対象と引数まで（着地は実機で確認する）
 let scrollIntoViewCalls: Array<{ target: Element; arg: unknown }> = []
@@ -619,17 +631,6 @@ describe('PdfViewer', () => {
   // --- ページ仮想化（issue #1227: 表示ウィンドウのみ canvas 描画しメモリを定数化する） ---
 
   describe('フルモードのページ仮想化', () => {
-    const ioEntry = (target: Element, ratio: number) =>
-      ({
-        target,
-        isIntersecting: ratio > 0,
-        intersectionRatio: ratio,
-        boundingClientRect: {} as DOMRectReadOnly,
-        intersectionRect: {} as DOMRectReadOnly,
-        rootBounds: null,
-        time: 0,
-      }) as IntersectionObserverEntry
-
     it('IO 初回配信前は初期アンカー±2だけ canvas 描画し、範囲外は renderMode="none" にする', async () => {
       render(<PdfViewer {...defaultProps} mode="full" totalPages={5} />, { wrapper: Wrapper })
 
@@ -805,17 +806,6 @@ describe('PdfViewer', () => {
   // --- initialPage による復元（issue #1211: リロード後も閲覧していたページを保持） ---
 
   describe('フルモードの initialPage 復元', () => {
-    const ioEntry = (target: Element, ratio: number) =>
-      ({
-        target,
-        isIntersecting: ratio > 0,
-        intersectionRatio: ratio,
-        boundingClientRect: {} as DOMRectReadOnly,
-        intersectionRect: {} as DOMRectReadOnly,
-        rootBounds: null,
-        time: 0,
-      }) as IntersectionObserverEntry
-
     it('initialPage を渡すと対象ページのラッパへ instant スクロールで復元する', async () => {
       render(<PdfViewer {...defaultProps} mode="full" totalPages={5} initialPage={3} />, {
         wrapper: Wrapper,
@@ -1047,6 +1037,238 @@ describe('PdfViewer', () => {
 
       // ラッパは描画されるが、pageWidth 未確定なので復元は保留される
       expect(scrollIntoViewCalls).toHaveLength(0)
+    })
+  })
+
+  describe('フルモードの goToPage（表示後のページ移動）', () => {
+    function renderFull(props: Partial<PdfViewerFullProps> = {}) {
+      const ref = React.createRef<PdfViewerHandle>()
+      const onPageChange = vi.fn()
+      render(
+        <PdfViewer
+          url="https://example.com/test.pdf"
+          mode="full"
+          onPageChange={onPageChange}
+          ref={ref}
+          {...props}
+        />,
+        { wrapper: Wrapper }
+      )
+      return { ref, onPageChange }
+    }
+
+    it('描画後に指定ページのラッパへ instant スクロールし true を返す', async () => {
+      const { ref } = renderFull()
+      await waitForPagesReady(5)
+
+      let moved: boolean | undefined
+      act(() => {
+        moved = ref.current!.goToPage(3)
+      })
+
+      expect(moved).toBe(true)
+      expect(scrollIntoViewCalls).toHaveLength(1)
+      expect(scrollIntoViewCalls[0].target).toBe(document.querySelector('[data-page-number="3"]'))
+      expect(scrollIntoViewCalls[0].arg).toEqual({ block: 'start', behavior: 'auto' })
+    })
+
+    it('同じページへ続けて移動を頼むと毎回スクロールする', async () => {
+      const { ref } = renderFull()
+      await waitForPagesReady(5)
+
+      act(() => {
+        expect(ref.current!.goToPage(3)).toBe(true)
+        expect(ref.current!.goToPage(3)).toBe(true)
+      })
+
+      const page3 = document.querySelector('[data-page-number="3"]')
+      expect(scrollIntoViewCalls.map((call) => call.target)).toEqual([page3, page3])
+    })
+
+    it.each([1, 5])('先頭・最終のページ %d へも移動して true を返す', async (page) => {
+      const { ref } = renderFull()
+      await waitForPagesReady(5)
+
+      act(() => {
+        expect(ref.current!.goToPage(page)).toBe(true)
+      })
+
+      expect(scrollIntoViewCalls.map((call) => call.target)).toEqual([
+        document.querySelector(`[data-page-number="${page}"]`),
+      ])
+    })
+
+    it.each([0, -1, 6, 99])(
+      '範囲外のページ %d へは移動せず false を返す（先頭・最終のページへ丸めない）',
+      async (page) => {
+        const { ref } = renderFull()
+        await waitForPagesReady(5)
+
+        act(() => {
+          expect(ref.current!.goToPage(page)).toBe(false)
+        })
+
+        expect(scrollIntoViewCalls).toHaveLength(0)
+      }
+    )
+
+    it.each([2.5, Number.NaN, Number.POSITIVE_INFINITY])(
+      '整数でないページ %d へは移動せず false を返す',
+      async (page) => {
+        const { ref } = renderFull()
+        await waitForPagesReady(5)
+
+        act(() => {
+          expect(ref.current!.goToPage(page)).toBe(false)
+        })
+
+        expect(scrollIntoViewCalls).toHaveLength(0)
+      }
+    )
+
+    it('PDF の読み込み前は移動せず false を返す', async () => {
+      mockPdfConfig.deferLoad = true
+      const { ref } = renderFull()
+      await waitFor(() => {
+        expect(typeof mockPdfConfig.triggerLoad).toBe('function')
+      })
+
+      act(() => {
+        expect(ref.current!.goToPage(3)).toBe(false)
+      })
+
+      expect(scrollIntoViewCalls).toHaveLength(0)
+    })
+
+    it('onLoadSuccess の直後でも、全ページの寸法を取得し終えるまでは移動せず false を返す', async () => {
+      mockPdfConfig.deferLoad = true
+      const onLoadSuccess = vi.fn()
+      const { ref } = renderFull({ onLoadSuccess })
+      await waitFor(() => {
+        expect(typeof mockPdfConfig.triggerLoad).toBe('function')
+      })
+
+      act(() => {
+        mockPdfConfig.triggerLoad!()
+      })
+      expect(onLoadSuccess).toHaveBeenCalledWith(5)
+      act(() => {
+        expect(ref.current!.goToPage(3)).toBe(false)
+      })
+      expect(scrollIntoViewCalls).toHaveLength(0)
+
+      await waitForPagesReady(5)
+      act(() => {
+        expect(ref.current!.goToPage(3)).toBe(true)
+      })
+    })
+
+    it('コンテナ幅が未確定の間は移動せず false を返す', async () => {
+      mockPdfConfig.resizeContentRect = null
+      const { ref } = renderFull()
+      await waitForPagesReady(5)
+
+      act(() => {
+        expect(ref.current!.goToPage(3)).toBe(false)
+      })
+
+      expect(scrollIntoViewCalls).toHaveLength(0)
+    })
+
+    it('コンテナ幅が 0（非表示）の間は移動せず false を返す', async () => {
+      mockPdfConfig.resizeContentRect = { width: 0, height: 1200 }
+      const { ref } = renderFull()
+      await waitForPagesReady(5)
+
+      act(() => {
+        expect(ref.current!.goToPage(3)).toBe(false)
+      })
+
+      expect(scrollIntoViewCalls).toHaveLength(0)
+    })
+
+    it('読み込み済みの PDF の再読み込みに失敗した後は移動せず false を返す', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const { ref } = renderFull()
+      await waitForPagesReady(5)
+
+      mockPdfConfig.loadError = new Error('PDF decode failed')
+      act(() => {
+        mockPdfConfig.triggerLoad!()
+      })
+      await waitFor(() => {
+        expect(screen.getByText('読み込みに失敗しました')).toBeInTheDocument()
+      })
+
+      act(() => {
+        expect(ref.current!.goToPage(3)).toBe(false)
+      })
+      expect(scrollIntoViewCalls).toHaveLength(0)
+    })
+
+    it('移動しただけでは onPageChange を呼ばず、IO が移動先を観測した時点で通知する', async () => {
+      const { ref, onPageChange } = renderFull()
+      await waitForPagesReady(5)
+      const page1 = document.querySelector('[data-page-number="1"]')!
+      act(() => {
+        ioCallback!([ioEntry(page1, 1)], {} as IntersectionObserver)
+      })
+
+      act(() => {
+        expect(ref.current!.goToPage(4)).toBe(true)
+      })
+      expect(onPageChange).not.toHaveBeenCalledWith(4)
+
+      const page4 = document.querySelector('[data-page-number="4"]')!
+      act(() => {
+        ioCallback!([ioEntry(page1, 0), ioEntry(page4, 0.9)], {} as IntersectionObserver)
+      })
+
+      expect(onPageChange).toHaveBeenLastCalledWith(4)
+    })
+
+    it('復元の待機中に移動すると復元を取り消し、以後の観測を通知して幅が変わっても復元先へ戻らない', async () => {
+      const { ref, onPageChange } = renderFull({ initialPage: 4 })
+      await waitForPagesReady(5)
+      expect(scrollIntoViewCalls).toHaveLength(1)
+
+      act(() => {
+        expect(ref.current!.goToPage(2)).toBe(true)
+      })
+      const page2 = document.querySelector('[data-page-number="2"]')!
+      act(() => {
+        ioCallback!([ioEntry(page2, 0.9)], {} as IntersectionObserver)
+      })
+      expect(onPageChange).toHaveBeenLastCalledWith(2)
+
+      resizeContainer(780)
+      await waitFor(() =>
+        expect(document.querySelector('[data-page-number="2"]')).toBeInTheDocument()
+      )
+      expect(scrollIntoViewCalls.map((call) => call.target)).toEqual([
+        document.querySelector('[data-page-number="4"]'),
+        page2,
+      ])
+    })
+
+    it('復元の待機中に移動しなかったときは復元を取り消さず、観測の通知を止めたまま幅が変わると復元先へ戻す', async () => {
+      const { ref, onPageChange } = renderFull({ initialPage: 4 })
+      await waitForPagesReady(5)
+      expect(scrollIntoViewCalls).toHaveLength(1)
+
+      act(() => {
+        expect(ref.current!.goToPage(99)).toBe(false)
+      })
+      const page1 = document.querySelector('[data-page-number="1"]')!
+      act(() => {
+        ioCallback!([ioEntry(page1, 1)], {} as IntersectionObserver)
+      })
+      expect(onPageChange).not.toHaveBeenCalled()
+
+      resizeContainer(780)
+      await waitFor(() => expect(scrollIntoViewCalls).toHaveLength(2))
+      const page4 = document.querySelector('[data-page-number="4"]')
+      expect(scrollIntoViewCalls.map((call) => call.target)).toEqual([page4, page4])
     })
   })
 

@@ -1,17 +1,21 @@
-"""デスクトップアプリの外殻（Electron の main プロセス）と、標準入出力でやり取りする
+"""デスクトップアプリのメインプロセス（Electron）と、標準入出力でやり取りする
 
 ポートを開かないので、この PC のほかのプロセスやブラウザのページからバックエンドに触れられない。
 1 行に 1 つの JSON を読み書きする。
 
-  外殻 → バックエンド: {"id": "1", "method": "status" | "login" | "logout" | "http" | "cancel", "params": {...}}
-  バックエンド → 外殻: {"id": "1", "event": "...", ...}  （1 つの要求に複数の event を返し、最後は done か error）
+  メインプロセス → バックエンド: {"id": "1", "method": "status" | "login" | "logout" | "http" | "cancel", "params": {...}}
+  バックエンド → メインプロセス: {"id": "1", "event": "...", ...}  （1 つの要求に複数の event を返し、最後は done か error）
 
 http は learning-app の要求（チャット・スレッド・メッセージ）をローカルの API で処理し、応答を http_start と
 http_body（base64）で少しずつ返す（SSE をそのまま流すため）。
 
-バックエンドからクラウドの Quri を読むときは、外殻に頼む（クラウドのトークンは外殻だけが持つ）。
-  バックエンド → 外殻: {"event": "cloud_get", "request_id": "c1", "path": "/v1/courses/..."}
-  外殻 → バックエンド: {"method": "cloud_result", "params": {"request_id": "c1", "status": 200, "body": {...}}}
+バックエンドからクラウドの Quri を読むときは、メインプロセスに頼む（クラウドのトークンはメインプロセスだけが持つ）。
+  バックエンド → メインプロセス: {"event": "cloud_get", "request_id": "c1", "path": "/v1/courses/..."}
+  メインプロセス → バックエンド: {"method": "cloud_result", "params": {"request_id": "c1", "status": 200, "body": {...}}}
+
+生成したスライドは、メインプロセスが learning-app と同じ部品で描いて測る（はみ出し・図の問題）。
+  バックエンド → メインプロセス: {"event": "slide_check", "request_id": "s1", "markdown": "..."}
+  メインプロセス → バックエンド: {"method": "slide_check_result", "params": {"request_id": "s1", "ok": true, "report": {...}}}
 
 ログは標準エラーに出す（標準出力は応答だけにする）。
 """
@@ -54,7 +58,7 @@ def _plan_usage_granted() -> bool:
 
 
 class CloudBridge:
-    """外殻に、クラウドの Quri への GET を頼む"""
+    """メインプロセスに、クラウドの Quri への GET を頼む"""
 
     def __init__(self, timeout: float = 30) -> None:
         self._pending: dict[str, asyncio.Future[dict[str, Any]]] = {}
@@ -85,15 +89,47 @@ class CloudBridge:
             future.set_result(params)
 
 
+class SlideCheckBridge:
+    """メインプロセスに、生成したスライドを描いて測るよう頼む"""
+
+    def __init__(self, timeout: float = 60) -> None:
+        self._pending: dict[str, asyncio.Future[dict[str, Any]]] = {}
+        self._ids = itertools.count(1)
+        self._timeout = timeout
+
+    async def check(self, markdown: str) -> dict[str, Any]:
+        request_id = f"s{next(self._ids)}"
+        future: asyncio.Future[dict[str, Any]] = asyncio.get_running_loop().create_future()
+        self._pending[request_id] = future
+        _emit({"event": "slide_check", "request_id": request_id, "markdown": markdown})
+        try:
+            result = await asyncio.wait_for(future, timeout=self._timeout)
+        finally:
+            self._pending.pop(request_id, None)
+        if not result.get("ok"):
+            raise RuntimeError("メインプロセスがスライドを描いて測れませんでした")
+        return result["report"]
+
+    def resolve(self, params: dict[str, Any]) -> None:
+        future = self._pending.pop(str(params["request_id"]), None)
+        if future is not None and not future.done():
+            future.set_result(params)
+
+
 class Backend:
     def __init__(self) -> None:
         self.cloud = CloudBridge()
+        self.slide_check = SlideCheckBridge()
         self._local_api: FastAPI | None = None
 
     def local_api(self) -> FastAPI:
-        # 初めて使うときに作る（ChatGPT にサインインする前でも、外殻とのやり取りは始められるように）
+        # 初めて使うときに作る（ChatGPT にサインインする前でも、メインプロセスとのやり取りは始められるように）
         if self._local_api is None:
-            self._local_api = create_local_api(data_dir=web_data_dir(), cloud_get=self.cloud.get)
+            self._local_api = create_local_api(
+                data_dir=web_data_dir(),
+                cloud_get=self.cloud.get,
+                slide_check=self.slide_check.check,
+            )
         return self._local_api
 
     async def status(self, emit: Emit, params: dict[str, Any]) -> None:
@@ -103,7 +139,7 @@ class Backend:
     async def login(self, emit: Emit, params: dict[str, Any]) -> None:
         store = credential_store()
         flow = create_login_flow(store)
-        # ブラウザは外殻が OS のものを開く（埋め込みの画面ではサインインさせない）
+        # ブラウザはメインプロセスが OS のものを開く（埋め込みの画面ではサインインさせない）
         emit({"event": "open_url", "url": flow.authorization_url()})
         credentials = await flow.exchange_code_from_callback()
         store.write(credentials)
@@ -201,13 +237,16 @@ async def serve() -> None:
     await loop.connect_read_pipe(lambda: asyncio.StreamReaderProtocol(reader), sys.stdin)
     tasks: dict[str, asyncio.Task[None]] = {}
     _emit({"event": "ready"})
-    # 外殻が終了して標準入力が閉じたら、バックエンドも終わる
+    # メインプロセスが終了して標準入力が閉じたら、バックエンドも終わる
     while line := await reader.readline():
         request = json.loads(line)
         method = request["method"]
         params = request.get("params", {})
         if method == "cloud_result":
             backend.cloud.resolve(params)
+            continue
+        if method == "slide_check_result":
+            backend.slide_check.resolve(params)
             continue
         request_id = str(request["id"])
         if method == "cancel":

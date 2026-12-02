@@ -7,13 +7,13 @@ dependencies = [
     "jsonschema>=4.26.0",
     "openai>=2.0.0",
     "pydantic>=2.12.5",
-    "pydantic-ai>=2.21.0,<3.0.0",
+    "pydantic-ai>=2.63.0,<3.0.0",
     "quri-primitives",
     "referencing>=0.37.0",
 ]
 
 [tool.uv.sources]
-quri-primitives = { path = "../primitives", editable = true }
+quri-primitives = { workspace = true }
 
 [project.optional-dependencies]
 dev = [

@@ -1,22 +1,28 @@
 """PydanticAIChatEngine のテスト"""
 
 import json
+import logging
 from collections.abc import AsyncIterator, Sequence
 from datetime import UTC, datetime
+from typing import Any
 from unittest.mock import MagicMock
 from uuid import UUID, uuid4
 
 import pytest
+from pydantic_ai.capabilities import Capability
+from pydantic_ai.exceptions import UsageLimitExceeded
 from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
     ModelResponse,
     TextPart,
     ToolCallPart,
+    ToolReturnPart,
     UserPromptPart,
 )
-from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 from pydantic_ai.models.test import TestModel
+from pydantic_ai.usage import UsageLimits
 
 from quri_chat_core.application.chat_engine_event import (
     FigureDrawing,
@@ -38,12 +44,16 @@ from quri_chat_core.infrastructure.agent_run_state import (
     RetrievalTool,
     RetrievalToolFactory,
 )
-from quri_chat_core.infrastructure.figure_instructions import FIGURE_INSTRUCTIONS
+from quri_chat_core.infrastructure.figure_instructions import (
+    FIGURE_INSTRUCTIONS,
+    figure_capabilities,
+)
 from quri_chat_core.infrastructure.pydantic_ai_engine import (
     _ANSWER_BASIS_TOOL_NAME,
     _BASE_SYSTEM_PROMPT,
     _CITATION_MARKER_END,
     _CITATION_MARKER_START,
+    _USER_VISIBLE_TOOLS,
     PydanticAIChatEngine,
 )
 from tests.conftest import make_scripted_chat_model
@@ -118,7 +128,11 @@ def _make_engine(
         custom_output_text=result_text,
     )  # type: ignore[assignment]
     engine._tool_factories = tool_factories
-    engine._usage_limits = DEFAULT_USAGE_LIMITS
+    engine._run_limits = DEFAULT_USAGE_LIMITS
+    engine._extra_tools = ()
+    engine._visible_tools = _USER_VISIBLE_TOOLS
+    engine._extra_instructions = None
+    engine._capabilities = ()
     return engine
 
 
@@ -141,7 +155,11 @@ def _make_scripted_engine(
         result_text=result_text,
     )  # type: ignore[assignment]
     engine._tool_factories = tool_factories
-    engine._usage_limits = DEFAULT_USAGE_LIMITS
+    engine._run_limits = DEFAULT_USAGE_LIMITS
+    engine._extra_tools = ()
+    engine._visible_tools = _USER_VISIBLE_TOOLS
+    engine._extra_instructions = None
+    engine._capabilities = ()
     return engine
 
 
@@ -152,6 +170,25 @@ def _make_message(role: MessageRole, content: str) -> Message:
         content=content,
         sent_at=datetime.now(UTC),
     )
+
+
+def _sent_text(messages: list[ModelMessage]) -> str:
+    """モデルへの要求で渡った文（質問・ツールの結果・読み込んだ capability の指示）。
+
+    pydantic-ai 2.62 から、読み込んだ capability の指示は load_capability の結果ではなく、
+    その後の要求の文として渡る。どこに入るかに依らず、モデルに渡ったことを確かめる。
+    """
+    return "\n".join(
+        str(part.content)
+        for message in messages
+        if isinstance(message, ModelRequest)
+        for part in message.parts
+        if isinstance(part, UserPromptPart | ToolReturnPart)
+    )
+
+
+def _instructions(capability: Capability[Any]) -> str:
+    return "\n".join(str(part) for part in capability.get_instructions() or [])
 
 
 class TestBuildSystemPrompt:
@@ -290,6 +327,360 @@ class TestFiguresEnabled:
         # 書き始めの合図、終わりの合図、図のブロックの順に届く
         assert shown[:2] == [FigureDrawing(drawing=True), FigureDrawing(drawing=False)]
         assert isinstance(shown[2], TextDelta)
+
+    @staticmethod
+    def _loading_figure_model(
+        loads: list[str], answer: str, sent: list[list[ModelMessage]], instructions: list[str]
+    ) -> FunctionModel:
+        """loads の図の種類を 1 つずつ読み込んでから answer を書くモデル（見直しには誤りなしと答える）"""
+
+        async def stream_answer(
+            messages: list[ModelMessage], info: AgentInfo
+        ) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
+            sent.append(list(messages))
+            instructions.append(info.instructions or "")
+            loaded = sum(
+                isinstance(part, ToolReturnPart) and part.tool_name == "load_capability"
+                for message in messages
+                for part in message.parts
+            )
+            if loaded < len(loads):
+                yield {
+                    0: DeltaToolCall(
+                        name="load_capability",
+                        json_args=json.dumps({"id": loads[loaded]}),
+                        tool_call_id=f"call_load_{loaded}",
+                    )
+                }
+                return
+            yield answer
+
+        def review(_messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+            tool = next(tool for tool in info.output_tools if tool.name.endswith("FigureCorrect"))
+            return ModelResponse(parts=[ToolCallPart(tool_name=tool.name, args={})])
+
+        return FunctionModel(function=review, stream_function=stream_answer)
+
+    @staticmethod
+    def _loaded_kinds(messages: list[ModelMessage]) -> list[str]:
+        """書き方がモデルに渡った図の種類"""
+        sent = _sent_text(messages)
+        return [
+            capability.id
+            for capability in figure_capabilities()
+            if _instructions(capability) in sent
+        ]
+
+    async def test_図を描かない回答では図の種類の書き方を送らず一覧だけを送る(self) -> None:
+        sent: list[list[ModelMessage]] = []
+        instructions: list[str] = []
+        engine = PydanticAIChatEngine(
+            model=self._loading_figure_model([], "文章で答えます。", sent, instructions),
+            figures_enabled=True,
+        )
+
+        _ = [event async for event in engine.stream_response("質問", (), resolved_scope=None)]
+
+        assert len(instructions) == 1
+        assert "- figure-bars: " in instructions[0]
+        assert self._loaded_kinds(sent[0]) == []
+        for capability in figure_capabilities():
+            for part in capability.get_instructions() or []:
+                assert str(part) not in instructions[0]
+
+    async def test_描くと決めた種類の書き方だけを読み込んで図を描く(self) -> None:
+        figure = {"kind": "bars", "caption": "量を比べる。", "items": [{"label": "a", "value": 1}]}
+        answer = f"比べます。\n\n```quri-figure\n{json.dumps(figure)}\n```\n"
+        sent: list[list[ModelMessage]] = []
+        engine = PydanticAIChatEngine(
+            model=self._loading_figure_model(["figure-bars"], answer, sent, []),
+            figures_enabled=True,
+        )
+
+        events = [e async for e in engine.stream_response("質問", (), resolved_scope=None)]
+
+        assert self._loaded_kinds(sent[-1]) == ["figure-bars"]
+        text = "".join(event.content for event in events if isinstance(event, TextDelta))
+        assert json.dumps(figure) in text
+
+    async def test_図の種類の読み込みは渡した上限とは別に数える(self) -> None:
+        # load_capability も道具の 1 回に数えられるので、図の分だけ上限を足す
+        sent: list[list[ModelMessage]] = []
+        engine = PydanticAIChatEngine(
+            model=self._loading_figure_model(
+                ["figure-bars", "figure-tree"], "答えです。", sent, []
+            ),
+            figures_enabled=True,
+            usage_limits=UsageLimits(request_limit=1, tool_calls_limit=0),
+        )
+
+        events = [e async for e in engine.stream_response("質問", (), resolved_scope=None)]
+
+        assert any(isinstance(event, TokenUsage) for event in events)
+
+    @staticmethod
+    def _calling_tool_model(calls: int) -> FunctionModel:
+        """図の種類は読み込まず、_make_slides を calls 回呼んでから答えるモデル"""
+
+        async def stream(
+            messages: list[ModelMessage],
+            info: AgentInfo,  # noqa: ARG001 -- FunctionModel の呼び出しの形
+        ) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
+            called = sum(
+                isinstance(part, ToolReturnPart) for message in messages for part in message.parts
+            )
+            if called < calls:
+                yield {
+                    0: DeltaToolCall(
+                        name="_make_slides",
+                        json_args=json.dumps({"title": "t", "brief": "b"}),
+                        tool_call_id=f"call_{called}",
+                    )
+                }
+                return
+            yield "答えです。"
+
+        return FunctionModel(stream_function=stream)
+
+    async def test_図の種類を読み込まなければ_ほかの道具は渡した上限までしか呼べない(self) -> None:
+        engine = PydanticAIChatEngine(
+            model=self._calling_tool_model(calls=2),
+            figures_enabled=True,
+            extra_tools=[_make_slides],
+            usage_limits=UsageLimits(request_limit=10, tool_calls_limit=1),
+        )
+
+        with pytest.raises(UsageLimitExceeded):
+            _ = [e async for e in engine.stream_response("質問", (), resolved_scope=None)]
+
+    async def test_図の種類を読み込まなければ_モデルへの要求は渡した上限までしかしない(
+        self,
+    ) -> None:
+        engine = PydanticAIChatEngine(
+            model=self._calling_tool_model(calls=2),
+            figures_enabled=True,
+            extra_tools=[_make_slides],
+            usage_limits=UsageLimits(request_limit=2, tool_calls_limit=10),
+        )
+
+        with pytest.raises(UsageLimitExceeded):
+            _ = [e async for e in engine.stream_response("質問", (), resolved_scope=None)]
+
+    async def test_図以外のcapabilityの読み込みはほかの道具と同じく渡した上限で数える(self) -> None:
+        engine = PydanticAIChatEngine(
+            model=self._loading_figure_model(["outline"], "答えです。", [], []),
+            figures_enabled=True,
+            capabilities=[
+                Capability(id="outline", description="章立て", instructions="x", defer_loading=True)
+            ],
+            usage_limits=UsageLimits(request_limit=10, tool_calls_limit=0),
+        )
+
+        with pytest.raises(UsageLimitExceeded):
+            _ = [e async for e in engine.stream_response("質問", (), resolved_scope=None)]
+
+    @pytest.mark.parametrize("tool_calls_limit", [0, 10])
+    async def test_3種類目の図の読み込みは断り_回答は文章で最後まで続ける(
+        self, tool_calls_limit: int
+    ) -> None:
+        # 回答全体を失わないよう、図をあきらめさせる（読み込みの上限で UsageLimitExceeded にしない）
+        sent: list[list[ModelMessage]] = []
+        engine = PydanticAIChatEngine(
+            model=self._loading_figure_model(
+                ["figure-bars", "figure-tree", "figure-steps"], "答えです。", sent, []
+            ),
+            figures_enabled=True,
+            usage_limits=UsageLimits(request_limit=1, tool_calls_limit=tool_calls_limit),
+        )
+
+        events = [e async for e in engine.stream_response("質問", (), resolved_scope=None)]
+
+        assert "".join(e.content for e in events if isinstance(e, TextDelta)) == "答えです。"
+        returns = [
+            part.content
+            for message in sent[-1]
+            for part in message.parts
+            if isinstance(part, ToolReturnPart) and part.tool_name == "load_capability"
+        ]
+        assert [isinstance(content, dict) for content in returns] == [True, True, False]
+        assert "figure-steps" in str(returns[2])
+
+    async def test_同じエンジンで続けて答えても_図の種類を読み込める(self) -> None:
+        # 図の種類の capability はエンジンを作るときに 1 度だけ作り、回答ごとに使い回す
+        sent: list[list[ModelMessage]] = []
+        engine = PydanticAIChatEngine(
+            model=self._loading_figure_model(["figure-bars"], "答えです。", sent, []),
+            figures_enabled=True,
+        )
+
+        for _ in range(2):
+            sent.clear()
+            _ = [e async for e in engine.stream_response("質問", (), resolved_scope=None)]
+            assert "How to write a `bars` figure" in _sent_text(sent[-1])
+
+    async def test_同じ応答で図の種類を2つ読み込んでも_足すモデルへの要求は1回分(self) -> None:
+        # 読み込みのために増えた応答は 1 回なので、ほかの処理に使える要求は渡した上限のまま
+        def lookup(a: int) -> str:
+            """値を調べる（テスト用の道具）"""
+            return f"ok {a}"
+
+        async def stream(
+            messages: list[ModelMessage],
+            info: AgentInfo,  # noqa: ARG001 -- FunctionModel の呼び出しの形
+        ) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
+            responses = sum(isinstance(message, ModelResponse) for message in messages)
+            if responses == 0:
+                yield {
+                    0: DeltaToolCall(name="load_capability", json_args='{"id": "figure-bars"}'),
+                    1: DeltaToolCall(name="load_capability", json_args='{"id": "figure-tree"}'),
+                }
+                return
+            if responses == 1:
+                yield {0: DeltaToolCall(name="lookup", json_args='{"a": 1}')}
+                return
+            yield "答えです。"
+
+        engine = PydanticAIChatEngine(
+            model=FunctionModel(stream_function=stream),
+            figures_enabled=True,
+            extra_tools=[lookup],
+            usage_limits=UsageLimits(request_limit=1, tool_calls_limit=1),
+        )
+
+        with pytest.raises(UsageLimitExceeded):
+            _ = [e async for e in engine.stream_response("質問", (), resolved_scope=None)]
+
+    async def test_3種類目の図の読み込みを断ったことをログに残す(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        engine = PydanticAIChatEngine(
+            model=self._loading_figure_model(
+                ["figure-bars", "figure-tree", "figure-steps"], "答えです。", [], []
+            ),
+            figures_enabled=True,
+        )
+
+        with caplog.at_level(logging.INFO, logger="quri_chat_core"):
+            _ = [e async for e in engine.stream_response("質問", (), resolved_scope=None)]
+
+        assert "図の種類の読み込み: outcome=over_limit, capability_id='figure-steps'" in (
+            caplog.messages
+        )
+
+    async def test_一覧にないidの読み込みは断り_回答は文章で最後まで続ける(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # 再試行の上限（1 回）に頼らず、何度言い間違えても回答全体を失わない
+        sent: list[list[ModelMessage]] = []
+        engine = PydanticAIChatEngine(
+            model=self._loading_figure_model(
+                ["keyword_search", "figure-pie", "keyword_search"], "答えです。", sent, []
+            ),
+            figures_enabled=True,
+        )
+
+        with caplog.at_level(logging.INFO, logger="quri_chat_core"):
+            events = [e async for e in engine.stream_response("質問", (), resolved_scope=None)]
+
+        assert "".join(e.content for e in events if isinstance(e, TextDelta)) == "答えです。"
+        returns = [
+            part.content
+            for message in sent[-1]
+            for part in message.parts
+            if isinstance(part, ToolReturnPart) and part.tool_name == "load_capability"
+        ]
+        assert len(returns) == 3
+        assert all("not in the list of capabilities" in str(content) for content in returns)
+        assert "capability の読み込み: outcome=unknown_id, capability_id='figure-pie'" in (
+            caplog.messages
+        )
+
+    async def test_読み込んだ図の種類をもう一度読み込んでも_回答は最後まで続ける(self) -> None:
+        engine = PydanticAIChatEngine(
+            model=self._loading_figure_model(
+                ["figure-bars", "figure-bars", "figure-bars"], "答えです。", [], []
+            ),
+            figures_enabled=True,
+        )
+
+        events = [e async for e in engine.stream_response("質問", (), resolved_scope=None)]
+
+        assert "".join(e.content for e in events if isinstance(e, TextDelta)) == "答えです。"
+
+    async def test_図の種類を読み込む間も_図を準備していることを画面に知らせる(self) -> None:
+        # 読み込みの往復の間は quri-figure のブロックがまだないので、本文が止まって見えないようにする
+        engine = PydanticAIChatEngine(
+            model=self._loading_figure_model(["figure-bars"], "比べます。", [], []),
+            figures_enabled=True,
+        )
+
+        events = [e async for e in engine.stream_response("質問", (), resolved_scope=None)]
+
+        shown = [e for e in events if isinstance(e, FigureDrawing | TextDelta)]
+        assert shown == [
+            FigureDrawing(drawing=True),
+            FigureDrawing(drawing=False),
+            TextDelta(content="比べます。"),
+        ]
+
+    async def test_図以外のcapabilityの読み込みでは_図の準備を知らせない(self) -> None:
+        engine = PydanticAIChatEngine(
+            model=self._loading_figure_model(["outline"], "答えです。", [], []),
+            figures_enabled=True,
+            capabilities=[
+                Capability(id="outline", description="章立て", instructions="x", defer_loading=True)
+            ],
+        )
+
+        events = [e async for e in engine.stream_response("質問", (), resolved_scope=None)]
+
+        assert not [e for e in events if isinstance(e, FigureDrawing)]
+
+    async def test_引数が誤っていて実行しなかった呼び出しは上限に数えない(self) -> None:
+        executed: list[int] = []
+
+        def lookup(a: int) -> str:
+            """値を調べる（テスト用の道具）"""
+            executed.append(a)
+            return "ok"
+
+        async def stream(
+            messages: list[ModelMessage],
+            info: AgentInfo,  # noqa: ARG001 -- FunctionModel の呼び出しの形
+        ) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
+            responses = sum(isinstance(message, ModelResponse) for message in messages)
+            if responses < 2:
+                arg = "invalid" if responses == 0 else 1
+                yield {0: DeltaToolCall(name="lookup", json_args=json.dumps({"a": arg}))}
+                return
+            yield "答えです。"
+
+        engine = PydanticAIChatEngine(
+            model=FunctionModel(stream_function=stream),
+            figures_enabled=True,
+            extra_tools=[lookup],
+            usage_limits=UsageLimits(request_limit=10, tool_calls_limit=1),
+        )
+
+        events = [e async for e in engine.stream_response("質問", (), resolved_scope=None)]
+
+        assert executed == [1]
+        assert "答えです。" in "".join(e.content for e in events if isinstance(e, TextDelta))
+
+    async def test_読み込んでいない種類の図も形式に合わなければ外す(self) -> None:
+        # 書き方を読み込んだかどうかに関わらず、形式で検査する
+        figure = {"kind": "tree", "caption": "分類。", "root": {}}
+        answer = f"分類です。\n\n```quri-figure\n{json.dumps(figure)}\n```\n"
+        engine = PydanticAIChatEngine(
+            model=self._loading_figure_model([], answer, [], []),
+            figures_enabled=True,
+        )
+
+        events = [e async for e in engine.stream_response("質問", (), resolved_scope=None)]
+
+        text = "".join(event.content for event in events if isinstance(event, TextDelta))
+        assert "quri-figure" not in text
+        assert text.startswith("分類です。")
 
     async def test_見直しで使ったトークンも回答の使用量に含める(self) -> None:
         figure = {"kind": "steps", "caption": "手順。", "items": [{"label": "a"}, {"label": "b"}]}
@@ -748,12 +1139,9 @@ class TestStreamResponseWithToolFactories:
             for chunk in chunks:
                 yield chunk
 
-        engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
-
-        engine._figures_enabled = False
-        engine._model = FunctionModel(stream_function=streaming_text)  # type: ignore[assignment]
-        engine._tool_factories = ()
-        engine._usage_limits = DEFAULT_USAGE_LIMITS
+        engine = PydanticAIChatEngine(
+            model=FunctionModel(stream_function=streaming_text), usage_limits=DEFAULT_USAGE_LIMITS
+        )
 
         events: list[object] = []
         async for event in engine.stream_response("質問", (), resolved_scope=None):
@@ -782,12 +1170,9 @@ class TestStreamResponseWithToolFactories:
             for chunk in chunks:
                 yield chunk
 
-        engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
-
-        engine._figures_enabled = False
-        engine._model = FunctionModel(stream_function=streaming_text)  # type: ignore[assignment]
-        engine._tool_factories = ()
-        engine._usage_limits = DEFAULT_USAGE_LIMITS
+        engine = PydanticAIChatEngine(
+            model=FunctionModel(stream_function=streaming_text), usage_limits=DEFAULT_USAGE_LIMITS
+        )
 
         events = [event async for event in engine.stream_response("質問", (), resolved_scope=None)]
 
@@ -812,12 +1197,9 @@ class TestStreamResponseWithToolFactories:
             for chunk in chunks:
                 yield chunk
 
-        engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
-
-        engine._figures_enabled = False
-        engine._model = FunctionModel(stream_function=streaming_text)  # type: ignore[assignment]
-        engine._tool_factories = ()
-        engine._usage_limits = DEFAULT_USAGE_LIMITS
+        engine = PydanticAIChatEngine(
+            model=FunctionModel(stream_function=streaming_text), usage_limits=DEFAULT_USAGE_LIMITS
+        )
 
         events = [event async for event in engine.stream_response("質問", (), resolved_scope=None)]
 
@@ -849,12 +1231,9 @@ class TestStreamResponseWithToolFactories:
             for chunk in chunks:
                 yield chunk
 
-        engine = PydanticAIChatEngine.__new__(PydanticAIChatEngine)
-
-        engine._figures_enabled = False
-        engine._model = FunctionModel(stream_function=streaming_text)  # type: ignore[assignment]
-        engine._tool_factories = ()
-        engine._usage_limits = DEFAULT_USAGE_LIMITS
+        engine = PydanticAIChatEngine(
+            model=FunctionModel(stream_function=streaming_text), usage_limits=DEFAULT_USAGE_LIMITS
+        )
 
         events = [event async for event in engine.stream_response("質問", (), resolved_scope=None)]
 
@@ -894,3 +1273,142 @@ class TestTokenUsage:
         assert len(usage_events) == 1
         assert usage_events[0].input_tokens > 0
         assert usage_events[0].output_tokens > 0
+
+
+async def _make_slides(title: str, brief: str) -> str:  # noqa: ARG001 -- 引数名がツールのスキーマになる
+    """スライドを作る（テスト用の道具）"""
+    return "スライドを作りました"
+
+
+class TestExtraToolsAndInstructions:
+    """検索以外の道具（デスクトップ版のスライドの道具など）と、追加の指示"""
+
+    async def test_extra_tool_is_offered_and_its_steps_are_shown_when_visible(self) -> None:
+        engine = PydanticAIChatEngine(
+            model=TestModel(call_tools=["_make_slides"]),
+            extra_tools=[_make_slides],
+            visible_tool_names=["_make_slides"],
+        )
+
+        events = [e async for e in engine.stream_response("作って", (), resolved_scope=None)]
+
+        starts = [e for e in events if isinstance(e, ToolCallStarted)]
+        outputs = [e for e in events if isinstance(e, ToolOutputAvailable)]
+        assert [e.tool_name for e in starts] == ["_make_slides"]
+        assert outputs[0].output == {"result": "スライドを作りました"}
+
+    async def test_extra_tool_steps_are_hidden_unless_listed_as_visible(self) -> None:
+        engine = PydanticAIChatEngine(
+            model=TestModel(call_tools=["_make_slides"]),
+            extra_tools=[_make_slides],
+        )
+
+        events = [e async for e in engine.stream_response("作って", (), resolved_scope=None)]
+
+        assert not [e for e in events if isinstance(e, ToolCallStarted)]
+
+    async def test_extra_instructions_are_added_after_the_base_prompt(self) -> None:
+        seen: list[str | None] = []
+
+        async def stream(messages: list[ModelMessage], info: AgentInfo) -> AsyncIterator[str]:  # noqa: ARG001 -- FunctionModel の呼び出しの形
+            seen.append(info.instructions)
+            yield "はい"
+
+        engine = PydanticAIChatEngine(
+            model=FunctionModel(stream_function=stream),
+            extra_instructions="スライドを作るときは、先に構成を確かめる。",
+        )
+
+        async for _ in engine.stream_response("質問", (), resolved_scope=None):
+            pass
+
+        assert seen[0] is not None
+        assert seen[0].startswith(_BASE_SYSTEM_PROMPT)
+        assert seen[0].endswith("スライドを作るときは、先に構成を確かめる。")
+
+
+class TestCapabilities:
+    """使うときだけ読み込む capability（デスクトップ版の図の種類の書き方など）"""
+
+    async def test_読み込むまでは一覧の1行だけを渡し_読み込むと指示を渡す(self) -> None:
+        sent: list[tuple[str, list[ModelMessage]]] = []
+
+        async def stream(
+            messages: list[ModelMessage], info: AgentInfo
+        ) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
+            sent.append((info.instructions or "", list(messages)))
+            if len(sent) == 1:
+                yield {0: DeltaToolCall(name="load_capability", json_args='{"id": "outline"}')}
+                return
+            yield "はい"
+
+        engine = PydanticAIChatEngine(
+            model=FunctionModel(stream_function=stream),
+            capabilities=[
+                Capability(
+                    id="outline",
+                    description="章立ての書き方",
+                    instructions="章は 3〜4 個にする。",
+                    defer_loading=True,
+                )
+            ],
+        )
+
+        async for _ in engine.stream_response("質問", (), resolved_scope=None):
+            pass
+
+        first_instructions, _ = sent[0]
+        assert "- outline: 章立ての書き方" in first_instructions
+        assert "章は 3〜4 個にする。" not in first_instructions
+        _, last_messages = sent[-1]
+        assert "章は 3〜4 個にする。" in _sent_text(last_messages)
+
+    async def test_読み込みは画面に道具の動きとして出さない(self) -> None:
+        async def stream(
+            messages: list[ModelMessage],
+            info: AgentInfo,  # noqa: ARG001 -- FunctionModel の呼び出しの形
+        ) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
+            if len(messages) == 1:
+                yield {0: DeltaToolCall(name="load_capability", json_args='{"id": "outline"}')}
+                return
+            yield "はい"
+
+        engine = PydanticAIChatEngine(
+            model=FunctionModel(stream_function=stream),
+            capabilities=[
+                Capability(id="outline", description="章立て", instructions="x", defer_loading=True)
+            ],
+        )
+
+        events = [e async for e in engine.stream_response("質問", (), resolved_scope=None)]
+
+        assert not [e for e in events if isinstance(e, ToolCallStarted | ToolInputAvailable)]
+
+
+class TestFigureKindsEnabled:
+    """回答には図を書かせず、図の種類の書き方だけを読み込めるようにする（デスクトップ版のスライド）"""
+
+    async def test_図の種類の一覧だけを渡し_回答の図の指示は渡さない(self) -> None:
+        instructions: list[str] = []
+        engine = PydanticAIChatEngine(
+            model=TestFiguresEnabled._loading_figure_model([], "答えです。", [], instructions),
+            figure_kinds_enabled=True,
+        )
+
+        _ = [e async for e in engine.stream_response("質問", (), resolved_scope=None)]
+
+        assert "- figure-bars: " in instructions[0]
+        assert FIGURE_INSTRUCTIONS not in instructions[0]
+
+    async def test_図の種類の読み込みは渡した上限とは別の枠で数える(self) -> None:
+        engine = PydanticAIChatEngine(
+            model=TestFiguresEnabled._loading_figure_model(
+                ["figure-bars", "figure-tree", "figure-steps"], "答えです。", [], []
+            ),
+            figure_kinds_enabled=True,
+            usage_limits=UsageLimits(request_limit=1, tool_calls_limit=0),
+        )
+
+        events = [e async for e in engine.stream_response("質問", (), resolved_scope=None)]
+
+        assert "".join(e.content for e in events if isinstance(e, TextDelta)) == "答えです。"
