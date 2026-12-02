@@ -4,7 +4,7 @@
  */
 
 export interface paths {
-    "/v1/slide-decks/{deck_id}": {
+    "/v1/slide-artifacts/{artifact_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -15,7 +15,7 @@ export interface paths {
          * 手元のスライドの最新のチェックポイントを取得する
          * @description スライドの最新のチェックポイントの Marp の原稿と、チェックポイントの一覧を返す。
          */
-        get: operations["getSlideDeck"];
+        get: operations["getSlideArtifact"];
         put?: never;
         post?: never;
         delete?: never;
@@ -24,7 +24,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/slide-decks/{deck_id}/checkpoints/{checkpoint}": {
+    "/v1/slide-artifacts/{artifact_id}/checkpoints/{checkpoint}": {
         parameters: {
             query?: never;
             header?: never;
@@ -35,7 +35,7 @@ export interface paths {
          * 手元のスライドの指定したチェックポイントを取得する
          * @description スライドの指定したチェックポイントの Marp の原稿を返す。前の状態を見比べたり戻したりするときに使う。
          */
-        get: operations["getSlideDeckCheckpoint"];
+        get: operations["getSlideArtifactCheckpoint"];
         put?: never;
         post?: never;
         delete?: never;
@@ -127,7 +127,7 @@ export interface components {
             /** @description このチェックポイントの原稿 */
             html: string;
         };
-        SlideDeck: {
+        SlideArtifact: {
             /**
              * Format: uuid
              * @description スライドの ID
@@ -148,7 +148,7 @@ export interface components {
             /** @description チェックポイントの一覧（古い順） */
             checkpoints: components["schemas"]["ArtifactCheckpointSummary"][];
         };
-        SlideDeckCheckpoint: {
+        SlideArtifactCheckpoint: {
             /**
              * @description チェックポイントの番号
              * @example 1
@@ -178,13 +178,13 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    getSlideDeck: {
+    getSlideArtifact: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description スライドの ID */
-                deck_id: string;
+                artifact_id: string;
             };
             cookie?: never;
         };
@@ -196,7 +196,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SlideDeck"];
+                    "application/json": components["schemas"]["SlideArtifact"];
                 };
             };
             /** @description 指定されたスライドが存在しない */
@@ -210,13 +210,13 @@ export interface operations {
             };
         };
     };
-    getSlideDeckCheckpoint: {
+    getSlideArtifactCheckpoint: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description スライドの ID */
-                deck_id: string;
+                artifact_id: string;
                 /** @description チェックポイントの番号 */
                 checkpoint: number;
             };
@@ -230,7 +230,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SlideDeckCheckpoint"];
+                    "application/json": components["schemas"]["SlideArtifactCheckpoint"];
                 };
             };
             /** @description 指定されたスライドかチェックポイントが存在しない */

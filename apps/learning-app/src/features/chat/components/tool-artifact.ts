@@ -7,12 +7,12 @@ type ArtifactTool = Readonly<{ artifact: Artifact; kind: ToolKind }>
 
 /** デスクトップ版の手元のバックエンドが持つ、教材を書く道具。書き終えた結果は教材の ID を含む JSON の文字列、断ったときは JSON でない文 */
 const ARTIFACT_TOOLS: Readonly<Record<string, ArtifactTool>> = {
-  write_slides: { artifact: 'slides', kind: 'write' },
-  rewrite_slides: { artifact: 'slides', kind: 'edit' },
-  edit_slides: { artifact: 'slides', kind: 'edit' },
+  write_slide_artifact: { artifact: 'slides', kind: 'write' },
+  rewrite_slide_artifact: { artifact: 'slides', kind: 'edit' },
+  edit_slide_artifact: { artifact: 'slides', kind: 'edit' },
   insert_slides: { artifact: 'slides', kind: 'edit' },
   delete_slides: { artifact: 'slides', kind: 'edit' },
-  restore_slide_checkpoint: { artifact: 'slides', kind: 'restore' },
+  restore_slide_artifact_checkpoint: { artifact: 'slides', kind: 'restore' },
   write_html_artifact: { artifact: 'html', kind: 'write' },
   rewrite_html_artifact: { artifact: 'html', kind: 'edit' },
   edit_html_artifact: { artifact: 'html', kind: 'edit' },
@@ -21,7 +21,7 @@ const ARTIFACT_TOOLS: Readonly<Record<string, ArtifactTool>> = {
 
 /** 教材の種類ごとの、結果の ID の欄と、欄に開く・書き換えを知らせる Platform の操作 */
 export const ARTIFACTS = {
-  slides: { idField: 'deck_id', open: 'openSlideDeck', changed: 'slideDeckChanged' },
+  slides: { idField: 'artifact_id', open: 'openSlideArtifact', changed: 'slideArtifactChanged' },
   html: { idField: 'artifact_id', open: 'openHtmlArtifact', changed: 'htmlArtifactChanged' },
 } as const satisfies Record<
   Artifact,

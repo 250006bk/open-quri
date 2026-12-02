@@ -18,8 +18,10 @@ from py_models.generated.desktop_models import HtmlArtifact as HtmlArtifactModel
 from py_models.generated.desktop_models import (
     HtmlArtifactCheckpoint as HtmlArtifactCheckpointModel,
 )
-from py_models.generated.desktop_models import SlideDeck as SlideDeckModel
-from py_models.generated.desktop_models import SlideDeckCheckpoint as SlideDeckCheckpointModel
+from py_models.generated.desktop_models import SlideArtifact as SlideArtifactModel
+from py_models.generated.desktop_models import (
+    SlideArtifactCheckpoint as SlideArtifactCheckpointModel,
+)
 
 FORMAT_VERSION = 1
 _MANIFEST = "manifest.json"
@@ -228,32 +230,32 @@ def _checkpoint_summaries(artifact: Artifact) -> list[ArtifactCheckpointSummary]
     ]
 
 
-slide_decks_router = APIRouter(prefix="/v1/slide-decks")
+slide_artifacts_router = APIRouter(prefix="/v1/slide-artifacts")
 
 
-def _slide_deck_repo(request: Request) -> ArtifactRepository:
-    return request.app.state.slide_deck_repo
+def _slide_artifact_repo(request: Request) -> ArtifactRepository:
+    return request.app.state.slide_artifact_repo
 
 
-@slide_decks_router.get(
-    "/{deck_id}",
+@slide_artifacts_router.get(
+    "/{artifact_id}",
     responses={404: {"model": ErrorResponse, "description": "指定されたスライドが存在しない"}},
 )
-def get_slide_deck(deck_id: UUID, request: Request) -> SlideDeckModel:
-    deck = _slide_deck_repo(request).get(str(deck_id))
-    if deck is None:
+def get_slide_artifact(artifact_id: UUID, request: Request) -> SlideArtifactModel:
+    artifact = _slide_artifact_repo(request).get(str(artifact_id))
+    if artifact is None:
         raise HTTPException(status_code=404, detail="スライドが見つかりません")
-    return SlideDeckModel(
-        id=UUID(deck.id),
-        title=deck.title,
-        current_checkpoint=deck.current_checkpoint,
-        markdown=deck.source,
-        checkpoints=_checkpoint_summaries(deck),
+    return SlideArtifactModel(
+        id=UUID(artifact.id),
+        title=artifact.title,
+        current_checkpoint=artifact.current_checkpoint,
+        markdown=artifact.source,
+        checkpoints=_checkpoint_summaries(artifact),
     )
 
 
-@slide_decks_router.get(
-    "/{deck_id}/checkpoints/{checkpoint}",
+@slide_artifacts_router.get(
+    "/{artifact_id}/checkpoints/{checkpoint}",
     responses={
         404: {
             "model": ErrorResponse,
@@ -261,13 +263,13 @@ def get_slide_deck(deck_id: UUID, request: Request) -> SlideDeckModel:
         }
     },
 )
-def get_slide_deck_checkpoint(
-    deck_id: UUID, checkpoint: Annotated[int, Path(ge=1)], request: Request
-) -> SlideDeckCheckpointModel:
-    markdown = _slide_deck_repo(request).get_checkpoint(str(deck_id), checkpoint)
+def get_slide_artifact_checkpoint(
+    artifact_id: UUID, checkpoint: Annotated[int, Path(ge=1)], request: Request
+) -> SlideArtifactCheckpointModel:
+    markdown = _slide_artifact_repo(request).get_checkpoint(str(artifact_id), checkpoint)
     if markdown is None:
         raise HTTPException(status_code=404, detail="スライドのチェックポイントが見つかりません")
-    return SlideDeckCheckpointModel(checkpoint=checkpoint, markdown=markdown)
+    return SlideArtifactCheckpointModel(checkpoint=checkpoint, markdown=markdown)
 
 
 html_artifacts_router = APIRouter(prefix="/v1/html-artifacts")

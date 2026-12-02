@@ -31,7 +31,7 @@ from quri_desktop_backend.artifacts import (
     SLIDES,
     ArtifactRepository,
     html_artifacts_router,
-    slide_decks_router,
+    slide_artifacts_router,
 )
 from quri_desktop_backend.engine import credential_store, model_name
 from quri_desktop_backend.html.tools import HTML_INSTRUCTIONS, VISIBLE_HTML_TOOLS, html_tools
@@ -95,7 +95,7 @@ USAGE_LIMITS = UsageLimits(request_limit=30, tool_calls_limit=24)
 def create_chat_engine(
     model: Model,
     *,
-    slide_deck_repo: ArtifactRepository,
+    slide_artifact_repo: ArtifactRepository,
     slide_check: Check,
     html_artifact_repo: ArtifactRepository,
     html_check: Check,
@@ -104,7 +104,7 @@ def create_chat_engine(
         model=model,
         usage_limits=USAGE_LIMITS,
         extra_tools=[
-            *slide_tools(repo=slide_deck_repo, check=slide_check),
+            *slide_tools(repo=slide_artifact_repo, check=slide_check),
             *html_tools(repo=html_artifact_repo, check=html_check),
         ],
         visible_tool_names=(*VISIBLE_SLIDE_TOOLS, *VISIBLE_HTML_TOOLS),
@@ -119,14 +119,14 @@ def create_local_api(
 ) -> FastAPI:
     data_dir.mkdir(parents=True, exist_ok=True)
     thread_repo = SqliteThreadRepository(init_chat_db(data_dir / "chat.sqlite"))
-    slide_deck_repo = ArtifactRepository(data_dir / "materials", kind=SLIDES)
+    slide_artifact_repo = ArtifactRepository(data_dir / "materials", kind=SLIDES)
     html_artifact_repo = ArtifactRepository(data_dir / "materials", kind=HTML)
     model = OpenAIResponsesModel(
         model_name(), provider=OpenAIChatGPTProvider(credential_source=credential_store())
     )
     engine = create_chat_engine(
         model,
-        slide_deck_repo=slide_deck_repo,
+        slide_artifact_repo=slide_artifact_repo,
         slide_check=slide_check,
         html_artifact_repo=html_artifact_repo,
         html_check=html_check,
@@ -149,8 +149,8 @@ def create_local_api(
     app.include_router(threads_router)
     app.include_router(messages_router)
     app.include_router(chat_router)
-    app.state.slide_deck_repo = slide_deck_repo
-    app.include_router(slide_decks_router)
+    app.state.slide_artifact_repo = slide_artifact_repo
+    app.include_router(slide_artifacts_router)
     app.state.html_artifact_repo = html_artifact_repo
     app.include_router(html_artifacts_router)
     return app

@@ -12,22 +12,22 @@ servers:
   - url: app://quri
     description: デスクトップ版のアプリ
 tags:
-  - name: slide-decks
+  - name: slide-artifacts
     description: 手元のスライドAPI（試作）
   - name: html-artifacts
     description: 手元の HTML の教材API（試作）
 paths:
-  /v1/slide-decks/{deck_id}:
+  /v1/slide-artifacts/{artifact_id}:
     get:
-      operationId: getSlideDeck
+      operationId: getSlideArtifact
       summary: 手元のスライドの最新のチェックポイントを取得する
       description: |
         スライドの最新のチェックポイントの Marp の原稿と、チェックポイントの一覧を返す。
       tags:
-        - slide-decks
+        - slide-artifacts
       security: []
       parameters:
-        - name: deck_id
+        - name: artifact_id
           in: path
           required: true
           schema:
@@ -40,7 +40,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SlideDeck'
+                $ref: '#/components/schemas/SlideArtifact'
         '404':
           description: 指定されたスライドが存在しない
           content:
@@ -49,17 +49,17 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       x-authz-gate: none
       x-authz-filter: none
-  /v1/slide-decks/{deck_id}/checkpoints/{checkpoint}:
+  /v1/slide-artifacts/{artifact_id}/checkpoints/{checkpoint}:
     get:
-      operationId: getSlideDeckCheckpoint
+      operationId: getSlideArtifactCheckpoint
       summary: 手元のスライドの指定したチェックポイントを取得する
       description: |
         スライドの指定したチェックポイントの Marp の原稿を返す。前の状態を見比べたり戻したりするときに使う。
       tags:
-        - slide-decks
+        - slide-artifacts
       security: []
       parameters:
-        - name: deck_id
+        - name: artifact_id
           in: path
           required: true
           schema:
@@ -79,7 +79,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SlideDeckCheckpoint'
+                $ref: '#/components/schemas/SlideArtifactCheckpoint'
         '404':
           description: 指定されたスライドかチェックポイントが存在しない
           content:
@@ -167,7 +167,7 @@ components:
       $ref: schemas/html-artifacts.yaml#/HtmlArtifact
     HtmlArtifactCheckpoint:
       $ref: schemas/html-artifacts.yaml#/HtmlArtifactCheckpoint
-    SlideDeck:
-      $ref: schemas/slide-decks.yaml#/SlideDeck
-    SlideDeckCheckpoint:
-      $ref: schemas/slide-decks.yaml#/SlideDeckCheckpoint
+    SlideArtifact:
+      $ref: schemas/slide-artifacts.yaml#/SlideArtifact
+    SlideArtifactCheckpoint:
+      $ref: schemas/slide-artifacts.yaml#/SlideArtifactCheckpoint

@@ -2074,7 +2074,7 @@ describe('useChatStream', () => {
 })
 
 describe('useChatStream が教材の変更を知らせる', () => {
-  const DECK_ID = '11111111-1111-1111-1111-111111111111'
+  const SLIDE_ID = '11111111-1111-1111-1111-111111111111'
   const ARTIFACT_ID = '22222222-2222-2222-2222-222222222222'
 
   function toolEvents(toolName: string, result: string): string[] {
@@ -2094,13 +2094,13 @@ describe('useChatStream が教材の変更を知らせる', () => {
   }
 
   async function sendAndWatch(events: string[]) {
-    const slideDeckChanged = vi.fn()
+    const slideArtifactChanged = vi.fn()
     const htmlArtifactChanged = vi.fn()
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(createSSEResponse(events))
     const { result } = renderHook(() => useChatStream(), {
       wrapper: ({ children }) => (
         <TestWrapper>
-          <PlatformProvider value={{ slideDeckChanged, htmlArtifactChanged }}>
+          <PlatformProvider value={{ slideArtifactChanged, htmlArtifactChanged }}>
             {children}
           </PlatformProvider>
         </TestWrapper>
@@ -2110,11 +2110,11 @@ describe('useChatStream が教材の変更を知らせる', () => {
       result.current.sendMessage('直して')
     })
     await waitForStreamComplete('server-thread-1')
-    return { slideDeckChanged, htmlArtifactChanged }
+    return { slideArtifactChanged, htmlArtifactChanged }
   }
 
   async function send(events: string[]) {
-    return (await sendAndWatch(events)).slideDeckChanged
+    return (await sendAndWatch(events)).slideArtifactChanged
   }
 
   beforeEach(() => {
@@ -2126,19 +2126,21 @@ describe('useChatStream が教材の変更を知らせる', () => {
   })
 
   it('スライドの道具の結果を受け取ったときに、書き換えたスライドを知らせる', async () => {
-    const result = JSON.stringify({ deck_id: DECK_ID, title: '第1週', checkpoint: 2 })
+    const result = JSON.stringify({ artifact_id: SLIDE_ID, title: '第1週', checkpoint: 2 })
 
-    const slideDeckChanged = await send(toolEvents('edit_slides', result))
+    const slideArtifactChanged = await send(toolEvents('edit_slide_artifact', result))
 
-    expect(slideDeckChanged).toHaveBeenCalledExactlyOnceWith(DECK_ID)
+    expect(slideArtifactChanged).toHaveBeenCalledExactlyOnceWith(SLIDE_ID)
   })
 
   it('スライドの道具でなかったり、変更しなかったりしたときは知らせない', async () => {
     const notSlides = await send(
-      toolEvents('search_materials', JSON.stringify({ deck_id: DECK_ID }))
+      toolEvents('search_materials', JSON.stringify({ artifact_id: SLIDE_ID }))
     )
     useChatStore.setState({ threads: new Map() })
-    const refused = await send(toolEvents('edit_slides', '変更していません: 見つかりません'))
+    const refused = await send(
+      toolEvents('edit_slide_artifact', '変更していません: 見つかりません')
+    )
 
     expect(notSlides).not.toHaveBeenCalled()
     expect(refused).not.toHaveBeenCalled()
@@ -2147,11 +2149,11 @@ describe('useChatStream が教材の変更を知らせる', () => {
   it('HTML の教材の道具の結果を受け取ったときは、書き換えた HTML の教材を知らせる', async () => {
     const result = JSON.stringify({ artifact_id: ARTIFACT_ID, kind: 'html', checkpoint: 2 })
 
-    const { slideDeckChanged, htmlArtifactChanged } = await sendAndWatch(
+    const { slideArtifactChanged, htmlArtifactChanged } = await sendAndWatch(
       toolEvents('edit_html_artifact', result)
     )
 
     expect(htmlArtifactChanged).toHaveBeenCalledExactlyOnceWith(ARTIFACT_ID)
-    expect(slideDeckChanged).not.toHaveBeenCalled()
+    expect(slideArtifactChanged).not.toHaveBeenCalled()
   })
 })

@@ -55,7 +55,7 @@ def _answer(loads: list[str], tmp_path: Path) -> tuple[str, list[Any], str]:
     sent: list[list[ModelMessage]] = []
     engine = create_chat_engine(
         _loading_model(loads, sent),
-        slide_deck_repo=ArtifactRepository(tmp_path, kind=SLIDES),
+        slide_artifact_repo=ArtifactRepository(tmp_path, kind=SLIDES),
         slide_check=_check,
         html_artifact_repo=ArtifactRepository(tmp_path, kind=HTML),
         html_check=_check,

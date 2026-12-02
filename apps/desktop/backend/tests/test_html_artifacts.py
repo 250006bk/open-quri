@@ -100,13 +100,13 @@ def test_ないHTMLの教材やないチェックポイントやスライドのI
     tmp_path: Path, repo: ArtifactRepository, client: TestClient
 ) -> None:
     artifact_id = repo.create(title="二分探索", source=PAGE)
-    deck_id = ArtifactRepository(tmp_path / "materials", kind=SLIDES).create(
+    slide_id = ArtifactRepository(tmp_path / "materials", kind=SLIDES).create(
         title="第1週", source="## 一枚目"
     )
 
     missing = client.get("/v1/html-artifacts/00000000-0000-0000-0000-000000000000")
     missing_checkpoint = client.get(f"/v1/html-artifacts/{artifact_id}/checkpoints/9")
-    slide = client.get(f"/v1/html-artifacts/{deck_id}")
+    slide = client.get(f"/v1/html-artifacts/{slide_id}")
 
     assert (missing.status_code, missing.json()["detail"]) == (
         404,
@@ -135,4 +135,4 @@ def test_手元のAPIでは_HTMLの教材をスライドと同じ置き場所か
 
     assert response.json()["html"] == PAGE
     assert (tmp_path / "materials" / artifact_id / "index.html").read_text() == PAGE
-    assert app.state.slide_deck_repo.recent() == []
+    assert app.state.slide_artifact_repo.recent() == []

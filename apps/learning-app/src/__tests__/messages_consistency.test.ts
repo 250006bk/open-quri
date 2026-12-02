@@ -28,6 +28,7 @@ const ALLOWED_PREFIXES = [
   'auth_',
   'recommended_',
   'slides_',
+  'slide_artifacts_',
   'html_artifacts_',
 ] as const
 

@@ -1,4 +1,4 @@
-SlideDeck:
+SlideArtifact:
   type: object
   required:
     - id
@@ -28,7 +28,7 @@ SlideDeck:
       description: チェックポイントの一覧（古い順）
       items:
         $ref: 'artifacts.yaml#/ArtifactCheckpointSummary'
-SlideDeckCheckpoint:
+SlideArtifactCheckpoint:
   type: object
   required:
     - checkpoint

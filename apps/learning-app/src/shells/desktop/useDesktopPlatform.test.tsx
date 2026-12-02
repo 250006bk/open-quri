@@ -3,17 +3,17 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { useHtmlArtifactPanelStore } from '@/features/html-artifacts'
-import { useSlidesPanelStore } from '@/features/slides'
+import { useSlideArtifactPanelStore } from '@/features/slide-artifacts'
 import { useDesktopPlatform } from './useDesktopPlatform'
 
-const DECK_ID = '11111111-1111-1111-1111-111111111111'
+const SLIDE_ID = '11111111-1111-1111-1111-111111111111'
 const ARTIFACT_ID = '22222222-2222-2222-2222-222222222222'
 const OTHER_ID = '33333333-3333-3333-3333-333333333333'
 
-const deckKey = (deckId: string) => [
+const slideArtifactKey = (artifactId: string) => [
   'get',
-  '/v1/slide-decks/{deck_id}',
-  { params: { path: { deck_id: deckId } } },
+  '/v1/slide-artifacts/{artifact_id}',
+  { params: { path: { artifact_id: artifactId } } },
 ]
 const artifactKey = (artifactId: string) => [
   'get',
@@ -29,7 +29,7 @@ const artifactCheckpointKey = (artifactId: string) => [
 function setup() {
   const queryClient = new QueryClient()
   for (const key of [
-    deckKey(DECK_ID),
+    slideArtifactKey(SLIDE_ID),
     artifactKey(ARTIFACT_ID),
     artifactCheckpointKey(ARTIFACT_ID),
     artifactKey(OTHER_ID),
@@ -46,19 +46,19 @@ function setup() {
 }
 
 afterEach(() => {
-  useSlidesPanelStore.getState().close()
+  useSlideArtifactPanelStore.getState().close()
   useHtmlArtifactPanelStore.getState().close()
 })
 
 describe('useDesktopPlatform', () => {
   it('HTML の教材を開くと、開いていたスライドを閉じ、その教材を最新から読み直す', () => {
     const { platform, invalidated } = setup()
-    useSlidesPanelStore.getState().openDeck(DECK_ID)
+    useSlideArtifactPanelStore.getState().openArtifact(SLIDE_ID)
 
     platform.openHtmlArtifact?.(ARTIFACT_ID)
 
     expect(useHtmlArtifactPanelStore.getState().artifactId).toBe(ARTIFACT_ID)
-    expect(useSlidesPanelStore.getState().deckId).toBeNull()
+    expect(useSlideArtifactPanelStore.getState().artifactId).toBeNull()
     expect(invalidated(artifactKey(ARTIFACT_ID))).toBe(true)
   })
 
@@ -66,9 +66,9 @@ describe('useDesktopPlatform', () => {
     const { platform } = setup()
     useHtmlArtifactPanelStore.getState().openArtifact(ARTIFACT_ID)
 
-    platform.openSlideDeck?.(DECK_ID)
+    platform.openSlideArtifact?.(SLIDE_ID)
 
-    expect(useSlidesPanelStore.getState().deckId).toBe(DECK_ID)
+    expect(useSlideArtifactPanelStore.getState().artifactId).toBe(SLIDE_ID)
     expect(useHtmlArtifactPanelStore.getState().artifactId).toBeNull()
   })
 
@@ -80,15 +80,15 @@ describe('useDesktopPlatform', () => {
     expect(invalidated(artifactKey(ARTIFACT_ID))).toBe(true)
     expect(invalidated(artifactCheckpointKey(ARTIFACT_ID))).toBe(true)
     expect(invalidated(artifactKey(OTHER_ID))).toBe(false)
-    expect(invalidated(deckKey(DECK_ID))).toBe(false)
+    expect(invalidated(slideArtifactKey(SLIDE_ID))).toBe(false)
   })
 
   it('AI がスライドを書き換えたら、そのスライドのクエリだけを読み直させる', () => {
     const { platform, invalidated } = setup()
 
-    platform.slideDeckChanged?.(DECK_ID)
+    platform.slideArtifactChanged?.(SLIDE_ID)
 
-    expect(invalidated(deckKey(DECK_ID))).toBe(true)
+    expect(invalidated(slideArtifactKey(SLIDE_ID))).toBe(true)
     expect(invalidated(artifactKey(ARTIFACT_ID))).toBe(false)
   })
 })

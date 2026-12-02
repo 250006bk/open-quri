@@ -14,7 +14,7 @@ vi.mock('@/lib/desktop-api', async () => {
 })
 
 import { useHtmlArtifactPanelStore } from '@/features/html-artifacts'
-import { useSlidesPanelStore } from '@/features/slides'
+import { useSlideArtifactPanelStore } from '@/features/slide-artifacts'
 import { useDesktopAside } from './useDesktopAside'
 
 function Aside() {
@@ -31,7 +31,7 @@ function renderAside() {
 }
 
 afterEach(() => {
-  useSlidesPanelStore.getState().close()
+  useSlideArtifactPanelStore.getState().close()
   useHtmlArtifactPanelStore.getState().close()
   mockApiGet.mockReset()
 })
@@ -51,7 +51,7 @@ describe('useDesktopAside', () => {
       error: { detail: 'not found' },
       response: new Response(null, { status: 404 }),
     }))
-    useSlidesPanelStore.getState().openDeck('11111111-1111-1111-1111-111111111111')
+    useSlideArtifactPanelStore.getState().openArtifact('11111111-1111-1111-1111-111111111111')
     useHtmlArtifactPanelStore.getState().openArtifact('22222222-2222-2222-2222-222222222222')
     renderAside()
 

@@ -6,11 +6,11 @@ type Labels = readonly [running: MessageKey, completed: MessageKey]
 
 const ARTIFACT_TOOL_LABELS = {
   slides: {
-    write: ['chat_tool_write_slides_running', 'chat_tool_write_slides_completed'],
-    edit: ['chat_tool_edit_slides_running', 'chat_tool_edit_slides_completed'],
+    write: ['chat_tool_write_slide_artifact_running', 'chat_tool_write_slide_artifact_completed'],
+    edit: ['chat_tool_edit_slide_artifact_running', 'chat_tool_edit_slide_artifact_completed'],
     restore: [
-      'chat_tool_restore_slide_checkpoint_running',
-      'chat_tool_restore_slide_checkpoint_completed',
+      'chat_tool_restore_slide_artifact_checkpoint_running',
+      'chat_tool_restore_slide_artifact_checkpoint_completed',
     ],
   },
   html: {

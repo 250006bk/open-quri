@@ -8,7 +8,7 @@ import { getToolLabel } from './tool-labels'
 import { ARTIFACTS, writtenArtifactOf } from './tool-artifact'
 
 const OPEN_BUTTONS = {
-  slides: { icon: Presentation, label: 'chat_tool_open_slides' },
+  slides: { icon: Presentation, label: 'chat_tool_open_slide_artifact' },
   html: { icon: AppWindow, label: 'chat_tool_open_html_artifact' },
 } as const
 

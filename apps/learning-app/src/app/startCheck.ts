@@ -1,5 +1,5 @@
 import '@/index.css'
-import { checkSlides } from '@/features/slides'
+import { checkSlides } from '@/features/slide-artifacts'
 import { checkHtmlArtifact } from '@/features/html-artifacts'
 
 // 検査の窓の URL（/?slide-check など）の名前ごとの検査。apps/desktop/src/main/checker.ts の名前と同じ

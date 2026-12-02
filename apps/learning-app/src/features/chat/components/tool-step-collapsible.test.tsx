@@ -5,16 +5,16 @@ import { PlatformProvider } from '@/lib/platform'
 import type { ToolStep } from '../stores/chatStore'
 import { ToolStepCollapsible } from './tool-step-collapsible'
 
-const DECK_ID = '11111111-1111-1111-1111-111111111111'
+const SLIDE_ID = '11111111-1111-1111-1111-111111111111'
 const ARTIFACT_ID = '22222222-2222-2222-2222-222222222222'
 
 function slideStep(overrides: Partial<ToolStep> = {}): ToolStep {
   return {
     toolCallId: 'call-1',
-    toolName: 'write_slides',
+    toolName: 'write_slide_artifact',
     status: 'completed',
     output: {
-      result: JSON.stringify({ deck_id: DECK_ID, title: '第1週', version: 1, problems: [] }),
+      result: JSON.stringify({ artifact_id: SLIDE_ID, title: '第1週', version: 1, problems: [] }),
     },
     ...overrides,
   }
@@ -22,16 +22,16 @@ function slideStep(overrides: Partial<ToolStep> = {}): ToolStep {
 
 describe('ToolStepCollapsible のスライドの道具', () => {
   it('スライドを書き終えたら、何をしたかを出し、開くボタンでそのスライドを開く', async () => {
-    const openSlideDeck = vi.fn()
+    const openSlideArtifact = vi.fn()
     render(
-      <PlatformProvider value={{ openSlideDeck }}>
+      <PlatformProvider value={{ openSlideArtifact }}>
         <ToolStepCollapsible step={slideStep()} />
       </PlatformProvider>
     )
 
     expect(screen.getByText('スライドを書きました')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'スライドを開く' }))
-    expect(openSlideDeck).toHaveBeenCalledWith(DECK_ID)
+    expect(openSlideArtifact).toHaveBeenCalledWith(SLIDE_ID)
   })
 
   it('スライドを開けない場所（Web 版）では、開くボタンを出さない', () => {
@@ -41,16 +41,16 @@ describe('ToolStepCollapsible のスライドの道具', () => {
   })
 
   it('書いている途中や、スライドが見つからなかったときは、開くボタンを出さない', () => {
-    const openSlideDeck = vi.fn()
+    const openSlideArtifact = vi.fn()
     render(
-      <PlatformProvider value={{ openSlideDeck }}>
+      <PlatformProvider value={{ openSlideArtifact }}>
         <ToolStepCollapsible
           step={slideStep({ toolCallId: 'a', status: 'running', output: undefined })}
         />
         <ToolStepCollapsible
           step={slideStep({
             toolCallId: 'b',
-            toolName: 'edit_slides',
+            toolName: 'edit_slide_artifact',
             output: { result: '変更していません: そのスライドは見つかりません。' },
           })}
         />
@@ -63,7 +63,7 @@ describe('ToolStepCollapsible のスライドの道具', () => {
 
   it('スライドの道具でなければ、結果に ID があっても開くボタンを出さない', () => {
     render(
-      <PlatformProvider value={{ openSlideDeck: vi.fn() }}>
+      <PlatformProvider value={{ openSlideArtifact: vi.fn() }}>
         <ToolStepCollapsible step={slideStep({ toolName: 'search_materials' })} />
       </PlatformProvider>
     )
@@ -96,9 +96,9 @@ function htmlStep(overrides: Partial<ToolStep> = {}): ToolStep {
 describe('ToolStepCollapsible の HTML の教材の道具', () => {
   it('HTML の教材を作り終えたら、何をしたかを出し、開くボタンでその教材を開く', async () => {
     const openHtmlArtifact = vi.fn()
-    const openSlideDeck = vi.fn()
+    const openSlideArtifact = vi.fn()
     render(
-      <PlatformProvider value={{ openHtmlArtifact, openSlideDeck }}>
+      <PlatformProvider value={{ openHtmlArtifact, openSlideArtifact }}>
         <ToolStepCollapsible step={htmlStep()} />
       </PlatformProvider>
     )
@@ -107,7 +107,7 @@ describe('ToolStepCollapsible の HTML の教材の道具', () => {
     expect(screen.queryByRole('button', { name: 'スライドを開く' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'HTML の教材を開く' }))
     expect(openHtmlArtifact).toHaveBeenCalledWith(ARTIFACT_ID)
-    expect(openSlideDeck).not.toHaveBeenCalled()
+    expect(openSlideArtifact).not.toHaveBeenCalled()
   })
 
   it('直す・戻す道具も、何をしたかを出す', () => {
@@ -142,7 +142,7 @@ describe('ToolStepCollapsible の HTML の教材の道具', () => {
             })}
           />
         </PlatformProvider>
-        <PlatformProvider value={{ openSlideDeck: vi.fn() }}>
+        <PlatformProvider value={{ openSlideArtifact: vi.fn() }}>
           <ToolStepCollapsible step={htmlStep({ toolCallId: 'b' })} />
         </PlatformProvider>
       </>

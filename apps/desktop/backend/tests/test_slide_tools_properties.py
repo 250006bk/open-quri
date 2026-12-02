@@ -50,7 +50,7 @@ class SlideToolsMachine(RuleBasedStateMachine):
         return asyncio.run(self.tools[name](self._ctx(), *args, **kwargs))
 
     def _content_hash(self) -> str:
-        header = self.tools["read_slides"](deck_id=self.deck_id).split("\n")[0]
+        header = self.tools["read_slide_artifact"](artifact_id=self.artifact_id).split("\n")[0]
         return re.search(r"content_hash (\w+)", header).group(1)
 
     @property
@@ -61,8 +61,8 @@ class SlideToolsMachine(RuleBasedStateMachine):
     def write(self, count: int) -> None:
         bodies = [self._body() for _ in range(count)]
         markdown = FRONT + "---\n".join(f"\n{body}\n\n" for body in bodies)
-        result = json.loads(self._call("write_slides", markdown=markdown, title="題"))
-        self.deck_id = result["deck_id"]
+        result = json.loads(self._call("write_slide_artifact", markdown=markdown, title="題"))
+        self.artifact_id = result["artifact_id"]
         self.history.append(bodies)
 
     @rule(data=st.data())
@@ -70,8 +70,8 @@ class SlideToolsMachine(RuleBasedStateMachine):
         index = data.draw(st.integers(0, len(self.current) - 1))
         new_body = self._body()
         self._call(
-            "edit_slides",
-            self.deck_id,
+            "edit_slide_artifact",
+            self.artifact_id,
             self._content_hash(),
             old_string=self.current[index],
             new_string=new_body,
@@ -86,7 +86,7 @@ class SlideToolsMachine(RuleBasedStateMachine):
         bodies = [self._body() for _ in range(count)]
         self._call(
             "insert_slides",
-            self.deck_id,
+            self.artifact_id,
             self._content_hash(),
             after=after,
             markdown="\n---\n".join(bodies),
@@ -99,7 +99,7 @@ class SlideToolsMachine(RuleBasedStateMachine):
         start = data.draw(st.integers(1, len(self.current)))
         end = data.draw(st.integers(start, len(self.current)))
         result = self._call(
-            "delete_slides", self.deck_id, self._content_hash(), start=start, end=end
+            "delete_slides", self.artifact_id, self._content_hash(), start=start, end=end
         )
         if end - start + 1 == len(self.current):
             assert result.startswith("変更していません")
@@ -109,7 +109,9 @@ class SlideToolsMachine(RuleBasedStateMachine):
     @rule(data=st.data())
     def restore(self, data: st.DataObject) -> None:
         checkpoint = data.draw(st.integers(1, len(self.history)))
-        self._call("restore_slide_checkpoint", deck_id=self.deck_id, checkpoint=checkpoint)
+        self._call(
+            "restore_slide_artifact_checkpoint", artifact_id=self.artifact_id, checkpoint=checkpoint
+        )
         self.history.append(self.history[checkpoint - 1])
 
     @precondition(lambda self: any(bodies != self.current for bodies in self.history))
@@ -119,22 +121,28 @@ class SlideToolsMachine(RuleBasedStateMachine):
         stale = self._content_hash()
         different = [v for v, bodies in enumerate(self.history, 1) if bodies != self.current]
         checkpoint = data.draw(st.sampled_from(different))
-        self._call("restore_slide_checkpoint", deck_id=self.deck_id, checkpoint=checkpoint)
+        self._call(
+            "restore_slide_artifact_checkpoint", artifact_id=self.artifact_id, checkpoint=checkpoint
+        )
         self.history.append(self.history[checkpoint - 1])
 
         result = self._call(
-            "edit_slides", self.deck_id, stale, old_string=self.current[0], new_string="## 変"
+            "edit_slide_artifact",
+            self.artifact_id,
+            stale,
+            old_string=self.current[0],
+            new_string="## 変",
         )
 
         assert result.startswith("変更していません")
 
     @invariant()
     def 原稿のスライドとチェックポイントの数が模型と同じ(self) -> None:
-        deck = self.repo.get(self.deck_id)
-        assert deck is not None
-        _, slides = split_slides(deck.source)
+        artifact = self.repo.get(self.artifact_id)
+        assert artifact is not None
+        _, slides = split_slides(artifact.source)
         assert [slide.strip("\n") for slide in slides] == self.current
-        assert deck.current_checkpoint == len(self.history)
+        assert artifact.current_checkpoint == len(self.history)
 
 
 SlideToolsMachine.TestCase.settings = settings(

@@ -19,7 +19,7 @@ learning-app（app://quri/。ローカル demo-api モードでビルドし、le
    │ app://quri/v1/*
    ▼
 Electron の main（src/main/router.ts）
-   ├─ /v1/chat・/v1/threads・/v1/messages・/v1/slide-decks・/v1/html-artifacts
+   ├─ /v1/chat・/v1/threads・/v1/messages・/v1/slide-artifacts・/v1/html-artifacts
    │                                      → バックエンド（標準入出力でつなぎ、ポートを開かない）
    └─ そのほかの /v1/*                    → クラウドの Quri。main が WorkOS のトークンを付ける
 ```
@@ -31,6 +31,17 @@ Electron の main（src/main/router.ts）
 バックエンドだけが持ちます。learning-app の画面には、どちらも渡しません。ログインとサインインは OS のブラウザで行います。
 
 メインプロセスは、どの枠でもページのスクリプトより先に WebRTC（`RTCPeerConnection`）を消します（`src/preload/no-webrtc.ts`）。HTML の教材の枠の CSP では止まらず、STUN / TURN の宛先や名前に入力を載せて外へ送れるためです。
+
+## 用語
+
+画面の言葉と、コード・API の名前の対応です。
+
+| 画面 | コード・API | 例 |
+|---|---|---|
+| スライド（1 つの教材） | slide artifact（教材の種類 `slides`） | `/v1/slide-artifacts`、`write_slide_artifact`、`SlideArtifactPanel` |
+| HTML教材 | html artifact（教材の種類 `html`） | `/v1/html-artifacts`、`write_html_artifact` |
+| スライドの 1 枚 | slide | `insert_slides`・`delete_slides`、結果の `slide_count`（枚数） |
+| 原稿 | source（スライドは Marp の Markdown） | `ArtifactRepository` の `source` |
 
 ## 起動
 

@@ -6,10 +6,10 @@ import { $desktopApi } from '@/lib/desktop-api'
 import { useTranslation } from '@/i18n/messages'
 import { useUiLocale } from '@/stores/localeStore'
 import { checkpointLabels } from '@/lib/checkpoint-label'
-import { useSlidesPanelStore } from '../stores/slidesPanelStore'
+import { useSlideArtifactPanelStore } from '../stores/slideArtifactPanelStore'
 import { SlideDeck } from './SlideDeck'
 
-function SlidesPanelBody({
+function SlideArtifactPanelBody({
   failedLabel,
   markdown,
   slideIndex,
@@ -51,19 +51,20 @@ function SlidesPanelBody({
   )
 }
 
-function SlidesPanelContent({ deckId }: Readonly<{ deckId: string }>) {
+function SlideArtifactPanelContent({ artifactId }: Readonly<{ artifactId: string }>) {
   const t = useTranslation()
   const locale = useUiLocale()
-  const { checkpoint, slideIndex, setSlideIndex, selectCheckpoint, close } = useSlidesPanelStore()
-  const { data: deck } = $desktopApi.useSuspenseQuery('get', '/v1/slide-decks/{deck_id}', {
-    params: { path: { deck_id: deckId } },
+  const { checkpoint, slideIndex, setSlideIndex, selectCheckpoint, close } =
+    useSlideArtifactPanelStore()
+  const { data: deck } = $desktopApi.useSuspenseQuery('get', '/v1/slide-artifacts/{artifact_id}', {
+    params: { path: { artifact_id: artifactId } },
   })
   const shownCheckpoint = checkpoint ?? deck.current_checkpoint
   const showingOlder = shownCheckpoint !== deck.current_checkpoint
   const { data: older, isError: olderFailed } = $desktopApi.useQuery(
     'get',
-    '/v1/slide-decks/{deck_id}/checkpoints/{checkpoint}',
-    { params: { path: { deck_id: deckId, checkpoint: shownCheckpoint } } },
+    '/v1/slide-artifacts/{artifact_id}/checkpoints/{checkpoint}',
+    { params: { path: { artifact_id: artifactId, checkpoint: shownCheckpoint } } },
     { enabled: showingOlder }
   )
   const markdown = showingOlder ? older?.markdown : deck.markdown
@@ -96,14 +97,14 @@ function SlidesPanelContent({ deckId }: Readonly<{ deckId: string }>) {
         <button
           type="button"
           className="rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground"
-          aria-label={t('slides_close')}
+          aria-label={t('slide_artifacts_close')}
           onClick={close}
         >
           <X className="size-4" />
         </button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        <SlidesPanelBody
+        <SlideArtifactPanelBody
           failedLabel={showingOlder && olderFailed ? (labels.get(shownCheckpoint) ?? '') : null}
           markdown={markdown}
           slideIndex={slideIndex}
@@ -115,12 +116,12 @@ function SlidesPanelContent({ deckId }: Readonly<{ deckId: string }>) {
   )
 }
 
-function SlidesPanelLoadError({ resetErrorBoundary }: FallbackProps) {
+function SlideArtifactPanelLoadError({ resetErrorBoundary }: FallbackProps) {
   const t = useTranslation()
-  const close = useSlidesPanelStore((state) => state.close)
+  const close = useSlideArtifactPanelStore((state) => state.close)
   return (
     <div role="alert" className="flex flex-col gap-3 p-4 text-sm">
-      <p className="text-foreground">{t('slides_load_failed')}</p>
+      <p className="text-foreground">{t('slide_artifacts_load_failed')}</p>
       <div className="flex gap-2">
         <button
           type="button"
@@ -135,7 +136,7 @@ function SlidesPanelLoadError({ resetErrorBoundary }: FallbackProps) {
           className="rounded-md border border-border px-2 py-1 text-xs transition-colors hover:bg-muted"
           onClick={close}
         >
-          {t('slides_close')}
+          {t('slide_artifacts_close')}
         </button>
       </div>
     </div>
@@ -143,23 +144,23 @@ function SlidesPanelLoadError({ resetErrorBoundary }: FallbackProps) {
 }
 
 /** 開いているスライドを本文の横の欄に出す。開いていなければ何も出さない */
-export function SlidesPanel() {
+export function SlideArtifactPanel() {
   const t = useTranslation()
-  const deckId = useSlidesPanelStore((state) => state.deckId)
-  if (deckId === null) return null
+  const artifactId = useSlideArtifactPanelStore((state) => state.artifactId)
+  if (artifactId === null) return null
   return (
     // 読めなかったときも欄の中で知らせ、外の ErrorBoundary まで本文やナビゲーションを倒さない
     <QueryErrorResetBoundary>
       {({ reset }) => (
         <ErrorBoundary
           onReset={reset}
-          resetKeys={[deckId]}
-          FallbackComponent={SlidesPanelLoadError}
+          resetKeys={[artifactId]}
+          FallbackComponent={SlideArtifactPanelLoadError}
         >
           <Suspense
             fallback={<p className="p-4 text-sm text-muted-foreground">{t('common_loading')}</p>}
           >
-            <SlidesPanelContent deckId={deckId} />
+            <SlideArtifactPanelContent artifactId={artifactId} />
           </Suspense>
         </ErrorBoundary>
       )}

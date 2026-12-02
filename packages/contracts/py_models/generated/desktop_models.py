@@ -39,7 +39,7 @@ class HtmlArtifactCheckpoint(BaseModel):
     html: Annotated[str, Field(description="このチェックポイントの原稿")]
 
 
-class SlideDeck(BaseModel):
+class SlideArtifact(BaseModel):
     id: Annotated[UUID, Field(description="スライドの ID")]
     title: Annotated[
         str,
@@ -62,7 +62,7 @@ class SlideDeck(BaseModel):
     ]
 
 
-class SlideDeckCheckpoint(BaseModel):
+class SlideArtifactCheckpoint(BaseModel):
     checkpoint: Annotated[
         int, Field(description="チェックポイントの番号", examples=[1], ge=1)
     ]

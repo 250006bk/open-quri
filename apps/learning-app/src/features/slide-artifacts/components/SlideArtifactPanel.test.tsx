@@ -14,13 +14,13 @@ vi.mock('@/lib/desktop-api', async () => {
   }
 })
 
-import { useSlidesPanelStore } from '../stores/slidesPanelStore'
-import { SlidesPanel } from './SlidesPanel'
+import { useSlideArtifactPanelStore } from '../stores/slideArtifactPanelStore'
+import { SlideArtifactPanel } from './SlideArtifactPanel'
 
 // 最初に描くときは Marp の読み込みを待つので、テストが並んで混んでいても待てるようにする
 const RENDERED = { timeout: 5000 }
 
-const DECK_ID = '11111111-1111-1111-1111-111111111111'
+const ARTIFACT_ID = '11111111-1111-1111-1111-111111111111'
 const deckMarkdown = (heading: string) =>
   `---\nmarp: true\ntheme: meridian\n---\n\n## ${heading}\n\n---\n\n## 二枚目\n`
 
@@ -30,9 +30,9 @@ function respond(data: unknown) {
 
 function mockDeck() {
   mockApiGet.mockImplementation(async (path: string) =>
-    path === '/v1/slide-decks/{deck_id}'
+    path === '/v1/slide-artifacts/{artifact_id}'
       ? respond({
-          id: DECK_ID,
+          id: ARTIFACT_ID,
           title: '第1週',
           current_checkpoint: 2,
           markdown: deckMarkdown('直した一枚目'),
@@ -49,20 +49,20 @@ function renderPanel() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={queryClient}>
-      <SlidesPanel />
+      <SlideArtifactPanel />
     </QueryClientProvider>
   )
 }
 
 afterEach(() => {
-  useSlidesPanelStore.getState().close()
+  useSlideArtifactPanelStore.getState().close()
   mockApiGet.mockReset()
 })
 
-describe('SlidesPanel', () => {
+describe('SlideArtifactPanel', () => {
   it('開いたスライドの最新のチェックポイントを、題と一緒に出す', async () => {
     mockDeck()
-    useSlidesPanelStore.getState().openDeck(DECK_ID)
+    useSlideArtifactPanelStore.getState().openArtifact(ARTIFACT_ID)
     renderPanel()
 
     expect(
@@ -73,7 +73,7 @@ describe('SlidesPanel', () => {
 
   it('チェックポイントを、何回目かではなく編集した日時で選べるようにする', async () => {
     mockDeck()
-    useSlidesPanelStore.getState().openDeck(DECK_ID)
+    useSlideArtifactPanelStore.getState().openArtifact(ARTIFACT_ID)
     renderPanel()
 
     const options = within(
@@ -88,7 +88,7 @@ describe('SlidesPanel', () => {
 
   it('前のチェックポイントを選ぶと、その原稿を出す', async () => {
     mockDeck()
-    useSlidesPanelStore.getState().openDeck(DECK_ID)
+    useSlideArtifactPanelStore.getState().openArtifact(ARTIFACT_ID)
     renderPanel()
 
     await userEvent.selectOptions(
@@ -100,8 +100,8 @@ describe('SlidesPanel', () => {
       await screen.findByRole('heading', { name: '最初の一枚目' }, RENDERED)
     ).toBeInTheDocument()
     expect(mockApiGet).toHaveBeenCalledWith(
-      '/v1/slide-decks/{deck_id}/checkpoints/{checkpoint}',
-      expect.objectContaining({ params: { path: { deck_id: DECK_ID, checkpoint: 1 } } })
+      '/v1/slide-artifacts/{artifact_id}/checkpoints/{checkpoint}',
+      expect.objectContaining({ params: { path: { artifact_id: ARTIFACT_ID, checkpoint: 1 } } })
     )
   })
 
@@ -109,7 +109,7 @@ describe('SlidesPanel', () => {
     mockDeck()
     const latest = mockApiGet.getMockImplementation()!
     mockApiGet.mockImplementation(async (path: string, init: unknown) =>
-      path === '/v1/slide-decks/{deck_id}/checkpoints/{checkpoint}'
+      path === '/v1/slide-artifacts/{artifact_id}/checkpoints/{checkpoint}'
         ? {
             data: undefined,
             error: { detail: 'not found' },
@@ -117,7 +117,7 @@ describe('SlidesPanel', () => {
           }
         : latest(path, init)
     )
-    useSlidesPanelStore.getState().openDeck(DECK_ID)
+    useSlideArtifactPanelStore.getState().openArtifact(ARTIFACT_ID)
     renderPanel()
 
     await userEvent.selectOptions(
@@ -141,41 +141,41 @@ describe('SlidesPanel', () => {
       error: { detail: 'not found' },
       response: new Response(null, { status: 404 }),
     }))
-    useSlidesPanelStore.getState().openDeck(DECK_ID)
+    useSlideArtifactPanelStore.getState().openArtifact(ARTIFACT_ID)
     renderPanel()
 
     expect(await screen.findByRole('alert')).toHaveTextContent('スライドを読み込めませんでした')
     await userEvent.click(screen.getByRole('button', { name: 'スライドを閉じる' }))
 
-    expect(useSlidesPanelStore.getState().deckId).toBeNull()
+    expect(useSlideArtifactPanelStore.getState().artifactId).toBeNull()
   })
 
   it('次へ進むと、選んでいるスライドの番号が変わる', async () => {
     mockDeck()
-    useSlidesPanelStore.getState().openDeck(DECK_ID)
+    useSlideArtifactPanelStore.getState().openArtifact(ARTIFACT_ID)
     renderPanel()
 
     await userEvent.click(await screen.findByRole('button', { name: '次のスライド' }))
 
-    expect(useSlidesPanelStore.getState().slideIndex).toBe(1)
+    expect(useSlideArtifactPanelStore.getState().slideIndex).toBe(1)
   })
 
   it('閉じると、開いていたスライドを手放す', async () => {
     mockDeck()
-    useSlidesPanelStore.getState().openDeck(DECK_ID)
+    useSlideArtifactPanelStore.getState().openArtifact(ARTIFACT_ID)
     renderPanel()
 
     await userEvent.click(await screen.findByRole('button', { name: 'スライドを閉じる' }))
 
-    expect(useSlidesPanelStore.getState().deckId).toBeNull()
+    expect(useSlideArtifactPanelStore.getState().artifactId).toBeNull()
   })
 
   it('別のスライドを開き直すと、最新のチェックポイントの 1 枚目から出す', () => {
-    useSlidesPanelStore.getState().openDeck(DECK_ID)
-    useSlidesPanelStore.getState().selectCheckpoint(1)
-    useSlidesPanelStore.getState().setSlideIndex(1)
-    useSlidesPanelStore.getState().openDeck('22222222-2222-2222-2222-222222222222')
+    useSlideArtifactPanelStore.getState().openArtifact(ARTIFACT_ID)
+    useSlideArtifactPanelStore.getState().selectCheckpoint(1)
+    useSlideArtifactPanelStore.getState().setSlideIndex(1)
+    useSlideArtifactPanelStore.getState().openArtifact('22222222-2222-2222-2222-222222222222')
 
-    expect(useSlidesPanelStore.getState()).toMatchObject({ checkpoint: null, slideIndex: 0 })
+    expect(useSlideArtifactPanelStore.getState()).toMatchObject({ checkpoint: null, slideIndex: 0 })
   })
 })

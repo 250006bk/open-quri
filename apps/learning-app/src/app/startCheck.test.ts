@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { checkHtmlArtifact } from '@/features/html-artifacts'
-import { checkSlides } from '@/features/slides'
+import { checkSlides } from '@/features/slide-artifacts'
 import { startCheck } from './startCheck'
 
 afterEach(() => {
