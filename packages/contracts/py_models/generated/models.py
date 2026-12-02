@@ -980,6 +980,13 @@ class MaterialBase(BaseModel):
             examples=["2026-11-17T10:00:00+09:00"],
         ),
     ] = None
+    revision_date_display_enabled: Annotated[
+        bool | None,
+        Field(
+            description="選ばれたドキュメントの改訂日時（`document.revised_at`）を受講生の教材一覧に表示するか。教材単位の設定。\ntrue は表示する、false は表示しない（デフォルト）。\n省略された場合も表示しない。旧サーバーでは省略される。\n`document` が省略された場合は、この値にかかわらず改訂日時を表示しない。\n値は教材の設定で決まり、閲覧者によって変わらない。\n",
+            examples=[False],
+        ),
+    ] = None
     display_order: Annotated[
         int,
         Field(
@@ -997,13 +1004,6 @@ class MaterialBase(BaseModel):
 
 
 class MaterialListItem(MaterialBase):
-    revision_date_display_enabled: Annotated[
-        bool | None,
-        Field(
-            description="選ばれたドキュメントの改訂日時（`document.revised_at`）を受講生の教材一覧に表示するか。教材単位の設定。\ntrue は表示する、false は表示しない（デフォルト）。\n省略された場合も表示しない。旧サーバーでは省略される。\n`document` が省略された場合は、この値にかかわらず改訂日時を表示しない。\n値は教材の設定で決まり、閲覧者によって変わらない。\n",
-            examples=[False],
-        ),
-    ] = None
     course_title: Annotated[
         str | None,
         Field(

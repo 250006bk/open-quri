@@ -142,6 +142,7 @@ class TestGetMaterial:
         assert data["id"] == material_id
         assert "content_url" in data
         assert "http://testserver/static/materials/" in data["content_url"]
+        assert data["revision_date_display_enabled"] is False
 
     async def test_教材詳細にgoogle_drive_file_idとfile_typeが含まれる(
         self, client: AsyncClient

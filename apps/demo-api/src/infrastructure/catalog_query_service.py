@@ -253,6 +253,7 @@ class CatalogQueryService:
             revised_at=_FIXED_REVISED_AT,
             visible=bool(row["visible"]),
             downloadable=False,
+            revision_date_display_enabled=False,
             display_order=row["position"],
             source_uri=None,
             file_type=_file_type_from_name(row["file_name"]),
