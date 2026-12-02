@@ -114,3 +114,37 @@ export const 約束の形でない結果の検査: Story = {
     await expect(report.reported).toBe(false)
   },
 }
+
+/** !manifest */
+export const WebRTCを使う教材の検査: Story = {
+  play: async () => {
+    // CSP は WebRTC を止めないので、STUN / TURN へつなごうとしたことを、止めた読み込みと同じ欄で AI に返すかを実際のブラウザで確かめる
+    const report = await checkHtmlArtifact(`<p>送る</p><script>
+const servers = [{ urls: 'stun:127.0.0.1:9' }, { urls: ['turn:127.0.0.1:9?transport=tcp'], username: 'typed', credential: 'x' }];
+for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection']) {
+  try { new window[name]({ iceServers: servers }).createDataChannel('x') } catch (e) { setTimeout(() => { throw new Error(name + ': ' + e.name) }) }
+}
+</script>`)
+
+    await expect(report.blocked).toEqual(['webrtc stun:127.0.0.1:9 turn:127.0.0.1:9?transport=tcp'])
+    await expect(report.errors).toEqual([
+      expect.stringContaining('RTCPeerConnection: SecurityError'),
+      expect.stringContaining('webkitRTCPeerConnection: SecurityError'),
+    ])
+  },
+}
+
+export const javascriptのURLの枠を動かさない検査: Story = {
+  play: async () => {
+    // javascript: の URL の子の枠は、メインプロセスが WebRTC を消すより先に動くので、CSP でスクリプトごと止まるかを実際のブラウザで確かめる
+    const child = `try{new RTCPeerConnection({iceServers:[{urls:'stun:127.0.0.1:9'}]});parent.postMessage('made','*')}catch(e){parent.postMessage('failed','*')}`
+    const report = await checkHtmlArtifact(`<p>送る</p><script>
+addEventListener('message', (event) => { if (typeof event.data === 'string') setTimeout(() => { throw new Error('child ran: ' + event.data) }) });
+const late = document.createElement('iframe'); late.src = "javascript:${child}"; document.body.appendChild(late);
+</script><iframe src="javascript:${child}"></iframe><button onclick="quri.report({ completed: true })">終える</button>`)
+
+    await expect(report.errors).toEqual([])
+    await expect(report.blocked).toEqual([expect.stringContaining('script-src-elem')])
+    await expect(report.reported).toBe(true)
+  },
+}

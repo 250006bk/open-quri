@@ -84,11 +84,11 @@ jobs:
 
       - uses: ./.github/actions/setup-uv
 
-      # eslint-config と desktop は、変更によらず毎回流す上の eslint ジョブで確かめるので、filters に入れない
+      # eslint-config は、変更によらず毎回流す上の eslint ジョブで確かめるので、filters に入れない
       - name: Check that the changes job covers every package
         run: >-
           uv run --locked --no-build check-ci-filters
-          --always-checked packages/eslint-config --always-checked apps/desktop
+          --always-checked packages/eslint-config
 
   # lint のルールのパッケージ自身のテスト。ルールを PR の追加行に掛ける検査は added-lines ジョブで行う
   rules-package:

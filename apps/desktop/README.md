@@ -30,6 +30,8 @@ Electron の main（src/main/router.ts）
 クラウドの Quri のトークンは main だけが持ち、OS の暗号化（`safeStorage`）で保存します。ChatGPT の資格情報は
 バックエンドだけが持ちます。learning-app の画面には、どちらも渡しません。ログインとサインインは OS のブラウザで行います。
 
+メインプロセスは、どの枠でもページのスクリプトより先に WebRTC（`RTCPeerConnection`）を消します（`src/preload/no-webrtc.ts`）。HTML の教材の枠の CSP では止まらず、STUN / TURN の宛先や名前に入力を載せて外へ送れるためです。
+
 ## 起動
 
 uv と Node.js 24、pnpm が要ります。リポジトリのルートで `pnpm install` を済ませてから、次を実行します。
@@ -60,6 +62,38 @@ pnpm typecheck   # 型検査だけ
    組織のワークスペース（Business・Enterprise・Edu）は `3p_delegated_access_policy_denied` で断られることがあります
 
 資格情報は OS のアプリのデータの場所に保存します（mac では `~/Library/Application Support/` の下）。
+
+## テスト
+
+メインプロセスと preload の守りは、Chromium と Electron の挙動そのものに依るので、実物の Electron で確かめます。
+ビルドした本体を起動し、画面の親のページとバックエンドだけを差し替える結合テストです。
+
+```bash
+pnpm test:integration   # ビルドしてから、実物の Electron で守りを確かめる（初回は Electron 本体を取得する）
+```
+
+テストは実装の隣ではなく `integration/` に置きます。
+
+```
+integration/
+  guards.test.ts   … テスト（describe と it）
+  helpers/         … テストから import する TypeScript（本体の起動、手元の受け口、枠の中で動かす攻め手と結果の集め方）
+  pages/           … テストが読み込ませる・起動する置き物（親のページ、file: の枠、バックエンドの代わり）
+```
+
+テストは、ビルドした本体（`out/`）をそのまま起動します。本体の設定を写した別のメインプロセスは持たないので、
+`main.ts` や preload から守りを外すとテストが落ちます。変えるのは本体の外側だけです。learning-app のビルドの代わりに
+枠からの知らせを並べるだけのページを `app://quri` で配り、Python のバックエンドの代わりに何もしないプログラムを動かします。
+本体が捕まえなかった例外と受け手のない reject は、窓が開かないまま止まる代わりにすぐ終わらせます（`pages/exit-on-uncaught.cjs`）。
+
+本体の配置（`out/` の隣の `web-dist` と `backend`）は、一時のフォルダに写します（`helpers/staged-app.ts`）。
+本体の配置を変えると起動や画面の移動が失敗するので、失敗には写したときの前提を添えます。
+
+HTML の教材の枠は、learning-app が描くときと同じ関数（`buildFrameDocument`）で組み立て、その中から外へ出ようとします
+（WebRTC、枠の移動、子の枠、準備画面の操作）。確かめるのは、手元に立てた UDP と TCP の受け口に何も届かないことと、
+枠の中から見えたもの・メインプロセスが止めたことです。
+
+窓を開くので、画面のない Linux では `xvfb-run --auto-servernum pnpm test:integration` のように仮の画面の中で動かします（CI も同じ）。
 
 ## 配布用のアプリを作る（mac・Apple Silicon）
 

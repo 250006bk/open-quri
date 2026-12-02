@@ -1,7 +1,7 @@
-// 準備画面に公開する操作。learning-app の画面（app://quri）には何も公開しない
+// 準備画面に公開する操作。learning-app の画面（app://quri）と、窓の中の枠（枠でも preload を読む設定）には何も公開しない
 import { contextBridge, ipcRenderer } from "electron";
 
-if (location.protocol === "file:") {
+if (process.isMainFrame && location.protocol === "file:") {
   const bridge: DesktopBridge = {
     status: () => ipcRenderer.invoke("setup:status"),
     quriLogin: () => ipcRenderer.invoke("setup:quri-login"),

@@ -7,13 +7,14 @@
   "main": "out/main/main.js",
   "scripts": {
     "build": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json && node scripts/copy-static.mjs",
-    "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.renderer.json --noEmit",
+    "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.renderer.json --noEmit && tsc -p tsconfig.integration.json",
     "build:web": "cd ../learning-app && VITE_API_BASE_URL=/ VITE_MATERIAL_CARD_LAYOUT_ENABLED=true node_modules/.bin/vite build --mode desktop --outDir ../desktop/web-dist --emptyOutDir",
     "start": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json && node scripts/copy-static.mjs && electron .",
     "build:backend": "./scripts/build-backend.sh",
     "dist:mac": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json && node scripts/copy-static.mjs && (cd ../learning-app && VITE_API_BASE_URL=/ VITE_MATERIAL_CARD_LAYOUT_ENABLED=true node_modules/.bin/vite build --mode desktop --outDir ../desktop/web-dist --emptyOutDir) && ./scripts/build-backend.sh && electron-builder --mac",
     "dist:mac:unsigned": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json && node scripts/copy-static.mjs && (cd ../learning-app && VITE_API_BASE_URL=/ VITE_MATERIAL_CARD_LAYOUT_ENABLED=true node_modules/.bin/vite build --mode desktop --outDir ../desktop/web-dist --emptyOutDir) && ./scripts/build-backend.sh && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test:integration": "pnpm run build && vitest run --config vitest.integration.config.ts"
   },
   "devDependencies": {
     "@quri/eslint-config": "workspace:*",
@@ -21,6 +22,8 @@
     "electron": "44.10.0",
     "electron-builder": "26.17.0",
     "eslint": "9.39.4",
-    "typescript": "5.9.3"
+    "playwright-core": "1.58.2",
+    "typescript": "5.9.3",
+    "vitest": "4.1.8"
   }
 }

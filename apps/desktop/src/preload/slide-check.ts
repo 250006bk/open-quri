@@ -1,9 +1,9 @@
-// 検査の窓にだけ読み込む。原稿はスクリプトに埋め込まず IPC で渡し、learning-app が登録した checkSlides に測らせる
+// 検査の窓のメインの枠にだけ公開する（窓の中の枠でも preload を読む設定のため）。原稿はスクリプトに埋め込まず IPC で渡し、learning-app が登録した checkSlides に測らせる
 import { contextBridge, ipcRenderer } from "electron";
 
 type CheckSlides = (markdown: string) => Promise<unknown>;
 
-if (location.search === "?slide-check") {
+if (process.isMainFrame && location.search === "?slide-check") {
   const host: SlideCheckHost = {
     register: (check: CheckSlides) => {
       ipcRenderer.on("slide-check:request", (_event, id: number, markdown: string) => {
