@@ -1,11 +1,16 @@
 import { useState } from 'react'
-import { Check, ChevronRight, Loader2, Presentation } from 'lucide-react'
+import { AppWindow, Check, ChevronRight, Loader2, Presentation } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useTranslation } from '@/i18n/messages'
 import { usePlatform } from '@/lib/platform'
 import type { ToolStep } from '../stores/chatStore'
 import { getToolLabel } from './tool-labels'
-import { slideDeckIdOf } from './tool-slide-deck'
+import { ARTIFACTS, writtenArtifactOf } from './tool-artifact'
+
+const OPEN_BUTTONS = {
+  slides: { icon: Presentation, label: 'chat_tool_open_slides' },
+  html: { icon: AppWindow, label: 'chat_tool_open_html_artifact' },
+} as const
 
 export type ToolStepCollapsibleProps = {
   step: ToolStep
@@ -16,8 +21,10 @@ export function ToolStepCollapsible({ step }: ToolStepCollapsibleProps) {
   const [expanded, setExpanded] = useState(false)
   const label = getToolLabel(step.toolName, step.status)
   const canExpand = step.status !== 'running'
-  const { openSlideDeck } = usePlatform()
-  const deckId = slideDeckIdOf(step)
+  const platform = usePlatform()
+  const written = writtenArtifactOf(step)
+  const open = written && platform[ARTIFACTS[written.artifact].open]
+  const openButton = written && OPEN_BUTTONS[written.artifact]
 
   return (
     <div className="rounded-lg border border-border">
@@ -45,14 +52,14 @@ export function ToolStepCollapsible({ step }: ToolStepCollapsibleProps) {
             />
           )}
         </button>
-        {deckId && openSlideDeck && (
+        {written && open && openButton && (
           <button
             type="button"
-            onClick={() => openSlideDeck(deckId)}
+            onClick={() => open(written.id)}
             className="mr-2 flex shrink-0 items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-foreground transition-colors hover:bg-muted"
           >
-            <Presentation className="size-3.5" />
-            {t('chat_tool_open_slides')}
+            <openButton.icon className="size-3.5" />
+            {t(openButton.label)}
           </button>
         )}
       </div>

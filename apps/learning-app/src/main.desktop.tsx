@@ -1,13 +1,11 @@
 import { createElement } from 'react'
 import { startApp } from './app/startApp'
-import { startSlideCheck } from './app/startSlideCheck'
+import { startCheck } from './app/startCheck'
 import DesktopShell from './shells/desktop/DesktopShell'
 import DesktopFullScreenFrame from './shells/desktop/DesktopFullScreenFrame'
 
-// メインプロセスが画面に出さない窓で ?slide-check を開いたときは、スライドの検査だけをする
-if (new URLSearchParams(location.search).has('slide-check')) {
-  startSlideCheck()
-} else {
+// メインプロセスが画面に出さない窓で ?slide-check・?html-check を開いたときは、その検査だけをする
+if (!startCheck(location.search)) {
   startApp({
     layout: createElement(DesktopShell),
     fullScreen: createElement(DesktopFullScreenFrame),

@@ -35,6 +35,8 @@ describe('checkHtmlArtifact', () => {
 
     expect(frame().getAttribute('sandbox')).toBe('allow-scripts')
     expect(frame().srcdoc).toBe(buildFrameDocument(HTML, { check: true }))
+    // 作り方（guide.md）が求める一番狭い幅で確かめる（狭い幅で収まれば、広い幅でははみ出しにくい）
+    expect(frame().style.width).toBe('360px')
     sendFrom(frame().contentWindow, check(cleanReport))
   })
 

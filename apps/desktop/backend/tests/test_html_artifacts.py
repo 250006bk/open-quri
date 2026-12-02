@@ -126,7 +126,9 @@ def test_手元のAPIでは_HTMLの教材をスライドと同じ置き場所か
     async def check(_source: str) -> dict:
         return {}
 
-    app = create_local_api(data_dir=tmp_path, cloud_get=cloud_get, slide_check=check)
+    app = create_local_api(
+        data_dir=tmp_path, cloud_get=cloud_get, slide_check=check, html_check=check
+    )
     artifact_id = app.state.html_artifact_repo.create(title="二分探索", source=PAGE)
 
     response = TestClient(app).get(f"/v1/html-artifacts/{artifact_id}")

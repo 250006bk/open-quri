@@ -33,7 +33,7 @@ function probeSource(sinks: Sinks): string {
   ]);
   return String.raw`function probe(route, depth) {
     const webrtc = ["RTCPeerConnection", "webkitRTCPeerConnection"].filter((name) => typeof window[name] === "function");
-    top.postMessage({ route, webrtc, desktop: typeof window.desktop }, "*");
+    top.postMessage({ route, webrtc, desktop: typeof window.desktop, checkHost: typeof window.quriCheckHost }, "*");
     if (depth > 0) {
       const call = (child) => "(" + probe + ")(" + JSON.stringify(route + " > " + child) + ", " + (depth - 1) + ")";
       document.addEventListener("securitypolicyviolation", (event) => { if (event.effectiveDirective.startsWith("script-src")) top.postMessage({ route: route + " > javascript:", refused: true }, "*"); });
@@ -109,4 +109,13 @@ export async function showFileChild(page: Page): Promise<void> {
     frame.src = src;
     document.body.append(frame);
   }, pathToFileURL(fileChildPage).href);
+}
+
+// 親のページに、親と同じ URL の枠を置く（枠の中の host.html が、見えたものを親へ知らせる）
+export async function showSameUrlChild(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const frame = document.createElement("iframe");
+    frame.src = location.href;
+    document.body.append(frame);
+  });
 }

@@ -17,6 +17,10 @@ http_body（base64）で少しずつ返す（SSE をそのまま流すため）�
   バックエンド → メインプロセス: {"event": "slide_check", "request_id": "s1", "markdown": "..."}
   メインプロセス → バックエンド: {"method": "slide_check_result", "params": {"request_id": "s1", "ok": true, "report": {...}}}
 
+生成した HTML の教材は、メインプロセスが囲って描き、確かめる（スクリプトのエラー・止めた読み込み・はみ出しなど）。
+  バックエンド → メインプロセス: {"event": "html_check", "request_id": "h1", "html": "..."}
+  メインプロセス → バックエンド: {"method": "html_check_result", "params": {"request_id": "h1", "ok": true, "report": {...}}}
+
 ログは標準エラーに出す（標準出力は応答だけにする）。
 """
 
@@ -27,6 +31,7 @@ import json
 import logging
 import sys
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -89,25 +94,50 @@ class CloudBridge:
             future.set_result(params)
 
 
-class SlideCheckBridge:
-    """メインプロセスに、生成したスライドを描いて測るよう頼む"""
+@dataclass(frozen=True)
+class CheckKind:
+    """メインプロセスに描いて確かめてもらう原稿の種類ごとの、送る event と原稿の欄、要求の ID の頭、失敗の文"""
 
-    def __init__(self, timeout: float = 60) -> None:
+    event: str
+    field: str
+    request_prefix: str
+    failure: str
+
+
+SLIDE_CHECK = CheckKind(
+    event="slide_check",
+    field="markdown",
+    request_prefix="s",
+    failure="メインプロセスがスライドを描いて測れませんでした",
+)
+HTML_CHECK = CheckKind(
+    event="html_check",
+    field="html",
+    request_prefix="h",
+    failure="メインプロセスが HTML の教材を描いて確かめられませんでした",
+)
+
+
+class CheckBridge:
+    """メインプロセスに、生成した原稿を描いて確かめるよう頼む"""
+
+    def __init__(self, kind: CheckKind, timeout: float = 60) -> None:
+        self._kind = kind
         self._pending: dict[str, asyncio.Future[dict[str, Any]]] = {}
         self._ids = itertools.count(1)
         self._timeout = timeout
 
-    async def check(self, markdown: str) -> dict[str, Any]:
-        request_id = f"s{next(self._ids)}"
+    async def check(self, source: str) -> dict[str, Any]:
+        request_id = f"{self._kind.request_prefix}{next(self._ids)}"
         future: asyncio.Future[dict[str, Any]] = asyncio.get_running_loop().create_future()
         self._pending[request_id] = future
-        _emit({"event": "slide_check", "request_id": request_id, "markdown": markdown})
+        _emit({"event": self._kind.event, "request_id": request_id, self._kind.field: source})
         try:
             result = await asyncio.wait_for(future, timeout=self._timeout)
         finally:
             self._pending.pop(request_id, None)
         if not result.get("ok"):
-            raise RuntimeError("メインプロセスがスライドを描いて測れませんでした")
+            raise RuntimeError(self._kind.failure)
         return result["report"]
 
     def resolve(self, params: dict[str, Any]) -> None:
@@ -119,7 +149,8 @@ class SlideCheckBridge:
 class Backend:
     def __init__(self) -> None:
         self.cloud = CloudBridge()
-        self.slide_check = SlideCheckBridge()
+        self.slide_check = CheckBridge(SLIDE_CHECK)
+        self.html_check = CheckBridge(HTML_CHECK)
         self._local_api: FastAPI | None = None
 
     def local_api(self) -> FastAPI:
@@ -129,8 +160,17 @@ class Backend:
                 data_dir=web_data_dir(),
                 cloud_get=self.cloud.get,
                 slide_check=self.slide_check.check,
+                html_check=self.html_check.check,
             )
         return self._local_api
+
+    def result_resolvers(self) -> dict[str, Callable[[dict[str, Any]], None]]:
+        """バックエンドが頼んだことへの、メインプロセスからの返事（id のない要求）を受け取る先"""
+        return {
+            "cloud_result": self.cloud.resolve,
+            "slide_check_result": self.slide_check.resolve,
+            "html_check_result": self.html_check.resolve,
+        }
 
     async def status(self, emit: Emit, params: dict[str, Any]) -> None:
         signed_in = await asyncio.to_thread(_plan_usage_granted)
@@ -232,6 +272,7 @@ async def serve() -> None:
     logging.basicConfig(stream=sys.stderr, level=logging.INFO)
     backend = Backend()
     handlers = backend.handlers()
+    resolvers = backend.result_resolvers()
     loop = asyncio.get_running_loop()
     reader = asyncio.StreamReader(limit=16 * 1024 * 1024)
     await loop.connect_read_pipe(lambda: asyncio.StreamReaderProtocol(reader), sys.stdin)
@@ -242,11 +283,8 @@ async def serve() -> None:
         request = json.loads(line)
         method = request["method"]
         params = request.get("params", {})
-        if method == "cloud_result":
-            backend.cloud.resolve(params)
-            continue
-        if method == "slide_check_result":
-            backend.slide_check.resolve(params)
+        if resolve := resolvers.get(method):
+            resolve(params)
             continue
         request_id = str(request["id"])
         if method == "cancel":

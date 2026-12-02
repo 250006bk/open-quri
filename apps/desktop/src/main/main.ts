@@ -12,10 +12,10 @@ import {
 } from "electron";
 import path from "node:path";
 import { Backend, type CloudGetRequest } from "./backend";
+import { Checker } from "./checker";
 import * as cloudAuth from "./cloud-auth";
 import { cloudApiUrl, materialsOrigin, invalidSettings } from "./config";
 import { createHandler } from "./router";
-import { SlideChecker, type SlideCheckRequest } from "./slide-checker";
 import { keepSubframesInPlace } from "./subframes";
 import { isolatedWebPreferences } from "./web-preferences";
 
@@ -40,7 +40,8 @@ protocol.registerSchemesAsPrivileged([
 
 let mainWindow: BrowserWindow | null = null;
 let backend: Backend;
-const slideChecker = new SlideChecker(APP_ORIGIN);
+const slideChecker = new Checker(APP_ORIGIN, "slide-check");
+const htmlChecker = new Checker(APP_ORIGIN, "html-check");
 
 function showSetup(): void {
   // 画面の読み込み中に要求がいくつも 401 になっても、準備画面へ戻すのは一度だけにする
@@ -76,21 +77,29 @@ async function cloudGet({ request_id, path: apiPath }: CloudGetRequest): Promise
   backend.write({ method: "cloud_result", params: result });
 }
 
-// バックエンドが生成したスライドを、learning-app と同じ部品で描いて測る
-async function slideCheck({ request_id, markdown }: SlideCheckRequest): Promise<void> {
+// バックエンドが生成した教材を、learning-app と同じ部品で描いて測り、結果を method で返す
+async function runCheck(
+  checker: Checker,
+  method: string,
+  request_id: string,
+  source: string,
+): Promise<void> {
   try {
-    const report = await slideChecker.check(markdown);
-    backend.write({ method: "slide_check_result", params: { request_id, ok: true, report } });
+    const report = await checker.check(source);
+    backend.write({ method, params: { request_id, ok: true, report } });
   } catch (error) {
-    console.error("[slide_check]", error);
-    backend.write({ method: "slide_check_result", params: { request_id, ok: false } });
+    console.error(`[${method}]`, error);
+    backend.write({ method, params: { request_id, ok: false } });
   }
 }
 
 function startBackend(): void {
   backend = new Backend({
     onCloudGet: (request) => void cloudGet(request),
-    onSlideCheck: (request) => void slideCheck(request),
+    onSlideCheck: ({ request_id, markdown }) =>
+      void runCheck(slideChecker, "slide_check_result", request_id, markdown),
+    onHtmlCheck: ({ request_id, html }) =>
+      void runCheck(htmlChecker, "html_check_result", request_id, html),
     onOpenUrl: (url) => {
       const target = URL.parse(url);
       if (target?.protocol === "https:" && target.hostname === CHATGPT_SIGN_IN_HOST) {
@@ -114,7 +123,10 @@ function createWindow(): void {
   });
   mainWindow = window;
   // 検査用の窓は画面に出していないので、残ると window-all-closed が来ずにアプリが終わらない
-  window.on("closed", () => slideChecker.close());
+  window.on("closed", () => {
+    slideChecker.close();
+    htmlChecker.close();
+  });
   // 外部のリンクは OS のブラウザで開き、アプリの画面は app://quri と準備画面の外へ移動させない
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith("https://")) void shell.openExternal(url);

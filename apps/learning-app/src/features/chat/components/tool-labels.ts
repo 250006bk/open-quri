@@ -1,25 +1,39 @@
-import { t } from '@/i18n/messages'
+import { t, type MessageKey } from '@/i18n/messages'
 import type { ToolStep } from '../stores/chatStore'
-import { slideToolKind } from './tool-slide-deck'
+import { artifactToolOf } from './tool-artifact'
 
-/** 新規 tool kind 追加時は `chat_tool_<name>_{running,completed}` を ja/en に追加する。スライドの道具は tool-slide-deck.ts の SLIDE_TOOLS に足す */
-export function getToolLabel(toolName: string, status: ToolStep['status']): string {
-  const running = status === 'running'
+type Labels = readonly [running: MessageKey, completed: MessageKey]
+
+const ARTIFACT_TOOL_LABELS = {
+  slides: {
+    write: ['chat_tool_write_slides_running', 'chat_tool_write_slides_completed'],
+    edit: ['chat_tool_edit_slides_running', 'chat_tool_edit_slides_completed'],
+    restore: [
+      'chat_tool_restore_slide_checkpoint_running',
+      'chat_tool_restore_slide_checkpoint_completed',
+    ],
+  },
+  html: {
+    write: ['chat_tool_write_html_artifact_running', 'chat_tool_write_html_artifact_completed'],
+    edit: ['chat_tool_edit_html_artifact_running', 'chat_tool_edit_html_artifact_completed'],
+    restore: [
+      'chat_tool_restore_html_artifact_checkpoint_running',
+      'chat_tool_restore_html_artifact_checkpoint_completed',
+    ],
+  },
+} as const satisfies Record<string, Record<string, Labels>>
+
+function labelsOf(toolName: string): Labels {
   if (toolName === 'search_materials') {
-    return running
-      ? t('chat_tool_search_materials_running')
-      : t('chat_tool_search_materials_completed')
+    return ['chat_tool_search_materials_running', 'chat_tool_search_materials_completed']
   }
-  switch (slideToolKind(toolName)) {
-    case 'write':
-      return running ? t('chat_tool_write_slides_running') : t('chat_tool_write_slides_completed')
-    case 'edit':
-      return running ? t('chat_tool_edit_slides_running') : t('chat_tool_edit_slides_completed')
-    case 'restore':
-      return running
-        ? t('chat_tool_restore_slide_checkpoint_running')
-        : t('chat_tool_restore_slide_checkpoint_completed')
-    default:
-      return running ? t('chat_tool_default_running') : t('chat_tool_default_completed')
-  }
+  const tool = artifactToolOf(toolName)
+  if (tool) return ARTIFACT_TOOL_LABELS[tool.artifact][tool.kind]
+  return ['chat_tool_default_running', 'chat_tool_default_completed']
+}
+
+/** 新規 tool kind 追加時は `chat_tool_<name>_{running,completed}` を全言語の辞書に追加する。教材を書く道具は tool-artifact.ts の表に足す */
+export function getToolLabel(toolName: string, status: ToolStep['status']): string {
+  const [running, completed] = labelsOf(toolName)
+  return t(status === 'running' ? running : completed)
 }

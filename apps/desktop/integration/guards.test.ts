@@ -1,5 +1,6 @@
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
+import { HTML_CHECK_RETURNED, checkedDocument, openHtmlCheckWindow } from "./helpers/check-window";
 import { openForEachTest } from "./helpers/each-test";
 import {
   REPORTS,
@@ -8,6 +9,7 @@ import {
   reported,
   showArtifact,
   showFileChild,
+  showSameUrlChild,
   stopKeepingSubframesInPlace,
   watchFrameNavigations,
 } from "./helpers/frames";
@@ -78,6 +80,32 @@ describe("デスクトップ版のメインプロセスと preload の守り", (
         .poll(() => reported(page, "protocol"), REPORTS)
         .toEqual({ "file: の枠": "file:" });
       expect(await reported(page, "desktop")).toEqual({ "file: の枠": "undefined" });
+    });
+  });
+
+  describe("検査の窓（AI が書いた HTML教材を、保存する前に動かして確かめる窓）", () => {
+    it("教材の枠では WebRTC を消し、検査の口を公開せず、受け口に何も届かせない", async () => {
+      const running = opened();
+
+      const page = await openHtmlCheckWindow(running, checkedDocument(probingArtifact(running.sinks)));
+
+      await expect.poll(() => reported(page, "webrtc"), REPORTS).toEqual(inArtifactFrames([]));
+      expect(await reported(page, "checkHost")).toEqual(inArtifactFrames("undefined"));
+      expect(await page.evaluate(() => typeof window.quriCheckHost)).toBe("object");
+      expect(running.receivedByBackend()).toContainEqual(HTML_CHECK_RETURNED);
+      expect(await receivedAfterGrace(running.sinks)).toEqual([]);
+    });
+
+    it("枠を外へ移らせない守りが外れても、検査の窓と同じ URL の枠には検査の口を公開しない", async () => {
+      const running = opened();
+      const page = await openHtmlCheckWindow(running, checkedDocument(""));
+      await stopKeepingSubframesInPlace(running.app);
+
+      await showSameUrlChild(page);
+
+      await expect
+        .poll(() => reported(page, "checkHost"), REPORTS)
+        .toEqual({ "app: の枠": "undefined" });
     });
   });
 });

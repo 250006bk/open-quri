@@ -2073,8 +2073,9 @@ describe('useChatStream', () => {
   })
 })
 
-describe('useChatStream がスライドの変更を知らせる', () => {
+describe('useChatStream が教材の変更を知らせる', () => {
   const DECK_ID = '11111111-1111-1111-1111-111111111111'
+  const ARTIFACT_ID = '22222222-2222-2222-2222-222222222222'
 
   function toolEvents(toolName: string, result: string): string[] {
     return [
@@ -2092,13 +2093,16 @@ describe('useChatStream がスライドの変更を知らせる', () => {
     ]
   }
 
-  async function send(events: string[]) {
+  async function sendAndWatch(events: string[]) {
     const slideDeckChanged = vi.fn()
+    const htmlArtifactChanged = vi.fn()
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(createSSEResponse(events))
     const { result } = renderHook(() => useChatStream(), {
       wrapper: ({ children }) => (
         <TestWrapper>
-          <PlatformProvider value={{ slideDeckChanged }}>{children}</PlatformProvider>
+          <PlatformProvider value={{ slideDeckChanged, htmlArtifactChanged }}>
+            {children}
+          </PlatformProvider>
         </TestWrapper>
       ),
     })
@@ -2106,7 +2110,11 @@ describe('useChatStream がスライドの変更を知らせる', () => {
       result.current.sendMessage('直して')
     })
     await waitForStreamComplete('server-thread-1')
-    return slideDeckChanged
+    return { slideDeckChanged, htmlArtifactChanged }
+  }
+
+  async function send(events: string[]) {
+    return (await sendAndWatch(events)).slideDeckChanged
   }
 
   beforeEach(() => {
@@ -2134,5 +2142,16 @@ describe('useChatStream がスライドの変更を知らせる', () => {
 
     expect(notSlides).not.toHaveBeenCalled()
     expect(refused).not.toHaveBeenCalled()
+  })
+
+  it('HTML の教材の道具の結果を受け取ったときは、書き換えた HTML の教材を知らせる', async () => {
+    const result = JSON.stringify({ artifact_id: ARTIFACT_ID, kind: 'html', checkpoint: 2 })
+
+    const { slideDeckChanged, htmlArtifactChanged } = await sendAndWatch(
+      toolEvents('edit_html_artifact', result)
+    )
+
+    expect(htmlArtifactChanged).toHaveBeenCalledExactlyOnceWith(ARTIFACT_ID)
+    expect(slideDeckChanged).not.toHaveBeenCalled()
   })
 })

@@ -34,6 +34,7 @@ from quri_desktop_backend.artifacts import (
     slide_decks_router,
 )
 from quri_desktop_backend.engine import credential_store, model_name
+from quri_desktop_backend.html.tools import HTML_INSTRUCTIONS, VISIBLE_HTML_TOOLS, html_tools
 from quri_desktop_backend.slides.tools import (
     SLIDES_INSTRUCTIONS,
     VISIBLE_SLIDE_TOOLS,
@@ -92,20 +93,30 @@ USAGE_LIMITS = UsageLimits(request_limit=30, tool_calls_limit=24)
 
 
 def create_chat_engine(
-    model: Model, *, slide_deck_repo: ArtifactRepository, slide_check: Check
+    model: Model,
+    *,
+    slide_deck_repo: ArtifactRepository,
+    slide_check: Check,
+    html_artifact_repo: ArtifactRepository,
+    html_check: Check,
 ) -> PydanticAIChatEngine:
     return PydanticAIChatEngine(
         model=model,
         usage_limits=USAGE_LIMITS,
-        extra_tools=slide_tools(repo=slide_deck_repo, check=slide_check),
-        visible_tool_names=VISIBLE_SLIDE_TOOLS,
-        extra_instructions=SLIDES_INSTRUCTIONS,
+        extra_tools=[
+            *slide_tools(repo=slide_deck_repo, check=slide_check),
+            *html_tools(repo=html_artifact_repo, check=html_check),
+        ],
+        visible_tool_names=(*VISIBLE_SLIDE_TOOLS, *VISIBLE_HTML_TOOLS),
+        extra_instructions=f"{SLIDES_INSTRUCTIONS}\n{HTML_INSTRUCTIONS}",
         # スライドの図の種類の書き方。Web 版の回答の図と同じものを、使う種類だけ読み込ませる
         figure_kinds_enabled=True,
     )
 
 
-def create_local_api(*, data_dir: Path, cloud_get: CloudGet, slide_check: Check) -> FastAPI:
+def create_local_api(
+    *, data_dir: Path, cloud_get: CloudGet, slide_check: Check, html_check: Check
+) -> FastAPI:
     data_dir.mkdir(parents=True, exist_ok=True)
     thread_repo = SqliteThreadRepository(init_chat_db(data_dir / "chat.sqlite"))
     slide_deck_repo = ArtifactRepository(data_dir / "materials", kind=SLIDES)
@@ -113,7 +124,13 @@ def create_local_api(*, data_dir: Path, cloud_get: CloudGet, slide_check: Check)
     model = OpenAIResponsesModel(
         model_name(), provider=OpenAIChatGPTProvider(credential_source=credential_store())
     )
-    engine = create_chat_engine(model, slide_deck_repo=slide_deck_repo, slide_check=slide_check)
+    engine = create_chat_engine(
+        model,
+        slide_deck_repo=slide_deck_repo,
+        slide_check=slide_check,
+        html_artifact_repo=html_artifact_repo,
+        html_check=html_check,
+    )
 
     app = FastAPI(title="Quri Desktop local API")
 

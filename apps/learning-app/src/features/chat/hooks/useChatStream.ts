@@ -9,7 +9,7 @@ import { isAttachableReference, type ScopeRef, type ContextReference } from '../
 import { t } from '@/i18n/messages'
 import { useLocaleStore } from '@/stores/localeStore'
 import { generateId, useChatStore, type ChatMessage } from '../stores/chatStore'
-import { slideDeckIdOf } from '../components/tool-slide-deck'
+import { ARTIFACTS, writtenArtifactOf } from '../components/tool-artifact'
 import {
   collectKnownReferenceLabels,
   restoreReferenceLabels,
@@ -24,7 +24,7 @@ export function useChatStream(trackingThreadId?: string) {
   const client = useClient()
   const queryClient = useQueryClient()
   const abortRef = useRef<AbortController | null>(null)
-  const { slideDeckChanged } = usePlatform()
+  const platform = usePlatform()
 
   // スレッドの状態から導出
   const threadEntry = useChatStore((state) =>
@@ -198,8 +198,8 @@ export function useChatStream(trackingThreadId?: string) {
                     .getState()
                     .threads.get(key)
                     ?.toolSteps.find((s) => s.toolCallId === event.toolCallId)
-                  const deckId = step ? slideDeckIdOf(step) : null
-                  if (deckId) slideDeckChanged?.(deckId)
+                  const written = step ? writtenArtifactOf(step) : null
+                  if (written) platform[ARTIFACTS[written.artifact].changed]?.(written.id)
                   store.setStreamingPhase(key, null)
                 } else if (event.type === 'text-start') {
                   if (pendingAssistantMessageId === null) {
@@ -327,7 +327,7 @@ export function useChatStream(trackingThreadId?: string) {
         }
       }
     },
-    [client, queryClient, slideDeckChanged]
+    [client, queryClient, platform]
   )
 
   /** requestToken を即座に返し、SSE ストリーミングはバックグラウンドで実行する。 */

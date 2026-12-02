@@ -10,7 +10,7 @@ from pydantic_ai.messages import ModelMessage, ToolReturnPart
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 from quri_chat_core.application.chat_engine_event import TextDelta
 
-from quri_desktop_backend.artifacts import SLIDES, ArtifactRepository
+from quri_desktop_backend.artifacts import HTML, SLIDES, ArtifactRepository
 from quri_desktop_backend.local_api import create_chat_engine
 
 
@@ -57,6 +57,8 @@ def _answer(loads: list[str], tmp_path: Path) -> tuple[str, list[Any], str]:
         _loading_model(loads, sent),
         slide_deck_repo=ArtifactRepository(tmp_path, kind=SLIDES),
         slide_check=_check,
+        html_artifact_repo=ArtifactRepository(tmp_path, kind=HTML),
+        html_check=_check,
     )
 
     async def collect() -> list[Any]:

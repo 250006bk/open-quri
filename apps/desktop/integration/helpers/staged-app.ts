@@ -15,6 +15,10 @@ export interface RunningApp {
   page: Page;
   /** 窓（枠も含む）のコンソールに出たもの。CSP や sandbox が止めたことはここに出る */
   consoleMessages: string[];
+  /** バックエンドの代わりのプログラムから、メインプロセスへ 1 行送らせる（バックエンドが検査を頼むのと同じ経路） */
+  sendFromBackend(message: object): void;
+  /** メインプロセスがバックエンドへ返した結果を、届いた順に並べたもの */
+  receivedByBackend(): unknown[];
   close(): Promise<void>;
 }
 
@@ -92,7 +96,27 @@ export async function launchApp(): Promise<RunningApp> {
     const consoleMessages: string[] = [];
     page.on("console", (message) => consoleMessages.push(`[${message.type()}] ${message.text()}`));
     await page.waitForLoadState();
-    return { app: launched, page, consoleMessages, close: () => dispose(launched, root) };
+    const backendDir = path.join(appDir, "backend");
+    return {
+      app: launched,
+      page,
+      consoleMessages,
+      // 書きかけを読ませないよう、別の名前で書いてから名前を変える
+      sendFromBackend: (message) => {
+        fs.writeFileSync(path.join(backendDir, "to-main.tmp"), JSON.stringify(message));
+        fs.renameSync(path.join(backendDir, "to-main.tmp"), path.join(backendDir, "to-main.json"));
+      },
+      receivedByBackend: () => {
+        const file = path.join(backendDir, "from-main.jsonl");
+        if (!fs.existsSync(file)) return [];
+        return fs
+          .readFileSync(file, "utf8")
+          .split("\n")
+          .filter(Boolean)
+          .map((line) => JSON.parse(line) as unknown);
+      },
+      close: () => dispose(launched, root),
+    };
   } catch (error) {
     // 窓が開く前に失敗すると呼び出し側は close を呼べないので、ここで片付ける（片付けの失敗で元の失敗を隠さない）
     await dispose(app, root).catch(() => undefined);

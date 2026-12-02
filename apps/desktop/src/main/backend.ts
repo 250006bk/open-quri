@@ -3,9 +3,8 @@ import { app } from "electron";
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import path from "node:path";
 import readline from "node:readline";
-import type { SlideCheckRequest } from "./slide-checker";
 
-// バックエンドからの 1 行。どの要求への応答かを id で示す（cloud_get・slide_check・open_url は id を持たない）
+// バックエンドからの 1 行。どの要求への応答かを id で示す（cloud_get・slide_check・html_check・open_url は id を持たない）
 export interface BackendEvent {
   id?: string;
   event: string;
@@ -15,6 +14,16 @@ export interface BackendEvent {
 export interface CloudGetRequest {
   request_id: string;
   path: string;
+}
+
+export interface SlideCheckRequest {
+  request_id: string;
+  markdown: string;
+}
+
+export interface HtmlCheckRequest {
+  request_id: string;
+  html: string;
 }
 
 type EventHandler = (message: BackendEvent) => void;
@@ -59,6 +68,7 @@ export class Backend {
   constructor(callbacks: {
     onCloudGet: (request: CloudGetRequest) => void;
     onSlideCheck: (request: SlideCheckRequest) => void;
+    onHtmlCheck: (request: HtmlCheckRequest) => void;
     onOpenUrl: (url: string) => void;
     onExit: (code: number | null) => void;
   }) {
@@ -82,6 +92,10 @@ export class Backend {
       }
       if (message.event === "slide_check") {
         callbacks.onSlideCheck(message as unknown as SlideCheckRequest);
+        return;
+      }
+      if (message.event === "html_check") {
+        callbacks.onHtmlCheck(message as unknown as HtmlCheckRequest);
         return;
       }
       if (message.event === "open_url") {
