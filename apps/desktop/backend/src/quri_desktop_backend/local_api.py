@@ -88,7 +88,7 @@ class CloudScopeResolver:
         )
 
 
-# スライドは 1 回の返事で道具を何度も使い、Web 版の上限（道具 6 回）では書いてから問題を直す途中で止まる
+# スライドは 1 回の返事でツールを何度も使い、Web 版の上限（ツール 6 回）では書いてから問題を直す途中で止まる
 USAGE_LIMITS = UsageLimits(request_limit=30, tool_calls_limit=24)
 
 

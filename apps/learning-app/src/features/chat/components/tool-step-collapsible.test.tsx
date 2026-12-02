@@ -20,7 +20,7 @@ function slideStep(overrides: Partial<ToolStep> = {}): ToolStep {
   }
 }
 
-describe('ToolStepCollapsible のスライドの道具', () => {
+describe('ToolStepCollapsible のスライドのツール', () => {
   it('スライドを書き終えたら、何をしたかを出し、開くボタンでそのスライドを開く', async () => {
     const openSlideArtifact = vi.fn()
     render(
@@ -61,7 +61,7 @@ describe('ToolStepCollapsible のスライドの道具', () => {
     expect(screen.queryByRole('button', { name: 'スライドを開く' })).not.toBeInTheDocument()
   })
 
-  it('スライドの道具でなければ、結果に ID があっても開くボタンを出さない', () => {
+  it('スライドのツールでなければ、結果に ID があっても開くボタンを出さない', () => {
     render(
       <PlatformProvider value={{ openSlideArtifact: vi.fn() }}>
         <ToolStepCollapsible step={slideStep({ toolName: 'search_materials' })} />
@@ -93,7 +93,7 @@ function htmlStep(overrides: Partial<ToolStep> = {}): ToolStep {
   }
 }
 
-describe('ToolStepCollapsible の HTML の教材の道具', () => {
+describe('ToolStepCollapsible の HTML の教材のツール', () => {
   it('HTML の教材を作り終えたら、何をしたかを出し、開くボタンでその教材を開く', async () => {
     const openHtmlArtifact = vi.fn()
     const openSlideArtifact = vi.fn()
@@ -103,14 +103,14 @@ describe('ToolStepCollapsible の HTML の教材の道具', () => {
       </PlatformProvider>
     )
 
-    expect(screen.getByText('HTML の教材を作りました')).toBeInTheDocument()
+    expect(screen.getByText('HTML教材を作りました')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'スライドを開く' })).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'HTML の教材を開く' }))
+    await userEvent.click(screen.getByRole('button', { name: 'HTML教材を開く' }))
     expect(openHtmlArtifact).toHaveBeenCalledWith(ARTIFACT_ID)
     expect(openSlideArtifact).not.toHaveBeenCalled()
   })
 
-  it('直す・戻す道具も、何をしたかを出す', () => {
+  it('直す・戻すツールも、何をしたかを出す', () => {
     render(
       <PlatformProvider value={{ openHtmlArtifact: vi.fn() }}>
         <ToolStepCollapsible
@@ -125,9 +125,9 @@ describe('ToolStepCollapsible の HTML の教材の道具', () => {
       </PlatformProvider>
     )
 
-    expect(screen.getByText('HTML の教材を直しました')).toBeInTheDocument()
-    expect(screen.getByText('HTML の教材を直しています...')).toBeInTheDocument()
-    expect(screen.getByText('HTML の教材を前の状態に戻しました')).toBeInTheDocument()
+    expect(screen.getByText('HTML教材を直しました')).toBeInTheDocument()
+    expect(screen.getByText('HTML教材を直しています...')).toBeInTheDocument()
+    expect(screen.getByText('HTML教材を前の状態に戻しました')).toBeInTheDocument()
   })
 
   it('断られたとき（結果が JSON でない）や HTML の教材を開けない場所では、開くボタンを出さない', () => {
@@ -148,6 +148,6 @@ describe('ToolStepCollapsible の HTML の教材の道具', () => {
       </>
     )
 
-    expect(screen.queryByRole('button', { name: 'HTML の教材を開く' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'HTML教材を開く' })).not.toBeInTheDocument()
   })
 })

@@ -1,7 +1,7 @@
 """図の種類の書き方の読み込みを、渡された上限とは別の枠で数える。
 
-load_capability も道具の 1 回に数えられ、読み込んだ後にもう 1 回モデルに要求する。
-渡された上限（検索と回答根拠の申告の分）を図のために減らさず、ほかの道具や要求には増やさない。
+load_capability もツールの 1 回に数えられ、読み込んだ後にもう 1 回モデルに要求する。
+渡された上限（検索と回答根拠の申告の分）を図のために減らさず、ほかのツールや要求には増やさない。
 1 回答で読み込める図の種類は 2 つまでで、3 つ目は読み込まずに、文章で答えを続けるようモデルに返す。
 """
 
@@ -42,7 +42,7 @@ class FigureLoadLimits(AbstractCapability[Any]):
     limits: UsageLimits
 
     def run_limits(self) -> UsageLimits:
-        """agent.run に渡す上限。道具の回数はこの capability が数え、要求は図の読み込みの分を足す"""
+        """agent.run に渡す上限。ツールの回数はこの capability が数え、要求は図の読み込みの分を足す"""
         request_limit = self.limits.request_limit
         return dataclasses.replace(
             self.limits,
@@ -146,7 +146,7 @@ def _tool_calls(messages: list[ModelMessage]) -> list[ToolCallPart]:
 def _figure_load_responses(messages: list[ModelMessage]) -> int:
     """図の種類の読み込みだけをした応答の数。この応答の分だけ、モデルへの要求が増える
 
-    同じ応答でほかの道具も呼んだときは、その道具のためにも次の要求がいるので数えない。
+    同じ応答でほかのツールも呼んだときは、そのツールのためにも次の要求がいるので数えない。
     """
     counted = {call.tool_call_id for call in _tool_calls(messages)}
     responses = 0
@@ -164,7 +164,7 @@ def _figure_load_responses(messages: list[ModelMessage]) -> int:
 
 
 def _figure_loads(calls: list[ToolCallPart]) -> list[ToolCallPart]:
-    """図の種類の読み込み（断ったものを含む）。図以外の capability の読み込みは、ほかの道具と同じく数える"""
+    """図の種類の読み込み（断ったものを含む）。図以外の capability の読み込みは、ほかのツールと同じく数える"""
     return [
         call
         for call in calls

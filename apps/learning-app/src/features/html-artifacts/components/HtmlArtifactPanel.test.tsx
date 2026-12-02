@@ -156,8 +156,8 @@ describe('HtmlArtifactPanel', () => {
     useHtmlArtifactPanelStore.getState().openArtifact(ARTIFACT_ID)
     renderPanel()
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('HTML の教材を読み込めませんでした')
-    await userEvent.click(screen.getByRole('button', { name: 'HTML の教材を閉じる' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('HTML教材を読み込めませんでした')
+    await userEvent.click(screen.getByRole('button', { name: 'HTML教材を閉じる' }))
 
     expect(useHtmlArtifactPanelStore.getState().artifactId).toBeNull()
   })
@@ -167,7 +167,7 @@ describe('HtmlArtifactPanel', () => {
     useHtmlArtifactPanelStore.getState().openArtifact(ARTIFACT_ID)
     renderPanel()
 
-    await userEvent.click(await screen.findByRole('button', { name: 'HTML の教材を閉じる' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'HTML教材を閉じる' }))
 
     expect(useHtmlArtifactPanelStore.getState().artifactId).toBeNull()
   })

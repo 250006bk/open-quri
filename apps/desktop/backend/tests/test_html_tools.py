@@ -1,4 +1,4 @@
-"""チャットの AI に渡す HTML の教材の道具（読む・書く・置き換える・書き直す・前のチェックポイントに戻す）のテスト"""
+"""チャットの AI に渡す HTML の教材のツール（読む・書く・置き換える・書き直す・前のチェックポイントに戻す）のテスト"""
 
 import asyncio
 import json
@@ -414,7 +414,7 @@ def test_書き方には_外から読み込まないことと結果の知らせ�
     assert "外から読み込まない" in guide
 
 
-def test_画面に出す道具は_教材を書き換える道具だけ(repo: ArtifactRepository) -> None:
+def test_画面に出すツールは_教材を書き換えるツールだけ(repo: ArtifactRepository) -> None:
     names = set(_tools(repo))
 
     assert set(VISIBLE_HTML_TOOLS) == names - {

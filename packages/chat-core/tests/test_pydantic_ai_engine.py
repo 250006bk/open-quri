@@ -404,7 +404,7 @@ class TestFiguresEnabled:
         assert json.dumps(figure) in text
 
     async def test_図の種類の読み込みは渡した上限とは別に数える(self) -> None:
-        # load_capability も道具の 1 回に数えられるので、図の分だけ上限を足す
+        # load_capability もツールの 1 回に数えられるので、図の分だけ上限を足す
         sent: list[list[ModelMessage]] = []
         engine = PydanticAIChatEngine(
             model=self._loading_figure_model(
@@ -442,7 +442,9 @@ class TestFiguresEnabled:
 
         return FunctionModel(stream_function=stream)
 
-    async def test_図の種類を読み込まなければ_ほかの道具は渡した上限までしか呼べない(self) -> None:
+    async def test_図の種類を読み込まなければ_ほかのツールは渡した上限までしか呼べない(
+        self,
+    ) -> None:
         engine = PydanticAIChatEngine(
             model=self._calling_tool_model(calls=2),
             figures_enabled=True,
@@ -466,7 +468,9 @@ class TestFiguresEnabled:
         with pytest.raises(UsageLimitExceeded):
             _ = [e async for e in engine.stream_response("質問", (), resolved_scope=None)]
 
-    async def test_図以外のcapabilityの読み込みはほかの道具と同じく渡した上限で数える(self) -> None:
+    async def test_図以外のcapabilityの読み込みはほかのツールと同じく渡した上限で数える(
+        self,
+    ) -> None:
         engine = PydanticAIChatEngine(
             model=self._loading_figure_model(["outline"], "答えです。", [], []),
             figures_enabled=True,
@@ -521,7 +525,7 @@ class TestFiguresEnabled:
     async def test_同じ応答で図の種類を2つ読み込んでも_足すモデルへの要求は1回分(self) -> None:
         # 読み込みのために増えた応答は 1 回なので、ほかの処理に使える要求は渡した上限のまま
         def lookup(a: int) -> str:
-            """値を調べる（テスト用の道具）"""
+            """値を調べる（テスト用のツール）"""
             return f"ok {a}"
 
         async def stream(
@@ -640,7 +644,7 @@ class TestFiguresEnabled:
         executed: list[int] = []
 
         def lookup(a: int) -> str:
-            """値を調べる（テスト用の道具）"""
+            """値を調べる（テスト用のツール）"""
             executed.append(a)
             return "ok"
 
@@ -1276,12 +1280,12 @@ class TestTokenUsage:
 
 
 async def _make_slides(title: str, brief: str) -> str:  # noqa: ARG001 -- 引数名がツールのスキーマになる
-    """スライドを作る（テスト用の道具）"""
+    """スライドを作る（テスト用のツール）"""
     return "スライドを作りました"
 
 
 class TestExtraToolsAndInstructions:
-    """検索以外の道具（デスクトップ版のスライドの道具など）と、追加の指示"""
+    """検索以外のツール（デスクトップ版のスライドのツールなど）と、追加の指示"""
 
     async def test_extra_tool_is_offered_and_its_steps_are_shown_when_visible(self) -> None:
         engine = PydanticAIChatEngine(
@@ -1363,7 +1367,7 @@ class TestCapabilities:
         _, last_messages = sent[-1]
         assert "章は 3〜4 個にする。" in _sent_text(last_messages)
 
-    async def test_読み込みは画面に道具の動きとして出さない(self) -> None:
+    async def test_読み込みは画面にツールの動きとして出さない(self) -> None:
         async def stream(
             messages: list[ModelMessage],
             info: AgentInfo,  # noqa: ARG001 -- FunctionModel の呼び出しの形

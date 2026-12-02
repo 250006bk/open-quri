@@ -126,7 +126,7 @@ describe('SlideArtifactPanel', () => {
     )
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      /\d{1,2}:\d{2} の編集を読み込めませんでした/
+      /\d{1,2}:\d{2}の編集を読み込めませんでした/
     )
     await userEvent.click(screen.getByRole('button', { name: '最新に戻る' }))
     expect(

@@ -90,7 +90,7 @@ class TestFigureInstructions:
         assert "figure-<kind>" in FIGURE_INSTRUCTIONS
 
     def test_読み込めるのは一覧にあるcapabilityだけと伝える(self) -> None:
-        # 検索の道具がないと、モデルが keyword_search を読み込もうとして回答ごと失敗した（#334）
+        # 検索のツールがないと、モデルが keyword_search を読み込もうとして回答ごと失敗した（#334）
         assert "Pass `load_capability` only an id from the list of capabilities" in (
             FIGURE_INSTRUCTIONS
         )

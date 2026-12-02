@@ -275,9 +275,9 @@ class PydanticAIChatEngine:
     ):
         """
         Args:
-            extra_tools: 検索以外に AI に渡す道具（デスクトップ版のスライドの道具など）。スコープに依存しない
-            visible_tool_names: 検索の道具に加えて、画面に道具の動きを出す道具の名前
-            extra_instructions: 基本の指示の後に足す指示（道具の使い方など）
+            extra_tools: 検索以外に AI に渡すツール（デスクトップ版のスライドのツールなど）。スコープに依存しない
+            visible_tool_names: 検索のツールに加えて、画面にツールの動きを出すツールの名前
+            extra_instructions: 基本の指示の後に足す指示（ツールの使い方など）
             capabilities: AI に渡す capability（使うときだけ読み込ませる書き方とツールなど）。
                 defer_loading=True のものは、AI が load_capability で読み込むまで一覧の 1 行だけを渡す
             figure_kinds_enabled: 回答には図を書かせず、図の種類の書き方だけを読み込めるようにする

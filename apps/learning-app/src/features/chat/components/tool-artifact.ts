@@ -5,7 +5,7 @@ type Artifact = 'slides' | 'html'
 type ToolKind = 'write' | 'edit' | 'restore'
 type ArtifactTool = Readonly<{ artifact: Artifact; kind: ToolKind }>
 
-/** デスクトップ版の手元のバックエンドが持つ、教材を書く道具。書き終えた結果は教材の ID を含む JSON の文字列、断ったときは JSON でない文 */
+/** デスクトップ版の手元のバックエンドが持つ、教材を書くツール。書き終えた結果は教材の ID を含む JSON の文字列、断ったときは JSON でない文 */
 const ARTIFACT_TOOLS: Readonly<Record<string, ArtifactTool>> = {
   write_slide_artifact: { artifact: 'slides', kind: 'write' },
   rewrite_slide_artifact: { artifact: 'slides', kind: 'edit' },
@@ -32,7 +32,7 @@ export function artifactToolOf(toolName: string): ArtifactTool | null {
   return Object.hasOwn(ARTIFACT_TOOLS, toolName) ? ARTIFACT_TOOLS[toolName] : null
 }
 
-/** 教材の道具が書き終えた教材。書いている途中や、変更しなかったとき（結果が JSON でない）は null */
+/** 教材のツールが書き終えた教材。書いている途中や、変更しなかったとき（結果が JSON でない）は null */
 export function writtenArtifactOf(step: ToolStep): { artifact: Artifact; id: string } | null {
   const tool = artifactToolOf(step.toolName)
   const result = step.output?.result

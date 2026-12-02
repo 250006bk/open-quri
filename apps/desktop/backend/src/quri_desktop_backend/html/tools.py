@@ -1,4 +1,4 @@
-"""チャットの AI が HTML の教材を読み書きする道具（コードを直す Read・Edit・Write にならう）と、その使い方の指示"""
+"""チャットの AI が HTML の教材を読み書きするツール（コードを直す Read・Edit・Write にならう）と、その使い方の指示"""
 
 import json
 from collections.abc import Awaitable, Callable
@@ -13,7 +13,7 @@ from quri_desktop_backend.artifacts import HTML, ArtifactRepository
 # HTML をメインプロセスに囲って描き、確かめてもらう（server.HTML_CHECK の CheckBridge.check）
 Check = Callable[[str], Awaitable[dict[str, Any]]]
 
-# 道具の動きを画面に出すもの（learning-app が結果から教材を開く）。読むだけの道具は出さない
+# ツールの動きを画面に出すもの（learning-app が結果から教材を開く）。読むだけのツールは出さない
 VISIBLE_HTML_TOOLS = (
     "write_html_artifact",
     "rewrite_html_artifact",
@@ -32,8 +32,8 @@ HTML_INSTRUCTIONS = """\
 4. 直すときは、read_html_artifact で今の原稿を読んでから直す。
    - 一部を直す: edit_html_artifact（原稿の中の文字列を置き換える。old_string は 1 か所に決まるだけ書き、行番号は含めない）
    - 作りから変える: rewrite_html_artifact で全体を書き直す
-   直す道具には、読んだときの content_hash（read_html_artifact の先頭にある）を base_hash に渡す。道具の結果の content_hash が、次に直すときの base_hash になる。直す道具を同時に呼ばず、1 つずつ結果を見てから次を呼ぶ。
-5. 道具の結果は次の会話に残らないので、artifact_id が分からなければ list_html_artifacts で探す（学ぶ人に ID を聞かない）。前の状態に戻して（元に戻して）と言われたら restore_html_artifact_checkpoint を呼ぶ。
+   直すツールには、読んだときの content_hash（read_html_artifact の先頭にある）を base_hash に渡す。ツールの結果の content_hash が、次に直すときの base_hash になる。直すツールを同時に呼ばず、1 つずつ結果を見てから次を呼ぶ。
+5. ツールの結果は次の会話に残らないので、artifact_id が分からなければ list_html_artifacts で探す（学ぶ人に ID を聞かない）。前の状態に戻して（元に戻して）と言われたら restore_html_artifact_checkpoint を呼ぶ。
 6. 結果に problems があれば直す。2 回直しても残るときは、直しきれなかったことを学ぶ人に伝える。
 
 教材の中身は教材の欄に出るので、回答に HTML を貼らない。

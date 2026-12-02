@@ -1,8 +1,8 @@
-"""HTML の教材の道具の性質のテスト（Hypothesis）
+"""HTML の教材のツールの性質のテスト（Hypothesis）
 
-道具の呼び出しの並びを、チェックポイントごとの原稿の一覧という模型と比べ、断った呼び出しは
-教材の置き場所のファイルを 1 バイトも変えないことを確かめる。あわせて、読む道具で読んだとおりの
-文字列で、置き換える道具が直せることを確かめる。
+ツールの呼び出しの並びを、チェックポイントごとの原稿の一覧という模型と比べ、断った呼び出しは
+教材の置き場所のファイルを 1 バイトも変えないことを確かめる。あわせて、読むツールで読んだとおりの
+文字列で、置き換えるツールが直せることを確かめる。
 """
 
 import asyncio
@@ -93,7 +93,7 @@ class HtmlToolsMachine(RuleBasedStateMachine):
         self.runs = itertools.count()
         # 教材ごとのチェックポイント（原稿と、保存した返事の run_id）。最後が最新
         self.model: dict[str, list[tuple[str, str]]] = {}
-        # 原稿ごとの、道具が返した・読んだ content_hash（古い base_hash を作るのにも使う）
+        # 原稿ごとの、ツールが返した・読んだ content_hash（古い base_hash を作るのにも使う）
         self.hashes: dict[str, str] = {}
 
     def teardown(self) -> None:
@@ -109,7 +109,7 @@ class HtmlToolsMachine(RuleBasedStateMachine):
         assert self.hashes.setdefault(html, content_hash) == content_hash
 
     def _base_hash(self, data: st.DataObject, artifact_id: str) -> tuple[str, bool]:
-        """直す道具に渡す base_hash と、それが今の原稿のものか"""
+        """直すツールに渡す base_hash と、それが今の原稿のものか"""
         current = self.model[artifact_id][-1][0]
         older = sorted({html for html, _ in self.model[artifact_id]} - {current} & set(self.hashes))
         choice = data.draw(
@@ -124,7 +124,7 @@ class HtmlToolsMachine(RuleBasedStateMachine):
         return data.draw(st.text(max_size=12)), False
 
     def _call(self, name: str, failure: Exception | None, *args: Any, **kwargs: Any) -> str | None:
-        """道具を呼ぶ。断ったら None を返し、教材の置き場所のファイルが 1 バイトも変わっていないことを確かめる"""
+        """ツールを呼ぶ。断ったら None を返し、教材の置き場所のファイルが 1 バイトも変わっていないことを確かめる"""
         before = _tree(self.root)
         self.check.failure = failure
         try:

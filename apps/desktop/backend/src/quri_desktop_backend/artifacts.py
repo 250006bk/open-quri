@@ -138,7 +138,7 @@ class ArtifactRepository:
         if previous_file is not None:
             (folder / _LOCAL / "checkpoints" / previous_file).unlink(missing_ok=True)
 
-    # API は最新の原稿のファイル（書き出しやほかの道具で開くための写し）ではなく、一覧が指すチェックポイントから読む
+    # API は最新の原稿のファイル（書き出しやほかのアプリで開くための写し）ではなく、一覧が指すチェックポイントから読む
     def _read_checkpoint(self, folder: FilePath, entry: dict[str, Any]) -> str:
         file = entry.get("file", f"{entry['checkpoint']}{self._kind.extension}")
         return (folder / _LOCAL / "checkpoints" / file).read_text(encoding="utf-8", newline="")

@@ -2125,7 +2125,7 @@ describe('useChatStream が教材の変更を知らせる', () => {
     vi.restoreAllMocks()
   })
 
-  it('スライドの道具の結果を受け取ったときに、書き換えたスライドを知らせる', async () => {
+  it('スライドのツールの結果を受け取ったときに、書き換えたスライドを知らせる', async () => {
     const result = JSON.stringify({ artifact_id: SLIDE_ID, title: '第1週', checkpoint: 2 })
 
     const slideArtifactChanged = await send(toolEvents('edit_slide_artifact', result))
@@ -2133,7 +2133,7 @@ describe('useChatStream が教材の変更を知らせる', () => {
     expect(slideArtifactChanged).toHaveBeenCalledExactlyOnceWith(SLIDE_ID)
   })
 
-  it('スライドの道具でなかったり、変更しなかったりしたときは知らせない', async () => {
+  it('スライドのツールでなかったり、変更しなかったりしたときは知らせない', async () => {
     const notSlides = await send(
       toolEvents('search_materials', JSON.stringify({ artifact_id: SLIDE_ID }))
     )
@@ -2146,7 +2146,7 @@ describe('useChatStream が教材の変更を知らせる', () => {
     expect(refused).not.toHaveBeenCalled()
   })
 
-  it('HTML の教材の道具の結果を受け取ったときは、書き換えた HTML の教材を知らせる', async () => {
+  it('HTML の教材のツールの結果を受け取ったときは、書き換えた HTML の教材を知らせる', async () => {
     const result = JSON.stringify({ artifact_id: ARTIFACT_ID, kind: 'html', checkpoint: 2 })
 
     const { slideArtifactChanged, htmlArtifactChanged } = await sendAndWatch(

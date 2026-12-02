@@ -1,4 +1,4 @@
-"""チャットの AI がスライドを読み書きする道具（コードを直す Read・Edit・Write にならう）と、その使い方の指示"""
+"""チャットの AI がスライドを読み書きするツール（コードを直す Read・Edit・Write にならう）と、その使い方の指示"""
 
 import json
 from collections.abc import Awaitable, Callable
@@ -14,7 +14,7 @@ from quri_desktop_backend.slides.deck_text import insert_bodies, join_slides, sp
 # 原稿をメインプロセスに描いて測ってもらう（server.SLIDE_CHECK の CheckBridge.check）
 Check = Callable[[str], Awaitable[dict[str, Any]]]
 
-# 道具の動きを画面に出すもの（learning-app が結果からスライドを開く）。読むだけの道具は出さない
+# ツールの動きを画面に出すもの（learning-app が結果からスライドを開く）。読むだけのツールは出さない
 VISIBLE_SLIDE_TOOLS = (
     "write_slide_artifact",
     "rewrite_slide_artifact",
@@ -36,8 +36,8 @@ SLIDES_INSTRUCTIONS = """\
    - 一部を直す: edit_slide_artifact（原稿の中の文字列を置き換える。old_string は 1 か所に決まるだけ書く）
    - スライドを足す・消す: insert_slides・delete_slides
    - 構成から変える: rewrite_slide_artifact で全体を書き直す
-   直す道具には、読んだときの content_hash（read_slide_artifact の先頭にある）を base_hash に渡す。道具の結果の content_hash が、次に直すときの base_hash になる。直す道具を同時に呼ばず、1 つずつ結果を見てから次を呼ぶ。
-5. 道具の結果は次の会話に残らないので、artifact_id が分からなければ list_slide_artifacts で探す（学ぶ人に ID を聞かない）。前の状態に戻して（元に戻して）と言われたら restore_slide_artifact_checkpoint を呼ぶ。
+   直すツールには、読んだときの content_hash（read_slide_artifact の先頭にある）を base_hash に渡す。ツールの結果の content_hash が、次に直すときの base_hash になる。直すツールを同時に呼ばず、1 つずつ結果を見てから次を呼ぶ。
+5. ツールの結果は次の会話に残らないので、artifact_id が分からなければ list_slide_artifacts で探す（学ぶ人に ID を聞かない）。前の状態に戻して（元に戻して）と言われたら restore_slide_artifact_checkpoint を呼ぶ。
 6. 結果に problems があれば、そのスライドを直す。2 回直しても残るときは、直しきれなかったことを学ぶ人に伝える。
 
 スライドの中身はスライドの欄に出るので、回答に原稿を貼らない。
