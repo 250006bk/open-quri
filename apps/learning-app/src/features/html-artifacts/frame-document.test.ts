@@ -36,7 +36,7 @@ describe('buildFrameDocument', () => {
     const frame = buildFrameDocument(authored, { check: false })
     const doc = parse(frame)
 
-    expect(frame.endsWith(authored.replace('<script>', '<script nonce=quri>'))).toBe(true)
+    expect(frame.endsWith(authored.replace('<script>', '<script nonce=quri >'))).toBe(true)
     expect(doc.documentElement.lang).toBe('ja')
     expect(doc.title).toBe('クイズ')
     expect(doc.body.querySelector('button')?.textContent).toBe('次へ')
@@ -56,7 +56,7 @@ describe('buildFrameDocument', () => {
     const authoredCode = doc.querySelectorAll('script')[1].textContent
 
     expect(authoredCode).toBe(
-      code.replace('<script>', '<script nonce=quri>').replace('<SCRIPT ', '<script nonce=quri ')
+      code.replace('<script>', '<script nonce=quri >').replace('<SCRIPT ', '<SCRIPT nonce=quri  ')
     )
     expect(() => new Function(authoredCode)).not.toThrow()
   })

@@ -89,8 +89,8 @@ const hostScript = (check: boolean) =>
     .filter(Boolean)
     .join(' ')
 
-// 教材の script 要素に nonce を足す（引用符を使わないのは、スクリプトの文字列の中の <script を壊さないため）。行は増やさない
-const withNonce = (html: string) => html.replace(/<script(?=[\s/>])/gi, `<script nonce=${NONCE}`)
+// 教材の script の開始タグに nonce を足す（引用符を使わないのは、スクリプトの文字列の中の <script を壊さないため）。後ろに空白を置いて <script/> の / を nonce の値にせず、HTML がタグ名の終わりとする文字の前だけを見る。行は増やさない
+const withNonce = (html: string) => html.replace(/<script(?=[\t\n\f\r />])/gi, `$& nonce=${NONCE} `)
 
 /** sandbox="allow-scripts" の枠の srcdoc（表示と検査で同じもの）。教材の文書は後ろに付け、CSP と口を教材のどのコードよりも先に効かせる */
 export function buildFrameDocument(html: string, options: { check: boolean }): string {
