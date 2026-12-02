@@ -257,6 +257,22 @@ class HtmlToolsMachine(RuleBasedStateMachine):
         )
         assert result is None
 
+    @rule(artifact_id=artifact_ids, replace_all=st.booleans())
+    def edit_with_empty_old_string(self, artifact_id: str, replace_all: bool) -> None:
+        # 空の文字列は原稿のどこにでも「ある」ので、断らないと replace_all で全部の文字の間に差し込まれる。edit の規則では稀にしか重ならない
+        content_hash = _hash_in(self.tools["read_html_artifact"](artifact_id=artifact_id))
+        result = self._call(
+            "edit_html_artifact",
+            None,
+            self._ctx(),
+            artifact_id,
+            content_hash,
+            old_string="",
+            new_string="c",
+            replace_all=replace_all,
+        )
+        assert result is None
+
     @rule(artifact_id=artifact_ids, data=st.data(), failure=failures, same_run=st.booleans())
     def restore(
         self, artifact_id: str, data: st.DataObject, failure: Exception | None, same_run: bool

@@ -1,7 +1,5 @@
 """チャットの AI がスライドを読み書きする道具（コードを直す Read・Edit・Write にならう）と、その使い方の指示"""
 
-import asyncio
-import hashlib
 import json
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -9,7 +7,8 @@ from typing import Any
 
 from pydantic_ai import RunContext
 
-from quri_desktop_backend.artifacts import SLIDES, Artifact, ArtifactRepository
+from quri_desktop_backend.artifact_tools import ArtifactEditor, Refused, content_hash
+from quri_desktop_backend.artifacts import SLIDES, ArtifactRepository
 from quri_desktop_backend.slides.deck_text import insert_bodies, join_slides, split_slides
 
 # 原稿をメインプロセスに描いて測ってもらう（server.SLIDE_CHECK の CheckBridge.check）
@@ -45,7 +44,6 @@ SLIDES_INSTRUCTIONS = """\
 """
 
 _GUIDE = Path(__file__).parent / "guide.md"
-_NOT_FOUND = "変更していません: そのスライドは見つかりません。list_slide_artifacts で artifact_id を確かめてください。"
 
 
 def _problems(report: dict[str, Any]) -> list[str]:
@@ -65,80 +63,29 @@ def _lf(text: str) -> str:
     return text.replace("\r\n", "\n")
 
 
-def _content_hash(markdown: str) -> str:
-    return hashlib.sha256(markdown.encode()).hexdigest()[:12]
-
-
-def _stale(artifact: Artifact, base_hash: str) -> str | None:
-    if base_hash == _content_hash(artifact.source):
-        return None
-    return (
-        "変更していません: 読んだ後に原稿が変わっています（同時に別の直しをした、学ぶ人が前のチェックポイントに戻したなど）。"
-        "read_slide_artifact で読み直してから直してください。"
-    )
-
-
-def _result(
-    artifact_id: str, title: str, checkpoint: int, markdown: str, problems: list[str]
-) -> str:
-    return json.dumps(
-        {
-            "artifact_id": artifact_id,
-            "kind": SLIDES.name,
-            "title": title,
-            "checkpoint": checkpoint,
-            "content_hash": _content_hash(markdown),
-            "slide_count": len(split_slides(markdown)[1]),
-            "problems": problems,
-        },
-        ensure_ascii=False,
-    )
-
-
-class _Refused(Exception):
-    """変更せずに断る（理由は AI に返す）"""
-
-
 class SlideTools:
     def __init__(self, *, repo: ArtifactRepository, check: Check) -> None:
         self._repo = repo
         self._check = check
-        self._locks: dict[str, asyncio.Lock] = {}
+        self._editor = ArtifactEditor(
+            repo=repo,
+            kind=SLIDES.name,
+            inspect=self._inspect,
+            noun="そのスライド",
+            list_tool="list_slide_artifacts",
+            read_tool="read_slide_artifact",
+        )
 
-    async def _change(
-        self,
-        ctx: RunContext[Any],
-        artifact_id: str,
-        base_hash: str | None,
-        transform: Callable[[str], str],
-    ) -> str:
-        # 読む・確かめる・直す・測る・保存するまでを教材ごとに 1 つずつ行い、同時に呼ばれた直しが互いを消さないようにする
-        async with self._locks.setdefault(artifact_id, asyncio.Lock()):
-            artifact = self._repo.get(artifact_id)
-            if artifact is None:
-                return _NOT_FOUND
-            if base_hash is not None and (stale := _stale(artifact, base_hash)):
-                return stale
-            try:
-                markdown = transform(artifact.source)
-            except _Refused as refused:
-                return str(refused)
-            return await self._save(ctx, artifact, markdown)
-
-    async def _measure(self, markdown: str) -> list[str] | str:
-        """メインプロセスで描いて測った問題。測れなかったときは、変更せずに断る文"""
+    async def _inspect(self, markdown: str) -> dict[str, Any]:
+        """メインプロセスで描いて測り、結果に足す枚数と問題を返す。測れなかったときは変更せずに断る"""
         try:
-            return _problems(await self._check(markdown))
+            report = await self._check(markdown)
         # メインプロセスが測れなかった・時間切れ（CheckBridge）
         except (RuntimeError, TimeoutError) as error:
-            return f"変更していません: スライドを描いて測れませんでした（{error}）。少し待ってから、もう一度呼んでください。"
-
-    async def _save(self, ctx: RunContext[Any], artifact: Artifact, markdown: str) -> str:
-        problems = await self._measure(markdown)
-        if isinstance(problems, str):
-            return problems
-        checkpoint = self._repo.add_checkpoint(artifact.id, source=markdown, run_id=ctx.run_id)
-        return _result(artifact.id, artifact.title, checkpoint, markdown, problems)
+            raise Refused(
+                f"変更していません: スライドを描いて測れませんでした（{error}）。少し待ってから、もう一度呼んでください。"
+            ) from error
+        return {"slide_count": len(split_slides(markdown)[1]), "problems": _problems(report)}
 
     def read_slide_artifact_guide(self) -> str:
         """スライドの原稿（Marp の Markdown）の書き方を読む。原稿を書く前に読む。"""
@@ -172,12 +119,11 @@ class SlideTools:
         """
         artifact = self._repo.get(artifact_id)
         if artifact is None:
-            return _NOT_FOUND
+            return self._editor.not_found
         front, slides = split_slides(artifact.source)
         last = len(slides) if end is None else min(end, len(slides))
-        content_hash = _content_hash(artifact.source)
         parts = [
-            f"「{artifact.title}」 チェックポイント {artifact.current_checkpoint}（全 {len(slides)} 枚、content_hash {content_hash}）"
+            f"「{artifact.title}」 チェックポイント {artifact.current_checkpoint}（全 {len(slides)} 枚、content_hash {content_hash(artifact.source)}）"
         ]
         if start <= 1:
             parts.append(f"[front matter]\n{front.strip()}")
@@ -194,12 +140,7 @@ class SlideTools:
             title: スライドの題
             markdown: 原稿全体（front matter から最後のスライドまで）
         """
-        markdown = _lf(markdown)
-        problems = await self._measure(markdown)
-        if isinstance(problems, str):
-            return problems
-        artifact_id = self._repo.create(title=title, source=markdown, run_id=ctx.run_id)
-        return _result(artifact_id, title, 1, markdown, problems)
+        return await self._editor.create(ctx, title, _lf(markdown))
 
     async def rewrite_slide_artifact(
         self, ctx: RunContext[Any], artifact_id: str, base_hash: str, markdown: str
@@ -211,7 +152,7 @@ class SlideTools:
             base_hash: 読んだときの content_hash
             markdown: 書き直した原稿全体（front matter から最後のスライドまで）
         """
-        return await self._change(ctx, artifact_id, base_hash, lambda _: _lf(markdown))
+        return await self._editor.change(ctx, artifact_id, base_hash, lambda _: _lf(markdown))
 
     async def edit_slide_artifact(
         self,
@@ -232,23 +173,9 @@ class SlideTools:
             new_string: 置き換えた後の文字列
             replace_all: すべての箇所を置き換えるか
         """
-
-        old_string, new_string = _lf(old_string), _lf(new_string)
-
-        def replace(markdown: str) -> str:
-            count = markdown.count(old_string) if old_string else 0
-            if count == 0:
-                raise _Refused(
-                    "変更していません: old_string が原稿に見つかりません。read_slide_artifact で原稿を確かめてください。"
-                )
-            if count > 1 and not replace_all:
-                raise _Refused(
-                    f"変更していません: old_string が {count} か所にあります。前後を含めて 1 か所に決まるようにするか、"
-                    "replace_all を true にしてください。"
-                )
-            return markdown.replace(old_string, new_string, -1 if replace_all else 1)
-
-        return await self._change(ctx, artifact_id, base_hash, replace)
+        return await self._editor.replace(
+            ctx, artifact_id, base_hash, _lf(old_string), _lf(new_string), replace_all
+        )
 
     async def insert_slides(
         self, ctx: RunContext[Any], artifact_id: str, base_hash: str, after: int, markdown: str
@@ -265,10 +192,10 @@ class SlideTools:
         def insert(current: str) -> str:
             front, slides = split_slides(current)
             if not 0 <= after <= len(slides):
-                raise _Refused(f"変更していません: after は 0〜{len(slides)} で指定してください。")
+                raise Refused(f"変更していません: after は 0〜{len(slides)} で指定してください。")
             return join_slides(front, insert_bodies(slides, after, split_slides(_lf(markdown))[1]))
 
-        return await self._change(ctx, artifact_id, base_hash, insert)
+        return await self._editor.change(ctx, artifact_id, base_hash, insert)
 
     async def delete_slides(
         self,
@@ -291,13 +218,13 @@ class SlideTools:
             front, slides = split_slides(current)
             last = start if end is None else end
             if not 1 <= start <= last <= len(slides) or last - start + 1 == len(slides):
-                raise _Refused(
+                raise Refused(
                     f"変更していません: 1〜{len(slides)} の範囲で、すべては消さないように指定してください。"
                 )
             del slides[start - 1 : last]
             return join_slides(front, slides)
 
-        return await self._change(ctx, artifact_id, base_hash, delete)
+        return await self._editor.change(ctx, artifact_id, base_hash, delete)
 
     async def restore_slide_artifact_checkpoint(
         self, ctx: RunContext[Any], artifact_id: str, checkpoint: int
@@ -308,16 +235,7 @@ class SlideTools:
             artifact_id: スライドの ID
             checkpoint: 戻したいチェックポイントの番号
         """
-        artifact = self._repo.get(artifact_id)
-        if artifact is None:
-            return _NOT_FOUND
-        markdown = self._repo.get_checkpoint(artifact_id, checkpoint)
-        if markdown is None:
-            return (
-                f"変更していません: チェックポイント {checkpoint} はありません。"
-                f"今は 1〜{artifact.current_checkpoint} です。"
-            )
-        return await self._change(ctx, artifact_id, None, lambda _: markdown)
+        return await self._editor.restore(ctx, artifact_id, checkpoint)
 
 
 def slide_tools(

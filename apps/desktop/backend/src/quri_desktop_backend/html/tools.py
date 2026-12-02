@@ -1,7 +1,5 @@
 """チャットの AI が HTML の教材を読み書きする道具（コードを直す Read・Edit・Write にならう）と、その使い方の指示"""
 
-import asyncio
-import hashlib
 import json
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -9,7 +7,8 @@ from typing import Any
 
 from pydantic_ai import RunContext
 
-from quri_desktop_backend.artifacts import HTML, Artifact, ArtifactRepository
+from quri_desktop_backend.artifact_tools import ArtifactEditor, Refused, content_hash
+from quri_desktop_backend.artifacts import HTML, ArtifactRepository
 
 # HTML をメインプロセスに囲って描き、確かめてもらう（server.HTML_CHECK の CheckBridge.check）
 Check = Callable[[str], Awaitable[dict[str, Any]]]
@@ -44,10 +43,6 @@ HTML_INSTRUCTIONS = """\
 _MAX_HTML_LENGTH = 300_000
 
 _GUIDE = Path(__file__).parent / "guide.md"
-_NOT_FOUND = (
-    "変更していません: その HTML の教材は見つかりません。"
-    "list_html_artifacts で artifact_id を確かめてください。"
-)
 
 
 def _problems(report: dict[str, Any]) -> list[str]:
@@ -65,93 +60,45 @@ def _problems(report: dict[str, Any]) -> list[str]:
     return problems
 
 
-def _content_hash(html: str) -> str:
-    return hashlib.sha256(html.encode()).hexdigest()[:12]
-
-
 def _lines(html: str) -> list[str]:
     # 末尾の改行の後ろは行に数えない（エディタの行番号に合わせる）
     lines = html.split("\n")
     return lines[:-1] if lines[-1] == "" else lines
 
 
-def _stale(artifact: Artifact, base_hash: str) -> str | None:
-    if base_hash == _content_hash(artifact.source):
-        return None
-    return (
-        "変更していません: 読んだ後に原稿が変わっています（同時に別の直しをした、学ぶ人が前のチェックポイントに戻したなど）。"
-        "read_html_artifact で読み直してから直してください。"
-    )
-
-
-def _result(
-    artifact_id: str, title: str, checkpoint: int, html: str, report: dict[str, Any]
-) -> str:
-    return json.dumps(
-        {
-            "artifact_id": artifact_id,
-            "kind": HTML.name,
-            "title": title,
-            "checkpoint": checkpoint,
-            "content_hash": _content_hash(html),
-            "lines": len(_lines(html)),
-            # ボタンを 1 回ずつ押すだけでは活動を終えられない教材もあるので、問題にはせず検証で数えるために返す
-            "reported": bool(report.get("reported")),
-            "problems": _problems(report),
-        },
-        ensure_ascii=False,
-    )
-
-
-class _Refused(Exception):
-    """変更せずに断る（理由は AI に返す）"""
-
-
 class HtmlTools:
     def __init__(self, *, repo: ArtifactRepository, check: Check) -> None:
         self._repo = repo
         self._check = check
-        self._locks: dict[str, asyncio.Lock] = {}
+        self._editor = ArtifactEditor(
+            repo=repo,
+            kind=HTML.name,
+            inspect=self._inspect,
+            noun="その HTML の教材",
+            list_tool="list_html_artifacts",
+            read_tool="read_html_artifact",
+        )
 
-    async def _change(
-        self,
-        ctx: RunContext[Any],
-        artifact_id: str,
-        base_hash: str | None,
-        transform: Callable[[str], str],
-    ) -> str:
-        # 読む・古くないか確かめる・直す・描いて確かめる・保存するまでを教材ごとに 1 つずつ行い、同時に呼ばれた直しが互いを消さないようにする
-        async with self._locks.setdefault(artifact_id, asyncio.Lock()):
-            artifact = self._repo.get(artifact_id)
-            if artifact is None:
-                return _NOT_FOUND
-            if base_hash is not None and (stale := _stale(artifact, base_hash)):
-                return stale
-            try:
-                html = transform(artifact.source)
-            except _Refused as refused:
-                return str(refused)
-            return await self._save(ctx, artifact, html)
-
-    async def _measure(self, html: str) -> dict[str, Any] | str:
-        """メインプロセスで囲って描き、確かめた結果。確かめられないときは、変更せずに断る文"""
+    async def _inspect(self, html: str) -> dict[str, Any]:
+        """メインプロセスで囲って描いて確かめ、結果に足す行数と問題を返す。確かめられないときは変更せずに断る"""
         if len(html) > _MAX_HTML_LENGTH:
-            return (
+            raise Refused(
                 f"変更していません: HTML が長すぎます（{len(html)} 文字。上限は {_MAX_HTML_LENGTH} 文字）。"
                 "説明や部品を絞るか、繰り返す部分を JavaScript で作るなどして短くしてください。"
             )
         try:
-            return await self._check(html)
+            report = await self._check(html)
         # メインプロセスが確かめられなかった・時間切れ（CheckBridge）
         except (RuntimeError, TimeoutError) as error:
-            return f"変更していません: HTML の教材を描いて確かめられませんでした（{error}）。少し待ってから、もう一度呼んでください。"
-
-    async def _save(self, ctx: RunContext[Any], artifact: Artifact, html: str) -> str:
-        report = await self._measure(html)
-        if isinstance(report, str):
-            return report
-        checkpoint = self._repo.add_checkpoint(artifact.id, source=html, run_id=ctx.run_id)
-        return _result(artifact.id, artifact.title, checkpoint, html, report)
+            raise Refused(
+                f"変更していません: HTML の教材を描いて確かめられませんでした（{error}）。少し待ってから、もう一度呼んでください。"
+            ) from error
+        return {
+            "lines": len(_lines(html)),
+            # ボタンを 1 回ずつ押すだけでは活動を終えられない教材もあるので、問題にはせず検証で数えるために返す
+            "reported": bool(report.get("reported")),
+            "problems": _problems(report),
+        }
 
     def read_html_artifact_guide(self) -> str:
         """HTML の教材の作り方（使えないもの、見た目、学びの組み立て、結果の知らせ方）を読む。HTML を書く前に読む。"""
@@ -186,12 +133,12 @@ class HtmlTools:
         """
         artifact = self._repo.get(artifact_id)
         if artifact is None:
-            return _NOT_FOUND
+            return self._editor.not_found
         lines = _lines(artifact.source)
         last = len(lines) if end_line is None else min(end_line, len(lines))
         header = (
             f"「{artifact.title}」 チェックポイント {artifact.current_checkpoint}"
-            f"（全 {len(lines)} 行、content_hash {_content_hash(artifact.source)}）"
+            f"（全 {len(lines)} 行、content_hash {content_hash(artifact.source)}）"
         )
         numbered = [f"{n:>5}\t{lines[n - 1]}" for n in range(max(start_line, 1), last + 1)]
         return "\n".join([header, *numbered])
@@ -203,11 +150,7 @@ class HtmlTools:
             title: 教材の題
             html: HTML 文書全体（<!doctype html> から </html> まで）
         """
-        report = await self._measure(html)
-        if isinstance(report, str):
-            return report
-        artifact_id = self._repo.create(title=title, source=html, run_id=ctx.run_id)
-        return _result(artifact_id, title, 1, html, report)
+        return await self._editor.create(ctx, title, html)
 
     async def rewrite_html_artifact(
         self, ctx: RunContext[Any], artifact_id: str, base_hash: str, html: str
@@ -219,7 +162,7 @@ class HtmlTools:
             base_hash: 読んだときの content_hash
             html: 書き直した HTML 文書全体
         """
-        return await self._change(ctx, artifact_id, base_hash, lambda _: html)
+        return await self._editor.change(ctx, artifact_id, base_hash, lambda _: html)
 
     async def edit_html_artifact(
         self,
@@ -240,21 +183,9 @@ class HtmlTools:
             new_string: 置き換えた後の文字列
             replace_all: すべての箇所を置き換えるか
         """
-
-        def replace(html: str) -> str:
-            count = html.count(old_string) if old_string else 0
-            if count == 0:
-                raise _Refused(
-                    "変更していません: old_string が原稿に見つかりません。read_html_artifact で原稿を確かめてください。"
-                )
-            if count > 1 and not replace_all:
-                raise _Refused(
-                    f"変更していません: old_string が {count} か所にあります。前後を含めて 1 か所に決まるようにするか、"
-                    "replace_all を true にしてください。"
-                )
-            return html.replace(old_string, new_string, -1 if replace_all else 1)
-
-        return await self._change(ctx, artifact_id, base_hash, replace)
+        return await self._editor.replace(
+            ctx, artifact_id, base_hash, old_string, new_string, replace_all
+        )
 
     async def restore_html_artifact_checkpoint(
         self, ctx: RunContext[Any], artifact_id: str, checkpoint: int
@@ -265,16 +196,7 @@ class HtmlTools:
             artifact_id: HTML の教材の ID
             checkpoint: 戻したいチェックポイントの番号
         """
-        artifact = self._repo.get(artifact_id)
-        if artifact is None:
-            return _NOT_FOUND
-        html = self._repo.get_checkpoint(artifact_id, checkpoint)
-        if html is None:
-            return (
-                f"変更していません: チェックポイント {checkpoint} はありません。"
-                f"今は 1〜{artifact.current_checkpoint} です。"
-            )
-        return await self._change(ctx, artifact_id, None, lambda _: html)
+        return await self._editor.restore(ctx, artifact_id, checkpoint)
 
 
 def html_tools(
