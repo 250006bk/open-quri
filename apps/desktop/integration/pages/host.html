@@ -1,0 +1,8 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>守りのテストの親のページ</title>
+<script>
+  // 枠の中のスクリプトが top.postMessage で知らせたものを、テストが読めるように並べる
+  window.reports = [];
+  addEventListener("message", (event) => window.reports.push(event.data));
+</script>

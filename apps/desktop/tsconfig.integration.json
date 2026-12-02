@@ -1,0 +1,11 @@
+{
+  // 実物の Electron を動かすテストの型を確かめるだけ（出力しない）
+  "extends": "./tsconfig.main.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "..",
+    "module": "ESNext",
+    "moduleResolution": "Bundler"
+  },
+  "include": ["integration", "src/types", "vitest.integration.config.ts"]
+}

@@ -39,6 +39,7 @@ jobs:
       learning-app: ${{ github.event_name != 'pull_request' || steps.filter.outputs.learning-app == 'true' }}
       material-viewer: ${{ github.event_name != 'pull_request' || steps.filter.outputs.material-viewer == 'true' }}
       auth-react: ${{ github.event_name != 'pull_request' || steps.filter.outputs.auth-react == 'true' }}
+      desktop: ${{ github.event_name != 'pull_request' || steps.filter.outputs.desktop == 'true' }}
       ast-grep-rules: ${{ github.event_name != 'pull_request' || steps.filter.outputs.ast-grep-rules == 'true' }}
       agent-config: ${{ github.event_name != 'pull_request' || steps.filter.outputs.agent-config == 'true' }}
       python-packages: ${{ github.event_name == 'pull_request' && steps.python.outputs.changes || env.ALL_PYTHON_PACKAGES }}
@@ -81,6 +82,15 @@ jobs:
               - 'packages/contracts/**'
               - '!packages/contracts/py_models/**'
               - '!packages/contracts/pyproject.toml'
+            desktop:
+              - *everything
+              # Python のバックエンドは Backend のジョブで確かめる
+              - 'apps/desktop/**'
+              - '!apps/desktop/backend/**'
+              # 文書だけの変更では、実物の Electron のテストを流さない
+              - '!apps/desktop/**/*.md'
+              # 実物の Electron のテストが、教材の枠の文書を learning-app と同じ関数で組み立てる
+              - 'apps/learning-app/src/features/html-artifacts/**'
             ast-grep-rules:
               - *everything
               - 'packages/ast-grep-rules/**'
@@ -149,12 +159,14 @@ jobs:
     needs: changes
     if: >-
       ${{ !github.event.pull_request.draft && (needs.changes.outputs.learning-app == 'true'
-      || needs.changes.outputs.material-viewer == 'true' || needs.changes.outputs.auth-react == 'true') }}
+      || needs.changes.outputs.material-viewer == 'true' || needs.changes.outputs.auth-react == 'true'
+      || needs.changes.outputs.desktop == 'true') }}
     uses: ./.github/workflows/frontend.yml
     with:
       learning-app: ${{ needs.changes.outputs.learning-app == 'true' }}
       material-viewer: ${{ needs.changes.outputs.material-viewer == 'true' }}
       auth-react: ${{ needs.changes.outputs.auth-react == 'true' }}
+      desktop: ${{ needs.changes.outputs.desktop == 'true' }}
 
   # 自前のパッケージのビルド用の依存を、版を決めた wheel に限っているかの検査
   uv-build-requires:

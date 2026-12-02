@@ -13,6 +13,9 @@ on:
       auth-react:
         type: boolean
         required: true
+      desktop:
+        type: boolean
+        required: true
 
 jobs:
   # 単体テストを丸ごと流す検査とビルドはそれぞれ数分かかるので、1 つのジョブで順に流さず、ジョブを分けて並べて流す
@@ -145,3 +148,34 @@ jobs:
 
       - name: Execute test suite
         run: pnpm --filter @quri/auth-react test:run
+
+  # ビルドした本体を実物の Electron で動かし、メインプロセスと preload の守り（WebRTC・枠の移動・準備画面の操作）を確かめる
+  desktop-integration:
+    name: Integration Tests (desktop)
+    if: inputs.desktop
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - uses: ./.github/actions/setup-pnpm
+
+      - name: Check types
+        run: pnpm --filter desktop typecheck
+
+      # Electron 本体（100 MB ほど）は install では取得せず、初回の起動で取得するので、版が変わるまで使い回す
+      - name: Cache Electron binary
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/electron
+          key: electron-${{ runner.os }}-${{ hashFiles('apps/desktop/package.json') }}
+
+      # ubuntu-24.04 は非特権のユーザー名前空間を AppArmor で制限していて、Chromium のサンドボックスが起動できない。サンドボックスを切らずに確かめるため、制限のほうを外す
+      - name: Allow the Chromium sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      # 画面のないランナーなので、仮の画面（Xvfb）の中で窓を開く
+      - name: Verify guards on real Electron
+        run: xvfb-run --auto-servernum pnpm --filter desktop test:integration
