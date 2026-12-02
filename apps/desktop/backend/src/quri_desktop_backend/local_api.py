@@ -37,6 +37,11 @@ from quri_desktop_backend.artifacts import (
 )
 from quri_desktop_backend.engine import credential_store, model_name
 from quri_desktop_backend.html.tools import HTML_INSTRUCTIONS, VISIBLE_HTML_TOOLS, html_tools
+from quri_desktop_backend.markdown.tools import (
+    MARKDOWN_INSTRUCTIONS,
+    VISIBLE_MARKDOWN_TOOLS,
+    markdown_tools,
+)
 from quri_desktop_backend.slides.tools import (
     SLIDES_INSTRUCTIONS,
     VISIBLE_SLIDE_TOOLS,
@@ -101,6 +106,7 @@ def create_chat_engine(
     slide_check: Check,
     html_artifact_repo: ArtifactRepository,
     html_check: Check,
+    markdown_artifact_repo: ArtifactRepository,
 ) -> PydanticAIChatEngine:
     return PydanticAIChatEngine(
         model=model,
@@ -108,10 +114,11 @@ def create_chat_engine(
         extra_tools=[
             *slide_tools(repo=slide_artifact_repo, check=slide_check),
             *html_tools(repo=html_artifact_repo, check=html_check),
+            *markdown_tools(repo=markdown_artifact_repo),
         ],
-        visible_tool_names=(*VISIBLE_SLIDE_TOOLS, *VISIBLE_HTML_TOOLS),
-        extra_instructions=f"{SLIDES_INSTRUCTIONS}\n{HTML_INSTRUCTIONS}",
-        # スライドの図の種類の書き方。Web 版の回答の図と同じものを、使う種類だけ読み込ませる
+        visible_tool_names=(*VISIBLE_SLIDE_TOOLS, *VISIBLE_HTML_TOOLS, *VISIBLE_MARKDOWN_TOOLS),
+        extra_instructions=f"{SLIDES_INSTRUCTIONS}\n{HTML_INSTRUCTIONS}\n{MARKDOWN_INSTRUCTIONS}",
+        # スライドとテキスト教材の図の種類の書き方。Web 版の回答の図と同じものを、使う種類だけ読み込ませる
         figure_kinds_enabled=True,
     )
 
@@ -133,6 +140,7 @@ def create_local_api(
         slide_check=slide_check,
         html_artifact_repo=html_artifact_repo,
         html_check=html_check,
+        markdown_artifact_repo=markdown_artifact_repo,
     )
 
     app = FastAPI(title="Quri Desktop local API")
