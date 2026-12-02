@@ -28,9 +28,11 @@ from quri_chat_core.infrastructure.pydantic_ai_engine import PydanticAIChatEngin
 
 from quri_desktop_backend.artifacts import (
     HTML,
+    MARKDOWN,
     SLIDES,
     ArtifactRepository,
     html_artifacts_router,
+    markdown_artifacts_router,
     slide_artifacts_router,
 )
 from quri_desktop_backend.engine import credential_store, model_name
@@ -121,6 +123,7 @@ def create_local_api(
     thread_repo = SqliteThreadRepository(init_chat_db(data_dir / "chat.sqlite"))
     slide_artifact_repo = ArtifactRepository(data_dir / "materials", kind=SLIDES)
     html_artifact_repo = ArtifactRepository(data_dir / "materials", kind=HTML)
+    markdown_artifact_repo = ArtifactRepository(data_dir / "materials", kind=MARKDOWN)
     model = OpenAIResponsesModel(
         model_name(), provider=OpenAIChatGPTProvider(credential_source=credential_store())
     )
@@ -153,4 +156,6 @@ def create_local_api(
     app.include_router(slide_artifacts_router)
     app.state.html_artifact_repo = html_artifact_repo
     app.include_router(html_artifacts_router)
+    app.state.markdown_artifact_repo = markdown_artifact_repo
+    app.include_router(markdown_artifacts_router)
     return app

@@ -16,6 +16,8 @@ tags:
     description: 手元のスライドAPI（試作）
   - name: html-artifacts
     description: 手元の HTML の教材API（試作）
+  - name: markdown-artifacts
+    description: 手元のテキストの教材API（試作）
 paths:
   /v1/slide-artifacts/{artifact_id}:
     get:
@@ -159,6 +161,77 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       x-authz-gate: none
       x-authz-filter: none
+  /v1/markdown-artifacts/{artifact_id}:
+    get:
+      operationId: getMarkdownArtifact
+      summary: 手元のテキストの教材の最新のチェックポイントを取得する
+      description: |
+        テキストの教材の最新のチェックポイントの Markdown の原稿と、チェックポイントの一覧を返す。
+      tags:
+        - markdown-artifacts
+      security: []
+      parameters:
+        - name: artifact_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: テキストの教材の ID
+      responses:
+        '200':
+          description: テキストの教材の最新のチェックポイント
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarkdownArtifact'
+        '404':
+          description: 指定されたテキストの教材が存在しない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: none
+      x-authz-filter: none
+  /v1/markdown-artifacts/{artifact_id}/checkpoints/{checkpoint}:
+    get:
+      operationId: getMarkdownArtifactCheckpoint
+      summary: 手元のテキストの教材の指定したチェックポイントを取得する
+      description: |
+        テキストの教材の指定したチェックポイントの Markdown の原稿を返す。前の状態を見比べたり戻したりするときに使う。
+      tags:
+        - markdown-artifacts
+      security: []
+      parameters:
+        - name: artifact_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: テキストの教材の ID
+        - name: checkpoint
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          description: チェックポイントの番号
+      responses:
+        '200':
+          description: 指定したチェックポイントの原稿
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarkdownArtifactCheckpoint'
+        '404':
+          description: 指定されたテキストの教材かチェックポイントが存在しない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-authz-gate: none
+      x-authz-filter: none
 components:
   schemas:
     ErrorResponse:
@@ -167,6 +240,10 @@ components:
       $ref: schemas/html-artifacts.yaml#/HtmlArtifact
     HtmlArtifactCheckpoint:
       $ref: schemas/html-artifacts.yaml#/HtmlArtifactCheckpoint
+    MarkdownArtifact:
+      $ref: schemas/markdown-artifacts.yaml#/MarkdownArtifact
+    MarkdownArtifactCheckpoint:
+      $ref: schemas/markdown-artifacts.yaml#/MarkdownArtifactCheckpoint
     SlideArtifact:
       $ref: schemas/slide-artifacts.yaml#/SlideArtifact
     SlideArtifactCheckpoint:

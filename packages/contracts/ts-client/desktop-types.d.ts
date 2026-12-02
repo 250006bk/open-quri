@@ -84,6 +84,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/markdown-artifacts/{artifact_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 手元のテキストの教材の最新のチェックポイントを取得する
+         * @description テキストの教材の最新のチェックポイントの Markdown の原稿と、チェックポイントの一覧を返す。
+         */
+        get: operations["getMarkdownArtifact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/markdown-artifacts/{artifact_id}/checkpoints/{checkpoint}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 手元のテキストの教材の指定したチェックポイントを取得する
+         * @description テキストの教材の指定したチェックポイントの Markdown の原稿を返す。前の状態を見比べたり戻したりするときに使う。
+         */
+        get: operations["getMarkdownArtifactCheckpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -126,6 +166,36 @@ export interface components {
             checkpoint: number;
             /** @description このチェックポイントの原稿 */
             html: string;
+        };
+        MarkdownArtifact: {
+            /**
+             * Format: uuid
+             * @description テキストの教材の ID
+             */
+            id: string;
+            /**
+             * @description 教材の題
+             * @example 二分探索のしくみ
+             */
+            title: string;
+            /**
+             * @description 最新のチェックポイントの番号
+             * @example 2
+             */
+            current_checkpoint: number;
+            /** @description 最新のチェックポイントの Markdown の原稿（生の HTML は描かない。外の画像は読み込まない） */
+            markdown: string;
+            /** @description チェックポイントの一覧（古い順） */
+            checkpoints: components["schemas"]["ArtifactCheckpointSummary"][];
+        };
+        MarkdownArtifactCheckpoint: {
+            /**
+             * @description チェックポイントの番号
+             * @example 1
+             */
+            checkpoint: number;
+            /** @description このチェックポイントの原稿 */
+            markdown: string;
         };
         SlideArtifact: {
             /**
@@ -300,6 +370,72 @@ export interface operations {
                 };
             };
             /** @description 指定された HTML の教材かチェックポイントが存在しない */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getMarkdownArtifact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description テキストの教材の ID */
+                artifact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description テキストの教材の最新のチェックポイント */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkdownArtifact"];
+                };
+            };
+            /** @description 指定されたテキストの教材が存在しない */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getMarkdownArtifactCheckpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description テキストの教材の ID */
+                artifact_id: string;
+                /** @description チェックポイントの番号 */
+                checkpoint: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 指定したチェックポイントの原稿 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkdownArtifactCheckpoint"];
+                };
+            };
+            /** @description 指定されたテキストの教材かチェックポイントが存在しない */
             404: {
                 headers: {
                     [name: string]: unknown;

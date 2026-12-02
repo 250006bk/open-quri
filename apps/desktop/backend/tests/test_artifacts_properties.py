@@ -1,6 +1,6 @@
 """教材のフォルダへの保存の性質のテスト（Hypothesis）
 
-スライドと HTML のどちらの種類でも、保存を単純な模型と比べる（書き込みの途中で止まる場合も混ぜる）。
+スライド・HTML・テキストのどの種類でも、保存を単純な模型と比べる（書き込みの途中で止まる場合も混ぜる）。
 あわせて、同じ置き場所の種類の違う教材が混ざらないこと、原稿がそのまま読み戻せること、
 どんな ID を渡されても置き場所の外を読み書きしないことを確かめる。
 """
@@ -15,7 +15,7 @@ from hypothesis import strategies as st
 from hypothesis.stateful import Bundle, RuleBasedStateMachine, invariant, rule
 
 from quri_desktop_backend import artifacts
-from quri_desktop_backend.artifacts import HTML, SLIDES, ArtifactKind, ArtifactRepository
+from quri_desktop_backend.artifacts import HTML, MARKDOWN, SLIDES, ArtifactKind, ArtifactRepository
 
 sources = st.text(max_size=30)
 run_ids = st.sampled_from([None, "run-1", "run-2"])
@@ -56,7 +56,7 @@ class _Stopped(Exception):
 
 
 class SavingMachine(RuleBasedStateMachine):
-    """kind を決めたサブクラスで動かす（スライドと HTML で同じ規則を確かめる）"""
+    """kind を決めたサブクラスで動かす（どの種類でも同じ規則を確かめる）"""
 
     kind: ArtifactKind
     artifact_ids = Bundle("artifact_ids")
@@ -160,15 +160,24 @@ class HtmlSavingMachine(SavingMachine):
     kind = HTML
 
 
+class MarkdownSavingMachine(SavingMachine):
+    kind = MARKDOWN
+
+
 _SAVING_SETTINGS = settings(max_examples=50, stateful_step_count=20, deadline=None)
 SlidesSavingMachine.TestCase.settings = _SAVING_SETTINGS
 HtmlSavingMachine.TestCase.settings = _SAVING_SETTINGS
+MarkdownSavingMachine.TestCase.settings = _SAVING_SETTINGS
 TestSlidesSaving = SlidesSavingMachine.TestCase
 TestHtmlSaving = HtmlSavingMachine.TestCase
+TestMarkdownSaving = MarkdownSavingMachine.TestCase
+
+
+_KINDS = (SLIDES, HTML, MARKDOWN)
 
 
 class KindsMachine(RuleBasedStateMachine):
-    """同じ置き場所に、スライドの教材と HTML の教材をどんな順で作り足しても、互いに見えない"""
+    """同じ置き場所に、スライド・HTML・テキストの教材をどんな順で作り足しても、互いに見えない"""
 
     artifact_ids = Bundle("artifact_ids")
 
@@ -176,8 +185,7 @@ class KindsMachine(RuleBasedStateMachine):
         super().__init__()
         self.root = Path(tempfile.mkdtemp())
         self.repos = {
-            kind.name: ArtifactRepository(self.root / "materials", kind=kind)
-            for kind in (SLIDES, HTML)
+            kind.name: ArtifactRepository(self.root / "materials", kind=kind) for kind in _KINDS
         }
         # 種類ごとの、教材ごとのチェックポイントの原稿
         self.model: dict[str, dict[str, list[str]]] = {name: {} for name in self.repos}
@@ -185,10 +193,7 @@ class KindsMachine(RuleBasedStateMachine):
     def teardown(self) -> None:
         shutil.rmtree(self.root, ignore_errors=True)
 
-    def _other(self, kind: str) -> str:
-        return HTML.name if kind == SLIDES.name else SLIDES.name
-
-    @rule(target=artifact_ids, kind=st.sampled_from([SLIDES.name, HTML.name]), source=sources)
+    @rule(target=artifact_ids, kind=st.sampled_from([kind.name for kind in _KINDS]), source=sources)
     def create(self, kind: str, source: str) -> tuple[str, str]:
         artifact_id = self.repos[kind].create(title="題", source=source)
         self.model[kind][artifact_id] = [source]
@@ -200,10 +205,16 @@ class KindsMachine(RuleBasedStateMachine):
         self.repos[kind].add_checkpoint(artifact_id, source=source)
         self.model[kind][artifact_id].append(source)
 
-    @rule(artifact=artifact_ids, source=sources)
-    def use_from_the_other_kind(self, artifact: tuple[str, str], source: str) -> None:
+    @rule(
+        artifact=artifact_ids,
+        step=st.integers(min_value=1, max_value=len(_KINDS) - 1),
+        source=sources,
+    )
+    def use_from_the_other_kind(self, artifact: tuple[str, str], step: int, source: str) -> None:
         kind, artifact_id = artifact
-        other = self.repos[self._other(kind)]
+        # 入力を捨てずに済むよう、種類の並びを step だけずらして別の種類を選ぶ
+        names = [k.name for k in _KINDS]
+        other = self.repos[names[(names.index(kind) + step) % len(names)]]
         assert other.get(artifact_id) is None
         assert other.get_checkpoint(artifact_id, 1) is None
         with pytest.raises(KeyError):
@@ -226,7 +237,7 @@ KindsMachine.TestCase.settings = settings(max_examples=25, stateful_step_count=2
 TestKinds = KindsMachine.TestCase
 
 
-@pytest.mark.parametrize("kind", [SLIDES, HTML])
+@pytest.mark.parametrize("kind", _KINDS)
 @settings(max_examples=60, deadline=None)
 @given(first=texts, second=texts)
 def test_保存した原稿は_どんな文字でもそのまま読み戻せる(

@@ -19,7 +19,8 @@ learning-app（app://quri/。ローカル demo-api モードでビルドし、le
    │ app://quri/v1/*
    ▼
 Electron の main（src/main/router.ts）
-   ├─ /v1/chat・/v1/threads・/v1/messages・/v1/slide-artifacts・/v1/html-artifacts
+   ├─ /v1/chat・/v1/threads・/v1/messages
+   │  /v1/slide-artifacts・/v1/html-artifacts・/v1/markdown-artifacts
    │                                      → バックエンド（標準入出力でつなぎ、ポートを開かない）
    └─ そのほかの /v1/*                    → クラウドの Quri。main が WorkOS のトークンを付ける
 ```
@@ -40,6 +41,7 @@ Electron の main（src/main/router.ts）
 |---|---|---|
 | スライド（1 つの教材） | slide artifact（教材の種類 `slides`） | `/v1/slide-artifacts`、`write_slide_artifact`、`SlideArtifactPanel` |
 | HTML教材 | html artifact（教材の種類 `html`） | `/v1/html-artifacts`、`write_html_artifact` |
+| テキスト教材 | markdown artifact（教材の種類 `markdown`） | `/v1/markdown-artifacts` |
 | スライドの 1 枚 | slide | `insert_slides`・`delete_slides`、結果の `slide_count`（枚数） |
 | 原稿 | source（スライドは Marp の Markdown） | `ArtifactRepository` の `source` |
 

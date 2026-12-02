@@ -1,4 +1,4 @@
-"""手元の教材（スライドなど）を教材のフォルダにチェックポイントごとに保存し、learning-app に返す（デスクトップ版だけの API）"""
+"""手元の教材（スライド・HTML・テキスト）を教材のフォルダにチェックポイントごとに保存し、learning-app に返す（デスクトップ版だけの API）"""
 
 import json
 import os
@@ -17,6 +17,10 @@ from py_models.generated.desktop_models import ArtifactCheckpointSummary, ErrorR
 from py_models.generated.desktop_models import HtmlArtifact as HtmlArtifactModel
 from py_models.generated.desktop_models import (
     HtmlArtifactCheckpoint as HtmlArtifactCheckpointModel,
+)
+from py_models.generated.desktop_models import MarkdownArtifact as MarkdownArtifactModel
+from py_models.generated.desktop_models import (
+    MarkdownArtifactCheckpoint as MarkdownArtifactCheckpointModel,
 )
 from py_models.generated.desktop_models import SlideArtifact as SlideArtifactModel
 from py_models.generated.desktop_models import (
@@ -42,6 +46,7 @@ class ArtifactKind:
 
 SLIDES = ArtifactKind(name="slides", source_file="slides.md")
 HTML = ArtifactKind(name="html", source_file="index.html")
+MARKDOWN = ArtifactKind(name="markdown", source_file="index.md")
 
 
 @dataclass(frozen=True)
@@ -312,3 +317,49 @@ def get_html_artifact_checkpoint(
     if html is None:
         raise HTTPException(status_code=404, detail="HTML の教材のチェックポイントが見つかりません")
     return HtmlArtifactCheckpointModel(checkpoint=checkpoint, html=html)
+
+
+markdown_artifacts_router = APIRouter(prefix="/v1/markdown-artifacts")
+
+
+def _markdown_artifact_repo(request: Request) -> ArtifactRepository:
+    return request.app.state.markdown_artifact_repo
+
+
+@markdown_artifacts_router.get(
+    "/{artifact_id}",
+    responses={
+        404: {"model": ErrorResponse, "description": "指定されたテキストの教材が存在しない"}
+    },
+)
+def get_markdown_artifact(artifact_id: UUID, request: Request) -> MarkdownArtifactModel:
+    artifact = _markdown_artifact_repo(request).get(str(artifact_id))
+    if artifact is None:
+        raise HTTPException(status_code=404, detail="テキストの教材が見つかりません")
+    return MarkdownArtifactModel(
+        id=UUID(artifact.id),
+        title=artifact.title,
+        current_checkpoint=artifact.current_checkpoint,
+        markdown=artifact.source,
+        checkpoints=_checkpoint_summaries(artifact),
+    )
+
+
+@markdown_artifacts_router.get(
+    "/{artifact_id}/checkpoints/{checkpoint}",
+    responses={
+        404: {
+            "model": ErrorResponse,
+            "description": "指定されたテキストの教材かチェックポイントが存在しない",
+        }
+    },
+)
+def get_markdown_artifact_checkpoint(
+    artifact_id: UUID, checkpoint: Annotated[int, Path(ge=1)], request: Request
+) -> MarkdownArtifactCheckpointModel:
+    markdown = _markdown_artifact_repo(request).get_checkpoint(str(artifact_id), checkpoint)
+    if markdown is None:
+        raise HTTPException(
+            status_code=404, detail="テキストの教材のチェックポイントが見つかりません"
+        )
+    return MarkdownArtifactCheckpointModel(checkpoint=checkpoint, markdown=markdown)

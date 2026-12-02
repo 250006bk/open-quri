@@ -39,6 +39,31 @@ class HtmlArtifactCheckpoint(BaseModel):
     html: Annotated[str, Field(description="このチェックポイントの原稿")]
 
 
+class MarkdownArtifact(BaseModel):
+    id: Annotated[UUID, Field(description="テキストの教材の ID")]
+    title: Annotated[str, Field(description="教材の題", examples=["二分探索のしくみ"])]
+    current_checkpoint: Annotated[
+        int, Field(description="最新のチェックポイントの番号", examples=[2], ge=1)
+    ]
+    markdown: Annotated[
+        str,
+        Field(
+            description="最新のチェックポイントの Markdown の原稿（生の HTML は描かない。外の画像は読み込まない）"
+        ),
+    ]
+    checkpoints: Annotated[
+        list[ArtifactCheckpointSummary],
+        Field(description="チェックポイントの一覧（古い順）"),
+    ]
+
+
+class MarkdownArtifactCheckpoint(BaseModel):
+    checkpoint: Annotated[
+        int, Field(description="チェックポイントの番号", examples=[1], ge=1)
+    ]
+    markdown: Annotated[str, Field(description="このチェックポイントの原稿")]
+
+
 class SlideArtifact(BaseModel):
     id: Annotated[UUID, Field(description="スライドの ID")]
     title: Annotated[
