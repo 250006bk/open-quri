@@ -47,6 +47,8 @@
   "html_artifacts_load_failed": "Could not load the HTML material.",
   "html_artifacts_result_completed": "Result: completed",
   "html_artifacts_result_incomplete": "Result: in progress",
+  "markdown_artifacts_close": "Close text material",
+  "markdown_artifacts_load_failed": "Could not load the text material.",
   "nav_aside": "Side panel",
   "nav_collapse": "Collapse",
   "nav_expand": "Expand",

@@ -1,4 +1,9 @@
-import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown'
+import ReactMarkdown, {
+  defaultUrlTransform,
+  type Components,
+  type ExtraProps,
+  type UrlTransform,
+} from 'react-markdown'
 import { ErrorBoundary } from 'react-error-boundary'
 import {
   Children,
@@ -189,13 +194,35 @@ function SpanRenderer(props: MarkdownElementProps<'span'>) {
   )
 }
 
-/** チャットメッセージ用 Markdown レンダラー。 */
-export function ChatMarkdown({ children }: { children: string }) {
+const DATA_IMAGE = /^data:image\//i
+
+/** 画像の src は原稿に埋め込んだ data: の画像だけを残し、外を指すものは空にする。 */
+const dataImagesOnlyUrlTransform: UrlTransform = (url, key, node) => {
+  if (node.tagName !== 'img' || key !== 'src') return defaultUrlTransform(url)
+  return DATA_IMAGE.test(url) ? url : ''
+}
+
+/** src を空にした画像は読み込まず、代わりの文字を出す。 */
+function DataImageRenderer(props: MarkdownElementProps<'img'>) {
+  const { src, alt, ...imgProps } = cleanMarkdownElementProps<'img'>(props)
+  return src ? <img src={src} alt={alt} {...imgProps} /> : <span>{alt}</span>
+}
+
+/** チャットメッセージ用 Markdown レンダラー。dataImagesOnly なら外の画像を読み込まない。 */
+export function ChatMarkdown({
+  children,
+  dataImagesOnly = false,
+}: Readonly<{
+  children: string
+  dataImagesOnly?: boolean
+}>) {
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm, remarkMath]}
       rehypePlugins={[rehypeKatex]}
+      urlTransform={dataImagesOnly ? dataImagesOnlyUrlTransform : defaultUrlTransform}
       components={{
+        ...(dataImagesOnly && { img: DataImageRenderer }),
         ...autoDirectionComponents,
         ...listDirectionComponents,
         blockquote: BlockquoteRenderer,

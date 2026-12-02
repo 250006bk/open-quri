@@ -47,6 +47,8 @@
   "html_artifacts_load_failed": "HTML सामग्री लोड नहीं हो सकी।",
   "html_artifacts_result_completed": "परिणाम: पूरा",
   "html_artifacts_result_incomplete": "परिणाम: अधूरा",
+  "markdown_artifacts_close": "पाठ सामग्री बंद करें",
+  "markdown_artifacts_load_failed": "पाठ सामग्री लोड नहीं हो सकी।",
   "nav_aside": "साइड पैनल",
   "nav_collapse": "समेटें",
   "nav_expand": "विस्तार करें",

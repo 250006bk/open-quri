@@ -47,6 +47,8 @@
   "html_artifacts_load_failed": "HTML教材を読み込めませんでした。",
   "html_artifacts_result_completed": "結果: 完了",
   "html_artifacts_result_incomplete": "結果: 途中",
+  "markdown_artifacts_close": "テキスト教材を閉じる",
+  "markdown_artifacts_load_failed": "テキスト教材を読み込めませんでした。",
   "nav_aside": "右の欄",
   "nav_collapse": "折りたたむ",
   "nav_expand": "展開する",

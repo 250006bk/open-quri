@@ -30,6 +30,7 @@ const ALLOWED_PREFIXES = [
   'slides_',
   'slide_artifacts_',
   'html_artifacts_',
+  'markdown_artifacts_',
 ] as const
 
 /** prefix の規約より前に Story 1 で入ったキー。書き換えずに許可する。 */

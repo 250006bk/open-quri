@@ -10,6 +10,10 @@ export interface Platform {
   openHtmlArtifact?: (artifactId: string) => void
   /** AI が HTML の教材を書き換えた（開いている欄を読み直す） */
   htmlArtifactChanged?: (artifactId: string) => void
+  /** 手元に保存したテキスト教材を、本文の横の欄に開く */
+  openMarkdownArtifact?: (artifactId: string) => void
+  /** AI がテキスト教材を書き換えた（開いている欄を読み直す） */
+  markdownArtifactChanged?: (artifactId: string) => void
 }
 
 const PlatformContext = createContext<Platform>({})

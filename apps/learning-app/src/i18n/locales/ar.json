@@ -47,6 +47,8 @@
   "html_artifacts_load_failed": "تعذّر تحميل مادة HTML.",
   "html_artifacts_result_completed": "النتيجة: مكتملة",
   "html_artifacts_result_incomplete": "النتيجة: قيد التقدم",
+  "markdown_artifacts_close": "إغلاق المادة النصية",
+  "markdown_artifacts_load_failed": "تعذّر تحميل المادة النصية.",
   "nav_aside": "اللوحة الجانبية",
   "nav_collapse": "طيّ",
   "nav_expand": "توسيع",

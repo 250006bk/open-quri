@@ -47,6 +47,8 @@
   "html_artifacts_load_failed": "No se pudo cargar el material HTML.",
   "html_artifacts_result_completed": "Resultado: completado",
   "html_artifacts_result_incomplete": "Resultado: en curso",
+  "markdown_artifacts_close": "Cerrar material de texto",
+  "markdown_artifacts_load_failed": "No se pudo cargar el material de texto.",
   "nav_aside": "Panel lateral",
   "nav_collapse": "Contraer",
   "nav_expand": "Expandir",

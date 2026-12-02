@@ -47,6 +47,8 @@
   "html_artifacts_load_failed": "Impossible de charger le support HTML.",
   "html_artifacts_result_completed": "Résultat : terminé",
   "html_artifacts_result_incomplete": "Résultat : en cours",
+  "markdown_artifacts_close": "Fermer le support texte",
+  "markdown_artifacts_load_failed": "Impossible de charger le support texte.",
   "nav_aside": "Panneau latéral",
   "nav_collapse": "Réduire",
   "nav_expand": "Développer",
