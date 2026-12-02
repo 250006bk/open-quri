@@ -154,6 +154,13 @@ export default defineConfig([
     },
   },
   {
+    // 教材の種類ごとの機能が使う、本文の横の欄の見た目（機能を読まない）
+    files: ['src/components/artifact/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': restrict(COMPOSED_BY_APP, DEV_ONLY, FEATURES, PRESENTATIONAL),
+    },
+  },
+  {
     files: ['src/lib/**/*.{ts,tsx}', 'src/stores/**/*.{ts,tsx}', 'src/i18n/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': restrict(COMPOSED_BY_APP, DEV_ONLY, FEATURES, UPPER_LAYERS),

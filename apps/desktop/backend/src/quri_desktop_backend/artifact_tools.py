@@ -18,6 +18,12 @@ def content_hash(source: str) -> str:
     return hashlib.sha256(source.encode()).hexdigest()[:12]
 
 
+def source_lines(source: str) -> list[str]:
+    # 末尾の改行の後ろは行に数えない（エディタの行番号に合わせる）
+    lines = source.split("\n")
+    return lines[:-1] if lines[-1] == "" else lines
+
+
 class Refused(Exception):
     """変更せずに断る（理由は AI に返す）"""
 
@@ -39,6 +45,37 @@ class ArtifactEditor:
         self._read_tool = read_tool
         self._locks: dict[str, asyncio.Lock] = {}
         self.not_found = f"変更していません: {noun}は見つかりません。{list_tool} で artifact_id を確かめてください。"
+
+    def list_summaries(self) -> str:
+        """新しく作った・直した順に、ID・題・最新のチェックポイント・行数を JSON で返す"""
+        artifacts = [self._repo.get(summary.id) for summary in self._repo.recent()]
+        return json.dumps(
+            [
+                {
+                    "artifact_id": m.id,
+                    "title": m.title,
+                    "checkpoint": m.current_checkpoint,
+                    "lines": len(source_lines(m.source)),
+                }
+                for m in artifacts
+                if m is not None
+            ],
+            ensure_ascii=False,
+        )
+
+    def read_numbered(self, artifact_id: str, start_line: int, end_line: int | None) -> str:
+        """最新のチェックポイントの原稿を、題・チェックポイント・行数・content_hash の見出しと行番号を付けて返す"""
+        artifact = self._repo.get(artifact_id)
+        if artifact is None:
+            return self.not_found
+        lines = source_lines(artifact.source)
+        last = len(lines) if end_line is None else min(end_line, len(lines))
+        header = (
+            f"「{artifact.title}」 チェックポイント {artifact.current_checkpoint}"
+            f"（全 {len(lines)} 行、content_hash {content_hash(artifact.source)}）"
+        )
+        numbered = [f"{n:>5}\t{lines[n - 1]}" for n in range(max(start_line, 1), last + 1)]
+        return "\n".join([header, *numbered])
 
     def _result(
         self, artifact_id: str, title: str, checkpoint: int, source: str, fields: dict[str, Any]

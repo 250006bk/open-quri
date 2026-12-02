@@ -61,7 +61,7 @@ flowchart TD
     navigation
     others["changelog など"]
   end
-  parts["components/ui・layout（最小の部品と枠）"]
+  parts["components/ui・layout・artifact（部品と枠）"]
   base["lib・stores・i18n"]
   app --> shells
   app --> pages
@@ -74,7 +74,7 @@ flowchart TD
 ```
 
 - `pages`・`shells`・`mocks`・`test` を読めるのは `app` だけです。
-- `components/ui`・`components/layout` は機能を読みません。`components/screen`（と、複数の画面で使う見た目だけの部品の `components/material`・`components/schedule`）は機能の部品を組み合わせてよい層です。
+- `components/ui`・`components/layout`・`components/artifact`（教材の種類ごとの機能が使う欄の見た目）は機能を読みません。`components/screen`（と、複数の画面で使う見た目だけの部品の `components/material`・`components/schedule`）は機能の部品を組み合わせてよい層です。
 - 層や機能をまたぐ import は `@/` で書きます（相対パスで層をまたぐと lint で止まります）。
 - `shared`・`common`・`misc`・`helpers` のような、中身を言わない名前のフォルダは作りません。
 - stories とテストは、部品を見せたり試したりするために層をまたいでかまいません。

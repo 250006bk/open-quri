@@ -162,6 +162,21 @@ describe('HtmlArtifactPanel', () => {
     expect(useHtmlArtifactPanelStore.getState().artifactId).toBeNull()
   })
 
+  it('教材を読めなかったときは、再試行で読み直して描く', async () => {
+    const user = userEvent.setup()
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockApiGet.mockRejectedValueOnce(new Error('network'))
+    mockArtifact()
+    useHtmlArtifactPanelStore.getState().openArtifact(ARTIFACT_ID)
+    renderPanel()
+
+    await user.click(await screen.findByRole('button', { name: '再試行' }))
+
+    expect((await shownFrame()).srcdoc).toContain(LATEST)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    consoleError.mockRestore()
+  })
+
   it('閉じると、開いていた教材を手放す', async () => {
     mockArtifact()
     useHtmlArtifactPanelStore.getState().openArtifact(ARTIFACT_ID)

@@ -1,13 +1,12 @@
 """チャットの AI が HTML の教材を読み書きするツール（コードを直す Read・Edit・Write にならう）と、その使い方の指示"""
 
-import json
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
 from pydantic_ai import RunContext
 
-from quri_desktop_backend.artifact_tools import ArtifactEditor, Refused, content_hash
+from quri_desktop_backend.artifact_tools import ArtifactEditor, Refused, source_lines
 from quri_desktop_backend.artifacts import HTML, ArtifactRepository
 
 # HTML をメインプロセスに囲って描き、確かめてもらう（server.HTML_CHECK の CheckBridge.check）
@@ -60,15 +59,8 @@ def _problems(report: dict[str, Any]) -> list[str]:
     return problems
 
 
-def _lines(html: str) -> list[str]:
-    # 末尾の改行の後ろは行に数えない（エディタの行番号に合わせる）
-    lines = html.split("\n")
-    return lines[:-1] if lines[-1] == "" else lines
-
-
 class HtmlTools:
     def __init__(self, *, repo: ArtifactRepository, check: Check) -> None:
-        self._repo = repo
         self._check = check
         self._editor = ArtifactEditor(
             repo=repo,
@@ -94,7 +86,7 @@ class HtmlTools:
                 f"変更していません: HTML の教材を描いて確かめられませんでした（{error}）。少し待ってから、もう一度呼んでください。"
             ) from error
         return {
-            "lines": len(_lines(html)),
+            "lines": len(source_lines(html)),
             # ボタンを 1 回ずつ押すだけでは活動を終えられない教材もあるので、問題にはせず検証で数えるために返す
             "reported": bool(report.get("reported")),
             "problems": _problems(report),
@@ -106,20 +98,7 @@ class HtmlTools:
 
     def list_html_artifacts(self) -> str:
         """これまでに作った HTML の教材を、新しく作った・直した順に返す（ID・題・最新のチェックポイント・行数）。"""
-        artifacts = [self._repo.get(summary.id) for summary in self._repo.recent()]
-        return json.dumps(
-            [
-                {
-                    "artifact_id": m.id,
-                    "title": m.title,
-                    "checkpoint": m.current_checkpoint,
-                    "lines": len(_lines(m.source)),
-                }
-                for m in artifacts
-                if m is not None
-            ],
-            ensure_ascii=False,
-        )
+        return self._editor.list_summaries()
 
     def read_html_artifact(
         self, artifact_id: str, start_line: int = 1, end_line: int | None = None
@@ -131,17 +110,7 @@ class HtmlTools:
             start_line: 読み始める行の番号（1 から）
             end_line: 読み終える行の番号（含む。省くと最後まで）
         """
-        artifact = self._repo.get(artifact_id)
-        if artifact is None:
-            return self._editor.not_found
-        lines = _lines(artifact.source)
-        last = len(lines) if end_line is None else min(end_line, len(lines))
-        header = (
-            f"「{artifact.title}」 チェックポイント {artifact.current_checkpoint}"
-            f"（全 {len(lines)} 行、content_hash {content_hash(artifact.source)}）"
-        )
-        numbered = [f"{n:>5}\t{lines[n - 1]}" for n in range(max(start_line, 1), last + 1)]
-        return "\n".join([header, *numbered])
+        return self._editor.read_numbered(artifact_id, start_line, end_line)
 
     async def write_html_artifact(self, ctx: RunContext[Any], title: str, html: str) -> str:
         """新しい HTML の教材を作る。描いて確かめてから、最初のチェックポイントとして保存する。
