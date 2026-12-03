@@ -71,11 +71,22 @@ def _indent(line: str) -> int:
     return len(line) - len(line.lstrip(" "))
 
 
+def _closes_math(text: str) -> bool:
+    # marp-core と同じく、末尾が「$$」の行で数式ブロックが閉じる（途中の空行では閉じない）
+    return text.strip().endswith("$$")
+
+
 class _BlockState:
     """行ごとに、段落の中か（直後の「---」が見出しの下線になるか）を追う。リスト・引用・表の中では段落にしない"""
 
     def __init__(self) -> None:
         self.fence: str | None = None
+        # 複数行の HTML のコメントの中か（「-->」の行まで、区切りも含めてコメント）
+        self.comment = False
+        # 数式ブロック（$$）の中か。閉じないまま続く数式は、区切りも含めて原稿の最後まで続く
+        self.math = False
+        # 数式ブロックを開いたリストの項目の中身の位置（それより浅い行で数式が終わる）。引用の中の数式は描画と合わせていない
+        self._math_indent = 0
         self.paragraph = False
         # リスト・引用の中か。空行までの行は、段落の続きでも見出しの下線を持たない
         self.container = False
@@ -86,7 +97,13 @@ class _BlockState:
         self._list_after_blank = False
 
     def takes_separator(self, line: str) -> bool:
-        return self.fence is None and line == _SEPARATOR and not self.paragraph
+        return (
+            self.fence is None
+            and not self.math
+            and not self.comment
+            and line == _SEPARATOR
+            and not self.paragraph
+        )
 
     def separate(self) -> None:
         self.container = self._table = self._list_after_blank = False
@@ -97,8 +114,29 @@ class _BlockState:
             if _closes(line, self.fence):
                 self.fence = None
             return
+        if self.math:
+            self._feed_math(line)
+            return
+        if self.comment:
+            self.comment = "-->" not in line
+            return
         self._classify(line)
         self._previous = line
+
+    def _feed_math(self, line: str) -> None:
+        """数式ブロックの中の行（閉じる行も含む）を読む"""
+        if line.strip() and _indent(line) < self._math_indent:
+            # marp-core は、閉じないまま項目が終わった数式の次の行も、数式の中として読み飛ばす。項目は、その次の行が字下げされていれば続く
+            self.math = self.paragraph = self._table = False
+            return
+        if _closes_math(line):
+            self.math = False
+
+    def _open_math(self, rest: str, *, indent: int = 0) -> None:
+        """「$$」の後の文字（rest）が「$$」で終われば、その行で閉じる。indent は数式を開いたリストの項目の中身の位置"""
+        self.paragraph = self._table = False
+        self.math = not _closes_math(rest)
+        self._math_indent = indent
 
     def _end_blocks(self) -> None:
         self.paragraph = self.container = self._table = False
@@ -113,6 +151,10 @@ class _BlockState:
             self._list_after_blank = False
             if _indent(line) >= (self._list_indent or 0):
                 self.container = True  # 空行の後も、項目の中身の位置まで字下げした行は項目の続き
+                if line[self._list_indent or 0 :].startswith("$$"):
+                    self._open_math(
+                        line[(self._list_indent or 0) + 2 :], indent=self._list_indent or 0
+                    )
                 return
             self._list_indent = None
         if self._table:
@@ -125,16 +167,35 @@ class _BlockState:
     def _classify_block(self, line: str) -> None:
         content = _content(line)
         if content is None:
-            # 段落の外の字下げはコードブロック。段落の中なら段落の続き
+            # 段落の外の字下げはコードブロック。段落の中なら段落の続きだが、「$$」で始まれば数式が段落を切る
+            if self.paragraph and line.lstrip(" ").startswith("$$"):
+                self._open_math(line.lstrip(" ")[2:])
             return
         if opener := _FENCE.match(line):
             self._end_blocks()
             self.fence = opener.group(1)
+        elif content.startswith("$$"):
+            in_item = (
+                self._list_indent is not None
+                and self.container
+                and _indent(line) >= self._list_indent
+            )
+            if not in_item:
+                self.container, self._list_indent = (
+                    False,
+                    None,
+                )  # 項目の中身より浅い「$$」は、リストを終えて外で数式を開く
+            self._open_math(content[2:], indent=self._list_indent or 0)
+        elif content.startswith("<!--") and (self.paragraph or self.container):
+            return  # 描画と同じ設定（html: false）では、段落・リスト・引用の直後のコメントはその続き
         elif _is_block(content):
             self._end_blocks()
+            self.comment = content.startswith("<!--") and "-->" not in content[4:]
         elif _CONTAINER.match(content):
             self.paragraph, self.container = False, True
             self._list_indent = _list_indent(line)
+            if self._list_indent is not None and line[self._list_indent :].startswith("$$"):
+                self._open_math(line[self._list_indent + 2 :], indent=self._list_indent)
         elif self.paragraph and _is_table_delimiter(line, self._previous):
             self._end_blocks()
             self._table = True

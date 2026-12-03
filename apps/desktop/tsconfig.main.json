@@ -8,5 +8,7 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["node"]
   },
-  "include": ["src/main", "src/preload", "src/types"]
+  "include": ["src/main", "src/preload", "src/types"],
+  // テストはアプリに含めない（型は tsconfig.test.json で確かめる）
+  "exclude": ["src/**/*.test.ts"]
 }

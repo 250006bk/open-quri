@@ -149,7 +149,7 @@ jobs:
       - name: Execute test suite
         run: pnpm --filter @quri/auth-react test:run
 
-  # ビルドした本体を実物の Electron で動かし、メインプロセスと preload の守り（WebRTC・枠の移動・準備画面の操作）を確かめる
+  # 単体のテストと、ビルドした本体を実物の Electron で動かし、メインプロセスと preload の守り（WebRTC・枠の移動・準備画面の操作）を確かめる
   desktop-integration:
     name: Integration Tests (desktop)
     if: inputs.desktop
@@ -164,6 +164,10 @@ jobs:
 
       - name: Check types
         run: pnpm --filter desktop typecheck
+
+      # メインプロセスの部品（描いて測る待ち行列など）は Electron を偽物に置き換えた単体のテストで確かめる
+      - name: Execute unit tests
+        run: pnpm --filter desktop test:run
 
       # Electron 本体（100 MB ほど）は install では取得せず、初回の起動で取得するので、版が変わるまで使い回す
       - name: Cache Electron binary

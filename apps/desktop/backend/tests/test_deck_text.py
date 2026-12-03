@@ -77,3 +77,34 @@ def test_見出し_リスト_引用_コメントの直後の区切りの行で�
 def test_表の直後の区切りの行ではスライドを分け_列の数がそろわない行は表とみなさない() -> None:
     assert len(split_slides("| a | b |\n|---|---|\n| 1 | 2 |\n---\n次\n")[1]) == 2
     assert len(split_slides("**太字**\n|---|---|\n---\n次\n")[1]) == 1
+
+
+def test_数式ブロックの直後の区切りの行ではスライドを分ける() -> None:
+    # レビューで見つかった原稿。Marp は 3 枚に描く
+    _, slides = split_slides(f"{FRONT}\n## A\n\n$$\nx\n$$\n---\n## B\n\n---\n## C\n")
+
+    assert [s.strip() for s in slides] == ["## A\n\n$$\nx\n$$", "## B", "## C"]
+
+
+def test_数式ブロックは段落を切り_中の区切りの行ではスライドを分けない() -> None:
+    assert len(split_slides("本文\n$$\nx\n$$\n---\n次\n")[1]) == 2
+    assert len(split_slides("$$\nx\n---\ny\n$$\n\n次\n")[1]) == 1
+    assert len(split_slides("$$x$$\n---\n次\n")[1]) == 2
+
+
+def test_閉じない数式ブロックは原稿の最後まで続く() -> None:
+    assert len(split_slides("## A\n\n$$\nx\n---\n## B\n")[1]) == 1
+
+
+def test_リストの項目の中の数式ブロックの後でもスライドを分ける() -> None:
+    assert len(split_slides("- a\n\n  $$\n  x\n  $$\n---\n## B\n")[1]) == 2
+
+
+def test_本文やリストの直後のコメントは続きで_その後の区切りの行は見出しの下線() -> None:
+    # 描画と同じ設定（html: false）では、コメントは段落を切らない
+    assert len(split_slides("本文\n<!-- _class: dense -->\n---\n## B\n")[1]) == 1
+
+
+def test_複数行のコメントの中の区切りの行ではスライドを分けない() -> None:
+    assert len(split_slides("<!--\n---\n-->\n\n## A\n---\n## B\n")[1]) == 2
+    assert len(split_slides("本文\n\n<!--\nc\n-->\n---\n## B\n")[1]) == 2

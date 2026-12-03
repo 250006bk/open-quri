@@ -46,8 +46,14 @@ SLIDES_INSTRUCTIONS = """\
 _GUIDE = Path(__file__).parent / "guide.md"
 
 
-def _problems(report: dict[str, Any]) -> list[str]:
+def _problems(report: dict[str, Any], counted: int) -> list[str]:
     problems = [f"スライド {n}: 枠からはみ出している" for n in report.get("overflowing", [])]
+    # 番号で足す・消すツールの数え方（split_slides）が描画とずれたら、別のスライドを変えないよう知らせる
+    if report.get("slides", counted) != counted:
+        problems.append(
+            f"スライドの区切りが描画と合わない（描画は {report['slides']} 枚、番号では {counted} 枚）。"
+            "「---」の前後に空行を置き、引用やリストの中の数式を見直す"
+        )
     problems += [
         f"スライド {n}: 図が形式に合わず、描かれなかった" for n in report.get("invalidFigures", [])
     ]
@@ -86,7 +92,8 @@ class SlideTools:
                 "check_failed",
                 f"変更していません: スライドを描いて測れませんでした（{error}）。少し待ってから、もう一度呼んでください。",
             ) from error
-        return {"slide_count": len(split_slides(markdown)[1]), "problems": _problems(report)}
+        counted = len(split_slides(markdown)[1])
+        return {"slide_count": counted, "problems": _problems(report, counted)}
 
     def read_slide_artifact_guide(self) -> str:
         """スライドの原稿（Marp の Markdown）の書き方を読む。原稿を書く前に読む。"""

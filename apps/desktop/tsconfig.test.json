@@ -1,0 +1,12 @@
+{
+  // テストの型を確かめるだけ（出力しない）
+  "extends": "./tsconfig.main.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": ".",
+    "module": "ESNext",
+    "moduleResolution": "Bundler"
+  },
+  "include": ["src/**/*.test.ts", "src/types", "vitest.config.ts"],
+  "exclude": []
+}

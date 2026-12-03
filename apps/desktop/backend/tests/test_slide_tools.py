@@ -399,3 +399,26 @@ def test_CRLFの原稿も_LFにそろえて保存し_スライドの番号が描
     assert "\r" not in markdown
     assert "## 二枚目\n\n直した本文" in markdown
     assert tools["read_slide_artifact"](artifact_id=artifact_id).count("[スライド ") == 5
+
+
+def test_描画の枚数と番号で数えた枚数が違えば_problemsで知らせる(
+    repo: ArtifactRepository,
+) -> None:
+    # DECK は番号で数えると 3 枚。描画が 2 枚と返したら、番号で足す・消すツールが別のスライドを変えうる
+    tools = _tools(repo, FakeCheck({**OK, "slides": 2}))
+
+    result = run(tools["write_slide_artifact"](ctx(), markdown=DECK, title="第1週"))
+
+    assert result["problems"] == [
+        "スライドの区切りが描画と合わない（描画は 2 枚、番号では 3 枚）。「---」の前後に空行を置き、引用やリストの中の数式を見直す"
+    ]
+
+
+def test_描画の枚数と番号で数えた枚数が同じなら_problemsに出さない(
+    repo: ArtifactRepository,
+) -> None:
+    tools = _tools(repo, FakeCheck({**OK, "slides": 3}))
+
+    result = run(tools["write_slide_artifact"](ctx(), markdown=DECK, title="第1週"))
+
+    assert result["problems"] == []
