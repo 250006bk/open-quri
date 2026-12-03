@@ -5,6 +5,7 @@ description = "Quri chat subdomain core - domain model and LLM chat engine with 
 requires-python = ">=3.13"
 dependencies = [
     "jsonschema>=4.26.0",
+    "markdown-it-py>=4.0.0",
     "openai>=2.0.0",
     "pydantic>=2.12.5",
     "pydantic-ai>=2.63.0,<3.0.0",

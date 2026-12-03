@@ -9,7 +9,7 @@ from typing import Any
 
 from referencing import Registry, Resource
 
-from quri_chat_core.infrastructure.figure_validation import FIGURE_SCHEMA_PATH
+from quri_chat_core.domain.figure_validation import FIGURE_SCHEMA_PATH
 
 
 @cache

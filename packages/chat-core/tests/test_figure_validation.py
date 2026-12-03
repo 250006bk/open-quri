@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from quri_chat_core.infrastructure.figure_validation import FIGURE_SCHEMA_PATH, figure_problems
+from quri_chat_core.domain.figure_validation import FIGURE_SCHEMA_PATH, figure_problems
 
 # 図の形式の JSON Schema の正（learning-app が検証に使う契約）
 _CONTRACTS_FIGURE_DIR = Path(__file__).resolve().parents[2] / "contracts" / "figure"

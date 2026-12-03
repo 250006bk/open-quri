@@ -188,6 +188,22 @@ class TestReviewFigure:
         assert result is not None
         assert json.loads(result) == FIXED
 
+    async def test_見直し結果の説明は英語のままモデルに渡す(self) -> None:
+        # docstring は日本語で書くが、モデルへの指示は英語で書く
+        descriptions: dict[str, str | None] = {}
+
+        def respond(_messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+            descriptions.update({tool.name: tool.description for tool in info.output_tools})
+            tool = next(tool for tool in info.output_tools if tool.name.endswith("FigureCorrect"))
+            return ModelResponse(parts=[ToolCallPart(tool_name=tool.name, args={})])
+
+        await _review(FunctionModel(function=respond), STEPS)
+        assert sorted(descriptions.values()) == [
+            "The figure has errors that no figure of the available kinds can fix.",
+            "The figure has errors, and the corrected figure is returned.",
+            "The figure is correct.",
+        ]
+
     async def test_直させた回数も含めて使ったトークンを数える(self) -> None:
         usage = RunUsage()
         await _review(_reviewer_model(_fixed(UNDRAWABLE), _fixed(FIXED)), STEPS, usage)
@@ -349,6 +365,83 @@ class TestFigureBlockReviewer:
         caplog.set_level(logging.INFO, logger="quri_chat_core.infrastructure.figure_review")
         await _stream(FigureBlockReviewer(_RecordingReview(None)), [text])
         assert "outcome=nested" not in caplog.text
+
+    @pytest.mark.parametrize("size", [1_000, 7, 1], ids=["一度に", "7 文字ずつ", "1 文字ずつ"])
+    @pytest.mark.parametrize("fence", ["````", "~~~"], ids=["バッククォート", "チルダ"])
+    async def test_コード例の中の図のブロックは見直さずに流す(self, fence: str, size: int) -> None:
+        # learning-app はコード例の中身を図にしないので、見直して中身を消さない
+        review = _RecordingReview(None)
+        text = f"書き方の例です。\n\n{fence}text\n{_block(STEPS)}\n{fence}\n\n以上です。"
+        chunks = [text[i : i + size] for i in range(0, len(text), size)]
+        assert await _stream(FigureBlockReviewer(review), chunks) == text
+        assert review.calls == []
+
+    async def test_コード例の中の引用の印の後のフェンスではコード例を閉じない(self) -> None:
+        # ルート直下のコードブロックの中では、引用の印の後のフェンスもコードの中身
+        review = _RecordingReview(None)
+        text = f"````text\n> ````\n{_block(STEPS)}\n````\n"
+        assert await _stream(FigureBlockReviewer(review), [text]) == text
+        assert review.calls == []
+
+    async def test_閉じていないコード例の中の図のブロックは見直さずに流す(self) -> None:
+        # 閉じていないコードブロックは回答の終わりまで続き、learning-app は中身を図にしない
+        review = _RecordingReview(None)
+        text = f"例です。\n````text\n{_block(STEPS)}\n"
+        assert await _stream(FigureBlockReviewer(review), [text]) == text
+        assert review.calls == []
+
+    @pytest.mark.parametrize(
+        "code",
+        [
+            "```python\nprint(1)\n```\n",
+            "````text\n```\nprint(1)\n````\n",
+            "- ```python\n  print(1)\n  ```\n",
+            "> ```python\n> print(1)\n> ```\n",
+        ],
+        ids=["コード", "中にフェンスのあるコード", "リストの項目のコード", "引用のコード"],
+    )
+    async def test_閉じたコード例の後の図のブロックは見直す(self, code: str) -> None:
+        review = _RecordingReview(None)
+        text = f"{code}\n{_block(STEPS)}\n後です。"
+        assert await _stream(FigureBlockReviewer(review), [text]) == f"{code}\n\n後です。"
+        assert len(review.calls) == 1
+
+    @pytest.mark.parametrize("size", [1_000, 7, 1], ids=["一度に", "7 文字ずつ", "1 文字ずつ"])
+    @pytest.mark.parametrize(
+        "before",
+        ["> ```python\n> print(0)\n\n", "    ```\n\n"],
+        ids=["引用の中で閉じていないコード", "4 字下げのコード"],
+    )
+    async def test_引用や字下げのコードの後のコード例の中の図は見直さない(
+        self, before: str, size: int
+    ) -> None:
+        review = _RecordingReview(None)
+        text = f"{before}````text\n{_block(STEPS)}\n````\n\n以上です。"
+        chunks = [text[i : i + size] for i in range(0, len(text), size)]
+        assert await _stream(FigureBlockReviewer(review), chunks) == text
+        assert review.calls == []
+
+    @pytest.mark.parametrize("size", [1_000, 7, 1], ids=["一度に", "7 文字ずつ", "1 文字ずつ"])
+    @pytest.mark.parametrize(
+        "before",
+        ["> ```python\n> print(0)\n\n```\nprint(1)\n```\n\n", "<!--\n```python\n-->\n\n"],
+        ids=["引用の中で閉じていないコードの後のコード", "HTML のコメントの中のフェンス"],
+    )
+    async def test_コードでない行の後のルート直下の図は見直す(self, before: str, size: int) -> None:
+        # learning-app はこれらの後の図を描くので、見直さずに出さない
+        review = _RecordingReview(None)
+        text = f"{before}{_block(STEPS)}\n後です。"
+        chunks = [text[i : i + size] for i in range(0, len(text), size)]
+        assert await _stream(FigureBlockReviewer(review), chunks) == f"{before}\n後です。"
+        assert len(review.calls) == 1
+
+    async def test_引用の中で閉じていないコードの後のルート直下の図は見直す(self) -> None:
+        # 引用が終わるとコードも閉じ、learning-app は後の図を描くので、見直さずに出さない
+        review = _RecordingReview(None)
+        text = f"> ```python\n> print(1)\n\n{_block(STEPS)}\n後です。"
+        expected = "> ```python\n> print(1)\n\n\n後です。"
+        assert await _stream(FigureBlockReviewer(review), [text]) == expected
+        assert len(review.calls) == 1
 
     async def test_行の途中で区切られた断片の先頭のフェンスは図として見ない(self) -> None:
         review = _RecordingReview(None)

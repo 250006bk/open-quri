@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 
+from quri_chat_core.domain.figure_validation import figure_problems
 from quri_chat_core.infrastructure.figure_instructions import (
     FIGURE_INSTRUCTIONS,
     figure_capabilities,
     figure_capability_id,
 )
-from quri_chat_core.infrastructure.figure_validation import figure_problems
 from quri_chat_core.infrastructure.pydantic_ai_engine import (
     _BASE_SYSTEM_PROMPT,
     PydanticAIChatEngine,
@@ -193,3 +193,13 @@ class TestFigureCapabilities:
 
     def test_強調を書けない表では_highlightを2つまでにさせる(self) -> None:
         assert "- Mark at most two cells in `highlight`." in _rules("grid")
+
+    def test_局所接続はlearning_appの描画と同じ向きで説明する(self) -> None:
+        # learning-app は次の層の各ニューロンへ、前の層の近傍 kernel 個から線を引く
+        instructions = _instructions("neural_network")
+        assert (
+            '"local" (each neuron of the next layer receives from `kernel` neighboring neurons '
+            "of the layer before it" in instructions
+        )
+        assert "one top neuron receives from 7 inputs" in instructions
+        assert "each neuron to `kernel` neighbors in the next layer" not in instructions

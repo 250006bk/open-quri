@@ -14,6 +14,7 @@ import re
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 
+from markdown_it import MarkdownIt
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic_ai import Agent, ModelRetry
 from pydantic_ai.models import Model
@@ -21,8 +22,8 @@ from pydantic_ai.usage import RunUsage
 
 from quri_chat_core.application.chat_engine_event import FigureDrawing, TextDelta
 from quri_chat_core.domain.entities.message import Message
+from quri_chat_core.domain.figure_validation import figure_problems
 from quri_chat_core.domain.value_objects.message_role import MessageRole
-from quri_chat_core.infrastructure.figure_validation import figure_problems
 
 logger = logging.getLogger(__name__)
 
@@ -48,25 +49,38 @@ Report only real errors, not matters of taste. If the figure is correct, return 
 If it has errors, write the problems in Japanese and return FigureFixed with the whole corrected figure JSON, keeping the same language for labels. Return FigureUnfixable only when no figure of the available kinds can show it correctly."""
 
 
+# pydantic-ai は docstring を結果の説明としてモデルに渡すので、モデルへの説明は英語で別に書く
 class FigureCorrect(BaseModel):
-    """The figure is correct."""
+    """図に誤りがない。"""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid", json_schema_extra={"description": "The figure is correct."}
+    )
 
 
 class FigureFixed(BaseModel):
-    """The figure has errors, and the corrected figure is returned."""
+    """図に誤りがあり、直した図を返す。"""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "description": "The figure has errors, and the corrected figure is returned."
+        },
+    )
 
     problems: list[str] = Field(description="The errors found, in Japanese.")
     fixed_figure: str = Field(description="The whole corrected quri-figure JSON.")
 
 
 class FigureUnfixable(BaseModel):
-    """The figure has errors that no figure of the available kinds can fix."""
+    """図に誤りがあり、描ける種類のどの図でも直せない。"""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "description": "The figure has errors that no figure of the available kinds can fix."
+        },
+    )
 
     problems: list[str] = Field(description="The errors found, in Japanese.")
 
@@ -211,6 +225,23 @@ _NESTED_FENCE = re.compile(
     r"^(?! {0,3}[`~])[ \t>*+\-.)\d]*(?:`{3,}|~{3,})[ \t]*quri-figure(?=[ \t\r\n]|$)", re.MULTILINE
 )
 
+# learning-app（react-markdown）と同じ CommonMark で、回答のどこがルート直下の図のブロックかを決める
+_COMMONMARK = MarkdownIt("commonmark")
+_LINE_BREAK = re.compile(r"\r\n?|\n")
+
+
+def _opens_root_figure(text: str) -> bool:
+    """text の最後の行が、ルート直下のコードブロックを開くか。
+
+    コード例や HTML の中の行、引用やリストの中の行、字下げのコードの行は開かない。
+    """
+    line = len(_LINE_BREAK.findall(text)) - 1
+    return any(
+        token.type == "fence" and token.level == 0 and token.map and token.map[0] == line
+        for token in _COMMONMARK.parse(text)
+    )
+
+
 ReviewFigure = Callable[[str, str], Awaitable[str | None]]
 """図の前の本文と図の JSON を受け取り、出す図の JSON か、図を出さないときは None を返す。"""
 
@@ -231,6 +262,8 @@ class FigureBlockReviewer:
         self._pending = ""
         self._emitted: list[str] = []
         self._drawing = False
+        # 図のブロックが閉じるまで断片ごとに同じ行を確かめるので、本文全体を読み直さないよう覚えておく
+        self._root_figure_checks: dict[str, bool] = {}
 
     async def feed(self, chunk: str) -> AsyncIterator[TextDelta | FigureDrawing]:
         """テキストの断片を受け取り、今出してよいテキストと、図を書き始めてから見直し終えるまでの間の合図を順に返す。"""
@@ -335,12 +368,20 @@ class FigureBlockReviewer:
         return not last or last.endswith("\n")
 
     def _find_opening(self) -> re.Match[str] | None:
-        # 出した本文が行の途中で終わっているときは、残りの先頭は行頭ではない
-        at_line_start = self._at_line_start()
+        emitted = "".join(self._emitted)
         return next(
-            (m for m in _OPEN_FENCE.finditer(self._pending) if m.start() > 0 or at_line_start),
+            (
+                m
+                for m in _OPEN_FENCE.finditer(self._pending)
+                if self._opens_root_figure(emitted + self._pending[: m.end()])
+            ),
             None,
         )
+
+    def _opens_root_figure(self, text: str) -> bool:
+        if text not in self._root_figure_checks:
+            self._root_figure_checks[text] = _opens_root_figure(text)
+        return self._root_figure_checks[text]
 
     def _undecided_line_length(self) -> int:
         if "\n" not in self._pending and not self._at_line_start():

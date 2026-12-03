@@ -100,11 +100,11 @@ _FIGURE_KINDS = (
         description="neurons of a neural network as circles and their connections: dropout, receptive fields, convolution vs fully connected, the number of weights, or which words self-attention connects.",
         how_to_write="""{"kind": "neural_network", "title": "...", "caption": "...", "panels": [{"title": "...", "neurons": [5, 5], "layer_labels": ["入力", "出力"], "connect": "full", "dropped": [[1, 2]]}]}
 - `neurons` lists the number of neurons per layer from the input (first) to the output (last): 2 to 5 layers, at most 8 neurons each. Draw a small example and say in the text that it is reduced.
-- `connect`: "full" (each neuron to every neuron of the next layer) or "local" (each neuron to `kernel` neighbors in the next layer, `kernel` 1 to 4). `shared`: true if the local connections share the same weights; then each next layer has the same number of neurons as the layer before it, or that number − kernel + 1. Use `kernel` and `shared` only with "local".
+- `connect`: "full" (each neuron to every neuron of the next layer) or "local" (each neuron of the next layer receives from `kernel` neighboring neurons of the layer before it, `kernel` 1 to 4). `shared`: true if the local connections share the same weights; then each next layer has the same number of neurons as the layer before it, or that number − kernel + 1. Use `kernel` and `shared` only with "local".
 - `dropped` (optional): [layer index, neuron index] pairs of neurons switched off. Use 1 panel, or 2 panels to compare.
 - Examples:
   - dropout -> 2 panels: the normal network and the same network with `dropped` neurons
-  - receptive field of stacked convolutions -> 1 panel with 4 layers of the same size, "local", kernel 3, `layer_labels`, so one top neuron reaches 7 inputs
+  - receptive field of stacked convolutions -> 1 panel with 4 layers of the same size, "local", kernel 3, `layer_labels`, so one top neuron receives from 7 inputs through the layers
   - convolution vs fully connected -> 2 panels with the same layer sizes; "local" with `shared: true` vs "full"
   - number of weights of a fully connected layer -> a small "full" example; give the real count in the text
   - adding hidden layers -> 2 panels: a shallow and a deeper network

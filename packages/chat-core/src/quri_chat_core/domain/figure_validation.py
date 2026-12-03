@@ -1,6 +1,7 @@
 """図の形式（quri-figure）を、learning-app が描く前と同じ条件で確かめる。
 
-図の見直しでモデルが直した図を、回答に出す前に確かめるために使う。
+この図は描けるかという図の契約の規則なので、モデルを呼ぶ仕組みに依存しない domain に置く。
+図の見直し（infrastructure の figure_review）が、モデルが直した図を回答に出す前に確かめるために使う。
 スキーマの正は packages/contracts/figure にある。chat-core だけで動くように、
 同じスキーマを figure_schema.json に同梱し、テストで contracts と同じであることを守る。
 スキーマでは書けない「描けるか」の条件は、learning-app と同じ例（packages/contracts/figure-cases）で
@@ -8,7 +9,7 @@
 同梱し直すときは、chat-core のディレクトリで次を実行する。
 
     jq -s . ../contracts/figure/quri-figure.json ../contracts/figure/schemas/*.json \
-      > src/quri_chat_core/infrastructure/figure_schema.json
+      > src/quri_chat_core/domain/figure_schema.json
 """
 
 import json
