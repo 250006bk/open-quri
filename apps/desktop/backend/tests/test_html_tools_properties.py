@@ -89,7 +89,7 @@ class HtmlToolsMachine(RuleBasedStateMachine):
     def __init__(self) -> None:
         super().__init__()
         self.root = Path(tempfile.mkdtemp())
-        self.repo = ArtifactRepository(self.root / "materials", kind=HTML)
+        self.repo = ArtifactRepository(self.root / "artifacts", kind=HTML)
         self.check = SwitchableCheck()
         self.tools = {t.__name__: t for t in html_tools(repo=self.repo, check=self.check)}
         self.runs = itertools.count()
@@ -333,8 +333,8 @@ class HtmlToolsMachine(RuleBasedStateMachine):
                 range(1, len(checkpoints) + 1)
             )
             for number, (html, _) in enumerate(checkpoints, start=1):
-                assert self.repo.get_checkpoint(artifact_id, number) == html
-            copy = self.root / "materials" / artifact_id / HTML.source_file
+                assert self.repo.get_checkpoint(artifact_id, number).source == html
+            copy = self.root / "artifacts" / artifact_id / HTML.source_file
             assert copy.read_text(encoding="utf-8", newline="") == checkpoints[-1][0]
 
 
@@ -458,7 +458,7 @@ def test_同じ原稿のcontent_hashは_何度読んでも変わらない(html: 
 
 
 def test_どんなIDを渡されても_教材の置き場所の外を読み書きしない(tmp_path: Path) -> None:
-    root = tmp_path / "materials"
+    root = tmp_path / "artifacts"
     repo = ArtifactRepository(root, kind=HTML)
     tools = {t.__name__: t for t in html_tools(repo=repo, check=_no_problems)}
     real_id = repo.create(title="本物", source="本物")
@@ -466,7 +466,7 @@ def test_どんなIDを渡されても_教材の置き場所の外を読み書�
     outside_id = ArtifactRepository(tmp_path / "outside", kind=HTML).create(title="外", source="外")
     before = _tree(tmp_path)
     segments = st.sampled_from(
-        ["..", ".", "", "outside", "materials", real_id, outside_id, str(tmp_path)]
+        ["..", ".", "", "outside", "artifacts", real_id, outside_id, str(tmp_path)]
     )
     ids = st.one_of(
         st.text(),

@@ -27,18 +27,19 @@ function respond(data: unknown) {
 
 function mockArtifact(firstHtml = FIRST) {
   mockApiGet.mockImplementation(async (path: string) =>
-    path === '/v1/html-artifacts/{artifact_id}'
+    path === '/v1/artifacts/{artifact_id}'
       ? respond({
           id: ARTIFACT_ID,
           title: '二分探索',
           current_checkpoint: 2,
+          kind: 'html',
           html: LATEST,
           checkpoints: [
             { checkpoint: 1, created_at: '2026-11-29T00:00:00Z' },
             { checkpoint: 2, created_at: '2026-11-29T00:10:00Z' },
           ],
         })
-      : respond({ checkpoint: 1, html: firstHtml })
+      : respond({ kind: 'html', checkpoint: 1, html: firstHtml })
   )
 }
 
@@ -160,6 +161,24 @@ describe('HtmlArtifactPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'HTML教材を閉じる' }))
 
     expect(useHtmlArtifactPanelStore.getState().artifactId).toBeNull()
+  })
+
+  it('HTML教材でない教材の ID で開いたときは、原稿を描かずに読めなかったと知らせる', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockApiGet.mockImplementation(async () =>
+      respond({
+        id: ARTIFACT_ID,
+        title: 'ノート',
+        current_checkpoint: 1,
+        kind: 'markdown',
+        markdown: '## HTML教材ではない\n',
+        checkpoints: [{ checkpoint: 1, created_at: '2026-11-29T00:00:00Z' }],
+      })
+    )
+    useHtmlArtifactPanelStore.getState().openArtifact(ARTIFACT_ID)
+    renderPanel()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('HTML教材を読み込めませんでした')
   })
 
   it('教材を読めなかったときは、再試行で読み直して描く', async () => {

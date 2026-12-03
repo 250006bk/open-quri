@@ -49,7 +49,7 @@ class FailingCheck(FakeCheck):
 
 @pytest.fixture
 def repo(tmp_path: Path) -> ArtifactRepository:
-    return ArtifactRepository(tmp_path / "materials", kind=HTML)
+    return ArtifactRepository(tmp_path / "artifacts", kind=HTML)
 
 
 def _tools(repo: ArtifactRepository, check: FakeCheck | None = None) -> dict:
@@ -71,7 +71,7 @@ def test_新しく書くと_確かめた結果と一緒に1つ目のチェック
     result = run(tools["write_html_artifact"](ctx(), title="二分探索", html=PAGE))
 
     assert check.checked == [PAGE]
-    assert repo.get_checkpoint(result["artifact_id"], 1) == PAGE
+    assert repo.get_checkpoint(result["artifact_id"], 1).source == PAGE
     assert result["content_hash"] == _content_hash(tools, result["artifact_id"])
     assert result | {"artifact_id": None, "content_hash": None} == {
         "status": "saved",
@@ -160,7 +160,7 @@ def test_文字列を置き換えると_確かめてから新しいチェック�
 
     assert check.checked == [edited]
     assert result["checkpoint"] == 2
-    assert repo.get_checkpoint(artifact_id, 2) == edited
+    assert repo.get_checkpoint(artifact_id, 2).source == edited
 
 
 def test_置き換える文字列が見つからないか2か所以上なら変えない(repo: ArtifactRepository) -> None:
@@ -233,7 +233,7 @@ def test_前のチェックポイントに戻すと_その原稿を新しいチ�
     )
 
     assert result["checkpoint"] == 3
-    assert repo.get_checkpoint(artifact_id, 3) == PAGE
+    assert repo.get_checkpoint(artifact_id, 3).source == PAGE
 
 
 def test_ないチェックポイントに戻そうとすると_あるチェックポイントの範囲を返す(
@@ -277,7 +277,7 @@ def test_同じ返事の中の変更は1つのチェックポイントにまと�
     )
 
     assert (first["checkpoint"], second["checkpoint"]) == (2, 2)
-    assert repo.get_checkpoint(artifact_id, 2) == PAGE.replace("答え", "こたえ").replace(
+    assert repo.get_checkpoint(artifact_id, 2).source == PAGE.replace("答え", "こたえ").replace(
         "doctype", "DOCTYPE"
     )
 
@@ -315,7 +315,7 @@ def test_一覧は新しく直した順に_IDと題とチェックポイント�
     first = repo.create(title="二分探索", source=PAGE)
     second = repo.create(title="一行", source="<p>一行</p>")
     repo.add_checkpoint(first, source=PAGE)
-    ArtifactRepository(tmp_path / "materials", kind=SLIDES).create(title="第1週", source="## 一")
+    ArtifactRepository(tmp_path / "artifacts", kind=SLIDES).create(title="第1週", source="## 一")
 
     result = json.loads(_tools(repo)["list_html_artifacts"]())
 

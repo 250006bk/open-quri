@@ -25,18 +25,19 @@ function respond(data: unknown) {
 
 function mockArtifact() {
   mockApiGet.mockImplementation(async (path: string) =>
-    path === '/v1/markdown-artifacts/{artifact_id}'
+    path === '/v1/artifacts/{artifact_id}'
       ? respond({
           id: ARTIFACT_ID,
           title: '二分探索のしくみ',
           current_checkpoint: 2,
+          kind: 'markdown',
           markdown: '## 直した説明\n\n範囲を半分にする。\n',
           checkpoints: [
             { checkpoint: 1, created_at: '2026-11-29T00:00:00Z' },
             { checkpoint: 2, created_at: '2026-11-29T00:10:00Z' },
           ],
         })
-      : respond({ checkpoint: 1, markdown: '## 最初の説明\n' })
+      : respond({ kind: 'markdown', checkpoint: 1, markdown: '## 最初の説明\n' })
   )
 }
 
@@ -90,7 +91,7 @@ describe('MarkdownArtifactPanel', () => {
     mockArtifact()
     const latest = mockApiGet.getMockImplementation()!
     mockApiGet.mockImplementation(async (path: string, init: unknown) =>
-      path === '/v1/markdown-artifacts/{artifact_id}'
+      path === '/v1/artifacts/{artifact_id}'
         ? latest(path, init)
         : {
             data: undefined,
@@ -127,6 +128,27 @@ describe('MarkdownArtifactPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'テキスト教材を閉じる' }))
 
     expect(useMarkdownArtifactPanelStore.getState().artifactId).toBeNull()
+  })
+
+  it('テキスト教材でない教材の ID で開いたときは、原稿を描かずに読めなかったと知らせる', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockApiGet.mockImplementation(async () =>
+      respond({
+        id: ARTIFACT_ID,
+        title: '第1週',
+        current_checkpoint: 1,
+        kind: 'slides',
+        markdown: '## スライドの原稿\n',
+        checkpoints: [{ checkpoint: 1, created_at: '2026-11-29T00:00:00Z' }],
+      })
+    )
+    useMarkdownArtifactPanelStore.getState().openArtifact(ARTIFACT_ID)
+    renderPanel()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'テキスト教材を読み込めませんでした。'
+    )
+    expect(screen.queryByRole('heading', { name: 'スライドの原稿' })).not.toBeInTheDocument()
   })
 
   it('閉じると、開いていた教材を手放す', async () => {

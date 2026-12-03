@@ -64,7 +64,7 @@ class SavingMachine(RuleBasedStateMachine):
     def __init__(self) -> None:
         super().__init__()
         self.root = Path(tempfile.mkdtemp())
-        self.repo = ArtifactRepository(self.root / "materials", kind=self.kind)
+        self.repo = ArtifactRepository(self.root / "artifacts", kind=self.kind)
         # 教材ごとのチェックポイント（原稿と、作った返事）
         self.model: dict[str, list[tuple[str, str | None]]] = {}
         # 途中で止まった保存の原稿。最新の原稿のファイルは一覧より先に書くので、止まると一覧より先に進んでいることがある
@@ -140,13 +140,13 @@ class SavingMachine(RuleBasedStateMachine):
                 range(1, len(checkpoints) + 1)
             )
             for number, (source, _) in enumerate(checkpoints, start=1):
-                assert self.repo.get_checkpoint(artifact_id, number) == source
+                assert self.repo.get_checkpoint(artifact_id, number).source == source
             assert self.repo.get_checkpoint(artifact_id, len(checkpoints) + 1) is None
 
     @invariant()
     def 最新の原稿のファイルは_最新のチェックポイントと同じ(self) -> None:
         for artifact_id, checkpoints in self.model.items():
-            copy = (self.root / "materials" / artifact_id / self.kind.source_file).read_text(
+            copy = (self.root / "artifacts" / artifact_id / self.kind.source_file).read_text(
                 encoding="utf-8", newline=""
             )
             assert copy in {checkpoints[-1][0], *self.unlisted_copies[artifact_id]}
@@ -185,7 +185,7 @@ class KindsMachine(RuleBasedStateMachine):
         super().__init__()
         self.root = Path(tempfile.mkdtemp())
         self.repos = {
-            kind.name: ArtifactRepository(self.root / "materials", kind=kind) for kind in _KINDS
+            kind.name: ArtifactRepository(self.root / "artifacts", kind=kind) for kind in _KINDS
         }
         # 種類ごとの、教材ごとのチェックポイントの原稿
         self.model: dict[str, dict[str, list[str]]] = {name: {} for name in self.repos}
@@ -230,7 +230,7 @@ class KindsMachine(RuleBasedStateMachine):
                 assert artifact.source == checkpoints[-1]
                 assert artifact.current_checkpoint == len(checkpoints)
                 for number, source in enumerate(checkpoints, start=1):
-                    assert repo.get_checkpoint(artifact_id, number) == source
+                    assert repo.get_checkpoint(artifact_id, number).source == source
 
 
 KindsMachine.TestCase.settings = settings(max_examples=25, stateful_step_count=20, deadline=None)
@@ -251,6 +251,6 @@ def test_保存した原稿は_どんな文字でもそのまま読み戻せる(
         repo.add_checkpoint(artifact_id, source=second)
 
         assert repo.get(artifact_id).source == second
-        assert repo.get_checkpoint(artifact_id, 1) == first
-        assert repo.get_checkpoint(artifact_id, 2) == second
+        assert repo.get_checkpoint(artifact_id, 1).source == first
+        assert repo.get_checkpoint(artifact_id, 2).source == second
         assert (Path(tmp) / artifact_id / kind.source_file).read_bytes() == second.encode()

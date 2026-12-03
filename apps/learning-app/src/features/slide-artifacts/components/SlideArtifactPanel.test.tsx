@@ -30,18 +30,19 @@ function respond(data: unknown) {
 
 function mockDeck() {
   mockApiGet.mockImplementation(async (path: string) =>
-    path === '/v1/slide-artifacts/{artifact_id}'
+    path === '/v1/artifacts/{artifact_id}'
       ? respond({
           id: ARTIFACT_ID,
           title: '第1週',
           current_checkpoint: 2,
+          kind: 'slides',
           markdown: deckMarkdown('直した一枚目'),
           checkpoints: [
             { checkpoint: 1, created_at: '2026-11-29T00:00:00Z' },
             { checkpoint: 2, created_at: '2026-11-29T00:10:00Z' },
           ],
         })
-      : respond({ checkpoint: 1, markdown: deckMarkdown('最初の一枚目') })
+      : respond({ kind: 'slides', checkpoint: 1, markdown: deckMarkdown('最初の一枚目') })
   )
 }
 
@@ -100,7 +101,7 @@ describe('SlideArtifactPanel', () => {
       await screen.findByRole('heading', { name: '最初の一枚目' }, RENDERED)
     ).toBeInTheDocument()
     expect(mockApiGet).toHaveBeenCalledWith(
-      '/v1/slide-artifacts/{artifact_id}/checkpoints/{checkpoint}',
+      '/v1/artifacts/{artifact_id}/checkpoints/{checkpoint}',
       expect.objectContaining({ params: { path: { artifact_id: ARTIFACT_ID, checkpoint: 1 } } })
     )
   })
@@ -109,7 +110,7 @@ describe('SlideArtifactPanel', () => {
     mockDeck()
     const latest = mockApiGet.getMockImplementation()!
     mockApiGet.mockImplementation(async (path: string, init: unknown) =>
-      path === '/v1/slide-artifacts/{artifact_id}/checkpoints/{checkpoint}'
+      path === '/v1/artifacts/{artifact_id}/checkpoints/{checkpoint}'
         ? {
             data: undefined,
             error: { detail: 'not found' },
@@ -148,6 +149,24 @@ describe('SlideArtifactPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'スライドを閉じる' }))
 
     expect(useSlideArtifactPanelStore.getState().artifactId).toBeNull()
+  })
+
+  it('スライドでない教材の ID で開いたときは、原稿を描かずに読めなかったと知らせる', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockApiGet.mockImplementation(async () =>
+      respond({
+        id: ARTIFACT_ID,
+        title: '操作する',
+        current_checkpoint: 1,
+        kind: 'html',
+        html: '<h2>スライドではない</h2>',
+        checkpoints: [{ checkpoint: 1, created_at: '2026-11-29T00:00:00Z' }],
+      })
+    )
+    useSlideArtifactPanelStore.getState().openArtifact(ARTIFACT_ID)
+    renderPanel()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('スライドを読み込めませんでした')
   })
 
   it('次へ進むと、選んでいるスライドの番号が変わる', async () => {

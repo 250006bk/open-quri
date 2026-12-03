@@ -13,19 +13,21 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Path, Request
-from py_models.generated.desktop_models import ArtifactCheckpointSummary, ErrorResponse
-from py_models.generated.desktop_models import HtmlArtifact as HtmlArtifactModel
+from py_models.generated.desktop_models import Artifact as ArtifactModel
+from py_models.generated.desktop_models import ArtifactCheckpoint as ArtifactCheckpointModel
 from py_models.generated.desktop_models import (
-    HtmlArtifactCheckpoint as HtmlArtifactCheckpointModel,
+    ArtifactCheckpointSummary,
+    ArtifactListItem,
+    ArtifactListResponse,
+    ErrorResponse,
+    HtmlArtifact,
+    HtmlArtifactCheckpoint,
+    MarkdownArtifact,
+    MarkdownArtifactCheckpoint,
+    SlidesArtifact,
+    SlidesArtifactCheckpoint,
 )
-from py_models.generated.desktop_models import MarkdownArtifact as MarkdownArtifactModel
-from py_models.generated.desktop_models import (
-    MarkdownArtifactCheckpoint as MarkdownArtifactCheckpointModel,
-)
-from py_models.generated.desktop_models import SlideArtifact as SlideArtifactModel
-from py_models.generated.desktop_models import (
-    SlideArtifactCheckpoint as SlideArtifactCheckpointModel,
-)
+from py_models.generated.desktop_models import ArtifactKind as ArtifactKindModel
 
 FORMAT_VERSION = 1
 _MANIFEST = "manifest.json"
@@ -47,6 +49,7 @@ class ArtifactKind:
 SLIDES = ArtifactKind(name="slides", source_file="slides.md")
 HTML = ArtifactKind(name="html", source_file="index.html")
 MARKDOWN = ArtifactKind(name="markdown", source_file="index.md")
+_KINDS = {kind.name: kind for kind in (SLIDES, HTML, MARKDOWN)}
 
 
 @dataclass(frozen=True)
@@ -57,14 +60,24 @@ class ArtifactCheckpoint:
 
 @dataclass(frozen=True)
 class ArtifactSummary:
+    """原稿を読まずに分かること（一覧に使う）"""
+
     id: str
+    kind: ArtifactKind
     title: str
-    current_checkpoint: int
+    updated_at: str
+
+
+@dataclass(frozen=True)
+class CheckpointSource:
+    kind: ArtifactKind
+    source: str
 
 
 @dataclass(frozen=True)
 class Artifact:
     id: str
+    kind: ArtifactKind
     title: str
     current_checkpoint: int
     source: str
@@ -88,20 +101,41 @@ def _write_atomically(path: FilePath, text: str) -> None:
         raise
 
 
-class ArtifactRepository:
-    def __init__(self, root: FilePath, *, kind: ArtifactKind) -> None:
+class _ArtifactLocks:
+    def __init__(self) -> None:
+        self._locks: dict[str, threading.Lock] = {}
+        self._guard = threading.Lock()
+
+    def lock_for(self, artifact_id: str) -> threading.Lock:
+        with self._guard:
+            return self._locks.setdefault(artifact_id, threading.Lock())
+
+
+class ArtifactReader:
+    """教材の置き場所を読む。kind を決めるとその種類だけを、決めなければすべての種類を読む。書くのは of(kind) が返す ArtifactRepository"""
+
+    def __init__(
+        self,
+        root: FilePath,
+        *,
+        kind: ArtifactKind | None = None,
+        _locks: _ArtifactLocks | None = None,
+    ) -> None:
         self._root = root
         self._kind = kind
         root.mkdir(parents=True, exist_ok=True)
-        self._locks: dict[str, threading.Lock] = {}
-        self._locks_guard = threading.Lock()
+        self._locks = _locks or _ArtifactLocks()
+
+    def of(self, kind: ArtifactKind) -> "ArtifactRepository":
+        """同じ置き場所の、1 つの種類を読み書きするもの。読む側と書く側が同じ教材を同時に触らないよう、ロックを共有する"""
+        return ArtifactRepository(self._root, kind=kind, _locks=self._locks)
 
     def _lock(self, artifact_id: str) -> threading.Lock:
         # チェックポイントの一覧を読んでから書き終えるまでを教材ごとに排他し、同時に足したチェックポイントが同じ番号にならないようにする
-        with self._locks_guard:
-            return self._locks.setdefault(artifact_id, threading.Lock())
+        return self._locks.lock_for(artifact_id)
 
-    def _folder(self, artifact_id: str) -> FilePath | None:
+    def _entry(self, artifact_id: str) -> tuple[FilePath, ArtifactKind, dict[str, Any]] | None:
+        """教材のフォルダと種類と目録。この置き場所が扱わない教材は None"""
         # ID は UUID だけを受け付け、教材の置き場所の外を指させない
         try:
             canonical = str(uuid.UUID(artifact_id))
@@ -112,14 +146,95 @@ class ArtifactRepository:
         folder = self._root / canonical
         if not (folder / _MANIFEST).is_file():
             return None
-        # 種類の違う教材も同じ置き場所にあるので、目録の種類が違うフォルダはないものとして扱う
         manifest = json.loads((folder / _MANIFEST).read_text(encoding="utf-8", newline=""))
-        return folder if manifest["kind"] == self._kind.name else None
+        # 知らない種類のフォルダが 1 つあっても全体を倒さないよう、ないものとして扱う。種類を決めているときは、ほかの種類の教材も同じ
+        kind = _KINDS.get(manifest["kind"])
+        if kind is None or (self._kind is not None and kind != self._kind):
+            return None
+        return folder, kind, manifest
+
+    def _folder(self, artifact_id: str) -> FilePath | None:
+        entry = self._entry(artifact_id)
+        return None if entry is None else entry[0]
 
     def _checkpoints(self, folder: FilePath) -> list[dict[str, Any]]:
         return json.loads(
             (folder / _LOCAL / "checkpoints.json").read_text(encoding="utf-8", newline="")
         )
+
+    # API は最新の原稿のファイル（書き出しやほかのアプリで開くための写し）ではなく、一覧が指すチェックポイントから読む
+    def _read_checkpoint(self, folder: FilePath, entry: dict[str, Any]) -> str:
+        return (folder / _LOCAL / "checkpoints" / entry["file"]).read_text(
+            encoding="utf-8", newline=""
+        )
+
+    def get(self, artifact_id: str) -> Artifact | None:
+        entry = self._entry(artifact_id)
+        if entry is None:
+            return None
+        folder, kind, manifest = entry
+        # 書き換えで前のファイルを消すので、一覧を読んでから原稿を読み終えるまでも同じロックで排他する
+        with self._lock(artifact_id):
+            checkpoints = self._checkpoints(folder)
+            source = self._read_checkpoint(folder, checkpoints[-1])
+        return Artifact(
+            id=artifact_id,
+            kind=kind,
+            title=manifest["title"],
+            current_checkpoint=checkpoints[-1]["checkpoint"],
+            source=source,
+            checkpoints=tuple(
+                ArtifactCheckpoint(checkpoint=v["checkpoint"], created_at=v["created_at"])
+                for v in checkpoints
+            ),
+        )
+
+    def recent(self, limit: int | None = None) -> list[Artifact]:
+        """新しく作った・直した順に返す"""
+        artifacts = [
+            artifact
+            for folder in self._root.iterdir()
+            if (artifact := self.get(folder.name)) is not None
+        ]
+        artifacts.sort(key=lambda artifact: artifact.checkpoints[-1].created_at, reverse=True)
+        return artifacts[:limit]
+
+    def summaries(self) -> list[ArtifactSummary]:
+        """新しく作った・直した順に返す。目録とチェックポイントの一覧だけを読み、原稿は読まない"""
+        entries = (self._entry(path.name) for path in self._root.iterdir())
+        summaries = [
+            ArtifactSummary(
+                id=folder.name,
+                kind=kind,
+                title=manifest["title"],
+                updated_at=self._checkpoints(folder)[-1]["created_at"],
+            )
+            for folder, kind, manifest in (entry for entry in entries if entry is not None)
+        ]
+        summaries.sort(key=lambda summary: summary.updated_at, reverse=True)
+        return summaries
+
+    def get_checkpoint(self, artifact_id: str, checkpoint: int) -> CheckpointSource | None:
+        entry = self._entry(artifact_id)
+        if entry is None:
+            return None
+        folder, kind, _ = entry
+        with self._lock(artifact_id):
+            checkpoints = self._checkpoints(folder)
+            found = next((v for v in checkpoints if v["checkpoint"] == checkpoint), None)
+            if found is None:
+                return None
+            return CheckpointSource(kind=kind, source=self._read_checkpoint(folder, found))
+
+
+class ArtifactRepository(ArtifactReader):
+    """1 つの種類の教材を読み書きする"""
+
+    def __init__(
+        self, root: FilePath, *, kind: ArtifactKind, _locks: _ArtifactLocks | None = None
+    ) -> None:
+        super().__init__(root, kind=kind, _locks=_locks)
+        self._kind: ArtifactKind = kind
 
     def _save_checkpoint(
         self, folder: FilePath, checkpoints: list[dict[str, Any]], source: str
@@ -142,12 +257,6 @@ class ArtifactRepository:
         )
         if previous_file is not None:
             (folder / _LOCAL / "checkpoints" / previous_file).unlink(missing_ok=True)
-
-    # API は最新の原稿のファイル（書き出しやほかのアプリで開くための写し）ではなく、一覧が指すチェックポイントから読む
-    def _read_checkpoint(self, folder: FilePath, entry: dict[str, Any]) -> str:
-        return (folder / _LOCAL / "checkpoints" / entry["file"]).read_text(
-            encoding="utf-8", newline=""
-        )
 
     def create(self, *, title: str, source: str, run_id: str | None = None) -> str:
         artifact_id = str(uuid.uuid4())
@@ -184,48 +293,6 @@ class ArtifactRepository:
             self._save_checkpoint(folder, checkpoints, source)
             return checkpoints[-1]["checkpoint"]
 
-    def get(self, artifact_id: str) -> Artifact | None:
-        folder = self._folder(artifact_id)
-        if folder is None:
-            return None
-        manifest = json.loads((folder / _MANIFEST).read_text(encoding="utf-8", newline=""))
-        # 書き換えで前のファイルを消すので、一覧を読んでから原稿を読み終えるまでも同じロックで排他する
-        with self._lock(artifact_id):
-            checkpoints = self._checkpoints(folder)
-            source = self._read_checkpoint(folder, checkpoints[-1])
-        return Artifact(
-            id=artifact_id,
-            title=manifest["title"],
-            current_checkpoint=checkpoints[-1]["checkpoint"],
-            source=source,
-            checkpoints=tuple(
-                ArtifactCheckpoint(checkpoint=v["checkpoint"], created_at=v["created_at"])
-                for v in checkpoints
-            ),
-        )
-
-    def recent(self, limit: int | None = None) -> list[ArtifactSummary]:
-        """新しく作った・直した順に返す"""
-        artifacts = [
-            artifact
-            for folder in self._root.iterdir()
-            if (artifact := self.get(folder.name)) is not None
-        ]
-        artifacts.sort(key=lambda artifact: artifact.checkpoints[-1].created_at, reverse=True)
-        return [
-            ArtifactSummary(id=m.id, title=m.title, current_checkpoint=m.current_checkpoint)
-            for m in artifacts[:limit]
-        ]
-
-    def get_checkpoint(self, artifact_id: str, checkpoint: int) -> str | None:
-        folder = self._folder(artifact_id)
-        if folder is None:
-            return None
-        with self._lock(artifact_id):
-            checkpoints = self._checkpoints(folder)
-            entry = next((v for v in checkpoints if v["checkpoint"] == checkpoint), None)
-            return self._read_checkpoint(folder, entry) if entry else None
-
 
 def _checkpoint_summaries(artifact: Artifact) -> list[ArtifactCheckpointSummary]:
     return [
@@ -236,131 +303,114 @@ def _checkpoint_summaries(artifact: Artifact) -> list[ArtifactCheckpointSummary]
     ]
 
 
-slide_artifacts_router = APIRouter(prefix="/v1/slide-artifacts")
+artifacts_router = APIRouter(prefix="/v1/artifacts")
 
 
-def _slide_artifact_repo(request: Request) -> ArtifactRepository:
-    return request.app.state.slide_artifact_repo
+def _artifact_model(artifact: Artifact) -> ArtifactModel:
+    # 応答の形は種類で決まる。原稿の欄の名前は、形式に合わせて種類ごとに変える
+    id_ = UUID(artifact.id)
+    checkpoints = _checkpoint_summaries(artifact)
+    match artifact.kind.name:
+        case "slides":
+            return ArtifactModel(
+                SlidesArtifact(
+                    id=id_,
+                    kind="slides",
+                    title=artifact.title,
+                    current_checkpoint=artifact.current_checkpoint,
+                    checkpoints=checkpoints,
+                    markdown=artifact.source,
+                )
+            )
+        case "html":
+            return ArtifactModel(
+                HtmlArtifact(
+                    id=id_,
+                    kind="html",
+                    title=artifact.title,
+                    current_checkpoint=artifact.current_checkpoint,
+                    checkpoints=checkpoints,
+                    html=artifact.source,
+                )
+            )
+        case "markdown":
+            return ArtifactModel(
+                MarkdownArtifact(
+                    id=id_,
+                    kind="markdown",
+                    title=artifact.title,
+                    current_checkpoint=artifact.current_checkpoint,
+                    checkpoints=checkpoints,
+                    markdown=artifact.source,
+                )
+            )
+    raise ValueError(artifact.kind.name)
 
 
-@slide_artifacts_router.get(
-    "/{artifact_id}",
-    responses={404: {"model": ErrorResponse, "description": "指定されたスライドが存在しない"}},
-)
-def get_slide_artifact(artifact_id: UUID, request: Request) -> SlideArtifactModel:
-    artifact = _slide_artifact_repo(request).get(str(artifact_id))
-    if artifact is None:
-        raise HTTPException(status_code=404, detail="スライドが見つかりません")
-    return SlideArtifactModel(
-        id=UUID(artifact.id),
-        title=artifact.title,
-        current_checkpoint=artifact.current_checkpoint,
-        markdown=artifact.source,
-        checkpoints=_checkpoint_summaries(artifact),
+def _checkpoint_model(checkpoint: int, found: CheckpointSource) -> ArtifactCheckpointModel:
+    match found.kind.name:
+        case "slides":
+            return ArtifactCheckpointModel(
+                SlidesArtifactCheckpoint(
+                    kind="slides", checkpoint=checkpoint, markdown=found.source
+                )
+            )
+        case "html":
+            return ArtifactCheckpointModel(
+                HtmlArtifactCheckpoint(kind="html", checkpoint=checkpoint, html=found.source)
+            )
+        case "markdown":
+            return ArtifactCheckpointModel(
+                MarkdownArtifactCheckpoint(
+                    kind="markdown", checkpoint=checkpoint, markdown=found.source
+                )
+            )
+    raise ValueError(found.kind.name)
+
+
+def _artifact_reader(request: Request) -> ArtifactReader:
+    return request.app.state.artifact_reader
+
+
+@artifacts_router.get("")
+def list_artifacts(request: Request) -> ArtifactListResponse:
+    return ArtifactListResponse(
+        items=[
+            ArtifactListItem(
+                id=UUID(summary.id),
+                kind=ArtifactKindModel(summary.kind.name),
+                title=summary.title,
+                updated_at=datetime.fromisoformat(summary.updated_at),
+            )
+            for summary in _artifact_reader(request).summaries()
+        ]
     )
 
 
-@slide_artifacts_router.get(
+@artifacts_router.get(
+    "/{artifact_id}",
+    responses={404: {"model": ErrorResponse, "description": "指定された教材が存在しない"}},
+)
+def get_artifact(artifact_id: UUID, request: Request) -> ArtifactModel:
+    artifact = _artifact_reader(request).get(str(artifact_id))
+    if artifact is None:
+        raise HTTPException(status_code=404, detail="教材が見つかりません")
+    return _artifact_model(artifact)
+
+
+@artifacts_router.get(
     "/{artifact_id}/checkpoints/{checkpoint}",
     responses={
         404: {
             "model": ErrorResponse,
-            "description": "指定されたスライドかチェックポイントが存在しない",
+            "description": "指定された教材かチェックポイントが存在しない",
         }
     },
 )
-def get_slide_artifact_checkpoint(
+def get_artifact_checkpoint(
     artifact_id: UUID, checkpoint: Annotated[int, Path(ge=1)], request: Request
-) -> SlideArtifactCheckpointModel:
-    markdown = _slide_artifact_repo(request).get_checkpoint(str(artifact_id), checkpoint)
-    if markdown is None:
-        raise HTTPException(status_code=404, detail="スライドのチェックポイントが見つかりません")
-    return SlideArtifactCheckpointModel(checkpoint=checkpoint, markdown=markdown)
-
-
-html_artifacts_router = APIRouter(prefix="/v1/html-artifacts")
-
-
-def _html_artifact_repo(request: Request) -> ArtifactRepository:
-    return request.app.state.html_artifact_repo
-
-
-@html_artifacts_router.get(
-    "/{artifact_id}",
-    responses={404: {"model": ErrorResponse, "description": "指定された HTML の教材が存在しない"}},
-)
-def get_html_artifact(artifact_id: UUID, request: Request) -> HtmlArtifactModel:
-    artifact = _html_artifact_repo(request).get(str(artifact_id))
-    if artifact is None:
-        raise HTTPException(status_code=404, detail="HTML の教材が見つかりません")
-    return HtmlArtifactModel(
-        id=UUID(artifact.id),
-        title=artifact.title,
-        current_checkpoint=artifact.current_checkpoint,
-        html=artifact.source,
-        checkpoints=_checkpoint_summaries(artifact),
-    )
-
-
-@html_artifacts_router.get(
-    "/{artifact_id}/checkpoints/{checkpoint}",
-    responses={
-        404: {
-            "model": ErrorResponse,
-            "description": "指定された HTML の教材かチェックポイントが存在しない",
-        }
-    },
-)
-def get_html_artifact_checkpoint(
-    artifact_id: UUID, checkpoint: Annotated[int, Path(ge=1)], request: Request
-) -> HtmlArtifactCheckpointModel:
-    html = _html_artifact_repo(request).get_checkpoint(str(artifact_id), checkpoint)
-    if html is None:
-        raise HTTPException(status_code=404, detail="HTML の教材のチェックポイントが見つかりません")
-    return HtmlArtifactCheckpointModel(checkpoint=checkpoint, html=html)
-
-
-markdown_artifacts_router = APIRouter(prefix="/v1/markdown-artifacts")
-
-
-def _markdown_artifact_repo(request: Request) -> ArtifactRepository:
-    return request.app.state.markdown_artifact_repo
-
-
-@markdown_artifacts_router.get(
-    "/{artifact_id}",
-    responses={
-        404: {"model": ErrorResponse, "description": "指定されたテキストの教材が存在しない"}
-    },
-)
-def get_markdown_artifact(artifact_id: UUID, request: Request) -> MarkdownArtifactModel:
-    artifact = _markdown_artifact_repo(request).get(str(artifact_id))
-    if artifact is None:
-        raise HTTPException(status_code=404, detail="テキストの教材が見つかりません")
-    return MarkdownArtifactModel(
-        id=UUID(artifact.id),
-        title=artifact.title,
-        current_checkpoint=artifact.current_checkpoint,
-        markdown=artifact.source,
-        checkpoints=_checkpoint_summaries(artifact),
-    )
-
-
-@markdown_artifacts_router.get(
-    "/{artifact_id}/checkpoints/{checkpoint}",
-    responses={
-        404: {
-            "model": ErrorResponse,
-            "description": "指定されたテキストの教材かチェックポイントが存在しない",
-        }
-    },
-)
-def get_markdown_artifact_checkpoint(
-    artifact_id: UUID, checkpoint: Annotated[int, Path(ge=1)], request: Request
-) -> MarkdownArtifactCheckpointModel:
-    markdown = _markdown_artifact_repo(request).get_checkpoint(str(artifact_id), checkpoint)
-    if markdown is None:
-        raise HTTPException(
-            status_code=404, detail="テキストの教材のチェックポイントが見つかりません"
-        )
-    return MarkdownArtifactCheckpointModel(checkpoint=checkpoint, markdown=markdown)
+) -> ArtifactCheckpointModel:
+    found = _artifact_reader(request).get_checkpoint(str(artifact_id), checkpoint)
+    if found is None:
+        raise HTTPException(status_code=404, detail="教材のチェックポイントが見つかりません")
+    return _checkpoint_model(checkpoint, found)

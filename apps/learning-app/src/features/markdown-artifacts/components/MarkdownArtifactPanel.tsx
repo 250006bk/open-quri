@@ -11,18 +11,18 @@ function MarkdownArtifactPanelContent({ artifactId }: Readonly<{ artifactId: str
   const { checkpoint, selectCheckpoint, close } = useMarkdownArtifactPanelStore()
   const view = useArtifactCheckpoint(
     checkpoint,
-    $desktopApi.queryOptions('get', '/v1/markdown-artifacts/{artifact_id}', {
+    $desktopApi.queryOptions('get', '/v1/artifacts/{artifact_id}', {
       params: { path: { artifact_id: artifactId } },
     }),
     (shown) =>
-      $desktopApi.queryOptions(
-        'get',
-        '/v1/markdown-artifacts/{artifact_id}/checkpoints/{checkpoint}',
-        {
-          params: { path: { artifact_id: artifactId, checkpoint: shown } },
-        }
-      ),
-    (data) => data.markdown
+      $desktopApi.queryOptions('get', '/v1/artifacts/{artifact_id}/checkpoints/{checkpoint}', {
+        params: { path: { artifact_id: artifactId, checkpoint: shown } },
+      }),
+    (data) => {
+      // 種類の違う教材の原稿をこの欄の描き方で描かない。投げると欄の境界が読めなかったと知らせる
+      if (data.kind !== 'markdown') throw new Error(`unexpected artifact kind: ${data.kind}`)
+      return data.markdown
+    }
   )
 
   return (

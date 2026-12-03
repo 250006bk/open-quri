@@ -102,7 +102,6 @@ class SlideTools:
 
     def list_slide_artifacts(self) -> str:
         """これまでに作ったスライドを、新しく作った・直した順に返す（ID・題・最新のチェックポイント・枚数）。"""
-        artifacts = [self._repo.get(summary.id) for summary in self._repo.recent()]
         return json.dumps(
             [
                 {
@@ -111,8 +110,7 @@ class SlideTools:
                     "checkpoint": d.current_checkpoint,
                     "slide_count": len(split_slides(d.source)[1]),
                 }
-                for d in artifacts
-                if d is not None
+                for d in self._repo.recent()
             ],
             ensure_ascii=False,
         )

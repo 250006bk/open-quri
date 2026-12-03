@@ -5,11 +5,11 @@ import { useMarkdownArtifactPanelStore } from '@/features/markdown-artifacts'
 import { useSlideArtifactPanelStore } from '@/features/slide-artifacts'
 import type { Platform } from '@/lib/platform'
 
-/** 欄に開く種類ごとの、欄の状態と API のパス */
+/** 欄に開く種類ごとの、欄の状態 */
 const ARTIFACT_PANELS = {
-  slides: { store: useSlideArtifactPanelStore, prefix: '/v1/slide-artifacts/' },
-  html: { store: useHtmlArtifactPanelStore, prefix: '/v1/html-artifacts/' },
-  markdown: { store: useMarkdownArtifactPanelStore, prefix: '/v1/markdown-artifacts/' },
+  slides: useSlideArtifactPanelStore,
+  html: useHtmlArtifactPanelStore,
+  markdown: useMarkdownArtifactPanelStore,
 } as const
 
 type ArtifactPanelKind = keyof typeof ARTIFACT_PANELS
@@ -22,27 +22,27 @@ export function useDesktopPlatform(): Platform {
 
   return useMemo<Platform>(() => {
     // 欄は読んだものをキャッシュするので、AI が書き換えたら、そのものに関わるクエリだけを読み直させる
-    const refetch = (kind: ArtifactPanelKind, id: string) => {
-      const { prefix } = ARTIFACT_PANELS[kind]
+    const refetch = (id: string) => {
       void queryClient.invalidateQueries({
         predicate: ({ queryKey: [, path, init] }) =>
-          String(path).startsWith(prefix) && (init as QueryInit)?.params?.path?.artifact_id === id,
+          String(path).startsWith('/v1/artifacts/') &&
+          (init as QueryInit)?.params?.path?.artifact_id === id,
       })
     }
     const open = (kind: ArtifactPanelKind, id: string) => {
-      for (const [other, { store }] of Object.entries(ARTIFACT_PANELS)) {
+      for (const [other, store] of Object.entries(ARTIFACT_PANELS)) {
         if (other !== kind) store.getState().close()
       }
-      ARTIFACT_PANELS[kind].store.getState().openArtifact(id)
-      refetch(kind, id)
+      ARTIFACT_PANELS[kind].getState().openArtifact(id)
+      refetch(id)
     }
     return {
       openSlideArtifact: (artifactId) => open('slides', artifactId),
-      slideArtifactChanged: (artifactId) => refetch('slides', artifactId),
+      slideArtifactChanged: refetch,
       openHtmlArtifact: (artifactId) => open('html', artifactId),
-      htmlArtifactChanged: (artifactId) => refetch('html', artifactId),
+      htmlArtifactChanged: refetch,
       openMarkdownArtifact: (artifactId) => open('markdown', artifactId),
-      markdownArtifactChanged: (artifactId) => refetch('markdown', artifactId),
+      markdownArtifactChanged: refetch,
     }
   }, [queryClient])
 }

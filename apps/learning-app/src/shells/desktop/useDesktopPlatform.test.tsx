@@ -12,43 +12,26 @@ const ARTIFACT_ID = '22222222-2222-2222-2222-222222222222'
 const OTHER_ID = '33333333-3333-3333-3333-333333333333'
 const TEXT_ID = '44444444-4444-4444-4444-444444444444'
 
-const slideArtifactKey = (artifactId: string) => [
-  'get',
-  '/v1/slide-artifacts/{artifact_id}',
-  { params: { path: { artifact_id: artifactId } } },
-]
 const artifactKey = (artifactId: string) => [
   'get',
-  '/v1/html-artifacts/{artifact_id}',
+  '/v1/artifacts/{artifact_id}',
   { params: { path: { artifact_id: artifactId } } },
 ]
 const artifactCheckpointKey = (artifactId: string) => [
   'get',
-  '/v1/html-artifacts/{artifact_id}/checkpoints/{checkpoint}',
-  { params: { path: { artifact_id: artifactId, checkpoint: 1 } } },
-]
-
-const markdownArtifactKey = (artifactId: string) => [
-  'get',
-  '/v1/markdown-artifacts/{artifact_id}',
-  { params: { path: { artifact_id: artifactId } } },
-]
-const markdownArtifactCheckpointKey = (artifactId: string) => [
-  'get',
-  '/v1/markdown-artifacts/{artifact_id}/checkpoints/{checkpoint}',
+  '/v1/artifacts/{artifact_id}/checkpoints/{checkpoint}',
   { params: { path: { artifact_id: artifactId, checkpoint: 1 } } },
 ]
 
 function setup() {
   const queryClient = new QueryClient()
   for (const key of [
-    slideArtifactKey(SLIDE_ID),
+    artifactKey(SLIDE_ID),
     artifactKey(ARTIFACT_ID),
     artifactCheckpointKey(ARTIFACT_ID),
     artifactKey(OTHER_ID),
-    markdownArtifactKey(TEXT_ID),
-    markdownArtifactCheckpointKey(TEXT_ID),
-    markdownArtifactKey(OTHER_ID),
+    artifactKey(TEXT_ID),
+    artifactCheckpointKey(TEXT_ID),
   ]) {
     queryClient.setQueryData(key, {})
   }
@@ -97,7 +80,7 @@ describe('useDesktopPlatform', () => {
     expect(invalidated(artifactKey(ARTIFACT_ID))).toBe(true)
     expect(invalidated(artifactCheckpointKey(ARTIFACT_ID))).toBe(true)
     expect(invalidated(artifactKey(OTHER_ID))).toBe(false)
-    expect(invalidated(slideArtifactKey(SLIDE_ID))).toBe(false)
+    expect(invalidated(artifactKey(SLIDE_ID))).toBe(false)
   })
 
   it('テキスト教材を開くと、開いていたスライドを閉じ、その教材を最新から読み直す', () => {
@@ -108,7 +91,7 @@ describe('useDesktopPlatform', () => {
 
     expect(useMarkdownArtifactPanelStore.getState().artifactId).toBe(TEXT_ID)
     expect(useSlideArtifactPanelStore.getState().artifactId).toBeNull()
-    expect(invalidated(markdownArtifactKey(TEXT_ID))).toBe(true)
+    expect(invalidated(artifactKey(TEXT_ID))).toBe(true)
   })
 
   it('テキスト教材を開くと、開いていた HTML の教材を閉じる', () => {
@@ -138,9 +121,9 @@ describe('useDesktopPlatform', () => {
 
     platform.markdownArtifactChanged?.(TEXT_ID)
 
-    expect(invalidated(markdownArtifactKey(TEXT_ID))).toBe(true)
-    expect(invalidated(markdownArtifactCheckpointKey(TEXT_ID))).toBe(true)
-    expect(invalidated(markdownArtifactKey(OTHER_ID))).toBe(false)
+    expect(invalidated(artifactKey(TEXT_ID))).toBe(true)
+    expect(invalidated(artifactCheckpointKey(TEXT_ID))).toBe(true)
+    expect(invalidated(artifactKey(OTHER_ID))).toBe(false)
     expect(invalidated(artifactKey(ARTIFACT_ID))).toBe(false)
   })
 
@@ -149,7 +132,7 @@ describe('useDesktopPlatform', () => {
 
     platform.slideArtifactChanged?.(SLIDE_ID)
 
-    expect(invalidated(slideArtifactKey(SLIDE_ID))).toBe(true)
+    expect(invalidated(artifactKey(SLIDE_ID))).toBe(true)
     expect(invalidated(artifactKey(ARTIFACT_ID))).toBe(false)
   })
 })

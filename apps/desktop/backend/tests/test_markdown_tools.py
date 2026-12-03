@@ -16,7 +16,7 @@ TEXT = "# 二分探索\n\n探す範囲を半分にする。\n\n## 例\n\n範囲�
 
 @pytest.fixture
 def repo(tmp_path: Path) -> ArtifactRepository:
-    return ArtifactRepository(tmp_path / "materials", kind=MARKDOWN)
+    return ArtifactRepository(tmp_path / "artifacts", kind=MARKDOWN)
 
 
 def _tools(repo: ArtifactRepository) -> dict:
@@ -42,7 +42,7 @@ def test_新しく書くと_行数と問題と一緒に1つ目のチェックポ
 
     result = run(tools["write_markdown_artifact"](ctx(), title="二分探索", markdown=TEXT))
 
-    assert repo.get_checkpoint(result["artifact_id"], 1) == TEXT
+    assert repo.get_checkpoint(result["artifact_id"], 1).source == TEXT
     assert result["content_hash"] == _content_hash(tools, result["artifact_id"])
     assert result | {"artifact_id": None, "content_hash": None} == {
         "status": "saved",
@@ -141,7 +141,7 @@ def test_文字列を置き換えると新しいチェックポイントにな�
     result = run(edit(ctx(), artifact_id, base, old_string="## 例", new_string="## 解く例"))
 
     assert result["checkpoint"] == 2
-    assert repo.get_checkpoint(artifact_id, 2) == TEXT.replace("## 例", "## 解く例")
+    assert repo.get_checkpoint(artifact_id, 2).source == TEXT.replace("## 例", "## 解く例")
 
 
 def test_丸ごと書き直すと_新しいチェックポイントになる(repo: ArtifactRepository) -> None:
@@ -174,7 +174,7 @@ def test_前のチェックポイントに戻すと_その原稿を新しいチ�
     )
 
     assert result["checkpoint"] == 3
-    assert repo.get_checkpoint(artifact_id, 3) == TEXT
+    assert repo.get_checkpoint(artifact_id, 3).source == TEXT
 
 
 def test_一覧は新しく直した順に_IDと題とチェックポイントと行数を返し_HTMLの教材は含めない(
@@ -183,7 +183,7 @@ def test_一覧は新しく直した順に_IDと題とチェックポイント�
     first = repo.create(title="二分探索", source=TEXT)
     second = repo.create(title="一行", source="一行")
     repo.add_checkpoint(first, source=TEXT)
-    ArtifactRepository(tmp_path / "materials", kind=HTML).create(title="押す", source="<p></p>")
+    ArtifactRepository(tmp_path / "artifacts", kind=HTML).create(title="押す", source="<p></p>")
 
     result = json.loads(_tools(repo)["list_markdown_artifacts"]())
 

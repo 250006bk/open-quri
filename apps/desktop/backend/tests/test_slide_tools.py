@@ -29,7 +29,7 @@ class FakeCheck:
 
 @pytest.fixture
 def repo(tmp_path: Path) -> ArtifactRepository:
-    return ArtifactRepository(tmp_path / "materials", kind=SLIDES)
+    return ArtifactRepository(tmp_path / "artifacts", kind=SLIDES)
 
 
 def _tools(repo: ArtifactRepository, check: FakeCheck | None = None) -> dict:
@@ -51,7 +51,7 @@ def test_新しく書くと_描いて測った結果と一緒に1つ目のチェ
     result = run(tools["write_slide_artifact"](ctx(), markdown=DECK, title="第1週"))
 
     assert check.checked == [DECK]
-    assert repo.get_checkpoint(result["artifact_id"], 1) == DECK
+    assert repo.get_checkpoint(result["artifact_id"], 1).source == DECK
     assert result["content_hash"] == _content_hash(tools, result["artifact_id"])
     assert result | {"artifact_id": None, "content_hash": None} == {
         "status": "saved",
@@ -94,7 +94,7 @@ def test_文字列を置き換えると新しいチェックポイントにな�
     )
 
     assert result["checkpoint"] == 2
-    assert repo.get_checkpoint(artifact_id, 2) == DECK.replace("本文", "直した本文")
+    assert repo.get_checkpoint(artifact_id, 2).source == DECK.replace("本文", "直した本文")
 
 
 def test_置き換える文字列が見つからないか2か所以上なら変えない(repo: ArtifactRepository) -> None:
@@ -146,7 +146,7 @@ def test_指定した番号の後ろにスライドを挿入する(repo: Artifac
 
     assert result["slide_count"] == 5
     assert "## 表紙\n\n---\n\n## 足した一枚\n\n---\n\n## 足した二枚\n\n---\n\n## 二枚目" in (
-        repo.get_checkpoint(artifact_id, 2)
+        repo.get_checkpoint(artifact_id, 2).source
     )
 
 
@@ -180,7 +180,7 @@ def test_指定した範囲のスライドを削除し_すべては消させな�
     result = run(tools["delete_slides"](ctx("run-1"), artifact_id, base, start=2))
 
     assert result["slide_count"] == 2
-    assert repo.get_checkpoint(artifact_id, 2) == f"{FRONT}\n## 表紙\n\n---\n\n## 三枚目\n"
+    assert repo.get_checkpoint(artifact_id, 2).source == f"{FRONT}\n## 表紙\n\n---\n\n## 三枚目\n"
 
 
 def test_同じ返事の中の変更は1つのチェックポイントにまとまる(repo: ArtifactRepository) -> None:
@@ -208,8 +208,8 @@ def test_同じ返事の中の変更は1つのチェックポイントにまと�
     )
 
     assert (first["checkpoint"], second["checkpoint"]) == (2, 2)
-    assert "## 2枚目" in repo.get_checkpoint(artifact_id, 2)
-    assert "## 3枚目" in repo.get_checkpoint(artifact_id, 2)
+    assert "## 2枚目" in repo.get_checkpoint(artifact_id, 2).source
+    assert "## 3枚目" in repo.get_checkpoint(artifact_id, 2).source
 
 
 def test_前のチェックポイントに戻すと_その原稿を新しいチェックポイントとして保存する(
@@ -226,7 +226,7 @@ def test_前のチェックポイントに戻すと_その原稿を新しいチ�
     )
 
     assert result["checkpoint"] == 3
-    assert repo.get_checkpoint(artifact_id, 3) == DECK
+    assert repo.get_checkpoint(artifact_id, 3).source == DECK
 
 
 def test_一覧は新しく直した順に_IDと題とチェックポイントと枚数を返す(
@@ -373,7 +373,7 @@ def test_CRLFの原稿も_LFにそろえて保存し_スライドの番号が描
     result = run(tools["write_slide_artifact"](ctx("run-1"), markdown=crlf, title="第1週"))
     artifact_id = result["artifact_id"]
     assert result["slide_count"] == 3
-    assert repo.get_checkpoint(artifact_id, 1) == DECK
+    assert repo.get_checkpoint(artifact_id, 1).source == DECK
 
     inserted = "## 足した一枚\r\n\r\n---\r\n\r\n## もう一枚"
     run(

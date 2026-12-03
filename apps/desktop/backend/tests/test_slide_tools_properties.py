@@ -29,7 +29,7 @@ class SlideToolsMachine(RuleBasedStateMachine):
     def __init__(self) -> None:
         super().__init__()
         self.root = Path(tempfile.mkdtemp())
-        self.repo = ArtifactRepository(self.root / "materials", kind=SLIDES)
+        self.repo = ArtifactRepository(self.root / "artifacts", kind=SLIDES)
         self.tools = {t.__name__: t for t in slide_tools(repo=self.repo, check=_no_problems)}
         self.ids = itertools.count()
         self.runs = itertools.count()

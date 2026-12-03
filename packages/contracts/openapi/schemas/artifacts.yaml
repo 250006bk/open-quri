@@ -1,4 +1,11 @@
-# アーティファクトの種類（slides・html）に共通の形
+# 手元の教材（スライド・HTML教材・テキスト教材）に共通の形
+ArtifactKind:
+  type: string
+  enum:
+    - slides
+    - html
+    - markdown
+  description: 教材の種類。slides は Marp の Markdown のスライド、html は操作して確かめる HTML教材、markdown は読み物のテキスト教材
 ArtifactCheckpointSummary:
   type: object
   required:
@@ -14,3 +21,187 @@ ArtifactCheckpointSummary:
       type: string
       format: date-time
       description: このチェックポイントを保存した日時
+# kind で形が決まる。原稿の欄の名前は、形式に合わせて種類ごとに変える
+Artifact:
+  oneOf:
+    - $ref: '#/SlidesArtifact'
+    - $ref: '#/HtmlArtifact'
+    - $ref: '#/MarkdownArtifact'
+  discriminator:
+    propertyName: kind
+    mapping:
+      slides: '#/SlidesArtifact'
+      html: '#/HtmlArtifact'
+      markdown: '#/MarkdownArtifact'
+ArtifactBase:
+  type: object
+  description: 種類によらない教材の欄
+  required:
+    - id
+    - title
+    - current_checkpoint
+    - checkpoints
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: 教材の ID
+    title:
+      type: string
+      description: 教材の題
+      example: 二分探索のしくみ
+    current_checkpoint:
+      type: integer
+      minimum: 1
+      description: 最新のチェックポイントの番号
+      example: 2
+    checkpoints:
+      type: array
+      description: チェックポイントの一覧（古い順）
+      items:
+        $ref: '#/ArtifactCheckpointSummary'
+SlidesArtifact:
+  allOf:
+    - $ref: '#/ArtifactBase'
+    - type: object
+      required:
+        - kind
+        - markdown
+      properties:
+        kind:
+          type: string
+          enum:
+            - slides
+        markdown:
+          type: string
+          description: 最新のチェックポイントの原稿。Marp の Markdown（生の HTML は描かない。図は quri-figure のコードブロック）
+HtmlArtifact:
+  allOf:
+    - $ref: '#/ArtifactBase'
+    - type: object
+      required:
+        - kind
+        - html
+      properties:
+        kind:
+          type: string
+          enum:
+            - html
+        html:
+          type: string
+          description: 最新のチェックポイントの原稿。1 つのファイルに収めた HTML・CSS・JS（表示する側が囲って描く）
+MarkdownArtifact:
+  allOf:
+    - $ref: '#/ArtifactBase'
+    - type: object
+      required:
+        - kind
+        - markdown
+      properties:
+        kind:
+          type: string
+          enum:
+            - markdown
+        markdown:
+          type: string
+          description: 最新のチェックポイントの原稿。Markdown（生の HTML は描かない。外の画像は読み込まない）
+ArtifactCheckpoint:
+  oneOf:
+    - $ref: '#/SlidesArtifactCheckpoint'
+    - $ref: '#/HtmlArtifactCheckpoint'
+    - $ref: '#/MarkdownArtifactCheckpoint'
+  discriminator:
+    propertyName: kind
+    mapping:
+      slides: '#/SlidesArtifactCheckpoint'
+      html: '#/HtmlArtifactCheckpoint'
+      markdown: '#/MarkdownArtifactCheckpoint'
+SlidesArtifactCheckpoint:
+  type: object
+  required:
+    - kind
+    - checkpoint
+    - markdown
+  properties:
+    kind:
+      type: string
+      enum:
+        - slides
+    checkpoint:
+      type: integer
+      minimum: 1
+      description: チェックポイントの番号
+      example: 1
+    markdown:
+      type: string
+      description: このチェックポイントの原稿（スライド）
+HtmlArtifactCheckpoint:
+  type: object
+  required:
+    - kind
+    - checkpoint
+    - html
+  properties:
+    kind:
+      type: string
+      enum:
+        - html
+    checkpoint:
+      type: integer
+      minimum: 1
+      description: チェックポイントの番号
+      example: 1
+    html:
+      type: string
+      description: このチェックポイントの原稿（HTML教材）
+MarkdownArtifactCheckpoint:
+  type: object
+  required:
+    - kind
+    - checkpoint
+    - markdown
+  properties:
+    kind:
+      type: string
+      enum:
+        - markdown
+    checkpoint:
+      type: integer
+      minimum: 1
+      description: チェックポイントの番号
+      example: 1
+    markdown:
+      type: string
+      description: このチェックポイントの原稿（テキスト教材）
+ArtifactListItem:
+  type: object
+  required:
+    - id
+    - kind
+    - title
+    - updated_at
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: 教材の ID
+    kind:
+      $ref: '#/ArtifactKind'
+    title:
+      type: string
+      description: 教材の題
+      example: 二分探索のしくみ
+    updated_at:
+      type: string
+      format: date-time
+      description: 最新のチェックポイントを保存した日時
+ArtifactListResponse:
+  type: object
+  required:
+    - items
+  properties:
+    items:
+      type: array
+      description: 教材の一覧（新しく作った・直した順）
+      items:
+        $ref: '#/ArtifactListItem'

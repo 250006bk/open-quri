@@ -19,8 +19,7 @@ learning-app（app://quri/。ローカル demo-api モードでビルドし、le
    │ app://quri/v1/*
    ▼
 Electron の main（src/main/router.ts）
-   ├─ /v1/chat・/v1/threads・/v1/messages
-   │  /v1/slide-artifacts・/v1/html-artifacts・/v1/markdown-artifacts
+   ├─ /v1/chat・/v1/threads・/v1/messages・/v1/artifacts
    │                                      → バックエンド（標準入出力でつなぎ、ポートを開かない）
    └─ そのほかの /v1/*                    → クラウドの Quri。main が WorkOS のトークンを付ける
 ```
@@ -39,11 +38,12 @@ Electron の main（src/main/router.ts）
 
 | 画面 | コード・API | 例 |
 |---|---|---|
-| スライド（1 つの教材） | slide artifact（教材の種類 `slides`） | `/v1/slide-artifacts`、`write_slide_artifact`、`SlideArtifactPanel` |
-| HTML教材 | html artifact（教材の種類 `html`） | `/v1/html-artifacts`、`write_html_artifact` |
-| テキスト教材 | markdown artifact（教材の種類 `markdown`） | `/v1/markdown-artifacts`、`write_markdown_artifact` |
+| 教材（種類によらない） | artifact | `/v1/artifacts`、`ArtifactReader`（読む）・`ArtifactRepository`（1 つの種類を読み書きする）、保存先の `artifacts/<artifact_id>/` |
+| スライド（1 つの教材） | slide artifact（教材の種類 `slides`） | `write_slide_artifact`、`SlideArtifactPanel` |
+| HTML教材 | html artifact（教材の種類 `html`） | `write_html_artifact`、`HtmlArtifactPanel` |
+| テキスト教材 | markdown artifact（教材の種類 `markdown`） | `write_markdown_artifact`、`MarkdownArtifactPanel` |
 | スライドの 1 枚 | slide | `insert_slides`・`delete_slides`、結果の `slide_count`（枚数） |
-| 原稿 | source（スライドは Marp の Markdown） | `ArtifactRepository` の `source` |
+| 原稿 | source（スライドは Marp の Markdown） | 保存する側の `source`。API の応答では種類ごとに `markdown`（スライド・テキスト教材）か `html`（HTML教材） |
 
 ## 起動
 

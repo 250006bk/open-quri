@@ -1,35 +1,25 @@
-"""HTML の教材の保存（スライドと同じ教材の置き場所に、種類を分けて置く）と、読み取りの API のテスト"""
+"""HTML の教材の保存（スライドと同じ教材の置き場所に、種類を分けて置く）のテスト"""
 
 import json
 from pathlib import Path
 
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
 
 from quri_desktop_backend.artifacts import (
     HTML,
     SLIDES,
     ArtifactKind,
+    ArtifactReader,
     ArtifactRepository,
-    html_artifacts_router,
+    CheckpointSource,
 )
-from quri_desktop_backend.local_api import create_local_api
 
 PAGE = '<!doctype html>\n<html lang="ja">\n<body><button>押す</button></body>\n</html>\n'
 
 
 @pytest.fixture
 def repo(tmp_path: Path) -> ArtifactRepository:
-    return ArtifactRepository(tmp_path / "materials", kind=HTML)
-
-
-@pytest.fixture
-def client(repo: ArtifactRepository) -> TestClient:
-    app = FastAPI()
-    app.state.html_artifact_repo = repo
-    app.include_router(html_artifacts_router)
-    return TestClient(app)
+    return ArtifactRepository(tmp_path / "artifacts", kind=HTML)
 
 
 def test_HTMLの教材は_教材のフォルダに目録とindex_htmlを置く(
@@ -38,7 +28,7 @@ def test_HTMLの教材は_教材のフォルダに目録とindex_htmlを置く(
     artifact_id = repo.create(title="二分探索", source=PAGE)
     repo.add_checkpoint(artifact_id, source=PAGE.replace("押す", "もう一度"))
 
-    folder = tmp_path / "materials" / artifact_id
+    folder = tmp_path / "artifacts" / artifact_id
     assert json.loads((folder / "manifest.json").read_text()) == {
         "format_version": 1,
         "kind": "html",
@@ -54,8 +44,8 @@ def test_HTMLの教材は_教材のフォルダに目録とindex_htmlを置く(
 def test_同じ置き場所にあるほかの種類の教材は_一覧にも読み書きにも出てこない(
     tmp_path: Path, own: ArtifactKind, other: ArtifactKind
 ) -> None:
-    mine = ArtifactRepository(tmp_path / "materials", kind=own)
-    theirs = ArtifactRepository(tmp_path / "materials", kind=other)
+    mine = ArtifactRepository(tmp_path / "artifacts", kind=own)
+    theirs = ArtifactRepository(tmp_path / "artifacts", kind=other)
     mine_id = mine.create(title="自分の種類", source="自分")
     their_id = theirs.create(title="ほかの種類", source="ほか")
 
@@ -67,72 +57,56 @@ def test_同じ置き場所にあるほかの種類の教材は_一覧にも読�
     assert theirs.get(their_id).source == "ほか"
 
 
-def test_HTMLの教材の最新の原稿とチェックポイントの一覧を返す(
-    repo: ArtifactRepository, client: TestClient
+def test_種類を決めない置き場所は_すべての種類を読めるが_書くメソッドを持たない(
+    tmp_path: Path,
 ) -> None:
-    artifact_id = repo.create(title="二分探索", source=PAGE)
-    repo.add_checkpoint(artifact_id, source=PAGE + "<!-- 直した -->\n")
+    every_kind = ArtifactReader(tmp_path / "artifacts")
+    page_id = every_kind.of(HTML).create(title="押す", source=PAGE)
+    slide_id = every_kind.of(SLIDES).create(title="第1週", source="## 一")
 
-    response = client.get(f"/v1/html-artifacts/{artifact_id}")
+    assert [(m.id, m.kind) for m in every_kind.recent()] == [
+        (slide_id, SLIDES),
+        (page_id, HTML),
+    ]
+    assert every_kind.get(page_id).source == PAGE
+    assert every_kind.get_checkpoint(slide_id, 1) == CheckpointSource(kind=SLIDES, source="## 一")
+    # 書くメソッドは、種類を決めた ArtifactRepository だけが持つ
+    assert not hasattr(every_kind, "create")
+    assert not hasattr(every_kind, "add_checkpoint")
 
-    assert response.status_code == 200
-    body = response.json()
-    assert body["id"] == artifact_id
-    assert body["title"] == "二分探索"
-    assert body["current_checkpoint"] == 2
-    assert body["html"] == PAGE + "<!-- 直した -->\n"
-    assert [v["checkpoint"] for v in body["checkpoints"]] == [1, 2]
+
+def test_知らない種類の教材のフォルダは_ないものとして扱う(tmp_path: Path) -> None:
+    every_kind = ArtifactReader(tmp_path / "artifacts")
+    page_id = every_kind.of(HTML).create(title="押す", source=PAGE)
+    unknown_id = "00000000-0000-4000-8000-000000000001"
+    unknown = tmp_path / "artifacts" / unknown_id
+    (unknown / ".local" / "checkpoints").mkdir(parents=True)
+    (unknown / "manifest.json").write_text(
+        '{"format_version": 1, "kind": "video", "title": "知らない種類"}', encoding="utf-8"
+    )
+
+    assert [m.id for m in every_kind.summaries()] == [page_id]
+    assert [m.id for m in every_kind.recent()] == [page_id]
+    assert every_kind.get(unknown_id) is None
+    assert every_kind.get_checkpoint(unknown_id, 1) is None
 
 
-def test_HTMLの教材の前のチェックポイントの原稿を返す(
-    repo: ArtifactRepository, client: TestClient
+def test_一覧の要約は_原稿を読まずに_新しく作った_直した順に返す(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    artifact_id = repo.create(title="二分探索", source=PAGE)
-    repo.add_checkpoint(artifact_id, source=PAGE + "<!-- 直した -->\n")
+    every_kind = ArtifactReader(tmp_path / "artifacts")
+    page_id = every_kind.of(HTML).create(title="押す", source=PAGE)
+    slide_id = every_kind.of(SLIDES).create(title="第1週", source="## 一")
+    every_kind.of(HTML).add_checkpoint(page_id, source=PAGE + "<p>直した</p>")
+    latest = every_kind.get(page_id).checkpoints[-1].created_at
 
-    response = client.get(f"/v1/html-artifacts/{artifact_id}/checkpoints/1")
+    def must_not_read(*_args: object) -> str:
+        raise AssertionError("一覧のために原稿を読んだ")
 
-    assert response.status_code == 200
-    assert response.json() == {"checkpoint": 1, "html": PAGE}
+    monkeypatch.setattr(ArtifactReader, "_read_checkpoint", must_not_read)
 
-
-def test_ないHTMLの教材やないチェックポイントやスライドのIDは404を返す(
-    tmp_path: Path, repo: ArtifactRepository, client: TestClient
-) -> None:
-    artifact_id = repo.create(title="二分探索", source=PAGE)
-    slide_id = ArtifactRepository(tmp_path / "materials", kind=SLIDES).create(
-        title="第1週", source="## 一枚目"
-    )
-
-    missing = client.get("/v1/html-artifacts/00000000-0000-0000-0000-000000000000")
-    missing_checkpoint = client.get(f"/v1/html-artifacts/{artifact_id}/checkpoints/9")
-    slide = client.get(f"/v1/html-artifacts/{slide_id}")
-
-    assert (missing.status_code, missing.json()["detail"]) == (
-        404,
-        "HTML の教材が見つかりません",
-    )
-    assert (missing_checkpoint.status_code, missing_checkpoint.json()["detail"]) == (
-        404,
-        "HTML の教材のチェックポイントが見つかりません",
-    )
-    assert slide.status_code == 404
-
-
-def test_手元のAPIでは_HTMLの教材をスライドと同じ置き場所から読める(tmp_path: Path) -> None:
-    async def cloud_get(_path: str) -> None:
-        return None
-
-    async def check(_source: str) -> dict:
-        return {}
-
-    app = create_local_api(
-        data_dir=tmp_path, cloud_get=cloud_get, slide_check=check, html_check=check
-    )
-    artifact_id = app.state.html_artifact_repo.create(title="二分探索", source=PAGE)
-
-    response = TestClient(app).get(f"/v1/html-artifacts/{artifact_id}")
-
-    assert response.json()["html"] == PAGE
-    assert (tmp_path / "materials" / artifact_id / "index.html").read_text() == PAGE
-    assert app.state.slide_artifact_repo.recent() == []
+    assert [(m.id, m.kind, m.title) for m in every_kind.summaries()] == [
+        (page_id, HTML, "押す"),
+        (slide_id, SLIDES, "第1週"),
+    ]
+    assert every_kind.summaries()[0].updated_at == latest

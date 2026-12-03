@@ -12,21 +12,35 @@ servers:
   - url: app://quri
     description: デスクトップ版のアプリ
 tags:
-  - name: slide-artifacts
-    description: 手元のスライドAPI（試作）
-  - name: html-artifacts
-    description: 手元の HTML の教材API（試作）
-  - name: markdown-artifacts
-    description: 手元のテキストの教材API（試作）
+  - name: artifacts
+    description: 手元の教材API（試作）。スライド・HTML教材・テキスト教材を、種類によらず同じ入口から読む
 paths:
-  /v1/slide-artifacts/{artifact_id}:
+  /v1/artifacts:
     get:
-      operationId: getSlideArtifact
-      summary: 手元のスライドの最新のチェックポイントを取得する
+      operationId: listArtifacts
+      summary: 手元の教材の一覧を取得する
       description: |
-        スライドの最新のチェックポイントの Marp の原稿と、チェックポイントの一覧を返す。
+        手元にある教材を、種類によらず、新しく作った・直した順に返す。原稿は含まない。
       tags:
-        - slide-artifacts
+        - artifacts
+      security: []
+      responses:
+        '200':
+          description: 教材の一覧（1 つもなければ空）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtifactListResponse'
+      x-authz-gate: none
+      x-authz-filter: none
+  /v1/artifacts/{artifact_id}:
+    get:
+      operationId: getArtifact
+      summary: 手元の教材の最新のチェックポイントを取得する
+      description: |
+        教材の種類と、最新のチェックポイントの原稿と、チェックポイントの一覧を返す。
+      tags:
+        - artifacts
       security: []
       parameters:
         - name: artifact_id
@@ -35,30 +49,36 @@ paths:
           schema:
             type: string
             format: uuid
-          description: スライドの ID
+          description: 教材の ID
       responses:
         '200':
-          description: スライドの最新のチェックポイント
+          description: 教材の最新のチェックポイント
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SlideArtifact'
+                $ref: '#/components/schemas/Artifact'
         '404':
-          description: 指定されたスライドが存在しない
+          description: 指定された教材が存在しない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: artifact_id が UUID でない
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
       x-authz-gate: none
       x-authz-filter: none
-  /v1/slide-artifacts/{artifact_id}/checkpoints/{checkpoint}:
+  /v1/artifacts/{artifact_id}/checkpoints/{checkpoint}:
     get:
-      operationId: getSlideArtifactCheckpoint
-      summary: 手元のスライドの指定したチェックポイントを取得する
+      operationId: getArtifactCheckpoint
+      summary: 手元の教材の指定したチェックポイントを取得する
       description: |
-        スライドの指定したチェックポイントの Marp の原稿を返す。前の状態を見比べたり戻したりするときに使う。
+        教材の指定したチェックポイントの原稿を返す。前の状態を見比べたり戻したりするときに使う。
       tags:
-        - slide-artifacts
+        - artifacts
       security: []
       parameters:
         - name: artifact_id
@@ -67,7 +87,7 @@ paths:
           schema:
             type: string
             format: uuid
-          description: スライドの ID
+          description: 教材の ID
         - name: checkpoint
           in: path
           required: true
@@ -77,155 +97,19 @@ paths:
           description: チェックポイントの番号
       responses:
         '200':
-          description: 指定したチェックポイントの原稿
+          description: 指定したチェックポイント
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SlideArtifactCheckpoint'
+                $ref: '#/components/schemas/ArtifactCheckpoint'
         '404':
-          description: 指定されたスライドかチェックポイントが存在しない
+          description: 指定された教材かチェックポイントが存在しない
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-      x-authz-gate: none
-      x-authz-filter: none
-  /v1/html-artifacts/{artifact_id}:
-    get:
-      operationId: getHtmlArtifact
-      summary: 手元の HTML の教材の最新のチェックポイントを取得する
-      description: |
-        HTML の教材の最新のチェックポイントの原稿と、チェックポイントの一覧を返す。
-      tags:
-        - html-artifacts
-      security: []
-      parameters:
-        - name: artifact_id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-          description: HTML の教材の ID
-      responses:
-        '200':
-          description: HTML の教材の最新のチェックポイント
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HtmlArtifact'
-        '404':
-          description: 指定された HTML の教材が存在しない
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-      x-authz-gate: none
-      x-authz-filter: none
-  /v1/html-artifacts/{artifact_id}/checkpoints/{checkpoint}:
-    get:
-      operationId: getHtmlArtifactCheckpoint
-      summary: 手元の HTML の教材の指定したチェックポイントを取得する
-      description: |
-        HTML の教材の指定したチェックポイントの原稿を返す。前の状態を見比べたり戻したりするときに使う。
-      tags:
-        - html-artifacts
-      security: []
-      parameters:
-        - name: artifact_id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-          description: HTML の教材の ID
-        - name: checkpoint
-          in: path
-          required: true
-          schema:
-            type: integer
-            minimum: 1
-          description: チェックポイントの番号
-      responses:
-        '200':
-          description: 指定したチェックポイントの原稿
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HtmlArtifactCheckpoint'
-        '404':
-          description: 指定された HTML の教材かチェックポイントが存在しない
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-      x-authz-gate: none
-      x-authz-filter: none
-  /v1/markdown-artifacts/{artifact_id}:
-    get:
-      operationId: getMarkdownArtifact
-      summary: 手元のテキストの教材の最新のチェックポイントを取得する
-      description: |
-        テキストの教材の最新のチェックポイントの Markdown の原稿と、チェックポイントの一覧を返す。
-      tags:
-        - markdown-artifacts
-      security: []
-      parameters:
-        - name: artifact_id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-          description: テキストの教材の ID
-      responses:
-        '200':
-          description: テキストの教材の最新のチェックポイント
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MarkdownArtifact'
-        '404':
-          description: 指定されたテキストの教材が存在しない
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-      x-authz-gate: none
-      x-authz-filter: none
-  /v1/markdown-artifacts/{artifact_id}/checkpoints/{checkpoint}:
-    get:
-      operationId: getMarkdownArtifactCheckpoint
-      summary: 手元のテキストの教材の指定したチェックポイントを取得する
-      description: |
-        テキストの教材の指定したチェックポイントの Markdown の原稿を返す。前の状態を見比べたり戻したりするときに使う。
-      tags:
-        - markdown-artifacts
-      security: []
-      parameters:
-        - name: artifact_id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-          description: テキストの教材の ID
-        - name: checkpoint
-          in: path
-          required: true
-          schema:
-            type: integer
-            minimum: 1
-          description: チェックポイントの番号
-      responses:
-        '200':
-          description: 指定したチェックポイントの原稿
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MarkdownArtifactCheckpoint'
-        '404':
-          description: 指定されたテキストの教材かチェックポイントが存在しない
+        '422':
+          description: artifact_id が UUID でない、または checkpoint が 1 以上の整数でない
           content:
             application/json:
               schema:
@@ -234,17 +118,11 @@ paths:
       x-authz-filter: none
 components:
   schemas:
+    Artifact:
+      $ref: schemas/artifacts.yaml#/Artifact
+    ArtifactCheckpoint:
+      $ref: schemas/artifacts.yaml#/ArtifactCheckpoint
+    ArtifactListResponse:
+      $ref: schemas/artifacts.yaml#/ArtifactListResponse
     ErrorResponse:
       $ref: schemas/common.yaml#/ErrorResponse
-    HtmlArtifact:
-      $ref: schemas/html-artifacts.yaml#/HtmlArtifact
-    HtmlArtifactCheckpoint:
-      $ref: schemas/html-artifacts.yaml#/HtmlArtifactCheckpoint
-    MarkdownArtifact:
-      $ref: schemas/markdown-artifacts.yaml#/MarkdownArtifact
-    MarkdownArtifactCheckpoint:
-      $ref: schemas/markdown-artifacts.yaml#/MarkdownArtifactCheckpoint
-    SlideArtifact:
-      $ref: schemas/slide-artifacts.yaml#/SlideArtifact
-    SlideArtifactCheckpoint:
-      $ref: schemas/slide-artifacts.yaml#/SlideArtifactCheckpoint

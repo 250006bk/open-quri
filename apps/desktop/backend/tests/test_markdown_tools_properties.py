@@ -48,7 +48,7 @@ class MarkdownToolsMachine(RuleBasedStateMachine):
     def __init__(self) -> None:
         super().__init__()
         self.root = Path(tempfile.mkdtemp())
-        self.repo = ArtifactRepository(self.root / "materials", kind=MARKDOWN)
+        self.repo = ArtifactRepository(self.root / "artifacts", kind=MARKDOWN)
         self.tools = {t.__name__: t for t in markdown_tools(repo=self.repo)}
         self.runs = itertools.count()
         # 教材ごとのチェックポイントの原稿。最後が最新
@@ -164,7 +164,7 @@ class MarkdownToolsMachine(RuleBasedStateMachine):
         for artifact_id, checkpoints in self.model.items():
             assert self.repo.get(artifact_id).source == checkpoints[-1]
             for number, markdown in enumerate(checkpoints, start=1):
-                assert self.repo.get_checkpoint(artifact_id, number) == markdown
+                assert self.repo.get_checkpoint(artifact_id, number).source == markdown
 
 
 MarkdownToolsMachine.TestCase.settings = settings(

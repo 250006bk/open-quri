@@ -30,10 +30,9 @@ from quri_desktop_backend.artifacts import (
     HTML,
     MARKDOWN,
     SLIDES,
+    ArtifactReader,
     ArtifactRepository,
-    html_artifacts_router,
-    markdown_artifacts_router,
-    slide_artifacts_router,
+    artifacts_router,
 )
 from quri_desktop_backend.engine import credential_store, model_name
 from quri_desktop_backend.html.tools import HTML_INSTRUCTIONS, VISIBLE_HTML_TOOLS, html_tools
@@ -128,19 +127,18 @@ def create_local_api(
 ) -> FastAPI:
     data_dir.mkdir(parents=True, exist_ok=True)
     thread_repo = SqliteThreadRepository(init_chat_db(data_dir / "chat.sqlite"))
-    slide_artifact_repo = ArtifactRepository(data_dir / "materials", kind=SLIDES)
-    html_artifact_repo = ArtifactRepository(data_dir / "materials", kind=HTML)
-    markdown_artifact_repo = ArtifactRepository(data_dir / "materials", kind=MARKDOWN)
+    # 読む API はすべての種類を読み、AI のツールは種類ごとに読み書きする
+    artifact_reader = ArtifactReader(data_dir / "artifacts")
     model = OpenAIResponsesModel(
         model_name(), provider=OpenAIChatGPTProvider(credential_source=credential_store())
     )
     engine = create_chat_engine(
         model,
-        slide_artifact_repo=slide_artifact_repo,
+        slide_artifact_repo=artifact_reader.of(SLIDES),
         slide_check=slide_check,
-        html_artifact_repo=html_artifact_repo,
+        html_artifact_repo=artifact_reader.of(HTML),
         html_check=html_check,
-        markdown_artifact_repo=markdown_artifact_repo,
+        markdown_artifact_repo=artifact_reader.of(MARKDOWN),
     )
 
     app = FastAPI(title="Quri Desktop local API")
@@ -160,10 +158,6 @@ def create_local_api(
     app.include_router(threads_router)
     app.include_router(messages_router)
     app.include_router(chat_router)
-    app.state.slide_artifact_repo = slide_artifact_repo
-    app.include_router(slide_artifacts_router)
-    app.state.html_artifact_repo = html_artifact_repo
-    app.include_router(html_artifacts_router)
-    app.state.markdown_artifact_repo = markdown_artifact_repo
-    app.include_router(markdown_artifacts_router)
+    app.state.artifact_reader = artifact_reader
+    app.include_router(artifacts_router)
     return app

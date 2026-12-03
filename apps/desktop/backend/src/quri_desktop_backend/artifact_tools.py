@@ -72,7 +72,6 @@ class ArtifactEditor:
 
     def list_summaries(self) -> str:
         """新しく作った・直した順に、ID・題・最新のチェックポイント・行数を JSON で返す"""
-        artifacts = [self._repo.get(summary.id) for summary in self._repo.recent()]
         return json.dumps(
             [
                 {
@@ -81,8 +80,7 @@ class ArtifactEditor:
                     "checkpoint": m.current_checkpoint,
                     "lines": len(source_lines(m.source)),
                 }
-                for m in artifacts
-                if m is not None
+                for m in self._repo.recent()
             ],
             ensure_ascii=False,
         )
@@ -181,11 +179,11 @@ class ArtifactEditor:
         artifact = self._repo.get(artifact_id)
         if artifact is None:
             return _refusal("not_found", self.not_found)
-        source = self._repo.get_checkpoint(artifact_id, checkpoint)
-        if source is None:
+        found = self._repo.get_checkpoint(artifact_id, checkpoint)
+        if found is None:
             return _refusal(
                 "checkpoint_not_found",
                 f"変更していません: チェックポイント {checkpoint} はありません。"
                 f"今は 1〜{artifact.current_checkpoint} です。",
             )
-        return await self.change(ctx, artifact_id, None, lambda _: source)
+        return await self.change(ctx, artifact_id, None, lambda _: found.source)

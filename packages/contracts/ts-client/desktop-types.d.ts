@@ -4,7 +4,7 @@
  */
 
 export interface paths {
-    "/v1/slide-artifacts/{artifact_id}": {
+    "/v1/artifacts": {
         parameters: {
             query?: never;
             header?: never;
@@ -12,10 +12,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 手元のスライドの最新のチェックポイントを取得する
-         * @description スライドの最新のチェックポイントの Marp の原稿と、チェックポイントの一覧を返す。
+         * 手元の教材の一覧を取得する
+         * @description 手元にある教材を、種類によらず、新しく作った・直した順に返す。原稿は含まない。
          */
-        get: operations["getSlideArtifact"];
+        get: operations["listArtifacts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -24,7 +24,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/slide-artifacts/{artifact_id}/checkpoints/{checkpoint}": {
+    "/v1/artifacts/{artifact_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -32,10 +32,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 手元のスライドの指定したチェックポイントを取得する
-         * @description スライドの指定したチェックポイントの Marp の原稿を返す。前の状態を見比べたり戻したりするときに使う。
+         * 手元の教材の最新のチェックポイントを取得する
+         * @description 教材の種類と、最新のチェックポイントの原稿と、チェックポイントの一覧を返す。
          */
-        get: operations["getSlideArtifactCheckpoint"];
+        get: operations["getArtifact"];
         put?: never;
         post?: never;
         delete?: never;
@@ -44,7 +44,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/html-artifacts/{artifact_id}": {
+    "/v1/artifacts/{artifact_id}/checkpoints/{checkpoint}": {
         parameters: {
             query?: never;
             header?: never;
@@ -52,70 +52,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 手元の HTML の教材の最新のチェックポイントを取得する
-         * @description HTML の教材の最新のチェックポイントの原稿と、チェックポイントの一覧を返す。
+         * 手元の教材の指定したチェックポイントを取得する
+         * @description 教材の指定したチェックポイントの原稿を返す。前の状態を見比べたり戻したりするときに使う。
          */
-        get: operations["getHtmlArtifact"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/html-artifacts/{artifact_id}/checkpoints/{checkpoint}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 手元の HTML の教材の指定したチェックポイントを取得する
-         * @description HTML の教材の指定したチェックポイントの原稿を返す。前の状態を見比べたり戻したりするときに使う。
-         */
-        get: operations["getHtmlArtifactCheckpoint"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/markdown-artifacts/{artifact_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 手元のテキストの教材の最新のチェックポイントを取得する
-         * @description テキストの教材の最新のチェックポイントの Markdown の原稿と、チェックポイントの一覧を返す。
-         */
-        get: operations["getMarkdownArtifact"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/markdown-artifacts/{artifact_id}/checkpoints/{checkpoint}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 手元のテキストの教材の指定したチェックポイントを取得する
-         * @description テキストの教材の指定したチェックポイントの Markdown の原稿を返す。前の状態を見比べたり戻したりするときに使う。
-         */
-        get: operations["getMarkdownArtifactCheckpoint"];
+        get: operations["getArtifactCheckpoint"];
         put?: never;
         post?: never;
         delete?: never;
@@ -128,6 +68,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Artifact: components["schemas"]["SlidesArtifact"] | components["schemas"]["HtmlArtifact"] | components["schemas"]["MarkdownArtifact"];
+        ArtifactCheckpoint: components["schemas"]["SlidesArtifactCheckpoint"] | components["schemas"]["HtmlArtifactCheckpoint"] | components["schemas"]["MarkdownArtifactCheckpoint"];
+        ArtifactListResponse: {
+            /** @description 教材の一覧（新しく作った・直した順） */
+            items: components["schemas"]["ArtifactListItem"][];
+        };
         ErrorResponse: {
             /** @description エラーメッセージ */
             detail: string;
@@ -137,95 +83,28 @@ export interface components {
              */
             error_code?: string | null;
         };
-        HtmlArtifact: {
+        /**
+         * @description 教材の種類。slides は Marp の Markdown のスライド、html は操作して確かめる HTML教材、markdown は読み物のテキスト教材
+         * @enum {string}
+         */
+        ArtifactKind: "slides" | "html" | "markdown";
+        ArtifactListItem: {
             /**
              * Format: uuid
-             * @description HTML の教材の ID
+             * @description 教材の ID
              */
             id: string;
-            /**
-             * @description 教材の題
-             * @example 二分探索を手で動かす
-             */
-            title: string;
-            /**
-             * @description 最新のチェックポイントの番号
-             * @example 2
-             */
-            current_checkpoint: number;
-            /** @description 最新のチェックポイントの原稿（1 つのファイルに収めた HTML・CSS・JS。表示する側が囲って描く） */
-            html: string;
-            /** @description チェックポイントの一覧（古い順） */
-            checkpoints: components["schemas"]["ArtifactCheckpointSummary"][];
-        };
-        HtmlArtifactCheckpoint: {
-            /**
-             * @description チェックポイントの番号
-             * @example 1
-             */
-            checkpoint: number;
-            /** @description このチェックポイントの原稿 */
-            html: string;
-        };
-        MarkdownArtifact: {
-            /**
-             * Format: uuid
-             * @description テキストの教材の ID
-             */
-            id: string;
+            kind: components["schemas"]["ArtifactKind"];
             /**
              * @description 教材の題
              * @example 二分探索のしくみ
              */
             title: string;
             /**
-             * @description 最新のチェックポイントの番号
-             * @example 2
+             * Format: date-time
+             * @description 最新のチェックポイントを保存した日時
              */
-            current_checkpoint: number;
-            /** @description 最新のチェックポイントの Markdown の原稿（生の HTML は描かない。外の画像は読み込まない） */
-            markdown: string;
-            /** @description チェックポイントの一覧（古い順） */
-            checkpoints: components["schemas"]["ArtifactCheckpointSummary"][];
-        };
-        MarkdownArtifactCheckpoint: {
-            /**
-             * @description チェックポイントの番号
-             * @example 1
-             */
-            checkpoint: number;
-            /** @description このチェックポイントの原稿 */
-            markdown: string;
-        };
-        SlideArtifact: {
-            /**
-             * Format: uuid
-             * @description スライドの ID
-             */
-            id: string;
-            /**
-             * @description スライドの題
-             * @example 第1週｜プロパティによる仕様の記述
-             */
-            title: string;
-            /**
-             * @description 最新のチェックポイントの番号
-             * @example 2
-             */
-            current_checkpoint: number;
-            /** @description 最新のチェックポイントの Marp の原稿（生の HTML は描かない。図は quri-figure のコードブロック） */
-            markdown: string;
-            /** @description チェックポイントの一覧（古い順） */
-            checkpoints: components["schemas"]["ArtifactCheckpointSummary"][];
-        };
-        SlideArtifactCheckpoint: {
-            /**
-             * @description チェックポイントの番号
-             * @example 1
-             */
-            checkpoint: number;
-            /** @description このチェックポイントの Marp の原稿 */
-            markdown: string;
+            updated_at: string;
         };
         ArtifactCheckpointSummary: {
             /**
@@ -239,6 +118,104 @@ export interface components {
              */
             created_at: string;
         };
+        /** @description 種類によらない教材の欄 */
+        ArtifactBase: {
+            /**
+             * Format: uuid
+             * @description 教材の ID
+             */
+            id: string;
+            /**
+             * @description 教材の題
+             * @example 二分探索のしくみ
+             */
+            title: string;
+            /**
+             * @description 最新のチェックポイントの番号
+             * @example 2
+             */
+            current_checkpoint: number;
+            /** @description チェックポイントの一覧（古い順） */
+            checkpoints: components["schemas"]["ArtifactCheckpointSummary"][];
+        };
+        SlidesArtifact: components["schemas"]["ArtifactBase"] & {
+            /** @enum {string} */
+            kind: "slides";
+            /** @description 最新のチェックポイントの原稿。Marp の Markdown（生の HTML は描かない。図は quri-figure のコードブロック） */
+            markdown: string;
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "slides";
+        };
+        HtmlArtifact: components["schemas"]["ArtifactBase"] & {
+            /** @enum {string} */
+            kind: "html";
+            /** @description 最新のチェックポイントの原稿。1 つのファイルに収めた HTML・CSS・JS（表示する側が囲って描く） */
+            html: string;
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "html";
+        };
+        MarkdownArtifact: components["schemas"]["ArtifactBase"] & {
+            /** @enum {string} */
+            kind: "markdown";
+            /** @description 最新のチェックポイントの原稿。Markdown（生の HTML は描かない。外の画像は読み込まない） */
+            markdown: string;
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "markdown";
+        };
+        SlidesArtifactCheckpoint: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "slides";
+            /**
+             * @description チェックポイントの番号
+             * @example 1
+             */
+            checkpoint: number;
+            /** @description このチェックポイントの原稿（スライド） */
+            markdown: string;
+        };
+        HtmlArtifactCheckpoint: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "html";
+            /**
+             * @description チェックポイントの番号
+             * @example 1
+             */
+            checkpoint: number;
+            /** @description このチェックポイントの原稿（HTML教材） */
+            html: string;
+        };
+        MarkdownArtifactCheckpoint: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "markdown";
+            /**
+             * @description チェックポイントの番号
+             * @example 1
+             */
+            checkpoint: number;
+            /** @description このチェックポイントの原稿（テキスト教材） */
+            markdown: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -248,29 +225,58 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    getSlideArtifact: {
+    listArtifacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 教材の一覧（1 つもなければ空） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactListResponse"];
+                };
+            };
+        };
+    };
+    getArtifact: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description スライドの ID */
+                /** @description 教材の ID */
                 artifact_id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description スライドの最新のチェックポイント */
+            /** @description 教材の最新のチェックポイント */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SlideArtifact"];
+                    "application/json": components["schemas"]["Artifact"];
                 };
             };
-            /** @description 指定されたスライドが存在しない */
+            /** @description 指定された教材が存在しない */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description artifact_id が UUID でない */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -280,12 +286,12 @@ export interface operations {
             };
         };
     };
-    getSlideArtifactCheckpoint: {
+    getArtifactCheckpoint: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description スライドの ID */
+                /** @description 教材の ID */
                 artifact_id: string;
                 /** @description チェックポイントの番号 */
                 checkpoint: number;
@@ -294,16 +300,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 指定したチェックポイントの原稿 */
+            /** @description 指定したチェックポイント */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SlideArtifactCheckpoint"];
+                    "application/json": components["schemas"]["ArtifactCheckpoint"];
                 };
             };
-            /** @description 指定されたスライドかチェックポイントが存在しない */
+            /** @description 指定された教材かチェックポイントが存在しない */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -312,131 +318,8 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-        };
-    };
-    getHtmlArtifact: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description HTML の教材の ID */
-                artifact_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description HTML の教材の最新のチェックポイント */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HtmlArtifact"];
-                };
-            };
-            /** @description 指定された HTML の教材が存在しない */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    getHtmlArtifactCheckpoint: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description HTML の教材の ID */
-                artifact_id: string;
-                /** @description チェックポイントの番号 */
-                checkpoint: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 指定したチェックポイントの原稿 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HtmlArtifactCheckpoint"];
-                };
-            };
-            /** @description 指定された HTML の教材かチェックポイントが存在しない */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    getMarkdownArtifact: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description テキストの教材の ID */
-                artifact_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description テキストの教材の最新のチェックポイント */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MarkdownArtifact"];
-                };
-            };
-            /** @description 指定されたテキストの教材が存在しない */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    getMarkdownArtifactCheckpoint: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description テキストの教材の ID */
-                artifact_id: string;
-                /** @description チェックポイントの番号 */
-                checkpoint: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 指定したチェックポイントの原稿 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MarkdownArtifactCheckpoint"];
-                };
-            };
-            /** @description 指定されたテキストの教材かチェックポイントが存在しない */
-            404: {
+            /** @description artifact_id が UUID でない、または checkpoint が 1 以上の整数でない */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
