@@ -232,6 +232,7 @@ function MaterialContent({ courseSlug, materialId }: { courseSlug: string; mater
     threadId: threadId ?? undefined,
     scope,
     scopeLabel: scope.label,
+    scopeLabelLocale: lectureSlug ? lectureDetail?.title_locale : courseDetail?.title_locale,
     serverInstructorQuestions: serverThread?.instructor_questions,
     ensureStoreThread,
   })

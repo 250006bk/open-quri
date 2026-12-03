@@ -13,6 +13,24 @@ const defaultProps = {
 }
 
 describe('AnswerReviewCard', () => {
+  it('問題文と解説に同じ選択済み翻訳言語を適用する', () => {
+    const question = '42: سؤال باللغة العربية'
+    const explanation = 'https://example.com شرح الإجابة'
+    render(
+      <AnswerReviewCard
+        {...defaultProps}
+        questionText={question}
+        explanation={explanation}
+        contentLocale="ar"
+      />
+    )
+
+    expect(screen.getByText(question)).toHaveAttribute('lang', 'ar')
+    expect(screen.getByText(question)).toHaveAttribute('dir', 'rtl')
+    expect(screen.getByText(explanation)).toHaveAttribute('lang', 'ar')
+    expect(screen.getByText(explanation)).toHaveAttribute('dir', 'rtl')
+  })
+
   it('正答時、ユーザーの選択肢にaria-labelが設定される', () => {
     render(<AnswerReviewCard {...defaultProps} />)
     expect(screen.getByLabelText('はい — あなたの回答、正解')).toBeInTheDocument()

@@ -49,6 +49,9 @@ QuizAnswerResult:
     question_text:
       type: string
       description: 問題文
+    locale:
+      $ref: users.yaml#/DisplayLocale
+      description: 問題文と、設定されている場合は解説が属する選択済み翻訳行の実際の言語。受講生のUI表示言語とは独立する。解説を別言語から独立して選ばない。省略時は問題文の実言語が不明であり、UI表示言語から推定しない。
     question_type:
       type: string
       enum:

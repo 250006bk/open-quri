@@ -11,43 +11,15 @@ from uuid import UUID
 from pydantic import AnyUrl, AwareDatetime, BaseModel, ConfigDict, Field, RootModel
 
 
-class CourseDetail(BaseModel):
-    slug: Annotated[
-        str, Field(description="コースのslug", examples=["machine-learning-101"])
-    ]
-    title: Annotated[
-        str, Field(description="コースタイトル", examples=["機械学習入門"])
-    ]
-    start_date: Annotated[
-        date | None, Field(description="コース開始日", examples=["2026-04-01"])
-    ] = None
-    instructor_question_enabled: Annotated[
-        bool,
+class DisplayLocale(RootModel[str]):
+    root: Annotated[
+        str,
         Field(
-            description="このコースで受講生が講師へ質問できるか。\n無効（false）のコースでは受講生は新規の質問を送信できない。\n新規コースの既定は false（opt-in。運営が明示的に有効化するまで送信不可）。\n",
-            examples=[False],
+            description="受講生の UI 表示言語。ISO 639-1 の 2 文字の言語コード（例: `ja` / `en` / `fr`）",
+            examples=["ja"],
+            pattern="^[a-z]{2}$",
         ),
     ]
-    quiz_disabled: Annotated[
-        bool | None,
-        Field(
-            description="このコースで理解度チェックを無効にするか。\n無効（true）のコースでは学習者に理解度チェックの UI を表示せず、受験もできない。\n講義単位の is_quiz_available（published 問題数からの導出値）とは独立した設定値。\n省略時は false（理解度チェックを利用する）と解釈する。\n",
-            examples=[False],
-        ),
-    ] = None
-    instructor_question_window_days: Annotated[
-        int | None,
-        Field(
-            description="講義回スコープの質問の既定受付日数（講義予定日 scheduled_at 起点）。\n講義回ごとの開始/終了日時で上書きでき、null は期間制限なしを表す。\n新規コースの既定は 7（1週間）。\n",
-            examples=[7],
-        ),
-    ] = None
-    closes_at: Annotated[
-        AwareDatetime | None,
-        Field(
-            description="提供終了予定日時。この時刻以降、受講生への教材提供・チャットの根拠・付与 AI 利用枠を終了する。\nコース自体と過去の履歴は残る。\nnull は終了予定なし。現在以前の日時なら提供終了済み。\n予定時刻であり、変更・解除できる。\n"
-        ),
-    ] = None
 
 
 class LectureListItem(BaseModel):
@@ -55,6 +27,12 @@ class LectureListItem(BaseModel):
     title: Annotated[
         str, Field(description="講義タイトル", examples=["第1回 機械学習の基礎"])
     ]
+    title_locale: Annotated[
+        DisplayLocale | None,
+        Field(
+            description="実際に返す講義タイトルの翻訳言語。受講生のUI表示言語とは独立し、フォールバック適用後に選択されたタイトルの言語を示す。省略時はタイトルの実言語が不明であり、UI表示言語から推定しない。"
+        ),
+    ] = None
     scheduled_at: Annotated[
         AwareDatetime | None,
         Field(description="講義開催日時", examples=["2026-04-08T10:00:00+09:00"]),
@@ -90,13 +68,28 @@ class IndexingStatus(StrEnum):
     skipped = "skipped"
 
 
-class DisplayLocale(RootModel[str]):
-    root: Annotated[
+class MaterialDocumentSummary(BaseModel):
+    id: Annotated[
+        UUID,
+        Field(
+            description="ドキュメントのID。教材IDとは別の識別子",
+            examples=["660e8400-e29b-41d4-a716-446655440001"],
+        ),
+    ]
+    locale: DisplayLocale
+    title: Annotated[
         str,
         Field(
-            description="受講生の UI 表示言語。ISO 639-1 の 2 文字の言語コード（例: `ja` / `en` / `fr`）",
-            examples=["ja"],
-            pattern="^[a-z]{2}$",
+            description="このドキュメントのタイトル。翻訳が未準備なら原題が登録される",
+            examples=["第1回講義スライド"],
+        ),
+    ]
+    indexing_status: IndexingStatus
+    revised_at: Annotated[
+        AwareDatetime,
+        Field(
+            description="このドキュメントの教材内容を改訂した日時。取り込み日時やタイトルだけの変更日時とは区別する",
+            examples=["2026-04-01T10:00:00+09:00"],
         ),
     ]
 
@@ -257,6 +250,12 @@ class CorrectAnswer(StrEnum):
 class QuizAnswerResult(BaseModel):
     question_id: Annotated[UUID, Field(description="問題ID（external_id）")]
     question_text: Annotated[str, Field(description="問題文")]
+    locale: Annotated[
+        DisplayLocale | None,
+        Field(
+            description="問題文と、設定されている場合は解説が属する選択済み翻訳行の実際の言語。受講生のUI表示言語とは独立する。解説を別言語から独立して選ばない。省略時は問題文の実言語が不明であり、UI表示言語から推定しない。"
+        ),
+    ] = None
     question_type: Annotated[QuestionType, Field(description="問題タイプ")]
     is_skipped: Annotated[bool, Field(description="スキップしたかどうか")]
     is_correct: Annotated[bool, Field(description="正解かどうか")]
@@ -629,6 +628,51 @@ class EnsureCurrentUserResponse(BaseModel):
     ]
 
 
+class CourseDetail(BaseModel):
+    slug: Annotated[
+        str, Field(description="コースのslug", examples=["machine-learning-101"])
+    ]
+    title: Annotated[
+        str, Field(description="コースタイトル", examples=["機械学習入門"])
+    ]
+    title_locale: Annotated[
+        DisplayLocale | None,
+        Field(
+            description="実際に返すコースタイトルの翻訳言語。受講生のUI表示言語とは独立し、フォールバック適用後に選択されたタイトルの言語を示す。省略時はタイトルの実言語が不明であり、UI表示言語から推定しない。"
+        ),
+    ] = None
+    start_date: Annotated[
+        date | None, Field(description="コース開始日", examples=["2026-04-01"])
+    ] = None
+    instructor_question_enabled: Annotated[
+        bool,
+        Field(
+            description="このコースで受講生が講師へ質問できるか。\n無効（false）のコースでは受講生は新規の質問を送信できない。\n新規コースの既定は false（opt-in。運営が明示的に有効化するまで送信不可）。\n",
+            examples=[False],
+        ),
+    ]
+    quiz_disabled: Annotated[
+        bool | None,
+        Field(
+            description="このコースで理解度チェックを無効にするか。\n無効（true）のコースでは学習者に理解度チェックの UI を表示せず、受験もできない。\n講義単位の is_quiz_available（published 問題数からの導出値）とは独立した設定値。\n省略時は false（理解度チェックを利用する）と解釈する。\n",
+            examples=[False],
+        ),
+    ] = None
+    instructor_question_window_days: Annotated[
+        int | None,
+        Field(
+            description="講義回スコープの質問の既定受付日数（講義予定日 scheduled_at 起点）。\n講義回ごとの開始/終了日時で上書きでき、null は期間制限なしを表す。\n新規コースの既定は 7（1週間）。\n",
+            examples=[7],
+        ),
+    ] = None
+    closes_at: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="提供終了予定日時。この時刻以降、受講生への教材提供・チャットの根拠・付与 AI 利用枠を終了する。\nコース自体と過去の履歴は残る。\nnull は終了予定なし。現在以前の日時なら提供終了済み。\n予定時刻であり、変更・解除できる。\n"
+        ),
+    ] = None
+
+
 class CourseWithLectures(BaseModel):
     slug: Annotated[
         str, Field(description="コースのslug", examples=["machine-learning-101"])
@@ -636,6 +680,12 @@ class CourseWithLectures(BaseModel):
     title: Annotated[
         str, Field(description="コースタイトル", examples=["機械学習入門"])
     ]
+    title_locale: Annotated[
+        DisplayLocale | None,
+        Field(
+            description="実際に返すコースタイトルの翻訳言語。受講生のUI表示言語とは独立し、フォールバック適用後に選択されたタイトルの言語を示す。省略時はタイトルの実言語が不明であり、UI表示言語から推定しない。"
+        ),
+    ] = None
     start_date: Annotated[
         date | None, Field(description="コース開始日", examples=["2026-04-01"])
     ] = None
@@ -657,30 +707,115 @@ class TopicListItem(BaseModel):
     names: Annotated[list[TopicName], Field(min_length=1)]
 
 
-class MaterialDocumentSummary(BaseModel):
+class MaterialBase(BaseModel):
     id: Annotated[
         UUID,
-        Field(
-            description="ドキュメントのID。教材IDとは別の識別子",
-            examples=["660e8400-e29b-41d4-a716-446655440001"],
-        ),
+        Field(description="教材ID", examples=["550e8400-e29b-41d4-a716-446655440000"]),
     ]
-    locale: DisplayLocale
     title: Annotated[
         str,
         Field(
-            description="このドキュメントのタイトル。翻訳が未準備なら原題が登録される",
+            description="【非推奨】選択されたドキュメントのタイトル。`document.title` と同値。\n多言語対応の移行完了後に廃止する（移行手順は docs/multilingual-materials-contract.md）。\n",
             examples=["第1回講義スライド"],
         ),
     ]
-    indexing_status: IndexingStatus
+    document_type: DocumentType
+    indexing_status: Annotated[
+        IndexingStatus,
+        Field(
+            description="【非推奨】選択されたドキュメントのインデックス化ステータス。`document.indexing_status` と同値。"
+        ),
+    ]
     revised_at: Annotated[
         AwareDatetime,
         Field(
-            description="このドキュメントの教材内容を改訂した日時。取り込み日時やタイトルだけの変更日時とは区別する",
+            description="【非推奨】選択されたドキュメントの改訂日時。`document.revised_at` と同値。",
             examples=["2026-04-01T10:00:00+09:00"],
         ),
     ]
+    visible: Annotated[
+        bool,
+        Field(
+            description="受講生への公開状態。true=公開、false=非表示（デフォルト）",
+            examples=[False],
+        ),
+    ]
+    downloadable: Annotated[
+        bool,
+        Field(
+            description="ダウンロード許可。true=ダウンロード可、false=ダウンロード不可（デフォルト）",
+            examples=[False],
+        ),
+    ]
+    publish_scheduled_at: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="予約投稿の投稿日時。null は予約なし。\n現在より後の日時なら投稿待ちで、受講生向けの一覧・詳細には含まれない。\n現在以前の日時なら投稿済みで、`visible` / `downloadable` の設定どおりに振る舞う。投稿後も値は投稿日時の記録として残る。\n旧サーバーでは省略される。\n",
+            examples=["2026-11-17T10:00:00+09:00"],
+        ),
+    ] = None
+    revision_date_display_enabled: Annotated[
+        bool | None,
+        Field(
+            description="選ばれたドキュメントの改訂日時（`document.revised_at`）を受講生の教材一覧に表示するか。教材単位の設定。\ntrue は表示する、false は表示しない（デフォルト）。\n省略された場合も表示しない。旧サーバーでは省略される。\n`document` が省略された場合は、この値にかかわらず改訂日時を表示しない。\n値は教材の設定で決まり、閲覧者によって変わらない。\n",
+            examples=[False],
+        ),
+    ] = None
+    display_order: Annotated[
+        int,
+        Field(
+            description="グループ（コースまたは講義）内での表示順（昇順）",
+            examples=[0],
+            ge=0,
+        ),
+    ]
+    document: Annotated[
+        MaterialDocumentSummary | None,
+        Field(
+            description="通常閲覧で実際に選択されたドキュメント。`document_type` / `file_type` / `content_url` など\nドキュメントごとに決まる値は、すべてこのドキュメントのものを指す。\n設定言語の版でないことは、`document.locale` と設定言語の比較で判別できる。\n旧サーバーでは省略される。\n"
+        ),
+    ] = None
+
+
+class MaterialListItem(MaterialBase):
+    course_title: Annotated[
+        str | None,
+        Field(
+            description="紐づくコースのタイトル（ContextPicker表示用）",
+            examples=["LLM講座 2026 Spring"],
+        ),
+    ] = None
+    external_url: Annotated[
+        AnyUrl | None,
+        Field(
+            description="LinkDocument の外部 URL。\n- document_type が link かつ source_uri が http:// または https:// で始まる場合のみ値が入る\n- document_type が file の場合は null\n- source_uri が HTTP(S) 以外のスキーマを持つ LinkDocument は null\n",
+            examples=["https://www.notion.so/page-id"],
+        ),
+    ] = None
+    file_type: FileType | None = None
+    thumbnail_url: Annotated[
+        AnyUrl | None,
+        Field(
+            description="PDF教材の表紙画像を閲覧するためのURL。\n表紙が未生成の場合、またはPDF以外の教材の場合はnull。\n",
+            examples=[
+                "https://materials.example.com/material-covers/550e8400/source-object-sha256.webp?X-Amz-Expires=3600"
+            ],
+        ),
+    ] = None
+    google_drive_file_id: Annotated[
+        str | None,
+        Field(
+            description="ノートブック（.ipynb）教材に紐づく Google ドライブのファイル ID。\n受講生はこの ID から Colab URL を組み立てて開く（URL の組み立てはフロントエンド）。\nノートブック以外・未紐づけの場合は null。\n",
+            examples=["1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU"],
+        ),
+    ] = None
+    lecture_title: Annotated[
+        str | None,
+        Field(
+            description="紐づく講義のタイトル（ContextPicker表示用）",
+            examples=["第1回 大規模言語モデルの基礎"],
+        ),
+    ] = None
 
 
 class Note(BaseModel):
@@ -734,6 +869,12 @@ class CreateNoteRequest(BaseModel):
 class QuizQuestionItem(BaseModel):
     id: Annotated[UUID, Field(description="問題ID（external_id）")]
     question_text: Annotated[str, Field(description="問題文")]
+    locale: Annotated[
+        DisplayLocale | None,
+        Field(
+            description="実際に返す問題文の翻訳言語。受講生のUI表示言語とは独立する。問題文と解説は同じ翻訳行から選び、解説だけ別言語へフォールバックしない。省略時は問題文の実言語が不明であり、UI表示言語から推定しない。"
+        ),
+    ] = None
     question_type: Annotated[QuestionType, Field(description="問題タイプ")]
     topics: Annotated[
         list[QuestionTopicRef], Field(description="紐付いているトピック（slug + 名称）")
@@ -896,6 +1037,12 @@ class LectureDetail(BaseModel):
     title: Annotated[
         str, Field(description="講義タイトル", examples=["第1回 機械学習の基礎"])
     ]
+    title_locale: Annotated[
+        DisplayLocale | None,
+        Field(
+            description="実際に返す講義タイトルの翻訳言語。受講生のUI表示言語とは独立し、フォールバック適用後に選択されたタイトルの言語を示す。省略時はタイトルの実言語が不明であり、UI表示言語から推定しない。"
+        ),
+    ] = None
     scheduled_at: Annotated[
         AwareDatetime | None,
         Field(description="講義開催日時", examples=["2026-04-08T10:00:00+09:00"]),
@@ -933,99 +1080,43 @@ class LectureDetail(BaseModel):
     ] = None
 
 
-class MaterialBase(BaseModel):
-    id: Annotated[
-        UUID,
-        Field(description="教材ID", examples=["550e8400-e29b-41d4-a716-446655440000"]),
-    ]
-    title: Annotated[
-        str,
-        Field(
-            description="【非推奨】選択されたドキュメントのタイトル。`document.title` と同値。\n多言語対応の移行完了後に廃止する（移行手順は docs/multilingual-materials-contract.md）。\n",
-            examples=["第1回講義スライド"],
-        ),
-    ]
-    document_type: DocumentType
-    indexing_status: Annotated[
-        IndexingStatus,
-        Field(
-            description="【非推奨】選択されたドキュメントのインデックス化ステータス。`document.indexing_status` と同値。"
-        ),
-    ]
-    revised_at: Annotated[
-        AwareDatetime,
-        Field(
-            description="【非推奨】選択されたドキュメントの改訂日時。`document.revised_at` と同値。",
-            examples=["2026-04-01T10:00:00+09:00"],
-        ),
-    ]
-    visible: Annotated[
-        bool,
-        Field(
-            description="受講生への公開状態。true=公開、false=非表示（デフォルト）",
-            examples=[False],
-        ),
-    ]
-    downloadable: Annotated[
-        bool,
-        Field(
-            description="ダウンロード許可。true=ダウンロード可、false=ダウンロード不可（デフォルト）",
-            examples=[False],
-        ),
-    ]
-    publish_scheduled_at: Annotated[
-        AwareDatetime | None,
-        Field(
-            description="予約投稿の投稿日時。null は予約なし。\n現在より後の日時なら投稿待ちで、受講生向けの一覧・詳細には含まれない。\n現在以前の日時なら投稿済みで、`visible` / `downloadable` の設定どおりに振る舞う。投稿後も値は投稿日時の記録として残る。\n旧サーバーでは省略される。\n",
-            examples=["2026-11-17T10:00:00+09:00"],
-        ),
-    ] = None
-    revision_date_display_enabled: Annotated[
-        bool | None,
-        Field(
-            description="選ばれたドキュメントの改訂日時（`document.revised_at`）を受講生の教材一覧に表示するか。教材単位の設定。\ntrue は表示する、false は表示しない（デフォルト）。\n省略された場合も表示しない。旧サーバーでは省略される。\n`document` が省略された場合は、この値にかかわらず改訂日時を表示しない。\n値は教材の設定で決まり、閲覧者によって変わらない。\n",
-            examples=[False],
-        ),
-    ] = None
-    display_order: Annotated[
-        int,
-        Field(
-            description="グループ（コースまたは講義）内での表示順（昇順）",
-            examples=[0],
-            ge=0,
-        ),
-    ]
-    document: Annotated[
-        MaterialDocumentSummary | None,
-        Field(
-            description="通常閲覧で実際に選択されたドキュメント。`document_type` / `file_type` / `content_url` など\nドキュメントごとに決まる値は、すべてこのドキュメントのものを指す。\n設定言語の版でないことは、`document.locale` と設定言語の比較で判別できる。\n旧サーバーでは省略される。\n"
-        ),
-    ] = None
-
-
-class MaterialListItem(MaterialBase):
-    course_title: Annotated[
+class MaterialDetail(MaterialBase):
+    source_uri: Annotated[
         str | None,
         Field(
-            description="紐づくコースのタイトル（ContextPicker表示用）",
-            examples=["LLM講座 2026 Spring"],
-        ),
-    ] = None
-    external_url: Annotated[
-        AnyUrl | None,
-        Field(
-            description="LinkDocument の外部 URL。\n- document_type が link かつ source_uri が http:// または https:// で始まる場合のみ値が入る\n- document_type が file の場合は null\n- source_uri が HTTP(S) 以外のスキーマを持つ LinkDocument は null\n",
+            description="ソースURI（LinkDocument=外部URL、FileDocument=ストレージURI）",
             examples=["https://www.notion.so/page-id"],
         ),
     ] = None
     file_type: FileType | None = None
-    thumbnail_url: Annotated[
+    course_slug: Annotated[
+        str | None,
+        Field(
+            description="紐づくコースのslug（フラットURL設計のため親情報を含める）",
+            examples=["machine-learning-101"],
+        ),
+    ] = None
+    lecture_slug: Annotated[
+        str | None,
+        Field(
+            description="紐づく講義のslug（フラットURL設計のため親情報を含める）",
+            examples=["lecture-01"],
+        ),
+    ] = None
+    content_url: Annotated[
         AnyUrl | None,
         Field(
-            description="PDF教材の表紙画像を閲覧するためのURL。\n表紙が未生成の場合、またはPDF以外の教材の場合はnull。\n",
+            description="教材コンテンツの閲覧用URL。\n- FileDocument: CloudFront signed URL（CloudFront 未設定環境では S3 Pre-signed Download URL にフォールバック）\n- LinkDocument: source_uriと同値\n- 閲覧不可（status≠ready）の場合: null\n",
             examples=[
-                "https://materials.example.com/material-covers/550e8400/source-object-sha256.webp?X-Amz-Expires=3600"
+                "https://materials.example.com/materials/550e8400/doc.pdf?Expires=1700000000&Signature=xxx&Key-Pair-Id=xxx"
             ],
+        ),
+    ] = None
+    content_url_expires_in: Annotated[
+        int | None,
+        Field(
+            description="content_urlの有効期限（秒）。LinkDocument・nullの場合はnull。",
+            examples=[3600],
         ),
     ] = None
     google_drive_file_id: Annotated[
@@ -1033,13 +1124,6 @@ class MaterialListItem(MaterialBase):
         Field(
             description="ノートブック（.ipynb）教材に紐づく Google ドライブのファイル ID。\n受講生はこの ID から Colab URL を組み立てて開く（URL の組み立てはフロントエンド）。\nノートブック以外・未紐づけの場合は null。\n",
             examples=["1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU"],
-        ),
-    ] = None
-    lecture_title: Annotated[
-        str | None,
-        Field(
-            description="紐づく講義のタイトル（ContextPicker表示用）",
-            examples=["第1回 大規模言語モデルの基礎"],
         ),
     ] = None
 
@@ -1192,54 +1276,6 @@ class ChatMessage(BaseModel):
             ],
         ),
     ]
-
-
-class MaterialDetail(MaterialBase):
-    source_uri: Annotated[
-        str | None,
-        Field(
-            description="ソースURI（LinkDocument=外部URL、FileDocument=ストレージURI）",
-            examples=["https://www.notion.so/page-id"],
-        ),
-    ] = None
-    file_type: FileType | None = None
-    course_slug: Annotated[
-        str | None,
-        Field(
-            description="紐づくコースのslug（フラットURL設計のため親情報を含める）",
-            examples=["machine-learning-101"],
-        ),
-    ] = None
-    lecture_slug: Annotated[
-        str | None,
-        Field(
-            description="紐づく講義のslug（フラットURL設計のため親情報を含める）",
-            examples=["lecture-01"],
-        ),
-    ] = None
-    content_url: Annotated[
-        AnyUrl | None,
-        Field(
-            description="教材コンテンツの閲覧用URL。\n- FileDocument: CloudFront signed URL（CloudFront 未設定環境では S3 Pre-signed Download URL にフォールバック）\n- LinkDocument: source_uriと同値\n- 閲覧不可（status≠ready）の場合: null\n",
-            examples=[
-                "https://materials.example.com/materials/550e8400/doc.pdf?Expires=1700000000&Signature=xxx&Key-Pair-Id=xxx"
-            ],
-        ),
-    ] = None
-    content_url_expires_in: Annotated[
-        int | None,
-        Field(
-            description="content_urlの有効期限（秒）。LinkDocument・nullの場合はnull。",
-            examples=[3600],
-        ),
-    ] = None
-    google_drive_file_id: Annotated[
-        str | None,
-        Field(
-            description="ノートブック（.ipynb）教材に紐づく Google ドライブのファイル ID。\n受講生はこの ID から Colab URL を組み立てて開く（URL の組み立てはフロントエンド）。\nノートブック以外・未紐づけの場合は null。\n",
-            examples=["1ud1Qqea58a_dstGbiPvdOSFh90n2x0IU"],
-        ),
-    ] = None
 
 
 class ThreadDetail(BaseModel):

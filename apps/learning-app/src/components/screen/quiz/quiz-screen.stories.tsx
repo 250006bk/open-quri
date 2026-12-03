@@ -30,6 +30,7 @@ function InteractiveAnswerScreen({
   questionNumber,
   questionType,
   questionText,
+  contentLocale,
   topicName,
   options,
   total,
@@ -38,6 +39,7 @@ function InteractiveAnswerScreen({
   questionNumber: number
   questionType: QuestionType
   questionText: string
+  contentLocale?: string
   topicName: string
   options?: string[]
   total: number
@@ -56,6 +58,7 @@ function InteractiveAnswerScreen({
               questionNumber={questionNumber}
               questionType={questionType}
               questionText={questionText}
+              contentLocale={contentLocale}
               topicName={topicName}
               options={options}
               selectedAnswers={selected}
@@ -456,4 +459,20 @@ export const UnexpectedError: Story = {
       onRetry: () => alert('再試行'),
     } satisfies QuizView,
   },
+}
+
+/** 問題文は URL から始まるアラビア語で、周囲のクイズ UI は英語で表示される。 */
+export const ArabicUrlLeadingQuestion: Story = {
+  globals: { locale: 'en' },
+  render: () => (
+    <InteractiveAnswerScreen
+      questionNumber={1}
+      questionType="yes_no"
+      questionText="https://example.com مدخل إلى التعلم الآلي"
+      contentLocale="ar"
+      topicName="Machine Learning"
+      total={10}
+      answeredCount={0}
+    />
+  ),
 }

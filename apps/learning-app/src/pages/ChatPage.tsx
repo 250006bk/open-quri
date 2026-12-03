@@ -90,23 +90,33 @@ export default function ChatPage() {
   // スコープポップオーバー用コース一覧
   const { data: coursesData } = $api.useQuery('get', '/v1/users/me/courses')
 
-  const scopeLabel = useMemo(() => {
-    if (!effectiveScope) return t('chat_scope_all_courses_label')
-    const isFallbackLabel =
-      effectiveScope.label === effectiveScope.courseSlug ||
-      (effectiveScope.type === 'lecture' && effectiveScope.label === effectiveScope.lectureSlug)
-    if (!isFallbackLabel) return effectiveScope.label
+  const scopeDisplay = useMemo(() => {
+    if (!effectiveScope) return { label: t('chat_scope_all_courses_label'), isContent: false }
     const course = coursesData?.find((c) => c.slug === effectiveScope.courseSlug)
-    if (effectiveScope.type === 'course') return course?.title ?? effectiveScope.courseSlug
+    if (effectiveScope.type === 'course') {
+      return course
+        ? { label: course.title, locale: course.title_locale, isContent: true }
+        : { label: effectiveScope.label, isContent: true }
+    }
     const lecture = course?.lectures.find((l) => l.slug === effectiveScope.lectureSlug)
-    return lecture?.title ?? effectiveScope.lectureSlug
+    if (lecture) {
+      return { label: lecture.title, locale: lecture.title_locale, isContent: true }
+    }
+    return { label: effectiveScope.label, isContent: true }
   }, [effectiveScope, coursesData, t])
+
+  const scopeLabel = scopeDisplay.label
 
   const scopeCourses = useMemo(() => {
     return (coursesData ?? []).map((c) => ({
       slug: c.slug,
       title: c.title,
-      lectures: c.lectures.map((l) => ({ slug: l.slug, title: l.title })),
+      titleLocale: c.title_locale,
+      lectures: c.lectures.map((l) => ({
+        slug: l.slug,
+        title: l.title,
+        titleLocale: l.title_locale,
+      })),
     }))
   }, [coursesData])
 
@@ -162,6 +172,7 @@ export default function ChatPage() {
     threadId,
     scope: effectiveScope,
     scopeLabel,
+    scopeLabelLocale: scopeDisplay.locale,
     serverInstructorQuestions: serverThread?.instructor_questions,
     ensureStoreThread,
   })
@@ -451,7 +462,9 @@ export default function ChatPage() {
         inputValue={inputValue}
         onInputChange={setInputValue}
         onSubmit={handleSubmit}
-        scopeLabel={scopeLabel}
+        scopeLabel={scopeDisplay.label}
+        scopeLabelLocale={scopeDisplay.locale}
+        scopeLabelIsContent={scopeDisplay.isContent}
         courses={scopeCourses}
         activeCourseSlug={activeScopeCourseSlug}
         activeLectureSlug={activeScopeLectureSlug}

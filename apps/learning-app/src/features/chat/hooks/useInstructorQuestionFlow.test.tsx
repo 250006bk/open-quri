@@ -322,6 +322,28 @@ describe('useInstructorQuestionFlow', () => {
     expect(second.id).toBe('iq-2')
   })
 
+  it('送信先スコープ名の locale を Popover と詳細パネルへ渡す', async () => {
+    mockApi()
+    useChatStore
+      .getState()
+      .hydrateThread(THREAD_ID, [], COURSE_SCOPE, [
+        makeEntry({ id: 'iq-1', status: 'closed', answerText: '講師の回答', answeredAt: 3000 }),
+      ])
+
+    const { result } = renderFlow({
+      scopeLabel: 'Quri: مقدمة في النماذج اللغوية',
+      scopeLabelLocale: 'ar',
+    })
+
+    await waitFor(() => expect(result.current.instructorQuestion?.scopeLabelLocale).toBe('ar'))
+    act(() => {
+      result.current.instructorQuestionDetail.onOpen('iq-1')
+    })
+    await waitFor(() =>
+      expect(result.current.instructorQuestionDetail.detail?.scopeLabelLocale).toBe('ar')
+    )
+  })
+
   it('詳細パネルは URL の instructorQuestion を真実とし、開閉で URL を書き換える', async () => {
     mockApi()
     useChatStore

@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
+import { LocaleProvider } from '@/app/LocaleProvider'
+import { useLocaleStore } from '@/stores/localeStore'
 import { stubMatchMedia } from '@/test/matchMedia'
 import type { SidebarChat, SidebarCourse } from './SidebarContent'
 import { SidebarContent } from './SidebarContent'
@@ -25,6 +27,9 @@ async function startRenaming(user: ReturnType<typeof userEvent.setup>) {
 describe('SidebarContent', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    act(() => useLocaleStore.setState({ locale: 'ja' }))
+    document.documentElement.lang = ''
+    document.documentElement.dir = ''
   })
 
   it('名前変更のコールバックがないときは操作メニューを表示しない', () => {
@@ -44,6 +49,45 @@ describe('SidebarContent', () => {
     await user.type(input, '新しい名前{Enter}')
 
     expect(onRenameChat).toHaveBeenCalledWith(chats[0].id, '新しい名前')
+  })
+
+  it('サイドバーのコースと講義に API が選んだ言語を適用する', () => {
+    stubMatchMedia(true)
+    render(
+      <SidebarContent
+        activeCourseSlug="arabic"
+        courses={[
+          {
+            slug: 'arabic',
+            title: 'Quri: مقدمة في النماذج اللغوية',
+            titleLocale: 'ar',
+            lectures: [
+              { slug: 'lecture', title: '2026: أساسيات النماذج اللغوية', titleLocale: 'ar' },
+            ],
+          },
+        ]}
+      />
+    )
+
+    expect(screen.getByText('Quri: مقدمة في النماذج اللغوية')).toHaveAttribute('lang', 'ar')
+    expect(screen.getByText('Quri: مقدمة في النماذج اللغوية')).toHaveAttribute('dir', 'rtl')
+    expect(screen.getByText('2026: أساسيات النماذج اللغوية')).toHaveAttribute('lang', 'ar')
+  })
+
+  it('アラビア語 UI でもメールアドレスを LTR で表示する', () => {
+    stubMatchMedia(true)
+    act(() => useLocaleStore.setState({ locale: 'ar' }))
+    const email = 'very-long-student-address-that-overflows-the-sidebar@example.university.edu'
+
+    render(
+      <LocaleProvider>
+        <SidebarContent user={{ email }} />
+      </LocaleProvider>
+    )
+
+    const emailValue = screen.getByText(email)
+    expect(document.documentElement.dir).toBe('rtl')
+    expect(emailValue).toHaveAttribute('dir', 'ltr')
   })
 })
 

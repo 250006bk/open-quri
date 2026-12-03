@@ -139,3 +139,32 @@ export const WithClosedCourse: Story = {
     await expect(canvas.getByRole('button', { name: /自然言語処理 2025 Fall/ })).toBeVisible()
   },
 }
+
+/** UI が英語でも、コースと講義の本文は選択された翻訳の言語で表示される。 */
+export const ArabicContentAndEnglishFallback: Story = {
+  globals: { locale: 'en' },
+  args: {
+    greeting: 'What would you like to learn?',
+    today: MOCK_TODAY,
+    courseSchedules: [
+      {
+        courseSlug: 'llm-2026s',
+        courseTitle: 'Quri: مقدمة في النماذج اللغوية',
+        courseTitleLocale: 'ar',
+        totalLectures: 1,
+        nextLecture: {
+          slug: 'lecture-01',
+          title: 'https://example.com — هندسة بنية المحول',
+          titleLocale: 'ar',
+          scheduledAt: '2026-04-22T10:00:00+09:00',
+        },
+      },
+      {
+        courseSlug: 'ml-intro',
+        courseTitle: 'Intro to Machine Learning 2026',
+        courseTitleLocale: 'en',
+        totalLectures: 1,
+      },
+    ],
+  },
+}

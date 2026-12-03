@@ -212,6 +212,30 @@ describe('LecturePage', () => {
     })
   })
 
+  it('API が選んだ講義 locale を URL 先頭の本文にも適用する', async () => {
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
+      if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}')
+        return Promise.resolve(
+          mockResponse({
+            ...mockLecture,
+            title: 'https://example.com — هندسة بنية المحول',
+            title_locale: 'ar',
+          })
+        )
+      if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials')
+        return Promise.resolve(mockResponse([]))
+      if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+      return Promise.resolve(mockResponse(null))
+    })
+
+    renderLecturePage()
+
+    const title = await screen.findByText('https://example.com — هندسة بنية المحول')
+    expect(title).toHaveAttribute('lang', 'ar')
+    expect(title).toHaveAttribute('dir', 'rtl')
+  })
+
   it('講義タイトルと教材一覧を表示する', async () => {
     renderLecturePage()
 

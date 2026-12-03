@@ -151,6 +151,43 @@ describe('CoursePage', () => {
     })
   })
 
+  it('コースと講義一覧の API locale をそれぞれのタイトルに引き継ぐ', async () => {
+    applyLocale('ar')
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/courses/{course_slug}')
+        return Promise.resolve(
+          mockResponse({
+            ...mockCourse,
+            title: 'Intro to Machine Learning 2026',
+            title_locale: 'en',
+          })
+        )
+      if (url === '/v1/courses/{course_slug}/lectures')
+        return Promise.resolve(
+          mockResponse([
+            {
+              slug: 'lecture-01',
+              title: '2026: أساسيات النماذج اللغوية',
+              title_locale: 'ar',
+              scheduled_at: null,
+            },
+          ])
+        )
+      if (url === '/v1/courses/{course_slug}/materials') return Promise.resolve(mockResponse([]))
+      if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+      return Promise.resolve(mockResponse(null))
+    })
+
+    renderCoursePage()
+
+    const courseTitle = await screen.findByText('Intro to Machine Learning 2026')
+    const lectureTitle = await screen.findByText('2026: أساسيات النماذج اللغوية')
+    expect(courseTitle).toHaveAttribute('lang', 'en')
+    expect(courseTitle).toHaveAttribute('dir', 'ltr')
+    expect(lectureTitle).toHaveAttribute('lang', 'ar')
+    expect(lectureTitle).toHaveAttribute('dir', 'rtl')
+  })
+
   it('ファイル教材のdescriptionにファイル種別ラベルが表示される', async () => {
     vi.stubEnv('VITE_MATERIAL_CARD_LAYOUT_ENABLED', 'true')
     const materialsWithTypes = [

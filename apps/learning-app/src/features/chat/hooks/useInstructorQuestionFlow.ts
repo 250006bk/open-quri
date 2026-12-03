@@ -69,6 +69,8 @@ export type UseInstructorQuestionFlowOptions = {
   scope: ScopeRef | null
   /** 送信先スコープの表示名（Popover と詳細パネルに出す）。 */
   scopeLabel: string
+  /** 送信先スコープ名の翻訳 locale。不明なら省略する。 */
+  scopeLabelLocale?: string
   /** 講師の回答はスレッドの外（lecture-console）で付くため、サーバーを真実として扱う。 */
   serverInstructorQuestions?: ServerInstructorQuestion[]
   /** 送信成功時にストアへ追加する前にスレッドを投入する（useMessageFeedback と同じ役割）。 */
@@ -93,6 +95,7 @@ export function useInstructorQuestionFlow({
   threadId,
   scope,
   scopeLabel,
+  scopeLabelLocale,
   serverInstructorQuestions,
   ensureStoreThread,
 }: UseInstructorQuestionFlowOptions): UseInstructorQuestionFlowResult {
@@ -272,10 +275,11 @@ export function useInstructorQuestionFlow({
       id: detailQuestion.id,
       status: detailQuestion.status === 'closed' ? 'answered' : 'open',
       scopeLabel,
+      scopeLabelLocale,
       question: detailQuestion.questionText,
       ...(detailQuestion.answerText != null && { answer: detailQuestion.answerText }),
     }
-  }, [detailQuestion, scopeLabel])
+  }, [detailQuestion, scopeLabel, scopeLabelLocale])
 
   // 回答済み・未読の質問の詳細パネルを開いた時にサーバへ既読化する（外部同期フック）。
   useMarkInstructorQuestionReadOnOpen(detailQuestion)
@@ -297,6 +301,7 @@ export function useInstructorQuestionFlow({
           canAskInstructor,
           disabledReason,
           scopeLabel,
+          scopeLabelLocale,
           openForMessageId,
           onOpenChange: handleOpenChange,
           onSubmit: handleSubmit,

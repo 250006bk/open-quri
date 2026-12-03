@@ -2,10 +2,12 @@ import { Info } from 'lucide-react'
 
 import { Button } from '@quri/ui/button'
 import { useTranslation } from '@/i18n/messages'
+import { getContentLocaleAttributes } from '@/lib/content-locale'
 
 interface QuizStartScreenProps {
   questionCount: number
   lectureTitle: string
+  lectureTitleLocale?: string
   onStart: () => void
   onBack: () => void
 }
@@ -13,6 +15,7 @@ interface QuizStartScreenProps {
 export default function QuizStartScreen({
   questionCount,
   lectureTitle,
+  lectureTitleLocale,
   onStart,
   onBack,
 }: QuizStartScreenProps) {
@@ -23,7 +26,12 @@ export default function QuizStartScreen({
         {/* 見出し */}
         <div className="text-center">
           <h1 className="text-2xl font-bold">{t('quiz_start_heading')}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{lectureTitle}</p>
+          <p
+            {...getContentLocaleAttributes(lectureTitleLocale)}
+            className="mt-1 text-sm text-muted-foreground"
+          >
+            {lectureTitle}
+          </p>
         </div>
 
         {/* callout */}

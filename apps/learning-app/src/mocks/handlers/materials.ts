@@ -1,9 +1,14 @@
 import { http, HttpResponse, delay, passthrough } from 'msw'
 
-import { getCurrentLocale, resolveLocalized, type Localized } from './users'
+import {
+  getCurrentLocale,
+  resolveLocalized,
+  resolveLocalizedSelection,
+  type Localized,
+} from './users'
 import { isCourseClosed } from '@/lib/course-closure'
 
-// コース・講義タイトルは実 backend と同じく表示言語で解決し、単一の `title` で返す
+// コース・講義タイトルは実 backend と同じく表示言語で解決し、単一の `title` と、そのタイトルを選んだ翻訳行の `title_locale` を返す
 const mockCourseList: Array<{
   slug: string
   titles: Localized
@@ -18,7 +23,11 @@ const mockCourseList: Array<{
   {
     // lecture-05 だけ英訳が無く、講義単位でフォールバックする
     slug: 'llm-2026s',
-    titles: { ja: 'LLM講座 2026 Spring', en: 'LLM Course 2026 Spring' },
+    titles: {
+      ja: 'LLM講座 2026 Spring',
+      en: 'LLM Course 2026 Spring',
+      ar: 'Quri: مقدمة في النماذج اللغوية',
+    },
     start_date: '2026-04-01',
     instructor_question_enabled: false,
   },
@@ -82,12 +91,17 @@ const mockLectures: Record<
       titles: {
         ja: '第1回 大規模言語モデルの基礎',
         en: 'Lecture 1: Fundamentals of Large Language Models',
+        ar: '2026: أساسيات النماذج اللغوية',
       },
       scheduled_at: '2026-04-08T10:00:00+09:00',
     },
     {
       slug: 'lecture-02',
-      titles: { ja: '第2回 Transformer アーキテクチャ', en: 'Lecture 2: Transformer Architecture' },
+      titles: {
+        ja: '第2回 Transformer アーキテクチャ',
+        en: 'Lecture 2: Transformer Architecture',
+        ar: 'https://example.com — هندسة بنية المحول',
+      },
       scheduled_at: '2026-04-15T10:00:00+09:00',
     },
     {
@@ -479,17 +493,25 @@ export const materialsHandlers = [
   // 受講中コース一覧（講義付き）
   http.get('/v1/users/me/courses', async () => {
     await delay(200)
-    const courses = mockCourseList.map((c) => ({
-      slug: c.slug,
-      title: resolveLocalized(c.titles),
-      start_date: c.start_date,
-      closes_at: c.closes_at ?? null,
-      lectures: (mockLectures[c.slug] ?? []).map((l) => ({
-        slug: l.slug,
-        title: resolveLocalized(l.titles),
-        scheduled_at: l.scheduled_at,
-      })),
-    }))
+    const courses = mockCourseList.map((c) => {
+      const course = resolveLocalizedSelection(c.titles)
+      return {
+        slug: c.slug,
+        title: course.text,
+        ...(course.locale ? { title_locale: course.locale } : {}),
+        start_date: c.start_date,
+        closes_at: c.closes_at ?? null,
+        lectures: (mockLectures[c.slug] ?? []).map((l) => {
+          const lecture = resolveLocalizedSelection(l.titles)
+          return {
+            slug: l.slug,
+            title: lecture.text,
+            ...(lecture.locale ? { title_locale: lecture.locale } : {}),
+            scheduled_at: l.scheduled_at,
+          }
+        }),
+      }
+    })
     return HttpResponse.json(courses)
   }),
 
@@ -593,9 +615,11 @@ export const materialsHandlers = [
     if (!lecture) {
       return HttpResponse.json({ detail: 'Lecture not found' }, { status: 404 })
     }
+    const title = resolveLocalizedSelection(lecture.titles)
     return HttpResponse.json({
       slug: lecture.slug,
-      title: resolveLocalized(lecture.titles),
+      title: title.text,
+      ...(title.locale ? { title_locale: title.locale } : {}),
       scheduled_at: lecture.scheduled_at,
       topics: [],
       is_quiz_available: lecture.scheduled_at != null,
@@ -612,11 +636,15 @@ export const materialsHandlers = [
 
     const lectures = mockLectures[courseSlug] ?? []
     return HttpResponse.json(
-      lectures.map((l) => ({
-        slug: l.slug,
-        title: resolveLocalized(l.titles),
-        scheduled_at: l.scheduled_at,
-      }))
+      lectures.map((l) => {
+        const title = resolveLocalizedSelection(l.titles)
+        return {
+          slug: l.slug,
+          title: title.text,
+          ...(title.locale ? { title_locale: title.locale } : {}),
+          scheduled_at: l.scheduled_at,
+        }
+      })
     )
   }),
 
@@ -627,9 +655,11 @@ export const materialsHandlers = [
 
     const course = mockCourseList.find((c) => c.slug === courseSlug)
     if (course) {
+      const title = resolveLocalizedSelection(course.titles)
       return HttpResponse.json({
         slug: course.slug,
-        title: resolveLocalized(course.titles),
+        title: title.text,
+        ...(title.locale ? { title_locale: title.locale } : {}),
         start_date: course.start_date,
         closes_at: course.closes_at ?? null,
         instructor_question_enabled: course.instructor_question_enabled,

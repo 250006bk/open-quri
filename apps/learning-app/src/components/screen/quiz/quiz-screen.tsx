@@ -27,6 +27,7 @@ export type QuizView =
   | {
       kind: 'start'
       lectureTitle: string
+      lectureTitleLocale?: string
       questionCount: number
       onStart: () => void
       onBack: () => void
@@ -88,6 +89,7 @@ function QuizScreenContent({ view }: { view: QuizView }) {
         <QuizStartScreen
           questionCount={view.questionCount}
           lectureTitle={view.lectureTitle}
+          lectureTitleLocale={view.lectureTitleLocale}
           onStart={view.onStart}
           onBack={view.onBack}
         />

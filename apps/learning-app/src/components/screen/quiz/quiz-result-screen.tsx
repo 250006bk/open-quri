@@ -16,6 +16,7 @@ export interface QuizResultTopicScore {
 export interface QuizResultAnswer {
   question_id: string
   question_text: string
+  locale?: string
   topics: Array<{ slug: string; names: Array<{ locale: 'ja' | 'en'; name: string }> }>
   is_skipped: boolean
   is_correct: boolean
@@ -83,6 +84,7 @@ export default function QuizResultScreen({ result, onRetry, onBack }: QuizResult
               key={answer.question_id}
               questionNumber={index + 1}
               questionText={answer.question_text}
+              contentLocale={answer.locale}
               topics={answer.topics}
               isCorrect={answer.is_correct}
               userAnswer={answer.answer ?? null}

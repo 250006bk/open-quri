@@ -4,6 +4,7 @@ import { GraduationCap, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ChatMarkdown } from '@/components/ui/chat-markdown'
 import { OverlayPanel } from '@/components/ui/overlay-panel'
+import { getContentLocaleAttributes } from '@/lib/content-locale'
 import { useIsDesktop } from '@/lib/useMediaQuery'
 import { cn } from '@/lib/utils'
 import { useTranslation } from '@/i18n/messages'
@@ -14,6 +15,8 @@ export type InstructorQuestionDetailItem = {
   status: 'open' | 'answered'
   /** 送信先スコープの表示名。 */
   scopeLabel?: string
+  /** 送信先スコープ名の翻訳 locale。省略時は本文方向を自動判定する。 */
+  scopeLabelLocale?: string
   /** 講師に送った質問文。 */
   question: string
   /** 講師からの回答（未回答なら undefined）。 */
@@ -71,7 +74,12 @@ function PanelBody({
             {detail.scopeLabel && (
               <p className="text-xs text-secondary-foreground">
                 {t('chat_instructor_question_scope_prefix')}
-                <span className="text-foreground">{detail.scopeLabel}</span>
+                <span
+                  className="text-foreground"
+                  {...getContentLocaleAttributes(detail.scopeLabelLocale)}
+                >
+                  {detail.scopeLabel}
+                </span>
               </p>
             )}
           </div>

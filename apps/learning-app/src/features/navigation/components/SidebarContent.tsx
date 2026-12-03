@@ -23,17 +23,22 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { EditableChatList } from '@/components/ui/editable-chat-list'
+import { getContentLocaleAttributes } from '@/lib/content-locale'
 
 // サイドバーの中身（講座・最近のチャット・講師への質問・ユーザーのメニュー）。枠と開閉はシェルが持つ
 
 export type SidebarLecture = {
   slug: string
   title: string
+  /** API が選んだタイトル翻訳の locale。省略時は本文方向を自動判定する。 */
+  titleLocale?: string
 }
 
 export type SidebarCourse = {
   slug: string
   title: string
+  /** API が選んだタイトル翻訳の locale。省略時は本文方向を自動判定する。 */
+  titleLocale?: string
   lectures?: SidebarLecture[]
   /** 提供終了済み。「提供終了したコース」の折りたたみ領域に表示する */
   closed?: boolean
@@ -156,7 +161,9 @@ function CourseTree({
               : 'text-secondary-foreground hover:bg-muted'
           )}
         >
-          <span className="truncate">{course.title}</span>
+          <span className="truncate" {...getContentLocaleAttributes(course.titleLocale)}>
+            {course.title}
+          </span>
         </button>
       </div>
 
@@ -174,7 +181,9 @@ function CourseTree({
                   : 'text-secondary-foreground hover:bg-muted'
               )}
             >
-              <span className="truncate">{lecture.title}</span>
+              <span className="truncate" {...getContentLocaleAttributes(lecture.titleLocale)}>
+                {lecture.title}
+              </span>
             </button>
           ))}
         </div>
@@ -431,7 +440,12 @@ function SidebarUserFooter({
           <button className="flex w-full items-center gap-1.5 rounded-lg px-3 py-2 text-start transition-colors hover:bg-muted">
             <CircleUser className="size-4 shrink-0 text-muted-foreground" />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm text-secondary-foreground">{user.email}</div>
+              <div
+                dir="ltr"
+                className="truncate text-start text-sm text-secondary-foreground rtl:text-end"
+              >
+                {user.email}
+              </div>
             </div>
             {hasUnreadChangelogNotification && (
               <span

@@ -25,6 +25,35 @@ const closedCourse: CourseSchedule = {
 const today = new Date('2026-06-01T00:00:00+09:00')
 
 describe('HomeScreen の提供終了したコース', () => {
+  it('コースと予定のタイトルに選択済み locale を適用する', () => {
+    render(
+      <HomeScreen
+        greeting="こんにちは"
+        today={today}
+        courseSchedules={[
+          {
+            courseSlug: 'ar-course',
+            courseTitle: 'Quri: مقدمة في النماذج اللغوية',
+            courseTitleLocale: 'ar',
+            totalLectures: 1,
+            nextLecture: {
+              slug: 'lecture-01',
+              title: '2026: أساسيات النماذج اللغوية',
+              titleLocale: 'ar',
+              scheduledAt: '2026-06-10T10:00:00+09:00',
+            },
+          },
+        ]}
+      />
+    )
+
+    for (const title of screen.getAllByText('Quri: مقدمة في النماذج اللغوية')) {
+      expect(title).toHaveAttribute('lang', 'ar')
+      expect(title).toHaveAttribute('dir', 'rtl')
+    }
+    expect(screen.getByText('2026: أساسيات النماذج اللغوية')).toHaveAttribute('lang', 'ar')
+  })
+
   it('終了コースを受講中のコースに出さず、折りたたみ領域に入れる', async () => {
     const user = userEvent.setup()
     render(<HomeScreen greeting="こんにちは" courseSchedules={[activeCourse, closedCourse]} />)

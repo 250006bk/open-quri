@@ -69,6 +69,7 @@ function CourseContent({ courseSlug }: { courseSlug: string }) {
       (lecturesData ?? []).map((l) => ({
         slug: l.slug,
         title: l.title,
+        titleLocale: l.title_locale,
         scheduledAt: l.scheduled_at ?? undefined,
       })),
     [lecturesData]
@@ -171,6 +172,7 @@ function CourseContent({ courseSlug }: { courseSlug: string }) {
   return (
     <CourseScreen
       title={course?.title ?? ''}
+      titleLocale={course?.title_locale}
       closed={isCourseClosed(course?.closes_at, new Date())}
       promptSuggestions={recommendedQuestions}
       lectures={lectures}

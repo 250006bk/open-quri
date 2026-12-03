@@ -251,6 +251,74 @@ describe('ChatPage', () => {
     await waitFor(() => {
       expect(screen.getByTestId('scope-label')).toHaveTextContent('LLM講座')
     })
+    expect(lastChatScreenProps.scopeLabelLocale).toBeUndefined()
+    expect(lastChatScreenProps.scopeLabelIsContent).toBe(true)
+  })
+
+  it('選択中のスコープ名と locale を API の同じ翻訳行から表示する', async () => {
+    useChatStore
+      .getState()
+      .setMessages('thread-scoped-api-label', [
+        { id: 'msg-1', role: 'user', content: 'スコープ付き', timestamp: 1000 },
+      ])
+    useChatStore.getState().setScope('thread-scoped-api-label', {
+      type: 'course',
+      courseSlug: 'llm-2026s',
+      label: '古い保存済みコース名',
+    })
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/users/me/courses')
+        return Promise.resolve(
+          mockResponse([
+            {
+              slug: 'llm-2026s',
+              title: 'Quri: مقدمة في النماذج اللغوية',
+              title_locale: 'ar',
+              lectures: [
+                {
+                  slug: 'lec-01',
+                  title: '2026: أساسيات النماذج اللغوية',
+                  title_locale: 'ar',
+                },
+              ],
+            },
+          ])
+        )
+      if (url === '/v1/courses/{course_slug}')
+        return Promise.resolve(
+          mockResponse({
+            slug: 'llm-2026s',
+            title: 'Quri: مقدمة في النماذج اللغوية',
+            title_locale: 'ar',
+            start_date: null,
+            instructor_question_enabled: true,
+          })
+        )
+      if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+      return Promise.resolve(mockResponse(null))
+    })
+
+    renderChatPage('thread-scoped-api-label')
+
+    await waitFor(() => {
+      expect(lastChatScreenProps.courses).toEqual([
+        {
+          slug: 'llm-2026s',
+          title: 'Quri: مقدمة في النماذج اللغوية',
+          titleLocale: 'ar',
+          lectures: [
+            {
+              slug: 'lec-01',
+              title: '2026: أساسيات النماذج اللغوية',
+              titleLocale: 'ar',
+            },
+          ],
+        },
+      ])
+      expect(lastChatScreenProps.scopeLabel).toBe('Quri: مقدمة في النماذج اللغوية')
+      expect(lastChatScreenProps.scopeLabelLocale).toBe('ar')
+      expect(lastChatScreenProps.scopeLabelIsContent).toBe(true)
+    })
   })
 
   it('referencesがattachedContextsとしてChatScreenに渡される', async () => {

@@ -1,7 +1,10 @@
 import { useRef, useState } from 'react'
-import { render, screen, waitFor, within } from '@testing-library/react'
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
+import { LocaleProvider } from '@/app/LocaleProvider'
+import { useLocaleStore } from '@/stores/localeStore'
+import { resetLocaleDirectionTestState } from '@/test/locale-direction-test-utils'
 import { stubMatchMedia } from '@/test/matchMedia'
 import {
   InstructorQuestionDetailPanel,
@@ -104,5 +107,30 @@ describe('InstructorQuestionDetailPanel', () => {
     await user.click(within(dialog).getByRole('button'))
 
     await waitFor(() => expect(restoreTarget).toHaveFocus())
+  })
+})
+
+describe('InstructorQuestionDetailPanel のスコープ名の言語', () => {
+  afterEach(() => act(() => resetLocaleDirectionTestState()))
+
+  it.each([
+    { ui: 'en', uiDir: 'ltr', label: '2026: أساسيات النماذج اللغوية', lang: 'ar', dir: 'rtl' },
+    { ui: 'ar', uiDir: 'rtl', label: 'Intro to LLMs', lang: 'en', dir: 'ltr' },
+  ])('$ui UI でスコープ名 $lang を $dir で表示する', ({ ui, uiDir, label, lang, dir }) => {
+    stubMatchMedia(true)
+    act(() => useLocaleStore.setState({ locale: ui }))
+    render(
+      <LocaleProvider>
+        <InstructorQuestionDetailPanel
+          open
+          onOpenChange={() => {}}
+          detail={{ ...detail, scopeLabel: label, scopeLabelLocale: lang }}
+        />
+      </LocaleProvider>
+    )
+
+    expect(document.documentElement.dir).toBe(uiDir)
+    expect(screen.getByText(label)).toHaveAttribute('lang', lang)
+    expect(screen.getByText(label)).toHaveAttribute('dir', dir)
   })
 })

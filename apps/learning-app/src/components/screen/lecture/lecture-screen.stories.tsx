@@ -366,3 +366,13 @@ export const RenameChat: Story = {
     await expect(canvas.getByText('Attentionの復習')).toBeVisible()
   },
 }
+
+/** URL で始まるアラビア語の講義名も、アラビア語の本文方向で表示される。 */
+export const ArabicUrlLeadingTitle: Story = {
+  globals: { locale: 'en' },
+  args: {
+    title: 'https://example.com — هندسة بنية المحول',
+    titleLocale: 'ar',
+    materials: [],
+  },
+}

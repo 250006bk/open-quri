@@ -3,12 +3,15 @@ import { Button } from '@quri/ui/button'
 import { Textarea } from '@quri/ui/textarea'
 import { Label } from '@quri/ui/label'
 import { useTranslation } from '@/i18n/messages'
+import { getContentLocaleAttributes } from '@/lib/content-locale'
 export type QuestionType = 'text' | 'yes_no' | 'single_choice' | 'multiple_choice'
 
 interface QuestionCardProps {
   questionNumber: number
   questionType: QuestionType
   questionText: string
+  /** 問題本文の翻訳 locale。省略時は本文から方向を自動判定する。 */
+  contentLocale?: string
   topicName?: string
   options?: string[]
   selectedAnswers: string[]
@@ -24,6 +27,7 @@ export default function QuestionCard({
   questionNumber,
   questionType,
   questionText,
+  contentLocale,
   topicName,
   options = [],
   selectedAnswers,
@@ -62,7 +66,9 @@ export default function QuestionCard({
       </div>
 
       {/* Question text */}
-      <p className="mb-4 text-base leading-relaxed">{questionText}</p>
+      <p {...getContentLocaleAttributes(contentLocale)} className="mb-4 text-base leading-relaxed">
+        {questionText}
+      </p>
 
       {/* Answer area */}
       {questionType === 'text' && (

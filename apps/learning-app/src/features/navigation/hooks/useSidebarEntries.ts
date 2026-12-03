@@ -26,8 +26,13 @@ export function useSidebarEntries(): {
     courses: (coursesData ?? []).map((c) => ({
       slug: c.slug,
       title: c.title,
+      titleLocale: c.title_locale,
       closed: isCourseClosed(c.closes_at, now),
-      lectures: c.lectures.map((l) => ({ slug: l.slug, title: l.title })),
+      lectures: c.lectures.map((l) => ({
+        slug: l.slug,
+        title: l.title,
+        titleLocale: l.title_locale,
+      })),
     })),
     recentChats: (threadsData?.threads ?? []).map((t) => ({ id: t.id, title: t.title })),
     activeCourseSlug: params.courseSlug,

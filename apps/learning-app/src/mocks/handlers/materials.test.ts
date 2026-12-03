@@ -21,6 +21,7 @@ describe('Materials API Handler', () => {
     expect(Array.isArray(data)).toBe(true)
     expect(data[0]).toHaveProperty('slug', 'llm-2026s')
     expect(data[0]).toHaveProperty('title', 'LLM講座 2026 Spring')
+    expect(data[0]).toHaveProperty('title_locale', 'ja')
     expect(data[0]).toHaveProperty('lectures')
     expect(Array.isArray(data[0].lectures)).toBe(true)
     expect(data[0].lectures.length).toBe(5)
@@ -33,6 +34,7 @@ describe('Materials API Handler', () => {
     expect(response.status).toBe(200)
     expect(data).toHaveProperty('slug', 'llm-2026s')
     expect(data).toHaveProperty('title', 'LLM講座 2026 Spring')
+    expect(data).toHaveProperty('title_locale', 'ja')
     expect(data).toHaveProperty('start_date', '2026-04-01')
     expect(data).toHaveProperty('quiz_disabled', false)
   })
@@ -85,6 +87,7 @@ describe('Materials API Handler', () => {
     expect(data.length).toBe(5)
     expect(data[0]).toHaveProperty('slug', 'lecture-01')
     expect(data[0]).toHaveProperty('title', '第1回 大規模言語モデルの基礎')
+    expect(data[0]).toHaveProperty('title_locale', 'ja')
     expect(data[0]).toHaveProperty('scheduled_at')
   })
 
@@ -95,6 +98,7 @@ describe('Materials API Handler', () => {
     expect(response.status).toBe(200)
     expect(data).toHaveProperty('slug', 'lecture-01')
     expect(data).toHaveProperty('title', '第1回 大規模言語モデルの基礎')
+    expect(data).toHaveProperty('title_locale', 'ja')
     expect(data).toHaveProperty('scheduled_at')
     expect(data).toHaveProperty('topics')
     expect(Array.isArray(data.topics)).toBe(true)
@@ -189,6 +193,21 @@ describe('Materials API Handler', () => {
       const data = await response.json()
 
       expect(data.title).toBe('Intro to Machine Learning 2026')
+      expect(data.title_locale).toBe('en')
+    })
+
+    it('Arabic UI では英語 fallback を en、Arabic content を ar として返す', async () => {
+      setCurrentLocale('ar')
+      const fallback = await (await fetch('/v1/courses/ml-intro')).json()
+      const course = await (await fetch('/v1/courses/llm-2026s')).json()
+      const lecture = await (await fetch('/v1/courses/llm-2026s/lectures/lecture-01')).json()
+
+      expect(fallback.title).toBe('Intro to Machine Learning 2026')
+      expect(fallback.title_locale).toBe('en')
+      expect(course.title).toBe('Quri: مقدمة في النماذج اللغوية')
+      expect(course.title_locale).toBe('ar')
+      expect(lecture.title).toBe('2026: أساسيات النماذج اللغوية')
+      expect(lecture.title_locale).toBe('ar')
     })
 
     it('locale=en で講義一覧の title が英語 / 英訳なし講義は ja フォールバックで返る', async () => {

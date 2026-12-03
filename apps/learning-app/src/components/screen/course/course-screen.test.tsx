@@ -17,6 +17,21 @@ const materials: CourseMaterialItem[] = [
 ]
 
 describe('CourseScreen', () => {
+  it('旧 API のコース言語が不明な場合は本文を自動判定する', () => {
+    render(
+      <CourseScreen
+        title="Quri: مقدمة في النماذج اللغوية"
+        lectures={[
+          { slug: 'lecture-01', title: '2026: أساسيات النماذج اللغوية', titleLocale: 'ar' },
+        ]}
+      />
+    )
+
+    expect(screen.getByText('Quri: مقدمة في النماذج اللغوية')).toHaveAttribute('lang', '')
+    expect(screen.getByText('Quri: مقدمة في النماذج اللغوية')).toHaveAttribute('dir', 'auto')
+    expect(screen.getByText('2026: أساسيات النماذج اللغوية')).toHaveAttribute('dir', 'rtl')
+  })
+
   it('新レイアウト未指定なら種別アイコンを出さない', () => {
     render(<CourseScreen title="サンプルコース" materials={materials} />)
 

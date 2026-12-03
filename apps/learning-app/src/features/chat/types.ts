@@ -29,6 +29,8 @@ export type ChatInstructorQuestionConfig = {
   disabledReason?: string
   /** 送信先スコープの表示名。 */
   scopeLabel?: string
+  /** 送信先スコープ名の翻訳 locale。 */
+  scopeLabelLocale?: string
   /** Popover を開いている assistant メッセージ ID（null/未指定なら全て閉じ）。 */
   openForMessageId?: string | null
   /** 開閉。対象メッセージ ID と open を受け取る。 */

@@ -1,8 +1,8 @@
 import { http, HttpResponse, delay } from 'msw'
 
-import { resolveLocalized, type Localized } from './users'
+import { resolveLocalizedSelection, type Localized } from './users'
 
-// 問題本文は実 backend と同じく表示言語で解決し、単一の `question_text` で返す
+// 問題本文と解説は同じ選択済み翻訳行から返し、その本文の locale を付与する
 
 // evaluation は ja のみ、safety は en のみにして、`resolveTopicName` のフォールバックを確認できるようにする
 const topics = {
@@ -50,6 +50,8 @@ const topics = {
 const mockQuizQuestions: Array<{
   id: string
   texts: Localized
+  explanations?: Localized
+  correct_answer: 'yes' | 'no'
   question_type: 'yes_no'
   topics: Array<{ slug: string; names: Array<{ locale: string; name: string }> }>
 }> = [
@@ -58,7 +60,13 @@ const mockQuizQuestions: Array<{
     texts: {
       ja: 'Transformerアーキテクチャは、RNNと異なり並列計算が可能である。',
       en: 'Unlike RNNs, the Transformer architecture allows parallel computation.',
+      ar: 'https://example.com على عكس RNN، يسمح معمار Transformer بالحوسبة المتوازية.',
     },
+    explanations: {
+      ja: 'Transformerは各トークンを並列に処理できます。',
+      en: 'Transformers can process tokens in parallel.',
+    },
+    correct_answer: 'yes',
     question_type: 'yes_no',
     topics: [topics.transformer],
   },
@@ -68,6 +76,11 @@ const mockQuizQuestions: Array<{
       ja: 'GPTシリーズはEncoder-only Transformerを採用している。',
       en: 'The GPT series adopts an encoder-only Transformer.',
     },
+    explanations: {
+      ja: 'GPTはdecoder-only構成を採用しています。',
+      en: 'GPT uses a decoder-only architecture.',
+    },
+    correct_answer: 'no',
     question_type: 'yes_no',
     topics: [topics.llm],
   },
@@ -77,6 +90,7 @@ const mockQuizQuestions: Array<{
       ja: 'Self-Attentionでは、入力シーケンス内の各トークンが他のすべてのトークンと関連性を計算する。',
       en: 'In self-attention, each token in the input sequence computes relevance with every other token.',
     },
+    correct_answer: 'yes',
     question_type: 'yes_no',
     topics: [topics.transformer],
   },
@@ -86,6 +100,7 @@ const mockQuizQuestions: Array<{
       ja: 'BERTは左から右へ一方向にトークンを処理するモデルである。',
       en: 'BERT processes tokens unidirectionally from left to right.',
     },
+    correct_answer: 'no',
     question_type: 'yes_no',
     topics: [topics.llm],
   },
@@ -95,6 +110,7 @@ const mockQuizQuestions: Array<{
     texts: {
       ja: 'ファインチューニングでは、事前学習済みモデルの重みを初期値として使用する。',
     },
+    correct_answer: 'yes',
     question_type: 'yes_no',
     topics: [topics.training],
   },
@@ -104,6 +120,7 @@ const mockQuizQuestions: Array<{
       ja: 'RLHF（人間のフィードバックによる強化学習）は、LLMの出力を人間の好みに合わせるために用いられる。',
       en: 'RLHF (reinforcement learning from human feedback) is used to align LLM outputs with human preferences.',
     },
+    correct_answer: 'yes',
     question_type: 'yes_no',
     topics: [topics.training],
   },
@@ -113,6 +130,7 @@ const mockQuizQuestions: Array<{
       ja: 'RAG（検索拡張生成）は、外部知識ベースを参照せずに回答を生成する手法である。',
       en: 'RAG (retrieval-augmented generation) generates answers without referencing an external knowledge base.',
     },
+    correct_answer: 'no',
     question_type: 'yes_no',
     topics: [topics.prompting],
   },
@@ -122,6 +140,7 @@ const mockQuizQuestions: Array<{
       ja: 'BPE（バイトペアエンコーディング）はサブワード単位でテキストをトークン化する手法である。',
       en: 'BPE (byte pair encoding) tokenizes text at the subword level.',
     },
+    correct_answer: 'yes',
     question_type: 'yes_no',
     topics: [topics.transformer],
   },
@@ -131,6 +150,7 @@ const mockQuizQuestions: Array<{
       ja: 'Chain-of-Thought（CoT）プロンプティングは、LLMが段階的に推論するよう促す技法である。',
       en: 'Chain-of-Thought (CoT) prompting encourages an LLM to reason step by step.',
     },
+    correct_answer: 'yes',
     question_type: 'yes_no',
     topics: [topics.prompting],
   },
@@ -140,6 +160,7 @@ const mockQuizQuestions: Array<{
     texts: {
       en: 'Positional encoding gives the Transformer model information about the sequential position of tokens.',
     },
+    correct_answer: 'yes',
     question_type: 'yes_no',
     topics: [topics.transformer],
   },
@@ -149,6 +170,7 @@ const mockQuizQuestions: Array<{
       ja: 'LoRA（Low-Rank Adaptation）は、モデル全体ではなく少数のパラメータを追加・更新することでファインチューニングを効率化する手法である。',
       en: 'LoRA (Low-Rank Adaptation) makes fine-tuning efficient by adding and updating a small number of parameters instead of the whole model.',
     },
+    correct_answer: 'yes',
     question_type: 'yes_no',
     topics: [topics.training],
   },
@@ -158,6 +180,7 @@ const mockQuizQuestions: Array<{
       ja: 'ハルシネーション（Hallucination）とは、LLMが事実と異なる情報を自信を持って生成する現象を指す。',
       en: 'Hallucination refers to an LLM confidently generating information that is factually incorrect.',
     },
+    correct_answer: 'yes',
     question_type: 'yes_no',
     topics: [topics.llm],
   },
@@ -167,13 +190,11 @@ const mockQuizQuestions: Array<{
       ja: 'Few-shotプロンプティングでは、モデルに少数の例示を与えることでタスクを説明する。',
       en: 'Few-shot prompting explains a task by giving the model a small number of examples.',
     },
+    correct_answer: 'yes',
     question_type: 'yes_no',
     topics: [topics.prompting],
   },
 ]
-
-// モック用の正解マップ（奇数インデックスが 'no'、偶数が 'yes'）
-const mockCorrectAnswers: Record<string, 'yes' | 'no'> = {}
 
 interface QuizAnswerInput {
   question_id: string
@@ -185,15 +206,22 @@ interface SubmitQuizRequest {
   answers: QuizAnswerInput[]
 }
 
-// 片側欠落の topic も含め、受験結果でも `resolveTopicName` のフォールバックを確認できるようにする
-const topicPool = [
-  topics.transformer,
-  topics.llm,
-  topics.training,
-  topics.prompting,
-  topics.evaluation,
-  topics.safety,
-]
+function selectedQuizRow(question: (typeof mockQuizQuestions)[number], includeExplanation = false) {
+  const selection = resolveLocalizedSelection(question.texts)
+  return {
+    question_text: selection.text,
+    ...(selection.locale ? { locale: selection.locale } : {}),
+    ...(includeExplanation
+      ? {
+          explanation: selection.locale
+            ? (question.explanations?.[selection.locale] ?? null)
+            : null,
+        }
+      : {}),
+  }
+}
+
+const questionById = new Map(mockQuizQuestions.map((question) => [question.id, question]))
 
 export const quizHandlers = [
   http.get('/v1/courses/:courseSlug/lectures/:lectureSlug/quiz/questions', async ({ params }) => {
@@ -213,22 +241,14 @@ export const quizHandlers = [
       )
     }
 
-    // 200: 10問をランダムに選択して返す
-    const shuffled = [...mockQuizQuestions].sort(() => Math.random() - 0.5)
-    const selected = shuffled.slice(0, 10)
+    // 先頭2問は locale フォールバック確認用に固定し、残りはランダムにする
+    const shuffled = [...mockQuizQuestions.slice(2)].sort(() => Math.random() - 0.5)
+    const selected = [...mockQuizQuestions.slice(0, 2), ...shuffled.slice(0, 8)]
 
-    // 前回のテスト由来の stale データをクリア
-    for (const key of Object.keys(mockCorrectAnswers)) {
-      delete mockCorrectAnswers[key]
-    }
-    selected.forEach((q, i) => {
-      mockCorrectAnswers[q.id] = i % 2 === 0 ? 'yes' : 'no'
-    })
-
-    // question_text は currentLocale 解決済みの単一フィールドで返す（shape 不変）。
+    // question_text は表示言語で解決した単一フィールドで返し、その本文を選んだ翻訳行の locale を添える
     const payload = selected.map((q) => ({
       id: q.id,
-      question_text: resolveLocalized(q.texts),
+      ...selectedQuizRow(q),
       question_type: q.question_type,
       topics: q.topics,
     }))
@@ -259,31 +279,36 @@ export const quizHandlers = [
         )
       }
 
+      const unknownAnswer = body.answers.find((answer) => !questionById.has(answer.question_id))
+      if (unknownAnswer) {
+        return HttpResponse.json(
+          {
+            detail: `Question ${unknownAnswer.question_id} is not a published question in this lecture`,
+          },
+          { status: 422 }
+        )
+      }
+
       // 採点
       let score = 0
 
       const answers = body.answers.map((r, index) => {
-        const correctAnswer = mockCorrectAnswers[r.question_id] ?? 'yes'
+        const question = questionById.get(r.question_id)!
+        const correctAnswer = question.correct_answer
         const isSkipped = r.answer == null
         const isCorrect = !isSkipped && r.answer === correctAnswer
         if (isCorrect) score++
 
         return {
           question_id: r.question_id,
-          question_text: resolveLocalized(
-            mockQuizQuestions[index % mockQuizQuestions.length].texts
-          ),
+          ...selectedQuizRow(question, true),
           question_type: 'yes_no' as const,
           is_skipped: isSkipped,
           is_correct: isCorrect,
           answer: r.answer ?? null,
           correct_answer: correctAnswer,
-          explanation:
-            index % 4 === 0
-              ? null
-              : `解説サンプル: 第${index + 1}問の正解理由と背景の補足説明です。`,
           elapsed_ms: r.elapsed_ms ?? 3000 + index * 100,
-          topics: [topicPool[index % topicPool.length]],
+          topics: question.topics,
         }
       })
 
@@ -344,22 +369,21 @@ export const quizHandlers = [
       return HttpResponse.json({ detail: 'Forbidden' }, { status: 403 })
     }
 
-    const mockAnswers = Array.from({ length: 10 }, (_, index) => {
-      const correctAnswer = index % 2 === 0 ? ('yes' as const) : ('no' as const)
+    // 履歴の正解は各問題の定義から取り、回答の正誤だけを順序で変える
+    const mockAnswers = mockQuizQuestions.slice(0, 10).map((question, index) => {
+      const correctAnswer = question.correct_answer
       const isCorrect = index % 3 !== 2
       const userAnswer = isCorrect ? correctAnswer : correctAnswer === 'yes' ? 'no' : 'yes'
       return {
-        question_id: crypto.randomUUID(),
-        question_text: resolveLocalized(mockQuizQuestions[index % mockQuizQuestions.length].texts),
+        question_id: question.id,
+        ...selectedQuizRow(question, true),
         question_type: 'yes_no' as const,
         is_skipped: false,
         is_correct: isCorrect,
         answer: userAnswer,
         correct_answer: correctAnswer,
-        explanation:
-          index % 4 === 0 ? null : `解説サンプル: 第${index + 1}問の正解理由と背景の補足説明です。`,
         elapsed_ms: 3000 + index * 100,
-        topics: [topicPool[index % topicPool.length]],
+        topics: question.topics,
       }
     })
 

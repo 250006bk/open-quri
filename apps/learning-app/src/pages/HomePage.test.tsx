@@ -111,6 +111,52 @@ describe('HomePage', () => {
     })
   })
 
+  it('API が選んだアラビア語のコースと講義を UI locale と独立して表示する', async () => {
+    applyLocale('ar')
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/users/me/courses')
+        return Promise.resolve(
+          mockLocaleApiResponse([
+            {
+              slug: 'llm-2026s',
+              title: 'Quri: مقدمة في النماذج اللغوية',
+              title_locale: 'ar',
+              closes_at: null,
+              lectures: [
+                {
+                  slug: 'lecture-01',
+                  title: '2026: أساسيات النماذج اللغوية',
+                  title_locale: 'ar',
+                  scheduled_at: '2099-04-08T10:00:00+09:00',
+                },
+              ],
+            },
+            {
+              slug: 'ml-intro',
+              title: 'Intro to Machine Learning 2026',
+              title_locale: 'en',
+              closes_at: null,
+              lectures: [],
+            },
+          ])
+        )
+      return Promise.resolve(mockLocaleApiResponse(null))
+    })
+
+    renderHomePage()
+
+    const courseTitles = await screen.findAllByText('Quri: مقدمة في النماذج اللغوية')
+    const lectureTitle = await screen.findByText('2026: أساسيات النماذج اللغوية')
+    for (const courseTitle of courseTitles) {
+      expect(courseTitle).toHaveAttribute('lang', 'ar')
+      expect(courseTitle).toHaveAttribute('dir', 'rtl')
+    }
+    expect(lectureTitle).toHaveAttribute('lang', 'ar')
+    expect(lectureTitle).toHaveAttribute('dir', 'rtl')
+    expect(screen.getByText('Intro to Machine Learning 2026')).toHaveAttribute('lang', 'en')
+    expect(screen.getByText('Intro to Machine Learning 2026')).toHaveAttribute('dir', 'ltr')
+  })
+
   it('locale 切替後も未送信の質問を保持する', async () => {
     renderHomePage()
     const textarea = await screen.findByRole('textbox')
