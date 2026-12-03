@@ -4,13 +4,13 @@ import asyncio
 import json
 import re
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from quri_desktop_backend.artifacts import HTML, SLIDES, ArtifactRepository
 from quri_desktop_backend.html.tools import VISIBLE_HTML_TOOLS, html_tools
+from tests.artifact_tool_helpers import ctx, refusal, run
 
 PAGE = (
     "<!doctype html>\n"
@@ -56,14 +56,6 @@ def _tools(repo: ArtifactRepository, check: FakeCheck | None = None) -> dict:
     return {t.__name__: t for t in html_tools(repo=repo, check=check or FakeCheck())}
 
 
-def _ctx(run_id: str = "run-1") -> Any:
-    return SimpleNamespace(run_id=run_id)
-
-
-def _run(result: Any) -> Any:
-    return json.loads(asyncio.run(result))
-
-
 def _content_hash(tools: dict, artifact_id: str) -> str:
     """read_html_artifact の先頭にある、直すときに渡す content_hash"""
     header = tools["read_html_artifact"](artifact_id=artifact_id).split("\n")[0]
@@ -76,12 +68,13 @@ def test_新しく書くと_確かめた結果と一緒に1つ目のチェック
     check = FakeCheck()
     tools = _tools(repo, check)
 
-    result = _run(tools["write_html_artifact"](_ctx(), title="二分探索", html=PAGE))
+    result = run(tools["write_html_artifact"](ctx(), title="二分探索", html=PAGE))
 
     assert check.checked == [PAGE]
     assert repo.get_checkpoint(result["artifact_id"], 1) == PAGE
     assert result["content_hash"] == _content_hash(tools, result["artifact_id"])
     assert result | {"artifact_id": None, "content_hash": None} == {
+        "status": "saved",
         "artifact_id": None,
         "kind": "html",
         "title": "二分探索",
@@ -105,7 +98,7 @@ def test_確かめて見つかった問題を_直すための言葉にして返�
         }
     )
 
-    result = _run(_tools(repo, check)["write_html_artifact"](_ctx(), title="題", html=PAGE))
+    result = run(_tools(repo, check)["write_html_artifact"](ctx(), title="題", html=PAGE))
 
     assert result["problems"] == [
         "スクリプトのエラー: TypeError: answer is undefined",
@@ -121,7 +114,7 @@ def test_確かめる間に結果が知らされなくても_問題にはせずr
 ) -> None:
     check = FakeCheck({**OK, "reported": False})
 
-    result = _run(_tools(repo, check)["write_html_artifact"](_ctx(), title="題", html=PAGE))
+    result = run(_tools(repo, check)["write_html_artifact"](ctx(), title="題", html=PAGE))
 
     assert (result["reported"], result["problems"]) == (False, [])
 
@@ -155,9 +148,9 @@ def test_文字列を置き換えると_確かめてから新しいチェック�
     tools = _tools(repo, check)
     edited = PAGE.replace("答え", "直した答え")
 
-    result = _run(
+    result = run(
         tools["edit_html_artifact"](
-            _ctx(),
+            ctx(),
             artifact_id=artifact_id,
             base_hash=_content_hash(tools, artifact_id),
             old_string="答え",
@@ -176,15 +169,18 @@ def test_置き換える文字列が見つからないか2か所以上なら変�
     edit = tools["edit_html_artifact"]
     base = _content_hash(tools, artifact_id)
 
-    missing = asyncio.run(edit(_ctx(), artifact_id, base, old_string="ない", new_string="x"))
-    ambiguous = asyncio.run(edit(_ctx(), artifact_id, base, old_string="確かめる", new_string="x"))
-    replaced_all = _run(
-        edit(_ctx(), artifact_id, base, old_string="確かめる", new_string="x", replace_all=True)
+    missing = refusal(
+        edit(ctx(), artifact_id, base, old_string="ない", new_string="x"), "old_string_not_found"
+    )
+    ambiguous = refusal(
+        edit(ctx(), artifact_id, base, old_string="確かめる", new_string="x"),
+        "old_string_ambiguous",
+    )
+    replaced_all = run(
+        edit(ctx(), artifact_id, base, old_string="確かめる", new_string="x", replace_all=True)
     )
 
-    assert missing.startswith("変更していません")
     assert "見つかりません" in missing
-    assert ambiguous.startswith("変更していません")
     assert "2 か所" in ambiguous
     assert replaced_all["checkpoint"] == 2
     assert repo.get(artifact_id).source == PAGE.replace("確かめる", "x")
@@ -196,11 +192,11 @@ def test_読んだ後に原稿が変わっていたら変えない(repo: Artifac
     base = _content_hash(tools, artifact_id)
     repo.add_checkpoint(artifact_id, source=PAGE + "\n")
 
-    result = asyncio.run(
-        tools["edit_html_artifact"](_ctx(), artifact_id, base, old_string="答え", new_string="x")
+    result = refusal(
+        tools["edit_html_artifact"](ctx(), artifact_id, base, old_string="答え", new_string="x"),
+        "stale",
     )
 
-    assert result.startswith("変更していません")
     assert "読んだ後に原稿が変わっています" in result
     assert repo.get(artifact_id).current_checkpoint == 2
 
@@ -210,9 +206,9 @@ def test_丸ごと書き直すと_新しいチェックポイントになる(rep
     tools = _tools(repo)
     rewritten = PAGE.replace("<p>答え</p>", "<p>書き直した</p>")
 
-    result = _run(
+    result = run(
         tools["rewrite_html_artifact"](
-            _ctx(),
+            ctx(),
             artifact_id=artifact_id,
             base_hash=_content_hash(tools, artifact_id),
             html=rewritten,
@@ -230,9 +226,9 @@ def test_前のチェックポイントに戻すと_その原稿を新しいチ�
     repo.add_checkpoint(artifact_id, source=PAGE + "\n", run_id="run-1")
     tools = _tools(repo)
 
-    result = _run(
+    result = run(
         tools["restore_html_artifact_checkpoint"](
-            _ctx("run-2"), artifact_id=artifact_id, checkpoint=1
+            ctx("run-2"), artifact_id=artifact_id, checkpoint=1
         )
     )
 
@@ -245,13 +241,13 @@ def test_ないチェックポイントに戻そうとすると_あるチェッ�
 ) -> None:
     artifact_id = repo.create(title="二分探索", source=PAGE)
 
-    result = asyncio.run(
+    result = refusal(
         _tools(repo)["restore_html_artifact_checkpoint"](
-            _ctx(), artifact_id=artifact_id, checkpoint=5
-        )
+            ctx(), artifact_id=artifact_id, checkpoint=5
+        ),
+        "checkpoint_not_found",
     )
 
-    assert result.startswith("変更していません")
     assert "チェックポイント 5 はありません" in result
     assert "1〜1" in result
 
@@ -261,18 +257,18 @@ def test_同じ返事の中の変更は1つのチェックポイントにまと�
     tools = _tools(repo)
     edit = tools["edit_html_artifact"]
 
-    first = _run(
+    first = run(
         edit(
-            _ctx("run-1"),
+            ctx("run-1"),
             artifact_id,
             _content_hash(tools, artifact_id),
             old_string="答え",
             new_string="こたえ",
         )
     )
-    second = _run(
+    second = run(
         edit(
-            _ctx("run-1"),
+            ctx("run-1"),
             artifact_id,
             first["content_hash"],
             old_string="doctype",
@@ -302,14 +298,14 @@ def test_同じ原稿から同時に直しても_先の直しを消さず_後の
 
     async def edit_both() -> list[str]:
         return await asyncio.gather(
-            edit(_ctx("run-1"), artifact_id, base, old_string="答え", new_string="こたえ"),
-            edit(_ctx("run-1"), artifact_id, base, old_string="doctype", new_string="DOCTYPE"),
+            edit(ctx("run-1"), artifact_id, base, old_string="答え", new_string="こたえ"),
+            edit(ctx("run-1"), artifact_id, base, old_string="doctype", new_string="DOCTYPE"),
         )
 
     first, second = asyncio.run(edit_both())
 
     assert json.loads(first)["checkpoint"] == 2
-    assert "読んだ後に原稿が変わっています" in second
+    assert json.loads(second)["reason"] == "stale"
     assert repo.get(artifact_id).source == PAGE.replace("答え", "こたえ")
 
 
@@ -333,10 +329,10 @@ def test_ないHTMLの教材を指したときは変えずに断る(repo: Artifa
     tools = _tools(repo)
 
     assert "見つかりません" in tools["read_html_artifact"](artifact_id="missing")
-    edited = asyncio.run(
-        tools["edit_html_artifact"](_ctx(), "missing", "0", old_string="a", new_string="b")
+    edited = refusal(
+        tools["edit_html_artifact"](ctx(), "missing", "0", old_string="a", new_string="b"),
+        "not_found",
     )
-    assert edited.startswith("変更していません")
     assert "list_html_artifacts" in edited
 
 
@@ -346,11 +342,11 @@ def test_ないHTMLの教材を指したときは変えずに断る(repo: Artifa
 def test_確かめられなかったときは_新しい教材を作らずに断る(
     repo: ArtifactRepository, error: Exception
 ) -> None:
-    result = asyncio.run(
-        _tools(repo, FailingCheck(error))["write_html_artifact"](_ctx(), title="題", html=PAGE)
+    refusal(
+        _tools(repo, FailingCheck(error))["write_html_artifact"](ctx(), title="題", html=PAGE),
+        "check_failed",
     )
 
-    assert result.startswith("変更していません")
     assert repo.recent() == []
 
 
@@ -361,11 +357,11 @@ def test_確かめられなかったときは_チェックポイントを足さ�
     base = _content_hash(_tools(repo), artifact_id)
     tools = _tools(repo, FailingCheck(TimeoutError()))
 
-    result = asyncio.run(
-        tools["edit_html_artifact"](_ctx(), artifact_id, base, old_string="答え", new_string="x")
+    refusal(
+        tools["edit_html_artifact"](ctx(), artifact_id, base, old_string="答え", new_string="x"),
+        "check_failed",
     )
 
-    assert result.startswith("変更していません")
     assert repo.get(artifact_id).current_checkpoint == 1
 
 
@@ -376,10 +372,11 @@ def test_30万文字を超えるHTMLは_確かめにも出さず保存もせず�
     tools = _tools(repo, check)
     at_limit = "<p>" + "あ" * (300_000 - len("<p></p>")) + "</p>"
 
-    too_long = asyncio.run(tools["write_html_artifact"](_ctx(), title="長い", html=at_limit + "x"))
-    accepted = _run(tools["write_html_artifact"](_ctx(), title="ちょうど", html=at_limit))
+    too_long = refusal(
+        tools["write_html_artifact"](ctx(), title="長い", html=at_limit + "x"), "too_large"
+    )
+    accepted = run(tools["write_html_artifact"](ctx(), title="ちょうど", html=at_limit))
 
-    assert too_long.startswith("変更していません")
     assert "300000" in too_long
     assert check.checked == [at_limit]
     assert [m.id for m in repo.recent()] == [accepted["artifact_id"]]
@@ -391,17 +388,17 @@ def test_直した結果が30万文字を超えるときも_チェックポイ�
     artifact_id = repo.create(title="二分探索", source=PAGE)
     tools = _tools(repo)
 
-    result = asyncio.run(
+    refusal(
         tools["edit_html_artifact"](
-            _ctx(),
+            ctx(),
             artifact_id,
             _content_hash(tools, artifact_id),
             old_string="答え",
             new_string="あ" * 300_000,
-        )
+        ),
+        "too_large",
     )
 
-    assert result.startswith("変更していません")
     assert repo.get(artifact_id).current_checkpoint == 1
 
 

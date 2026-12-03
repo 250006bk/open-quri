@@ -1,17 +1,15 @@
 """チャットの AI に渡すテキスト教材のツール（読む・書く・置き換える・書き直す・前のチェックポイントに戻す）のテスト"""
 
-import asyncio
 import json
 import re
 import time
 from pathlib import Path
-from types import SimpleNamespace
-from typing import Any
 
 import pytest
 
 from quri_desktop_backend.artifacts import HTML, MARKDOWN, ArtifactRepository
 from quri_desktop_backend.markdown.tools import VISIBLE_MARKDOWN_TOOLS, markdown_tools
+from tests.artifact_tool_helpers import ctx, refusal, run
 
 TEXT = "# 二分探索\n\n探す範囲を半分にする。\n\n## 例\n\n範囲を半分にする。\n"
 
@@ -25,14 +23,6 @@ def _tools(repo: ArtifactRepository) -> dict:
     return {t.__name__: t for t in markdown_tools(repo=repo)}
 
 
-def _ctx(run_id: str = "run-1") -> Any:
-    return SimpleNamespace(run_id=run_id)
-
-
-def _run(result: Any) -> Any:
-    return json.loads(asyncio.run(result))
-
-
 def _content_hash(tools: dict, artifact_id: str) -> str:
     """read_markdown_artifact の先頭にある、直すときに渡す content_hash"""
     header = tools["read_markdown_artifact"](artifact_id=artifact_id).split("\n")[0]
@@ -40,7 +30,7 @@ def _content_hash(tools: dict, artifact_id: str) -> str:
 
 
 def _problems(repo: ArtifactRepository, markdown: str) -> list[str]:
-    return _run(_tools(repo)["write_markdown_artifact"](_ctx(), title="題", markdown=markdown))[
+    return run(_tools(repo)["write_markdown_artifact"](ctx(), title="題", markdown=markdown))[
         "problems"
     ]
 
@@ -50,11 +40,12 @@ def test_新しく書くと_行数と問題と一緒に1つ目のチェックポ
 ) -> None:
     tools = _tools(repo)
 
-    result = _run(tools["write_markdown_artifact"](_ctx(), title="二分探索", markdown=TEXT))
+    result = run(tools["write_markdown_artifact"](ctx(), title="二分探索", markdown=TEXT))
 
     assert repo.get_checkpoint(result["artifact_id"], 1) == TEXT
     assert result["content_hash"] == _content_hash(tools, result["artifact_id"])
     assert result | {"artifact_id": None, "content_hash": None} == {
+        "status": "saved",
         "artifact_id": None,
         "kind": "markdown",
         "title": "二分探索",
@@ -144,10 +135,11 @@ def test_文字列を置き換えると新しいチェックポイントにな�
     edit = tools["edit_markdown_artifact"]
     base = _content_hash(tools, artifact_id)
 
-    ambiguous = asyncio.run(edit(_ctx(), artifact_id, base, old_string="半分", new_string="x"))
-    result = _run(edit(_ctx(), artifact_id, base, old_string="## 例", new_string="## 解く例"))
+    refusal(
+        edit(ctx(), artifact_id, base, old_string="半分", new_string="x"), "old_string_ambiguous"
+    )
+    result = run(edit(ctx(), artifact_id, base, old_string="## 例", new_string="## 解く例"))
 
-    assert ambiguous.startswith("変更していません")
     assert result["checkpoint"] == 2
     assert repo.get_checkpoint(artifact_id, 2) == TEXT.replace("## 例", "## 解く例")
 
@@ -156,9 +148,9 @@ def test_丸ごと書き直すと_新しいチェックポイントになる(rep
     artifact_id = repo.create(title="二分探索", source=TEXT)
     tools = _tools(repo)
 
-    result = _run(
+    result = run(
         tools["rewrite_markdown_artifact"](
-            _ctx(),
+            ctx(),
             artifact_id=artifact_id,
             base_hash=_content_hash(tools, artifact_id),
             markdown="# 書き直した\n",
@@ -175,9 +167,9 @@ def test_前のチェックポイントに戻すと_その原稿を新しいチ�
     artifact_id = repo.create(title="二分探索", source=TEXT, run_id="run-0")
     repo.add_checkpoint(artifact_id, source="# 直した\n", run_id="run-1")
 
-    result = _run(
+    result = run(
         _tools(repo)["restore_markdown_artifact_checkpoint"](
-            _ctx("run-2"), artifact_id=artifact_id, checkpoint=1
+            ctx("run-2"), artifact_id=artifact_id, checkpoint=1
         )
     )
 
@@ -207,10 +199,10 @@ def test_ないテキスト教材を指したときは_一覧のツールを示�
     tools = _tools(repo)
 
     assert "見つかりません" in tools["read_markdown_artifact"](artifact_id="missing")
-    edited = asyncio.run(
-        tools["edit_markdown_artifact"](_ctx(), "missing", "0", old_string="a", new_string="b")
+    edited = refusal(
+        tools["edit_markdown_artifact"](ctx(), "missing", "0", old_string="a", new_string="b"),
+        "not_found",
     )
-    assert edited.startswith("変更していません")
     assert "list_markdown_artifacts" in edited
 
 
@@ -218,23 +210,23 @@ def test_30万文字を超える原稿は_保存せずに断る(repo: ArtifactRe
     tools = _tools(repo)
     at_limit = "あ" * 300_000
 
-    too_long = asyncio.run(
-        tools["write_markdown_artifact"](_ctx(), title="長い", markdown=at_limit + "x")
+    too_long = refusal(
+        tools["write_markdown_artifact"](ctx(), title="長い", markdown=at_limit + "x"),
+        "too_large",
     )
-    accepted = _run(tools["write_markdown_artifact"](_ctx(), title="ちょうど", markdown=at_limit))
-    grown = asyncio.run(
+    accepted = run(tools["write_markdown_artifact"](ctx(), title="ちょうど", markdown=at_limit))
+    refusal(
         tools["edit_markdown_artifact"](
-            _ctx(),
+            ctx(),
             accepted["artifact_id"],
             accepted["content_hash"],
             old_string="あ" * 300_000,
             new_string="い" * 300_001,
-        )
+        ),
+        "too_large",
     )
 
-    assert too_long.startswith("変更していません")
     assert "300000" in too_long
-    assert grown.startswith("変更していません")
     assert [m.id for m in repo.recent()] == [accepted["artifact_id"]]
     assert repo.get(accepted["artifact_id"]).current_checkpoint == 1
 

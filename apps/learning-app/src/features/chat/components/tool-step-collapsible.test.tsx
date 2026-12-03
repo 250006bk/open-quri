@@ -8,13 +8,24 @@ import { ToolStepCollapsible } from './tool-step-collapsible'
 const SLIDE_ID = '11111111-1111-1111-1111-111111111111'
 const ARTIFACT_ID = '22222222-2222-2222-2222-222222222222'
 
+/** 書くツールが断ったときの結果（AI が読む文は message にある） */
+function refused(message: string, extra: Record<string, unknown> = {}): ToolStep['output'] {
+  return { result: JSON.stringify({ status: 'refused', reason: 'not_found', message, ...extra }) }
+}
+
 function slideStep(overrides: Partial<ToolStep> = {}): ToolStep {
   return {
     toolCallId: 'call-1',
     toolName: 'write_slide_artifact',
     status: 'completed',
     output: {
-      result: JSON.stringify({ artifact_id: SLIDE_ID, title: '第1週', version: 1, problems: [] }),
+      result: JSON.stringify({
+        status: 'saved',
+        artifact_id: SLIDE_ID,
+        title: '第1週',
+        checkpoint: 1,
+        problems: [],
+      }),
     },
     ...overrides,
   }
@@ -51,13 +62,29 @@ describe('ToolStepCollapsible のスライドのツール', () => {
           step={slideStep({
             toolCallId: 'b',
             toolName: 'edit_slide_artifact',
-            output: { result: '変更していません: そのスライドは見つかりません。' },
+            output: refused('変更していません: そのスライドは見つかりません。'),
           })}
         />
       </PlatformProvider>
     )
 
     expect(screen.getByText('スライドを書いています...')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'スライドを開く' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [
+      '結果の status が saved でない',
+      refused('変更していません: 読んだ後に原稿が変わっています。', { artifact_id: SLIDE_ID }),
+    ],
+    ['結果に status がない', { result: JSON.stringify({ artifact_id: SLIDE_ID, title: '第1週' }) }],
+  ])('%sときは、ID があっても開くボタンを出さない', (_, output) => {
+    render(
+      <PlatformProvider value={{ openSlideArtifact: vi.fn() }}>
+        <ToolStepCollapsible step={slideStep({ output })} />
+      </PlatformProvider>
+    )
+
     expect(screen.queryByRole('button', { name: 'スライドを開く' })).not.toBeInTheDocument()
   })
 
@@ -79,6 +106,7 @@ function htmlStep(overrides: Partial<ToolStep> = {}): ToolStep {
     status: 'completed',
     output: {
       result: JSON.stringify({
+        status: 'saved',
         artifact_id: ARTIFACT_ID,
         kind: 'html',
         title: '二分探索',
@@ -130,7 +158,7 @@ describe('ToolStepCollapsible の HTML の教材のツール', () => {
     expect(screen.getByText('HTML教材を前の状態に戻しました')).toBeInTheDocument()
   })
 
-  it('断られたとき（結果が JSON でない）や HTML の教材を開けない場所では、開くボタンを出さない', () => {
+  it('断られたときや HTML の教材を開けない場所では、開くボタンを出さない', () => {
     render(
       <>
         <PlatformProvider value={{ openHtmlArtifact: vi.fn() }}>
@@ -138,7 +166,7 @@ describe('ToolStepCollapsible の HTML の教材のツール', () => {
             step={htmlStep({
               toolCallId: 'a',
               toolName: 'edit_html_artifact',
-              output: { result: '変更していません: その教材は見つかりません。' },
+              output: refused('変更していません: その教材は見つかりません。'),
             })}
           />
         </PlatformProvider>
@@ -161,6 +189,7 @@ function markdownStep(overrides: Partial<ToolStep> = {}): ToolStep {
     status: 'completed',
     output: {
       result: JSON.stringify({
+        status: 'saved',
         artifact_id: TEXT_ID,
         kind: 'markdown',
         title: '二分探索のしくみ',
@@ -215,7 +244,7 @@ describe('ToolStepCollapsible のテキスト教材のツール', () => {
     expect(screen.getByText('テキスト教材を前の状態に戻しました')).toBeInTheDocument()
   })
 
-  it('断られたとき（結果が JSON でない）やテキスト教材を開けない場所では、開くボタンを出さない', () => {
+  it('断られたときやテキスト教材を開けない場所では、開くボタンを出さない', () => {
     render(
       <>
         <PlatformProvider value={{ openMarkdownArtifact: vi.fn() }}>
@@ -223,7 +252,7 @@ describe('ToolStepCollapsible のテキスト教材のツール', () => {
             step={markdownStep({
               toolCallId: 'a',
               toolName: 'edit_markdown_artifact',
-              output: { result: '変更していません: そのテキスト教材は見つかりません。' },
+              output: refused('変更していません: そのテキスト教材は見つかりません。'),
             })}
           />
         </PlatformProvider>
@@ -234,5 +263,27 @@ describe('ToolStepCollapsible のテキスト教材のツール', () => {
     )
 
     expect(screen.queryByRole('button', { name: 'テキスト教材を開く' })).not.toBeInTheDocument()
+  })
+})
+
+describe('ToolStepCollapsible の、教材を書くツールが断ったとき', () => {
+  it.each([
+    ['restore_markdown_artifact_checkpoint', 'テキスト教材を前の状態に戻しました'],
+    ['edit_html_artifact', 'HTML教材を直しました'],
+    ['write_slide_artifact', 'スライドを書きました'],
+  ])('%s が断ったら、したことの文ではなく、変更しなかったことを出す', (toolName, done) => {
+    render(
+      <ToolStepCollapsible
+        step={{
+          toolCallId: 'call-1',
+          toolName,
+          status: 'completed',
+          output: refused('変更していません: チェックポイント 7 はありません。今は 1〜2 です。'),
+        }}
+      />
+    )
+
+    expect(screen.getByText('変更しませんでした')).toBeInTheDocument()
+    expect(screen.queryByText(done)).not.toBeInTheDocument()
   })
 })

@@ -23,10 +23,12 @@ from hypothesis.stateful import Bundle, RuleBasedStateMachine, invariant, multip
 
 from quri_desktop_backend.artifacts import HTML, ArtifactRepository
 from quri_desktop_backend.html.tools import html_tools
+from tests.artifact_tool_helpers import assert_edits_unique_span
 
 # 作り方（guide.md）にある、保存できる HTML の長さの上限（文字数）
 LIMIT = 300_000
-REFUSED = "変更していません:"
+# 読むツールが、ない教材を指されたときに返す文の始まり（書くツールは JSON の status で断ったと分かる）
+NOT_FOUND = "変更していません:"
 OK: dict[str, Any] = {
     "errors": [],
     "blocked": [],
@@ -133,7 +135,12 @@ class HtmlToolsMachine(RuleBasedStateMachine):
                 result = asyncio.run(result)
         finally:
             self.check.failure = None
-        if result.startswith(REFUSED):
+        refused = (
+            result.startswith(NOT_FOUND)
+            if name.startswith("read_")
+            else json.loads(result)["status"] == "refused"
+        )
+        if refused:
             assert _tree(self.root) == before
             return None
         return result
@@ -397,18 +404,6 @@ def test_読んだ行から行番号を外すと_原稿のその行がそのま�
     assert part == [(number, texts[number - 1]) for number in range(start_line, last + 1)]
 
 
-def _unique_span(shown: str, source: str, start: int, end: int) -> str:
-    """shown[start:end] を、原稿の中で 1 か所に決まるまで前後に広げる（読んだ文字列全体でも決まらなければ原稿全体）"""
-    while not (shown[start:end] and source.count(shown[start:end]) == 1):
-        if (start, end) == (0, len(shown)):
-            return source
-        if end < len(shown):
-            end += 1
-        else:
-            start -= 1
-    return shown[start:end]
-
-
 @settings(max_examples=120, deadline=None)
 @given(source=sources_with_lines().filter(bool), data=st.data(), new_string=lines)
 def test_読んだ原稿から取った1か所に決まる文字列で_置き換えられる(
@@ -419,21 +414,16 @@ def test_読んだ原稿から取った1か所に決まる文字列で_置き換
         read = tools["read_html_artifact"](artifact_id=artifact_id)
         # 行番号を外して読んだとおりの文字列から取る（最後の改行は読んだ結果に出ない）
         shown = "\n".join(text for _, text in _rows(read)[1])
-        start, end = sorted(data.draw(st.tuples(*[st.integers(0, len(shown))] * 2)))
-        old_string = _unique_span(shown, source, start, end)
-
-        result = asyncio.run(
-            tools["edit_html_artifact"](
-                SimpleNamespace(run_id="run-1"),
-                artifact_id,
-                _hash_in(read),
-                old_string=old_string,
-                new_string=new_string,
-            )
+        assert_edits_unique_span(
+            repo,
+            tools["edit_html_artifact"],
+            artifact_id,
+            source,
+            _hash_in(read),
+            shown,
+            data,
+            new_string,
         )
-
-        assert not result.startswith(REFUSED), result
-        assert repo.get(artifact_id).source == source.replace(old_string, new_string, 1)
 
 
 # 改行の種類・制御文字・結合文字・絵文字を混ぜる（対になっていないサロゲートは UTF-8 で書けないので含めない）
@@ -511,12 +501,13 @@ def test_どんなIDを渡されても_教材の置き場所の外を読み書�
         assert repo.get_checkpoint(artifact_id, 1) is None
         with pytest.raises(KeyError):
             repo.add_checkpoint(artifact_id, source="書き換え")
-        assert tools["read_html_artifact"](artifact_id=artifact_id).startswith("変更していません:")
-        assert asyncio.run(
+        assert tools["read_html_artifact"](artifact_id=artifact_id).startswith(NOT_FOUND)
+        rewritten = asyncio.run(
             tools["rewrite_html_artifact"](
                 SimpleNamespace(run_id="run-1"), artifact_id, base_hash="", html="書き換え"
             )
-        ).startswith("変更していません:")
+        )
+        assert json.loads(rewritten)["reason"] == "not_found"
         assert _tree(tmp_path) == before
 
     check()

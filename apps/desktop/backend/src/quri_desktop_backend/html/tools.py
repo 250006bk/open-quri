@@ -33,7 +33,7 @@ HTML_INSTRUCTIONS = """\
    - 作りから変える: rewrite_html_artifact で全体を書き直す
    直すツールには、読んだときの content_hash（read_html_artifact の先頭にある）を base_hash に渡す。ツールの結果の content_hash が、次に直すときの base_hash になる。直すツールを同時に呼ばず、1 つずつ結果を見てから次を呼ぶ。
 5. ツールの結果は次の会話に残らないので、artifact_id が分からなければ list_html_artifacts で探す（学ぶ人に ID を聞かない）。前の状態に戻して（元に戻して）と言われたら restore_html_artifact_checkpoint を呼ぶ。
-6. 結果に problems があれば直す。2 回直しても残るときは、直しきれなかったことを学ぶ人に伝える。
+6. 結果の status が "refused" なら何も変えておらず、理由は message にある。結果に problems があれば直す。2 回直しても残るときは、直しきれなかったことを学ぶ人に伝える。
 
 教材の中身は教材の欄に出るので、回答に HTML を貼らない。
 """
@@ -75,15 +75,17 @@ class HtmlTools:
         """メインプロセスで囲って描いて確かめ、結果に足す行数と問題を返す。確かめられないときは変更せずに断る"""
         if len(html) > _MAX_HTML_LENGTH:
             raise Refused(
+                "too_large",
                 f"変更していません: HTML が長すぎます（{len(html)} 文字。上限は {_MAX_HTML_LENGTH} 文字）。"
-                "説明や部品を絞るか、繰り返す部分を JavaScript で作るなどして短くしてください。"
+                "説明や部品を絞るか、繰り返す部分を JavaScript で作るなどして短くしてください。",
             )
         try:
             report = await self._check(html)
         # メインプロセスが確かめられなかった・時間切れ（CheckBridge）
         except (RuntimeError, TimeoutError) as error:
             raise Refused(
-                f"変更していません: HTML の教材を描いて確かめられませんでした（{error}）。少し待ってから、もう一度呼んでください。"
+                "check_failed",
+                f"変更していません: HTML の教材を描いて確かめられませんでした（{error}）。少し待ってから、もう一度呼んでください。",
             ) from error
         return {
             "lines": len(source_lines(html)),

@@ -255,6 +255,7 @@
   "chat_tool_restore_markdown_artifact_checkpoint_running": "جارٍ استعادة تعديل سابق للمادة النصية...",
   "chat_tool_restore_markdown_artifact_checkpoint_completed": "تمت استعادة تعديل سابق للمادة النصية",
   "chat_tool_open_markdown_artifact": "فتح المادة النصية",
+  "chat_tool_artifact_refused": "لم يتم إجراء أي تغيير",
   "chat_tool_default_running": "جارٍ تشغيل الأداة...",
   "chat_tool_default_completed": "اكتمل تشغيل الأداة",
   "chat_stream_unexpected_error": "حدث خطأ غير متوقع. يُرجى المحاولة مرة أخرى لاحقًا.",

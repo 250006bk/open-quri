@@ -1,11 +1,19 @@
 import { useState } from 'react'
-import { AppWindow, Check, ChevronRight, FileText, Loader2, Presentation } from 'lucide-react'
+import {
+  AppWindow,
+  Check,
+  ChevronRight,
+  FileText,
+  Loader2,
+  Minus,
+  Presentation,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useTranslation } from '@/i18n/messages'
 import { usePlatform } from '@/lib/platform'
 import type { ToolStep } from '../stores/chatStore'
 import { getToolLabel } from './tool-labels'
-import { ARTIFACTS, writtenArtifactOf } from './tool-artifact'
+import { ARTIFACTS, artifactToolRefused, writtenArtifactOf } from './tool-artifact'
 
 const OPEN_BUTTONS = {
   slides: { icon: Presentation, label: 'chat_tool_open_slide_artifact' },
@@ -20,7 +28,9 @@ export type ToolStepCollapsibleProps = {
 export function ToolStepCollapsible({ step }: ToolStepCollapsibleProps) {
   const t = useTranslation()
   const [expanded, setExpanded] = useState(false)
-  const label = getToolLabel(step.toolName, step.status)
+  // 断ったときに「直しました」と出すと、変わっていない教材を変わったと読ませてしまう
+  const refused = artifactToolRefused(step)
+  const label = refused ? t('chat_tool_artifact_refused') : getToolLabel(step.toolName, step.status)
   const canExpand = step.status !== 'running'
   const platform = usePlatform()
   const written = writtenArtifactOf(step)
@@ -42,7 +52,12 @@ export function ToolStepCollapsible({ step }: ToolStepCollapsibleProps) {
           {step.status === 'running' && (
             <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
           )}
-          {step.status === 'completed' && <Check className="size-4 shrink-0 text-emerald-500" />}
+          {step.status === 'completed' &&
+            (refused ? (
+              <Minus className="size-4 shrink-0 text-muted-foreground" />
+            ) : (
+              <Check className="size-4 shrink-0 text-emerald-500" />
+            ))}
           <span className="flex-1 text-muted-foreground">{label}</span>
           {canExpand && (
             <ChevronRight

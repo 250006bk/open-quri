@@ -255,6 +255,7 @@
   "chat_tool_restore_markdown_artifact_checkpoint_running": "テキスト教材を前の状態に戻しています...",
   "chat_tool_restore_markdown_artifact_checkpoint_completed": "テキスト教材を前の状態に戻しました",
   "chat_tool_open_markdown_artifact": "テキスト教材を開く",
+  "chat_tool_artifact_refused": "変更しませんでした",
   "chat_tool_default_running": "ツールを実行中...",
   "chat_tool_default_completed": "ツールを実行しました",
   "chat_stream_unexpected_error": "予期しないエラーが発生しました。しばらくしてからもう一度お試しください。",

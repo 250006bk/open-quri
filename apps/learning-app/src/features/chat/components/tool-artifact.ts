@@ -5,7 +5,7 @@ type Artifact = 'slides' | 'html' | 'markdown'
 type ToolKind = 'write' | 'edit' | 'restore'
 type ArtifactTool = Readonly<{ artifact: Artifact; kind: ToolKind }>
 
-/** デスクトップ版の手元のバックエンドが持つ、教材を書くツール。書き終えた結果は教材の ID を含む JSON の文字列、断ったときは JSON でない文 */
+/** デスクトップ版の手元のバックエンドが持つ、教材を書くツール。結果は JSON の文字列で、status が saved なら教材の ID を、refused なら断った理由を持つ */
 const ARTIFACT_TOOLS: Readonly<Record<string, ArtifactTool>> = {
   write_slide_artifact: { artifact: 'slides', kind: 'write' },
   rewrite_slide_artifact: { artifact: 'slides', kind: 'edit' },
@@ -41,16 +41,29 @@ export function artifactToolOf(toolName: string): ArtifactTool | null {
   return Object.hasOwn(ARTIFACT_TOOLS, toolName) ? ARTIFACT_TOOLS[toolName] : null
 }
 
-/** 教材のツールが書き終えた教材。書いている途中や、変更しなかったとき（結果が JSON でない）は null */
-export function writtenArtifactOf(step: ToolStep): { artifact: Artifact; id: string } | null {
+/** 終わった教材のツールの結果（JSON のオブジェクト）。書いている途中や、教材のツールでないとき、JSON でないときは null */
+function resultOf(step: ToolStep): { tool: ArtifactTool; result: Record<string, unknown> } | null {
   const tool = artifactToolOf(step.toolName)
   const result = step.output?.result
   if (tool === null || step.status !== 'completed' || typeof result !== 'string') return null
   try {
     const parsed: unknown = JSON.parse(result)
-    const id = (parsed as Record<string, unknown> | null)?.[ARTIFACTS[tool.artifact].idField]
-    return typeof id === 'string' ? { artifact: tool.artifact, id } : null
+    if (typeof parsed !== 'object' || parsed === null) return null
+    return { tool, result: parsed as Record<string, unknown> }
   } catch {
     return null
   }
+}
+
+/** 教材のツールが書き終えた教材。書いている途中や、変更しなかったとき（status が saved でない）は null */
+export function writtenArtifactOf(step: ToolStep): { artifact: Artifact; id: string } | null {
+  const done = resultOf(step)
+  if (done?.result.status !== 'saved') return null
+  const id = done.result[ARTIFACTS[done.tool.artifact].idField]
+  return typeof id === 'string' ? { artifact: done.tool.artifact, id } : null
+}
+
+/** 教材のツールが、変更せずに断ったか */
+export function artifactToolRefused(step: ToolStep): boolean {
+  return resultOf(step)?.result.status === 'refused'
 }

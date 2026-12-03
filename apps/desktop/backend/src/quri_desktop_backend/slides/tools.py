@@ -38,7 +38,7 @@ SLIDES_INSTRUCTIONS = """\
    - 構成から変える: rewrite_slide_artifact で全体を書き直す
    直すツールには、読んだときの content_hash（read_slide_artifact の先頭にある）を base_hash に渡す。ツールの結果の content_hash が、次に直すときの base_hash になる。直すツールを同時に呼ばず、1 つずつ結果を見てから次を呼ぶ。
 5. ツールの結果は次の会話に残らないので、artifact_id が分からなければ list_slide_artifacts で探す（学ぶ人に ID を聞かない）。前の状態に戻して（元に戻して）と言われたら restore_slide_artifact_checkpoint を呼ぶ。
-6. 結果に problems があれば、そのスライドを直す。2 回直しても残るときは、直しきれなかったことを学ぶ人に伝える。
+6. 結果の status が "refused" なら何も変えておらず、理由は message にある。結果に problems があれば、そのスライドを直す。2 回直しても残るときは、直しきれなかったことを学ぶ人に伝える。
 
 スライドの中身はスライドの欄に出るので、回答に原稿を貼らない。
 """
@@ -83,7 +83,8 @@ class SlideTools:
         # メインプロセスが測れなかった・時間切れ（CheckBridge）
         except (RuntimeError, TimeoutError) as error:
             raise Refused(
-                f"変更していません: スライドを描いて測れませんでした（{error}）。少し待ってから、もう一度呼んでください。"
+                "check_failed",
+                f"変更していません: スライドを描いて測れませんでした（{error}）。少し待ってから、もう一度呼んでください。",
             ) from error
         return {"slide_count": len(split_slides(markdown)[1]), "problems": _problems(report)}
 
@@ -192,7 +193,10 @@ class SlideTools:
         def insert(current: str) -> str:
             front, slides = split_slides(current)
             if not 0 <= after <= len(slides):
-                raise Refused(f"変更していません: after は 0〜{len(slides)} で指定してください。")
+                raise Refused(
+                    "invalid_range",
+                    f"変更していません: after は 0〜{len(slides)} で指定してください。",
+                )
             return join_slides(front, insert_bodies(slides, after, split_slides(_lf(markdown))[1]))
 
         return await self._editor.change(ctx, artifact_id, base_hash, insert)
@@ -217,9 +221,15 @@ class SlideTools:
         def delete(current: str) -> str:
             front, slides = split_slides(current)
             last = start if end is None else end
-            if not 1 <= start <= last <= len(slides) or last - start + 1 == len(slides):
+            if not 1 <= start <= last <= len(slides):
                 raise Refused(
-                    f"変更していません: 1〜{len(slides)} の範囲で、すべては消さないように指定してください。"
+                    "invalid_range",
+                    f"変更していません: start と end は 1〜{len(slides)} の範囲で指定してください。",
+                )
+            if last - start + 1 == len(slides):
+                raise Refused(
+                    "would_delete_all",
+                    "変更していません: すべてのスライドは消せません。少なくとも 1 枚は残してください。",
                 )
             del slides[start - 1 : last]
             return join_slides(front, slides)

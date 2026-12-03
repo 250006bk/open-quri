@@ -31,7 +31,7 @@ MARKDOWN_INSTRUCTIONS = """\
    - 構成から変える: rewrite_markdown_artifact で全体を書き直す
    直すツールには、読んだときの content_hash（read_markdown_artifact の先頭にある）を base_hash に渡す。ツールの結果の content_hash が、次に直すときの base_hash になる。直すツールを同時に呼ばず、1 つずつ結果を見てから次を呼ぶ。
 5. ツールの結果は次の会話に残らないので、artifact_id が分からなければ list_markdown_artifacts で探す（学ぶ人に ID を聞かない）。前の状態に戻して（元に戻して）と言われたら restore_markdown_artifact_checkpoint を呼ぶ。
-6. 結果に problems があれば直す。2 回直しても残るときは、直しきれなかったことを学ぶ人に伝える。
+6. 結果の status が "refused" なら何も変えておらず、理由は message にある。結果に problems があれば直す。2 回直しても残るときは、直しきれなかったことを学ぶ人に伝える。
 
 教材の中身は教材の欄に出るので、回答に原稿を貼らない。
 """
@@ -115,8 +115,9 @@ class MarkdownTools:
         """結果に足す行数と問題を返す。長すぎるときは変更せずに断る"""
         if len(markdown) > _MAX_MARKDOWN_LENGTH:
             raise Refused(
+                "too_large",
                 f"変更していません: 原稿が長すぎます（{len(markdown)} 文字。上限は {_MAX_MARKDOWN_LENGTH} 文字）。"
-                "話題を絞るか、いくつかの教材に分けてください。"
+                "話題を絞るか、いくつかの教材に分けてください。",
             )
         return {"lines": len(source_lines(markdown)), "problems": _problems(markdown)}
 

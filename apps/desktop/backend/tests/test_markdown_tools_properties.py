@@ -16,10 +16,10 @@ from hypothesis.stateful import Bundle, RuleBasedStateMachine, invariant, multip
 
 from quri_desktop_backend.artifacts import MARKDOWN, ArtifactRepository
 from quri_desktop_backend.markdown.tools import markdown_tools
+from tests.artifact_tool_helpers import assert_edits_unique_span
 
 # 書き方（guide.md）にある、保存できる原稿の長さの上限（文字数）
 LIMIT = 300_000
-REFUSED = "変更していません:"
 
 # 同じ文字列が原稿の何か所にも現れるよう、少しの部品をつなげて作る
 sources = st.lists(st.sampled_from(["# ", "- ", "a", "b", "\n", "`"]), max_size=10).map("".join)
@@ -72,7 +72,7 @@ class MarkdownToolsMachine(RuleBasedStateMachine):
         result = self.tools[name](*args, **kwargs)
         if asyncio.iscoroutine(result):
             result = asyncio.run(result)
-        if result.startswith(REFUSED):
+        if json.loads(result)["status"] == "refused":
             assert _tree(self.root) == before
             return None
         return result
@@ -189,18 +189,6 @@ def _shown(read: str) -> str:
     return "\n".join(row.split("\t", 1)[1] for row in read.split("\n")[1:])
 
 
-def _unique_span(shown: str, source: str, start: int, end: int) -> str:
-    """shown[start:end] を、原稿の中で 1 か所に決まるまで前後に広げる（読んだ文字列全体でも決まらなければ原稿全体）"""
-    while not (shown[start:end] and source.count(shown[start:end]) == 1):
-        if (start, end) == (0, len(shown)):
-            return source
-        if end < len(shown):
-            end += 1
-        else:
-            start -= 1
-    return shown[start:end]
-
-
 @settings(max_examples=60, deadline=None)
 @given(source=sources_with_lines().filter(bool), data=st.data(), new_string=lines)
 def test_読んだ原稿から取った1か所に決まる文字列で_置き換えられる(
@@ -212,18 +200,13 @@ def test_読んだ原稿から取った1か所に決まる文字列で_置き換
         artifact_id = repo.create(title="題", source=source)
         read = tools["read_markdown_artifact"](artifact_id=artifact_id)
         shown = _shown(read)
-        start, end = sorted(data.draw(st.tuples(*[st.integers(0, len(shown))] * 2)))
-        old_string = _unique_span(shown, source, start, end)
-
-        result = asyncio.run(
-            tools["edit_markdown_artifact"](
-                SimpleNamespace(run_id="run-1"),
-                artifact_id,
-                _hash_in(read),
-                old_string=old_string,
-                new_string=new_string,
-            )
+        assert_edits_unique_span(
+            repo,
+            tools["edit_markdown_artifact"],
+            artifact_id,
+            source,
+            _hash_in(read),
+            shown,
+            data,
+            new_string,
         )
-
-        assert not result.startswith(REFUSED), result
-        assert repo.get(artifact_id).source == source.replace(old_string, new_string, 1)

@@ -4,13 +4,13 @@ import asyncio
 import json
 import re
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from quri_desktop_backend.artifacts import SLIDES, ArtifactRepository
 from quri_desktop_backend.slides.tools import slide_tools
+from tests.artifact_tool_helpers import ctx, refusal, run
 
 FRONT = "---\nmarp: true\ntheme: meridian\n---\n"
 DECK = f"{FRONT}\n## 表紙\n\n---\n\n## 二枚目\n\n本文\n\n---\n\n## 三枚目\n"
@@ -36,14 +36,6 @@ def _tools(repo: ArtifactRepository, check: FakeCheck | None = None) -> dict:
     return {t.__name__: t for t in slide_tools(repo=repo, check=check or FakeCheck())}
 
 
-def _ctx(run_id: str = "run-1") -> Any:
-    return SimpleNamespace(run_id=run_id)
-
-
-def _run(result: Any) -> Any:
-    return json.loads(asyncio.run(result))
-
-
 def _content_hash(tools: dict, artifact_id: str) -> str:
     """read_slide_artifact の先頭にある、直すときに渡す content_hash"""
     header = tools["read_slide_artifact"](artifact_id=artifact_id).split("\n")[0]
@@ -56,12 +48,13 @@ def test_新しく書くと_描いて測った結果と一緒に1つ目のチェ
     check = FakeCheck({**OK, "overflowing": [2]})
     tools = _tools(repo, check)
 
-    result = _run(tools["write_slide_artifact"](_ctx(), markdown=DECK, title="第1週"))
+    result = run(tools["write_slide_artifact"](ctx(), markdown=DECK, title="第1週"))
 
     assert check.checked == [DECK]
     assert repo.get_checkpoint(result["artifact_id"], 1) == DECK
     assert result["content_hash"] == _content_hash(tools, result["artifact_id"])
     assert result | {"artifact_id": None, "content_hash": None} == {
+        "status": "saved",
         "artifact_id": None,
         "content_hash": None,
         "kind": "slides",
@@ -90,9 +83,9 @@ def test_文字列を置き換えると新しいチェックポイントにな�
     artifact_id = repo.create(title="第1週", source=DECK)
     tools = _tools(repo)
 
-    result = _run(
+    result = run(
         tools["edit_slide_artifact"](
-            _ctx(),
+            ctx(),
             artifact_id=artifact_id,
             base_hash=_content_hash(tools, artifact_id),
             old_string="本文",
@@ -110,12 +103,14 @@ def test_置き換える文字列が見つからないか2か所以上なら変�
     edit = tools["edit_slide_artifact"]
 
     base = _content_hash(tools, artifact_id)
-    missing = asyncio.run(edit(_ctx(), artifact_id, base, old_string="ない", new_string="x"))
-    ambiguous = asyncio.run(edit(_ctx(), artifact_id, base, old_string="枚目", new_string="x"))
+    missing = refusal(
+        edit(ctx(), artifact_id, base, old_string="ない", new_string="x"), "old_string_not_found"
+    )
+    ambiguous = refusal(
+        edit(ctx(), artifact_id, base, old_string="枚目", new_string="x"), "old_string_ambiguous"
+    )
 
-    assert missing.startswith("変更していません")
     assert "見つかりません" in missing
-    assert ambiguous.startswith("変更していません")
     assert "2 か所" in ambiguous
     assert repo.get(artifact_id).current_checkpoint == 1
 
@@ -126,8 +121,9 @@ def test_読んだ後に原稿が変わっていたら変えない(repo: Artifac
     base = _content_hash(tools, artifact_id)
     repo.add_checkpoint(artifact_id, source=DECK + "\n")
 
-    result = asyncio.run(
-        tools["edit_slide_artifact"](_ctx(), artifact_id, base, old_string="本文", new_string="x")
+    result = refusal(
+        tools["edit_slide_artifact"](ctx(), artifact_id, base, old_string="本文", new_string="x"),
+        "stale",
     )
 
     assert "読んだ後に原稿が変わっています" in result
@@ -138,9 +134,9 @@ def test_指定した番号の後ろにスライドを挿入する(repo: Artifac
     artifact_id = repo.create(title="第1週", source=DECK)
     tools = _tools(repo)
 
-    result = _run(
+    result = run(
         tools["insert_slides"](
-            _ctx(),
+            ctx(),
             artifact_id,
             _content_hash(tools, artifact_id),
             after=1,
@@ -154,17 +150,35 @@ def test_指定した番号の後ろにスライドを挿入する(repo: Artifac
     )
 
 
+def test_挿入する位置が範囲の外なら変えない(repo: ArtifactRepository) -> None:
+    artifact_id = repo.create(title="第1週", source=DECK)
+    tools = _tools(repo)
+
+    result = refusal(
+        tools["insert_slides"](
+            ctx(), artifact_id, _content_hash(tools, artifact_id), after=4, markdown="## 足す"
+        ),
+        "invalid_range",
+    )
+
+    assert "0〜3" in result
+    assert repo.get(artifact_id).current_checkpoint == 1
+
+
 def test_指定した範囲のスライドを削除し_すべては消させない(repo: ArtifactRepository) -> None:
     artifact_id = repo.create(title="第1週", source=DECK)
     tools = _tools(repo)
 
     base = _content_hash(tools, artifact_id)
-    everything = asyncio.run(
-        tools["delete_slides"](_ctx("run-1"), artifact_id, base, start=1, end=3)
+    refusal(
+        tools["delete_slides"](ctx("run-1"), artifact_id, base, start=1, end=3), "would_delete_all"
     )
-    result = _run(tools["delete_slides"](_ctx("run-1"), artifact_id, base, start=2))
+    out_of_range = refusal(
+        tools["delete_slides"](ctx("run-1"), artifact_id, base, start=3, end=4), "invalid_range"
+    )
+    assert "1〜3" in out_of_range
+    result = run(tools["delete_slides"](ctx("run-1"), artifact_id, base, start=2))
 
-    assert everything.startswith("変更していません")
     assert result["slide_count"] == 2
     assert repo.get_checkpoint(artifact_id, 2) == f"{FRONT}\n## 表紙\n\n---\n\n## 三枚目\n"
 
@@ -174,18 +188,18 @@ def test_同じ返事の中の変更は1つのチェックポイントにまと�
     tools = _tools(repo)
     edit = tools["edit_slide_artifact"]
 
-    first = _run(
+    first = run(
         edit(
-            _ctx("run-1"),
+            ctx("run-1"),
             artifact_id,
             _content_hash(tools, artifact_id),
             old_string="二枚目",
             new_string="2枚目",
         )
     )
-    second = _run(
+    second = run(
         edit(
-            _ctx("run-1"),
+            ctx("run-1"),
             artifact_id,
             first["content_hash"],
             old_string="三枚目",
@@ -205,9 +219,9 @@ def test_前のチェックポイントに戻すと_その原稿を新しいチ�
     repo.add_checkpoint(artifact_id, source=DECK + "\n", run_id="run-1")
     tools = _tools(repo)
 
-    result = _run(
+    result = run(
         tools["restore_slide_artifact_checkpoint"](
-            _ctx("run-2"), artifact_id=artifact_id, checkpoint=1
+            ctx("run-2"), artifact_id=artifact_id, checkpoint=1
         )
     )
 
@@ -246,8 +260,9 @@ def test_ないスライドを指したときは変えずに断る(repo: Artifac
     tools = _tools(repo)
 
     assert "見つかりません" in tools["read_slide_artifact"](artifact_id="missing")
-    assert "見つかりません" in asyncio.run(
-        tools["edit_slide_artifact"](_ctx(), "missing", 1, old_string="a", new_string="b")
+    assert "見つかりません" in refusal(
+        tools["edit_slide_artifact"](ctx(), "missing", 1, old_string="a", new_string="b"),
+        "not_found",
     )
 
 
@@ -267,14 +282,14 @@ def test_同じ原稿から同時に直しても_先の直しを消さず_後の
 
     async def edit_both() -> list[str]:
         return await asyncio.gather(
-            edit(_ctx("run-1"), artifact_id, base, old_string="二枚目", new_string="2枚目"),
-            edit(_ctx("run-1"), artifact_id, base, old_string="三枚目", new_string="3枚目"),
+            edit(ctx("run-1"), artifact_id, base, old_string="二枚目", new_string="2枚目"),
+            edit(ctx("run-1"), artifact_id, base, old_string="三枚目", new_string="3枚目"),
         )
 
     first, second = asyncio.run(edit_both())
 
     assert json.loads(first)["checkpoint"] == 2
-    assert "読んだ後に原稿が変わっています" in second
+    assert json.loads(second)["reason"] == "stale"
     assert "## 2枚目" in repo.get(artifact_id).source
 
 
@@ -294,9 +309,10 @@ class FailingCheck(FakeCheck):
 def test_測れなかったときは_新しいスライドを作らずに断る(repo: ArtifactRepository) -> None:
     tools = _tools(repo, FailingCheck())
 
-    result = asyncio.run(tools["write_slide_artifact"](_ctx(), title="第1週", markdown=DECK))
+    result = refusal(
+        tools["write_slide_artifact"](ctx(), title="第1週", markdown=DECK), "check_failed"
+    )
 
-    assert result.startswith("変更していません")
     assert "測れませんでした" in result
     assert repo.recent() == []
 
@@ -306,11 +322,11 @@ def test_測れなかったときは_チェックポイントを足さずに断�
     base = _content_hash(_tools(repo), artifact_id)
     tools = _tools(repo, FailingCheck())
 
-    result = asyncio.run(
-        tools["edit_slide_artifact"](_ctx(), artifact_id, base, old_string="本文", new_string="x")
+    refusal(
+        tools["edit_slide_artifact"](ctx(), artifact_id, base, old_string="本文", new_string="x"),
+        "check_failed",
     )
 
-    assert result.startswith("変更していません")
     assert repo.get(artifact_id).current_checkpoint == 1
 
 
@@ -319,9 +335,9 @@ def test_丸ごと書き直すと_新しいチェックポイントになる(rep
     tools = _tools(repo)
     rewritten = f"{FRONT}\n## 書き直した一枚目\n"
 
-    result = _run(
+    result = run(
         tools["rewrite_slide_artifact"](
-            _ctx(),
+            ctx(),
             artifact_id=artifact_id,
             base_hash=_content_hash(tools, artifact_id),
             markdown=rewritten,
@@ -337,10 +353,11 @@ def test_ないチェックポイントに戻そうとすると_あるチェッ�
 ) -> None:
     artifact_id = repo.create(title="第1週", source=DECK)
 
-    result = asyncio.run(
+    result = refusal(
         _tools(repo)["restore_slide_artifact_checkpoint"](
-            _ctx(), artifact_id=artifact_id, checkpoint=5
-        )
+            ctx(), artifact_id=artifact_id, checkpoint=5
+        ),
+        "checkpoint_not_found",
     )
 
     assert "チェックポイント 5 はありません" in result
@@ -353,24 +370,24 @@ def test_CRLFの原稿も_LFにそろえて保存し_スライドの番号が描
     tools = _tools(repo)
     crlf = DECK.replace("\n", "\r\n")
 
-    result = _run(tools["write_slide_artifact"](_ctx("run-1"), markdown=crlf, title="第1週"))
+    result = run(tools["write_slide_artifact"](ctx("run-1"), markdown=crlf, title="第1週"))
     artifact_id = result["artifact_id"]
     assert result["slide_count"] == 3
     assert repo.get_checkpoint(artifact_id, 1) == DECK
 
     inserted = "## 足した一枚\r\n\r\n---\r\n\r\n## もう一枚"
-    _run(
+    run(
         tools["insert_slides"](
-            _ctx("run-2"),
+            ctx("run-2"),
             artifact_id=artifact_id,
             base_hash=_content_hash(tools, artifact_id),
             after=1,
             markdown=inserted,
         )
     )
-    _run(
+    run(
         tools["edit_slide_artifact"](
-            _ctx("run-3"),
+            ctx("run-3"),
             artifact_id=artifact_id,
             base_hash=_content_hash(tools, artifact_id),
             old_string="## 二枚目\r\n\r\n本文",

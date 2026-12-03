@@ -4,7 +4,7 @@ import asyncio
 import hashlib
 import json
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, Literal
 
 from pydantic_ai import RunContext
 
@@ -24,8 +24,32 @@ def source_lines(source: str) -> list[str]:
     return lines[:-1] if lines[-1] == "" else lines
 
 
+# 書くツールが断った理由のコード（結果の reason。数えたり見分けたりする側が読む）
+RefusalReason = Literal[
+    "not_found",
+    "stale",
+    "old_string_not_found",
+    "old_string_ambiguous",
+    "checkpoint_not_found",
+    "too_large",
+    "check_failed",
+    "invalid_range",
+    "would_delete_all",
+]
+
+
 class Refused(Exception):
-    """変更せずに断る（理由は AI に返す）"""
+    """変更せずに断る（理由のコードと、AI が読む文を結果に返す）"""
+
+    def __init__(self, reason: RefusalReason, message: str) -> None:
+        super().__init__(message)
+        self.reason = reason
+
+
+def _refusal(reason: RefusalReason, message: str) -> str:
+    return json.dumps(
+        {"status": "refused", "reason": reason, "message": message}, ensure_ascii=False
+    )
 
 
 class ArtifactEditor:
@@ -82,6 +106,7 @@ class ArtifactEditor:
     ) -> str:
         return json.dumps(
             {
+                "status": "saved",
                 "artifact_id": artifact_id,
                 "kind": self._kind,
                 "title": title,
@@ -96,7 +121,7 @@ class ArtifactEditor:
         try:
             fields = await self._inspect(source)
         except Refused as refused:
-            return str(refused)
+            return _refusal(refused.reason, str(refused))
         artifact_id = self._repo.create(title=title, source=source, run_id=ctx.run_id)
         return self._result(artifact_id, title, 1, source, fields)
 
@@ -111,17 +136,18 @@ class ArtifactEditor:
         async with self._locks.setdefault(artifact_id, asyncio.Lock()):
             artifact = self._repo.get(artifact_id)
             if artifact is None:
-                return self.not_found
+                return _refusal("not_found", self.not_found)
             if base_hash is not None and base_hash != content_hash(artifact.source):
-                return (
+                return _refusal(
+                    "stale",
                     "変更していません: 読んだ後に原稿が変わっています（同時に別の直しをした、学ぶ人が前のチェックポイントに戻したなど）。"
-                    f"{self._read_tool} で読み直してから直してください。"
+                    f"{self._read_tool} で読み直してから直してください。",
                 )
             try:
                 source = transform(artifact.source)
                 fields = await self._inspect(source)
             except Refused as refused:
-                return str(refused)
+                return _refusal(refused.reason, str(refused))
             checkpoint = self._repo.add_checkpoint(artifact.id, source=source, run_id=ctx.run_id)
             return self._result(artifact.id, artifact.title, checkpoint, source, fields)
 
@@ -138,12 +164,14 @@ class ArtifactEditor:
             count = source.count(old_string) if old_string else 0
             if count == 0:
                 raise Refused(
-                    f"変更していません: old_string が原稿に見つかりません。{self._read_tool} で原稿を確かめてください。"
+                    "old_string_not_found",
+                    f"変更していません: old_string が原稿に見つかりません。{self._read_tool} で原稿を確かめてください。",
                 )
             if count > 1 and not replace_all:
                 raise Refused(
+                    "old_string_ambiguous",
                     f"変更していません: old_string が {count} か所にあります。前後を含めて 1 か所に決まるようにするか、"
-                    "replace_all を true にしてください。"
+                    "replace_all を true にしてください。",
                 )
             return source.replace(old_string, new_string, -1 if replace_all else 1)
 
@@ -152,11 +180,12 @@ class ArtifactEditor:
     async def restore(self, ctx: RunContext[Any], artifact_id: str, checkpoint: int) -> str:
         artifact = self._repo.get(artifact_id)
         if artifact is None:
-            return self.not_found
+            return _refusal("not_found", self.not_found)
         source = self._repo.get_checkpoint(artifact_id, checkpoint)
         if source is None:
-            return (
+            return _refusal(
+                "checkpoint_not_found",
                 f"変更していません: チェックポイント {checkpoint} はありません。"
-                f"今は 1〜{artifact.current_checkpoint} です。"
+                f"今は 1〜{artifact.current_checkpoint} です。",
             )
         return await self.change(ctx, artifact_id, None, lambda _: source)

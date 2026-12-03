@@ -102,7 +102,7 @@ class SlideToolsMachine(RuleBasedStateMachine):
             "delete_slides", self.artifact_id, self._content_hash(), start=start, end=end
         )
         if end - start + 1 == len(self.current):
-            assert result.startswith("変更していません")
+            assert json.loads(result)["reason"] == "would_delete_all"
             return
         self.history.append(self.current[: start - 1] + self.current[end:])
 
@@ -134,7 +134,7 @@ class SlideToolsMachine(RuleBasedStateMachine):
             new_string="## 変",
         )
 
-        assert result.startswith("変更していません")
+        assert json.loads(result)["reason"] == "stale"
 
     @invariant()
     def 原稿のスライドとチェックポイントの数が模型と同じ(self) -> None:

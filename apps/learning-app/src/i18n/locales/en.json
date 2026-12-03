@@ -255,6 +255,7 @@
   "chat_tool_restore_markdown_artifact_checkpoint_running": "Restoring an earlier edit of the text material...",
   "chat_tool_restore_markdown_artifact_checkpoint_completed": "Restored an earlier edit of the text material",
   "chat_tool_open_markdown_artifact": "Open text material",
+  "chat_tool_artifact_refused": "No changes were made",
   "chat_tool_default_running": "Running tool...",
   "chat_tool_default_completed": "Tool finished",
   "chat_stream_unexpected_error": "An unexpected error occurred. Please try again later.",

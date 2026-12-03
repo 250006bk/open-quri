@@ -2120,6 +2120,11 @@ describe('useChatStream が教材の変更を知らせる', () => {
     return (await sendAndWatch(events)).slideArtifactChanged
   }
 
+  /** 書くツールが保存したときの結果 */
+  function savedResult(artifactId: string, fields: Record<string, unknown>): string {
+    return JSON.stringify({ status: 'saved', artifact_id: artifactId, checkpoint: 2, ...fields })
+  }
+
   beforeEach(() => {
     useChatStore.setState({ threads: new Map() })
   })
@@ -2129,9 +2134,9 @@ describe('useChatStream が教材の変更を知らせる', () => {
   })
 
   it('スライドのツールの結果を受け取ったときに、書き換えたスライドを知らせる', async () => {
-    const result = JSON.stringify({ artifact_id: SLIDE_ID, title: '第1週', checkpoint: 2 })
-
-    const slideArtifactChanged = await send(toolEvents('edit_slide_artifact', result))
+    const slideArtifactChanged = await send(
+      toolEvents('edit_slide_artifact', savedResult(SLIDE_ID, { title: '第1週' }))
+    )
 
     expect(slideArtifactChanged).toHaveBeenCalledExactlyOnceWith(SLIDE_ID)
   })
@@ -2142,32 +2147,39 @@ describe('useChatStream が教材の変更を知らせる', () => {
     )
     useChatStore.setState({ threads: new Map() })
     const refused = await send(
-      toolEvents('edit_slide_artifact', '変更していません: 見つかりません')
+      toolEvents(
+        'edit_slide_artifact',
+        JSON.stringify({
+          status: 'refused',
+          reason: 'stale',
+          message: '変更していません: 読んだ後に原稿が変わっています。',
+        })
+      )
     )
 
     expect(notSlides).not.toHaveBeenCalled()
     expect(refused).not.toHaveBeenCalled()
   })
 
-  it('HTML の教材のツールの結果を受け取ったときは、書き換えた HTML の教材を知らせる', async () => {
-    const result = JSON.stringify({ artifact_id: ARTIFACT_ID, kind: 'html', checkpoint: 2 })
-
-    const { slideArtifactChanged, htmlArtifactChanged } = await sendAndWatch(
-      toolEvents('edit_html_artifact', result)
+  it.each([
+    [
+      'HTML の教材のツールの結果を受け取ったときは、書き換えた HTML の教材を知らせる',
+      'html',
+      'htmlArtifactChanged',
+      'slideArtifactChanged',
+    ],
+    [
+      'テキスト教材のツールの結果を受け取ったときは、書き換えたテキスト教材を知らせる',
+      'markdown',
+      'markdownArtifactChanged',
+      'htmlArtifactChanged',
+    ],
+  ] as const)('%s', async (_, kind, changed, other) => {
+    const watched = await sendAndWatch(
+      toolEvents(`edit_${kind}_artifact`, savedResult(ARTIFACT_ID, { kind }))
     )
 
-    expect(htmlArtifactChanged).toHaveBeenCalledExactlyOnceWith(ARTIFACT_ID)
-    expect(slideArtifactChanged).not.toHaveBeenCalled()
-  })
-
-  it('テキスト教材のツールの結果を受け取ったときは、書き換えたテキスト教材を知らせる', async () => {
-    const result = JSON.stringify({ artifact_id: ARTIFACT_ID, kind: 'markdown', checkpoint: 2 })
-
-    const { htmlArtifactChanged, markdownArtifactChanged } = await sendAndWatch(
-      toolEvents('edit_markdown_artifact', result)
-    )
-
-    expect(markdownArtifactChanged).toHaveBeenCalledExactlyOnceWith(ARTIFACT_ID)
-    expect(htmlArtifactChanged).not.toHaveBeenCalled()
+    expect(watched[changed]).toHaveBeenCalledExactlyOnceWith(ARTIFACT_ID)
+    expect(watched[other]).not.toHaveBeenCalled()
   })
 })

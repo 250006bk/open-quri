@@ -245,6 +245,7 @@
   "chat_tool_restore_markdown_artifact_checkpoint_running": "पाठ सामग्री का पिछला संपादन बहाल किया जा रहा है...",
   "chat_tool_restore_markdown_artifact_checkpoint_completed": "पाठ सामग्री का पिछला संपादन बहाल हुआ",
   "chat_tool_open_markdown_artifact": "पाठ सामग्री खोलें",
+  "chat_tool_artifact_refused": "कोई बदलाव नहीं किया गया",
   "chat_tool_default_running": "टूल चल रहा है...",
   "chat_tool_default_completed": "टूल का काम पूरा हुआ",
   "chat_stream_unexpected_error": "कोई अनपेक्षित समस्या आई। कृपया कुछ देर बाद फिर से कोशिश करें।",
