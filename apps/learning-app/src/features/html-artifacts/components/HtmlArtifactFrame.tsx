@@ -17,7 +17,7 @@ export function HtmlArtifactFrame({ html, title, onReport }: Readonly<HtmlArtifa
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      // 囲った枠は opaque origin なので origin は 'null'。自分の枠の窓から届いたものだけを受け取る（窓がなければ何も受け取らない）
+      // 囲った枠は opaque origin なので origin は 'null'。自分の枠の contentWindow から届いたものだけを受け取る（contentWindow がなければ何も受け取らない）
       const frameWindow = ref.current?.contentWindow
       if (!frameWindow || event.origin !== 'null' || event.source !== frameWindow) return
       const message = readFrameMessage(event.data)

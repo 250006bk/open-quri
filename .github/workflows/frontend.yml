@@ -180,6 +180,6 @@ jobs:
       - name: Allow the Chromium sandbox
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
-      # 画面のないランナーなので、仮の画面（Xvfb）の中で窓を開く
+      # 画面のないランナーなので、仮の画面（Xvfb）の中でウィンドウを開く
       - name: Verify guards on real Electron
         run: xvfb-run --auto-servernum pnpm --filter desktop test:integration

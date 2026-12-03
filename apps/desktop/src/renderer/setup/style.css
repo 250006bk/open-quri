@@ -21,7 +21,7 @@
   }
 }
 
-/* タイトルバーを隠したので、上端を窓を動かす領域にする（learning-app の上端の行と同じ高さ） */
+/* タイトルバーを隠したので、上端を、ウィンドウを動かす領域にする（learning-app の上端の行と同じ高さ） */
 body::before {
   content: "";
   position: fixed;

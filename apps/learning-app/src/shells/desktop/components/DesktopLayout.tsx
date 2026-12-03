@@ -18,7 +18,7 @@ type DesktopLayoutProps = {
 const iconButton =
   'rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground [-webkit-app-region:no-drag]'
 
-// デスクトップ版の窓。上端の行は窓を動かす領域で、左端は macOS の信号機のボタンのために空ける（右から左の言語でも物理的な左）
+// デスクトップ版のウィンドウ。上端の行はウィンドウを動かす領域で、左端は macOS の信号機のボタンのために空ける（右から左の言語でも物理的な左）
 export function DesktopLayout({
   sidebarOpen,
   onToggleSidebar,

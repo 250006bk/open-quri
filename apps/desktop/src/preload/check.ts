@@ -1,4 +1,4 @@
-// 検査の窓のメインの枠にだけ公開する（窓の中の枠でも preload を読む設定のため）。原稿はスクリプトに埋め込まず IPC で渡し、learning-app が登録した検査に測らせる
+// 検査用のウィンドウのメインの枠にだけ公開する（ウィンドウの中の枠でも preload を読む設定のため）。原稿はスクリプトに埋め込まず IPC で渡し、learning-app が登録した検査に測らせる
 import { contextBridge, ipcRenderer } from "electron";
 
 // sandbox の preload は main のモジュールを読めないので、名前をここにも並べる（型で漏れを防ぐ）

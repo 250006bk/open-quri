@@ -1,9 +1,9 @@
-// バックエンドが生成した教材（スライド・HTML の教材）を、learning-app と同じ部品で描いて測る（画面に出さない窓で learning-app の検査を呼ぶ）
+// バックエンドが生成した教材（スライド・HTML の教材）を、learning-app と同じ部品で描いて測る（画面に出さないウィンドウで learning-app の検査を呼ぶ）
 import { BrowserWindow } from "electron";
 import path from "node:path";
 import { isolatedWebPreferences } from "./web-preferences";
 
-// 原稿が大きすぎると描くのに時間がかかり、窓の描画も重くなる（生成するスライドは 30 枚程度まで。HTML の教材は 1 つのファイルに収める）
+// 原稿が大きすぎると描くのに時間がかかり、ウィンドウの描画も重くなる（生成するスライドは 30 枚程度まで。HTML の教材は 1 つのファイルに収める）
 const MAX_SOURCE_LENGTH: Record<CheckName, number> = {
   "slide-check": 200_000,
   "html-check": 300_000,
@@ -27,7 +27,7 @@ export class Checker {
   private ready: Promise<void> | null = null;
   private nextId = 1;
   private readonly pending = new Map<number, (result: CheckResult) => void>();
-  // 1 つの窓で 1 つずつ描く（同時に描くと、測る間に別の原稿が混ざる）
+  // 1 つのウィンドウで 1 つずつ描く（同時に描くと、測る間に別の原稿が混ざる）
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -46,7 +46,7 @@ export class Checker {
     return run;
   }
 
-  // 窓が固まったりクラッシュしたりして結果が来なくても、待ちをほどき、窓を作り直す
+  // ウィンドウが固まったりクラッシュしたりして結果が来なくても、待ちをほどき、ウィンドウを作り直す
   private async runWithTimeout(source: string, deadline: number): Promise<unknown> {
     const remaining = deadline - Date.now();
     // 待っている間に期限が過ぎた要求は、バックエンドがもう結果を待っていないので描かない
@@ -92,7 +92,7 @@ export class Checker {
     window.webContents.setBackgroundThrottling(false);
     window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     window.webContents.on("will-navigate", (event) => event.preventDefault());
-    // この窓の IPC だけを受ける（ほかの窓から結果を偽って送らせない）
+    // このウィンドウの IPC だけを受ける（ほかのウィンドウから結果を偽って送らせない）
     window.webContents.ipc.on(`${this.name}:result`, (_event, id: number, result: CheckResult) => {
       this.pending.get(id)?.(result);
       this.pending.delete(id);
@@ -100,13 +100,13 @@ export class Checker {
     const registered = new Promise<void>((resolve) => {
       window.webContents.ipc.once(`${this.name}:ready`, () => resolve());
     });
-    // 描く処理が落ちたり応答しなくなったりしたら窓を閉じる（待っている検査は closed で失敗させる）
+    // 描く処理が落ちたり応答しなくなったりしたらウィンドウを閉じる（待っている検査は closed で失敗させる）
     window.webContents.on("render-process-gone", () => window.destroy());
     window.on("unresponsive", () => window.destroy());
     window.on("closed", () => {
       this.window = null;
       this.ready = null;
-      for (const resolve of this.pending.values()) resolve({ ok: false, error: "窓が閉じられた" });
+      for (const resolve of this.pending.values()) resolve({ ok: false, error: "ウィンドウが閉じられた" });
       this.pending.clear();
     });
     this.window = window;

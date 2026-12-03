@@ -69,7 +69,7 @@ describe('checkHtmlArtifact', () => {
     await expect(result).resolves.toEqual({ ...cleanReport, reported: false })
   })
 
-  it('ほかの窓から届いた結果は受け取らない', async () => {
+  it('枠の外から届いた結果は受け取らない', async () => {
     const result = checkHtmlArtifact(HTML)
     sendFrom(window, report({ completed: true }))
     sendFrom(window, check({ ...cleanReport, textLength: 99 }))
@@ -78,11 +78,11 @@ describe('checkHtmlArtifact', () => {
     await expect(result).resolves.toEqual({ ...cleanReport, reported: false })
   })
 
-  it('枠が外れて窓がないときに、送り主のない知らせが届いても受け取らない', async () => {
+  it('枠が外れて contentWindow がないときに、送り主のない知らせが届いても受け取らない', async () => {
     vi.useFakeTimers()
     const result = checkHtmlArtifact(HTML)
     const rejected = expect(result).rejects.toThrow()
-    // ブラウザでは外れた枠の contentWindow は null になるが、jsdom は窓を残すので null にして再現する
+    // ブラウザでは外れた枠の contentWindow は null になるが、jsdom は contentWindow を残すので null にして再現する
     Object.defineProperty(frame(), 'contentWindow', { value: null })
 
     sendFrom(null, check(cleanReport))

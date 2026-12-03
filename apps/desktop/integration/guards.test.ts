@@ -83,7 +83,7 @@ describe("デスクトップ版のメインプロセスと preload の守り", (
     });
   });
 
-  describe("検査の窓（AI が書いた HTML教材を、保存する前に動かして確かめる窓）", () => {
+  describe("検査用のウィンドウ（AI が書いた HTML教材を、保存する前に動かして確かめるウィンドウ）", () => {
     it("教材の枠では WebRTC を消し、検査の口を公開せず、受け口に何も届かせない", async () => {
       const running = opened();
 
@@ -96,7 +96,7 @@ describe("デスクトップ版のメインプロセスと preload の守り", (
       expect(await receivedAfterGrace(running.sinks)).toEqual([]);
     });
 
-    it("枠を外へ移らせない守りが外れても、検査の窓と同じ URL の枠には検査の口を公開しない", async () => {
+    it("枠を外へ移らせない守りが外れても、検査用のウィンドウと同じ URL の枠には検査の口を公開しない", async () => {
       const running = opened();
       const page = await openHtmlCheckWindow(running, checkedDocument(""));
       await stopKeepingSubframesInPlace(running.app);

@@ -93,7 +93,7 @@ export function watchFrameNavigations(app: ElectronApplication) {
   });
 }
 
-// file: の枠は本体の keepSubframesInPlace が作らせないので、ほかの守りを 1 枚ずつ確かめるときに、開いている窓からだけ外す
+// file: の枠は本体の keepSubframesInPlace が作らせないので、ほかの守りを 1 枚ずつ確かめるときに、開いているウィンドウからだけ外す
 export async function stopKeepingSubframesInPlace(app: ElectronApplication): Promise<void> {
   await app.evaluate(({ BrowserWindow }) => {
     for (const window of BrowserWindow.getAllWindows()) {

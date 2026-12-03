@@ -29,5 +29,5 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-// 閉じるボタンが、上端の窓を動かす帯（信号機のボタンのある高さ）より下に来る
+// 閉じるボタンが、上端のウィンドウを動かす帯（信号機のボタンのある高さ）より下に来る
 export const WithImmersivePage: Story = {}

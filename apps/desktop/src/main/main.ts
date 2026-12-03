@@ -122,7 +122,7 @@ function createWindow(): void {
     webPreferences: isolatedWebPreferences(path.join(__dirname, "..", "preload", "setup.js")),
   });
   mainWindow = window;
-  // 検査用の窓は画面に出していないので、残ると window-all-closed が来ずにアプリが終わらない
+  // 検査用のウィンドウは画面に出していないので、残ると window-all-closed が来ずにアプリが終わらない
   window.on("closed", () => {
     slideChecker.close();
     htmlChecker.close();
@@ -138,7 +138,7 @@ function createWindow(): void {
   showSetup();
 }
 
-// 読み込み中は frame の URL がまだ空のことがあるので、準備画面であることではなく app:// でないことを確かめる。枠でも preload を読むので、窓のメインの枠からであることも確かめる（教材の枠の URL は app: で始まらない）
+// 読み込み中は frame の URL がまだ空のことがあるので、準備画面であることではなく app:// でないことを確かめる。枠でも preload を読むので、ウィンドウのメインの枠からであることも確かめる（教材の枠の URL は app: で始まらない）
 function assertFromSetupPage(event: IpcMainInvokeEvent): void {
   const fromSetup =
     event.sender === mainWindow?.webContents &&
@@ -213,7 +213,7 @@ function allowMaterialsFromApp(): void {
   );
 }
 
-// 窓を足したときに掛け忘れないよう、アプリが作るすべての WebContents（メインの窓・検査の窓も）で枠を外へ移らせない
+// ウィンドウを足したときに掛け忘れないよう、アプリが作るすべての WebContents（メインのウィンドウ・検査用のウィンドウも）で枠を外へ移らせない
 app.on("web-contents-created", (_event, contents) => keepSubframesInPlace(contents));
 
 // 手元のデータ（会話・教材のフォルダ）に書くバックエンドが 2 つ動かないよう、アプリは 1 つだけ起動する

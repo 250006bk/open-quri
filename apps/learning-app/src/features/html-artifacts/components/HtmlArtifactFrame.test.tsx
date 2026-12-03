@@ -35,10 +35,10 @@ describe('HtmlArtifactFrame', () => {
     expect(onReport).toHaveBeenCalledExactlyOnceWith({ completed: true, score: 4, maxScore: 5 })
   })
 
-  it('枠が外れて窓がないときに、送り主のない知らせが届いても受け取らない', () => {
+  it('枠が外れて contentWindow がないときに、送り主のない知らせが届いても受け取らない', () => {
     const onReport = vi.fn()
     render(<HtmlArtifactFrame html={HTML} title="二分探索" onReport={onReport} />)
-    // ブラウザでは外れた枠の contentWindow は null になるが、jsdom は窓を残すので null にして再現する
+    // ブラウザでは外れた枠の contentWindow は null になるが、jsdom は contentWindow を残すので null にして再現する
     Object.defineProperty(screen.getByTitle('二分探索'), 'contentWindow', { value: null })
 
     sendFrom(null, report({ completed: true }))

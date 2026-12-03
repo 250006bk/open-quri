@@ -11,9 +11,9 @@ const builtDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../
 
 export interface RunningApp {
   app: ElectronApplication;
-  /** メインの窓。起動した直後は準備画面 */
+  /** メインのウィンドウ。起動した直後は準備画面 */
   page: Page;
-  /** 窓（枠も含む）のコンソールに出たもの。CSP や sandbox が止めたことはここに出る */
+  /** ウィンドウ（枠も含む）のコンソールに出たもの。CSP や sandbox が止めたことはここに出る */
   consoleMessages: string[];
   /** バックエンドの代わりのプログラムから、メインプロセスへ 1 行送らせる（バックエンドが検査を頼むのと同じ経路） */
   sendFromBackend(message: object): void;
@@ -92,7 +92,7 @@ export async function launchApp(): Promise<RunningApp> {
       })
       .catch(withLayout("本体を起動できませんでした"));
     app = launched;
-    const page = await launched.firstWindow().catch(withLayout("本体の窓が開きませんでした"));
+    const page = await launched.firstWindow().catch(withLayout("本体のウィンドウが開きませんでした"));
     const consoleMessages: string[] = [];
     page.on("console", (message) => consoleMessages.push(`[${message.type()}] ${message.text()}`));
     await page.waitForLoadState();
@@ -118,7 +118,7 @@ export async function launchApp(): Promise<RunningApp> {
       close: () => dispose(launched, root),
     };
   } catch (error) {
-    // 窓が開く前に失敗すると呼び出し側は close を呼べないので、ここで片付ける（片付けの失敗で元の失敗を隠さない）
+    // ウィンドウが開く前に失敗すると呼び出し側は close を呼べないので、ここで片付ける（片付けの失敗で元の失敗を隠さない）
     await dispose(app, root).catch(() => undefined);
     throw error;
   }

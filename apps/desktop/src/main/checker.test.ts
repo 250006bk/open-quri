@@ -1,4 +1,4 @@
-// 画面に出さない窓で描いて測る待ち行列のテスト（Electron の窓と IPC は偽物に置き換え、時計を進めて確かめる）
+// 画面に出さないウィンドウで描いて測る待ち行列のテスト（Electron のウィンドウと IPC は偽物に置き換え、時計を進めて確かめる）
 import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -43,7 +43,7 @@ class FakeWindow extends EventEmitter {
     this.emit("closed");
   }
 
-  /** 窓の中の検査が受け付けられるようになった */
+  /** ウィンドウの中の検査が受け付けられるようになった */
   ready(name: CheckName = "slide-check"): void {
     this.ipcEvents.emit(`${name}:ready`);
   }
@@ -74,7 +74,7 @@ describe("Checker", () => {
     vi.useRealTimers();
   });
 
-  it("窓で描いて測った結果を返す", async () => {
+  it("ウィンドウで描いて測った結果を返す", async () => {
     const checker = new Checker("app://quri", "slide-check");
     const result = checker.check("## A");
     await settle();
@@ -98,7 +98,7 @@ describe("Checker", () => {
     FakeWindow.created[0].ready();
     await settle();
 
-    // 受け付けてから 55 秒で、応答しない窓を閉じ、待っていた後続も期限切れになる
+    // 受け付けてから 55 秒で、応答しないウィンドウを閉じ、待っていた後続も期限切れになる
     await vi.advanceTimersByTimeAsync(55_000);
 
     expect(await Promise.all(failures)).toEqual([
@@ -106,12 +106,12 @@ describe("Checker", () => {
       "slide-check: 前の検査を待つ間に時間切れになりました",
     ]);
     expect(FakeWindow.created[0].isDestroyed()).toBe(true);
-    // 期限を過ぎた後続は描かない（新しい窓も開かず、原稿も送らない）
+    // 期限を過ぎた後続は描かない（新しいウィンドウも開かず、原稿も送らない）
     expect(FakeWindow.created).toHaveLength(1);
     expect(FakeWindow.created[0].sent.map((s) => s.markdown)).toEqual(["## A"]);
   });
 
-  it("前の検査が時間切れになっても、期限の残っている後続は新しい窓で描いて測る", async () => {
+  it("前の検査が時間切れになっても、期限の残っている後続は新しいウィンドウで描いて測る", async () => {
     const checker = new Checker("app://quri", "slide-check");
     const first = checker.check("## A").catch((e: Error) => e.message);
     await settle();
@@ -131,7 +131,7 @@ describe("Checker", () => {
     expect(next.sent.map((s) => s.markdown)).toEqual(["## B"]);
   });
 
-  it("描く処理が落ちたら、その検査を失敗させ、次の検査は新しい窓で続ける", async () => {
+  it("描く処理が落ちたら、その検査を失敗させ、次の検査は新しいウィンドウで続ける", async () => {
     const checker = new Checker("app://quri", "slide-check");
     const first = checker.check("## A").catch((e: Error) => e.message);
     await settle();
@@ -140,7 +140,7 @@ describe("Checker", () => {
 
     FakeWindow.created[0].crash();
 
-    expect(await first).toBe("slide-check: 描いて測れませんでした: 窓が閉じられた");
+    expect(await first).toBe("slide-check: 描いて測れませんでした: ウィンドウが閉じられた");
     const second = checker.check("## B");
     await settle();
     const next = FakeWindow.created[1];
@@ -150,7 +150,7 @@ describe("Checker", () => {
     await expect(second).resolves.toMatchObject({ slides: 1 });
   });
 
-  it("大きすぎる原稿は、窓を開かずに断る", async () => {
+  it("大きすぎる原稿は、ウィンドウを開かずに断る", async () => {
     const checker = new Checker("app://quri", "slide-check");
 
     await expect(checker.check("a".repeat(200_001))).rejects.toThrow("slide-check: 原稿が大きすぎます");

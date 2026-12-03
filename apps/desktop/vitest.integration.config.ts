@@ -5,7 +5,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["integration/**/*.test.ts"],
-    // 窓を 1 つずつ開く（画面のないサーバーを分け合うので、並べて動かさない）
+    // ウィンドウを 1 つずつ開く（画面のないサーバーを分け合うので、並べて動かさない）
     fileParallelism: false,
     testTimeout: 30_000,
     // 初回は Electron 本体の取得を待つ

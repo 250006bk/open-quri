@@ -28,7 +28,7 @@ async function enableMocking() {
   })
 }
 
-// エントリポイント（Web 版・デスクトップ版）から、窓の配置を受け持つシェルを渡して起動する
+// エントリポイント（Web 版・デスクトップ版）から、画面の配置を受け持つシェルを渡して起動する
 export function startApp(shell: Shell): void {
   // Apply persisted theme before first render
   useThemeStore.getState()

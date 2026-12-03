@@ -11,7 +11,7 @@ describe('startCheck', () => {
   it.each([
     ['?slide-check', checkSlides],
     ['?html-check', checkHtmlArtifact],
-  ])('検査の窓（%s）では、その検査を preload の口に登録する', (search, check) => {
+  ])('検査用のウィンドウ（%s）では、その検査を preload の口に登録する', (search, check) => {
     const register = vi.fn()
     window.quriCheckHost = { register }
 
@@ -19,7 +19,7 @@ describe('startCheck', () => {
     expect(register).toHaveBeenCalledExactlyOnceWith(check)
   })
 
-  it('検査の窓でなければ何も登録せず、アプリを起動させる', () => {
+  it('検査用のウィンドウでなければ何も登録せず、アプリを起動させる', () => {
     const register = vi.fn()
     window.quriCheckHost = { register }
 

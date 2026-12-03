@@ -2,7 +2,7 @@ import { createContext, createElement, useContext, type ReactElement } from 'rea
 import { Outlet } from 'react-router-dom'
 import WebShell from '@/shells/web/WebShell'
 
-// ルートの枠。layout はサイドバーなどの窓の配置、fullScreen は全画面のページ（教材・クイズ）の枠
+// ルートの枠。layout はサイドバーなどの画面の配置、fullScreen は全画面のページ（教材・クイズ）の枠
 export type Shell = {
   layout: ReactElement
   fullScreen: ReactElement

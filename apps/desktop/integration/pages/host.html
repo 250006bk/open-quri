@@ -6,7 +6,7 @@
   window.reports = [];
   addEventListener("message", (event) => window.reports.push(event.data));
 
-  // 検査の窓として開かれたら、届いた原稿を learning-app の検査と同じ囲い（sandbox="allow-scripts" の枠の srcdoc）に入れる。枠の文書はテストが組み立てて、原稿として送る
+  // 検査用のウィンドウとして開かれたら、届いた原稿を learning-app の検査と同じ囲い（sandbox="allow-scripts" の枠の srcdoc）に入れる。枠の文書はテストが組み立てて、原稿として送る
   window.quriCheckHost?.register(async (source) => {
     const frame = document.createElement("iframe");
     frame.setAttribute("sandbox", "allow-scripts");

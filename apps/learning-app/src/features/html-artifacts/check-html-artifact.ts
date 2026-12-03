@@ -11,7 +11,7 @@ const CHECK_WIDTH = 360
 export function checkHtmlArtifact(html: string): Promise<HtmlCheckReport> {
   const iframe = document.createElement('iframe')
   iframe.setAttribute('sandbox', 'allow-scripts')
-  // 画面の外の別オリジンの枠は rAF が止まりタイマーも間引かれる（Electron 44 で確認）ので、何も描かない検査の窓の左上に狭い画面の大きさで置く
+  // 画面の外の別オリジンの枠は rAF が止まりタイマーも間引かれる（Electron 44 で確認）ので、何も描かない検査用のウィンドウの左上に狭い画面の大きさで置く
   iframe.style.cssText = `position:fixed;left:0;top:0;width:${CHECK_WIDTH}px;height:720px;border:0;pointer-events:none`
   iframe.srcdoc = buildFrameDocument(html, { check: true })
 
@@ -21,7 +21,7 @@ export function checkHtmlArtifact(html: string): Promise<HtmlCheckReport> {
   let reported = false
   const report = new Promise<HtmlCheckReport>((resolve, reject) => {
     onMessage = (event) => {
-      // 枠が外れて窓が null のとき、送り主のない知らせ（source も null）を通さない
+      // 枠が外れて contentWindow が null のとき、送り主のない知らせ（source も null）を通さない
       const frameWindow = iframe.contentWindow
       if (!frameWindow || event.origin !== 'null' || event.source !== frameWindow) return
       const message = readFrameMessage(event.data)

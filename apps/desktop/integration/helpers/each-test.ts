@@ -17,7 +17,7 @@ export function openForEachTest(): () => Opened {
 
   // 開けなかったものや前のテストで閉じたものを閉じ直さないよう、閉じたら忘れる。アプリを閉じるのに失敗しても、受け口は閉じる
   afterEach(async ({ task }) => {
-    // 実物の Electron は環境で振る舞いが変わりうるので、落ちたときは窓のコンソールも見せる
+    // 実物の Electron は環境で振る舞いが変わりうるので、落ちたときはウィンドウのコンソールも見せる
     if (launched && task.result?.state === "fail") {
       console.error(launched.consoleMessages.join("\n"));
     }

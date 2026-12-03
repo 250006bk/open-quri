@@ -7,7 +7,7 @@ const pagesDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../
 /** 枠からの知らせを並べるだけのページ。app://quri/ でも file: でも、テストの親のページにする */
 export const hostPage = path.join(pagesDir, "host.html");
 
-/** 親のページ（host.html）の窓。枠から届いた知らせを reports に並べる */
+/** 親のページ（host.html）の `window`。枠から届いた知らせを reports に並べる */
 export type HostWindow = Window & { reports: Record<string, unknown>[] };
 
 /** 見えたものを親のページへ知らせるだけのページ。file: の枠にする */
