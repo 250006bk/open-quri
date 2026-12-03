@@ -190,10 +190,9 @@ export default defineConfig(({ mode }) => ({
         '**/*.d.ts',
         '**/mocks/**',
         '**/*.stories.{ts,tsx}',
-        // API・Router・Suspense を統合したページやサイドバーはモックが多く価値が薄いため、E2E で担保する
+        // API・Router・Suspense を統合したページはモックが多く価値が薄いため、E2E で担保する
         'src/pages/LecturePage.tsx',
         'src/pages/MaterialPage.tsx',
-        'src/features/course/components/MaterialSidebar.tsx',
         // shadcn/ui ラッパー: ロジックなし、Radix に委譲するのみ
         'src/components/ui/dropdown-menu.tsx',
       ],
