@@ -240,23 +240,3 @@ def test_読んでいる途中に同じ返事のチェックポイントを書�
 
     assert results[0] is not None
     assert results[0].source in {"## 一度目", "## 二度目"}
-
-
-def test_チェックポイントのファイル名を一覧に持たない前の形式のフォルダも_読んで直せる(
-    tmp_path: Path, repo: ArtifactRepository
-) -> None:
-    artifact_id = "00000000-0000-4000-8000-000000000001"
-    folder = tmp_path / "materials" / artifact_id
-    (folder / ".local" / "checkpoints").mkdir(parents=True)
-    (folder / "manifest.json").write_text(
-        json.dumps({"format_version": 1, "kind": "slides", "title": "前の形式"})
-    )
-    (folder / ".local" / "checkpoints.json").write_text(
-        json.dumps([{"checkpoint": 1, "created_at": "2026-11-01T00:00:00+00:00"}])
-    )
-    (folder / ".local" / "checkpoints" / "1.md").write_text("## 前の形式")
-
-    assert repo.get(artifact_id).source == "## 前の形式"
-    assert repo.add_checkpoint(artifact_id, source="## 直した") == 2
-    assert repo.get_checkpoint(artifact_id, 1) == "## 前の形式"
-    assert repo.get(artifact_id).source == "## 直した"

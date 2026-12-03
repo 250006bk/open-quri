@@ -145,8 +145,9 @@ class ArtifactRepository:
 
     # API は最新の原稿のファイル（書き出しやほかのアプリで開くための写し）ではなく、一覧が指すチェックポイントから読む
     def _read_checkpoint(self, folder: FilePath, entry: dict[str, Any]) -> str:
-        file = entry.get("file", f"{entry['checkpoint']}{self._kind.extension}")
-        return (folder / _LOCAL / "checkpoints" / file).read_text(encoding="utf-8", newline="")
+        return (folder / _LOCAL / "checkpoints" / entry["file"]).read_text(
+            encoding="utf-8", newline=""
+        )
 
     def create(self, *, title: str, source: str, run_id: str | None = None) -> str:
         artifact_id = str(uuid.uuid4())
