@@ -464,33 +464,23 @@ describe('LecturePage', () => {
   })
 
   it('表示設定がオンの教材だけ、選択されたドキュメントの改訂日時を time 要素で表示する', async () => {
+    const [slides] = mockMaterials
+    const revisedAt = '2026-12-06T14:30:00+09:00'
     const materials = [
       {
+        ...slides,
         id: 'mat-shown',
-        title: '日時を表示する教材',
-        document_type: 'file',
-        file_type: 'pdf',
-        external_url: null,
-        indexing_status: 'indexed',
-        revised_at: '2026-03-01T10:00:00+09:00',
         revision_date_display_enabled: true,
         document: {
           id: 'doc-ja',
           locale: 'ja',
-          title: '日時を表示する教材',
+          title: slides.title,
           indexing_status: 'indexed',
-          revised_at: '2026-12-06T14:30:00+09:00',
+          revised_at: revisedAt,
         },
       },
-      {
-        id: 'mat-hidden',
-        title: '日時を表示しない教材',
-        document_type: 'file',
-        file_type: 'pdf',
-        external_url: null,
-        indexing_status: 'indexed',
-        revised_at: '2026-03-01T10:00:00+09:00',
-      },
+      // 表示設定の項目を返さない旧サーバーの応答
+      { ...slides, id: 'mat-hidden', title: '日時を表示しない教材' },
     ]
     mockApiGet.mockImplementation((url: string) => {
       if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
@@ -507,7 +497,7 @@ describe('LecturePage', () => {
     await screen.findByText('日時を表示しない教材')
     const times = container.querySelectorAll('time')
     expect(times).toHaveLength(1)
-    expect(times[0]).toHaveAttribute('datetime', '2026-12-06T14:30:00+09:00')
+    expect(times[0]).toHaveAttribute('datetime', revisedAt)
   })
 
   describe('document', () => {
