@@ -2,6 +2,7 @@ import { app, net } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import type { Backend } from "./backend";
+import type { AccessTokenResult } from "./cloud-auth";
 import { cloudApiUrl } from "./config";
 
 // learning-app のビルド。配布用のアプリでは Resources/web-dist に同梱する
@@ -43,21 +44,25 @@ function serveStatic(pathname: string): Response {
 async function forwardToCloud(
   request: Request,
   url: URL,
-  accessToken: () => string | null,
+  accessToken: () => Promise<AccessTokenResult>,
   onLoginRequired: () => void,
   onTokenRejected: () => void,
 ): Promise<Response> {
-  const token = accessToken();
-  if (!token) {
-    // ログインしていない（期限切れ、保存した情報を読めないなど）なら、クラウドに送らず準備画面へ戻す
+  const token = await accessToken();
+  if (token.kind === "login_required") {
+    // ログインしていない（更新用トークンが拒まれた、保存した情報を読めないなど）なら、クラウドに送らず準備画面へ戻す
     onLoginRequired();
     return Response.json({ detail: "Quri にログインしてください。" }, { status: 401 });
+  }
+  if (token.kind === "unavailable") {
+    // AuthKit に届かないだけなら、準備画面には戻さない（ログイン情報は残っていて、次の要求で取り直す）
+    return Response.json({ detail: "Quri のログインを確かめられませんでした。" }, { status: 502 });
   }
   const headers = new Headers();
   for (const [name, value] of request.headers) {
     if (!DROPPED_HEADERS.has(name.toLowerCase())) headers.set(name, value);
   }
-  headers.set("authorization", `Bearer ${token}`);
+  headers.set("authorization", `Bearer ${token.token}`);
   const hasBody = !["GET", "HEAD"].includes(request.method);
   const response = await net.fetch(`${cloudApiUrl}${url.pathname}${url.search}`, {
     method: request.method,
@@ -137,7 +142,8 @@ async function forwardToBackend(request: Request, url: URL, backend: Backend): P
 
 export function createHandler(options: {
   backend: Backend;
-  accessToken: () => string | null;
+  // 期限が切れていれば取り直す
+  accessToken: () => Promise<AccessTokenResult>;
   // ログインしていないとき
   onLoginRequired: () => void;
   // クラウドがトークンを拒否したとき（401）

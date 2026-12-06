@@ -11,9 +11,10 @@ import {
   shell,
 } from "electron";
 import path from "node:path";
-import { Backend, type CloudGetRequest } from "./backend";
+import { Backend } from "./backend";
 import { Checker } from "./checker";
 import * as cloudAuth from "./cloud-auth";
+import { createCloudGet } from "./cloud-get";
 import { cloudApiUrl, materialsOrigin, invalidSettings } from "./config";
 import { createHandler } from "./router";
 import { keepSubframesInPlace } from "./subframes";
@@ -22,8 +23,6 @@ import { isolatedWebPreferences } from "./web-preferences";
 const APP_ORIGIN = "app://quri";
 // バックエンドが開いてよい URL（ChatGPT のサインイン画面だけ）
 const CHATGPT_SIGN_IN_HOST = "auth.openai.com";
-// バックエンドがクラウドから読んでよいもの（講座と講義の詳細だけ）。「..」などで外れないよう、slug の文字も絞る
-const BACKEND_READABLE_PATH = /^\/v1\/courses\/[\w-]+(\/lectures\/[\w-]+)?$/;
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -51,31 +50,17 @@ function showSetup(): void {
 
 // 捨てないと、ローカルの有効期限内は「ログイン済み」と表示され、ログインのボタンが出ない
 function rejectCloudLogin(): void {
-  cloudAuth.logout();
+  void cloudAuth.logout();
   setTimeout(showSetup, 0);
 }
 
-// バックエンドがクラウドの Quri を読むとき（講座・講義の名前など）は、main がトークンを付けて取りに行く
-async function cloudGet({ request_id, path: apiPath }: CloudGetRequest): Promise<void> {
-  let result: { request_id: string; status: number; body: unknown };
-  try {
-    if (!BACKEND_READABLE_PATH.test(apiPath)) throw new Error(`許可していないパス: ${apiPath}`);
-    const target = new URL(apiPath, cloudApiUrl);
-    const response = await net.fetch(target.toString(), {
-      headers: { authorization: `Bearer ${cloudAuth.accessToken()}` },
-    });
-    if (response.status === 401) rejectCloudLogin();
-    result = {
-      request_id,
-      status: response.status,
-      body: response.ok ? await response.json() : null,
-    };
-  } catch (error) {
-    console.error("[cloud_get]", error);
-    result = { request_id, status: 502, body: null };
-  }
-  backend.write({ method: "cloud_result", params: result });
-}
+const cloudGet = createCloudGet({
+  apiUrl: cloudApiUrl,
+  accessToken: () => cloudAuth.accessToken(),
+  fetch: (url, init) => net.fetch(url, init),
+  onLoginRequired: () => setTimeout(showSetup, 0),
+  onTokenRejected: rejectCloudLogin,
+});
 
 // バックエンドが生成した教材を、learning-app と同じ部品で描いて測り、結果を method で返す
 async function runCheck(
@@ -95,7 +80,10 @@ async function runCheck(
 
 function startBackend(): void {
   backend = new Backend({
-    onCloudGet: (request) => void cloudGet(request),
+    onCloudGet: ({ request_id, path: apiPath }) =>
+      void cloudGet(apiPath).then((result) =>
+        backend.write({ method: "cloud_result", params: { request_id, ...result } }),
+      ),
     onSlideCheck: ({ request_id, markdown }) =>
       void runCheck(slideChecker, "slide_check_result", request_id, markdown),
     onHtmlCheck: ({ request_id, html }) =>
@@ -151,7 +139,8 @@ ipcMain.handle("setup:status", async (event): Promise<SetupStatus> => {
   assertFromSetupPage(event);
   const chatgpt = await backend.call("status");
   return {
-    quriSignedIn: cloudAuth.accessToken() !== null,
+    // AuthKit に届かないだけのときは、ログイン済みとして扱う（ログインし直しを求めない）
+    quriSignedIn: (await cloudAuth.accessToken()).kind !== "login_required",
     quriLoginUnreadable: cloudAuth.storedLoginUnreadable(),
     chatgpt: {
       signed_in: chatgpt?.signed_in === true,

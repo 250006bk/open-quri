@@ -70,7 +70,7 @@ pnpm typecheck   # 型検査だけ
 準備画面で次の 2 つを済ませると、「Quri を開く」で learning-app が開きます。
 
 1. **Quri にログイン**: OS のブラウザで WorkOS AuthKit が開きます。表示されたコードを確かめて承認してください
-   （更新用トークンは要求しないので、期限が切れたらログインし直します）
+   （アクセストークンの期限が切れたら、更新用トークンで取り直します。取り直せないときだけログインし直します）
 2. **ChatGPT に接続**: **個人の Plus / Pro** のアカウントで「Quri Desktop (dev)」にプランの利用を許可してください。
    組織のワークスペース（Business・Enterprise・Edu）は `3p_delegated_access_policy_denied` で断られることがあります
 

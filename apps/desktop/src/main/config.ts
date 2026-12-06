@@ -37,10 +37,16 @@ if (authkitDomain && !/^[a-z0-9.-]+$/i.test(authkitDomain)) {
   invalidSettings.push("QURI_CLOUD_AUTHKIT_DOMAIN（ホスト名だけを指定してください）");
 }
 
+const authkitOrigin = `https://${authkitDomain}`;
+
+// エンドポイントと要求の scope はここにまとめる（Connect から User Management に移るときは、ここだけを直す）
 export const authkit = {
-  // Device Authorization Flow のエンドポイントの起点
-  origin: `https://${authkitDomain}`,
+  // 確認画面の URL がこのオリジンのものかを確かめる
+  origin: authkitOrigin,
   clientId: setting("QURI_CLOUD_AUTHKIT_CLIENT_ID"),
-  // 更新用トークンは要求しない（期限が切れたらログインし直す）
-  scope: "openid profile",
+  // offline_access で更新用トークンを受け取り、アクセストークンの期限が切れたら取り直す
+  scope: "openid profile offline_access",
+  deviceAuthorizationUrl: `${authkitOrigin}/oauth2/device_authorization`,
+  tokenUrl: `${authkitOrigin}/oauth2/token`,
+  revocationUrl: `${authkitOrigin}/oauth2/revoke`,
 };
