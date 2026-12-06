@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { Ban, ExternalLink, FileText } from 'lucide-react'
 import { useTranslation } from '@/i18n/messages'
+import { formatRevisedAt } from '@/lib/date'
+import { useLocaleStore } from '@/stores/localeStore'
 import { ContentCard } from './content-card'
 import { MaterialCard } from './material-card'
 import type { MaterialCardProps } from './material-card'
@@ -21,7 +23,10 @@ export function MaterialGrid({
   return (
     <div
       className={
-        materialCardLayout ? 'grid grid-cols-1 gap-3 sm:grid-cols-3' : 'grid gap-3 sm:grid-cols-2'
+        // group 名は MaterialCard のメタ情報行が、一覧内に日時の行があるかを :has() で調べるために使う
+        materialCardLayout
+          ? 'group/material-grid grid grid-cols-1 gap-3 sm:grid-cols-3'
+          : 'grid gap-3 sm:grid-cols-2'
       }
     >
       {children}
@@ -44,6 +49,7 @@ export function MaterialListCard({ materialCardLayout, ...card }: MaterialListCa
       }
       label={card.title}
       description={card.description}
+      detail={card.detail}
       notice={card.notice}
       actions={card.actions}
       onClick={card.onClick}
@@ -60,6 +66,8 @@ export type MaterialListItemProps = {
     externalUrl: string | null
     /** インデックス処理が skipped の教材には、チャット参照対象外の注記を出す */
     isIndexingSkipped: boolean
+    /** 受講生に表示する改訂日時 (ISO 8601)。表示設定がオンの教材だけ設定する */
+    displayedRevisedAt?: string
   }
   materialCardLayout: boolean
   /** ファイル教材のカード右端に置く操作要素（ダウンロードボタン等） */
@@ -81,11 +89,20 @@ export function MaterialListItem({
   onThumbnailError,
 }: MaterialListItemProps) {
   const t = useTranslation()
+  const locale = useLocaleStore((s) => s.locale)
   const notice = material.isIndexingSkipped ? (
     <>
       {!materialCardLayout && <Ban className="size-3 shrink-0" aria-hidden="true" />}
       <span>{t('material_chat_unsupported_notice')}</span>
     </>
+  ) : undefined
+  const detail = material.displayedRevisedAt ? (
+    <time dateTime={material.displayedRevisedAt}>
+      {t('material_revised_at', {
+        // 日付と時刻の間で折り返さず、ラベルと日時の間で折り返すため通常の空白を NBSP にする
+        datetime: formatRevisedAt(material.displayedRevisedAt, locale).replaceAll(' ', '\u00A0'),
+      })}
+    </time>
   ) : undefined
   const card = {
     materialCardLayout,
@@ -94,6 +111,7 @@ export function MaterialListItem({
     fileType: material.fileType,
     thumbnailUrl: material.thumbnailUrl,
     notice,
+    detail,
   }
 
   if (material.documentType !== 'link') {

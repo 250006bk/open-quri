@@ -147,6 +147,7 @@
   "material_chat_placeholder": "اكتب سؤالك…",
   "material_warning_aria": "تحذير بشأن المادة التعليمية",
   "material_chat_unsupported_notice": "المحادثة حول هذه المادة التعليمية غير مدعومة حاليًا.",
+  "material_revised_at": "آخر تحديث: {datetime}",
   "material_unavailable_content": "هذا المحتوى غير متاح",
   "material_document_unavailable": "لم تعد هذه المادة التعليمية متاحة.",
   "material_preview_load_error": "تعذّر تحميل المادة التعليمية",

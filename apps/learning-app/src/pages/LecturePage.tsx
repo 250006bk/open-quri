@@ -21,7 +21,7 @@ import { useMaterialDownloadQueue } from '@/features/course'
 import { isMaterialCardLayoutEnabled } from '@/lib/materialCardLayoutFlag'
 import { useRecommendedQuestions } from '@/features/recommendations'
 import { fileTypeLabel } from '@/lib/file-type-label'
-import { selectedMaterialDocument } from '@/lib/material-document'
+import { displayedRevisedAt, selectedMaterialDocument } from '@/lib/material-document'
 import { useTranslation } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
 import { resolveTopicName } from '@/lib/i18n'
@@ -122,6 +122,7 @@ function LectureContent({ courseSlug, lectureSlug }: { courseSlug: string; lectu
           description: fileTypeLabel(m.document_type, m.file_type, t),
           externalUrl: m.external_url ?? null,
           isIndexingSkipped: m.indexing_status === 'skipped',
+          displayedRevisedAt: displayedRevisedAt(m),
           downloadable: m.downloadable,
         }
       }),

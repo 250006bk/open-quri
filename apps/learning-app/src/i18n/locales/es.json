@@ -137,6 +137,7 @@
   "material_chat_recent_heading": "Chats recientes",
   "material_chat_placeholder": "Escribe tu pregunta…",
   "material_chat_unsupported_notice": "Por ahora no se pueden hacer preguntas sobre este material en el chat.",
+  "material_revised_at": "Actualizado el {datetime}",
   "material_unavailable_content": "Este contenido no está disponible",
   "material_document_unavailable": "Este material ya no está disponible.",
   "material_preview_load_error": "No se pudo cargar el material",

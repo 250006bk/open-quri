@@ -84,3 +84,35 @@ describe('MaterialListItem の外部リンク', () => {
     }
   )
 })
+
+describe('MaterialListItem の最終更新日時', () => {
+  const revisedAt = '2026-12-06T14:30:00+09:00'
+  const material = { ...baseProps, externalUrl: null, isIndexingSkipped: false }
+
+  it.each([false, true])(
+    '新レイアウト=%sでも displayedRevisedAt があれば time 要素に ISO 文字列と文言を表示する',
+    (materialCardLayout) => {
+      const { container } = render(
+        <MaterialListItem
+          material={{ ...material, displayedRevisedAt: revisedAt }}
+          materialCardLayout={materialCardLayout}
+        />
+      )
+
+      const time = container.querySelector('time')
+      expect(time).toHaveAttribute('datetime', revisedAt)
+      expect(time).toHaveTextContent('最終更新')
+    }
+  )
+
+  it.each([false, true])(
+    '新レイアウト=%sでも displayedRevisedAt が無ければ time 要素を出さない',
+    (materialCardLayout) => {
+      const { container } = render(
+        <MaterialListItem material={material} materialCardLayout={materialCardLayout} />
+      )
+
+      expect(container.querySelector('time')).toBeNull()
+    }
+  )
+})

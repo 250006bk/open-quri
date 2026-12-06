@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect } from 'storybook/test'
 import { longMaterialTitles, mockPdfCoverUrl } from '@/stories/fixtures/material-card-story-data'
 import { LectureMaterialSection } from './lecture-material-section'
 import type { MaterialItem } from './lecture-material-section'
@@ -183,5 +184,55 @@ export const MaterialCardLayoutWithNotices: Story = {
     ],
     materialCardLayout: true,
     onDownloadMaterials: () => {},
+  },
+}
+
+const revisedAtMaterials: MaterialItem[] = [
+  { ...slide, displayedRevisedAt: '2026-12-06T14:30:00+09:00' },
+  { ...handout, id: 'revised-handout' },
+  { ...notebook, isIndexingSkipped: true, displayedRevisedAt: '2026-11-20T09:05:00+09:00' },
+  { ...paperLink, displayedRevisedAt: '2026-10-01T18:00:00+09:00' },
+  { ...restricted, downloadable: false },
+]
+
+/** 旧レイアウトでは、日時を表示する教材だけ説明の下に最終更新の行が増える。日時はブラウザのタイムゾーンで表示される */
+export const WithRevisedAt: Story = {
+  args: {
+    materials: revisedAtMaterials,
+    onDownloadMaterials: () => {},
+    onDownloadAllMaterials: () => {},
+  },
+}
+
+/** 新レイアウトでは、日時を表示する教材だけメタ情報行が 2 行になる。日時はブラウザのタイムゾーンで表示される */
+export const MaterialCardLayoutWithRevisedAt: Story = {
+  args: {
+    materials: revisedAtMaterials,
+    materialCardLayout: true,
+    onDownloadMaterials: () => {},
+    onDownloadAllMaterials: () => {},
+  },
+  // 3 列（sm 以上）かつ日時が 1 行に収まる幅で描画する。狭いと日時が折り返し、行の高さの比較が成り立たない
+  globals: { viewport: { value: 'tablet' } },
+  decorators: [
+    (Story) => (
+      <div className="w-[768px]">
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    // 表紙は各カード本体の最後の子要素
+    const tops = Array.from(canvasElement.querySelectorAll('[data-card-body] > :last-child')).map(
+      (cover) => cover.getBoundingClientRect().top
+    )
+    const firstRow = tops.slice(0, 3)
+    const spread = Math.max(...firstRow) - Math.min(...firstRow)
+    // 1 列になると比較が意味を失うため、1 行目の 3 枚が横に並んでいること（日時あり・なし・ありの混在）を前提にする
+    await expect(firstRow).toHaveLength(3)
+    await expect(canvasElement.querySelectorAll('[data-material-detail]').length).toBeGreaterThan(0)
+    await expect(Math.abs(tops[3] - tops[0])).toBeGreaterThan(1)
+    // 日時の有無にかかわらず、同じ行のカードの表紙の上端が揃う
+    await expect(spread).toBeLessThan(1)
   },
 }

@@ -17,3 +17,11 @@ export function formatScheduleParts(
   })
   return { date, time: `${hours}:${minutes}` }
 }
+
+/** 教材の最終更新日時。ブラウザのタイムゾーンに変換し、表示言語の書式で日付と時刻を分まで出す。例: ja `2026/12/06 14:30` */
+export function formatRevisedAt(isoDate: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(toUiLocale(locale), {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(isoDate))
+}

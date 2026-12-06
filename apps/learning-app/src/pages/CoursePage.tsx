@@ -19,7 +19,7 @@ import {
 import { isMaterialCardLayoutEnabled } from '@/lib/materialCardLayoutFlag'
 import { useRecommendedQuestions } from '@/features/recommendations'
 import { fileTypeLabel } from '@/lib/file-type-label'
-import { selectedMaterialDocument } from '@/lib/material-document'
+import { displayedRevisedAt, selectedMaterialDocument } from '@/lib/material-document'
 import { useTranslation } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
 import { isCourseClosed } from '@/lib/course-closure'
@@ -100,6 +100,7 @@ function CourseContent({ courseSlug }: { courseSlug: string }) {
           description: fileTypeLabel(m.document_type, m.file_type, t),
           externalUrl: m.external_url ?? null,
           isIndexingSkipped: m.indexing_status === 'skipped',
+          displayedRevisedAt: displayedRevisedAt(m),
         }
       }),
     [materialsData, t]

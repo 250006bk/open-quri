@@ -14,6 +14,8 @@ export type MaterialCardProps = {
   fileType: MaterialFileType
   thumbnailUrl: string | null
   description?: string
+  /** description の下の 2 行目に出す補足情報（例: 最終更新日時）。 */
+  detail?: ReactNode
   /** メタ情報行の先頭に置く警告アイコンから表示する内容。 */
   notice?: ReactNode
   actions?: ReactNode
@@ -70,6 +72,7 @@ export function MaterialCard({
   fileType,
   thumbnailUrl,
   description,
+  detail,
   notice,
   actions,
   href,
@@ -126,12 +129,20 @@ export function MaterialCard({
         </TooltipTrigger>
         <div
           className={cn(
-            'mt-1 grid min-h-4 content-start text-xs text-muted-foreground max-lg:min-h-7',
-            notice && 'ps-5 max-lg:ps-9',
-            actions && 'pe-10'
+            // 同じ一覧に日時の行を持つカードがあれば 2 行分を確保し、日時の有無で表紙の位置がずれないようにする（MaterialGrid の group と連動）
+            'mt-1 grid min-h-4 content-start text-xs text-muted-foreground group-has-[[data-material-detail]]/material-grid:min-h-[2lh] max-lg:min-h-7',
+            notice && 'ps-5 max-lg:ps-9'
           )}
         >
-          <span className="flex min-h-lh items-center">{description}</span>
+          <span className={cn('flex min-h-lh items-center', actions && 'pe-10')}>
+            {description}
+          </span>
+          {/* 操作ボタンは題名と description の行にしか重ならないため、detail には右余白を掛けない */}
+          {detail && (
+            <span data-material-detail className="flex min-h-lh items-center">
+              {detail}
+            </span>
+          )}
         </div>
       </div>
       <div className="mx-3 mb-3 flex aspect-[8/5] items-center justify-center self-start overflow-hidden rounded-lg border border-border bg-muted text-muted-foreground">

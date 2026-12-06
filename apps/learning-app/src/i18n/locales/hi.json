@@ -137,6 +137,7 @@
   "material_chat_recent_heading": "हाल की बातचीत",
   "material_chat_placeholder": "अपना प्रश्न लिखें…",
   "material_chat_unsupported_notice": "इस सामग्री के बारे में बातचीत की सुविधा फ़िलहाल उपलब्ध नहीं है।",
+  "material_revised_at": "अपडेट किया गया: {datetime}",
   "material_unavailable_content": "यह सामग्री उपलब्ध नहीं है",
   "material_document_unavailable": "यह अध्ययन सामग्री अब उपलब्ध नहीं है।",
   "material_preview_load_error": "अध्ययन सामग्री लोड नहीं की जा सकी",

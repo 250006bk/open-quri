@@ -2,6 +2,7 @@ export function ContentCard({
   icon,
   label,
   description,
+  detail,
   notice,
   actions,
   onClick,
@@ -9,7 +10,9 @@ export function ContentCard({
   icon: React.ReactNode
   label: string
   description?: string
-  /** description の直下に表示する補助テキスト（例: チャット参照対象外の告知） */
+  /** description の下に、同じ文字スタイルで 1 行表示する補足情報（例: 最終更新日時） */
+  detail?: React.ReactNode
+  /** description と detail の下に表示する補助テキスト（例: チャット参照対象外の告知） */
   notice?: React.ReactNode
   /** カード右端の操作要素。onClick の当たり判定の外に描画するので、カード本体とは独立して押せる */
   actions?: React.ReactNode
@@ -21,6 +24,7 @@ export function ContentCard({
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-medium text-foreground">{label}</div>
         {description && <div className="mt-1 text-xs text-muted-foreground">{description}</div>}
+        {detail && <div className="mt-1 text-xs text-muted-foreground">{detail}</div>}
         {notice && (
           <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">{notice}</div>
         )}

@@ -35,6 +35,8 @@ export type MaterialItem = {
   externalUrl: string | null
   /** インデックス処理が skipped か。true なら質問に対応していない旨の補助テキストを出す */
   isIndexingSkipped: boolean
+  /** 受講生に表示する改訂日時 (ISO 8601)。表示設定がオンの教材だけ設定する */
+  displayedRevisedAt?: string
   /** 配布を許可するか（外部リンク教材にも立ちうる） */
   downloadable: boolean
 }

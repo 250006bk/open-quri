@@ -137,6 +137,7 @@
   "material_chat_recent_heading": "Discussions récentes",
   "material_chat_placeholder": "Saisissez votre question…",
   "material_chat_unsupported_notice": "Les discussions sur ce support ne sont pas prises en charge pour le moment.",
+  "material_revised_at": "Mis à jour le {datetime}",
   "material_unavailable_content": "Ce contenu n’est pas disponible",
   "material_document_unavailable": "Ce support n’est plus disponible.",
   "material_preview_load_error": "Impossible de charger le support",

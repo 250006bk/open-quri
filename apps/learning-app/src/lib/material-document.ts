@@ -27,6 +27,14 @@ export function selectedMaterialDocument(
   return { id: null, locale: null, title: material.title, revisedAt: material.revised_at }
 }
 
+/** 受講生の一覧に表示する改訂日時。表示設定がオンで、選ばれた document が返っているときだけ返す（旧サーバーの教材直下の日時は使わない）。 */
+export function displayedRevisedAt(
+  material: Pick<MaterialBase, 'revision_date_display_enabled' | 'document'>
+): string | undefined {
+  if (material.revision_date_display_enabled !== true) return undefined
+  return material.document?.revised_at
+}
+
 function replaceInvalidFileNameCharacters(value: string) {
   return value.replace(/[\\/:*?"<>|]/g, '_')
 }
