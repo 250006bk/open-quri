@@ -189,10 +189,10 @@ export const MaterialCardLayoutWithNotices: Story = {
 
 const revisedAtMaterials: MaterialItem[] = [
   { ...slide, displayedRevisedAt: '2026-12-06T14:30:00+09:00' },
-  { ...handout, id: 'revised-handout' },
+  handout,
   { ...notebook, isIndexingSkipped: true, displayedRevisedAt: '2026-11-20T09:05:00+09:00' },
   { ...paperLink, displayedRevisedAt: '2026-10-01T18:00:00+09:00' },
-  { ...restricted, downloadable: false },
+  restricted,
 ]
 
 /** 旧レイアウトでは、日時を表示する教材だけ説明の下に最終更新の行が増える。日時はブラウザのタイムゾーンで表示される */
