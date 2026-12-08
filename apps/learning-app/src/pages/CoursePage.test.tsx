@@ -218,7 +218,7 @@ describe('CoursePage', () => {
       return Promise.resolve(mockResponse(null))
     })
 
-    renderCoursePage()
+    const { container } = renderCoursePage()
 
     await waitFor(() => {
       expect(screen.getByText('PDF教材')).toBeInTheDocument()
@@ -226,7 +226,7 @@ describe('CoursePage', () => {
 
     expect(screen.getByRole('img', { name: 'PDF' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '外部リンク' })).toBeInTheDocument()
-    expect(screen.queryByText(/改訂/)).not.toBeInTheDocument()
+    expect(container.querySelector('time')).toBeNull()
   })
 
   it('表示設定がオンの教材だけ、選択されたドキュメントの改訂日時を time 要素で表示する', async () => {

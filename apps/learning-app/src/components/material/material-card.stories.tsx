@@ -51,7 +51,7 @@ export const WithDetail: Story = {
   args: {
     thumbnailUrl: mockPdfCoverUrl,
     description: 'PDF',
-    detail: <time dateTime="2026-12-06T14:30:00+09:00">最終更新 2026/12/06 14:30</time>,
+    detail: <time dateTime="2026-12-06T14:30:00+09:00">最終更新: 2026/12/06 14:30</time>,
   },
 }
 

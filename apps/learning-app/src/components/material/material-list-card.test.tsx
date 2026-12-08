@@ -101,7 +101,7 @@ describe('MaterialListItem の最終更新日時', () => {
 
       const time = container.querySelector('time')
       expect(time).toHaveAttribute('datetime', revisedAt)
-      expect(time).toHaveTextContent('最終更新')
+      expect(time).toHaveTextContent('最終更新: ')
     }
   )
 
