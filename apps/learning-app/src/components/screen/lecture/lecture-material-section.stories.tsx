@@ -204,7 +204,7 @@ export const WithRevisedAt: Story = {
   },
 }
 
-/** 新レイアウトでは、日時を表示する教材だけメタ情報行が 2 行になる。日時はブラウザのタイムゾーンで表示される */
+/** 新レイアウトでは、日時を表示する教材だけメタ情報行に日時の行が増える。日時が折り返しても、同じ行のカードは表紙の位置が揃う。日時はブラウザのタイムゾーンで表示される */
 export const MaterialCardLayoutWithRevisedAt: Story = {
   args: {
     materials: revisedAtMaterials,
@@ -212,11 +212,11 @@ export const MaterialCardLayoutWithRevisedAt: Story = {
     onDownloadMaterials: () => {},
     onDownloadAllMaterials: () => {},
   },
-  // 3 列（sm 以上）かつ日時が 1 行に収まる幅で描画する。狭いと日時が折り返し、行の高さの比較が成り立たない
+  // 3 列（sm 以上）のまま、日時が折り返すカードが出る幅で描画する。メタ情報行の行数がカードごとに違っても表紙が揃うことを確かめる
   globals: { viewport: { value: 'tablet' } },
   decorators: [
     (Story) => (
-      <div className="w-[768px]">
+      <div className="w-[600px]">
         <Story />
       </div>
     ),
@@ -230,9 +230,13 @@ export const MaterialCardLayoutWithRevisedAt: Story = {
     const spread = Math.max(...firstRow) - Math.min(...firstRow)
     // 1 列になると比較が意味を失うため、1 行目の 3 枚が横に並んでいること（日時あり・なし・ありの混在）を前提にする
     await expect(firstRow).toHaveLength(3)
-    await expect(canvasElement.querySelectorAll('[data-material-detail]').length).toBeGreaterThan(0)
     await expect(Math.abs(tops[3] - tops[0])).toBeGreaterThan(1)
-    // 日時の有無にかかわらず、同じ行のカードの表紙の上端が揃う
+    // 折り返しの行数に左右されないことを確かめるため、日時が 2 行以上に折り返すカードがあることを前提にする
+    const dateLineCounts = Array.from(canvasElement.querySelectorAll('time')).map(
+      (time) => time.getBoundingClientRect().height / parseFloat(getComputedStyle(time).lineHeight)
+    )
+    await expect(Math.max(...dateLineCounts)).toBeGreaterThan(1.5)
+    // 日時の有無や折り返しの行数にかかわらず、同じ行のカードの表紙の上端が揃う
     await expect(spread).toBeLessThan(1)
   },
 }

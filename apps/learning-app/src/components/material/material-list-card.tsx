@@ -23,10 +23,7 @@ export function MaterialGrid({
   return (
     <div
       className={
-        // group 名は MaterialCard のメタ情報行が、一覧内に日時の行があるかを :has() で調べるために使う
-        materialCardLayout
-          ? 'group/material-grid grid grid-cols-1 gap-3 sm:grid-cols-3'
-          : 'grid gap-3 sm:grid-cols-2'
+        materialCardLayout ? 'grid grid-cols-1 gap-3 sm:grid-cols-3' : 'grid gap-3 sm:grid-cols-2'
       }
     >
       {children}

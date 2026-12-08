@@ -129,8 +129,7 @@ export function MaterialCard({
         </TooltipTrigger>
         <div
           className={cn(
-            // 同じ一覧に日時の行を持つカードがあれば 2 行分を確保し、日時の有無で表紙の位置がずれないようにする（MaterialGrid の group と連動）
-            'mt-1 grid min-h-4 content-start text-xs text-muted-foreground group-has-[[data-material-detail]]/material-grid:min-h-[2lh] max-lg:min-h-7',
+            'mt-1 grid min-h-4 content-start text-xs text-muted-foreground max-lg:min-h-7',
             notice && 'ps-5 max-lg:ps-9'
           )}
         >
@@ -138,14 +137,11 @@ export function MaterialCard({
             {description}
           </span>
           {/* 操作ボタンは題名と description の行にしか重ならないため、detail には右余白を掛けない */}
-          {detail && (
-            <span data-material-detail className="flex min-h-lh items-center">
-              {detail}
-            </span>
-          )}
+          {detail && <span className="flex min-h-lh items-center">{detail}</span>}
         </div>
       </div>
-      <div className="mx-3 mb-3 flex aspect-[8/5] items-center justify-center self-start overflow-hidden rounded-lg border border-border bg-muted text-muted-foreground">
+      {/* 同じ行のカードは高さが揃うため、表紙を下端に寄せる。メタ情報行の行数がカードごとに違っても表紙の位置は揃う */}
+      <div className="mx-3 mb-3 flex aspect-[8/5] items-center justify-center self-end overflow-hidden rounded-lg border border-border bg-muted text-muted-foreground">
         {showsThumbnail ? (
           <img
             src={thumbnailUrl}
