@@ -115,4 +115,39 @@ describe('MaterialListItem の最終更新日時', () => {
       expect(container.querySelector('time')).toBeNull()
     }
   )
+
+  const linkMaterial = {
+    ...material,
+    documentType: 'link' as const,
+    fileType: null,
+    externalUrl: 'https://example.com/reference',
+  }
+
+  it.each([false, true])(
+    '新レイアウト=%sでも、外部リンクの教材は日時をリンクの説明として伝える',
+    (materialCardLayout) => {
+      render(
+        <MaterialListItem
+          material={{ ...linkMaterial, displayedRevisedAt: revisedAt }}
+          materialCardLayout={materialCardLayout}
+        />
+      )
+
+      // リンクは aria-label で題名だけが名前になり、中の日時は読み上げられないため、説明で伝える
+      expect(screen.getByRole('link', { name: linkMaterial.title })).toHaveAccessibleDescription(
+        /最終更新/
+      )
+    }
+  )
+
+  it.each([false, true])(
+    '新レイアウト=%sでも、日時の無い外部リンクの教材には説明の参照を付けない',
+    (materialCardLayout) => {
+      render(<MaterialListItem material={linkMaterial} materialCardLayout={materialCardLayout} />)
+
+      expect(screen.getByRole('link', { name: linkMaterial.title })).not.toHaveAttribute(
+        'aria-describedby'
+      )
+    }
+  )
 })

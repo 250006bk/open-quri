@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { ReactNode } from 'react'
 import { Ban, ExternalLink, FileText } from 'lucide-react'
 import { useTranslation } from '@/i18n/messages'
@@ -86,6 +87,7 @@ export function MaterialListItem({
   onThumbnailError,
 }: MaterialListItemProps) {
   const t = useTranslation()
+  const revisedAtId = useId()
   const locale = useLocaleStore((s) => s.locale)
   const notice = material.isIndexingSkipped ? (
     <>
@@ -94,7 +96,8 @@ export function MaterialListItem({
     </>
   ) : undefined
   const detail = material.displayedRevisedAt ? (
-    <time dateTime={material.displayedRevisedAt}>
+    // 旧レイアウトのリンクが aria-describedby で日時を指せるように id を付ける
+    <time id={revisedAtId} dateTime={material.displayedRevisedAt}>
       {t('material_revised_at', {
         // 日付と時刻の間で折り返さず、ラベルと日時の間で折り返すため通常の空白を NBSP にする
         datetime: formatRevisedAt(material.displayedRevisedAt, locale).replaceAll(' ', '\u00A0'),
@@ -143,12 +146,14 @@ export function MaterialListItem({
   }
 
   return (
+    // aria-label を付けたリンクは中の文字が読み上げられないため、日時は説明として伝える
     <a
       href={material.externalUrl}
       target="_blank"
       rel="noopener noreferrer"
       className="block"
       aria-label={material.title}
+      aria-describedby={detail ? revisedAtId : undefined}
       onClick={onLinkClick}
     >
       <MaterialListCard {...card} description={material.description} />

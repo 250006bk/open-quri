@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AlertCircle, ExternalLink, FileText, NotebookText } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -81,6 +81,7 @@ export function MaterialCard({
 }: MaterialCardProps) {
   const t = useTranslation()
   const bodyTag = href ? 'a' : onClick ? 'button' : 'div'
+  const detailId = useId()
   const isPointerDown = useRef(false)
   const titleRef = useRef<HTMLDivElement>(null)
   const [isTitleOverflowing, setIsTitleOverflowing] = useState(false)
@@ -137,7 +138,11 @@ export function MaterialCard({
             {description}
           </span>
           {/* 操作ボタンは題名と description の行にしか重ならないため、detail には右余白を掛けない */}
-          {detail && <span className="flex min-h-lh items-center">{detail}</span>}
+          {detail && (
+            <span id={detailId} className="flex min-h-lh items-center">
+              {detail}
+            </span>
+          )}
         </div>
       </div>
       {/* 同じ行のカードは高さが揃うため、表紙を下端に寄せる。メタ情報行の行数がカードごとに違っても表紙の位置は揃う */}
@@ -196,11 +201,13 @@ export function MaterialCard({
     >
       <div className="relative grid h-full grid-rows-[auto_auto_1fr] overflow-hidden rounded-xl border border-border bg-card transition-colors has-[[data-card-body]:hover]:bg-muted/40">
         {href ? (
+          // aria-label を付けたリンクは中の文字が読み上げられないため、補足情報（最終更新日時）は説明として伝える
           <a
             href={href}
             target="_blank"
             rel="noopener noreferrer"
             aria-label={title}
+            aria-describedby={detail ? detailId : undefined}
             data-card-body
             {...bodyInteraction}
           >
