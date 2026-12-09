@@ -25,6 +25,9 @@ __pycache__/
 chat.sqlite
 chat.sqlite-journal
 
+# demo-api の教材索引と教材ファイル（配布物も手元で作ったものも、教材の権利を守るためコミットしない）
+apps/demo-api/data/
+
 # Environment variables (never commit real values)
 .env
 .env.local

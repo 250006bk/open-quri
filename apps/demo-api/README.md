@@ -116,8 +116,8 @@ uv run uvicorn "src.main:create_app" --factory --reload --port 8001
   場合は、この demo-api のバージョンに合う `index.sqlite` を配布元から取得し直してください。
 - 教材ビューアでファイルが 404 になる場合は、`MATERIALS_DIR` 内のファイル名が索引の
   `materials.file_name` と一致しているか確認してください。
-- 配布された `index.sqlite` や教材ファイルはリポジトリにコミットしないでください
-  （現状 `.gitignore` 済みなのは `chat.sqlite` のみです。必要なら `data/` を `.gitignore` に追加してください）。
+- `apps/demo-api/data/` は `.gitignore` 済みです。配布された `index.sqlite` や教材ファイルを置いても
+  コミットされません。
 
 ## 教材索引（index.sqlite）の作り方
 

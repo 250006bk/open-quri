@@ -1,0 +1,43 @@
+// GitHub Codespaces で demo-api と learning-app を動かすための設定。手順は README の「GitHub Codespaces で動かす」を参照
+{
+  "name": "open-quri",
+  // .python-version の 3.13 に合わせる
+  "image": "mcr.microsoft.com/devcontainers/python:3.13",
+  "features": {
+    // .nvmrc の Node.js 24 と、package.json の packageManager の pnpm に合わせる
+    "ghcr.io/devcontainers/features/node:1": { "version": "24", "pnpmVersion": "10.30.0" }
+  },
+  "containerEnv": {
+    // uv のキャッシュとワークスペースが別のファイルシステムにあり、ハードリンクできない警告が出るのを避ける
+    "UV_LINK_MODE": "copy"
+  },
+  // Codespace を作るときに登録を促すシークレット。値は環境変数として渡り、コードやコミットには残らない
+  "secrets": {
+    "OPENAI_API_KEY": {
+      "description": "demo-api がチャットの応答と質問の埋め込みに使う OpenAI API キー",
+      "documentationUrl": "https://platform.openai.com/api-keys"
+    },
+    "ANSWER_AGENT_MODEL_NAME": {
+      "description": "チャットの応答に使う OpenAI のモデル名（例: gpt-5.4）"
+    }
+  },
+  // learning-app と demo-api の動作に要るものだけを入れる。デスクトップ版（Electron）などは入れない
+  "postCreateCommand": "pipx install uv && pnpm install --frozen-lockfile --filter 'learning-app...' && uv sync --frozen --package quri-demo-api",
+  // 自動検出に頼らず、Codespace を開いた時点で learning-app のポートを必ず転送する
+  "forwardPorts": [5173],
+  "portsAttributes": {
+    "5173": { "label": "learning-app", "onAutoForward": "openBrowser" },
+    // ブラウザは learning-app の dev サーバーを経由して demo-api に届くので、demo-api のポートは転送しない
+    "8001": { "label": "demo-api", "onAutoForward": "ignore" }
+  },
+  "customizations": {
+    "vscode": {
+      "settings": {
+        // Python 拡張は venv を有効にするとき、開いているターミナルに Ctrl+C と activate を打ち込み、実行中の pnpm dev を止めてしまう。
+        // pnpm dev は uv run で .venv を使うので、ターミナルで venv を有効にしなくてよい
+        "python.terminal.activateEnvironment": false,
+        "python-envs.terminal.autoActivationType": "off"
+      }
+    }
+  }
+}

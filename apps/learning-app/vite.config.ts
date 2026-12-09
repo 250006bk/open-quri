@@ -6,6 +6,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin'
 import { playwright } from '@vitest/browser-playwright'
+import { devServerOptions } from './devServerOptions'
 
 function mockApiPlugin(): Plugin {
   const courses = [
@@ -130,18 +131,7 @@ export default defineConfig(({ mode }) => ({
       '@': path.resolve(__dirname, './src'),
     },
   },
-  server: {
-    // VITE_API_PROXY_TARGET は Docker などサーバー側だけの宛先で、無ければクライアントと兼用の VITE_API_BASE_URL を使う
-    proxy:
-      process.env.VITE_API_PROXY_TARGET || process.env.VITE_API_BASE_URL
-        ? {
-            '/v1': {
-              target: process.env.VITE_API_PROXY_TARGET || process.env.VITE_API_BASE_URL,
-              changeOrigin: true,
-            },
-          }
-        : undefined,
-  },
+  server: devServerOptions(process.env),
   test: {
     // jsdom の単体テストと、Storybook の play function を Chromium で実行するテストを分ける
     projects: [

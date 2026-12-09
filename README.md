@@ -45,6 +45,106 @@ demo-api モードのセットアップ（環境変数・教材索引の作り�
 > 配布された `index.sqlite` と教材ファイルを受け取った場合は `apps/demo-api/README.md` の
 > 「配布された教材索引（index.sqlite）を使う」に従って配置してください。
 
+`pnpm dev` で起動した demo-api は、`apps/demo-api/src` と `packages/chat-core/src` のファイルを保存すると自動で再起動します（数秒）。
+
+## GitHub Codespaces で動かす
+
+手元に Node.js・pnpm・uv を入れずに、ブラウザだけで demo-api と learning-app を動かせます。Codespace を作ると、`.devcontainer/` の設定で Node.js 24・pnpm 10・uv と依存が入ります。
+
+Codespace を作ってから最初の質問を送るまで、**約 5 分** かかります（2-core のマシン、プリビルドなしで実測）。
+
+| 区間 | 時間 |
+|------|------|
+| 作成から、ブラウザで VS Code が開くまで | 約 2 分 |
+| 教材索引を置いて展開するまで | 約 1 分 |
+| `pnpm dev` を実行してから、ブラウザで learning-app が開けるまで | 約 2 分 |
+
+実測には `.md` 1 件の小さな教材索引を使いました。配布される索引や教材ファイルが大きいときは、アップロードの分だけ長くなります。
+
+### 1. API キーを Codespaces のシークレットに登録する
+
+API キーはコードやファイルに書かず、Codespaces のシークレットとして渡します。Codespace を作る **前に** 登録してください（作った後に登録したときは、Codespace の停止と再開が要ります）。
+
+1. GitHub の [Settings → Codespaces](https://github.com/settings/codespaces) の「Secrets」で「New secret」を押す
+2. 次の 2 つを登録し、それぞれ「Repository access」でこのリポジトリを選ぶ
+
+| 名前 | 値 |
+|------|-----|
+| `OPENAI_API_KEY` | OpenAI API キー |
+| `ANSWER_AGENT_MODEL_NAME` | 応答に使うモデル名。動作を確かめたのは `gpt-5.4` |
+
+リポジトリの「Code → Codespaces → … → New with options」から作る場合は、作成画面の「Recommended secrets」でも入力できます。
+
+### 2. Codespace を作る
+
+リポジトリの「Code → Codespaces → Create codespace on main」を押します。ブラウザに VS Code が開き、続けて依存のインストールが走ります。ターミナルにプロンプトが戻るまで待ってください。
+
+### 3. 教材索引と教材ファイルを置く
+
+配布された `data/` ディレクトリを、左のエクスプローラーの `apps/demo-api/` にドラッグ＆ドロップします。置き終えると次の形になります（`apps/demo-api/data/` は `.gitignore` 済みで、コミットされません）。
+
+```
+apps/demo-api/data/
+├── index.sqlite
+└── materials/
+```
+
+zip で配られた場合は、zip を `apps/demo-api/` にドロップしてから、ターミナルで展開します。
+
+```bash
+cd apps/demo-api && python -m zipfile -e data.zip . && cd -
+```
+
+### 4. 起動する
+
+```bash
+pnpm dev
+```
+
+`learning-app は https://<codespace 名>-5173.app.github.dev で開きます` と表示され、ブラウザの新しいタブで learning-app が開きます。開かないときは、下のパネルの「ポート」タブで 5173 の地球儀のアイコンを押します。
+
+- ブラウザが開くのは learning-app（5173）だけです。API と教材ファイルは learning-app の dev サーバーが demo-api（8001）へ中継するので、どちらのポートも「プライベート」のままで動きます。公開に変える必要はありません
+- この中継は、ブラウザで開いた Codespace で使う前提です。VS Code のデスクトップ版から Codespace につないだ場合は動きません
+
+### 5. システムプロンプトを書き換える
+
+システムプロンプトは `pydantic_ai_engine.py` の `_ANSWER_RULES` です。`pnpm dev` を動かしているのとは別のターミナルで、次のコマンドを実行するとエディターで開きます（ターミナルは、パネルの「＋」で増やせます）。
+
+```bash
+code packages/chat-core/src/quri_chat_core/infrastructure/pydantic_ai_engine.py
+```
+
+`_ANSWER_RULES = (` の下に、1 行ずつ `"...\n"` の形で指示が並んでいます。たとえば 1 行目の下に次の 1 行を足すと、回答の最後に確認の問題がつくようになります。
+
+```python
+_ANSWER_RULES = (
+    "You are an educational assistant. Answer students' questions carefully.\n"
+    "Always end your answer with one short quiz question to check the student's understanding.\n"
+    ...
+```
+
+保存すると demo-api が自動で再起動し（ターミナルに `Reloading...` と出ます）、次の質問から新しいプロンプトで答えます。learning-app の再読み込みや `pnpm dev` のやり直しは要りません。
+
+### うまくいかないとき
+
+| 症状 | 対処 |
+|------|------|
+| `pnpm dev` が「MSW モックモードで起動します」と表示する | 表示された不足を解消して `pnpm dev` をやり直す。シークレットを Codespace を作った後に登録したときは、Codespace を停止して再開する。急ぐときは `apps/demo-api/.env` に `OPENAI_API_KEY=...` と `ANSWER_AGENT_MODEL_NAME=...` を書いてもよい（`.gitignore` 済み） |
+| `Port 5173 is already in use` で止まる | 前の `pnpm dev` が残っている。そのターミナルが残っていれば Ctrl+C で止める。見つからなければ、下の「残った `pnpm dev` を止める」の手順で止めてからやり直す |
+| 質問を送るとエラーになる | ターミナルの demo-api のログを見る。API キーの誤りやモデル名の誤りが多い。モデルによっては動かないことがあるので、まず `ANSWER_AGENT_MODEL_NAME` を `gpt-5.4` にして試す |
+| 教材を開くと 404 になる | `apps/demo-api/data/materials/` のファイル名が索引と一致しているか確かめる（[`apps/demo-api/README.md`](apps/demo-api/README.md) を参照） |
+| 「教材索引のスキーマバージョンが一致しません」で起動しない | このリポジトリの版に合う `index.sqlite` を配布元から取り直す |
+
+#### 残った `pnpm dev` を止める
+
+learning-app（5173）と demo-api（8001）で待っているプロセスを探し、その pid を止めます（`pkill -f "vite --port 5173"` では、プロセスのコマンド名が一致せず止まりません）。
+
+```bash
+ss -ltnp | grep -E ':(5173|8001) '
+# LISTEN ... 127.0.0.1:5173 ... users:(("node",pid=1234,fd=23))
+kill 1234   # 表示された pid に置き換える
+```
+
 ## 動作確認用のサンプル教材（モックモード）
 
 MSW モックモードで教材ビューア（PDF / Jupyter Notebook）を手元で確認するには、**任意の** PDF / ipynb を以下の名前で配置してください。モックハンドラがこれらを教材の中身として参照します。
