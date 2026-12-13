@@ -2,8 +2,8 @@ import { useId } from 'react'
 import type { ReactNode } from 'react'
 import { Ban, ExternalLink, FileText } from 'lucide-react'
 import { useTranslation } from '@/i18n/messages'
-import { formatRevisedAt } from '@/lib/date'
-import { useLocaleStore } from '@/stores/localeStore'
+import { formatRevisedAtParts } from '@/lib/date'
+import { useLocaleStore, type Locale } from '@/stores/localeStore'
 import { ContentCard } from './content-card'
 import { MaterialCard } from './material-card'
 import type { MaterialCardProps } from './material-card'
@@ -77,6 +77,12 @@ export type MaterialListItemProps = {
   onThumbnailError?: () => void
 }
 
+/** 最終更新日時の文言に入れる日時。ラベルと日付の間、日付と時刻の間でだけ折り返すため、日付と時刻それぞれの中の空白を NBSP にする */
+function wrappableRevisedAt(isoDate: string, locale: Locale): string {
+  const { date, time } = formatRevisedAtParts(isoDate, locale)
+  return [date, time].map((part) => part.replaceAll(' ', '\u00A0')).join(' ')
+}
+
 /** 教材一覧の 1 件分。ファイル / 開ける外部リンク / 開けない外部リンクで操作の扱いを分ける */
 export function MaterialListItem({
   material,
@@ -99,8 +105,7 @@ export function MaterialListItem({
     // 旧レイアウトのリンクが aria-describedby で日時を指せるように id を付ける
     <time id={revisedAtId} dateTime={material.displayedRevisedAt}>
       {t('material_revised_at', {
-        // 日付と時刻の間で折り返さず、ラベルと日時の間で折り返すため通常の空白を NBSP にする
-        datetime: formatRevisedAt(material.displayedRevisedAt, locale).replaceAll(' ', '\u00A0'),
+        datetime: wrappableRevisedAt(material.displayedRevisedAt, locale),
       })}
     </time>
   ) : undefined

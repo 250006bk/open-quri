@@ -238,5 +238,28 @@ export const MaterialCardLayoutWithRevisedAt: Story = {
     await expect(Math.max(...dateLineCounts)).toBeGreaterThan(1.5)
     // 日時の有無や折り返しの行数にかかわらず、同じ行のカードの表紙の上端が揃う
     await expect(spread).toBeLessThan(1)
+    // 日時がカードの外へ横にはみ出さない（overflow-hidden で末尾が切れない）
+    for (const time of Array.from(canvasElement.querySelectorAll('time'))) {
+      // 日時から、カード本体（data-card-body）までの祖先を順にたどる
+      let el = time.parentElement
+      while (el) {
+        // +1 は小数幅の丸め誤差
+        await expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth + 1)
+        if (el.hasAttribute('data-card-body')) break
+        el = el.parentElement
+      }
+    }
   },
+}
+
+/** en の日時（Updated Nov 20, 2026, 9:05 AM）は ja より長い。幅が足りないとき、日付と時刻の間で折り返し、カードの中で末尾が切れない。 */
+export const MaterialCardLayoutWithRevisedAtEn: Story = {
+  ...MaterialCardLayoutWithRevisedAt,
+  globals: { ...MaterialCardLayoutWithRevisedAt.globals, locale: 'en' },
+}
+
+/** hi の日時は ja・en と文字幅も書式も違う。折り返してもカードの中で末尾が切れない。 */
+export const MaterialCardLayoutWithRevisedAtHi: Story = {
+  ...MaterialCardLayoutWithRevisedAt,
+  globals: { ...MaterialCardLayoutWithRevisedAt.globals, locale: 'hi' },
 }

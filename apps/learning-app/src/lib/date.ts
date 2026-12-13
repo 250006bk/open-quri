@@ -18,10 +18,20 @@ export function formatScheduleParts(
   return { date, time: `${hours}:${minutes}` }
 }
 
-/** 教材の最終更新日時。ブラウザのタイムゾーンに変換し、表示言語の書式で日付と時刻を分まで出す。例: ja `2026/12/06 14:30` */
-export function formatRevisedAt(isoDate: string, locale: Locale): string {
-  return new Intl.DateTimeFormat(toUiLocale(locale), {
+/** 教材の最終更新日時を日付と時刻に分けて返す。区切り文字（en の「,」など）は date 側に付く。例: en `{ date: 'Dec 6, 2026,', time: '2:30 PM' }` */
+export function formatRevisedAtParts(
+  isoDate: string,
+  locale: Locale
+): { date: string; time: string } {
+  const parts = new Intl.DateTimeFormat(toUiLocale(locale), {
     dateStyle: 'medium',
     timeStyle: 'short',
-  }).format(new Date(isoDate))
+  }).formatToParts(new Date(isoDate))
+  // 辞書のある 6 言語はどれも日付が先・時刻が後なので、最初の時刻の部品で分ける
+  const timeStart = parts.findIndex((part) => part.type === 'hour' || part.type === 'dayPeriod')
+  const join = (items: Intl.DateTimeFormatPart[]) => items.map((part) => part.value).join('')
+  return {
+    date: join(parts.slice(0, timeStart)).trimEnd(),
+    time: join(parts.slice(timeStart)),
+  }
 }

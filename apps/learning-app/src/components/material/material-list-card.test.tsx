@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
+import { useLocaleStore } from '@/stores/localeStore'
 import { MaterialListCard, MaterialListItem } from './material-list-card'
 
 const baseProps = {
@@ -104,6 +105,28 @@ describe('MaterialListItem の最終更新日時', () => {
       expect(time).toHaveTextContent('最終更新: ')
     }
   )
+
+  it('日時は、ラベルと日付の間、日付と時刻の間の 2 か所だけで折り返せる', () => {
+    const previousLocale = useLocaleStore.getState().locale
+    useLocaleStore.setState({ locale: 'en' })
+    try {
+      const { container } = render(
+        <MaterialListItem
+          material={{ ...material, displayedRevisedAt: '2026-12-06T14:30:00' }}
+          materialCardLayout
+        />
+      )
+
+      // 通常の空白だけが折り返せる位置。日付の中と時刻の中は NBSP でつなぐ
+      expect(container.querySelector('time')?.textContent?.split(' ')).toEqual([
+        'Updated',
+        expect.stringMatching(/^Dec.6,.2026,$/),
+        expect.stringMatching(/^2:30.PM$/),
+      ])
+    } finally {
+      useLocaleStore.setState({ locale: previousLocale })
+    }
+  })
 
   it.each([false, true])(
     '新レイアウト=%sでも displayedRevisedAt が無ければ time 要素を出さない',
