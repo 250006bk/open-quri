@@ -5,26 +5,29 @@
     OPENAI_API_KEY=sk-... uv run python scripts/build_index.py \\
         --materials-dir data/materials --output data/index.sqlite
 
+    # Gemini の埋め込み（gemini-embedding-001）で作る場合
+    LLM_PROVIDER=gemini GEMINI_API_KEY=... uv run python scripts/build_index.py \\
+        --materials-dir data/materials --output data/index.sqlite
+
+LLM_PROVIDER と API キーは、サーバと同じく環境変数か .env から読む。索引には使った埋め込み
+モデルが記録され、サーバは起動時に、同じ LLM_PROVIDER の埋め込みで作られた索引かを確かめる。
 教材ディレクトリの形式は apps/demo-api/README.md を参照。
 """
 
 import argparse
 import asyncio
-import os
 import sys
 from pathlib import Path
 
 # scripts/ から直接実行できるよう、apps/demo-api をパスに追加する
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from openai import AsyncOpenAI  # noqa: E402
-
-from src.infrastructure.embeddings import OpenAIEmbedder  # noqa: E402
+from src.config import AgentSettings  # noqa: E402
 from src.infrastructure.index_builder import ManifestError, build_index  # noqa: E402
-from src.infrastructure.index_db import EMBEDDING_DIMENSIONS, EMBEDDING_MODEL  # noqa: E402
+from src.infrastructure.llm_provider import create_llm_provider  # noqa: E402
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="教材ディレクトリから index.sqlite を生成する")
     parser.add_argument(
         "--materials-dir",
@@ -38,35 +41,23 @@ def main() -> int:
         required=True,
         help="生成する index.sqlite のパス",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
-    api_key = os.environ.get("OPENAI_API_KEY", "")
-    if not api_key:
-        print(
-            "エラー: OPENAI_API_KEY が未設定です。\n"
-            "チャンク埋め込みの生成（text-embedding-3-large）に OpenAI 鍵が必要です。\n"
-            "例: OPENAI_API_KEY=sk-... uv run python scripts/build_index.py ...",
-            file=sys.stderr,
-        )
+    try:
+        embedder = create_llm_provider(AgentSettings()).create_embedder()
+    except RuntimeError as e:
+        print(f"エラー: {e}\nチャンクの埋め込みの生成に API キーが必要です。", file=sys.stderr)
         return 1
 
-    embedder = OpenAIEmbedder(AsyncOpenAI(api_key=api_key))
     try:
-        summary = asyncio.run(
-            build_index(
-                args.materials_dir,
-                args.output,
-                embedder,
-                embedding_model=EMBEDDING_MODEL,
-                embedding_dimensions=EMBEDDING_DIMENSIONS,
-            )
-        )
+        summary = asyncio.run(build_index(args.materials_dir, args.output, embedder))
     except ManifestError as e:
         print(f"エラー: {e}", file=sys.stderr)
         return 1
 
     print(
         f"索引を生成しました: {args.output}\n"
+        f"  埋め込み:  {embedder.model.name}（{embedder.model.dimensions} 次元）\n"
         f"  materials: {summary['materials']}\n"
         f"  blocks:    {summary['blocks']}\n"
         f"  chunks:    {summary['chunks']}"

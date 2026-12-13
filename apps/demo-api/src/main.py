@@ -9,17 +9,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from quri_chat_core.application.chat_engine import ChatEngine
-from quri_chat_core.domain.model_policy import ModelPolicy
-from quri_chat_core.infrastructure.agent_factory import DEFAULT_USAGE_LIMITS, create_openai_model
-from quri_chat_core.infrastructure.config import OpenAICredentials, build_async_openai_client
+from quri_chat_core.infrastructure.agent_factory import DEFAULT_USAGE_LIMITS
 from quri_chat_core.retriever import build_retrieval_tool_factory
 
 from src.application.chat import ChatUseCase
-from src.config import AgentSettings
+from src.config import AgentSettings, LlmProviderName
 from src.infrastructure.catalog_query_service import CatalogQueryService
 from src.infrastructure.chat_db import init_chat_db
-from src.infrastructure.embeddings import OpenAIEmbedder
-from src.infrastructure.index_db import connect_index
+from src.infrastructure.index_db import connect_index, ensure_index_embedding_model
+from src.infrastructure.llm_provider import LlmProvider, create_llm_provider
 from src.infrastructure.repositories.thread_repository import SqliteThreadRepository
 from src.infrastructure.retrieval.sqlite_retriever import (
     SqliteKeywordRetriever,
@@ -33,6 +31,11 @@ from src.presentation.rest.threads import router as threads_router
 from src.presentation.rest.users import router as users_router
 from src.presentation.streaming.chat import router as chat_router
 
+_EXAMPLE_MODEL_NAMES: dict[LlmProviderName, str] = {
+    "openai": "gpt-5.4（matsuolab/quri の MVP 推奨値）",
+    "gemini": "gemini-3.5-flash-lite（Gemini API の無料枠で使える）",
+}
+
 
 def validate_settings(settings: AgentSettings) -> None:
     """起動時設定検証
@@ -40,17 +43,13 @@ def validate_settings(settings: AgentSettings) -> None:
     Raises:
         RuntimeError: 必須設定が未設定の場合
     """
-    if not settings.openai_api_key:
-        raise RuntimeError(
-            "OPENAI_API_KEY が設定されていません。\n"
-            ".env ファイルに以下を設定してください:\n"
-            "  OPENAI_API_KEY=<your-openai-api-key>"
-        )
+    settings.require_api_key()
     if not settings.answer_agent_model_name:
         raise RuntimeError(
             "ANSWER_AGENT_MODEL_NAME が設定されていません。\n"
             ".env ファイルに以下を設定してください:\n"
-            "  ANSWER_AGENT_MODEL_NAME=<model-name>  # 例: gpt-5.4（matsuolab/quri の MVP 推奨値）"
+            "  ANSWER_AGENT_MODEL_NAME=<model-name>  # 例: "
+            f"{_EXAMPLE_MODEL_NAMES[settings.llm_provider]}"
         )
 
 
@@ -59,6 +58,7 @@ def create_app(
     *,
     chat_engine: ChatEngine | None = None,
     index_conn: sqlite3.Connection | None = None,
+    llm_provider: LlmProvider | None = None,
 ) -> FastAPI:
     """FastAPI アプリを生成する。
 
@@ -66,10 +66,13 @@ def create_app(
         settings: 設定。None の場合は AgentSettings() で環境変数・.env から読み込む。
         chat_engine: テスト用フェイクエンジン。None の場合は PydanticAIChatEngine を生成。
         index_conn: テスト用索引コネクション。None の場合は settings.index_db_path から接続。
+        llm_provider: テスト用 LlmProvider（HTTP を差し替えたもの）。None の場合は
+            settings.llm_provider から生成。chat_engine を注入したときは使わない。
 
     Raises:
-        RuntimeError: OPENAI_API_KEY / ANSWER_AGENT_MODEL_NAME が未設定
+        RuntimeError: LLM_PROVIDER に対応する API キー / ANSWER_AGENT_MODEL_NAME が未設定
         IndexNotFoundError: index.sqlite が見つからない
+        IndexEmbeddingModelMismatchError: 索引の埋め込みモデルが LLM_PROVIDER の埋め込みと違う
     """
     if settings is None:
         settings = AgentSettings()
@@ -92,11 +95,12 @@ def create_app(
 
     # エンジン構築（テスト時は注入されたエンジンを使用）
     if chat_engine is None:
-        creds = OpenAICredentials(api_key=settings.openai_api_key)
-        policy = ModelPolicy(answer_agent_model_name=settings.answer_agent_model_name)
-        model = create_openai_model(policy, creds)
-        openai_client = build_async_openai_client(creds)
-        embedder = OpenAIEmbedder(client=openai_client)
+        if llm_provider is None:
+            llm_provider = create_llm_provider(settings)
+        model = llm_provider.create_chat_model(settings.answer_agent_model_name)
+        embedder = llm_provider.create_embedder()
+        # IndexEmbeddingModelMismatchError を伝播（違うモデルの埋め込みでは検索が的外れになる）
+        ensure_index_embedding_model(_index_conn, embedder.model)
         # ツール名・説明は matsuolab/quri の検索ツール（keyword_search_tool / material_search_tool）と同一にする
         keyword_factory = build_retrieval_tool_factory(
             SqliteKeywordRetriever(_index_conn),

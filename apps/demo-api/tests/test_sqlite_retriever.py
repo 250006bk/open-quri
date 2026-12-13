@@ -6,12 +6,19 @@ from pathlib import Path
 import pytest
 
 from src.infrastructure.index_builder import block_uuid, material_uuid
-from src.infrastructure.index_db import IndexNotFoundError, IndexSchemaMismatchError, connect_index
+from src.infrastructure.index_db import (
+    EmbeddingModel,
+    IndexEmbeddingModelMismatchError,
+    IndexNotFoundError,
+    IndexSchemaMismatchError,
+    connect_index,
+    ensure_index_embedding_model,
+)
 from src.infrastructure.retrieval.sqlite_retriever import (
     SqliteKeywordRetriever,
     SqliteVectorRetriever,
 )
-from tests.conftest import NN_TEXT, FakeEmbedder
+from tests.conftest import FAKE_EMBEDDING_MODEL, NN_TEXT, FakeEmbedder
 
 
 class TestSqliteKeywordRetriever:
@@ -196,3 +203,32 @@ class TestConnectIndex:
 
         with pytest.raises(IndexSchemaMismatchError):
             connect_index(path)
+
+
+class TestEnsureIndexEmbeddingModel:
+    def test_索引と同じ埋め込みモデルなら通る(self, index_conn: sqlite3.Connection) -> None:
+        ensure_index_embedding_model(index_conn, FAKE_EMBEDDING_MODEL)  # 例外なし
+
+    def test_埋め込みモデルが違う場合は両方のモデル名と直し方を示すエラーになる(
+        self, index_conn: sqlite3.Connection
+    ) -> None:
+        gemini = EmbeddingModel(name="gemini-embedding-001", dimensions=768)
+
+        with pytest.raises(IndexEmbeddingModelMismatchError) as exc_info:
+            ensure_index_embedding_model(index_conn, gemini)
+
+        message = str(exc_info.value)
+        assert "fake-trigram" in message
+        assert "gemini-embedding-001" in message
+        assert "LLM_PROVIDER" in message
+        assert "build_index.py" in message
+
+    def test_同じモデル名でも次元数が違えばエラーになる(
+        self, index_conn: sqlite3.Connection
+    ) -> None:
+        other_dimensions = EmbeddingModel(
+            name=FAKE_EMBEDDING_MODEL.name, dimensions=FAKE_EMBEDDING_MODEL.dimensions * 2
+        )
+
+        with pytest.raises(IndexEmbeddingModelMismatchError):
+            ensure_index_embedding_model(index_conn, other_dimensions)

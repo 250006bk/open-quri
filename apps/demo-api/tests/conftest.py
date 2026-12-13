@@ -16,10 +16,11 @@ from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
 
 from src.config import AgentSettings
 from src.infrastructure.index_builder import build_index
-from src.infrastructure.index_db import connect_index
+from src.infrastructure.index_db import EmbeddingModel, connect_index
 from src.main import create_app
 
 FAKE_EMBEDDING_DIMENSIONS = 32
+FAKE_EMBEDDING_MODEL = EmbeddingModel(name="fake-trigram", dimensions=FAKE_EMBEDDING_DIMENSIONS)
 
 NN_TEXT = (
     "ニューラルネットワークは脳の神経回路を模した計算モデルである。"
@@ -96,7 +97,11 @@ class FakeEmbedder:
 
     共通する部分文字列が多いテキストほどコサイン類似度が高くなるため、
     実際の埋め込みなしで「意味的に近い順」の検証ができる。
+    model を渡すと、そのモデルの名前と次元数で埋め込んだことにする（索引の照合のテスト用）。
     """
+
+    def __init__(self, model: EmbeddingModel = FAKE_EMBEDDING_MODEL):
+        self.model = model
 
     async def embed(self, text: str) -> list[float]:
         return self._vector(text)
@@ -104,12 +109,12 @@ class FakeEmbedder:
     async def embed_batch(self, texts: list[str]) -> list[list[float]]:
         return [self._vector(t) for t in texts]
 
-    @staticmethod
-    def _vector(text: str) -> list[float]:
-        vec = [0.0] * FAKE_EMBEDDING_DIMENSIONS
+    def _vector(self, text: str) -> list[float]:
+        dimensions = self.model.dimensions
+        vec = [0.0] * dimensions
         for i in range(max(len(text) - 2, 1)):
             trigram = text[i : i + 3]
-            vec[zlib.crc32(trigram.encode("utf-8")) % FAKE_EMBEDDING_DIMENSIONS] += 1.0
+            vec[zlib.crc32(trigram.encode("utf-8")) % dimensions] += 1.0
         norm = sum(x * x for x in vec) ** 0.5 or 1.0
         return [x / norm for x in vec]
 
@@ -161,13 +166,7 @@ def materials_dir(tmp_path: Path) -> Path:
 @pytest.fixture
 async def index_path(materials_dir: Path, tmp_path: Path) -> Path:
     path = tmp_path / "index.sqlite"
-    await build_index(
-        materials_dir,
-        path,
-        FakeEmbedder(),
-        embedding_model="fake-trigram",
-        embedding_dimensions=FAKE_EMBEDDING_DIMENSIONS,
-    )
+    await build_index(materials_dir, path, FakeEmbedder())
     return path
 
 

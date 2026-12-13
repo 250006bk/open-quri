@@ -66,18 +66,12 @@ class TestSplitTextIntoBlocks:
 
 
 class TestBuildIndex:
-    async def test_教材から索引が生成されメタ情報が記録される(
+    async def test_教材から索引が生成され埋め込みモデルがメタ情報に記録される(
         self, materials_dir: Path, tmp_path: Path
     ) -> None:
         output = tmp_path / "index.sqlite"
 
-        summary = await build_index(
-            materials_dir,
-            output,
-            FakeEmbedder(),
-            embedding_model="fake-trigram",
-            embedding_dimensions=FAKE_EMBEDDING_DIMENSIONS,
-        )
+        summary = await build_index(materials_dir, output, FakeEmbedder())
 
         assert summary["materials"] == 4
         assert summary["blocks"] >= 4
@@ -104,20 +98,8 @@ class TestBuildIndex:
         first = tmp_path / "first.sqlite"
         second = tmp_path / "second.sqlite"
 
-        await build_index(
-            materials_dir,
-            first,
-            FakeEmbedder(),
-            embedding_model="fake-trigram",
-            embedding_dimensions=FAKE_EMBEDDING_DIMENSIONS,
-        )
-        await build_index(
-            materials_dir,
-            second,
-            FakeEmbedder(),
-            embedding_model="fake-trigram",
-            embedding_dimensions=FAKE_EMBEDDING_DIMENSIONS,
-        )
+        await build_index(materials_dir, first, FakeEmbedder())
+        await build_index(materials_dir, second, FakeEmbedder())
 
         def snapshot(path: Path) -> list[tuple]:
             conn = sqlite3.connect(path)
@@ -139,13 +121,7 @@ class TestBuildIndex:
         output = tmp_path / "index.sqlite"
         output.write_bytes(b"broken old index")
 
-        await build_index(
-            materials_dir,
-            output,
-            FakeEmbedder(),
-            embedding_model="fake-trigram",
-            embedding_dimensions=FAKE_EMBEDDING_DIMENSIONS,
-        )
+        await build_index(materials_dir, output, FakeEmbedder())
 
         conn = sqlite3.connect(output)
         try:

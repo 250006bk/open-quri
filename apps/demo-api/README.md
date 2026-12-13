@@ -9,8 +9,12 @@ RAG チャットを、単体で動く形で提供します。
 
 ## 必要なもの
 
-- [uv](https://docs.astral.sh/uv/)
-- OpenAI API キー（チャット応答とクエリ埋め込みに使用。各自で用意）
+- [uv](https://docs.astral.sh/uv/) 0.12.10 以降（`pnpm dev` の事前チェックは `uv run --no-build` で動かす。古い uv では
+  チェックが失敗して MSW モックモードで起動するので、`uv self update` で更新する）
+- 次のどちらかの API キー（チャット応答とクエリ埋め込みに使用。各自で用意）
+  - OpenAI API キー（`LLM_PROVIDER=openai`。既定）
+  - Gemini API キー（`LLM_PROVIDER=gemini`。[Google AI Studio](https://aistudio.google.com/apikey) の無料枠でよい。
+    [Gemini（無料枠）で動かす](#gemini無料枠で動かす)を参照）
 
 ## セットアップ
 
@@ -25,8 +29,10 @@ uv sync --all-extras
 
 ```bash
 # .env または環境変数で設定
-OPENAI_API_KEY=sk-...                  # 必須（チャット応答とクエリ埋め込み）
-ANSWER_AGENT_MODEL_NAME=gpt-5.4        # 必須（OpenAI のモデル名）
+LLM_PROVIDER=openai                    # 既定値（openai か gemini。チャット応答とクエリ埋め込みの提供元）
+OPENAI_API_KEY=sk-...                  # LLM_PROVIDER=openai のとき必須
+GEMINI_API_KEY=...                     # LLM_PROVIDER=gemini のとき必須
+ANSWER_AGENT_MODEL_NAME=gpt-5.4        # 必須（LLM_PROVIDER のモデル名。Gemini なら例: gemini-3.5-flash-lite）
 INDEX_DB_PATH=data/index.sqlite        # 既定値
 CHAT_DB_PATH=data/chat.sqlite          # 既定値（gitignore 済み・使い捨て）
 MATERIALS_DIR=data/materials           # 既定値（教材ファイルの静的配信元）
@@ -37,6 +43,8 @@ uv run uvicorn "src.main:create_app" --factory --reload --port 8001
 ```
 
 - 必須設定や索引が欠けている場合は、設定方法を案内するエラーで起動に失敗します
+- 索引を作った埋め込みモデルが `LLM_PROVIDER` の埋め込みモデルと違う場合も、両方のモデル名を示す
+  エラーで起動に失敗します（[埋め込みモデルの照合](#埋め込みモデルの照合)）
 - 会話履歴は `chat.sqlite` に保存されます。壊れた場合は削除すれば空の状態で再生成されます
 - バージョン分岐導入前など、現行スキーマと互換性のない `chat.sqlite` は自動移行されません。
   エラーの案内に従って旧DBを削除し、demo-apiを再起動して空のDBを再生成してください
@@ -47,7 +55,7 @@ learning-app を**ローカル demo-api モード**（Auth0 なし・このサ�
 ブラウザから教材検索つきチャットを通しで試せます。
 
 いちばん簡単なのはリポジトリルートの `pnpm dev` です。demo-api の前提
-（`uv` / `OPENAI_API_KEY` / `ANSWER_AGENT_MODEL_NAME` / `data/index.sqlite`）が揃っていれば、
+（`uv` / `LLM_PROVIDER` に対応する API キー / `ANSWER_AGENT_MODEL_NAME` / `data/index.sqlite`）が揃っていれば、
 demo-api（`http://localhost:8001`）と learning-app（`http://localhost:5173`）を同時に起動し、
 `VITE_API_BASE_URL=http://localhost:8001` を渡してローカル demo-api モードで繋ぎます
 （揃っていなければ MSW モックモードにフォールバック）。手順の全体像はルートの
@@ -101,8 +109,11 @@ VITE_API_BASE_URL=http://localhost:8001 pnpm dev   # http://localhost:5173
        └── ...
    ```
 
-2. `OPENAI_API_KEY` と `ANSWER_AGENT_MODEL_NAME` を設定する（[サーバの起動](#サーバの起動)と同じ。
-   OpenAI 鍵はクエリ埋め込みとチャット応答に使われます）。
+2. `LLM_PROVIDER` と、それに対応する API キー、`ANSWER_AGENT_MODEL_NAME` を設定する
+   （[サーバの起動](#サーバの起動)と同じ。API キーはクエリ埋め込みとチャット応答に使われます）。
+   `LLM_PROVIDER` は、**配布された索引を作ったときと同じもの**にしてください。Gemini の埋め込みで
+   作られた索引なら `LLM_PROVIDER=gemini`、OpenAI の埋め込みなら `LLM_PROVIDER=openai`（既定）です。
+   違うと起動時にエラーになります（[埋め込みモデルの照合](#埋め込みモデルの照合)）。
 3. [サーバの起動](#サーバの起動)の手順でサーバを起動し、learning-app から接続する。
 
 ```bash
@@ -161,12 +172,82 @@ data/materials/
 - `google_drive_file_id`（任意）を付けると、その教材の閲覧画面に「Colab で開く」導線が出ます
   （`https://colab.research.google.com/drive/{id}` を新規タブで開く）
 
-索引の生成（埋め込み生成に OpenAI 鍵が必要です。`text-embedding-3-large` を使用）:
+索引の生成（チャンクの埋め込みの生成に、`LLM_PROVIDER` に対応する API キーが必要です）:
 
 ```bash
+# OpenAI の埋め込み（text-embedding-3-large・3072 次元）で作る
 OPENAI_API_KEY=sk-... uv run python scripts/build_index.py \
   --materials-dir data/materials --output data/index.sqlite
+
+# Gemini の埋め込み（gemini-embedding-001・768 次元）で作る
+LLM_PROVIDER=gemini GEMINI_API_KEY=... uv run python scripts/build_index.py \
+  --materials-dir data/materials --output data/index.sqlite
 ```
+
+`LLM_PROVIDER` と API キーは、サーバと同じく環境変数か `.env` から読みます。索引には使った埋め込み
+モデルが記録されるので、サーバは**索引を作ったときと同じ `LLM_PROVIDER`** で起動してください。
+
+### 埋め込みモデルの照合
+
+ベクトル検索は、質問の埋め込みと索引のチャンクの埋め込みを比べます。違うモデルの埋め込み同士は
+比べても意味がないため、サーバは起動時に、索引に記録された埋め込みモデル（名前と次元数）が
+`LLM_PROVIDER` の埋め込みモデルと同じかを確かめます。
+
+| `LLM_PROVIDER` | チャット応答 | 質問と索引の埋め込み |
+|---|---|---|
+| `openai`（既定） | `ANSWER_AGENT_MODEL_NAME` の OpenAI モデル | `text-embedding-3-large`（3072 次元） |
+| `gemini` | `ANSWER_AGENT_MODEL_NAME` の Gemini モデル | `gemini-embedding-001`（768 次元） |
+
+違う場合は、次のようなエラーで起動に失敗します。索引を作ったときと同じ `LLM_PROVIDER` で起動するか、
+いまの `LLM_PROVIDER` で `build_index.py` を実行して索引を作り直してください。
+
+```
+教材索引の埋め込みモデルが、検索に使う埋め込みモデルと一致しません。
+  索引を作ったモデル: text-embedding-3-large（3072 次元）
+  検索に使うモデル:   gemini-embedding-001（768 次元）
+```
+
+## Gemini（無料枠）で動かす
+
+OpenAI のキーがなくても、Google AI Studio の無料枠の Gemini API キーだけで動かせます。
+
+1. [Google AI Studio](https://aistudio.google.com/apikey) で API キーを作る
+2. `apps/demo-api/.env` に次を書く（`GEMINI_API_KEY` を環境変数で渡しているなら、その行は不要）
+
+   ```bash
+   LLM_PROVIDER=gemini
+   GEMINI_API_KEY=...
+   ANSWER_AGENT_MODEL_NAME=gemini-3.5-flash-lite
+   ```
+
+3. Gemini の埋め込みで作った索引を用意する。配布された索引を使うか、
+   [教材索引の作り方](#教材索引indexsqliteの作り方)に従って `.env` を書いたこのディレクトリで作る
+
+   ```bash
+   uv run python scripts/build_index.py --materials-dir data/materials --output data/index.sqlite
+   ```
+
+4. リポジトリルートで `pnpm dev` を実行する（または[サーバの起動](#サーバの起動)の手順で起動する）
+
+### 無料枠の上限に達したとき
+
+無料枠には 1 分あたり・1 日あたりの上限があります。上限の値は
+[Gemini API のレート制限のページ](https://ai.google.dev/gemini-api/docs/rate-limits)で確認してください。
+1 つの質問で、回答のモデルを検索ツールの呼び出しと回答の生成のために複数回（最大 10 回）、
+埋め込みモデルを `vector_search` の呼び出しごとに 1 回呼ぶため、続けて質問すると早く上限に達します。
+
+上限に達したときの表示と対処:
+
+| どこで上限に達したか | 画面の表示 | サーバのログ |
+|---|---|---|
+| 回答のモデル | チャットに「AIの応答を生成できませんでした。しばらくしてからもう一度お試しください。」 | `LLM API エラー: status_code=429` |
+| 質問の埋め込み | エラーは出ず、教材を検索できないまま回答が返る（キーワード検索の結果だけで答えることがある） | `vector_search 例外` と `429 RESOURCE_EXHAUSTED` |
+
+- 1 分あたりの上限なら、1 分ほど待ってから送り直してください
+- 1 日あたりの上限なら、上限が戻るまで待つか、別のモデル（`ANSWER_AGENT_MODEL_NAME`）を試してください。
+  上限はモデルごとに決まっています
+- 大きな教材の索引を作ると、埋め込みの上限に達して `build_index.py` が途中で止まることがあります。
+  時間をおいて実行し直してください（索引は毎回作り直されます）
 
 ## 教材の差し替え
 
@@ -183,7 +264,7 @@ uv run pytest
 uv run ruff check --fix . && uv run ruff format .
 ```
 
-テストはフェイク埋め込みを使うため OpenAI 鍵なしで実行できます。
+テストはフェイク埋め込みとフェイクの Gemini API を使うため、API キーなしで実行できます。
 
 ## 構成
 
@@ -192,9 +273,11 @@ src/infrastructure/
   index_db.py                  # index.sqlite のスキーマ・接続
   index_builder.py             # manifest + テキスト教材 → 索引生成
   chunking.py                  # チャンク分割（matsuolab/quri の pipeline のコピー、150/20 トークン）
-  embeddings.py                # Embedder Protocol と OpenAI 実装
+  embeddings.py                # Embedder Protocol と OpenAI / Gemini 実装
+  llm_provider.py              # LLM_PROVIDER ごとのチャットモデルと Embedder の組み立て
   retrieval/sqlite_retriever.py  # keyword / vector の Retriever 実装
 scripts/build_index.py         # 索引ビルド CLI
+scripts/check_settings.py      # pnpm dev の事前チェック（サーバと同じ設定の読み込みで確かめる）
 ```
 
 検索の挙動は matsuolab/quri の検索ツールに合わせています:

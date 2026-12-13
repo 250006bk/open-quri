@@ -8,11 +8,19 @@
 """
 
 import sqlite3
+from dataclasses import dataclass
 from pathlib import Path
 
 SCHEMA_VERSION = "2"
-EMBEDDING_MODEL = "text-embedding-3-large"
-EMBEDDING_DIMENSIONS = 3072
+
+
+@dataclass(frozen=True)
+class EmbeddingModel:
+    """埋め込みの種類。索引を作ったときと検索するときで同じでなければ、類似度に意味がない。"""
+
+    name: str
+    dimensions: int
+
 
 _SCHEMA_DDL = """
 CREATE TABLE IF NOT EXISTS index_meta (
@@ -91,18 +99,30 @@ class IndexSchemaMismatchError(Exception):
         )
 
 
-def create_index_schema(
-    conn: sqlite3.Connection,
-    *,
-    embedding_model: str = EMBEDDING_MODEL,
-    embedding_dimensions: int = EMBEDDING_DIMENSIONS,
-) -> None:
+class IndexEmbeddingModelMismatchError(Exception):
+    """index.sqlite を作った埋め込みモデルが、検索に使う埋め込みモデルと一致しない"""
+
+    def __init__(self, found: EmbeddingModel | None, expected: EmbeddingModel):
+        self.found = found
+        self.expected = expected
+        found_text = f"{found.name}（{found.dimensions} 次元）" if found else "記録なし"
+        super().__init__(
+            "教材索引の埋め込みモデルが、検索に使う埋め込みモデルと一致しません。\n"
+            f"  索引を作ったモデル: {found_text}\n"
+            f"  検索に使うモデル:   {expected.name}（{expected.dimensions} 次元）\n"
+            "索引を作ったときと同じ LLM_PROVIDER で起動するか、"
+            "いまの LLM_PROVIDER で build_index.py を実行して索引を作り直してください。"
+            "手順は apps/demo-api/README.md を参照してください。"
+        )
+
+
+def create_index_schema(conn: sqlite3.Connection, *, embedding_model: EmbeddingModel) -> None:
     """索引スキーマを作成し、メタ情報を記録する（ビルド時に使用）"""
     conn.executescript(_SCHEMA_DDL)
     meta = {
         "schema_version": SCHEMA_VERSION,
-        "embedding_model": embedding_model,
-        "embedding_dimensions": str(embedding_dimensions),
+        "embedding_model": embedding_model.name,
+        "embedding_dimensions": str(embedding_model.dimensions),
     }
     for key, value in meta.items():
         conn.execute(
@@ -140,3 +160,23 @@ def get_index_meta(conn: sqlite3.Connection, key: str) -> str | None:
     """index_meta から値を取得する"""
     row = conn.execute("SELECT value FROM index_meta WHERE key = ?", (key,)).fetchone()
     return row["value"] if row else None
+
+
+def ensure_index_embedding_model(conn: sqlite3.Connection, expected: EmbeddingModel) -> None:
+    """索引が、検索に使う埋め込みモデルで作られていることを確かめる。
+
+    モデルが違うと検索は失敗せずに的外れな結果を返し、次元数が違うと質問のたびに検索が
+    失敗する。どちらも原因が見えにくいため、起動時に止める。
+
+    Raises:
+        IndexEmbeddingModelMismatchError: 索引のモデル名か次元数が expected と違う
+    """
+    name = get_index_meta(conn, "embedding_model")
+    dimensions = get_index_meta(conn, "embedding_dimensions")
+    found = (
+        EmbeddingModel(name=name, dimensions=int(dimensions))
+        if name is not None and dimensions is not None
+        else None
+    )
+    if found != expected:
+        raise IndexEmbeddingModelMismatchError(found, expected)

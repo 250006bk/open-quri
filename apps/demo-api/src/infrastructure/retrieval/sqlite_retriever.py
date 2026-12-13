@@ -66,8 +66,8 @@ def _blob_to_embedding(blob: bytes) -> array:
 
 
 def _cosine_similarity(query: list[float], target: array) -> float:
-    """コサイン類似度。OpenAI 埋め込みは単位ベクトルだが、フェイク埋め込みでも
-    正しく動くよう正規化込みで計算する。"""
+    """コサイン類似度。OpenAI 埋め込みは単位ベクトルだが、次元数を減らした Gemini 埋め込みや
+    フェイク埋め込みは単位ベクトルではないため、正規化込みで計算する。"""
     dot = 0.0
     q_norm = 0.0
     t_norm = 0.0

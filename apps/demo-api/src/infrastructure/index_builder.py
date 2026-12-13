@@ -150,18 +150,13 @@ async def build_index(
     materials_dir: Path,
     output_path: Path,
     embedder: Embedder,
-    *,
-    embedding_model: str,
-    embedding_dimensions: int,
 ) -> dict[str, int]:
     """教材ディレクトリから index.sqlite を生成する
 
     Args:
         materials_dir: manifest.json と教材ファイルを含むディレクトリ
         output_path: 生成する index.sqlite のパス（既存の場合は作り直す）
-        embedder: チャンク埋め込みの生成に使う Embedder
-        embedding_model: index_meta に記録するモデル名
-        embedding_dimensions: index_meta に記録する次元数
+        embedder: チャンク埋め込みの生成に使う Embedder。その埋め込みモデルを index_meta に記録する
 
     Returns:
         生成件数のサマリ（materials / blocks / chunks）
@@ -172,11 +167,7 @@ async def build_index(
         output_path.unlink()
     conn = sqlite3.connect(output_path)
     try:
-        create_index_schema(
-            conn,
-            embedding_model=embedding_model,
-            embedding_dimensions=embedding_dimensions,
-        )
+        create_index_schema(conn, embedding_model=embedder.model)
 
         seen_courses: set[str] = set()
         seen_lectures: set[tuple[str, str]] = set()
