@@ -463,6 +463,43 @@ describe('LecturePage', () => {
     expect(screen.getByRole('img', { name: '外部リンク' })).toBeInTheDocument()
   })
 
+  it('表示設定がオンの教材だけ、選択されたドキュメントの改訂日時を time 要素で表示する', async () => {
+    const [slides] = mockMaterials
+    const revisedAt = '2026-12-06T14:30:00+09:00'
+    const materials = [
+      {
+        ...slides,
+        id: 'mat-shown',
+        revision_date_display_enabled: true,
+        document: {
+          id: 'doc-ja',
+          locale: 'ja',
+          title: slides.title,
+          indexing_status: 'indexed',
+          revised_at: revisedAt,
+        },
+      },
+      // 表示設定の項目を返さない旧サーバーの応答
+      { ...slides, id: 'mat-hidden', title: '日時を表示しない教材' },
+    ]
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/courses/{course_slug}') return Promise.resolve(mockResponse(mockCourse))
+      if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}')
+        return Promise.resolve(mockResponse(mockLecture))
+      if (url === '/v1/courses/{course_slug}/lectures/{lecture_slug}/materials')
+        return Promise.resolve(mockResponse(materials))
+      if (url === '/v1/threads') return Promise.resolve(mockResponse({ threads: [] }))
+      return Promise.resolve(mockResponse(null))
+    })
+
+    const { container } = renderLecturePage()
+
+    await screen.findByText('日時を表示しない教材')
+    const times = container.querySelectorAll('time')
+    expect(times).toHaveLength(1)
+    expect(times[0]).toHaveAttribute('datetime', revisedAt)
+  })
+
   describe('document', () => {
     const englishSlides = {
       ...mockMaterials[0],
@@ -491,10 +528,10 @@ describe('LecturePage', () => {
     })
 
     it('教材は言語別に重複せず 1 件で、選択されたドキュメントのタイトルを表示し、改訂日は表示しない', async () => {
-      renderLecturePage()
+      const { container } = renderLecturePage()
 
       expect(await screen.findAllByText('Lecture slides')).toHaveLength(1)
-      expect(screen.queryByText(/改訂/)).not.toBeInTheDocument()
+      expect(container.querySelector('time')).toBeNull()
     })
 
     it('ダウンロードは一覧に表示しているドキュメントを指定して取得する', async () => {

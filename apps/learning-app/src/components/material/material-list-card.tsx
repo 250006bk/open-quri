@@ -1,6 +1,9 @@
+import { useId } from 'react'
 import type { ReactNode } from 'react'
 import { Ban, ExternalLink, FileText } from 'lucide-react'
 import { useTranslation } from '@/i18n/messages'
+import { formatRevisedAtParts } from '@/lib/date'
+import { useLocaleStore, type Locale } from '@/stores/localeStore'
 import { ContentCard } from './content-card'
 import { MaterialCard } from './material-card'
 import type { MaterialCardProps } from './material-card'
@@ -44,6 +47,7 @@ export function MaterialListCard({ materialCardLayout, ...card }: MaterialListCa
       }
       label={card.title}
       description={card.description}
+      detail={card.detail}
       notice={card.notice}
       actions={card.actions}
       onClick={card.onClick}
@@ -60,6 +64,8 @@ export type MaterialListItemProps = {
     externalUrl: string | null
     /** インデックス処理が skipped の教材には、チャット参照対象外の注記を出す */
     isIndexingSkipped: boolean
+    /** 受講生に表示する改訂日時 (ISO 8601)。表示設定がオンの教材だけ設定する */
+    displayedRevisedAt?: string
   }
   materialCardLayout: boolean
   /** ファイル教材のカード右端に置く操作要素（ダウンロードボタン等） */
@@ -69,6 +75,12 @@ export type MaterialListItemProps = {
   /** 開ける外部リンク教材のクリック */
   onLinkClick?: () => void
   onThumbnailError?: () => void
+}
+
+/** 最終更新日時の文言に入れる日時。ラベルと日付の間、日付と時刻の間でだけ折り返すため、日付と時刻それぞれの中の空白を NBSP にする */
+function wrappableRevisedAt(isoDate: string, locale: Locale): string {
+  const { date, time } = formatRevisedAtParts(isoDate, locale)
+  return [date, time].map((part) => part.replaceAll(' ', '\u00A0')).join(' ')
 }
 
 /** 教材一覧の 1 件分。ファイル / 開ける外部リンク / 開けない外部リンクで操作の扱いを分ける */
@@ -81,11 +93,21 @@ export function MaterialListItem({
   onThumbnailError,
 }: MaterialListItemProps) {
   const t = useTranslation()
+  const revisedAtId = useId()
+  const locale = useLocaleStore((s) => s.locale)
   const notice = material.isIndexingSkipped ? (
     <>
       {!materialCardLayout && <Ban className="size-3 shrink-0" aria-hidden="true" />}
       <span>{t('material_chat_unsupported_notice')}</span>
     </>
+  ) : undefined
+  const detail = material.displayedRevisedAt ? (
+    // 旧レイアウトのリンクが aria-describedby で日時を指せるように id を付ける
+    <time id={revisedAtId} dateTime={material.displayedRevisedAt}>
+      {t('material_revised_at', {
+        datetime: wrappableRevisedAt(material.displayedRevisedAt, locale),
+      })}
+    </time>
   ) : undefined
   const card = {
     materialCardLayout,
@@ -94,6 +116,7 @@ export function MaterialListItem({
     fileType: material.fileType,
     thumbnailUrl: material.thumbnailUrl,
     notice,
+    detail,
   }
 
   if (material.documentType !== 'link') {
@@ -128,12 +151,14 @@ export function MaterialListItem({
   }
 
   return (
+    // aria-label を付けたリンクは中の文字が読み上げられないため、日時は説明として伝える
     <a
       href={material.externalUrl}
       target="_blank"
       rel="noopener noreferrer"
       className="block"
       aria-label={material.title}
+      aria-describedby={detail ? revisedAtId : undefined}
       onClick={onLinkClick}
     >
       <MaterialListCard {...card} description={material.description} />

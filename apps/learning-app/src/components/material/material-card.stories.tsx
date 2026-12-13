@@ -46,6 +46,15 @@ export const TextFile: Story = {
   },
 }
 
+/** 説明の下に補足情報（最終更新日時など）を 2 行目として出す。 */
+export const WithDetail: Story = {
+  args: {
+    thumbnailUrl: mockPdfCoverUrl,
+    description: 'PDF',
+    detail: <time dateTime="2026-12-06T14:30:00+09:00">最終更新: 2026/12/06 14:30</time>,
+  },
+}
+
 export const ExternalLinkMaterial: Story = {
   args: {
     title: '参考文献一覧',

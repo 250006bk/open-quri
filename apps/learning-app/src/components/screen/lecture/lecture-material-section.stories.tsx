@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect } from 'storybook/test'
 import { longMaterialTitles, mockPdfCoverUrl } from '@/stories/fixtures/material-card-story-data'
 import { LectureMaterialSection } from './lecture-material-section'
 import type { MaterialItem } from './lecture-material-section'
@@ -184,4 +185,81 @@ export const MaterialCardLayoutWithNotices: Story = {
     materialCardLayout: true,
     onDownloadMaterials: () => {},
   },
+}
+
+const revisedAtMaterials: MaterialItem[] = [
+  { ...slide, displayedRevisedAt: '2026-12-06T14:30:00+09:00' },
+  handout,
+  { ...notebook, isIndexingSkipped: true, displayedRevisedAt: '2026-11-20T09:05:00+09:00' },
+  { ...paperLink, displayedRevisedAt: '2026-10-01T18:00:00+09:00' },
+  restricted,
+]
+
+/** 旧レイアウトでは、日時を表示する教材だけ説明の下に最終更新の行が増える。日時はブラウザのタイムゾーンで表示される */
+export const WithRevisedAt: Story = {
+  args: {
+    materials: revisedAtMaterials,
+    onDownloadMaterials: () => {},
+    onDownloadAllMaterials: () => {},
+  },
+}
+
+/** 新レイアウトでは、日時を表示する教材だけメタ情報行に日時の行が増える。日時が折り返しても、同じ行のカードは表紙の位置が揃う。日時はブラウザのタイムゾーンで表示される */
+export const MaterialCardLayoutWithRevisedAt: Story = {
+  args: {
+    materials: revisedAtMaterials,
+    materialCardLayout: true,
+    onDownloadMaterials: () => {},
+    onDownloadAllMaterials: () => {},
+  },
+  // 3 列（sm 以上）のまま、日時が折り返すカードが出る幅で描画する。メタ情報行の行数がカードごとに違っても表紙が揃うことを確かめる
+  globals: { viewport: { value: 'tablet' } },
+  decorators: [
+    (Story) => (
+      <div className="w-[600px]">
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    // 表紙は各カード本体の最後の子要素
+    const tops = Array.from(canvasElement.querySelectorAll('[data-card-body] > :last-child')).map(
+      (cover) => cover.getBoundingClientRect().top
+    )
+    const firstRow = tops.slice(0, 3)
+    const spread = Math.max(...firstRow) - Math.min(...firstRow)
+    // 1 列になると比較が意味を失うため、1 行目の 3 枚が横に並んでいること（日時あり・なし・ありの混在）を前提にする
+    await expect(firstRow).toHaveLength(3)
+    await expect(Math.abs(tops[3] - tops[0])).toBeGreaterThan(1)
+    // 折り返しの行数に左右されないことを確かめるため、日時が 2 行以上に折り返すカードがあることを前提にする
+    const dateLineCounts = Array.from(canvasElement.querySelectorAll('time')).map(
+      (time) => time.getBoundingClientRect().height / parseFloat(getComputedStyle(time).lineHeight)
+    )
+    await expect(Math.max(...dateLineCounts)).toBeGreaterThan(1.5)
+    // 日時の有無や折り返しの行数にかかわらず、同じ行のカードの表紙の上端が揃う
+    await expect(spread).toBeLessThan(1)
+    // 日時がカードの外へ横にはみ出さない（overflow-hidden で末尾が切れない）
+    for (const time of Array.from(canvasElement.querySelectorAll('time'))) {
+      // 日時から、カード本体（data-card-body）までの祖先を順にたどる
+      let el = time.parentElement
+      while (el) {
+        // +1 は小数幅の丸め誤差
+        await expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth + 1)
+        if (el.hasAttribute('data-card-body')) break
+        el = el.parentElement
+      }
+    }
+  },
+}
+
+/** en の日時（Updated Nov 20, 2026, 9:05 AM）は ja より長い。幅が足りないとき、日付と時刻の間で折り返し、カードの中で末尾が切れない。 */
+export const MaterialCardLayoutWithRevisedAtEn: Story = {
+  ...MaterialCardLayoutWithRevisedAt,
+  globals: { ...MaterialCardLayoutWithRevisedAt.globals, locale: 'en' },
+}
+
+/** hi の日時は ja・en と文字幅も書式も違う。折り返してもカードの中で末尾が切れない。 */
+export const MaterialCardLayoutWithRevisedAtHi: Story = {
+  ...MaterialCardLayoutWithRevisedAt,
+  globals: { ...MaterialCardLayoutWithRevisedAt.globals, locale: 'hi' },
 }

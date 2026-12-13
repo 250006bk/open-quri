@@ -1,9 +1,38 @@
 import { describe, expect, it } from 'vitest'
 import {
   archiveFileName,
+  displayedRevisedAt,
   materialDownloadFileName,
   selectedMaterialDocument,
 } from './material-document'
+
+describe('displayedRevisedAt', () => {
+  const document = {
+    id: 'doc-ja',
+    locale: 'ja',
+    title: '講義スライド',
+    indexing_status: 'indexed' as const,
+    revised_at: '2026-12-06T14:30:00+09:00',
+  }
+
+  it('表示設定がオンで document があれば、選択されたドキュメントの改訂日時を返す', () => {
+    expect(displayedRevisedAt({ revision_date_display_enabled: true, document })).toBe(
+      '2026-12-06T14:30:00+09:00'
+    )
+  })
+
+  it('表示設定がオフなら返さない', () => {
+    expect(displayedRevisedAt({ revision_date_display_enabled: false, document })).toBeUndefined()
+  })
+
+  it('表示設定の項目が省略された応答では返さない', () => {
+    expect(displayedRevisedAt({ document })).toBeUndefined()
+  })
+
+  it('オンでも document を返さない旧サーバーの応答では、教材直下の日時があっても返さない', () => {
+    expect(displayedRevisedAt({ revision_date_display_enabled: true })).toBeUndefined()
+  })
+})
 
 describe('selectedMaterialDocument', () => {
   const legacy = {

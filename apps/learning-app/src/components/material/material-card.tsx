@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AlertCircle, ExternalLink, FileText, NotebookText } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -14,6 +14,8 @@ export type MaterialCardProps = {
   fileType: MaterialFileType
   thumbnailUrl: string | null
   description?: string
+  /** description の下の 2 行目に出す補足情報（例: 最終更新日時）。 */
+  detail?: ReactNode
   /** メタ情報行の先頭に置く警告アイコンから表示する内容。 */
   notice?: ReactNode
   actions?: ReactNode
@@ -70,6 +72,7 @@ export function MaterialCard({
   fileType,
   thumbnailUrl,
   description,
+  detail,
   notice,
   actions,
   href,
@@ -78,6 +81,7 @@ export function MaterialCard({
 }: MaterialCardProps) {
   const t = useTranslation()
   const bodyTag = href ? 'a' : onClick ? 'button' : 'div'
+  const detailId = useId()
   const isPointerDown = useRef(false)
   const titleRef = useRef<HTMLDivElement>(null)
   const [isTitleOverflowing, setIsTitleOverflowing] = useState(false)
@@ -127,14 +131,22 @@ export function MaterialCard({
         <div
           className={cn(
             'mt-1 grid min-h-4 content-start text-xs text-muted-foreground max-lg:min-h-7',
-            notice && 'ps-5 max-lg:ps-9',
-            actions && 'pe-10'
+            notice && 'ps-5 max-lg:ps-9'
           )}
         >
-          <span className="flex min-h-lh items-center">{description}</span>
+          <span className={cn('flex min-h-lh items-center', actions && 'pe-10')}>
+            {description}
+          </span>
+          {/* 操作ボタンは題名と description の行にしか重ならないため、detail には右余白を掛けない */}
+          {detail && (
+            <span id={detailId} className="flex min-h-lh items-center">
+              {detail}
+            </span>
+          )}
         </div>
       </div>
-      <div className="mx-3 mb-3 flex aspect-[8/5] items-center justify-center self-start overflow-hidden rounded-lg border border-border bg-muted text-muted-foreground">
+      {/* 同じ行のカードは高さが揃うため、表紙を下端に寄せる。メタ情報行の行数がカードごとに違っても表紙の位置は揃う */}
+      <div className="mx-3 mb-3 flex aspect-[8/5] items-center justify-center self-end overflow-hidden rounded-lg border border-border bg-muted text-muted-foreground">
         {showsThumbnail ? (
           <img
             src={thumbnailUrl}
@@ -189,11 +201,13 @@ export function MaterialCard({
     >
       <div className="relative grid h-full grid-rows-[auto_auto_1fr] overflow-hidden rounded-xl border border-border bg-card transition-colors has-[[data-card-body]:hover]:bg-muted/40">
         {href ? (
+          // aria-label を付けたリンクは中の文字が読み上げられないため、補足情報（最終更新日時）は説明として伝える
           <a
             href={href}
             target="_blank"
             rel="noopener noreferrer"
             aria-label={title}
+            aria-describedby={detail ? detailId : undefined}
             data-card-body
             {...bodyInteraction}
           >

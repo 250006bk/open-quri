@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
+import { useLocaleStore } from '@/stores/localeStore'
 import { MaterialListCard, MaterialListItem } from './material-list-card'
 
 const baseProps = {
@@ -81,6 +82,95 @@ describe('MaterialListItem の外部リンク', () => {
       expect(container.querySelector('a a, a button')).toBeNull()
       fireEvent.click(link)
       expect(onLinkClick).toHaveBeenCalledTimes(1)
+    }
+  )
+})
+
+describe('MaterialListItem の最終更新日時', () => {
+  const revisedAt = '2026-12-06T14:30:00+09:00'
+  const material = { ...baseProps, externalUrl: null, isIndexingSkipped: false }
+
+  it.each([false, true])(
+    '新レイアウト=%sでも displayedRevisedAt があれば time 要素に ISO 文字列と文言を表示する',
+    (materialCardLayout) => {
+      const { container } = render(
+        <MaterialListItem
+          material={{ ...material, displayedRevisedAt: revisedAt }}
+          materialCardLayout={materialCardLayout}
+        />
+      )
+
+      const time = container.querySelector('time')
+      expect(time).toHaveAttribute('datetime', revisedAt)
+      expect(time).toHaveTextContent('最終更新: ')
+    }
+  )
+
+  it('日時は、ラベルと日付の間、日付と時刻の間の 2 か所だけで折り返せる', () => {
+    const previousLocale = useLocaleStore.getState().locale
+    useLocaleStore.setState({ locale: 'en' })
+    try {
+      const { container } = render(
+        <MaterialListItem
+          material={{ ...material, displayedRevisedAt: '2026-12-06T14:30:00' }}
+          materialCardLayout
+        />
+      )
+
+      // 通常の空白だけが折り返せる位置。日付の中と時刻の中は NBSP でつなぐ
+      expect(container.querySelector('time')?.textContent?.split(' ')).toEqual([
+        'Updated',
+        expect.stringMatching(/^Dec.6,.2026,$/),
+        expect.stringMatching(/^2:30.PM$/),
+      ])
+    } finally {
+      useLocaleStore.setState({ locale: previousLocale })
+    }
+  })
+
+  it.each([false, true])(
+    '新レイアウト=%sでも displayedRevisedAt が無ければ time 要素を出さない',
+    (materialCardLayout) => {
+      const { container } = render(
+        <MaterialListItem material={material} materialCardLayout={materialCardLayout} />
+      )
+
+      expect(container.querySelector('time')).toBeNull()
+    }
+  )
+
+  const linkMaterial = {
+    ...material,
+    documentType: 'link' as const,
+    fileType: null,
+    externalUrl: 'https://example.com/reference',
+  }
+
+  it.each([false, true])(
+    '新レイアウト=%sでも、外部リンクの教材は日時をリンクの説明として伝える',
+    (materialCardLayout) => {
+      render(
+        <MaterialListItem
+          material={{ ...linkMaterial, displayedRevisedAt: revisedAt }}
+          materialCardLayout={materialCardLayout}
+        />
+      )
+
+      // リンクは aria-label で題名だけが名前になり、中の日時は読み上げられないため、説明で伝える
+      expect(screen.getByRole('link', { name: linkMaterial.title })).toHaveAccessibleDescription(
+        /最終更新/
+      )
+    }
+  )
+
+  it.each([false, true])(
+    '新レイアウト=%sでも、日時の無い外部リンクの教材には説明の参照を付けない',
+    (materialCardLayout) => {
+      render(<MaterialListItem material={linkMaterial} materialCardLayout={materialCardLayout} />)
+
+      expect(screen.getByRole('link', { name: linkMaterial.title })).not.toHaveAttribute(
+        'aria-describedby'
+      )
     }
   )
 })
