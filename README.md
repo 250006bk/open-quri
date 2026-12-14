@@ -1,9 +1,8 @@
 # open-quri
 
-[Quri](https://github.com/matsuolab/quri) の一部をオープンにしていくためのリポジトリです。AI × 教育の実験的なアイディアを、誰でも手元で試せる状態にすることを目指します。
+学習支援サービス Quri の一部を、オープンソースとして公開するリポジトリです。AI × 教育の実験的なアイディアを、誰でも手元で試せる状態にすることを目指します。
 
-> [!NOTE]
-> 現在は **限定メンバー向けの非公開トライアル** 段階です。対外ライセンスは未確定で、参加規約・CLA の整備が完了するまでは招待されたメンバーのみが利用できます。詳細は matsuolab/quri の構想ディスカッション（matsuolab/quri#951）を参照してください。
+ライセンスは [Apache License 2.0](LICENSE) です。
 
 ## いま動かせるもの
 
@@ -14,13 +13,18 @@
 apps/
   learning-app/     # 受講者向け React SPA
   demo-api/         # 単体で動く RAG agent（FastAPI + sqlite ローカル検索）
+  desktop/          # デスクトップアプリの試作（検証用。製品のコードではない）
 packages/
-  ui/               # @quri/ui            共有 UI コンポーネント
-  material-viewer/  # @quri/material-viewer 教材ビューア（PDF / ipynb）
-  auth-react/       # @quri/auth-react    ログイン（useAuth()。Auth0 / 汎用 OIDC）
-  contracts/        # @quri/contracts     受講者向け API 契約
-  chat-core/        # quri-chat-core      chat ドメイン + RAG チャットエンジン（Python）
-  ast-grep-rules/   # quri-ast-grep-rules ESLint と ruff にない自作の lint ルール（ast-grep・Python）
+  ui/                          # @quri/ui            共有 UI コンポーネント
+  material-viewer/             # @quri/material-viewer 教材ビューア（PDF / ipynb）
+  auth-react/                  # @quri/auth-react    ログイン（useAuth()。Auth0 / 汎用 OIDC）
+  contracts/                   # @quri/contracts     受講者向け API 契約
+  eslint-config/               # @quri/eslint-config ESLint の共通設定
+  chat-core/                   # quri-chat-core      chat ドメイン + RAG チャットエンジン（Python）
+  chat-presentation-adapters/  # quri-chat-presentation-adapters chat のイベントを SSE の形式に変換する（Python）
+  primitives/                  # quri-primitives     ドメインの基本型（Python）
+  ruff-config/                 # quri-ruff-config    ruff の共通設定（Python）
+  ast-grep-rules/              # quri-ast-grep-rules ESLint と ruff にない自作の lint ルール（ast-grep・Python）
 ```
 
 ## 必要なもの
@@ -209,7 +213,11 @@ ESLint と ruff にない自作のルール（Python の複数行コメントの
 
 ## 開発上の注意
 
-- このリポジトリの Git 履歴は将来の一般公開を前提に扱います。**秘密情報（API キー・トークン・本番のホスト名やバケット名など）は一切コミットしないでください。**
+- このリポジトリは一般公開されています。**秘密情報（API キー・トークン・本番のホスト名やバケット名など）は一切コミットしないでください。**
 - API 契約は受講者向けの必要最小限のみを公開します。非公開エンドポイントの形状を持ち込まないでください。
 - 教材のドキュメント（多言語教材）の契約の意味は [多言語教材の公開契約](docs/multilingual-materials-contract.md) を参照してください。
 - Claude Code / Codex の共通設定を変更する場合は、[AI agent 設定の SSOT](docs/agent-configuration.md)を参照してください。
+
+## ライセンス
+
+[Apache License 2.0](LICENSE) で公開しています。著作権表示は [NOTICE](NOTICE) を参照してください。
