@@ -94,7 +94,12 @@ async def gemini_index_conn(
 
 
 async def _post_chat(
-    api: FakeGeminiApi, index_conn: sqlite3.Connection, tmp_path: Path, message: str
+    api: FakeGeminiApi,
+    index_conn: sqlite3.Connection,
+    tmp_path: Path,
+    message: str,
+    *,
+    trace: bool = False,
 ) -> list[dict]:
     settings = AgentSettings(
         llm_provider="gemini",
@@ -103,6 +108,8 @@ async def _post_chat(
         answer_agent_model_name=_MODEL_NAME,
         chat_db_path=str(tmp_path / "chat.sqlite"),
         materials_dir=str(tmp_path / "materials"),
+        quri_trace=trace,
+        quri_trace_file=str(tmp_path / "traces.jsonl"),
     )
     client = genai.Client(
         api_key=settings.gemini_api_key,
@@ -118,8 +125,9 @@ async def _post_chat(
 
 
 class TestGeminiChat:
+    @pytest.mark.parametrize("trace", [False, True], ids=["トレース無効", "トレース有効"])
     async def test_質問をGeminiで埋め込んで教材を検索し回答が返る(
-        self, gemini_index_conn: sqlite3.Connection, tmp_path: Path
+        self, gemini_index_conn: sqlite3.Connection, tmp_path: Path, trace: bool
     ) -> None:
         api = FakeGeminiApi(
             [
@@ -139,7 +147,9 @@ class TestGeminiChat:
             ]
         )
 
-        events = await _post_chat(api, gemini_index_conn, tmp_path, "パーセプトロンとは？")
+        events = await _post_chat(
+            api, gemini_index_conn, tmp_path, "パーセプトロンとは？", trace=trace
+        )
 
         text = "".join(e["delta"] for e in events if e.get("type") == "text-delta")
         assert text == "パーセプトロンは最も単純なニューラルネットワークです。"
@@ -159,6 +169,22 @@ class TestGeminiChat:
         assert "パーセプトロンは最も単純なニューラルネットワークである" in json.dumps(
             function_responses[0]["response"], ensure_ascii=False
         )
+        trace_file = tmp_path / "traces.jsonl"
+        if trace:
+            record = json.loads(trace_file.read_text(encoding="utf-8"))
+            assert record["question"] == "パーセプトロンとは？"
+            assert record["versions"]["model"] == _MODEL_NAME
+            assert record["answer"] == text
+            assert record["tool_calls"][0]["name"] == "vector_search"
+            assert record["tool_calls"][0]["results"]
+            with sqlite3.connect(tmp_path / "chat.sqlite") as conn:
+                assert conn.execute(
+                    "SELECT 1 FROM sequences s JOIN threads t ON s.thread_id = t.id "
+                    "WHERE s.external_id = ? AND t.external_id = ?",
+                    (record["sequence_id"], record["thread_id"]),
+                ).fetchone() == (1,)
+        else:
+            assert not trace_file.exists()
 
     async def test_無料枠のレート制限に達すると応答を生成できなかったエラーになる(
         self, gemini_index_conn: sqlite3.Connection, tmp_path: Path

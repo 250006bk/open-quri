@@ -1,7 +1,7 @@
 """chat-core テスト用の共通ヘルパー"""
 
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from uuid import UUID
 
 from pydantic_ai.messages import ModelMessage, ToolReturnPart
@@ -14,10 +14,13 @@ def make_scripted_chat_model(
     *,
     search_tool_name: str,
     answer_type: str,
-    used_block_ids: list[UUID],
+    used_block_ids: Sequence[UUID | str],
     result_text: str,
 ) -> FunctionModel:
-    """検索、回答根拠申告、最終回答の順に返す FunctionModel を作る。"""
+    """検索、回答根拠申告、最終回答の順に返す FunctionModel を作る。
+
+    used_block_ids には、モデルが書き誤った ID を試せるよう、UUID として読めない文字列も渡せる。
+    """
 
     async def stream_fn(
         messages: list[ModelMessage], info: AgentInfo

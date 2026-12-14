@@ -3,6 +3,7 @@
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Protocol
 from uuid import uuid4
 
 from quri_chat_core.application.chat_engine import ChatEngine
@@ -28,6 +29,7 @@ from quri_chat_core.domain.value_objects.parent_ref import (
 )
 from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
 from quri_chat_core.domain.value_objects.scope import Scope
+from quri_chat_core.domain.value_objects.sequence_id import SequenceId
 from quri_chat_core.domain.value_objects.thread_id import ThreadId
 from quri_chat_core.domain.value_objects.user_id import UserId
 
@@ -49,6 +51,21 @@ class ChatInput:
     parent: ParentRef | None = None
 
 
+class TraceRecorder(Protocol):
+    """回答までの流れの記録（トレース）を、保存した会話の ID と結びつけて書き出す
+
+    記録そのものはエンジンが答え終えたときに受け取る。begin から complete までが 1 回の質問。
+    """
+
+    def begin(self) -> None:
+        """この質問の記録を受け取る準備をする"""
+        ...
+
+    def complete(self, *, thread_id: ThreadId, sequence_id: SequenceId) -> None:
+        """受け取った記録に、保存した会話の ID を足して書き出す"""
+        ...
+
+
 class ChatUseCase:
     """LLM チャットストリーミングユースケース（認可チェック・宿題検出なし）
 
@@ -62,10 +79,16 @@ class ChatUseCase:
         repository: ThreadRepository,
         engine: ChatEngine,
         scope_resolver: ScopeResolver,
+        trace_recorder: TraceRecorder | None = None,
     ):
+        """
+        Args:
+            trace_recorder: 質問ごとに回答までの流れを書き出すときに渡す（QURI_TRACE=1）
+        """
         self._repository = repository
         self._engine = engine
         self._scope_resolver = scope_resolver
+        self._trace_recorder = trace_recorder
 
     async def resolve_scope(self, scope: Scope | None) -> ResolvedScope | None:
         """スコープ slug を人間が読める名前に解決する"""
@@ -119,6 +142,8 @@ class ChatUseCase:
 
         # 3. LLM ストリーミング応答を ChatEvent へ再構成しつつ集約（chat-core の共有 reducer）
         reducer = ChatStreamReducer()
+        if self._trace_recorder is not None:
+            self._trace_recorder.begin()
         async for event in reducer.reduce(
             self._engine.stream_response(
                 input_data.message, history, resolved_scope=input_data.resolved_scope
@@ -149,6 +174,8 @@ class ChatUseCase:
             trace=reducer.build_trace(),
             parent=input_data.parent,
         )
+        if self._trace_recorder is not None:
+            self._trace_recorder.complete(thread_id=thread.id, sequence_id=sequence.id)
         try:
             if sequence.sibling_ids is None:
                 raise ValueError("Saved sequence is missing sibling metadata")

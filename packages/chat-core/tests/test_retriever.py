@@ -57,7 +57,7 @@ class _FakeRetriever:
 
 
 def _make_ctx() -> SimpleNamespace:
-    return SimpleNamespace(deps=AgentRunState())
+    return SimpleNamespace(deps=AgentRunState(), tool_call_id="call_search")
 
 
 class TestBuildRetrievalToolFactory:

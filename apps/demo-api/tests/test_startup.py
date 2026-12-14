@@ -1,11 +1,17 @@
 """起動時設定検証のテスト"""
 
+import json
 import sqlite3
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from pydantic import ValidationError
+from quri_chat_core.domain.value_objects.sequence_id import SequenceId
+from quri_chat_core.domain.value_objects.thread_id import ThreadId
+from quri_chat_core.infrastructure.trace_record import TraceRecord
 
 from src.config import AgentSettings
 from src.infrastructure.embeddings import GEMINI_EMBEDDING_MODEL, OPENAI_EMBEDDING_MODEL
@@ -16,7 +22,7 @@ from src.infrastructure.index_db import (
     IndexNotFoundError,
     connect_index,
 )
-from src.main import create_app, validate_settings
+from src.main import build_trace_log, create_app, validate_settings
 from tests.conftest import FakeEmbedder
 
 
@@ -152,6 +158,48 @@ class TestCreateAppStartupValidation:
 
         app = create_app(agent_settings, chat_engine=FakeChatEngine(), index_conn=index_conn)
         assert app is not None
+
+
+class TestBuildTraceLog:
+    """QURI_TRACE / QURI_TRACE_FILE によるトレースの書き出しの切り替え"""
+
+    def test_QURI_TRACE未設定ならトレースを書き出さない(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("QURI_TRACE", raising=False)
+
+        assert build_trace_log(AgentSettings(_env_file=None)) is None
+
+    def test_QURI_TRACE_1ならQURI_TRACE_FILEに書き出す(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        trace_file = tmp_path / "traces.jsonl"
+        monkeypatch.setenv("QURI_TRACE", "1")
+        monkeypatch.setenv("QURI_TRACE_FILE", str(trace_file))
+        record = TraceRecord(
+            question="質問",
+            model="gpt-5.4",
+            system_prompt="指示",
+            started_at=datetime(2026, 12, 14, tzinfo=UTC),
+            elapsed_s=1.0,
+            tool_calls=(),
+            answer_basis=None,
+            citations=(),
+            answer="回答",
+            input_tokens=1,
+            output_tokens=1,
+        )
+
+        trace_log = build_trace_log(AgentSettings(_env_file=None))
+        assert trace_log is not None
+        trace_log.begin()
+        trace_log.receive(record)
+        trace_log.complete(thread_id=ThreadId(value=uuid4()), sequence_id=SequenceId(value=uuid4()))
+
+        assert json.loads(trace_file.read_text(encoding="utf-8"))["question"] == "質問"
+
+    def test_QURI_TRACE_FILEの既定はdata_traces_jsonl(self) -> None:
+        assert AgentSettings(_env_file=None).quri_trace_file == "data/traces.jsonl"
 
 
 class TestCreateAppEmbeddingModelCheck:

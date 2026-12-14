@@ -9,7 +9,9 @@
   },
   "containerEnv": {
     // uv のキャッシュとワークスペースが別のファイルシステムにあり、ハードリンクできない警告が出るのを避ける
-    "UV_LINK_MODE": "copy"
+    "UV_LINK_MODE": "copy",
+    // 質問ごとに回答までの流れ（トレース）を、pnpm dev のターミナルと apps/demo-api/data/traces.jsonl に書き出す
+    "QURI_TRACE": "1"
   },
   // Codespace を作るときに登録を促すシークレット。値は環境変数として渡り、コードやコミットには残らない
   "secrets": {

@@ -133,6 +133,7 @@ def _make_engine(
     engine._visible_tools = _USER_VISIBLE_TOOLS
     engine._extra_instructions = None
     engine._capabilities = ()
+    engine._trace_sink = None
     return engine
 
 
@@ -160,6 +161,7 @@ def _make_scripted_engine(
     engine._visible_tools = _USER_VISIBLE_TOOLS
     engine._extra_instructions = None
     engine._capabilities = ()
+    engine._trace_sink = None
     return engine
 
 

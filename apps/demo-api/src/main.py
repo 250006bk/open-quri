@@ -1,6 +1,7 @@
 """Composition Root - アプリケーションエントリーポイント"""
 
 import sqlite3
+import sys
 from pathlib import Path
 
 from fastapi import FastAPI, Request, status
@@ -23,6 +24,7 @@ from src.infrastructure.retrieval.sqlite_retriever import (
     SqliteKeywordRetriever,
     SqliteVectorRetriever,
 )
+from src.infrastructure.trace_log import IndexVersion, TraceLog
 from src.presentation.rest.courses import router as courses_router
 from src.presentation.rest.health import router as health_router
 from src.presentation.rest.messages import router as messages_router
@@ -51,6 +53,18 @@ def validate_settings(settings: AgentSettings) -> None:
             "  ANSWER_AGENT_MODEL_NAME=<model-name>  # 例: "
             f"{_EXAMPLE_MODEL_NAMES[settings.llm_provider]}"
         )
+
+
+def build_trace_log(settings: AgentSettings) -> TraceLog | None:
+    """QURI_TRACE=1 のときだけ、回答までの流れを書き出す TraceLog を作る"""
+    if not settings.quri_trace:
+        return None
+    return TraceLog(
+        trace_file=Path(settings.quri_trace_file),
+        # 起動時に開いた索引を、回答に使った索引の版として記録する
+        index=IndexVersion.of(Path(settings.index_db_path)),
+        out=sys.stdout,
+    )
 
 
 def create_app(
@@ -92,6 +106,7 @@ def create_app(
     # インフラ層の構築
     catalog_service = CatalogQueryService(_index_conn, public_base_url=settings.public_base_url)
     thread_repo = SqliteThreadRepository(chat_conn)
+    trace_log = build_trace_log(settings)
 
     # エンジン構築（テスト時は注入されたエンジンを使用）
     if chat_engine is None:
@@ -126,10 +141,11 @@ def create_app(
             model=model,
             tool_factories=[keyword_factory, vector_factory],
             usage_limits=DEFAULT_USAGE_LIMITS,
+            trace_sink=trace_log.receive if trace_log is not None else None,
         )
 
     # アプリケーション層の構築
-    use_case = ChatUseCase(thread_repo, chat_engine, catalog_service)
+    use_case = ChatUseCase(thread_repo, chat_engine, catalog_service, trace_recorder=trace_log)
 
     # FastAPI アプリ生成
     app = FastAPI(title="Quri Agent API", version="0.1.0")

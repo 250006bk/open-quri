@@ -3,7 +3,9 @@
 import asyncio
 import json
 import logging
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Sequence
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -52,6 +54,7 @@ from quri_chat_core.infrastructure.agent_factory import DEFAULT_USAGE_LIMITS
 from quri_chat_core.infrastructure.agent_run_state import (
     AgentRunState,
     AnswerType,
+    RejectedBlockId,
     RetrievalToolFactory,
 )
 from quri_chat_core.infrastructure.capability_load_guard import (
@@ -65,6 +68,7 @@ from quri_chat_core.infrastructure.figure_instructions import (
 )
 from quri_chat_core.infrastructure.figure_load_limits import FigureLoadLimits
 from quri_chat_core.infrastructure.figure_review import FigureBlockReviewer, review_figure
+from quri_chat_core.infrastructure.trace_record import TraceSink, build_trace_record
 
 logger = logging.getLogger(__name__)
 
@@ -130,18 +134,24 @@ async def record_answer_basis(
         used_block_ids: block_id values actually used as evidence in the final answer.
     """
     parsed_ids: set[UUID] = set()
+    rejected: list[RejectedBlockId] = []
     available_ids = {block.block_id for block in ctx.deps.collected_blocks}
     for raw_id in used_block_ids:
         try:
             block_id = UUID(raw_id)
         except ValueError:
+            rejected.append(RejectedBlockId(block_id=raw_id, reason="invalid_uuid"))
             continue
         # 申告時点までに検索で得た block だけを採用する。
         # モデルが検索前に申告した場合、後続検索の block が引用に混ざることを防ぐ。
         if block_id in available_ids:
             parsed_ids.add(block_id)
+        else:
+            rejected.append(RejectedBlockId(block_id=raw_id, reason="not_returned"))
     ctx.deps.answer_type = answer_type
     ctx.deps.used_block_ids = parsed_ids
+    ctx.deps.declared_block_ids = list(used_block_ids)
+    ctx.deps.rejected_block_ids = rejected
     return "recorded"
 
 
@@ -196,29 +206,42 @@ _LANGUAGE_RULE = (
 _BASE_SYSTEM_PROMPT = _ANSWER_RULES + _LANGUAGE_RULE
 
 
-def _build_source_documents(
+def _select_cited_blocks(
     collected_blocks: list[RetrievedBlock],
     used_block_ids: set[UUID] | None,
-) -> list[SourceDocument]:
-    """回答に使用された visible な RetrievedBlock から SourceDocument リストを生成する。重複は除外。
+) -> tuple[list[RetrievedBlock], list[RejectedBlockId]]:
+    """回答に使用された visible な RetrievedBlock を、引用に出すものとして選ぶ。重複は除外。
 
     visible 制御の単一の境界 (詳細は infra/CLAUDE.md "Chat RAG: visible Semantics" 参照)。
     used_block_ids が未申告の場合は、一般知識を教材由来に見せないため citation を出さない。
+
+    Returns:
+        引用に出す block と、visible でないため引用から外した ID
     """
     if used_block_ids is None:
-        return []
+        return [], []
 
     seen: set[UUID] = set()
-    docs: list[SourceDocument] = []
+    cited: list[RetrievedBlock] = []
+    rejected: list[RejectedBlockId] = []
     for block in collected_blocks:
         bid = block.block_id
         if bid not in used_block_ids:
             continue
-        if not block.visible:
-            continue
         if bid in seen:
             continue
         seen.add(bid)
+        if not block.visible:
+            rejected.append(RejectedBlockId(block_id=str(bid), reason="not_visible"))
+            continue
+        cited.append(block)
+    return cited, rejected
+
+
+def _build_source_documents(cited_blocks: list[RetrievedBlock]) -> list[SourceDocument]:
+    """引用に出す RetrievedBlock から SourceDocument リストを生成する"""
+    docs: list[SourceDocument] = []
+    for block in cited_blocks:
         # NOTE: RetrievedBlock はドキュメント種別を持たないため、source_uri が HTTP(S) スキーマか
         # 否かで LinkDocument / FileDocument を推定する。FileDocument の source_uri は s3:// なので
         # 実運用では衝突しない。
@@ -272,6 +295,7 @@ class PydanticAIChatEngine:
         extra_instructions: str | None = None,
         capabilities: Sequence[AbstractCapability[Any]] = (),
         figure_kinds_enabled: bool = False,
+        trace_sink: TraceSink | None = None,
     ):
         """
         Args:
@@ -282,6 +306,8 @@ class PydanticAIChatEngine:
                 defer_loading=True のものは、AI が load_capability で読み込むまで一覧の 1 行だけを渡す
             figure_kinds_enabled: 回答には図を書かせず、図の種類の書き方だけを読み込めるようにする
                 （デスクトップ版のスライド）。figures_enabled=True のときは、指定しなくても読み込める
+            trace_sink: 1 回の質問を答え終えるたびに、回答までの流れの記録を受け取る関数。
+                None なら記録を組み立てない
         """
         self._model = model
         self._tool_factories = tool_factories
@@ -291,6 +317,7 @@ class PydanticAIChatEngine:
         self._visible_tools = _USER_VISIBLE_TOOLS | frozenset(visible_tool_names)
         self._extra_instructions = extra_instructions
         self._capabilities = tuple(capabilities)
+        self._trace_sink = trace_sink
         self._run_limits = usage_limits or DEFAULT_USAGE_LIMITS
         if figures_enabled or figure_kinds_enabled:
             load_limits = FigureLoadLimits(self._run_limits)
@@ -317,6 +344,8 @@ class PydanticAIChatEngine:
             最後に TokenUsage を1回だけ yield する
         """
         logger.info("AnswerAgent 起動: model=%s", self._model.model_name)
+        started_at = datetime.now(UTC)
+        started = time.monotonic()
         instructions = self._build_system_prompt(
             resolved_scope, figures_enabled=self._figures_enabled
         )
@@ -530,14 +559,36 @@ class PydanticAIChatEngine:
             async for event in figure_blocks.finish():
                 yield event
 
-        for source_doc in _build_source_documents(deps.collected_blocks, deps.used_block_ids):
+        cited_blocks, invisible_ids = _select_cited_blocks(
+            deps.collected_blocks, deps.used_block_ids
+        )
+        deps.rejected_block_ids.extend(invisible_ids)
+        for source_doc in _build_source_documents(cited_blocks):
             yield source_doc
 
         usage = result.usage
-        yield TokenUsage(
+        token_usage = TokenUsage(
             input_tokens=usage.input_tokens + review_usage.input_tokens,
             output_tokens=usage.output_tokens + review_usage.output_tokens,
         )
+        if self._trace_sink is not None:
+            self._trace_sink(
+                build_trace_record(
+                    question=message,
+                    model=self._model.model_name,
+                    system_prompt=instructions,
+                    started_at=started_at,
+                    elapsed_s=time.monotonic() - started,
+                    messages=result.new_messages(),
+                    state=deps,
+                    cited_blocks=cited_blocks,
+                    answer=final_text,
+                    input_tokens=token_usage.input_tokens,
+                    output_tokens=token_usage.output_tokens,
+                    answer_basis_tool_name=_ANSWER_BASIS_TOOL_NAME,
+                )
+            )
+        yield token_usage
 
     @staticmethod
     def _build_system_prompt(

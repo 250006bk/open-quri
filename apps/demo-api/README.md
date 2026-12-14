@@ -38,16 +38,75 @@ CHAT_DB_PATH=data/chat.sqlite          # 既定値（gitignore 済み・使い�
 MATERIALS_DIR=data/materials           # 既定値（教材ファイルの静的配信元）
 PUBLIC_BASE_URL=http://localhost:8001  # 既定値（教材ファイルの配信 URL に使う）
 CORS_ORIGINS=http://localhost:5173     # 既定値（learning-app の dev サーバ origin。複数はカンマ区切り）
+QURI_TRACE=1                           # 任意（回答までの流れを書き出す。後述「トレースを読む」）
+QURI_TRACE_FILE=data/traces.jsonl      # 既定値（トレースの書き出し先）
 
 uv run uvicorn "src.main:create_app" --factory --reload --port 8001
 ```
 
+- `.env.example` を `.env` に写して値を入れると、上の設定をまとめて用意できます
+  （`.env.example` では `QURI_TRACE=1` にしてあります）
 - 必須設定や索引が欠けている場合は、設定方法を案内するエラーで起動に失敗します
 - 索引を作った埋め込みモデルが `LLM_PROVIDER` の埋め込みモデルと違う場合も、両方のモデル名を示す
   エラーで起動に失敗します（[埋め込みモデルの照合](#埋め込みモデルの照合)）
 - 会話履歴は `chat.sqlite` に保存されます。壊れた場合は削除すれば空の状態で再生成されます
 - バージョン分岐導入前など、現行スキーマと互換性のない `chat.sqlite` は自動移行されません。
   エラーの案内に従って旧DBを削除し、demo-apiを再起動して空のDBを再生成してください
+
+## トレースを読む
+
+`QURI_TRACE=1` で起動すると、質問ごとに回答までの流れ（トレース）を、demo-api のターミナルと
+`QURI_TRACE_FILE`（既定 `data/traces.jsonl`）に書き出します。未設定なら何も書き出しません。
+
+ターミナルには、1 回の質問ぶんを区切りの中にまとめて出します。
+
+```
+--- trace ---
+[question]    演習用のブランチを作り直したいときのコマンドを教えてください。
+[tool call]   keyword_search(query="ブランチ 作り直す lec08")
+[tool return] 5件
+              c51d5265 第8回_演習資料       keyword 1.00  準備：lec08 ブランチを作る …
+              …
+[answer basis] grounded  申告 2 / 採用 1 / 外した 1
+              97d4b158-a46b-4f8e-…  検索で返っていない ID
+[citations]   第8回_演習資料
+[answer]      1,234字  12.3秒  入力 8,123 / 出力 912 トークン
+[versions]    model=gpt-5.4  prompt=3f2a9c01d4e7
+--- end trace ---
+```
+
+- `[tool call]` / `[tool return]`: AI が呼んだ検索のツールと検索語、返ったチャンク（ID の先頭 8 文字・
+  教材名・検索の種類・スコア・本文の先頭）
+- `[answer basis]`: AI が `record_answer_basis` で申告した回答の種類（answer_type）と、根拠に申告した
+  チャンクの数・引用に採った数・外した数。外した ID は全桁と理由を出します
+  - `UUID として読めない ID`（`invalid_uuid`）
+  - `検索で返っていない ID`（`not_returned`）: 申告の時点までに、その会話の検索で返っていない
+  - `表示可（visible）でない ID`（`not_visible`）: 返ってはいるが、受講者に出さない教材
+  - AI が申告せずに答えたときは `申告なし` と出し、引用も出しません
+- `[versions]`: 回答に使ったモデルと、システムプロンプトの版（全文の SHA-256 の先頭 12 文字）
+
+JSONL には同じ中身を 1 回の質問につき 1 行で書きます。ターミナルに出ない回答の本文、
+チャンク本文の先頭 120 文字、スレッドとシーケンスの ID、教材索引のパスと更新日時も入ります。
+`answer_basis.declared` が `false` なら、AI は申告せずに答えています。システムプロンプトの全文は、
+同じハッシュで初めて出たときだけ `data/prompts/<hash>.txt` に書きます。
+
+`traces.jsonl` には質問の文面が入るため、コミットしないでください（`.gitignore` 済み）。
+
+`jq` で分類したり数えたりできます。
+
+```bash
+# answer_type ごとの件数（申告しなかった回答は undeclared）
+jq -s 'group_by(.answer_basis.answer_type // "undeclared")
+  | map({answer_type: (.[0].answer_basis.answer_type // "undeclared"), count: length})' data/traces.jsonl
+
+# 引用から外した ID がある質問の一覧
+jq -c 'select((.answer_basis.rejected // []) | length > 0)
+  | {ts, question, rejected: .answer_basis.rejected}' data/traces.jsonl
+
+# システムプロンプトの版ごとの件数（変更の前後を比べる）
+jq -s 'group_by(.versions.system_prompt_sha256)
+  | map({prompt: .[0].versions.system_prompt_sha256, count: length})' data/traces.jsonl
+```
 
 ## learning-app との接続
 
@@ -271,6 +330,7 @@ uv run ruff check --fix . && uv run ruff format .
 ```
 src/infrastructure/
   index_db.py                  # index.sqlite のスキーマ・接続
+  trace_log.py                 # トレースのターミナル・JSONL への書き出し（QURI_TRACE=1）
   index_builder.py             # manifest + テキスト教材 → 索引生成
   chunking.py                  # チャンク分割（matsuolab/quri の pipeline のコピー、150/20 トークン）
   embeddings.py                # Embedder Protocol と OpenAI / Gemini 実装
