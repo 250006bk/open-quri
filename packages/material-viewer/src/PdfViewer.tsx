@@ -16,13 +16,13 @@ import 'react-pdf/dist/Page/TextLayer.css'
 import { stableCacheKey } from './stableCacheKey'
 import { PdfSkeleton } from './PdfSkeleton'
 
-pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`
+pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`
 
 // CMap が無いと日本語など CID-keyed フォントが文字化けする。参照が変わると Document を再読み込みするため定数にする
 const PDF_OPTIONS: NonNullable<DocumentProps['options']> = {
-  cMapUrl: `//unpkg.com/pdfjs-dist@${pdfjs.version}/cmaps/`,
+  cMapUrl: `https://unpkg.com/pdfjs-dist@${pdfjs.version}/cmaps/`,
   cMapPacked: true,
-  standardFontDataUrl: `//unpkg.com/pdfjs-dist@${pdfjs.version}/standard_fonts/`,
+  standardFontDataUrl: `https://unpkg.com/pdfjs-dist@${pdfjs.version}/standard_fonts/`,
 }
 
 async function fetchPdf(url: string): Promise<Blob> {

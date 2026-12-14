@@ -703,7 +703,7 @@ export function ChatConversation({
                                 ))}
                               </div>
                             )}
-                            <ChatMarkdown>{msg.content}</ChatMarkdown>
+                            <ChatMarkdown dataImagesOnly>{msg.content}</ChatMarkdown>
                             {msg.citations && msg.citations.length > 0 && (
                               <CitationSources
                                 sources={msg.citations}

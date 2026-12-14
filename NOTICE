@@ -1,0 +1,18 @@
+open-quri
+Copyright 2026 Matsuo-Iwasawa Laboratory, The University of Tokyo, and the open-quri contributors
+
+This product is licensed under the Apache License, Version 2.0.
+See the LICENSE file for the full license text.
+
+========================================================================
+Third-Party Software
+========================================================================
+
+This product depends on third-party open-source software, including
+JavaScript packages (managed with pnpm) and Python packages (managed
+with uv). Each of these packages is distributed under its own license,
+which can be found in the package's own distribution.
+
+Third-party software that is bundled into distributed builds of this
+product (for example fonts, pdf.js and syntax-highlighting grammars)
+is listed in THIRD_PARTY_NOTICES.md once that file is added.

@@ -41,7 +41,7 @@ CORS_ORIGINS=http://localhost:5173     # 既定値（learning-app の dev サー
 QURI_TRACE=1                           # 任意（回答までの流れを書き出す。後述「トレースを読む」）
 QURI_TRACE_FILE=data/traces.jsonl      # 既定値（トレースの書き出し先）
 
-uv run uvicorn "src.main:create_app" --factory --reload --port 8001
+uv run uvicorn "src.main:create_app" --factory --reload --host 127.0.0.1 --port 8001
 ```
 
 - `.env.example` を `.env` に写して値を入れると、上の設定をまとめて用意できます
@@ -124,7 +124,7 @@ demo-api と learning-app を別々に起動したい場合:
 
 ```bash
 # 1) このディレクトリで demo-api を起動（上記「サーバの起動」参照）
-uv run uvicorn "src.main:create_app" --factory --reload --port 8001
+uv run uvicorn "src.main:create_app" --factory --reload --host 127.0.0.1 --port 8001
 
 # 2) 別ターミナルで learning-app をローカル demo-api モードで起動
 #    apps/learning-app/.env.local に VITE_AUTH0_* が残っていると Auth0 モードに
@@ -177,7 +177,7 @@ VITE_API_BASE_URL=http://localhost:8001 pnpm dev   # http://localhost:5173
 
 ```bash
 # data/ を apps/demo-api/ に展開した状態で
-uv run uvicorn "src.main:create_app" --factory --reload --port 8001
+uv run uvicorn "src.main:create_app" --factory --reload --host 127.0.0.1 --port 8001
 ```
 
 - 配布された索引は**そのまま使えます**。`build_index.py` を実行する必要はありません

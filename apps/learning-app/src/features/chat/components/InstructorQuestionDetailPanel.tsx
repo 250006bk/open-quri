@@ -107,7 +107,7 @@ function PanelBody({
                 lang=""
                 className="chat-markdown rounded-xl border border-border bg-secondary/40 px-4 py-3 text-sm"
               >
-                <ChatMarkdown>{detail.answer}</ChatMarkdown>
+                <ChatMarkdown dataImagesOnly>{detail.answer}</ChatMarkdown>
               </div>
             ) : (
               <p className="rounded-xl border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">

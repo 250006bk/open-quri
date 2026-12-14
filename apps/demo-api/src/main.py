@@ -3,6 +3,7 @@
 import sqlite3
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
@@ -12,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from quri_chat_core.application.chat_engine import ChatEngine
 from quri_chat_core.infrastructure.agent_factory import DEFAULT_USAGE_LIMITS
 from quri_chat_core.retriever import build_retrieval_tool_factory
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from src.application.chat import ChatUseCase
 from src.config import AgentSettings, LlmProviderName
@@ -162,6 +164,13 @@ def create_app(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             content={"detail": detail},
         )
+
+    # DNS rebinding 対策: Host をループバックと PUBLIC_BASE_URL のホストに限る
+    allowed_hosts = {"localhost", "127.0.0.1", "[::1]"}
+    public_host = urlsplit(settings.public_base_url).hostname
+    if public_host:
+        allowed_hosts.add(public_host)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=sorted(allowed_hosts))
 
     # CORS 設定
     cors_origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]

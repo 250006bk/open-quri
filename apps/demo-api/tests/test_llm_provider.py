@@ -1,7 +1,7 @@
 """LLM_PROVIDER ごとのチャットモデルと埋め込みの組み立てのテスト"""
 
 from pydantic_ai.models.google import GoogleModel
-from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.models.openai import OpenAIResponsesModel
 
 from src.config import AgentSettings
 from src.infrastructure.embeddings import GeminiEmbedder, OpenAIEmbedder
@@ -16,7 +16,7 @@ class TestCreateLlmProvider:
 
         model = provider.create_chat_model("gpt-5.4")
 
-        assert isinstance(model, OpenAIChatModel)
+        assert isinstance(model, OpenAIResponsesModel)
         assert model.model_name == "gpt-5.4"
         assert isinstance(provider.create_embedder(), OpenAIEmbedder)
 

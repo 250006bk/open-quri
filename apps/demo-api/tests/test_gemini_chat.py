@@ -116,7 +116,7 @@ async def _post_chat(
         http_options=types.HttpOptions(httpx_async_client=httpx.AsyncClient(transport=api)),
     )
     app = create_app(settings, index_conn=index_conn, llm_provider=GeminiLlmProvider(client))
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as c:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://localhost") as c:
         response = await c.post(
             "/v1/chat", json={"message": message, "request_token": _REQUEST_TOKEN}
         )

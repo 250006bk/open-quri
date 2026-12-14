@@ -65,7 +65,7 @@ fi
 # システムプロンプト（packages/chat-core）や demo-api のコードを保存すると、demo-api を自動で再起動する
 (
   cd "$DEMO_API_DIR"
-  INDEX_DB_PATH="$INDEX_DB_PATH" exec uv run uvicorn "src.main:create_app" --factory --port "$DEMO_API_PORT" \
+  INDEX_DB_PATH="$INDEX_DB_PATH" exec uv run uvicorn "src.main:create_app" --factory --host 127.0.0.1 --port "$DEMO_API_PORT" \
     --reload --reload-dir src --reload-dir ../../packages/chat-core/src
 ) &
 DEMO_API_PID=$!
