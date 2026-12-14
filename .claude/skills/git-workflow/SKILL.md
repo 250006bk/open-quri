@@ -39,6 +39,8 @@ git commit -m "<type>: <why>"
 
 ## Pull Requests
 
+For a feature split into stacked PRs (draft to ready, review replies, keeping the stack in sync after a squash merge, several sessions), follow `stacked-pr-workflow`.
+
 ### Before Creating PR
 
 ```bash
