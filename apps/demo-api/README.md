@@ -32,7 +32,7 @@ uv sync --all-extras
 LLM_PROVIDER=openai                    # 既定値（openai か gemini。チャット応答とクエリ埋め込みの提供元）
 OPENAI_API_KEY=sk-...                  # LLM_PROVIDER=openai のとき必須
 GEMINI_API_KEY=...                     # LLM_PROVIDER=gemini のとき必須
-ANSWER_AGENT_MODEL_NAME=gpt-5.4        # 必須（LLM_PROVIDER のモデル名。Gemini なら例: gemini-3.5-flash-lite）
+ANSWER_AGENT_MODEL_NAME=gpt-5.6-luna   # 必須（LLM_PROVIDER のモデル名。Gemini なら例: gemini-3.5-flash-lite）
 INDEX_DB_PATH=data/index.sqlite        # 既定値
 CHAT_DB_PATH=data/chat.sqlite          # 既定値（gitignore 済み・使い捨て）
 MATERIALS_DIR=data/materials           # 既定値（教材ファイルの静的配信元）
@@ -71,7 +71,7 @@ uv run uvicorn "src.main:create_app" --factory --reload --host 127.0.0.1 --port 
               97d4b158-a46b-4f8e-…  検索で返っていない ID
 [citations]   第8回_演習資料
 [answer]      1,234字  12.3秒  入力 8,123 / 出力 912 トークン
-[versions]    model=gpt-5.4  prompt=3f2a9c01d4e7
+[versions]    model=gpt-5.6-luna  prompt=3f2a9c01d4e7
 --- end trace ---
 ```
 
