@@ -36,7 +36,7 @@ from src.presentation.rest.users import router as users_router
 from src.presentation.streaming.chat import router as chat_router
 
 _EXAMPLE_MODEL_NAMES: dict[LlmProviderName, str] = {
-    "openai": "gpt-5.4（matsuolab/quri の MVP 推奨値）",
+    "openai": "gpt-5.6-luna",
     "gemini": "gemini-3.5-flash-lite（Gemini API の無料枠で使える）",
 }
 

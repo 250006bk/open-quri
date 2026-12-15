@@ -20,7 +20,7 @@
       "documentationUrl": "https://platform.openai.com/api-keys"
     },
     "ANSWER_AGENT_MODEL_NAME": {
-      "description": "チャットの応答に使う OpenAI のモデル名（例: gpt-5.4）"
+      "description": "チャットの応答に使う OpenAI のモデル名（例: gpt-5.6-luna）"
     }
   },
   // learning-app と demo-api の動作に要るものだけを入れる。デスクトップ版（Electron）などは入れない
