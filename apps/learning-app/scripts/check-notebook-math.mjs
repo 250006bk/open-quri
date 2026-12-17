@@ -26,6 +26,8 @@ try {
   const baseUrl = server.resolvedUrls.local[0]
   const page = await browser.newPage()
   page.on('pageerror', (error) => errors.push(error.message))
+  const evidenceDir = process.env.NOTEBOOK_MATH_EVIDENCE_DIR
+  if (evidenceDir) await mkdir(evidenceDir, { recursive: true })
   // app は KaTeX の CSS を読む実アプリ、plain は読まないアプリ。どちらでも数式が 1 回だけ見える必要がある
   for (const host of ['app', 'plain']) {
     for (const width of [320, 390, 1280]) {
@@ -89,43 +91,44 @@ try {
         }
       })
       results.push(result)
-      if (process.env.NOTEBOOK_MATH_EVIDENCE_DIR) {
-        await mkdir(process.env.NOTEBOOK_MATH_EVIDENCE_DIR, { recursive: true })
+      if (evidenceDir)
         await page.screenshot({
-          path: `${process.env.NOTEBOOK_MATH_EVIDENCE_DIR}/notebook-math-${host}-${width}.png`,
+          path: `${evidenceDir}/notebook-math-${host}-${width}.png`,
           fullPage: true,
         })
-        await writeFile(
-          `${process.env.NOTEBOOK_MATH_EVIDENCE_DIR}/measurements.json`,
-          JSON.stringify(results, null, 2)
-        )
-      }
-      const label = `${host} ${width}px`
-      assert.equal(result.formulas.length, 4, `${label}: 数式が 4 個描画されていない`)
-      assert.equal(
-        result.formulas.filter((formula) => formula.display).length,
-        1,
-        `${label}: 別行立ての数式が 1 個描画されていない`
-      )
-      for (const formula of result.formulas) {
-        assert(formula.html.width > 0 && formula.html.height > 0, `${label}: 数式が表示されない`)
-        assert(
-          formula.mathml.width <= 1 && formula.mathml.height <= 1,
-          `${label}: 数式が二重に表示された`
-        )
-      }
-      assert(result.pageWidth <= width + 1, `${label}: ページが横にはみ出した`)
-      assert.deepEqual(
-        result.overflowingAncestors,
-        [],
-        `${label}: 長い数式が教材の表示領域を横に押し広げた`
-      )
-      const overflows = result.displayScrollWidth > result.displayClientWidth + 1
-      if (overflows) assert(result.scrolled > 0, `${label}: 長い数式を横スクロールできない`)
-      // 狭い幅で数式が収まると、横スクロールを確かめないまま通ってしまう
-      if (width < 400)
-        assert(overflows, `${label}: 長い数式が表示幅に収まり、横スクロールを確かめられない`)
     }
+  }
+  // 検証で落ちても測った値が残るよう、検証の前に書き出す
+  if (evidenceDir)
+    await writeFile(`${evidenceDir}/measurements.json`, JSON.stringify(results, null, 2))
+
+  for (const result of results) {
+    const { width } = result
+    const label = `${result.host} ${width}px`
+    assert.equal(result.formulas.length, 4, `${label}: 数式が 4 個描画されていない`)
+    assert.equal(
+      result.formulas.filter((formula) => formula.display).length,
+      1,
+      `${label}: 別行立ての数式が 1 個描画されていない`
+    )
+    for (const formula of result.formulas) {
+      assert(formula.html.width > 0 && formula.html.height > 0, `${label}: 数式が表示されない`)
+      assert(
+        formula.mathml.width <= 1 && formula.mathml.height <= 1,
+        `${label}: 数式が二重に表示された`
+      )
+    }
+    assert(result.pageWidth <= width + 1, `${label}: ページが横にはみ出した`)
+    assert.deepEqual(
+      result.overflowingAncestors,
+      [],
+      `${label}: 長い数式が教材の表示領域を横に押し広げた`
+    )
+    const overflows = result.displayScrollWidth > result.displayClientWidth + 1
+    if (overflows) assert(result.scrolled > 0, `${label}: 長い数式を横スクロールできない`)
+    // 狭い幅で数式が収まると、横スクロールを確かめないまま通ってしまう
+    if (width < 400)
+      assert(overflows, `${label}: 長い数式が表示幅に収まり、横スクロールを確かめられない`)
   }
   assert.deepEqual(errors, [], 'ブラウザに実行時エラーがない')
   console.log(JSON.stringify(results, null, 2))
