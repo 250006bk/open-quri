@@ -120,13 +120,11 @@ try {
         [],
         `${label}: 長い数式が教材の表示領域を横に押し広げた`
       )
-      if (result.displayScrollWidth > result.displayClientWidth + 1)
-        assert(result.scrolled > 0, `${label}: 長い数式を横スクロールできない`)
+      const overflows = result.displayScrollWidth > result.displayClientWidth + 1
+      if (overflows) assert(result.scrolled > 0, `${label}: 長い数式を横スクロールできない`)
+      // 狭い幅で数式が収まると、横スクロールを確かめないまま通ってしまう
       if (width < 400)
-        assert(
-          result.displayScrollWidth > result.displayClientWidth + 1 && result.scrolled > 0,
-          `${label}: 長い数式を横スクロールできない`
-        )
+        assert(overflows, `${label}: 長い数式が表示幅に収まり、横スクロールを確かめられない`)
     }
   }
   assert.deepEqual(errors, [], 'ブラウザに実行時エラーがない')
