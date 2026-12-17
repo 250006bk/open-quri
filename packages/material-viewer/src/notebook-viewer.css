@@ -33,6 +33,11 @@
 }
 
 /* ── KaTeX ── */
+/* KaTeX の既定（1.21em）だと本文より数式が大きく見えるので、チャットの数式と同じ大きさにする */
+.ipynb-renderer-root .katex {
+  font-size: 1.1em;
+}
+
 /* 長い別行立ての数式で教材全体を横に押し広げず、数式の中だけを横スクロールさせる */
 .ipynb-renderer-root .katex-display {
   overflow-x: auto;
