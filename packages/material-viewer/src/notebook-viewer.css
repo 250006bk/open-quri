@@ -1,3 +1,7 @@
+/* 数式の表示をアプリ側の CSS に頼ると、読み込みの有無で数式が消えたり二重に見えたりするので、ここで読み込む。
+   レイヤーなしで読むと、アプリが components レイヤーに置いた KaTeX の上書きに詳細度と無関係に勝ってしまう */
+@import 'katex/dist/katex.min.css' layer(components);
+
 /* NotebookViewer — デザインシステム準拠スタイル
    .ipynb-renderer-root 配下を semantic token で上書きする。
    ライト/ダークは :root / .dark の CSS 変数で自動切替。
@@ -24,10 +28,11 @@
   background: transparent;
 }
 
-/* ── KaTeX: katex.min.css なしで運用するため、MathML で描画し HTML フォールバックを非表示 ── */
-/* .ipynb-renderer-root にスコープすることでチャット等の KaTeX レンダリングに影響させない */
-.ipynb-renderer-root .katex-html {
-  display: none !important;
+/* ── KaTeX ── */
+/* 長い別行立ての数式で教材全体を横に押し広げず、数式の中だけを横スクロールさせる */
+.ipynb-renderer-root .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 /* ── ライブラリのデフォルトを無効化 ── */
