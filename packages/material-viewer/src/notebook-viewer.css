@@ -1,3 +1,7 @@
+/* この CSS がアプリの Tailwind の CSS より先に読まれても、レイヤーの順番を Tailwind と同じに保つ。
+   宣言がないと components が先頭になり、Tailwind の初期化 CSS（base）が KaTeX の指定に勝って数式の余白が消える */
+@layer theme, base, components, utilities;
+
 /* 数式の表示をアプリ側の CSS に頼ると、読み込みの有無で数式が消えたり二重に見えたりするので、ここで読み込む。
    レイヤーなしで読むと、アプリが components レイヤーに置いた KaTeX の上書きに詳細度と無関係に勝ってしまう */
 @import 'katex/dist/katex.min.css' layer(components);

@@ -2,9 +2,12 @@ import { Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
-// 静的 import だと CSS のレイヤー順が実アプリと変わるため、CSS → viewer の順で動的 import する
+// host ごとに CSS の読み込み順を変えるため動的 import する。viewer-first は viewer の CSS を先に読む
 const host = new URLSearchParams(location.search).get('host')
-await (host === 'app' ? import('../../src/index.css') : import('./notebook-math-plain-host.css'))
+const loadHostCss = () =>
+  host === 'plain' ? import('./notebook-math-plain-host.css') : import('../../src/index.css')
+if (host === 'viewer-first') await import('@quri/material-viewer')
+await loadHostCss()
 const { NotebookViewer } = await import('@quri/material-viewer')
 
 const queryClient = new QueryClient()

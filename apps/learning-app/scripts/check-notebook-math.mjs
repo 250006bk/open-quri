@@ -18,11 +18,15 @@ const launchBrowser = () =>
       ? { executablePath: process.env.CHROMIUM_EXECUTABLE_PATH }
       : {}
   )
-// app は KaTeX の CSS を読む実アプリ、plain は読まないアプリ。どちらでも数式が 1 回だけ見える必要がある
-const HOSTS = ['app', 'plain']
+// app は KaTeX の CSS を読む実アプリ、plain は読まないアプリ、viewer-first は viewer の CSS を
+// 実アプリの CSS より先に読むアプリ。どれでも数式が 1 回だけ、同じ見た目で見える必要がある
+const HOSTS = ['app', 'plain', 'viewer-first']
 const WIDTHS = [320, 390, 1280]
 
-/** 画面の中で、数式ごとに HTML 版と MathML 版の大きさ、横スクロールの可否、祖先要素のはみ出しを測る。 */
+/**
+ * 画面の中で、数式ごとに HTML 版と MathML 版の大きさ、横スクロールの可否、祖先要素のはみ出しと、
+ * 別行立ての数式の下の余白を測る。
+ */
 const measureMath = () => {
   const box = (element) => {
     const rect = element.getBoundingClientRect()
@@ -62,10 +66,14 @@ const measureMath = () => {
       scrolled,
     }
   })
+  const displayElement = document.querySelector('.ipynb-renderer-root .katex-display')
   return {
     host: new URLSearchParams(location.search).get('host'),
     width: innerWidth,
     pageWidth: document.documentElement.scrollWidth,
+    displayMarginBottom: displayElement
+      ? parseFloat(getComputedStyle(displayElement).marginBottom)
+      : 0,
     formulas,
     overflowingAncestors: [...overflowingAncestors.values()],
   }
@@ -115,6 +123,9 @@ try {
     assert.equal(result.formulas.length, 5, `${label}: 数式が 5 個描画されていない`)
     const displayFormulas = result.formulas.filter((formula) => formula.display)
     assert.equal(displayFormulas.length, 1, `${label}: 別行立ての数式が 1 個描画されていない`)
+    // Tailwind の初期化 CSS が KaTeX の指定に勝つと余白が 0 になる。
+    // 上の余白は viewer 自身の CSS も付けるので、下の余白で確かめる
+    assert(result.displayMarginBottom > 0, `${label}: 別行立ての数式の下の余白が消えた`)
     for (const formula of result.formulas) {
       assert(formula.html.width > 0 && formula.html.height > 0, `${label}: 数式が表示されない`)
       assert(
