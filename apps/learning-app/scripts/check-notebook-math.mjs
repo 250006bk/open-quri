@@ -22,54 +22,56 @@ const launchBrowser = () =>
 const HOSTS = ['app', 'plain']
 const WIDTHS = [320, 390, 1280]
 
-/** 画面の中で、数式の HTML 版と MathML 版の大きさ、祖先要素のはみ出し、横スクロールの可否を測る。 */
+/** 画面の中で、数式ごとに HTML 版と MathML 版の大きさ、横スクロールの可否、祖先要素のはみ出しを測る。 */
 const measureMath = () => {
   const box = (element) => {
     const rect = element.getBoundingClientRect()
     return { width: rect.width, height: rect.height }
   }
-  const formulas = [...document.querySelectorAll('.ipynb-renderer-root .katex')].map((formula) => ({
-    display: Boolean(formula.closest('.katex-display')),
-    html: box(formula.querySelector('.katex-html')),
-    mathml: box(formula.querySelector('.katex-mathml')),
-  }))
-  const displayFormula = document.querySelector('.ipynb-renderer-root .katex-display')
-  const overflowingAncestors = []
-  let scrolled = 0
-  let displayScrollWidth = 0
-  let displayClientWidth = 0
-  if (displayFormula) {
+  // 複数の数式が同じ祖先を持つので、要素ごとに 1 回だけ数える
+  const overflowingAncestors = new Map()
+  const formulas = [...document.querySelectorAll('.ipynb-renderer-root .katex')].map((formula) => {
+    const displayFormula = formula.closest('.katex-display')
+    // 横スクロールする要素は、別行立てなら .katex-display、インラインなら .katex-html
+    const scroller = displayFormula ?? formula.querySelector('.katex-html')
+    const scrollWidth = scroller.scrollWidth
+    const clientWidth = scroller.clientWidth
     // 横スクロールの可否を測るため末尾へ動かす。測り終えたら戻す
-    displayScrollWidth = displayFormula.scrollWidth
-    displayClientWidth = displayFormula.clientWidth
-    displayFormula.scrollLeft = displayFormula.scrollWidth
-    scrolled = displayFormula.scrollLeft
-    displayFormula.scrollLeft = 0
+    scroller.scrollLeft = scrollWidth
+    const scrolled = scroller.scrollLeft
+    scroller.scrollLeft = 0
     for (
-      let element = displayFormula.parentElement;
+      let element = (displayFormula ?? formula).parentElement;
       element && element !== document.documentElement;
       element = element.parentElement
     ) {
       if (element.scrollWidth > element.clientWidth + 1)
-        overflowingAncestors.push({
+        overflowingAncestors.set(element, {
           tag: element.tagName,
           className: String(element.className),
           scrollWidth: element.scrollWidth,
           clientWidth: element.clientWidth,
         })
     }
-  }
+    return {
+      display: Boolean(displayFormula),
+      html: box(formula.querySelector('.katex-html')),
+      mathml: box(formula.querySelector('.katex-mathml')),
+      scrollWidth,
+      clientWidth,
+      scrolled,
+    }
+  })
   return {
     host: new URLSearchParams(location.search).get('host'),
     width: innerWidth,
     pageWidth: document.documentElement.scrollWidth,
     formulas,
-    overflowingAncestors,
-    displayScrollWidth,
-    displayClientWidth,
-    scrolled,
+    overflowingAncestors: [...overflowingAncestors.values()],
   }
 }
+
+const overflows = (formula) => formula.scrollWidth > formula.clientWidth + 1
 
 const errors = []
 try {
@@ -110,18 +112,17 @@ try {
   for (const result of results) {
     const { width } = result
     const label = `${result.host} ${width}px`
-    assert.equal(result.formulas.length, 4, `${label}: 数式が 4 個描画されていない`)
-    assert.equal(
-      result.formulas.filter((formula) => formula.display).length,
-      1,
-      `${label}: 別行立ての数式が 1 個描画されていない`
-    )
+    assert.equal(result.formulas.length, 5, `${label}: 数式が 5 個描画されていない`)
+    const displayFormulas = result.formulas.filter((formula) => formula.display)
+    assert.equal(displayFormulas.length, 1, `${label}: 別行立ての数式が 1 個描画されていない`)
     for (const formula of result.formulas) {
       assert(formula.html.width > 0 && formula.html.height > 0, `${label}: 数式が表示されない`)
       assert(
         formula.mathml.width <= 1 && formula.mathml.height <= 1,
         `${label}: 数式が二重に表示された`
       )
+      if (overflows(formula))
+        assert(formula.scrolled > 0, `${label}: 長い数式を横スクロールできない`)
     }
     assert(result.pageWidth <= width + 1, `${label}: ページが横にはみ出した`)
     assert.deepEqual(
@@ -129,11 +130,23 @@ try {
       [],
       `${label}: 長い数式が教材の表示領域を横に押し広げた`
     )
-    const overflows = result.displayScrollWidth > result.displayClientWidth + 1
-    if (overflows) assert(result.scrolled > 0, `${label}: 長い数式を横スクロールできない`)
+    // 狭い幅では折り返せない長い式 1 個だけが収まらない。0 個だと横スクロールを確かめないまま
+    // 通ってしまい、2 個以上なら短い数式まで横スクロール可能になっていて、スクロールバーを
+    // 常に表示する環境で数式の下にバーが出る
+    const scrollableInlineFormulas = result.formulas.filter(
+      (formula) => !formula.display && overflows(formula)
+    )
+    assert.equal(
+      scrollableInlineFormulas.length,
+      width < 400 ? 1 : 0,
+      `${label}: 横スクロール可能なインライン数式の個数が想定と違う`
+    )
     // 狭い幅で数式が収まると、横スクロールを確かめないまま通ってしまう
     if (width < 400)
-      assert(overflows, `${label}: 長い数式が表示幅に収まり、横スクロールを確かめられない`)
+      assert(
+        displayFormulas.every(overflows),
+        `${label}: 長い数式が表示幅に収まり、横スクロールを確かめられない`
+      )
   }
   assert.deepEqual(errors, [], 'ブラウザに実行時エラーがない')
   console.log(JSON.stringify(results, null, 2))
