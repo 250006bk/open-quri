@@ -18,86 +18,91 @@ const launchBrowser = () =>
       ? { executablePath: process.env.CHROMIUM_EXECUTABLE_PATH }
       : {}
   )
+// app は KaTeX の CSS を読む実アプリ、plain は読まないアプリ。どちらでも数式が 1 回だけ見える必要がある
+const HOSTS = ['app', 'plain']
+const WIDTHS = [320, 390, 1280]
+
+/** 画面の中で、数式の HTML 版と MathML 版の大きさ、祖先要素のはみ出し、横スクロールの可否を測る。 */
+const measureMath = () => {
+  const box = (element) => {
+    const rect = element.getBoundingClientRect()
+    return { width: rect.width, height: rect.height }
+  }
+  const formulas = [...document.querySelectorAll('.ipynb-renderer-root .katex')].map((formula) => ({
+    display: Boolean(formula.closest('.katex-display')),
+    html: box(formula.querySelector('.katex-html')),
+    mathml: box(formula.querySelector('.katex-mathml')),
+  }))
+  const displayFormula = document.querySelector('.ipynb-renderer-root .katex-display')
+  const overflowingAncestors = []
+  let scrolled = 0
+  let displayScrollWidth = 0
+  let displayClientWidth = 0
+  if (displayFormula) {
+    // 横スクロールの可否を測るため末尾へ動かす。測り終えたら戻す
+    displayScrollWidth = displayFormula.scrollWidth
+    displayClientWidth = displayFormula.clientWidth
+    displayFormula.scrollLeft = displayFormula.scrollWidth
+    scrolled = displayFormula.scrollLeft
+    displayFormula.scrollLeft = 0
+    for (
+      let element = displayFormula.parentElement;
+      element && element !== document.documentElement;
+      element = element.parentElement
+    ) {
+      if (element.scrollWidth > element.clientWidth + 1)
+        overflowingAncestors.push({
+          tag: element.tagName,
+          className: String(element.className),
+          scrollWidth: element.scrollWidth,
+          clientWidth: element.clientWidth,
+        })
+    }
+  }
+  return {
+    host: new URLSearchParams(location.search).get('host'),
+    width: innerWidth,
+    pageWidth: document.documentElement.scrollWidth,
+    formulas,
+    overflowingAncestors,
+    displayScrollWidth,
+    displayClientWidth,
+    scrolled,
+  }
+}
+
 const errors = []
-const results = []
 try {
   browser = await launchBrowser()
   await server.listen()
   const baseUrl = server.resolvedUrls.local[0]
-  const page = await browser.newPage()
-  page.on('pageerror', (error) => errors.push(error.message))
   const evidenceDir = process.env.NOTEBOOK_MATH_EVIDENCE_DIR
   if (evidenceDir) await mkdir(evidenceDir, { recursive: true })
-  // app は KaTeX の CSS を読む実アプリ、plain は読まないアプリ。どちらでも数式が 1 回だけ見える必要がある
-  for (const host of ['app', 'plain']) {
-    for (const width of [320, 390, 1280]) {
-      await page.setViewportSize({ width, height: 844 })
-      await page.goto(`${baseUrl}scripts/fixtures/notebook-math.html?host=${host}`, {
-        waitUntil: 'domcontentloaded',
-        timeout: 90_000,
+  /** アプリと幅の組ごとに別のページを開いて測る。 */
+  const measureAt = async ({ host, width }) => {
+    const page = await browser.newPage({ viewport: { width, height: 844 } })
+    page.on('pageerror', (error) => errors.push(`${host} ${width}px: ${error.message}`))
+    await page.goto(`${baseUrl}scripts/fixtures/notebook-math.html?host=${host}`, {
+      waitUntil: 'domcontentloaded',
+      timeout: 90_000,
+    })
+    await page
+      .locator('.ipynb-renderer-root .katex')
+      .first()
+      .waitFor({ state: 'attached', timeout: 90_000 })
+    await page.evaluate(() => document.fonts.ready)
+    const result = await page.evaluate(measureMath)
+    if (evidenceDir)
+      await page.screenshot({
+        path: `${evidenceDir}/notebook-math-${host}-${width}.png`,
+        fullPage: true,
       })
-      await page
-        .locator('.ipynb-renderer-root .katex')
-        .first()
-        .waitFor({ state: 'attached', timeout: 90_000 })
-      await page.evaluate(() => document.fonts.ready)
-      const result = await page.evaluate(() => {
-        const box = (element) => {
-          const rect = element.getBoundingClientRect()
-          return { width: rect.width, height: rect.height }
-        }
-        const formulas = [...document.querySelectorAll('.ipynb-renderer-root .katex')].map(
-          (formula) => ({
-            display: Boolean(formula.closest('.katex-display')),
-            html: box(formula.querySelector('.katex-html')),
-            mathml: box(formula.querySelector('.katex-mathml')),
-          })
-        )
-        const displayFormula = document.querySelector('.ipynb-renderer-root .katex-display')
-        const overflowingAncestors = []
-        let scrolled = 0
-        let displayScrollWidth = 0
-        let displayClientWidth = 0
-        if (displayFormula) {
-          // 横スクロールの可否を測るため末尾へ動かす。測り終えたら戻す
-          displayScrollWidth = displayFormula.scrollWidth
-          displayClientWidth = displayFormula.clientWidth
-          displayFormula.scrollLeft = displayFormula.scrollWidth
-          scrolled = displayFormula.scrollLeft
-          displayFormula.scrollLeft = 0
-          for (
-            let element = displayFormula.parentElement;
-            element && element !== document.documentElement;
-            element = element.parentElement
-          ) {
-            if (element.scrollWidth > element.clientWidth + 1)
-              overflowingAncestors.push({
-                tag: element.tagName,
-                className: String(element.className),
-                scrollWidth: element.scrollWidth,
-                clientWidth: element.clientWidth,
-              })
-          }
-        }
-        return {
-          host: new URLSearchParams(location.search).get('host'),
-          width: innerWidth,
-          pageWidth: document.documentElement.scrollWidth,
-          formulas,
-          overflowingAncestors,
-          displayScrollWidth,
-          displayClientWidth,
-          scrolled,
-        }
-      })
-      results.push(result)
-      if (evidenceDir)
-        await page.screenshot({
-          path: `${evidenceDir}/notebook-math-${host}-${width}.png`,
-          fullPage: true,
-        })
-    }
+    await page.close()
+    return result
   }
+  const results = await Promise.all(
+    HOSTS.flatMap((host) => WIDTHS.map((width) => measureAt({ host, width })))
+  )
   // 検証で落ちても測った値が残るよう、検証の前に書き出す
   if (evidenceDir)
     await writeFile(`${evidenceDir}/measurements.json`, JSON.stringify(results, null, 2))
