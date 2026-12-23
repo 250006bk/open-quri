@@ -13,7 +13,7 @@ from quri_desktop_backend.credentials import (
     load_or_create_host_id,
 )
 
-APP_NAME = "Quri Desktop (dev)"
+APP_NAME = "Quri Desktop"
 _DEFAULT_MODEL = "gpt-6.1-sol"
 
 
