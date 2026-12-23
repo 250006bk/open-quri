@@ -25,6 +25,7 @@ from quri_chat_core.domain.errors import ScopeResolutionError
 from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
 from quri_chat_core.domain.value_objects.scope import LectureScope, Scope
 from quri_chat_core.infrastructure.pydantic_ai_engine import PydanticAIChatEngine
+from quri_chat_core.infrastructure.sqlite_thread_repository import SqliteThreadRepository
 
 from quri_desktop_backend.artifacts import (
     HTML,
@@ -48,7 +49,6 @@ from quri_desktop_backend.slides.tools import (
     slide_tools,
 )
 from quri_desktop_backend.storage.database import open_database
-from quri_desktop_backend.storage.thread_repository import SqliteThreadRepository
 
 # demo-api はパッケージとしてインストールできない（uv の package = false、モジュール名 src）ため、
 # 検証ではパスを通して読み込む。配布用のアプリでは同梱した場所を QURI_DESKTOP_DEMO_API_DIR で受け取る

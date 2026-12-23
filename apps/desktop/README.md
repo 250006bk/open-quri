@@ -183,6 +183,7 @@ electron-builder は依存を調べるために `pnpm` コマンドを呼ぶの�
 - **PDF の表示部品**: material-viewer が `//unpkg.com/...` から読むため、main が app://unpkg.com を https に回している
   （製品では部品を同梱する）
 - **demo-api の利用（暫定）**: チャット・スレッド・フィードバックの API（ルーター）に、learning-app の
-  動作確認用の demo-api の部品を流用している（会話の保存はデスクトップ版が持つ）。demo-api はパッケージとしてインストールできないため、バックエンドが
+  動作確認用の demo-api の部品を流用している（会話の保存は、DB をデスクトップ版が持ち、
+  読み書きを `packages/chat-core` の `SqliteThreadRepository` で demo-api と共有する）。demo-api はパッケージとしてインストールできないため、バックエンドが
   パスを通して読み込み、配布用のアプリにはその部品を同梱している（製品では、この部分を demo-api から独立した
   パッケージに切り出し、demo-api とデスクトップアプリの両方から使う）

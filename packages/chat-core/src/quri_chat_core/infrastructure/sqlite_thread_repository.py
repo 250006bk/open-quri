@@ -1,9 +1,13 @@
-"""SqliteThreadRepository - SQLite による ThreadRepository 実装"""
+"""SqliteThreadRepository - SQLite による ThreadRepository 実装
+
+threads・sequences・messages の表は、DB を持つアプリが作る。アプリごとに DB の移行のしかたが違うため、ここでは作らない。
+"""
 
 import asyncio
 import json
 import sqlite3
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 from threading import Lock
 from typing import Any, TypeVar, override
@@ -231,13 +235,48 @@ def _json_to_trace(s: str | None, sequence_id: UUID) -> Trace | None:
     return Trace(id=TraceId(value=sequence_id), steps=tuple(steps))
 
 
+# sequence の木の読み出し
+
+
+def _path_from_root(leaf: int, seq_by_internal: dict[int, sqlite3.Row]) -> list[int]:
+    """leaf から親をたどった内部 id を、root を先頭にして返す"""
+    path: list[int] = []
+    node: int | None = leaf
+    while node is not None and node in seq_by_internal:
+        path.append(node)
+        node = seq_by_internal[node]["parent_sequence_id"]
+    path.reverse()
+    return path
+
+
+def _to_sequence(
+    internal_id: int,
+    seq_by_internal: dict[int, sqlite3.Row],
+    messages_by_seq: dict[int, list[Message]],
+) -> Sequence:
+    row = seq_by_internal[internal_id]
+    external_id = UUID(row["external_id"])
+    parent_internal = row["parent_sequence_id"]
+    return Sequence(
+        id=SequenceId(value=external_id),
+        type=SequenceType.LEARNER_QUESTION,
+        messages=tuple(messages_by_seq.get(internal_id, [])),
+        trace=_json_to_trace(row["trace_steps"], external_id),
+        parent_sequence_id=(
+            SequenceId(value=UUID(seq_by_internal[parent_internal]["external_id"]))
+            if parent_internal is not None
+            else None
+        ),
+    )
+
+
 # リポジトリの実装
 
 
 class SqliteThreadRepository(ThreadRepository):
     """ThreadRepository Protocol の SQLite 実装。
 
-    PC の中の 1 人の利用者の会話だけを持つため、user_sub は受け取るが使わない。
+    1 人の利用者の会話だけを持つ DB に使うため、user_sub は受け取るが使わない。
     """
 
     def __init__(self, conn: sqlite3.Connection):
@@ -390,50 +429,25 @@ class SqliteThreadRepository(ThreadRepository):
         ext_by_internal = {row["id"]: UUID(row["external_id"]) for row in seq_rows}
         messages_by_seq = self._messages_by_sequence(thread_internal_id)
 
-        last_message_at: datetime | None = None
-        for msgs in messages_by_seq.values():
-            for msg in msgs:
-                if last_message_at is None or msg.sent_at > last_message_at:
-                    last_message_at = msg.sent_at
-
-        def _trace(internal_id: int) -> Trace | None:
-            return _json_to_trace(
-                seq_by_internal[internal_id]["trace_steps"], ext_by_internal[internal_id]
-            )
-
-        path_internal: list[int] = []
-        node: int | None = current_leaf_internal
-        while node is not None and node in seq_by_internal:
-            path_internal.append(node)
-            node = seq_by_internal[node]["parent_sequence_id"]
-        path_internal.reverse()
+        last_message_at = max(
+            (msg.sent_at for msgs in messages_by_seq.values() for msg in msgs), default=None
+        )
 
         sibling_groups: dict[int | None, list[int]] = {}
         for row in seq_rows:
             sibling_groups.setdefault(row["parent_sequence_id"], []).append(row["id"])
 
-        path_sequences: list[Sequence] = []
-        for internal_id in path_internal:
-            parent_internal = seq_by_internal[internal_id]["parent_sequence_id"]
-            group = sibling_groups[parent_internal]
-            parent_external = (
-                ext_by_internal[parent_internal] if parent_internal is not None else None
-            )
-            path_sequences.append(
-                Sequence(
-                    id=SequenceId(value=ext_by_internal[internal_id]),
-                    type=SequenceType.LEARNER_QUESTION,
-                    messages=tuple(messages_by_seq.get(internal_id, [])),
-                    trace=_trace(internal_id),
-                    parent_sequence_id=(
-                        SequenceId(value=parent_external) if parent_external is not None else None
-                    ),
+        sequences: list[Sequence] = []
+        for internal_id in _path_from_root(current_leaf_internal, seq_by_internal):
+            group = sibling_groups[seq_by_internal[internal_id]["parent_sequence_id"]]
+            sequences.append(
+                replace(
+                    _to_sequence(internal_id, seq_by_internal, messages_by_seq),
                     sibling_index=group.index(internal_id),
                     sibling_count=len(group),
                     sibling_ids=tuple(SequenceId(value=ext_by_internal[g]) for g in group),
                 )
             )
-        sequences = tuple(path_sequences)
         current_leaf_external = ext_by_internal.get(current_leaf_internal)
 
         return Thread(
@@ -442,7 +456,7 @@ class SqliteThreadRepository(ThreadRepository):
             scope=_json_to_scope(thread_row["scope"]),
             started_at=_parse_dt(thread_row["created_at"]),
             last_message_at=last_message_at,
-            sequences=sequences,
+            sequences=tuple(sequences),
             current_leaf_sequence_id=(
                 SequenceId(value=current_leaf_external)
                 if current_leaf_external is not None
@@ -466,7 +480,6 @@ class SqliteThreadRepository(ThreadRepository):
             (thread_internal_id,),
         ).fetchall()
         seq_by_internal = {row["id"]: row for row in seq_rows}
-        ext_by_internal = {row["id"]: UUID(row["external_id"]) for row in seq_rows}
         internal_by_ext = {UUID(row["external_id"]): row["id"] for row in seq_rows}
 
         start_internal = internal_by_ext.get(sequence_id)
@@ -475,30 +488,9 @@ class SqliteThreadRepository(ThreadRepository):
 
         messages_by_seq = self._messages_by_sequence(thread_internal_id)
 
-        path_internal: list[int] = []
-        node: int | None = start_internal
-        while node is not None and node in seq_by_internal:
-            path_internal.append(node)
-            node = seq_by_internal[node]["parent_sequence_id"]
-        path_internal.reverse()  # root 先頭
-
         return tuple(
-            Sequence(
-                id=SequenceId(value=ext_by_internal[internal_id]),
-                type=SequenceType.LEARNER_QUESTION,
-                messages=tuple(messages_by_seq.get(internal_id, [])),
-                trace=_json_to_trace(
-                    seq_by_internal[internal_id]["trace_steps"], ext_by_internal[internal_id]
-                ),
-                parent_sequence_id=(
-                    SequenceId(
-                        value=ext_by_internal[seq_by_internal[internal_id]["parent_sequence_id"]]
-                    )
-                    if seq_by_internal[internal_id]["parent_sequence_id"] is not None
-                    else None
-                ),
-            )
-            for internal_id in path_internal
+            _to_sequence(internal_id, seq_by_internal, messages_by_seq)
+            for internal_id in _path_from_root(start_internal, seq_by_internal)
         )
 
     def _set_active_sequence_sync(self, thread_external_id: UUID, sequence_id: UUID) -> None:
