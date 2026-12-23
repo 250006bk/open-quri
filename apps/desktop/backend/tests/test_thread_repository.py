@@ -56,20 +56,21 @@ def _make_assistant_message(content: str = "応答です") -> Message:
 
 
 class TestCreateThread:
-    async def test_スレッドを作成できる(self, repo: SqliteThreadRepository) -> None:
+    async def test_creates_thread(self, repo: SqliteThreadRepository) -> None:
+        """スレッドを作成できる"""
         thread = await repo.create_thread(USER, "テストスレッド")
         assert thread.title == "テストスレッド"
         assert thread.scope is None
         assert thread.sequences == ()
 
-    async def test_スコープ付きでスレッドを作成できる(self, repo: SqliteThreadRepository) -> None:
+    async def test_creates_thread_with_scope(self, repo: SqliteThreadRepository) -> None:
+        """スコープ付きでスレッドを作成できる"""
         scope = CourseScope(course_slug="ml-basics")
         thread = await repo.create_thread(USER, "スコープ付き", scope=scope)
         assert thread.scope == scope
 
-    async def test_作成したスレッドはexternal_idで取得できる(
-        self, repo: SqliteThreadRepository
-    ) -> None:
+    async def test_gets_created_thread_by_external_id(self, repo: SqliteThreadRepository) -> None:
+        """作成したスレッドは external_id で取得できる"""
         thread = await repo.create_thread(USER, "取得テスト")
         found = await repo.get_thread_by_external_id(thread.id, USER)
         assert found is not None
@@ -78,13 +79,13 @@ class TestCreateThread:
 
 
 class TestGetThreadByExternalId:
-    async def test_存在しないIDはNoneを返す(self, repo: SqliteThreadRepository) -> None:
+    async def test_unknown_id_returns_none(self, repo: SqliteThreadRepository) -> None:
+        """存在しない ID は None を返す"""
         result = await repo.get_thread_by_external_id(ThreadId(value=uuid4()), USER)
         assert result is None
 
-    async def test_シーケンスとメッセージが正しく復元される(
-        self, repo: SqliteThreadRepository
-    ) -> None:
+    async def test_restores_sequences_and_messages(self, repo: SqliteThreadRepository) -> None:
+        """シーケンスとメッセージが正しく復元される"""
         thread = await repo.create_thread(USER, "復元テスト")
         user_msg = _make_message(content="質問")
         asst_msg = _make_assistant_message(content="回答")
@@ -97,7 +98,8 @@ class TestGetThreadByExternalId:
 
 
 class TestListThreadsByUser:
-    async def test_スレッド一覧を更新降順で返す(self, repo: SqliteThreadRepository) -> None:
+    async def test_lists_threads_by_latest_update(self, repo: SqliteThreadRepository) -> None:
+        """スレッド一覧を更新降順で返す"""
         await repo.create_thread(USER, "スレッド1")
         await repo.create_thread(USER, "スレッド2")
         summaries = await repo.list_threads_by_user(USER)
@@ -106,13 +108,13 @@ class TestListThreadsByUser:
         assert "スレッド1" in titles
         assert "スレッド2" in titles
 
-    async def test_スレッドが0件のときは空タプルを返す(self, repo: SqliteThreadRepository) -> None:
+    async def test_no_threads_returns_empty_tuple(self, repo: SqliteThreadRepository) -> None:
+        """スレッドが 0 件のときは空タプルを返す"""
         summaries = await repo.list_threads_by_user(USER)
         assert summaries == ()
 
-    async def test_limitを指定すると先頭N件のみ更新降順で返す(
-        self, repo: SqliteThreadRepository
-    ) -> None:
+    async def test_limit_returns_latest_threads(self, repo: SqliteThreadRepository) -> None:
+        """limit を指定すると先頭 N 件のみ更新降順で返す"""
         await repo.create_thread(USER, "スレッド1")
         await repo.create_thread(USER, "スレッド2")
         await repo.create_thread(USER, "スレッド3")
@@ -123,7 +125,8 @@ class TestListThreadsByUser:
         assert len(limited) == 2
         assert limited == full[:2]
 
-    async def test_limit未指定のときは全件返す(self, repo: SqliteThreadRepository) -> None:
+    async def test_no_limit_returns_all_threads(self, repo: SqliteThreadRepository) -> None:
+        """limit 未指定のときは全件返す"""
         await repo.create_thread(USER, "スレッド1")
         await repo.create_thread(USER, "スレッド2")
 
@@ -132,7 +135,8 @@ class TestListThreadsByUser:
 
 
 class TestAddSequenceWithMessages:
-    async def test_メッセージが正しく保存される(self, repo: SqliteThreadRepository) -> None:
+    async def test_saves_messages(self, repo: SqliteThreadRepository) -> None:
+        """メッセージが正しく保存される"""
         thread = await repo.create_thread(USER, "保存テスト")
         user_msg = _make_message(content="ユーザーメッセージ")
         asst_msg = _make_assistant_message(content="アシスタントメッセージ")
@@ -142,7 +146,8 @@ class TestAddSequenceWithMessages:
         assert seq.messages[0].content == "ユーザーメッセージ"
         assert seq.messages[1].content == "アシスタントメッセージ"
 
-    async def test_UUID_int_0はDB側で採番される(self, repo: SqliteThreadRepository) -> None:
+    async def test_zero_uuid_gets_generated_id(self, repo: SqliteThreadRepository) -> None:
+        """UUID(int=0) は DB 側で採番される"""
         thread = await repo.create_thread(USER, "採番テスト")
         msg = Message(
             id=MessageId(value=UUID(int=0)),
@@ -153,7 +158,8 @@ class TestAddSequenceWithMessages:
         seq = await repo.add_sequence_with_messages(thread.id, (msg,))
         assert seq.messages[0].id.value != UUID(int=0)
 
-    async def test_トレース付きシーケンスが保存できる(self, repo: SqliteThreadRepository) -> None:
+    async def test_saves_sequence_with_trace(self, repo: SqliteThreadRepository) -> None:
+        """トレース付きシーケンスが保存できる"""
         thread = await repo.create_thread(USER, "トレーステスト")
         user_msg = _make_message(content="トレース質問")
         asst_msg = _make_assistant_message(content="トレース回答")
@@ -181,9 +187,10 @@ class TestAddSequenceWithMessages:
         assert isinstance(steps[0], ThoughtStep)
         assert isinstance(steps[1], ToolCallStep)
 
-    async def test_存在しないスレッドにシーケンス追加するとThreadNotFoundError(
+    async def test_adding_sequence_to_unknown_thread_raises(
         self, repo: SqliteThreadRepository
     ) -> None:
+        """存在しないスレッドにシーケンスを追加すると ThreadNotFoundError"""
         with pytest.raises(ThreadNotFoundError):
             await repo.add_sequence_with_messages(
                 ThreadId(value=uuid4()),
@@ -192,7 +199,8 @@ class TestAddSequenceWithMessages:
 
 
 class TestUpdateThreadScope:
-    async def test_スコープを変更できる(self, repo: SqliteThreadRepository) -> None:
+    async def test_changes_scope(self, repo: SqliteThreadRepository) -> None:
+        """スコープを変更できる"""
         thread = await repo.create_thread(USER, "スコープ変更テスト")
         new_scope = LectureScope(course_slug="ml-basics", lecture_slug="nn")
         await repo.update_thread_scope(thread.id, USER, new_scope)
@@ -201,7 +209,8 @@ class TestUpdateThreadScope:
         assert found is not None
         assert found.scope == new_scope
 
-    async def test_スコープをNoneにできる(self, repo: SqliteThreadRepository) -> None:
+    async def test_clears_scope(self, repo: SqliteThreadRepository) -> None:
+        """スコープを None にできる"""
         scope = CourseScope(course_slug="ml-basics")
         thread = await repo.create_thread(USER, "スコープ削除テスト", scope=scope)
         await repo.update_thread_scope(thread.id, USER, None)
@@ -210,17 +219,15 @@ class TestUpdateThreadScope:
         assert found is not None
         assert found.scope is None
 
-    async def test_存在しないスレッドの変更はThreadNotFoundError(
-        self, repo: SqliteThreadRepository
-    ) -> None:
+    async def test_updating_unknown_thread_raises(self, repo: SqliteThreadRepository) -> None:
+        """存在しないスレッドの変更は ThreadNotFoundError"""
         with pytest.raises(ThreadNotFoundError):
             await repo.update_thread_scope(ThreadId(value=uuid4()), USER, None)
 
 
 class TestUpdateThread:
-    async def test_スコープとタイトルを一度の更新で変更できる(
-        self, repo: SqliteThreadRepository
-    ) -> None:
+    async def test_changes_scope_and_title_together(self, repo: SqliteThreadRepository) -> None:
+        """スコープとタイトルを一度の更新で変更できる"""
         thread = await repo.create_thread(USER, "変更前")
         scope = CourseScope(course_slug="ml-basics")
 
@@ -237,13 +244,15 @@ class TestUpdateThread:
         assert found.scope == scope
         assert found.title == "変更後"
 
-    async def test_存在しないスレッドの変更はThreadNotFoundError(
-        self, repo: SqliteThreadRepository
-    ) -> None:
+    async def test_updating_unknown_thread_raises(self, repo: SqliteThreadRepository) -> None:
+        """存在しないスレッドの変更は ThreadNotFoundError"""
         with pytest.raises(ThreadNotFoundError):
             await repo.update_thread(ThreadId(value=uuid4()), USER, title="変更後")
 
-    async def test_同じ接続への並行更新がすべて成功する(self, repo: SqliteThreadRepository) -> None:
+    async def test_concurrent_updates_on_one_connection_succeed(
+        self, repo: SqliteThreadRepository
+    ) -> None:
+        """同じ接続への並行更新がすべて成功する"""
         thread = await repo.create_thread(USER, "変更前")
         scope = CourseScope(course_slug="ml-basics")
 
@@ -265,7 +274,8 @@ class TestUpdateThread:
 
 
 class TestGetMessageOwnedBy:
-    async def test_存在するメッセージを取得できる(self, repo: SqliteThreadRepository) -> None:
+    async def test_gets_existing_message(self, repo: SqliteThreadRepository) -> None:
+        """存在するメッセージを取得できる"""
         thread = await repo.create_thread(USER, "メッセージ取得テスト")
         asst_msg = _make_assistant_message()
         seq = await repo.add_sequence_with_messages(thread.id, (_make_message(), asst_msg))
@@ -276,13 +286,15 @@ class TestGetMessageOwnedBy:
         assert found.id == asst_id
         assert found.role == MessageRole.ASSISTANT
 
-    async def test_存在しないメッセージはNoneを返す(self, repo: SqliteThreadRepository) -> None:
+    async def test_unknown_message_returns_none(self, repo: SqliteThreadRepository) -> None:
+        """存在しないメッセージは None を返す"""
         result = await repo.get_message_owned_by(MessageId(value=uuid4()), USER)
         assert result is None
 
 
 class TestSaveMessage:
-    async def test_フィードバックを保存できる(self, repo: SqliteThreadRepository) -> None:
+    async def test_saves_feedback(self, repo: SqliteThreadRepository) -> None:
+        """フィードバックを保存できる"""
         thread = await repo.create_thread(USER, "フィードバックテスト")
         asst_msg = _make_assistant_message()
         seq = await repo.add_sequence_with_messages(thread.id, (_make_message(), asst_msg))
@@ -297,9 +309,8 @@ class TestSaveMessage:
         assert refetched is not None
         assert refetched.feedback == MessageFeedbackType.GOOD
 
-    async def test_存在しないメッセージの保存はMessageNotFoundError(
-        self, repo: SqliteThreadRepository
-    ) -> None:
+    async def test_saving_unknown_message_raises(self, repo: SqliteThreadRepository) -> None:
+        """存在しないメッセージの保存は MessageNotFoundError"""
         phantom = Message(
             id=MessageId(value=uuid4()),
             role=MessageRole.ASSISTANT,

@@ -97,7 +97,7 @@ def _citations_to_json(citations: tuple[SourceDocument, ...]) -> str | None:
 
     安定したフィールドのみ永続化する: source_type, media_type, title, excerpt,
     material_id, page_number。document_type / source_uri は永続化せず、読み取り時は
-    SourceDocument のデフォルト（file / 空文字）に戻る（matsuolab/quri #683 と同方針）。
+    SourceDocument のデフォルト（file / 空文字）に戻る。
     """
     if not citations:
         return None

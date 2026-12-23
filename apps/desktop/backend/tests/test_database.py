@@ -47,9 +47,10 @@ def _open_and_close(path: Path) -> None:
     open_database(path).close()
 
 
-def test_新しいDBには移行をすべて当て_版を最後の移行の番号にする(
+def test_new_db_gets_every_migration_and_latest_version(
     use_migrations: Callable[..., None], path: Path
 ) -> None:
+    """新しい DB には移行をすべて当て、版を最後の移行の番号にする"""
     use_migrations("CREATE TABLE a (x TEXT);", "CREATE TABLE b (y TEXT);")
 
     _open_and_close(path)
@@ -58,9 +59,10 @@ def test_新しいDBには移行をすべて当て_版を最後の移行の番�
     assert _user_version(path) == 2
 
 
-def test_開き直しても当てた移行は繰り返さず_データが残る(
+def test_reopening_keeps_data_without_reapplying_migrations(
     use_migrations: Callable[..., None], path: Path
 ) -> None:
+    """開き直しても当てた移行は繰り返さず、データが残る"""
     use_migrations("CREATE TABLE a (x TEXT);", "CREATE TABLE b (y TEXT);")
     with closing(open_database(path)) as conn:
         conn.execute("INSERT INTO a (x) VALUES ('残る')")
@@ -73,9 +75,10 @@ def test_開き直しても当てた移行は繰り返さず_データが残る(
     assert _user_version(path) == 2
 
 
-def test_前の版のDBには_まだ当てていない移行だけを当てる(
+def test_older_db_gets_only_pending_migrations(
     use_migrations: Callable[..., None], path: Path
 ) -> None:
+    """前の版の DB には、まだ当てていない移行だけを当てる"""
     use_migrations("CREATE TABLE a (x TEXT);")
     with closing(open_database(path)) as conn:
         conn.execute("INSERT INTO a (x) VALUES ('残る')")
@@ -89,9 +92,10 @@ def test_前の版のDBには_まだ当てていない移行だけを当てる(
     assert _user_version(path) == 2
 
 
-def test_アプリより新しい版のDBは開かずに_そのまま残す(
+def test_newer_db_is_refused_and_left_unchanged(
     use_migrations: Callable[..., None], path: Path
 ) -> None:
+    """アプリより新しい版の DB は開かずに、そのまま残す"""
     use_migrations("CREATE TABLE a (x TEXT);")
     with closing(sqlite3.connect(path)) as conn:
         conn.execute("CREATE TABLE newer (z TEXT)")
@@ -105,9 +109,10 @@ def test_アプリより新しい版のDBは開かずに_そのまま残す(
     assert path.read_bytes() == before
 
 
-def test_移行の途中で失敗したら_どの移行も当てずに例外を上げる(
+def test_failed_migration_leaves_db_unchanged(
     use_migrations: Callable[..., None], path: Path
 ) -> None:
+    """移行の途中で失敗したら、どの移行も当てずに例外を上げる"""
     use_migrations(
         "CREATE TABLE a (x TEXT);",
         "CREATE TABLE b (y TEXT);\nINSERT INTO missing (z) VALUES ('失敗');",
@@ -127,7 +132,8 @@ def app_db(path: Path) -> Iterator[sqlite3.Connection]:
         yield conn
 
 
-def test_アプリの移行で開いたDBは外部キーの制約を守る(app_db: sqlite3.Connection) -> None:
+def test_opened_db_enforces_foreign_keys(app_db: sqlite3.Connection) -> None:
+    """アプリの移行で開いた DB は外部キーの制約を守る"""
     with pytest.raises(sqlite3.IntegrityError):
         app_db.execute(
             "INSERT INTO sequences (external_id, thread_id, created_at) VALUES (?, ?, ?)",

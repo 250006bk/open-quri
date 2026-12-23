@@ -24,7 +24,8 @@ def _migration_files() -> list[Path]:
     return sorted(MIGRATIONS_DIR.glob("*.sql"), key=lambda file: file.name)
 
 
-def test_移行のファイル名は4桁の番号と内容で_1から欠けも重なりもなく並ぶ() -> None:
+def test_migration_files_are_numbered_consecutively_from_one() -> None:
+    """移行のファイル名は 4 桁の番号と内容で、1 から欠けも重なりもなく並ぶ"""
     names = [file.name for file in _migration_files()]
 
     assert names
@@ -32,7 +33,8 @@ def test_移行のファイル名は4桁の番号と内容で_1から欠けも�
     assert [int(name[:4]) for name in names] == list(range(1, len(names) + 1))
 
 
-def test_migrations_sumは移行のファイルとそのハッシュをすべて並べる() -> None:
+def test_migrations_sum_lists_every_migration_hash() -> None:
+    """migrations.sum は移行のファイルとそのハッシュをすべて並べる"""
     expected = "".join(
         f"{sha256(file.read_bytes()).hexdigest()}  {file.name}\n" for file in _migration_files()
     )
@@ -103,7 +105,8 @@ def _structure_of(sql: str) -> dict[str, object]:
         return _structure(conn)
 
 
-def test_schema_sqlは移行をすべて当てたDBと同じ形(tmp_path: Path) -> None:
+def test_schema_sql_matches_migrated_db(tmp_path: Path) -> None:
+    """schema.sql は移行をすべて当てた DB と同じ形"""
     path = tmp_path / "db.sqlite"
     open_database(path).close()
 
@@ -111,13 +114,15 @@ def test_schema_sqlは移行をすべて当てたDBと同じ形(tmp_path: Path) 
         assert _structure_of(SCHEMA_FILE.read_text(encoding="utf-8")) == _structure(migrated)
 
 
-def test_形の比べ方は_片方の表にだけある列を見つける() -> None:
+def test_structure_comparison_detects_missing_column() -> None:
+    """形の比べ方は、片方の表にだけある列を見つける"""
     assert _structure_of("CREATE TABLE notes (id INTEGER PRIMARY KEY);") != _structure_of(
         "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT);"
     )
 
 
-def test_形の比べ方は_ALTER_TABLEで足した列と最初から書いた列を同じと見る() -> None:
+def test_structure_comparison_ignores_how_column_was_added() -> None:
+    """形の比べ方は、ALTER TABLE で足した列と最初から書いた列を同じと見る"""
     assert _structure_of(
         "CREATE TABLE notes (id INTEGER PRIMARY KEY);\nALTER TABLE notes ADD COLUMN body TEXT;"
     ) == _structure_of("CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT);")

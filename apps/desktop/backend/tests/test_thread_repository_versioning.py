@@ -56,9 +56,8 @@ def _pair(
 
 
 class TestTreeConstruction:
-    async def test_通常送信の連続で親子チェーンが作られる(
-        self, repo: SqliteThreadRepository
-    ) -> None:
+    async def test_consecutive_sends_form_parent_chain(self, repo: SqliteThreadRepository) -> None:
+        """通常送信の連続で親子チェーンが作られる"""
         thread = await repo.create_thread(USER, "chain")
         seq1 = await repo.add_sequence_with_messages(thread.id, _pair("q1", "a1"))
         seq2 = await repo.add_sequence_with_messages(thread.id, _pair("q2", "a2"))
@@ -74,7 +73,8 @@ class TestTreeConstruction:
         # current_leaf は末端 seq2
         assert found.current_leaf_sequence_id == seq2.id
 
-    async def test_add_sequenceの戻り値にparentが載る(self, repo: SqliteThreadRepository) -> None:
+    async def test_added_sequence_includes_parent(self, repo: SqliteThreadRepository) -> None:
+        """追加した sequence の戻り値に parent が載る"""
         thread = await repo.create_thread(USER, "ret")
         seq1 = await repo.add_sequence_with_messages(thread.id, _pair("q1", "a1"))
         seq2 = await repo.add_sequence_with_messages(thread.id, _pair("q2", "a2"))
@@ -83,9 +83,8 @@ class TestTreeConstruction:
 
 
 class TestEditCreatesSibling:
-    async def test_編集で同じ親を持つ兄弟バージョンが作られる(
-        self, repo: SqliteThreadRepository
-    ) -> None:
+    async def test_edit_creates_sibling_version(self, repo: SqliteThreadRepository) -> None:
+        """編集で同じ親を持つ兄弟バージョンが作られる"""
         thread = await repo.create_thread(USER, "edit")
         t0 = datetime(2026, 6, 1, tzinfo=UTC)
         seq1 = await repo.add_sequence_with_messages(thread.id, _pair("q1", "a1", t0))
@@ -107,7 +106,8 @@ class TestEditCreatesSibling:
         assert [s.id for s in found.sequences] == [seq1.id, seq2b.id]
         assert found.current_leaf_sequence_id == seq2b.id
 
-    async def test_兄弟のsiblingメタデータが導出される(self, repo: SqliteThreadRepository) -> None:
+    async def test_derives_sibling_metadata(self, repo: SqliteThreadRepository) -> None:
+        """兄弟の sibling メタデータが導出される"""
         thread = await repo.create_thread(USER, "siblings")
         t0 = datetime(2026, 6, 1, tzinfo=UTC)
         seq1 = await repo.add_sequence_with_messages(thread.id, _pair("q1", "a1", t0))
@@ -141,9 +141,8 @@ class TestEditCreatesSibling:
 
 
 class TestEditParentValidation:
-    async def test_存在しない親を指定するとThreadNotFound(
-        self, repo: SqliteThreadRepository
-    ) -> None:
+    async def test_unknown_parent_raises(self, repo: SqliteThreadRepository) -> None:
+        """存在しない親を指定すると ThreadNotFoundError"""
         thread = await repo.create_thread(USER, "bad-parent")
         await repo.add_sequence_with_messages(thread.id, _pair("q1", "a1"))
         with pytest.raises(ThreadNotFoundError):
@@ -153,9 +152,8 @@ class TestEditParentValidation:
                 parent=SequenceParent(sequence_id=SequenceId(value=uuid4())),
             )
 
-    async def test_別スレッドの親を指定するとThreadNotFound(
-        self, repo: SqliteThreadRepository
-    ) -> None:
+    async def test_parent_from_another_thread_raises(self, repo: SqliteThreadRepository) -> None:
+        """別スレッドの親を指定すると ThreadNotFoundError"""
         thread_a = await repo.create_thread(USER, "A")
         thread_b = await repo.create_thread(USER, "B")
         seq_a = await repo.add_sequence_with_messages(thread_a.id, _pair("qa", "aa"))
@@ -164,9 +162,10 @@ class TestEditParentValidation:
                 thread_b.id, _pair("qb", "ab"), parent=SequenceParent(sequence_id=seq_a.id)
             )
 
-    async def test_親不在で失敗したときsequenceもmessageも保存されない(
+    async def test_missing_parent_saves_nothing(
         self, repo: SqliteThreadRepository, db: sqlite3.Connection
     ) -> None:
+        """親不在で失敗したとき、sequence も message も保存されない"""
         thread = await repo.create_thread(USER, "atomic")
         await repo.add_sequence_with_messages(thread.id, _pair("q1", "a1"))
         with pytest.raises(ThreadNotFoundError):
@@ -188,9 +187,10 @@ class TestRootParentEdit:
     する単一の木であり、第一階層の編集は RootParent 指定で root の下に兄弟を作る。
     """
 
-    async def test_RootParentで第一階層の兄弟バージョンが作られる(
+    async def test_root_parent_creates_top_level_sibling(
         self, repo: SqliteThreadRepository
     ) -> None:
+        """RootParent で第一階層の兄弟バージョンが作られる"""
         thread = await repo.create_thread(USER, "root-edit")
         t0 = datetime(2026, 6, 1, tzinfo=UTC)
         seq1 = await repo.add_sequence_with_messages(thread.id, _pair("q1", "a1", t0))
@@ -217,9 +217,10 @@ class TestRootParentEdit:
         assert head.sibling_ids is not None
         assert list(head.sibling_ids) == [seq1.id, seq1b.id]
 
-    async def test_RootParent編集後も切替で元の第一階層バージョンと配下が復元される(
+    async def test_switching_back_after_root_edit_restores_original_branch(
         self, repo: SqliteThreadRepository
     ) -> None:
+        """RootParent での編集後も、切替で元の第一階層バージョンと配下が復元される"""
         thread = await repo.create_thread(USER, "root-switch")
         t0 = datetime(2026, 6, 1, tzinfo=UTC)
         seq1 = await repo.add_sequence_with_messages(thread.id, _pair("q1", "a1", t0))
@@ -239,9 +240,10 @@ class TestRootParentEdit:
         assert found.current_leaf_sequence_id == seq2.id
         assert [s.id for s in found.sequences] == [seq1.id, seq2.id]
 
-    async def test_新規スレッドの初回送信はRootParent指定でも通常送信と同じ結果(
+    async def test_first_send_with_root_parent_matches_normal_send(
         self, repo: SqliteThreadRepository
     ) -> None:
+        """新規スレッドの初回送信は、RootParent 指定でも通常送信と同じ結果"""
         # 「初回送信 = root を親とする sequence 作成」の同一操作性（区別する理由が無い）
         thread = await repo.create_thread(USER, "root-first")
         seq1 = await repo.add_sequence_with_messages(
@@ -257,9 +259,8 @@ class TestRootParentEdit:
 
 
 class TestGetAncestorPath:
-    async def test_子から_rootまでの祖先パスを昇順で返す(
-        self, repo: SqliteThreadRepository
-    ) -> None:
+    async def test_returns_path_from_root_to_sequence(self, repo: SqliteThreadRepository) -> None:
+        """子から root までの祖先パスを昇順で返す"""
         thread = await repo.create_thread(USER, "anc")
         seq1 = await repo.add_sequence_with_messages(thread.id, _pair("q1", "a1"))
         seq2 = await repo.add_sequence_with_messages(thread.id, _pair("q2", "a2"))
@@ -269,19 +270,24 @@ class TestGetAncestorPath:
         # メッセージも復元される（編集モードの文脈構築に使うため）
         assert path[0].messages[0].content == "q1"
 
-    async def test_root指定は自分1件を返す(self, repo: SqliteThreadRepository) -> None:
+    async def test_root_path_contains_only_itself(self, repo: SqliteThreadRepository) -> None:
+        """root 指定は自分 1 件を返す"""
         thread = await repo.create_thread(USER, "anc-root")
         seq1 = await repo.add_sequence_with_messages(thread.id, _pair("q1", "a1"))
         path = await repo.get_ancestor_path(thread.id, seq1.id, USER)
         assert path is not None
         assert [s.id for s in path] == [seq1.id]
 
-    async def test_存在しないsequenceはNoneを返す(self, repo: SqliteThreadRepository) -> None:
+    async def test_unknown_sequence_returns_none(self, repo: SqliteThreadRepository) -> None:
+        """存在しない sequence は None を返す"""
         thread = await repo.create_thread(USER, "anc-missing")
         result = await repo.get_ancestor_path(thread.id, SequenceId(value=uuid4()), USER)
         assert result is None
 
-    async def test_別スレッドのsequenceはNoneを返す(self, repo: SqliteThreadRepository) -> None:
+    async def test_sequence_from_another_thread_returns_none(
+        self, repo: SqliteThreadRepository
+    ) -> None:
+        """別スレッドの sequence は None を返す"""
         thread_a = await repo.create_thread(USER, "A")
         thread_b = await repo.create_thread(USER, "B")
         seq_a = await repo.add_sequence_with_messages(thread_a.id, _pair("qa", "aa"))
@@ -290,9 +296,10 @@ class TestGetAncestorPath:
 
 
 class TestSetActiveSequence:
-    async def test_切替でcurrent_leafと経路上のactive_childが更新される(
+    async def test_switch_updates_current_leaf_and_active_children(
         self, repo: SqliteThreadRepository
     ) -> None:
+        """切替で current_leaf と経路上の active_child が更新される"""
         thread = await repo.create_thread(USER, "switch")
         t0 = datetime(2026, 6, 1, tzinfo=UTC)
         seq1 = await repo.add_sequence_with_messages(thread.id, _pair("q1", "a1", t0))
@@ -315,7 +322,8 @@ class TestSetActiveSequence:
         assert found.current_leaf_sequence_id == seq2.id
         assert [s.id for s in found.sequences] == [seq1.id, seq2.id]
 
-    async def test_切替はネストのページ位置を復元する(self, repo: SqliteThreadRepository) -> None:
+    async def test_switch_restores_nested_position(self, repo: SqliteThreadRepository) -> None:
+        """切替はネストのページ位置を復元する"""
         thread = await repo.create_thread(USER, "nested")
         t0 = datetime(2026, 6, 1, tzinfo=UTC)
         # seq1 → seq2 → seq3 のチェーン（seq2.active_child=seq3, leaf=seq3）
@@ -340,18 +348,18 @@ class TestSetActiveSequence:
         assert found.current_leaf_sequence_id == seq3.id
         assert [s.id for s in found.sequences] == [seq1.id, seq2.id, seq3.id]
 
-    async def test_別スレッドのsequenceへの切替はThreadNotFound(
+    async def test_switching_to_another_threads_sequence_raises(
         self, repo: SqliteThreadRepository
     ) -> None:
+        """別スレッドの sequence への切替は ThreadNotFoundError"""
         thread_a = await repo.create_thread(USER, "A")
         thread_b = await repo.create_thread(USER, "B")
         seq_a = await repo.add_sequence_with_messages(thread_a.id, _pair("qa", "aa"))
         with pytest.raises(ThreadNotFoundError):
             await repo.set_active_sequence(thread_b.id, seq_a.id, USER)
 
-    async def test_存在しないsequenceへの切替はThreadNotFound(
-        self, repo: SqliteThreadRepository
-    ) -> None:
+    async def test_switching_to_unknown_sequence_raises(self, repo: SqliteThreadRepository) -> None:
+        """存在しない sequence への切替は ThreadNotFoundError"""
         thread = await repo.create_thread(USER, "missing")
         await repo.add_sequence_with_messages(thread.id, _pair("q1", "a1"))
         with pytest.raises(ThreadNotFoundError):
@@ -359,16 +367,15 @@ class TestSetActiveSequence:
 
 
 class TestAddSequenceSiblingMetadata:
-    """作成直後の sequence に付く sibling メタデータ（issue #113）
+    """作成直後の sequence に付く sibling メタデータ
 
     ストリーム完了時に SSE で配信するバージョン分岐メタデータの供給元。
     read 経路（get_thread_by_external_id）が同じ sequence について返す値と
     一致していないと、送信直後だけ ``n / m`` がずれるため一致まで検証する。
     """
 
-    async def test_新規スレッドの初回送信は親なしの単独兄弟になる(
-        self, repo: SqliteThreadRepository
-    ) -> None:
+    async def test_first_send_has_no_parent_or_siblings(self, repo: SqliteThreadRepository) -> None:
+        """新規スレッドの初回送信は親なしの単独兄弟になる"""
         thread = await repo.create_thread(USER, "first")
         seq1 = await repo.add_sequence_with_messages(thread.id, _pair("q1", "a1"))
 
@@ -377,9 +384,8 @@ class TestAddSequenceSiblingMetadata:
         assert seq1.sibling_count == 1
         assert seq1.sibling_ids == (seq1.id,)
 
-    async def test_通常送信は直前の末端を親とする単独兄弟になる(
-        self, repo: SqliteThreadRepository
-    ) -> None:
+    async def test_normal_send_follows_current_leaf(self, repo: SqliteThreadRepository) -> None:
+        """通常送信は直前の末端を親とする単独兄弟になる"""
         thread = await repo.create_thread(USER, "append")
         t0 = datetime(2026, 6, 1, tzinfo=UTC)
         seq1 = await repo.add_sequence_with_messages(thread.id, _pair("q1", "a1", t0))
@@ -392,9 +398,10 @@ class TestAddSequenceSiblingMetadata:
         assert seq2.sibling_count == 1
         assert seq2.sibling_ids == (seq2.id,)
 
-    async def test_編集の戻り値の兄弟メタデータが読み出しと一致する(
+    async def test_edit_result_matches_read_sibling_metadata(
         self, repo: SqliteThreadRepository
     ) -> None:
+        """編集の戻り値の兄弟メタデータが読み出しと一致する"""
         thread = await repo.create_thread(USER, "edit-return")
         t0 = datetime(2026, 6, 1, tzinfo=UTC)
         seq1 = await repo.add_sequence_with_messages(thread.id, _pair("q1", "a1", t0))
@@ -422,9 +429,10 @@ class TestAddSequenceSiblingMetadata:
             seq2b.sibling_ids,
         )
 
-    async def test_第一階層の編集は既存の第一階層を兄弟に含む(
+    async def test_top_level_edit_includes_existing_siblings(
         self, repo: SqliteThreadRepository
     ) -> None:
+        """第一階層の編集は既存の第一階層を兄弟に含む"""
         thread = await repo.create_thread(USER, "root-edit")
         t0 = datetime(2026, 6, 1, tzinfo=UTC)
         seq1 = await repo.add_sequence_with_messages(thread.id, _pair("q1", "a1", t0))

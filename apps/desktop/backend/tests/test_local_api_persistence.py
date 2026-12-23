@@ -46,7 +46,8 @@ def _answer_without_chatgpt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     )
 
 
-async def test_質問した会話は_APIを作り直しても残る(tmp_path: Path) -> None:
+async def test_conversation_survives_api_recreation(tmp_path: Path) -> None:
+    """質問した会話は、API を作り直しても残る"""
     data_dir = tmp_path / "local-api"
     async with _client(_api(data_dir)) as client:
         response = await client.post(
