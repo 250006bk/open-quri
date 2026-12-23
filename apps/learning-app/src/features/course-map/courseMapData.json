@@ -1,0 +1,84 @@
+{
+  "id": "society",
+  "title": "社会・実世界（AIエコシステム）",
+  "description": "AIエージェントが稼働し、人間や他システムと価値をやり取りする実社会環境",
+  "lectures": [13],
+  "keywords": ["講座全体の地図"],
+  "children": [
+    {
+      "id": "security-crosscutting",
+      "title": "🛡️ 横断テーマ：セキュリティ・ガバナンス・法規制",
+      "description": "モデル・ハーネス・A2A・人間の全レイヤーに跨る安全性とプライバシー保護",
+      "lectures": [12],
+      "keywords": ["OWASP Top 10", "プロンプトインジェクション", "法規制"],
+      "children": []
+    },
+    {
+      "id": "human",
+      "title": "人間（開発者・ユーザー・ガバナンス）",
+      "description": "AIを設計・運用する開発者と、実務で活用するユーザー・社会ルール",
+      "lectures": [1, 11, 12],
+      "keywords": [
+        "AIコーディング", "AGENTS.md", "Git",
+        "生産性向上の事例", "導入の勘所", "失敗パターン",
+        "法規制"
+      ],
+      "children": []
+    },
+    {
+      "id": "external-agents",
+      "title": "外部AIエージェント（A2A）",
+      "description": "主役エージェントと自律的に協調・通信する他のAIエージェント群",
+      "lectures": [6, 12],
+      "keywords": ["A2A", "エージェント間認証・信頼境界"],
+      "children": []
+    },
+    {
+      "id": "main-agent",
+      "title": "主役AIエージェント（システム本体）",
+      "description": "本講座で設計・構築する中核のAIエージェントシステム",
+      "lectures": [3, 12],
+      "keywords": ["AIエージェント"],
+      "children": [
+        {
+          "id": "llm-core",
+          "title": "基盤モデル（LLM）",
+          "description": "思考・推論・生成を担う頭脳部分と推論最適化",
+          "lectures": [2, 10, 12],
+          "keywords": [
+            "事前学習", "ポストトレーニング", "推論時計算", "QLoRA",
+            "キャッシング", "ルーティング", "ストリーミング",
+            "安全性・有害出力制御"
+          ],
+          "children": []
+        },
+        {
+          "id": "harness",
+          "title": "ハーネス（実行制御・ツール・MCP・DB）",
+          "description": "LLMを包み、記憶・知識検索・外部ツール実行・インフラ稼働を支える枠組み",
+          "lectures": [3, 5, 6, 7, 12],
+          "keywords": [
+            "ループ", "メモリ", "構造化出力", "停止条件",
+            "RAG", "答えの出どころ", "コンテキストの限界",
+            "MCP Server", "ツール接続",
+            "サーバーレスとコンテナ", "IaC", "コスト試算",
+            "OWASP Top 10", "プロンプトインジェクション"
+          ],
+          "children": []
+        },
+        {
+          "id": "evaluation-ops",
+          "title": "評価セット・改善サイクル（MLOps）",
+          "description": "エージェントの品質を測り、継続的に改善・監視する仕組み",
+          "lectures": [4, 8, 9],
+          "keywords": [
+            "評価メトリクス", "ベンチマークの限界", "評価セット",
+            "実験管理", "LLM監視", "評価CI",
+            "エラー分析", "Few-shot", "DSPy", "合成データ"
+          ],
+          "children": []
+        }
+      ]
+    }
+  ]
+}

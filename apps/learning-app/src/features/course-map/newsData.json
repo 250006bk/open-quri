@@ -1,0 +1,51 @@
+{
+  "generated_at": "2026-11-26T12:00:00",
+  "total_count": 3,
+  "items": [
+    {
+      "id": "news_001",
+      "source": "Zenn (AI)",
+      "title": "MCP Serverを自作してローカルDBとLLMを安全に連携させる実践ガイド",
+      "url": "https://example.com",
+      "published": "2026-11-25",
+      "is_relevant": true,
+      "category_tag": "理論・技術系",
+      "target_node_ids": ["harness", "security-crosscutting"],
+      "related_lectures": [6, 12],
+      "matched_keywords": ["MCP Server", "ツール接続", "プロンプトインジェクション"],
+      "japanese_summary": "Model Context Protocol (MCP) を用いて社内データベースとAIエージェントを接続する際のアーキテクチャ解説記事。読み取り専用権限の付与や入力サニタイズなど、プロンプトインジェクションを防ぐ設計パターンを紹介している。",
+      "learning_point": "第6回のMCP連携の仕組みを実装する際、第12回で扱うアクセス制御とインジェクション対策をセットで設計する重要性が学べます。",
+      "quri_prompt_suggestion": "この記事で紹介されているMCP ServerとDBの連携において、プロンプトインジェクションを防ぐために講義資料ではどのような対策が推奨されていますか？"
+    },
+    {
+      "id": "news_002",
+      "source": "ITmedia AI+",
+      "title": "大手金融機関がカスタマーサポートにマルチエージェント（A2A）を本格導入、応対時間40%削減",
+      "url": "https://example.com",
+      "published": "2026-11-24",
+      "is_relevant": true,
+      "category_tag": "実務・ビジネス事例系",
+      "target_node_ids": ["external-agents", "human"],
+      "related_lectures": [6, 11],
+      "matched_keywords": ["A2A", "生産性向上の事例", "導入の勘所"],
+      "japanese_summary": "国内メガバンクが、受付用エージェントと審査・規定検索用エージェントをA2Aプロトコルで連携させる本番システムを稼働。人間オペレーターへのエスカレーション基準を明確化したことで業務効率を大幅に改善した。",
+      "learning_point": "単一エージェントではなく役割分担されたエージェント間連携（A2A）の実社会での導入勘所と、人間との協働ラインの引き方がわかります。",
+      "quri_prompt_suggestion": "複数のAIエージェントをA2Aで連携させる場合、単一エージェント構成と比べてどのようなメリットと運用上の注意点がありますか？"
+    },
+    {
+      "id": "news_003",
+      "source": "Hugging Face Blog",
+      "title": "推論時計算（Test-Time Compute）のスケーリング則と小型モデルのコスト最適化手法",
+      "url": "https://example.com",
+      "published": "2026-11-22",
+      "is_relevant": true,
+      "category_tag": "理論・技術系",
+      "target_node_ids": ["llm-core"],
+      "related_lectures": [2, 10],
+      "matched_keywords": ["推論時計算", "ルーティング", "キャッシング"],
+      "japanese_summary": "モデルのパラメータサイズを大きくするだけでなく、推論時の思考ステップを増やすことで精度を高める最新ベンチマーク結果。簡単な質問は軽量モデルへルーティングすることでAPIコストを最大70%削減できる。",
+      "learning_point": "第2回の推論時計算の理論が、第10回のルーティングによるコスト・レイテンシ最適化に直結している好例です。",
+      "quri_prompt_suggestion": "推論時計算（Test-Time Compute）を増やすアプローチと、軽量モデルへのルーティングを組み合わせる際のトレードオフを教えてください。"
+    }
+  ]
+}
