@@ -47,9 +47,7 @@ from quri_chat_core.domain.value_objects.user_id import UserId
 
 Result = TypeVar("Result")
 
-# ──────────────────────────────────────────────────────
 # Datetime helpers
-# ──────────────────────────────────────────────────────
 
 
 def _now_str() -> str:
@@ -63,9 +61,7 @@ def _parse_dt(s: str) -> datetime:
     return dt
 
 
-# ──────────────────────────────────────────────────────
 # Scope JSON helpers
-# ──────────────────────────────────────────────────────
 
 
 def _scope_to_json(scope: Scope | None) -> str | None:
@@ -93,9 +89,7 @@ def _json_to_scope(s: str | None) -> Scope | None:
     return None
 
 
-# ──────────────────────────────────────────────────────
 # Citations / References JSON helpers
-# ──────────────────────────────────────────────────────
 
 
 def _citations_to_json(citations: tuple[SourceDocument, ...]) -> str | None:
@@ -179,9 +173,7 @@ def _json_to_references(s: str | None) -> tuple[ContextReference, ...]:
     return tuple(refs)
 
 
-# ──────────────────────────────────────────────────────
-# Trace JSON helpers (matsuolab/quri の infra/repositories/thread_repository.py と同形式)
-# ──────────────────────────────────────────────────────
+# Trace JSON helpers
 
 
 def _trace_to_json(trace: Trace | None) -> str | None:
@@ -239,9 +231,7 @@ def _json_to_trace(s: str | None, sequence_id: UUID) -> Trace | None:
     return Trace(id=TraceId(value=sequence_id), steps=tuple(steps))
 
 
-# ──────────────────────────────────────────────────────
 # Repository implementation
-# ──────────────────────────────────────────────────────
 
 
 class SqliteThreadRepository(ThreadRepository):
@@ -261,9 +251,7 @@ class SqliteThreadRepository(ThreadRepository):
         with self._connection_lock:
             return operation(*args)
 
-    # ──────────────────────────────────────────────────────
     # ThreadRepository Protocol メソッド (async → to_thread)
-    # ──────────────────────────────────────────────────────
 
     @override
     async def create_thread(
@@ -349,9 +337,7 @@ class SqliteThreadRepository(ThreadRepository):
     async def save_message(self, message: Message, user_sub: UserId) -> None:
         return await self._run(self._save_message_sync, message)
 
-    # ──────────────────────────────────────────────────────
     # Sync implementation
-    # ──────────────────────────────────────────────────────
 
     def _create_thread_sync(self, title: str, scope: Scope | None) -> Thread:
         now = _now_str()
@@ -689,9 +675,7 @@ class SqliteThreadRepository(ThreadRepository):
                     (seq_internal_id, now, parent_internal_id),
                 )
 
-            # 兄弟（同じ親を持つ sequence）を同一トランザクション内で数え、read 経路と
-            # 同じ並び（created_at, id 昇順）で戻り値に載せる。ストリーム完了時にこれを
-            # SSE で配信し、クライアントが再取得なしでバージョン切替 UI を出せるようにする。
+            # 兄弟は読み出しと同じ順で数える（再取得なしで切替 UI を出すため）
             sibling_rows = self._conn.execute(
                 "SELECT id, external_id FROM sequences "
                 "WHERE thread_id = ? AND parent_sequence_id IS ? "

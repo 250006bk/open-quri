@@ -265,7 +265,7 @@ class TestGetAncestorPath:
         seq2 = await repo.add_sequence_with_messages(thread.id, _pair("q2", "a2"))
         path = await repo.get_ancestor_path(thread.id, seq2.id, USER)
         assert path is not None
-        assert [s.id for s in path] == [seq1.id, seq2.id]  # root 先頭
+        assert [s.id for s in path] == [seq1.id, seq2.id]
         # メッセージも復元される（編集モードの文脈構築に使うため）
         assert path[0].messages[0].content == "q1"
 
