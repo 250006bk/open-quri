@@ -27,6 +27,7 @@ chat.sqlite-journal
 
 # demo-api の教材索引・教材ファイル（教材の権利を守るため）と、トレース（受講生の質問の文面が入るため）はコミットしない
 apps/demo-api/data/
+aie-index-gemini.zip
 
 # Environment variables (never commit real values)
 .env

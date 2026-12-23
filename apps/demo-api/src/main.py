@@ -121,6 +121,7 @@ def create_app(
         # ツール名・説明は matsuolab/quri の検索ツール（keyword_search_tool / material_search_tool）と同一にする
         keyword_factory = build_retrieval_tool_factory(
             SqliteKeywordRetriever(_index_conn),
+            # SqliteKeywordRetriever(_index_conn, top_k=10),  # 第九回　宿題　実装
             tool_name="keyword_search",
             description=(
                 "Search course materials by keyword using ILIKE matching.\n\n"
@@ -132,6 +133,7 @@ def create_app(
         )
         vector_factory = build_retrieval_tool_factory(
             SqliteVectorRetriever(_index_conn, embedder),
+            # SqliteVectorRetriever(_index_conn, embedder, top_k=10),  # 第九回　宿題　実装
             tool_name="vector_search",
             description=(
                 "Search course materials by semantic similarity.\n\nArgs:\n    query: Search query\n"
