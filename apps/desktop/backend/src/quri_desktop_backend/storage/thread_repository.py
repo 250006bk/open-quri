@@ -47,7 +47,7 @@ from quri_chat_core.domain.value_objects.user_id import UserId
 
 Result = TypeVar("Result")
 
-# Datetime helpers
+# 日時の変換
 
 
 def _now_str() -> str:
@@ -61,7 +61,7 @@ def _parse_dt(s: str) -> datetime:
     return dt
 
 
-# Scope JSON helpers
+# スコープと JSON の変換
 
 
 def _scope_to_json(scope: Scope | None) -> str | None:
@@ -89,7 +89,7 @@ def _json_to_scope(s: str | None) -> Scope | None:
     return None
 
 
-# Citations / References JSON helpers
+# 引用・参照と JSON の変換
 
 
 def _citations_to_json(citations: tuple[SourceDocument, ...]) -> str | None:
@@ -173,7 +173,7 @@ def _json_to_references(s: str | None) -> tuple[ContextReference, ...]:
     return tuple(refs)
 
 
-# Trace JSON helpers
+# トレースと JSON の変換
 
 
 def _trace_to_json(trace: Trace | None) -> str | None:
@@ -231,7 +231,7 @@ def _json_to_trace(s: str | None, sequence_id: UUID) -> Trace | None:
     return Trace(id=TraceId(value=sequence_id), steps=tuple(steps))
 
 
-# Repository implementation
+# リポジトリの実装
 
 
 class SqliteThreadRepository(ThreadRepository):
@@ -251,7 +251,7 @@ class SqliteThreadRepository(ThreadRepository):
         with self._connection_lock:
             return operation(*args)
 
-    # ThreadRepository Protocol メソッド (async → to_thread)
+    # ThreadRepository のメソッド（同期の実装を別スレッドで動かす）
 
     @override
     async def create_thread(
@@ -337,7 +337,7 @@ class SqliteThreadRepository(ThreadRepository):
     async def save_message(self, message: Message, user_sub: UserId) -> None:
         return await self._run(self._save_message_sync, message)
 
-    # Sync implementation
+    # 同期の実装（_run が別スレッドで動かす）
 
     def _create_thread_sync(self, title: str, scope: Scope | None) -> Thread:
         now = _now_str()
