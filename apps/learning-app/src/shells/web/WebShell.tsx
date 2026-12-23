@@ -1,4 +1,4 @@
-import { Suspense, useState } from 'react'
+import { Suspense, useCallback, useState } from 'react'
 import { Link, Outlet, useParams } from 'react-router-dom'
 import { ErrorBoundary } from 'react-error-boundary'
 import { useTranslation } from '@/i18n/messages'
@@ -23,6 +23,7 @@ function WebShellContent() {
   const renameChat = useRenameThread()
   const changelogLink = useChangelogLink()
   const [view, setView] = useState<'chat' | 'map'>('chat')
+  const [initialPrompt, setInitialPrompt] = useState<string | null>(null)
 
   const params = useParams<{ courseSlug?: string }>()
   const navigate = useNavigate()
@@ -63,10 +64,14 @@ function WebShellContent() {
   }
 
   const handleAskQuriFromMap = (promptText: string) => {
+    setInitialPrompt(promptText)
     setView('chat')
-    // ※ チャット入力欄への自動セット処理は後ほどここに追加可能
-    console.log('選択された質問:', promptText)
+    navigate('/')
   }
+
+  const consumeInitialPrompt = useCallback(() => {
+    setInitialPrompt(null)
+  }, [])
 
   return (
     <>
@@ -123,7 +128,12 @@ function WebShellContent() {
 
           {view === 'chat' ? (
             <div className="h-[calc(100%-3.5rem)]">
-              <Outlet />
+              <Outlet
+                context={{
+                  initialPrompt,
+                  consumeInitialPrompt,
+                }}
+              />
             </div>
           ) : (
             <CourseOverviewMap

@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+import { useOutletContext } from 'react-router-dom'
 import { useViewTransitionNavigate as useNavigate } from '@/lib/useViewTransitionNavigate'
 import { HomeScreen } from '@/components/screen/home/home-screen'
 import type { CourseSchedule } from '@/components/screen/home/home-screen'
@@ -8,12 +10,27 @@ import { useTranslation } from '@/i18n/messages'
 import { trackEvent } from '@/lib/analytics'
 import { isCourseClosed } from '@/lib/course-closure'
 
+type HomeOutletContext = {
+  initialPrompt: string | null
+  consumeInitialPrompt: () => void
+}
+
 export default function HomePage() {
   const t = useTranslation()
   const navigate = useNavigate()
   const $api = useApi()
   const { sendMessage } = useChatStream()
   const { questions: recommendedQuestions } = useRecommendedQuestions()
+  const outletContext = useOutletContext<HomeOutletContext | null>()
+  const [inputValue, setInputValue] = useState('')
+  const initialPrompt = outletContext?.initialPrompt
+  const consumeInitialPrompt = outletContext?.consumeInitialPrompt
+
+  useEffect(() => {
+    if (!initialPrompt) return
+    setInputValue(initialPrompt)
+    consumeInitialPrompt?.()
+  }, [initialPrompt, consumeInitialPrompt])
 
   const promptSuggestions =
     recommendedQuestions.length > 0
@@ -69,6 +86,7 @@ export default function HomePage() {
 
   const handleSubmit = (text: string) => {
     const requestToken = sendMessage(text)
+    setInputValue('')
     // chat_message_send: ホームからの送信は常に新規スレッド・スコープなし
     trackEvent('chat_message_send', {
       screen_name: 'home',
@@ -90,6 +108,8 @@ export default function HomePage() {
       greeting={t('home_greeting')}
       promptSuggestions={promptSuggestions}
       courseSchedules={courseSchedules}
+      inputValue={inputValue}
+      onInputChange={setInputValue}
       onSubmit={handleSubmit}
       onPromptSuggestionClick={handleSubmit}
       onLectureClick={handleLectureClick}

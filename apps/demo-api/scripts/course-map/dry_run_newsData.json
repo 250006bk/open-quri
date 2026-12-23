@@ -1,0 +1,175 @@
+{
+  "mode": "dry-run",
+  "generated_at": "2026-12-23T08:45:38.142875",
+  "total_count": 8,
+  "items": [
+    {
+      "id": "news_001",
+      "source": "Zenn (AI)",
+      "title": "AIがルールを守るデザインシステムへ 〜2026年にやってよかったこと〜",
+      "url": "https://zenn.dev/xtm_blog/articles/design-system-2026-retrospective",
+      "published": "Wed, 23 Dec 2026 01:00:07 GMT",
+      "is_relevant": true,
+      "category_tag": "理論・技術系（テスト）",
+      "target_node_ids": [
+        "harness"
+      ],
+      "related_lectures": [
+        0
+      ],
+      "matched_keywords": [
+        "テストキーワード"
+      ],
+      "japanese_summary": "【Dry-Run要約】この記事は「クロステック・マネジメント（京都芸術大学） Advent Calendar 2026」の23日目の記事です。 クロステック・マネジメントでは12月1日から25日まで、メンバーが日々の開発や業務を通じて得た技術的な知見、AI活用の...",
+      "learning_point": "※これはAWS未接続時のRSS取得・HTML除去テスト用のダミー解説です。",
+      "quri_prompt_suggestion": "「AIがルールを守るデザインシステムへ 〜2026年にやってよ...」の技術は、講義のどの部分と深く関係していますか？"
+    },
+    {
+      "id": "news_002",
+      "source": "Zenn (AI)",
+      "title": "Embedding の日次安定化で Reranking の性能を改善する",
+      "url": "https://zenn.dev/dmmdata/articles/embedding-daily-stabilization",
+      "published": "Wed, 23 Dec 2026 00:21:34 GMT",
+      "is_relevant": true,
+      "category_tag": "理論・技術系（テスト）",
+      "target_node_ids": [
+        "harness"
+      ],
+      "related_lectures": [
+        0
+      ],
+      "matched_keywords": [
+        "テストキーワード"
+      ],
+      "japanese_summary": "【Dry-Run要約】この記事は DMM Data Blog Advent Calendar 2026 の23日目の記事です。 DMM.com のデータサイエンス&amp;AIグループで、レコメンドシステムの開発を担当している寺井です。 RecSys'25 で ...",
+      "learning_point": "※これはAWS未接続時のRSS取得・HTML除去テスト用のダミー解説です。",
+      "quri_prompt_suggestion": "「Embedding の日次安定化で Reranking の性...」の技術は、講義のどの部分と深く関係していますか？"
+    },
+    {
+      "id": "news_003",
+      "source": "Zenn (AI)",
+      "title": "普段使っている Mac に CI 用のユーザを作り、裏で GitHub Actions の self-hosted runner を動かす",
+      "url": "https://zenn.dev/yusuga/articles/macos-self-hosted-runner-user",
+      "published": "Tue, 22 Dec 2026 22:53:52 GMT",
+      "is_relevant": true,
+      "category_tag": "理論・技術系（テスト）",
+      "target_node_ids": [
+        "harness"
+      ],
+      "related_lectures": [
+        0
+      ],
+      "matched_keywords": [
+        "テストキーワード"
+      ],
+      "japanese_summary": "【Dry-Run要約】GitHub Actions の macOS runner は実行単価が高く、PR ごとにビルドやテストを回すと CI の費用がかさみます。ビルドやテストの頻度を維持しながら、CI の費用を抑える方法はないでしょうか。 普段使っている Ma...",
+      "learning_point": "※これはAWS未接続時のRSS取得・HTML除去テスト用のダミー解説です。",
+      "quri_prompt_suggestion": "「普段使っている Mac に CI 用のユーザを作り、裏で G...」の技術は、講義のどの部分と深く関係していますか？"
+    },
+    {
+      "id": "news_004",
+      "source": "Zenn (AI)",
+      "title": "データアナリストがAIを使って分析している所感（2026年12月バージョン）",
+      "url": "https://zenn.dev/dmmdata/articles/6d5f2751d78780",
+      "published": "Tue, 22 Dec 2026 10:02:54 GMT",
+      "is_relevant": true,
+      "category_tag": "理論・技術系（テスト）",
+      "target_node_ids": [
+        "harness"
+      ],
+      "related_lectures": [
+        0
+      ],
+      "matched_keywords": [
+        "テストキーワード"
+      ],
+      "japanese_summary": "【Dry-Run要約】この記事はDMM Data Blog Advent Calendar 2026の22日目の記事です。 データアナリストとして仕事を始めて5年が経ちました。 入社当初はSQLの書き方を覚え、pandasを使ったデータ加工の方法を覚え、少しでも...",
+      "learning_point": "※これはAWS未接続時のRSS取得・HTML除去テスト用のダミー解説です。",
+      "quri_prompt_suggestion": "「データアナリストがAIを使って分析している所感（2026年1...」の技術は、講義のどの部分と深く関係していますか？"
+    },
+    {
+      "id": "news_005",
+      "source": "ITmedia AI+",
+      "title": "個人向けAI「Muse」、日本では何に使われている？　上位3つの用途は",
+      "url": "https://www.itmedia.co.jp/aiplus/article/2612/23/2000004342/",
+      "published": "Wed, 23 Dec 2026 16:33:44 +0900",
+      "is_relevant": true,
+      "category_tag": "理論・技術系（テスト）",
+      "target_node_ids": [
+        "harness"
+      ],
+      "related_lectures": [
+        0
+      ],
+      "matched_keywords": [
+        "テストキーワード"
+      ],
+      "japanese_summary": "【Dry-Run要約】MetaのAIエージェント「Muse」は、日本で何に使われているのか。日本法人代表が語った。...",
+      "learning_point": "※これはAWS未接続時のRSS取得・HTML除去テスト用のダミー解説です。",
+      "quri_prompt_suggestion": "「個人向けAI「Muse」、日本では何に使われている？　上位3...」の技術は、講義のどの部分と深く関係していますか？"
+    },
+    {
+      "id": "news_006",
+      "source": "ITmedia AI+",
+      "title": "個人向けAI「Muse」、日本でビジネス利用も開拓へ　freeeなど7社と連携",
+      "url": "https://www.itmedia.co.jp/aiplus/article/2612/23/2000004339/",
+      "published": "Wed, 23 Dec 2026 16:23:43 +0900",
+      "is_relevant": true,
+      "category_tag": "理論・技術系（テスト）",
+      "target_node_ids": [
+        "harness"
+      ],
+      "related_lectures": [
+        0
+      ],
+      "matched_keywords": [
+        "テストキーワード"
+      ],
+      "japanese_summary": "【Dry-Run要約】米Meta日本法人のFacebook Japanは12月23日、個人向けAIエージェント「Muse」が新たに7社のサービスと連携すると発表した。...",
+      "learning_point": "※これはAWS未接続時のRSS取得・HTML除去テスト用のダミー解説です。",
+      "quri_prompt_suggestion": "「個人向けAI「Muse」、日本でビジネス利用も開拓へ　fre...」の技術は、講義のどの部分と深く関係していますか？"
+    },
+    {
+      "id": "news_007",
+      "source": "ITmedia AI+",
+      "title": "AIが賢くなっても、使う人が賢くなるとは限らない――素人の「マルナゲドン」で起きる悲劇と対策",
+      "url": "https://www.itmedia.co.jp/aiplus/article/2612/23/2000004249/",
+      "published": "Wed, 23 Dec 2026 16:19:01 +0900",
+      "is_relevant": true,
+      "category_tag": "理論・技術系（テスト）",
+      "target_node_ids": [
+        "harness"
+      ],
+      "related_lectures": [
+        0
+      ],
+      "matched_keywords": [
+        "テストキーワード"
+      ],
+      "japanese_summary": "【Dry-Run要約】素人がAIにタスクを丸投げすることでどのような弊害があるのか。どうすればAIを使いながら良いアウトプットが出せるのか。架空のストーリーを基に解説する。...",
+      "learning_point": "※これはAWS未接続時のRSS取得・HTML除去テスト用のダミー解説です。",
+      "quri_prompt_suggestion": "「AIが賢くなっても、使う人が賢くなるとは限らない――素人の「...」の技術は、講義のどの部分と深く関係していますか？"
+    },
+    {
+      "id": "news_008",
+      "source": "ITmedia AI+",
+      "title": "METR、AnthropicのAI監視体制を独立評価　AIが開発を妨害する恐れ",
+      "url": "https://www.itmedia.co.jp/news/article/2612/23/2000004323/",
+      "published": "Wed, 23 Dec 2026 11:16:25 +0900",
+      "is_relevant": true,
+      "category_tag": "理論・技術系（テスト）",
+      "target_node_ids": [
+        "harness"
+      ],
+      "related_lectures": [
+        0
+      ],
+      "matched_keywords": [
+        "テストキーワード"
+      ],
+      "japanese_summary": "【Dry-Run要約】非営利団体METRは、Anthropicの社内AIモデルと監視体制に関する独立評価報告書を公開した。861件の模擬攻撃のうち事前阻止は15％、人間が問題視した件数は0件にとどまり、悪意あるAIが開発を妨害できる恐れがあると指摘。実際の社内業...",
+      "learning_point": "※これはAWS未接続時のRSS取得・HTML除去テスト用のダミー解説です。",
+      "quri_prompt_suggestion": "「METR、AnthropicのAI監視体制を独立評価　AIが...」の技術は、講義のどの部分と深く関係していますか？"
+    }
+  ]
+}

@@ -1,0 +1,202 @@
+# 261126
+
+# 事前準備（ターミナルで実行）
+# bash
+# pip install feedparser boto3 python-dotenv
+
+# 1) AWSなしでRSS取得＆HTML除去のみテスト
+# bash
+# python fetch_news.py --dry-run
+# AWSには一切接続せず、各RSSサイトから実際に記事を取得してHTMLタグを除去し、仮のダミー構造を付与して
+# fetch_news.pyと同じフォルダのdry_run_newsData.jsonに保存します。これで「各サイトのRSS URLが生きているか」
+# 「文字化けやHTMLゴミが残っていないか」を今すぐ検証できます。
+
+# 2) 11/30以降（AWS環境配布後・本番実行）
+# bash
+# python fetch_news.py
+# 引数なしで実行すると、そのまま Amazon Bedrock（Nova Lite）を呼び出して本番用の要約・分類を行います。
+
+# ※analyze_article_mock と SYSTEM_PROMPT 内の related_lectures の配列は、お手元で [6] などの数値を入れてお使いください
+
+import argparse
+import json
+import os
+import re
+from datetime import datetime
+from pathlib import Path
+
+import boto3
+import feedparser
+from dotenv import load_dotenv
+
+load_dotenv()
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+REPO_ROOT = Path(__file__).resolve().parents[4]
+PRODUCTION_OUTPUT_PATH = (
+    REPO_ROOT
+    / "apps"
+    / "learning-app"
+    / "src"
+    / "features"
+    / "course-map"
+    / "newsData.json"
+)
+DRY_RUN_OUTPUT_PATH = SCRIPT_DIR / "dry_run_newsData.json"
+
+# 1. 取得対象の無料RSSフィード一覧
+RSS_FEEDS = [
+    # {"name": "Hugging Face Blog", "url": "https://huggingface.co/blog/feed.xml"},  # 261127 回答待ち
+    # {"name": "AWS Blog", "url": "https://aws.amazon.com/jp/blogs/news/feed"},  # 261127 回答待ち
+    {"name": "Zenn (AI)", "url": "https://zenn.dev/feed"},  # 261127 ライセンス不明; ok: "https://github.com/zenn-dev/zenn-community/issues/569"; 利用規約 "https://zenn.dev/terms";
+    {"name": "ITmedia AI+", "url": "https://rss.itmedia.co.jp/rss/2.0/aiplus.xml"},  # 261127 ライセンス不明; ok: "https://corp.itmedia.co.jp/media/image/"; 利用規約 "https://www.itmedia.co.jp/info/rule/";
+    # {"name": "Publickey", "url": "https://www.publickey1.jp/atom.xml"},  # 261127 利用規約・ライセンス不明
+    # {"name": "MIT Tech Review (AI)", "url": "https://www.technologyreview.com/feed/"},  # 261127 有料っぽい; ライセンス不明; Terms of Service "https://www.technologyreview.com/terms-of-service/";
+]
+
+MAX_ITEMS_PER_FEED = 4
+MODEL_ID = "amazon.nova-lite-v1:0"  # 261222 採用： w/ `261222_lite_newsData.json`
+# MODEL_ID = "amazon.nova-micro-v1:0"  # 261222 却下： ハルシネーション 2/8件（"learning_point"や"quri_prompt_suggestion"の論点を無関係の`SYSTEM_PROMPT`内サンプルJSONの"matched_keywords"にすり替え） w/ `261222_micro_newsData.json`
+# MODEL_ID = "amazon.nova-2-lite-v1:0"  # 261129 高いのでボツ
+
+SYSTEM_PROMPT = """
+あなたは東京大学松尾・岩澤研究室「AIエンジニアリング実践講座」の学習支援AIです。
+与えられたニュース記事（タイトルと概要）を分析し、受講生の学びを深めるためのメタデータをJSON形式のみで出力してください。
+Markdownのコードブロック（```json など）は含めず、全階層で純粋なJSON文字列のみを返してください。
+
+【講座の全体マップノード一覧】
+形式は「"target_node_ids": 大分類（第"related_lectures"回: "matched_keywords"）」
+- "human": 人間・開発者・組織・ガバナンス（第1回: AIコーディング・AGENTS.md・Git, 第11回: 現場知見・導入勘所, 第12回: 法規制・ガバナンス）
+- "external-agents": 外部AIエージェント・A2A連携（第6回: A2A）
+- "llm-core": 基盤モデル・LLM・推論最適化（第2回: 事前学習・ポストトレーニング・推論時計算・QLoRA, 第10回: キャッシュ・ルーティング・ストリーミング）
+- "harness": ハーネス・実行制御・RAG・MCP・インフラ（第3回: エージェントループ・メモリ・構造化出力, 第5回: RAG, 第6回: MCP Server・ツール接続, 第7回: サーバーレス・コンテナ・IaC・コスト試算）
+- "evaluation-ops": 評価セット・改善サイクル・MLOps（第4回: 評価メトリクス・評価セット, 第8回: 実験管理・LLM監視・評価CI, 第9回: エラー分析・Few-shot・DSPy・合成データ）
+- "security-crosscutting": 横断テーマ：セキュリティ・プライバシー（第12回: OWASP Top 10, プロンプトインジェクション, 安全性）
+
+【出力JSONスキーマ】
+{
+  "is_relevant": true/false（当講座と関連するニュースはtrue/関連なければfalse）,
+  "category_tag": "理論・技術系" または "実務・ビジネス事例系",
+  "target_node_ids": ["harness", "security-crosscutting"],
+  "related_lectures":[6, 12]（"target_node_ids"に含まれる第"related_lectures"回）,
+  "matched_keywords": ["ツール接続", "安全性"]（"target_node_ids"に含まれる"matched_keywords"）,
+  "japanese_summary": "150文字以内の日本語で記事を要約（英語記事も日本語化）",
+  "learning_point": "当講座の受講生がこのニュースから学ぶべき実務的・技術的な着眼点（1〜2文）",
+  "quri_prompt_suggestion": "japanese_summaryを起点に当講座用RAGチャットへの質問文"
+}
+"""
+
+def clean_html(raw_html: str) -> str:
+    """RSS概要に含まれるHTMLタグや余分な空白を除去"""
+    no_tags = re.sub(r"<[^>]+>", "", raw_html)
+    normalized = re.sub(r"\s+", " ", no_tags).strip()
+    return normalized[:800]
+
+def analyze_article_mock(title: str, summary: str) -> dict:
+    """AWSを使わないテスト用（--dry-run）のダミー解析処理"""
+    return {
+        "is_relevant": True,
+        "category_tag": "理論・技術系（テスト）",
+        "target_node_ids": ["harness"],
+        "related_lectures":[0],
+        "matched_keywords": ["テストキーワード"],
+        "japanese_summary": f"【Dry-Run要約】{summary[:120]}...",
+        "learning_point": "※これはAWS未接続時のRSS取得・HTML除去テスト用のダミー解説です。",
+        "quri_prompt_suggestion": f"「{title[:30]}...」の技術は、講義のどの部分と深く関係していますか？",
+    }
+
+def analyze_article_with_bedrock(bedrock_client, title: str, summary: str, published: str) -> dict | None:
+    """Amazon Bedrock (Nova Lite) で記事を分類・要約する本番処理"""
+    user_message = f"""
+タイトル: {title}
+公開日: {published}
+概要: {summary}
+"""
+    try:
+        response = bedrock_client.converse(
+            modelId=MODEL_ID,
+            messages=[{"role": "user", "content": [{"text": user_message}]}],
+            system=[{"text": SYSTEM_PROMPT}],
+            inferenceConfig={"temperature": 0.2, "maxTokens": 800},
+        )
+        output_text = response["output"]["message"]["content"][0]["text"].strip()
+        output_text = re.sub(r"^```json\\s*|\\s*```$", "", output_text)
+        parsed = json.loads(output_text)
+        while isinstance(parsed, list) and len(parsed) > 0:
+            parsed = parsed[0]
+        return parsed if isinstance(parsed, dict) else None
+    except Exception as e:
+        print(f"  [Error] Bedrock解析失敗 ({title[:20]}...): {e}")
+        return None
+
+def main():
+    parser = argparse.ArgumentParser(description="AIE講座向けニュース収集・要約スクリプト")
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="AWS Bedrockを呼び出さず、RSS取得とHTML除去のテストのみ行う",
+    )
+    args = parser.parse_args()
+
+    bedrock_client = None
+    if args.dry_run:
+        print("=== [DRY-RUN モード] AWSに接続せずRSS取得・HTML除去のみテストします ===")
+    else:
+        print("=== [本番モード] Amazon Bedrock (Nova Lite) を使用して解析します ===")
+        bedrock_client = boto3.client(
+            service_name="bedrock-runtime",
+            region_name=os.getenv("AWS_DEFAULT_REGION", "us-east-1"),
+        )
+
+    collected_news = []
+
+    for feed_info in RSS_FEEDS:
+        print(f"\n--- 取得中: {feed_info['name']} ---")
+        feed = feedparser.parse(feed_info["url"])
+
+        if not feed.entries:
+            print(f"  [Warning] 記事が取得できませんでした（URL確認推奨）: {feed_info['url']}")
+            continue
+
+        for entry in feed.entries[:MAX_ITEMS_PER_FEED]:
+            title = entry.get("title", "No Title")
+            link = entry.get("link", "")
+            published = entry.get("published", entry.get("updated", ""))
+            raw_summary = entry.get("summary", entry.get("description", ""))
+            summary = clean_html(raw_summary)
+
+            print(f"処理中: {title[:40]}...")
+
+            if args.dry_run:
+                analysis = analyze_article_mock(title, summary)
+            else:
+                analysis = analyze_article_with_bedrock(bedrock_client, title, summary, published)
+
+            if analysis and analysis.get("is_relevant"):
+                news_item = {
+                    "id": f"news_{len(collected_news) + 1:03d}",
+                    "source": feed_info["name"],
+                    "title": title,
+                    "url": link,
+                    "published": published,
+                    **analysis,
+                }
+                collected_news.append(news_item)
+                print(f"  -> OK! 抽出テキスト長: {len(summary)}文字")
+            else:
+                print("  -> スキップ（関連度低またはエラー）")
+
+    output_payload = {
+        "mode": "dry-run" if args.dry_run else "production",
+        "generated_at": datetime.now().isoformat(),
+        "total_count": len(collected_news),
+        "items": collected_news,
+    }
+    output_path = DRY_RUN_OUTPUT_PATH if args.dry_run else PRODUCTION_OUTPUT_PATH
+    with output_path.open("w", encoding="utf-8") as f:
+        json.dump(output_payload, f, ensure_ascii=False, indent=2)
+
+    print(f"\n完了! 合計 {len(collected_news)} 件を {output_path} に出しました。")
+
+if __name__ == "__main__":
+    main()
