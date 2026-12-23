@@ -35,6 +35,10 @@ export type HomeScreenProps = {
   greeting: string
   /** プロンプト入力のプレースホルダ */
   placeholder?: string
+  /** プロンプト入力欄の現在値 */
+  inputValue?: string
+  /** プロンプト入力欄の現在値が変わった時のコールバック */
+  onInputChange?: (value: string) => void
   /** 入力欄の上に表示するプロンプトサジェスト */
   promptSuggestions?: string[]
   /** コースごとの講義スケジュール */
@@ -86,6 +90,8 @@ function CourseList({
 export function HomeScreen({
   greeting,
   placeholder,
+  inputValue,
+  onInputChange,
   promptSuggestions = [],
   courseSchedules = [],
   today,
@@ -160,7 +166,11 @@ export function HomeScreen({
               }
             }}
           >
-            <PromptInputTextarea placeholder={promptPlaceholder} />
+            <PromptInputTextarea
+              placeholder={promptPlaceholder}
+              value={inputValue}
+              onChange={(event) => onInputChange?.(event.currentTarget.value)}
+            />
             <PromptInputActions>
               <PromptInputSubmit>
                 <ArrowUp className="size-4" />

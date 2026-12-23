@@ -1,0 +1,170 @@
+[
+  {
+    "id": "eval_001",
+    "title": "Taking Trainium3 to the Track: Generating Videos with LTX-2.5",
+    "summary": "AWS Trainium3上で動画・音声生成モデルLTX-2.5を動作させ、テンソル・シーケンス並列化やホスト側処理の最適化により、10秒の2K動画を22秒台で高速生成する手法と知見、ロボティクス等の世界モデルへの応用例を解説。",
+    "expected_category": "理論・技術系",
+    "expected_node_ids": ["llm-core", "harness"]
+  },
+  {
+    "id": "eval_002",
+    "title": "Introducing the llama.cpp benchmark dashboard for AMD Ryzen and Radeon",
+    "summary": "AMD RyzenおよびRadeon環境におけるllama.cppのローカル推論性能（プロンプト処理速度やトークン生成速度）を、ビルドバージョンや量子化形式ごとに比較・追跡できるベンチマークダッシュボードを公開。",
+    "expected_category": "理論・技術系",
+    "expected_node_ids": ["llm-core", "evaluation-ops"]
+  },
+  {
+    "id": "eval_003",
+    "title": "Building on Nemotron 3.5 Parse: Open Data, Fine-Tuning, and Faster Inference",
+    "summary": "文書画像を構造化データ化するモデルNemotron 3.5 Parseの学習用合成データセット3種と、SFT・強化学習（RLVR）による独自文書へのファインチューニング手法、DFlash2による推論高速化技術を公開。",
+    "expected_category": "理論・技術系",
+    "expected_node_ids": ["llm-core", "harness", "evaluation-ops"]
+  },
+  {
+    "id": "eval_004",
+    "title": "Swarms, Flocks, Gangs: How to build, train, and evaluate multi-agent systems",
+    "summary": "複数のAIエージェントが協調するスウォームシステムの構築・強化学習（RL）・評価手法を解説。共有ポリシーを持つ4体の小型モデルに数値集約タスクを学習させ、トークン消費を抑えつつ正答率を大幅に向上させる実験手順を紹介。",
+    "expected_category": "理論・技術系",
+    "expected_node_ids": ["llm-core", "harness", "external-agents", "evaluation-ops"]
+  },
+  {
+    "id": "eval_005",
+    "title": "AI の安全性は緊急ブレーキ頼みではなく、より優れたエンジニアリングで実現",
+    "summary": "AIの安全確保にはモデル自体への過信や緊急停止に頼るのではなく、最小権限のID管理、インフラ層での厳格な隔離（Firecracker等）、独立した監視（Nitro等）、形式的検証といった堅牢なシステム設計が不可欠であると説くAWS CEOの論考。",
+    "expected_category": "理論・技術系",
+    "expected_node_ids": ["security-crosscutting", "harness"]
+  },
+  {
+    "id": "eval_006",
+    "title": "AWS のセキュリティ新機能: API と AI エンドポイントの検出から保護までを実現",
+    "summary": "AWS WAFとAPI Gatewayに、シャドーAIを含むLLM・MCP・A2Aエンドポイントの自動検出と、プロトコル検証やGuardrails連携による防御を行う新機能を追加。",
+    "expected_category": "実務・ビジネス事例系",
+    "expected_node_ids": ["security-crosscutting", "harness", "external-agents"]
+  },
+  {
+    "id": "eval_007",
+    "title": "Enterprise-Managed Authorization で実現する AI エージェントによる AWS への安全なアクセス",
+    "summary": "Okta等の既存IdPとID-JAGを用い、AIエージェントによるAWS MCP Serverへのアクセスを一元管理・認可するEnterprise-Managed Authorizationの導入手順とベストプラクティス。",
+    "expected_category": "実務・ビジネス事例系",
+    "expected_node_ids": ["security-crosscutting", "harness", "human"]
+  },
+  {
+    "id": "eval_008",
+    "title": "AWS Network Firewall で自動インターネットファイアウォールモード (プレビュー) の提供を開始",
+    "summary": "各VPCのインターネットゲートウェイでトラフィック検査と組み込みNATを自動実行し、Network Security Managerで一元管理できる新モードの仕組みと移行方法。",
+    "expected_category": "実務・ビジネス事例系",
+    "expected_node_ids": ["security-crosscutting"]
+  },
+  {
+    "id": "eval_009",
+    "title": "GitHub ActionsからPATもGitHub App Private Keyも駆逐する",
+    "summary": "GitHub Actionsのクレデンシャル漏えいリスクを防ぐ新ツール「GATES」の解説記事です。GitHub OIDC認証とAWS Lambda、そして鍵を取り出さずに署名できるAWS KMSを活用することで、長命なPrivate Keyを一切参照せず安全に短命なトークンを発行する仕組みを実現しています。",
+    "expected_category": "理論・技術系",
+    "expected_node_ids": ["security-crosscutting", "harness"]
+  },
+  {
+    "id": "eval_010",
+    "title": "止められないDBをAWS DMSで移行してハマったこと（RDS for Oracle）",
+    "summary": "AWS DMSのフルロード＋CDCを用い、約150GBのRDS for Oracleを停止時間約10分で移行した事例です。移行元のログ設定（rdsadminでのサプリメンタルロギングとアーカイブログ保持）不足やホスト名のタイプミスでつまずいた経験から、チェックリストや監視など仕組みで防ぐ重要性を解説しています。",
+    "expected_category": "実務・ビジネス事例系",
+    "expected_node_ids": ["harness", "human"]
+  },
+  {
+    "id": "eval_011",
+    "title": "分離推論の KV 転送を push と pull で整理する",
+    "summary": "LLMの分離推論におけるKVキャッシュ転送を「誰が始めるか（push/pull）」「いつ送るか」「どの経路か」の3軸で整理した解説記事です。vLLMやSGLangでの実装差に加え、NIXLとlibfabric/EFAを用いたRDMA通信（READ/WRITE）の内部挙動や通信経路ごとの違いを詳しく紐解いています。",
+    "expected_category": "理論・技術系",
+    "expected_node_ids": ["llm-core", "harness"]
+  },
+  {
+    "id": "eval_012",
+    "title": "迷惑メール対策をしているのに、なぜ詐欺メールは届くのか",
+    "summary": "SPF/DKIM/DMARCを通過する詐欺メールの仕組みと対策を解説した記事です。正規ドメインでの認証通過に加え、ゼロ幅文字や文字向き制御文字（RLO）、二重の文字参照などでキーワード検知をすり抜ける手口を分析し、段階的デコードやブランド名とリンク先ドメインの照合を組み合わせたJavaScriptの判定ロジックを実装しています。",
+    "expected_category": "理論・技術系",
+    "expected_node_ids": ["security-crosscutting", "harness"]
+  },
+  {
+    "id": "eval_013",
+    "title": "AIリスク監査の実施、わずか5.7％　内部監査が追い付かない「もう一つのリスク」とは？",
+    "summary": "アビタスによる企業の内部監査に関する実態調査の解説記事です。今後3年間で重要性が高まるリスクとして「AI・生成AI」を挙げた企業が56.3％にのぼる一方、AIリスクの内部監査をすでに実施している割合はわずか5.7％にとどまっており、ガバナンス強化や監査体制の整備が追いついていない現状を報じています。",
+    "expected_category": "実務・ビジネス事例系",
+    "expected_node_ids": ["security-crosscutting", "evaluation-ops", "human"]
+  },
+  {
+    "id": "eval_014",
+    "title": "電通が「Geminiを使いこなすFDE」ら3000人育成プログラムを開始　その内容とは？",
+    "summary": "電通グループが約3000人を対象に、Googleの法人向け生成AI基盤「Gemini Enterprise」を使いこなし、クライアントの事業変革や日常業務へのAI組み込みを現場で推進する高度人材（FDE・FDM）の育成プログラムを開始したというニュース記事です。",
+    "expected_category": "実務・ビジネス事例系",
+    "expected_node_ids": ["human", "harness"]
+  },
+  {
+    "id": "eval_015",
+    "title": "AIエージェントの行動が「適切か暴走か」をどう見極める？　Googleが明かすテストの盲点",
+    "summary": "GoogleのAIエージェント評価に関する4つの教訓の解説記事です。最終回答ではなくツール実行ログの評価、LLMではなく制御基盤（ハーネス）側の原因切り分け、実操作と実行計画出力の併用、ゴールデンセットを用いたシステム全体の継続的評価の重要性を説いています。",
+    "expected_category": "理論・技術系",
+    "expected_node_ids": ["evaluation-ops", "harness", "security-crosscutting"]
+  },
+  {
+    "id": "eval_016",
+    "title": "「コスト削減」の“次”の成果、どう設定する？　ビジネス変革に結び付けるための「期待の中身」",
+    "summary": "ITRの調査をもとに、企業のAI活用の論点を解説した記事です。多くの企業がAIに業務効率化やコスト削減を期待する一方、売上拡大や顧客体験向上への期待は低い現状を指摘し、単なる作業省力化にとどまらず、事業部門とIT部門が連携して顧客の課題を解決する活用テーマを設定し、データや業務システムとつなぎ込む重要性を説いています。",
+    "expected_category": "実務・ビジネス事例系",
+    "expected_node_ids": ["human", "harness"]
+  },
+  {
+    "id": "eval_017",
+    "title": "さくらインターネットが大規模イベント開催。田中社長「日本から世界へ挑戦するためのデジタル基盤を支える」",
+    "summary": "さくらインターネット田中社長が基調講演で、過去のデジタル敗戦を踏まえ、AI時代に不可欠な「つくる・使いこなす・選べる力」と先行投資によるデジタル貿易黒字への挑戦を語った。",
+    "expected_category": "実務・ビジネス事例系",
+    "expected_node_ids": ["human"]
+  },
+  {
+    "id": "eval_018",
+    "title": "さくらのクラウド、新ネットワーク基盤、新データベースサービスなど投入。東京リージョン第三ゾーン新設も発表",
+    "summary": "さくらインターネットは東京リージョン第三ゾーンの新設に加え、物理機器を意識せず論理設計できる新ネットワーク基盤や、MySQL等に対応する統合マネージドDB基盤を発表した。",
+    "expected_category": "実務・ビジネス事例系",
+    "expected_node_ids": ["harness"]
+  },
+  {
+    "id": "eval_019",
+    "title": "さくらインターネット、AIを月額固定料金で提供する「シンプルAI」発表、システムへの組み込み用途を想定",
+    "summary": "システム組み込み用途向けに月額固定料金でAIを提供する新サービスを発表。応答の長期安定性を重視し、ISMAP登録申請や国産LLMの提供も視野に入れている。",
+    "expected_category": "実務・ビジネス事例系",
+    "expected_node_ids": ["llm-core", "security-crosscutting"]
+  },
+  {
+    "id": "eval_020",
+    "title": "さくらインターネット、AWSやAzureなど他クラウドをバックアップ可能な新ストレージ「Object Storage Suite」（OS2）発表",
+    "summary": "AWSやAzureなど他社クラウドのデータをバックアップできるペタバイト級大容量ストレージを発表。ランサムウェア対策やデータ主権の確保を目的とする。",
+    "expected_category": "実務・ビジネス事例系",
+    "expected_node_ids": ["harness", "security-crosscutting"]
+  },
+  {
+    "id": "eval_021",
+    "title": "The Download: Innovators Under 35 nominations are open, and a bionic window into the mind",
+    "summary": "MIT Technology Reviewの日刊ニュースレター。若手革新者賞の公募開始、感覚を持つ義手の臨床試験、Nvidiaの対中チップ規制やAIショッピングボット等の最新動向を網羅。",
+    "expected_category": "実務・ビジネス事例系",
+    "expected_node_ids": ["human", "security-crosscutting"]
+  },
+  {
+    "id": "eval_022",
+    "title": "Our 2027 Innovators Under 35 competition is now open",
+    "summary": "MIT Technology Reviewが主催する35歳未満の若手研究者・起業家表彰の2027年版エントリー開始を告知。医療や気候変動などの社会課題を解決する革新者を募集する。",
+    "expected_category": "実務・ビジネス事例系",
+    "expected_node_ids": ["human"]
+  },
+  {
+    "id": "eval_023",
+    "title": "How cutting-edge prosthetics can help probe the human mind",
+    "summary": "神経と直結し触覚や圧力を感じられる次世代義手の自宅利用試験を通じ、義手の使用が人間の脳や神経系に与える影響を調査するユタ大学の研究を紹介。",
+    "expected_category": "理論・技術系",
+    "expected_node_ids": ["human"]
+  },
+  {
+    "id": "eval_024",
+    "title": "The Download: Better bionic hands and AI’s natural-gas boom",
+    "summary": "MIT Technology Reviewの日刊ニュースレター。触覚を持つ次世代義手の実用化試験と、AIデータセンターの電力需要増に伴う米国での天然ガス発電所建設ラッシュを特集。",
+    "expected_category": "実務・ビジネス事例系",
+    "expected_node_ids": ["human"]
+  }
+]

@@ -3,7 +3,7 @@ import { act, render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { Suspense } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Outlet, Route, Routes } from 'react-router-dom'
 import HomePage from './HomePage'
 import { applyLocale } from '@/lib/i18n'
 import { SettingsDialog } from '@/features/settings/components/SettingsDialog'
@@ -64,6 +64,18 @@ function renderHomePage() {
   const result = render(tree())
   // 同じキャッシュのまま再描画する（API のコース情報は変わらない）
   return { ...result, rerenderWithSameData: () => result.rerender(tree()) }
+}
+
+function InitialPromptHarness({ initialPrompt }: { initialPrompt: string | null }) {
+  const [prompt, setPrompt] = useState<string | null>(initialPrompt)
+  return (
+    <Outlet
+      context={{
+        initialPrompt: prompt,
+        consumeInitialPrompt: () => setPrompt(null),
+      }}
+    />
+  )
 }
 
 function renderHomePageWithSettings() {
@@ -166,6 +178,34 @@ describe('HomePage', () => {
 
     expect(screen.getByRole('textbox')).toHaveValue('未送信の質問')
     expect(screen.getByRole('textbox')).toHaveAttribute('placeholder', 'Type your question...')
+  })
+
+  it('マップから渡された質問を未送信の入力欄へ一度だけ設置する', async () => {
+    const tree = () => (
+      <LocaleDirectionTestProviders route="/">
+        <Routes>
+          <Route element={<InitialPromptHarness initialPrompt="MCPの安全な接続方法は？" />}>
+            <Route
+              index
+              element={
+                <Suspense fallback={null}>
+                  <HomePage />
+                </Suspense>
+              }
+            />
+          </Route>
+        </Routes>
+      </LocaleDirectionTestProviders>
+    )
+    const result = render(tree())
+
+    await waitFor(() => {
+      expect(screen.getByRole('textbox')).toHaveValue('MCPの安全な接続方法は？')
+    })
+
+    result.rerender(tree())
+
+    expect(screen.getByRole('textbox')).toHaveValue('MCPの安全な接続方法は？')
   })
 
   it('設定 PATCH 失敗の rollback 中も未送信の質問を保持する', async () => {
