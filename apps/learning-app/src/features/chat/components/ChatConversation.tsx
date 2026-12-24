@@ -576,6 +576,15 @@ export function ChatConversation({
     -1
   )
 
+  // 回答を受け取り終える前にアプリが終了すると、質問だけが保存されて会話の最後に残る
+  const lastMessage = messages[latestConversationMessageIndex]
+  const isAnswerInterrupted =
+    !isLoading &&
+    !error &&
+    lastMessage?.role === 'user' &&
+    lastMessage.sequenceId != null &&
+    lastMessage.id !== editingMessageId
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     const trimmed = inputValue.trim()
@@ -774,6 +783,9 @@ export function ChatConversation({
                         ))}
                       </div>
                     )}
+                  {isAnswerInterrupted && (
+                    <p className="text-sm text-muted-foreground">{t('chat_answer_interrupted')}</p>
+                  )}
                   {/* 最初のトークン待ちも phase=null で表示し、応答ターン完了まで進行中表示を途切れさせない */}
                   {isLoading && <StreamingStatus phase={streamingStatus?.phase ?? null} />}
                 </div>

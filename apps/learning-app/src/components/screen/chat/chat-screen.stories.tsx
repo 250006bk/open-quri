@@ -497,6 +497,33 @@ export const WithError: Story = {
   render: () => <WithErrorStory />,
 }
 
+function AnswerInterruptedStory() {
+  const [input, setInput] = useState('')
+  return (
+    <ChatLayout>
+      <ChatScreen
+        messages={[
+          {
+            id: 'question',
+            role: 'user',
+            content: '勾配降下法を、図を使って説明してください。',
+            sequenceId: 'sequence-1',
+          },
+        ]}
+        inputValue={input}
+        onInputChange={setInput}
+        onSubmit={() => setInput('')}
+        onStartEditMessage={() => {}}
+      />
+    </ChatLayout>
+  )
+}
+
+/** 回答の途中でアプリが終了し、質問だけが保存された会話 */
+export const AnswerInterrupted: Story = {
+  render: () => <AnswerInterruptedStory />,
+}
+
 function WithOperationErrorStory() {
   const [open, setOpen] = useState(true)
   return (

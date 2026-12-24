@@ -435,3 +435,33 @@ class TestAddSequenceSiblingMetadata:
         assert seq1b.sibling_index == 1
         assert seq1b.sibling_count == 2
         assert seq1b.sibling_ids == (seq1.id, seq1b.id)
+
+
+class TestAddAnswer:
+    """質問だけで作った sequence に、あとから回答を足す"""
+
+    async def test_回答は質問と同じsequenceに入る(self, repo: SqliteThreadRepository) -> None:
+        thread = await repo.create_thread(USER, "answer")
+        question, answer = _pair("q1", "a1")
+        sequence = await repo.add_sequence_with_messages(thread.id, (question,))
+
+        await repo.add_answer(thread.id, sequence.id, answer, trace=None)
+
+        fetched = await repo.get_thread_by_external_id(thread.id, USER)
+        assert fetched is not None
+        assert [(s.id, s.messages) for s in fetched.sequences] == [
+            (sequence.id, (question, answer))
+        ]
+
+    async def test_別スレッドのsequenceには足せない(self, repo: SqliteThreadRepository) -> None:
+        thread = await repo.create_thread(USER, "a")
+        other = await repo.create_thread(USER, "b")
+        question, answer = _pair("q1", "a1")
+        sequence = await repo.add_sequence_with_messages(thread.id, (question,))
+
+        with pytest.raises(ThreadNotFoundError):
+            await repo.add_answer(other.id, sequence.id, answer, trace=None)
+
+        fetched = await repo.get_thread_by_external_id(thread.id, USER)
+        assert fetched is not None
+        assert fetched.sequences[0].messages == (question,)

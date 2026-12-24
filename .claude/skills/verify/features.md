@@ -13,6 +13,7 @@ What the desktop app does now, how to reach each feature, and what shows that it
 - **Ask and get an answer**: fill `role=textbox[name=/質問を入力/]` and click 「送信」. Works when the `reply` text appears in full and the thread appears under 「最近のチャット」.
 - **Ask about a lecture**: open a lecture from the home screen and ask in 「この講義について質問...」. Works when the last request in `.verify/model-requests.jsonl` has the course and lecture names in `instructions`.
 - **Continue after a restart**: `stop`, `start` without `--fresh`, `sign-in`, and open the thread under 「最近のチャット」. Works when no new sign-in was needed and the question, the answer, and its materials are all there.
+- **Quit while an answer is streaming**: queue a `reply` of tens of thousands of characters, ask, and `stop` before it ends. After a restart, works when the thread has the question and 「回答は途中で止まりました」, and 「メッセージを編集」 then 「編集を送信」 gets an answer. A killed app and `eval 'location.reload()'` give the same result.
 
 ## AI-generated materials
 
