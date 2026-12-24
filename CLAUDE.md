@@ -69,6 +69,21 @@ Before submitting work:
 - Stage files explicitly and inspect the staged file list before committing.
 - Keep build artifacts and unrelated files out of the change.
 
+## After opening a PR
+
+Opening a pull request in open-quri does not finish the work. After opening it
+and after every push, follow both CI and the SonarQube Cloud analysis of the
+head commit, without being asked:
+
+- Read the analysis with the `sonarqube-cloud-diagnosis` Skill. Read the
+  findings even when the quality gate passes; it can pass with open issues.
+- Resolve every finding the PR introduced: fix it, or, when that Skill's
+  criteria allow ignoring it, change its status in SonarQube Cloud with the
+  reason, or request the change from a developer who has a token. Then check
+  again. Ask the user only about the ones that Skill leaves to them.
+- Report the PR as ready only when CI passes and no finding is left except
+  those, and list them with the reason.
+
 ## Shared Skills
 
 Shared Skills live in `.claude/skills/`. `.agents/skills/` exposes those same
