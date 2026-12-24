@@ -1,0 +1,66 @@
+name: Course map news
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 18 * * *'
+
+concurrency:
+  group: course-map-news
+  cancel-in-progress: false
+
+jobs:
+  fetch-and-propose:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.COURSE_MAP_NEWS_DAILY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      id-token: write
+      pull-requests: write
+    defaults:
+      run:
+        working-directory: apps/demo-api
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup-uv
+
+      - name: Install project dependencies
+        run: uv sync --locked --no-build
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Generate production news data
+        run: uv run --locked --no-build python scripts/course-map/fetch_news.py
+
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf # v2.2.1
+        with:
+          app-id: ${{ secrets.NEWS_PR_APP_ID }}
+          private-key: ${{ secrets.NEWS_PR_APP_PRIVATE_KEY }}
+          owner: 250006bk
+          repositories: open-quri
+
+      - name: Create news data pull request
+        uses: peter-evans/create-pull-request@271a8d0340265f705b14b6d32b9829c1cb33d45e # v7.0.8
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          branch: automation/course-map-news
+          delete-branch: true
+          add-paths: apps/learning-app/src/features/course-map/newsData.json
+          commit-message: 'chore: 講座マップニュースを更新'
+          title: 'chore: 講座マップニュースを更新'
+          body: |
+            `fetch_news.py` が生成した講座マップのニュースデータです。
+
+            内容を確認し、問題がなければマージしてください。マージ後に学習アプリへ反映されます。
