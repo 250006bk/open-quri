@@ -97,16 +97,20 @@ def matching_excluded_keyword(title: str, summary: str, filters: NewsFilters) ->
 RSS_FEEDS = [
     # {"name": "Hugging Face Blog", "url": "https://huggingface.co/blog/feed.xml"},  # 261127 回答待ち
     # {"name": "AWS Blog", "url": "https://aws.amazon.com/jp/blogs/news/feed"},  # 261127 回答待ち
-    {"name": "Zenn (AI)", "url": "https://zenn.dev/feed"},  # 261127 ライセンス不明; ok: "https://github.com/zenn-dev/zenn-community/issues/569"; 利用規約 "https://zenn.dev/terms";
-    {"name": "ITmedia AI+", "url": "https://rss.itmedia.co.jp/rss/2.0/aiplus.xml"},  # 261127 ライセンス不明; ok: "https://corp.itmedia.co.jp/media/image/"; 利用規約 "https://www.itmedia.co.jp/info/rule/";
+    {"name": "Zenn (AI)", "url": "https://zenn.dev/feed"},  
+    # 261127 ライセンス不明; ok: "https://github.com/zenn-dev/zenn-community/issues/569"; 利用規約 "https://zenn.dev/terms";
+    {"name": "ITmedia AI+", "url": "https://rss.itmedia.co.jp/rss/2.0/aiplus.xml"},  
+    # 261127 ライセンス不明; ok: "https://corp.itmedia.co.jp/media/image/"; 利用規約 "https://www.itmedia.co.jp/info/rule/";
     # {"name": "Publickey", "url": "https://www.publickey1.jp/atom.xml"},  # 261127 利用規約・ライセンス不明
-    # {"name": "MIT Tech Review (AI)", "url": "https://www.technologyreview.com/feed/"},  # 261127 有料っぽい; ライセンス不明; Terms of Service "https://www.technologyreview.com/terms-of-service/";
+    # {"name": "MIT Tech Review (AI)", "url": "https://www.technologyreview.com/feed/"},  
+    # 261127 有料っぽい; ライセンス不明; Terms of Service "https://www.technologyreview.com/terms-of-service/";
 ]
 
 
 MAX_ITEMS_PER_FEED = 4
 MODEL_ID = "amazon.nova-lite-v1:0"  # 261222 採用： w/ `261222_lite_newsData.json`
-# MODEL_ID = "amazon.nova-micro-v1:0"  # 261222 却下： ハルシネーション 2/8件（"learning_point"や"quri_prompt_suggestion"の論点を無関係の`SYSTEM_PROMPT`内サンプルJSONの"matched_keywords"にすり替え） w/ `261222_micro_newsData.json`
+# MODEL_ID = "amazon.nova-micro-v1:0"  
+# 261222 却下： ハルシネーション 2/8件（"learning_point"や"quri_prompt_suggestion"の論点を無関係の`SYSTEM_PROMPT`内サンプルJSONの"matched_keywords"にすり替え） w/ `261222_micro_newsData.json`
 # MODEL_ID = "amazon.nova-2-lite-v1:0"  # 261129 高いのでボツ
 
 SYSTEM_PROMPT = """
