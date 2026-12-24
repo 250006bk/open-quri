@@ -2040,6 +2040,7 @@ dependencies = [
 dev = [
     { name = "hypothesis" },
     { name = "pytest" },
+    { name = "pytest-asyncio" },
     { name = "ruff" },
 ]
 
@@ -2058,6 +2059,7 @@ requires-dist = [
 dev = [
     { name = "hypothesis", specifier = ">=6.170.24" },
     { name = "pytest", specifier = ">=9.0.2" },
+    { name = "pytest-asyncio", specifier = ">=1.4.0" },
     { name = "ruff", specifier = ">=0.15.15" },
 ]
 

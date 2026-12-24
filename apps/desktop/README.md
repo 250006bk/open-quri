@@ -24,8 +24,9 @@ Electron の main（src/main/router.ts）
    └─ そのほかの /v1/*                    → クラウドの Quri。main が WorkOS のトークンを付ける
 ```
 
-バックエンドは、`packages/chat-core` と `apps/demo-api` のチャット・スレッドの部品を、Pydantic AI の
-`openai-chatgpt` provider（Sign in with ChatGPT）で動かします。講座・講義の名前は、main にクラウドへの取得を頼みます。
+バックエンドは、`packages/chat-core` と `apps/demo-api` のチャット・スレッドの API を、Pydantic AI の
+`openai-chatgpt` provider（Sign in with ChatGPT）で動かします。会話はバックエンドの SQLite に保存します（[DB と移行](#db-と移行)）。
+講座・講義の名前は、main にクラウドへの取得を頼みます。
 
 クラウドの Quri のトークンは main だけが持ち、OS の暗号化（`safeStorage`）で保存します。ChatGPT の資格情報は
 バックエンドだけが持ちます。learning-app の画面には、どちらも渡しません。ログインとサインインは OS のブラウザで行います。
@@ -75,6 +76,40 @@ pnpm typecheck   # 型検査だけ
    組織のワークスペース（Business・Enterprise・Edu）は `3p_delegated_access_policy_denied` で断られることがあります
 
 資格情報は OS のアプリのデータの場所に保存します（mac では `~/Library/Application Support/` の下）。
+
+## DB と移行
+
+バックエンドは、会話などの手元のデータを 1 つの SQLite に保存します。場所は、アプリのデータの場所の
+`local-api/db.sqlite` です（mac では `~/Library/Application Support/Quri Desktop/local-api/db.sqlite`）。
+
+表の定義は `backend/src/quri_desktop_backend/storage/` にあります。
+
+```
+storage/
+  migrations/NNNN_<内容>.sql  … 移行。番号の順に当てる
+  migrations.sum             … 移行のファイルのハッシュの控え（sha256sum -c で確かめられる形）
+  schema.sql                 … 移行をすべて当てた後の形。今の形を一か所で読むためのもの
+  database.py                … DB を開き、まだ当てていない移行を当てる
+```
+
+バックエンドは、起動してから初めてローカルの API を使うときに DB を開き、DB の `PRAGMA user_version`
+（当てた最後の番号）より新しい移行だけを、1 つのトランザクションで当てます。表を変えるときは、次の 3 つを 1 つのコミットにします。
+
+1. `migrations/` に、次の番号で `NNNN_<内容>.sql` を足す。DDL もデータの書き換え（`UPDATE`・`INSERT … SELECT`）も
+   同じ SQL に書く。`BEGIN` と `COMMIT` は書かない（まとめて 1 つのトランザクションで当てるため）
+2. `schema.sql` を同じ形に直す
+3. `backend` で `UPDATE_MIGRATIONS_SUM=1 uv run pytest tests/test_migrations.py` を実行し、`migrations.sum` を作り直す
+
+`tests/test_migrations.py` が、番号の並び、`migrations.sum` との一致、`schema.sql` と移行を当てた DB の形の一致を確かめます。
+
+- 移行は前に進めるだけで、戻す移行は作らない。main に入った移行は書き換えず、直すときは次の番号の移行で直す
+- 並行する PR が同じ番号を足すと、`migrations.sum` が git で衝突し、番号の並びのテストも落ちる。後から入る側が番号を振り直す
+- 移行が途中で失敗したら、DB は移行の前のまま残る。ローカルの API は作られず、会話・教材への要求はエラーになる
+  （理由はバックエンドのログに出る）
+- 古いアプリで新しい版の DB を開くと、DB を書き換えずに断る。要求は同じくエラーになる
+
+Python で書く移行、表の作り直し（`ALTER TABLE` ではできない変更）の手順、移行の前の DB の控えは、まだ用意していません。
+要るときに足します。
 
 ## テスト
 
@@ -147,7 +182,8 @@ electron-builder は依存を調べるために `pnpm` コマンドを呼ぶの�
   ヘッダーを足している（製品では配信元の CORS にアプリのオリジンを足すか、main 経由で取得する）
 - **PDF の表示部品**: material-viewer が `//unpkg.com/...` から読むため、main が app://unpkg.com を https に回している
   （製品では部品を同梱する）
-- **demo-api の利用（暫定）**: チャット・スレッド・フィードバックの API と会話の保存（SQLite）に、learning-app の
-  動作確認用の demo-api の部品を流用している。demo-api はパッケージとしてインストールできないため、バックエンドが
+- **demo-api の利用（暫定）**: チャット・スレッド・フィードバックの API（ルーター）に、learning-app の
+  動作確認用の demo-api の部品を流用している（会話の保存は、DB をデスクトップ版が持ち、
+  読み書きを `packages/chat-core` の `SqliteThreadRepository` で demo-api と共有する）。demo-api はパッケージとしてインストールできないため、バックエンドが
   パスを通して読み込み、配布用のアプリにはその部品を同梱している（製品では、この部分を demo-api から独立した
   パッケージに切り出し、demo-api とデスクトップアプリの両方から使う）
