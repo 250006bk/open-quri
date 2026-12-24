@@ -146,6 +146,34 @@ HTML の教材の枠は、learning-app が描くときと同じ関数（`buildFr
 
 ウィンドウを開くので、画面のない Linux では `xvfb-run --auto-servernum pnpm test:integration` のように仮の画面の中で動かします（CI も同じ）。
 
+## 実際のアプリを操作して確かめる
+
+`pnpm verify` は、ビルドしたアプリを起動し、コマンドで画面を操作します。画面のない Linux（エージェントのクラウドの環境など）でも、
+仮の画面（`xvfb-run`）の中で動きます。アカウントも外への通信も要りません。
+
+```bash
+pnpm verify start --fresh   # ビルドして、空のデータで起動する
+pnpm verify sign-in         # 準備画面の 2 つのログインを済ませ、Quri を開く
+pnpm verify snapshot        # 画面の要素を文字で出す
+pnpm verify screenshot home # .verify/screenshots/home.png に保存する
+pnpm verify stop            # 終了する（データは残り、次の start で続きから確かめられる）
+```
+
+操作の一覧と確かめ方は [`desktop-app-verification` skill](../../.claude/skills/desktop-app-verification/SKILL.md) にあります。
+
+アプリのコードは本物のまま動かし、外のサービスだけを手元の代わり（`verify/fakes/`）に差し替えます。
+つなぎ替えは、メインプロセスとバックエンドに先に読み込ませるファイル（`verify/hooks/`）で行います。
+
+| 外のサービス | 代わり |
+|---|---|
+| クラウドの Quri の API | learning-app の開発用のモック（`src/mocks/`） |
+| WorkOS AuthKit | コードの発行・承認・更新を返す。承認は `approve quri` で行う |
+| ChatGPT のサインイン・回答のモデル | サインインの通知と、`reply` で決めた回答（なければ固定の文）を返す |
+| OS のブラウザ | 開かずに、URL を `.verify/app.log` に残す |
+
+確かめられないもの: 本物のアカウントでのログイン、staging との通信、本物のモデルの回答の質、PDF の教材の表示
+（サンプルの教材を同梱していないため）、配布用にまとめたアプリ、mac・Windows だけの挙動。
+
 ## 配布用のアプリを作る（mac・Apple Silicon）
 
 ```bash
