@@ -96,15 +96,10 @@ def matching_excluded_keyword(title: str, summary: str, filters: NewsFilters) ->
 # 1. 取得対象の無料RSSフィード一覧
 RSS_FEEDS = [
     # {"name": "Hugging Face Blog", "url": "https://huggingface.co/blog/feed.xml"},  # 261127 回答待ち
-
     # {"name": "AWS Blog", "url": "https://aws.amazon.com/jp/blogs/news/feed"},  # 261127 回答待ち
-
     {"name": "Zenn (AI)", "url": "https://zenn.dev/feed"},
-
     {"name": "ITmedia AI+", "url": "https://rss.itmedia.co.jp/rss/2.0/aiplus.xml"},
-
     # {"name": "Publickey", "url": "https://www.publickey1.jp/atom.xml"},  # 261127 利用規約・ライセンス不明
-
     # {"name": "MIT Tech Review (AI)", "url": "https://www.technologyreview.com/feed/"},  # 261127 有料っぽい; ライセンス不明
 ]
 
