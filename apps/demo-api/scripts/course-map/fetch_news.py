@@ -95,21 +95,17 @@ def matching_excluded_keyword(title: str, summary: str, filters: NewsFilters) ->
 
 # 1. 取得対象の無料RSSフィード一覧
 RSS_FEEDS = [
-    # {"name": "Hugging Face Blog", "url": "https://huggingface.co/blog/feed.xml"},  # 261127 回答待ち
-    # {"name": "AWS Blog", "url": "https://aws.amazon.com/jp/blogs/news/feed"},  # 261127 回答待ち
+    # {"name": "Hugging Face Blog", "url": "https://huggingface.co/blog/feed.xml"},
+    # {"name": "AWS Blog", "url": "https://aws.amazon.com/jp/blogs/news/feed"},
     {"name": "Zenn (AI)", "url": "https://zenn.dev/feed"},
     {"name": "ITmedia AI+", "url": "https://rss.itmedia.co.jp/rss/2.0/aiplus.xml"},
-    # {"name": "Publickey", "url": "https://www.publickey1.jp/atom.xml"},  # 261127 利用規約・ライセンス不明
-    # {"name": "MIT Tech Review (AI)", "url": "https://www.technologyreview.com/feed/"},  # 261127 有料っぽい; ライセンス不明
+    # {"name": "Publickey", "url": "https://www.publickey1.jp/atom.xml"},
+    # {"name": "MIT Tech Review (AI)", "url": "https://www.technologyreview.com/feed/"},
 ]
 
 
 MAX_ITEMS_PER_FEED = 4
 MODEL_ID = "amazon.nova-lite-v1:0"  # 261222 採用： w/ `261222_lite_newsData.json`
-
-# MODEL_ID = "amazon.nova-micro-v1:0"  # 261222 却下： w/ `261222_micro_newsData.json`
-
-# MODEL_ID = "amazon.nova-2-lite-v1:0"  # 261129 高いのでボツ
 
 
 SYSTEM_PROMPT = """
