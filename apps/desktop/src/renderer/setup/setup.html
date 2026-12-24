@@ -37,6 +37,18 @@
         <h2>2. ChatGPT に接続</h2>
         <p id="chatgpt-status">確認しています…</p>
         <button id="chatgpt-login" type="button" hidden>ブラウザで ChatGPT にサインイン</button>
+        <p id="chatgpt-retry" class="note" hidden>
+          サインインの画面を閉じてしまったときは、もう一度押すとやり直せます。違うブラウザで開いたときは、URL をコピーして使うブラウザに貼り付けてください。
+        </p>
+        <div id="chatgpt-url-row" class="url-row" hidden>
+          <span id="chatgpt-url" class="url"></span>
+          <button id="chatgpt-copy" type="button" class="copy" title="URL をコピー" aria-label="URL をコピー">
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+              <rect x="9" y="9" width="11" height="11" rx="2" />
+              <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+            </svg>
+          </button>
+        </div>
         <p class="note">個人の Plus / Pro のアカウントで、「Quri Desktop」にプランの利用を許可してください。</p>
       </section>
 

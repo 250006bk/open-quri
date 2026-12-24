@@ -123,12 +123,13 @@ export class Backend {
     return id;
   }
 
-  // 1 つの結果だけを待つ要求（status など）。最後に受け取った done 以外のイベントを返す
+  // 1 つの結果だけを待つ要求（status など）。最後に受け取った done 以外のイベントを返す。止められたら失敗にする
   call(method: string, params: object = {}): Promise<BackendEvent | null> {
     return new Promise((resolve, reject) => {
       let result: BackendEvent | null = null;
       this.request(method, params, (message) => {
         if (message.event === "error") reject(new Error(String(message.message)));
+        else if (message.event === "cancelled") reject(new Error("cancelled"));
         else if (message.event === "done") resolve(result);
         else result = message;
       });

@@ -12,6 +12,7 @@ import {
 } from "electron";
 import path from "node:path";
 import { Backend } from "./backend";
+import { ChatgptLogin } from "./chatgpt-login";
 import { Checker } from "./checker";
 import * as cloudAuth from "./cloud-auth";
 import { createCloudGet } from "./cloud-get";
@@ -21,8 +22,6 @@ import { keepSubframesInPlace } from "./subframes";
 import { isolatedWebPreferences } from "./web-preferences";
 
 const APP_ORIGIN = "app://quri";
-// バックエンドが開いてよい URL（ChatGPT のサインイン画面だけ）
-const CHATGPT_SIGN_IN_HOST = "auth.openai.com";
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -41,6 +40,12 @@ let mainWindow: BrowserWindow | null = null;
 let backend: Backend;
 const slideChecker = new Checker(APP_ORIGIN, "slide-check");
 const htmlChecker = new Checker(APP_ORIGIN, "html-check");
+const chatgptLogin = new ChatgptLogin({
+  login: () => backend.call("login"),
+  openExternal: (url) => void shell.openExternal(url),
+  showUrl: (url) => mainWindow?.webContents.send("setup:chatgpt-url", url),
+  writeClipboard: (text) => clipboard.writeText(text),
+});
 
 function showSetup(): void {
   // 画面の読み込み中に要求がいくつも 401 になっても、準備画面へ戻すのは一度だけにする
@@ -88,12 +93,7 @@ function startBackend(): void {
       void runCheck(slideChecker, "slide_check_result", request_id, markdown),
     onHtmlCheck: ({ request_id, html }) =>
       void runCheck(htmlChecker, "html_check_result", request_id, html),
-    onOpenUrl: (url) => {
-      const target = URL.parse(url);
-      if (target?.protocol === "https:" && target.hostname === CHATGPT_SIGN_IN_HOST) {
-        void shell.openExternal(target.toString());
-      }
-    },
+    onOpenUrl: (url) => chatgptLogin.open(url),
     onExit: (code) => console.error(`[backend] 終了しました (code=${code})`),
   });
 }
@@ -178,7 +178,12 @@ ipcMain.handle("setup:quri-copy-url", (event) => {
 
 ipcMain.handle("setup:chatgpt-login", async (event) => {
   assertFromSetupPage(event);
-  await backend.call("login");
+  await chatgptLogin.start();
+});
+
+ipcMain.handle("setup:chatgpt-copy-url", (event) => {
+  assertFromSetupPage(event);
+  chatgptLogin.copyUrl();
 });
 
 ipcMain.handle("setup:open-app", async (event) => {

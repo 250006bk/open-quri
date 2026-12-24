@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { setTimeout as sleep } from "node:timers/promises";
 import { type ElectronApplication, type Page, _electron as electron } from "playwright-core";
 import { exitOnUncaught, hostPage, stubBackend } from "./pages";
 
@@ -15,9 +16,9 @@ export interface RunningApp {
   page: Page;
   /** ウィンドウ（枠も含む）のコンソールに出たもの。CSP や sandbox が止めたことはここに出る */
   consoleMessages: string[];
-  /** バックエンドの代わりのプログラムから、メインプロセスへ 1 行送らせる（バックエンドが検査を頼むのと同じ経路） */
-  sendFromBackend(message: object): void;
-  /** メインプロセスがバックエンドへ返した結果を、届いた順に並べたもの */
+  /** バックエンドの代わりのプログラムから、メインプロセスへ 1 行送らせる（バックエンドが検査を頼むのと同じ経路）。プログラムが読み取るまで待つ */
+  sendFromBackend(message: object): Promise<void>;
+  /** メインプロセスがバックエンドへ返した結果と、サインインの要求を、届いた順に並べたもの */
   receivedByBackend(): unknown[];
   close(): Promise<void>;
 }
@@ -102,9 +103,10 @@ export async function launchApp(): Promise<RunningApp> {
       page,
       consoleMessages,
       // 書きかけを読ませないよう、別の名前で書いてから名前を変える
-      sendFromBackend: (message) => {
+      sendFromBackend: async (message) => {
         fs.writeFileSync(path.join(backendDir, "to-main.tmp"), JSON.stringify(message));
         fs.renameSync(path.join(backendDir, "to-main.tmp"), path.join(backendDir, "to-main.json"));
+        while (fs.existsSync(path.join(backendDir, "to-main.json"))) await sleep(10);
       },
       receivedByBackend: () => {
         const file = path.join(backendDir, "from-main.jsonl");

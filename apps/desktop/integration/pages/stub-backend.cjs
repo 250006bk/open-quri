@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Python のバックエンドの代わり。どの要求にもすぐ「終わり」を返し、標準入力が閉じたら終わる。テストが作業フォルダに置いた 1 行（to-main.json）をメインプロセスへ送り、メインプロセスから届いた結果（id のない行）を from-main.jsonl に並べる
+// Python のバックエンドの代わり。ChatGPT へのサインイン（login）のほかは、どの要求にもすぐ「終わり」を返し、標準入力が閉じたら終わる。テストが作業フォルダに置いた 1 行（to-main.json）をメインプロセスへ送り、メインプロセスから届いた結果（id のない行）と、テストが終わらせ方を決める login の要求を from-main.jsonl に並べる
 const fs = require("node:fs");
 const readline = require("node:readline");
 
 readline.createInterface({ input: process.stdin }).on("line", (line) => {
-  const { id } = JSON.parse(line);
-  if (id) console.log(JSON.stringify({ id, event: "done" }));
+  const { id, method } = JSON.parse(line);
+  if (id && method !== "login") console.log(JSON.stringify({ id, event: "done" }));
   else fs.appendFileSync("from-main.jsonl", `${line}\n`);
 });
 
