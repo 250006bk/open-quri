@@ -73,6 +73,8 @@ AI-generated content.
 
 Before submitting work:
 
+- In open-quri, prove behavior changes in the real app with the `verify` Skill,
+  including its check by an agent that did not write the change.
 - Remove passing `xfail` markers, stale import fallbacks, skips, commented-out
   tests, dead code, unused mocks, and avoidable lint/type suppressions.
 - Make comments explain why or why-not and ensure they describe current

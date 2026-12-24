@@ -153,6 +153,7 @@ HTML の教材の枠は、learning-app が描くときと同じ関数（`buildFr
 
 ```bash
 pnpm verify start --fresh   # ビルドして、空のデータで起動する
+pnpm verify status          # 起動中か、いまのコードか、サインイン済みかを確かめる
 pnpm verify sign-in         # 準備画面の 2 つのログインを済ませ、Quri を開く
 pnpm verify snapshot        # 画面の要素を文字で出す
 pnpm verify screenshot home # .verify/screenshots/home.png に保存する
