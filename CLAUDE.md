@@ -56,6 +56,19 @@ contract. Do not use two words for one thing or one word for two things. When
 the UI language and the code language differ, record the mapping where the
 term is defined.
 
+## Threat model
+
+open-quri's `docs/threat-model.md` states what Quri protects, from whom, and
+what it deliberately does not protect against. The cloud and desktop versions differ.
+Read it before adding or rejecting a security measure, judging a vulnerability
+finding, or touching credentials, stored learner data, file access, or
+AI-generated content.
+
+- Do not add a measure that only helps against something it rules out.
+- Do not ask the user about a premise it already answers.
+- When a change makes it wrong or the user settles a premise, update it in the
+  same PR.
+
 ## PR hygiene
 
 Before submitting work:
