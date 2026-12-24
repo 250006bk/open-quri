@@ -23,5 +23,6 @@ Queue a tool call and then a text `reply`, and ask for the material. Works when 
 - **Slides** (`write_slide_artifact`): 「スライドを開く」. The panel shows the first slide and 「1 / <count>」; 「次のスライド」 moves on.
 - **HTML material** (`write_html_artifact`): 「HTML教材を開く」. The content is in `[frame=1]`, and its own buttons respond.
 - **Text material** (`write_markdown_artifact`): 「テキスト教材を開く」. Headings, emphasis, and math are rendered, not shown as source.
+- **A call that saves nothing**: queue a `write_…_artifact` tool call without its content (`html`, for example) and then a text `reply`. Works when the step reads 「変更しませんでした」 without a button to open a material, also after a restart.
 - **Revise a material** (`edit_…`, with the `artifact_id` and `content_hash` of the last tool result): the panel shows the new content, and 「表示する履歴」 has one more entry.
 - **See an earlier version**: `eval 'document.querySelector("select[aria-label=表示する履歴]").focus()'`, then `press ArrowUp`. The panel shows the earlier content.
