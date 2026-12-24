@@ -3,11 +3,13 @@
 ポートを開かないので、この PC のほかのプロセスやブラウザのページからバックエンドに触れられない。
 1 行に 1 つの JSON を読み書きする。
 
-  メインプロセス → バックエンド: {"id": "1", "method": "status" | "login" | "logout" | "http" | "cancel", "params": {...}}
+  メインプロセス → バックエンド: {"id": "1", "method": "status" | "login" | "logout" | "http" | "folders" | "add_folder" | "remove_folder" | "cancel", "params": {...}}
   バックエンド → メインプロセス: {"id": "1", "event": "...", ...}  （1 つの要求に複数の event を返し、最後は done か error）
 
 http は learning-app の要求（チャット・スレッド・メッセージ）をローカルの API で処理し、応答を http_start と
 http_body（base64）で少しずつ返す（SSE をそのまま流すため）。
+
+folders・add_folder・remove_folder は、AI に読ませてよい手元のフォルダの一覧を読み書きし、そのときの一覧を folders で返す。
 
 バックエンドからクラウドの Quri を読むときは、メインプロセスに頼む（クラウドのトークンはメインプロセスだけが持つ）。
   バックエンド → メインプロセス: {"event": "cloud_get", "request_id": "c1", "path": "/v1/courses/..."}
@@ -43,6 +45,7 @@ from pydantic_ai.exceptions import UserError
 from quri_desktop_backend.credentials import default_data_dir
 from quri_desktop_backend.engine import create_login_flow, credential_store, model_name
 from quri_desktop_backend.local_api import create_local_api
+from quri_desktop_backend.local_files.folders import LocalFolders
 
 logger = logging.getLogger(__name__)
 
@@ -207,6 +210,7 @@ class Backend:
         self.cloud = CloudBridge()
         self.slide_check = CheckBridge(SLIDE_CHECK)
         self.html_check = CheckBridge(HTML_CHECK)
+        self.local_folders = LocalFolders(default_data_dir() / "local-folders.json")
         self._local_api: FastAPI | None = None
         self._login: asyncio.Task[Any] | None = None
 
@@ -218,6 +222,7 @@ class Backend:
                 cloud_get=self.cloud.get,
                 slide_check=self.slide_check.check,
                 html_check=self.html_check.check,
+                local_folders=self.local_folders,
             )
         return self._local_api
 
@@ -261,6 +266,20 @@ class Backend:
     async def logout(self, emit: Emit, params: dict[str, Any]) -> None:
         await asyncio.to_thread(credential_store().delete)
         emit({"event": "status", "signed_in": False, "model": model_name()})
+
+    def _emit_folders(self, emit: Emit) -> None:
+        emit({"event": "folders", "folders": [str(p) for p in self.local_folders.roots()]})
+
+    async def folders(self, emit: Emit, params: dict[str, Any]) -> None:
+        self._emit_folders(emit)
+
+    async def add_folder(self, emit: Emit, params: dict[str, Any]) -> None:
+        self.local_folders.add(Path(params["path"]))
+        self._emit_folders(emit)
+
+    async def remove_folder(self, emit: Emit, params: dict[str, Any]) -> None:
+        self.local_folders.remove(Path(params["path"]))
+        self._emit_folders(emit)
 
     async def http(self, emit: Emit, params: dict[str, Any]) -> None:
         """learning-app の要求を、ローカルの API（ASGI）にそのまま流す"""
@@ -311,6 +330,9 @@ class Backend:
             "login": self.login,
             "logout": self.logout,
             "http": self.http,
+            "folders": self.folders,
+            "add_folder": self.add_folder,
+            "remove_folder": self.remove_folder,
         }
 
 

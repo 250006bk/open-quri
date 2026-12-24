@@ -39,6 +39,8 @@ from quri_desktop_backend.chat.threads_api import router as threads_router
 from quri_desktop_backend.chat.use_case import ChatUseCase
 from quri_desktop_backend.engine import credential_store, model_name
 from quri_desktop_backend.html.tools import HTML_INSTRUCTIONS, VISIBLE_HTML_TOOLS, html_tools
+from quri_desktop_backend.local_files.folders import LocalFolders
+from quri_desktop_backend.local_files.tools import LOCAL_FILES_INSTRUCTIONS, local_file_tools
 from quri_desktop_backend.markdown.tools import (
     MARKDOWN_INSTRUCTIONS,
     VISIBLE_MARKDOWN_TOOLS,
@@ -95,6 +97,7 @@ def create_chat_engine(
     html_artifact_repo: ArtifactRepository,
     html_check: Check,
     markdown_artifact_repo: ArtifactRepository,
+    local_folders: LocalFolders,
 ) -> PydanticAIChatEngine:
     return PydanticAIChatEngine(
         model=model,
@@ -103,16 +106,25 @@ def create_chat_engine(
             *slide_tools(repo=slide_artifact_repo, check=slide_check),
             *html_tools(repo=html_artifact_repo, check=html_check),
             *markdown_tools(repo=markdown_artifact_repo),
+            *local_file_tools(folders=local_folders),
         ],
         visible_tool_names=(*VISIBLE_SLIDE_TOOLS, *VISIBLE_HTML_TOOLS, *VISIBLE_MARKDOWN_TOOLS),
-        extra_instructions=f"{SLIDES_INSTRUCTIONS}\n{HTML_INSTRUCTIONS}\n{MARKDOWN_INSTRUCTIONS}",
+        extra_instructions=(
+            f"{SLIDES_INSTRUCTIONS}\n{HTML_INSTRUCTIONS}\n{MARKDOWN_INSTRUCTIONS}\n"
+            f"{LOCAL_FILES_INSTRUCTIONS}"
+        ),
         # スライドとテキスト教材の図の種類の書き方。Web 版の回答の図と同じものを、使う種類だけ読み込ませる
         figure_kinds_enabled=True,
     )
 
 
 def create_local_api(
-    *, data_dir: Path, cloud_get: CloudGet, slide_check: Check, html_check: Check
+    *,
+    data_dir: Path,
+    cloud_get: CloudGet,
+    slide_check: Check,
+    html_check: Check,
+    local_folders: LocalFolders,
 ) -> FastAPI:
     data_dir.mkdir(parents=True, exist_ok=True)
     thread_repo = SqliteThreadRepository(open_database(data_dir / "db.sqlite"))
@@ -128,6 +140,7 @@ def create_local_api(
         html_artifact_repo=artifact_reader.of(HTML),
         html_check=html_check,
         markdown_artifact_repo=artifact_reader.of(MARKDOWN),
+        local_folders=local_folders,
     )
 
     app = FastAPI(title="Quri Desktop local API")

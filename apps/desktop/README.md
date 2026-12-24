@@ -111,6 +111,7 @@ uv run --package quri-desktop-backend quri-desktop-backend update-memory \
 | テキスト教材 | markdown artifact（教材の種類 `markdown`） | `write_markdown_artifact`、`MarkdownArtifactPanel` |
 | スライドの 1 枚 | slide | `insert_slides`・`delete_slides`、結果の `slide_count`（枚数） |
 | 原稿 | source（スライドは Marp の Markdown） | 保存する側の `source`。API の応答では種類ごとに `markdown`（スライド・テキスト教材）か `html`（HTML教材） |
+| 手元のフォルダ（学ぶ人が選んだ、AI に読ませてよいフォルダ） | local folder | `LocalFolders`、`local_files/`、ツールの `list_local_files`・`read_local_file` |
 
 ## 起動
 
@@ -143,6 +144,22 @@ pnpm typecheck   # 型検査だけ
    サインインの画面を閉じてしまったときは、ボタンを押し直すとやり直せます。待っているサインインの URL は準備画面に出るので、
    別のブラウザで開くときはコピーして貼り付けてください。戻り先のポート（1455）をほかのアプリ（Codex など）が使っているときは、
    そのアプリを閉じてから押し直してください
+
+準備画面の「手元のフォルダ」で選んだフォルダにある PDF・PowerPoint（.pptx）・テキストのファイル（.txt・.md・
+ソースコード・設定ファイルなど）は、AI がツール（`list_local_files`・`read_local_file`）で探して読みます。
+フォルダは OS のダイアログで選んだものだけを足せます。選んだフォルダの一覧はバックエンドが `local-folders.json` に
+保存し、その外（`..` やシンボリックリンクの先）と、隠しファイル・隠しフォルダの中（`.env`・`.git` や、
+OS の属性で隠れている `AppData`・`~/Library` など）、アプリ自身のデータの場所（サインインの情報がある）は読みません。
+
+- PDF はページ、PowerPoint はスライド（本文・表・ノート）、テキストは行の番号を付けて返します。本文が（番号や見出しも
+  含めて）40,000 文字を超える手前で止め、続きの番号（`start`）を AI に伝えます。1 つのページ・スライド・行だけで超えるときは、
+  その中の続きの位置（`offset`）も伝えます
+- テキストは少しずつ読み、頼まれた範囲だけをメモリに載せます（大きいファイルや長い行でも、全体を読み込まない）
+- テキストかどうかは拡張子ではなく中身で見分けます。最後まで調べ、どこかに NUL を含むものはバイナリとして
+  一覧に出さず、読みません。文字コードは BOM（UTF-8・UTF-16）を見てから、UTF-8・EUC-JP・Shift_JIS（cp932）の順に試します
+- 一覧に出すのは 500 件までです。501 件目が見つかったところで探すのを止め、フォルダを絞るよう案内します
+- 図や画像の中の文字（スキャンした PDF など）は読みません
+- PDF と PowerPoint のテキストの取り出しには pypdf（BSD-3-Clause）と python-pptx（MIT）を使います
 
 資格情報は OS のアプリのデータの場所に保存します（mac では `~/Library/Application Support/Quri Desktop`、Windows では
 `%APPDATA%\Quri Desktop` の下）。
@@ -195,16 +212,17 @@ pnpm test:integration   # ビルドしてから、実物の Electron で守り�
 
 ```
 integration/
-  guards.test.ts   … 守りのテスト（describe と it）
-  setup.test.ts    … 準備画面のテスト
-  helpers/         … テストから import する TypeScript（本体の起動、手元の受け口、枠の中で動かす攻め手と結果の集め方）
-  pages/           … テストが読み込ませる・起動する置き物（親のページ、file: の枠、バックエンドの代わり）
+  guards.test.ts          … 守りのテスト（describe と it）
+  setup.test.ts           … 準備画面の ChatGPT へのサインイン
+  setup-folders.test.ts   … 準備画面の手元のフォルダ（OS のダイアログは戻り値だけを差し替える）
+  helpers/                … テストから import する TypeScript（本体の起動、手元の受け口、枠の中で動かす攻め手と結果の集め方）
+  pages/                  … テストが読み込ませる・起動する置き物（親のページ、file: の枠、バックエンドの代わり）
 ```
 
 テストは、ビルドした本体（`out/`）をそのまま起動します。本体の設定を写した別のメインプロセスは持たないので、
 `main.ts` や preload から守りを外すとテストが落ちます。変えるのは本体の外側だけです。learning-app のビルドの代わりに
-枠からの知らせを並べるだけのページを `app://quri` で配り、Python のバックエンドの代わりに、要求にすぐ「終わり」を返すだけのプログラムを動かします
-（ChatGPT へのサインインだけは待たせておき、テストが送る 1 行で進めます）。
+枠からの知らせを並べるだけのページを `app://quri` で配り、Python のバックエンドの代わりに、要求にすぐ「終わり」を返すプログラムを動かします。
+手元のフォルダの一覧は覚えて返し、ChatGPT へのサインインは待たせておいて、テストが送る 1 行で進めます。
 本体が捕まえなかった例外と受け手のない reject は、ウィンドウが開かないまま止まる代わりにすぐ終わらせます（`pages/exit-on-uncaught.cjs`）。
 
 本体の配置（`out/` の隣の `web-dist` と `backend`）は、一時のフォルダに写します（`helpers/staged-app.ts`）。

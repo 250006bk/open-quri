@@ -148,3 +148,23 @@ button:disabled {
   opacity: 0.5;
   cursor: default;
 }
+
+.folders {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.folders li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+.folders button {
+  flex-shrink: 0;
+  padding: 2px 10px;
+  font-size: 12px;
+}
