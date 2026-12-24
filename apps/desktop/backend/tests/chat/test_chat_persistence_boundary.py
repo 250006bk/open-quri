@@ -42,8 +42,8 @@ class MissingMetadataRepository:
             sibling_ids=None,
         )
 
-    async def add_answer(self, *_args: object) -> None:
-        self.saved = True
+    async def save_sequence(self, _thread_id: ThreadId, sequence: Sequence) -> None:
+        self.saved = sequence.answer is not None
 
 
 class TextEngine:

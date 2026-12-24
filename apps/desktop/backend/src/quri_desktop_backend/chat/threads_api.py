@@ -122,8 +122,7 @@ def _sequence_messages(sequence: Sequence) -> list[ChatMessage]:
     trace_steps = (
         [_trace_step_to_contract(s) for s in sequence.trace.steps] if sequence.trace else []
     )
-    answered = any(m.role == DomainMessageRole.ASSISTANT for m in sequence.messages)
-    trace_role = DomainMessageRole.ASSISTANT if answered else DomainMessageRole.USER
+    trace_role = DomainMessageRole.USER if sequence.answer is None else DomainMessageRole.ASSISTANT
     parent_id = sequence.parent_sequence_id
     sibling_ids = sequence.sibling_ids
     return [

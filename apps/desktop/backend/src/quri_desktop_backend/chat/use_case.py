@@ -21,7 +21,6 @@ from quri_chat_core.domain.entities.sequence import Sequence
 from quri_chat_core.domain.entities.thread import Thread
 from quri_chat_core.domain.errors import ThreadNotFoundError
 from quri_chat_core.domain.thread_repository import ThreadRepository
-from quri_chat_core.domain.trace.trace import Trace
 from quri_chat_core.domain.value_objects.context_reference import ContextReference
 from quri_chat_core.domain.value_objects.message_id import MessageId
 from quri_chat_core.domain.value_objects.message_role import MessageRole
@@ -32,7 +31,6 @@ from quri_chat_core.domain.value_objects.parent_ref import (
 )
 from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
 from quri_chat_core.domain.value_objects.scope import Scope
-from quri_chat_core.domain.value_objects.sequence_id import SequenceId
 from quri_chat_core.domain.value_objects.thread_id import ThreadId
 from quri_chat_core.domain.value_objects.user_id import UserId
 
@@ -66,26 +64,12 @@ class ScopeResolver(Protocol):
 
 
 class ChatRepository(ThreadRepository, Protocol):
-    """質問を先に保存し、答え終えてから回答を足せるスレッドリポジトリ"""
+    """答え終える前の sequence も保存できるスレッドリポジトリ"""
 
-    async def add_answer(
-        self,
-        thread_external_id: ThreadId,
-        sequence_id: SequenceId,
-        answer: Message,
-        trace: Trace | None,
-    ) -> None:
-        """質問だけで作った sequence に、回答とトレースを足す
+    async def save_sequence(self, thread_external_id: ThreadId, sequence: Sequence) -> None:
+        """作成済みの sequence に付いた回答とトレースを保存する
 
-        Raises:
-            ThreadNotFoundError: sequence が存在しないか、当該スレッドに属さない場合
-        """
-        ...
-
-    async def save_trace(
-        self, thread_external_id: ThreadId, sequence_id: SequenceId, trace: Trace | None
-    ) -> None:
-        """sequence のトレースを置き換える
+        書くのは回答とトレースだけで、保存済みの回答の評価や、表示中の枝は変えない。
 
         Raises:
             ThreadNotFoundError: sequence が存在しないか、当該スレッドに属さない場合
@@ -182,7 +166,7 @@ class ChatUseCase:
                 input_data.message, history, resolved_scope=input_data.resolved_scope
             )
             async for event in self._save_finished_tools(
-                reducer, engine_events, thread.id, sequence.id
+                reducer, engine_events, thread.id, sequence
             ):
                 yield event
 
@@ -194,8 +178,8 @@ class ChatUseCase:
                 sent_at=datetime.now(UTC),
                 citations=reducer.citations,
             )
-            await self._repository.add_answer(
-                thread.id, sequence.id, assistant_message, reducer.build_trace()
+            await self._repository.save_sequence(
+                thread.id, sequence.with_trace(reducer.build_trace()).complete(assistant_message)
             )
         except Exception:
             # 編集に失敗すると画面は編集前の枝へ戻る。次の質問を同じ枝につなぐため、保存側も戻す
@@ -227,13 +211,13 @@ class ChatUseCase:
         reducer: ChatStreamReducer,
         engine_events: AsyncIterator[ChatEngineEvent],
         thread_id: ThreadId,
-        sequence_id: SequenceId,
+        sequence: Sequence,
     ) -> AsyncIterator[ChatEvent]:
         """応答を再構成しながら、ツールが終わるたびにそれまでの記録を保存する"""
         async for event in reducer.reduce(engine_events):
             if isinstance(event, ToolOutputAvailableEvent):
-                await self._repository.save_trace(
-                    thread_id, sequence_id, reducer.build_finished_trace()
+                await self._repository.save_sequence(
+                    thread_id, sequence.with_trace(reducer.build_finished_trace())
                 )
             yield event
 
