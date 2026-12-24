@@ -143,6 +143,7 @@ def test_設定ファイルが不正なら明示的に失敗し出力しない(
     output_path = tmp_path / "dry-run.json"
     monkeypatch.setattr(fetch_news, "NEWS_FILTERS_PATH", filters_path)
     monkeypatch.setattr(fetch_news, "DRY_RUN_OUTPUT_PATH", output_path)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
 
     assert fetch_news.main(["--dry-run"]) == 1
     assert "ニュース除外設定" in capsys.readouterr().err

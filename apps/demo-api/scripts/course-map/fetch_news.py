@@ -97,14 +97,8 @@ def matching_excluded_keyword(title: str, summary: str, filters: NewsFilters) ->
 RSS_FEEDS = [
     # {"name": "Hugging Face Blog", "url": "https://huggingface.co/blog/feed.xml"},  # 261127 回答待ち
     # {"name": "AWS Blog", "url": "https://aws.amazon.com/jp/blogs/news/feed"},  # 261127 回答待ち
-    {
-        "name": "Zenn (AI)",
-        "url": "https://zenn.dev/feed",
-    },  # 261127 ライセンス不明; ok: "https://github.com/zenn-dev/zenn-community/issues/569"; 利用規約 "https://zenn.dev/terms";
-    {
-        "name": "ITmedia AI+",
-        "url": "https://rss.itmedia.co.jp/rss/2.0/aiplus.xml",
-    },  # 261127 ライセンス不明; ok: "https://corp.itmedia.co.jp/media/image/"; 利用規約 "https://www.itmedia.co.jp/info/rule/";
+    {"name": "Zenn (AI)", "url": "https://zenn.dev/feed"},  # 261127 ライセンス不明; ok: "https://github.com/zenn-dev/zenn-community/issues/569"; 利用規約 "https://zenn.dev/terms";
+    {"name": "ITmedia AI+", "url": "https://rss.itmedia.co.jp/rss/2.0/aiplus.xml"},  # 261127 ライセンス不明; ok: "https://corp.itmedia.co.jp/media/image/"; 利用規約 "https://www.itmedia.co.jp/info/rule/";
     # {"name": "Publickey", "url": "https://www.publickey1.jp/atom.xml"},  # 261127 利用規約・ライセンス不明
     # {"name": "MIT Tech Review (AI)", "url": "https://www.technologyreview.com/feed/"},  # 261127 有料っぽい; ライセンス不明; Terms of Service "https://www.technologyreview.com/terms-of-service/";
 ]
