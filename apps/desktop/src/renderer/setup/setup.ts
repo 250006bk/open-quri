@@ -16,7 +16,17 @@ function quriStatusText(signedIn: boolean, loginUnreadable: boolean): string {
 }
 
 async function refresh(): Promise<void> {
-  const { quriSignedIn, quriLoginUnreadable, chatgpt } = await bridge.status();
+  element("retry").hidden = true;
+  let status: SetupStatus;
+  try {
+    status = await bridge.status();
+  } catch (error) {
+    // 状態がわからないとどのボタンも出せないので、確かめ直すボタンを出す
+    showError(error);
+    element("retry").hidden = false;
+    return;
+  }
+  const { quriSignedIn, quriLoginUnreadable, chatgpt } = status;
   element("quri-status").textContent = quriStatusText(quriSignedIn, quriLoginUnreadable);
   element("quri-login").hidden = quriSignedIn;
   element("chatgpt-status").textContent = chatgpt.signed_in
@@ -99,6 +109,9 @@ element("chatgpt-login").addEventListener("click", () => void chatgptLogin());
 copyButton("chatgpt-copy", () => bridge.copyChatgptLoginUrl());
 element("open-app").addEventListener("click", () => void bridge.openApp());
 
-refresh().catch((error: Error) => {
-  element("error").textContent = error.message;
+element("retry").addEventListener("click", () => {
+  element("error").textContent = "";
+  void refresh();
 });
+
+void refresh();

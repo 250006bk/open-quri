@@ -20,6 +20,8 @@ export interface RunningApp {
   sendFromBackend(message: object): Promise<void>;
   /** メインプロセスがバックエンドへ返した結果と、サインインの要求を、届いた順に並べたもの */
   receivedByBackend(): unknown[];
+  /** true の間、バックエンドの代わりのプログラムは、要求を受け取るたびに落ちる */
+  crashBackendOnRequest(crash: boolean): void;
   close(): Promise<void>;
 }
 
@@ -116,6 +118,11 @@ export async function launchApp(): Promise<RunningApp> {
           .split("\n")
           .filter(Boolean)
           .map((line) => JSON.parse(line) as unknown);
+      },
+      crashBackendOnRequest: (crash) => {
+        const file = path.join(backendDir, "crash-on-request");
+        if (crash) fs.writeFileSync(file, "");
+        else fs.rmSync(file, { force: true });
       },
       close: () => dispose(launched, root),
     };
