@@ -103,6 +103,7 @@ RSS_FEEDS = [
     # {"name": "MIT Tech Review (AI)", "url": "https://www.technologyreview.com/feed/"},  # 261127 有料っぽい; ライセンス不明; Terms of Service "https://www.technologyreview.com/terms-of-service/";
 ]
 
+
 MAX_ITEMS_PER_FEED = 4
 MODEL_ID = "amazon.nova-lite-v1:0"  # 261222 採用： w/ `261222_lite_newsData.json`
 # MODEL_ID = "amazon.nova-micro-v1:0"  # 261222 却下： ハルシネーション 2/8件（"learning_point"や"quri_prompt_suggestion"の論点を無関係の`SYSTEM_PROMPT`内サンプルJSONの"matched_keywords"にすり替え） w/ `261222_micro_newsData.json`
