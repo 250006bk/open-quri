@@ -22,6 +22,8 @@ import argparse
 import json
 import os
 import re
+import sys
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
@@ -29,27 +31,80 @@ import boto3
 import feedparser
 from dotenv import load_dotenv
 
-load_dotenv()
-
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = Path(__file__).resolve().parents[4]
 PRODUCTION_OUTPUT_PATH = (
-    REPO_ROOT
-    / "apps"
-    / "learning-app"
-    / "src"
-    / "features"
-    / "course-map"
-    / "newsData.json"
+    REPO_ROOT / "apps" / "learning-app" / "src" / "features" / "course-map" / "newsData.json"
 )
 DRY_RUN_OUTPUT_PATH = SCRIPT_DIR / "dry_run_newsData.json"
+NEWS_FILTERS_PATH = SCRIPT_DIR / "news_filters.json"
+
+
+@dataclass(frozen=True)
+class NewsFilters:
+    excluded_sources: frozenset[str]
+    excluded_keywords: tuple[str, ...]
+
+
+def load_news_filters(path: Path | None = None) -> NewsFilters:
+    """除外設定を読み込み、形式不正や未知のキーを拒否する"""
+    path = path or NEWS_FILTERS_PATH
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except OSError as error:
+        raise ValueError(f"{path}: 読み込めません: {error}") from error
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ValueError(f"{path}: JSONを読み込めません: {error}") from error
+
+    if not isinstance(payload, dict):
+        raise ValueError(f"{path}: JSON objectである必要があります")
+
+    required_keys = {"excluded_sources", "excluded_keywords"}
+    missing_keys = required_keys - payload.keys()
+    unknown_keys = payload.keys() - required_keys
+    if missing_keys or unknown_keys:
+        details = []
+        if missing_keys:
+            details.append(f"必須キー不足: {', '.join(sorted(missing_keys))}")
+        if unknown_keys:
+            details.append(f"未知のキー: {', '.join(sorted(unknown_keys))}")
+        raise ValueError(f"{path}: {'; '.join(details)}")
+
+    values: dict[str, tuple[str, ...]] = {}
+    for key in ("excluded_sources", "excluded_keywords"):
+        value = payload[key]
+        if not isinstance(value, list):
+            raise ValueError(f"{path}: {key}は文字列の配列である必要があります")
+        if any(not isinstance(item, str) or not item.strip() for item in value):
+            raise ValueError(f"{path}: {key}に空でない文字列以外が含まれています")
+        values[key] = tuple(dict.fromkeys(item.strip() for item in value))
+
+    return NewsFilters(
+        excluded_sources=frozenset(item.casefold() for item in values["excluded_sources"]),
+        excluded_keywords=tuple(item.casefold() for item in values["excluded_keywords"]),
+    )
+
+
+def matching_excluded_keyword(title: str, summary: str, filters: NewsFilters) -> str | None:
+    """記事タイトルまたは概要に一致する除外キーワードを返す"""
+    searchable_text = f"{title}\n{summary}".casefold()
+    return next(
+        (keyword for keyword in filters.excluded_keywords if keyword in searchable_text), None
+    )
+
 
 # 1. 取得対象の無料RSSフィード一覧
 RSS_FEEDS = [
     # {"name": "Hugging Face Blog", "url": "https://huggingface.co/blog/feed.xml"},  # 261127 回答待ち
     # {"name": "AWS Blog", "url": "https://aws.amazon.com/jp/blogs/news/feed"},  # 261127 回答待ち
-    {"name": "Zenn (AI)", "url": "https://zenn.dev/feed"},  # 261127 ライセンス不明; ok: "https://github.com/zenn-dev/zenn-community/issues/569"; 利用規約 "https://zenn.dev/terms";
-    {"name": "ITmedia AI+", "url": "https://rss.itmedia.co.jp/rss/2.0/aiplus.xml"},  # 261127 ライセンス不明; ok: "https://corp.itmedia.co.jp/media/image/"; 利用規約 "https://www.itmedia.co.jp/info/rule/";
+    {
+        "name": "Zenn (AI)",
+        "url": "https://zenn.dev/feed",
+    },  # 261127 ライセンス不明; ok: "https://github.com/zenn-dev/zenn-community/issues/569"; 利用規約 "https://zenn.dev/terms";
+    {
+        "name": "ITmedia AI+",
+        "url": "https://rss.itmedia.co.jp/rss/2.0/aiplus.xml",
+    },  # 261127 ライセンス不明; ok: "https://corp.itmedia.co.jp/media/image/"; 利用規約 "https://www.itmedia.co.jp/info/rule/";
     # {"name": "Publickey", "url": "https://www.publickey1.jp/atom.xml"},  # 261127 利用規約・ライセンス不明
     # {"name": "MIT Tech Review (AI)", "url": "https://www.technologyreview.com/feed/"},  # 261127 有料っぽい; ライセンス不明; Terms of Service "https://www.technologyreview.com/terms-of-service/";
 ]
@@ -86,11 +141,13 @@ Markdownのコードブロック（```json など）は含めず、全階層で�
 }
 """
 
+
 def clean_html(raw_html: str) -> str:
     """RSS概要に含まれるHTMLタグや余分な空白を除去"""
     no_tags = re.sub(r"<[^>]+>", "", raw_html)
     normalized = re.sub(r"\s+", " ", no_tags).strip()
     return normalized[:800]
+
 
 def analyze_article_mock(title: str, summary: str) -> dict:
     """AWSを使わないテスト用（--dry-run）のダミー解析処理"""
@@ -98,14 +155,17 @@ def analyze_article_mock(title: str, summary: str) -> dict:
         "is_relevant": True,
         "category_tag": "理論・技術系（テスト）",
         "target_node_ids": ["harness"],
-        "related_lectures":[0],
+        "related_lectures": [0],
         "matched_keywords": ["テストキーワード"],
         "japanese_summary": f"【Dry-Run要約】{summary[:120]}...",
         "learning_point": "※これはAWS未接続時のRSS取得・HTML除去テスト用のダミー解説です。",
         "quri_prompt_suggestion": f"「{title[:30]}...」の技術は、講義のどの部分と深く関係していますか？",
     }
 
-def analyze_article_with_bedrock(bedrock_client, title: str, summary: str, published: str) -> dict | None:
+
+def analyze_article_with_bedrock(
+    bedrock_client, title: str, summary: str, published: str
+) -> dict | None:
     """Amazon Bedrock (Nova Lite) で記事を分類・要約する本番処理"""
     user_message = f"""
 タイトル: {title}
@@ -129,28 +189,48 @@ def analyze_article_with_bedrock(bedrock_client, title: str, summary: str, publi
         print(f"  [Error] Bedrock解析失敗 ({title[:20]}...): {e}")
         return None
 
-def main():
+
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="AIE講座向けニュース収集・要約スクリプト")
     parser.add_argument(
         "--dry-run",
         action="store_true",
         help="AWS Bedrockを呼び出さず、RSS取得とHTML除去のテストのみ行う",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+
+    try:
+        filters = load_news_filters()
+    except ValueError as error:
+        message = f"ニュース除外設定が不正です: {error}"
+        if os.getenv("GITHUB_ACTIONS") == "true":
+            annotation = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+            print(f"::error title=ニュース除外設定::{annotation}")
+        else:
+            print(f"エラー: {message}", file=sys.stderr)
+        return 1
 
     bedrock_client = None
     if args.dry_run:
         print("=== [DRY-RUN モード] AWSに接続せずRSS取得・HTML除去のみテストします ===")
     else:
         print("=== [本番モード] Amazon Bedrock (Nova Lite) を使用して解析します ===")
+        load_dotenv()
         bedrock_client = boto3.client(
             service_name="bedrock-runtime",
             region_name=os.getenv("AWS_DEFAULT_REGION", "us-east-1"),
         )
 
     collected_news = []
+    excluded_source_count = 0
+    excluded_article_count = 0
 
     for feed_info in RSS_FEEDS:
+        if feed_info["name"].strip().casefold() in filters.excluded_sources:
+            excluded_source_count += 1
+            print(f"[除外] 情報源を除外: {feed_info['name']}")
+            continue
+
         print(f"\n--- 取得中: {feed_info['name']} ---")
         feed = feedparser.parse(feed_info["url"])
 
@@ -164,6 +244,12 @@ def main():
             published = entry.get("published", entry.get("updated", ""))
             raw_summary = entry.get("summary", entry.get("description", ""))
             summary = clean_html(raw_summary)
+
+            excluded_keyword = matching_excluded_keyword(title, summary, filters)
+            if excluded_keyword:
+                excluded_article_count += 1
+                print(f"  -> [除外] キーワードを除外: {excluded_keyword}")
+                continue
 
             print(f"処理中: {title[:40]}...")
 
@@ -197,6 +283,9 @@ def main():
         json.dump(output_payload, f, ensure_ascii=False, indent=2)
 
     print(f"\n完了! 合計 {len(collected_news)} 件を {output_path} に出しました。")
+    print(f"除外: 情報源 {excluded_source_count} 件、記事 {excluded_article_count} 件")
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

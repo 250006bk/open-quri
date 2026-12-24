@@ -21,6 +21,7 @@
 import json
 import os
 import re
+
 import boto3
 from dotenv import load_dotenv
 
@@ -53,6 +54,7 @@ EVAL_SYSTEM_PROMPT = """
 }
 """
 
+
 def predict(title: str, summary: str) -> dict | None:
     user_msg = f"タイトル: {title}\n概要: {summary}"
     try:
@@ -73,8 +75,9 @@ def predict(title: str, summary: str) -> dict | None:
         print(f"Error: {e}")
         return None
 
+
 def main():
-    with open("eval_dataset.json", "r", encoding="utf-8") as f:
+    with open("eval_dataset.json", encoding="utf-8") as f:
         dataset = json.load(f)
 
     total = len(dataset)
@@ -106,13 +109,15 @@ def main():
         print(f"     正解: {item['expected_category']} / {list(exp_nodes)}")
         print(f"     予測: {pred.get('category_tag')} / {list(pred_nodes)}\n")
 
-        results_log.append({
-            "id": item["id"],
-            "expected_nodes": list(exp_nodes),
-            "predicted_nodes": list(pred_nodes),
-            "is_cat_ok": is_cat_ok,
-            "is_node_ok": is_node_ok,
-        })
+        results_log.append(
+            {
+                "id": item["id"],
+                "expected_nodes": list(exp_nodes),
+                "predicted_nodes": list(pred_nodes),
+                "is_cat_ok": is_cat_ok,
+                "is_node_ok": is_node_ok,
+            }
+        )
 
     print("=========================================")
     print(f"カテゴリ分類 一致率 : {cat_correct}/{total} ({cat_correct / total * 100:.1f}%)")
@@ -121,6 +126,7 @@ def main():
 
     with open("eval_report.json", "w", encoding="utf-8") as f:
         json.dump(results_log, f, ensure_ascii=False, indent=2)
+
 
 if __name__ == "__main__":
     main()
