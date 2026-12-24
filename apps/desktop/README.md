@@ -104,7 +104,8 @@ pnpm typecheck   # 型検査だけ
    別のブラウザで開くときはコピーして貼り付けてください。戻り先のポート（1455）をほかのアプリ（Codex など）が使っているときは、
    そのアプリを閉じてから押し直してください
 
-資格情報は OS のアプリのデータの場所に保存します（mac では `~/Library/Application Support/` の下）。
+資格情報は OS のアプリのデータの場所に保存します（mac では `~/Library/Application Support/Quri Desktop`、Windows では
+`%APPDATA%\Quri Desktop` の下）。
 
 ## DB と移行
 
@@ -234,6 +235,58 @@ electron-builder は依存を調べるために `pnpm` コマンドを呼ぶの�
   キーチェーンの確認が出たら「常に許可」を選びます（ファイルごとに聞かれるため）
 - 公証: 環境変数 `APPLE_KEYCHAIN_PROFILE` に、`xcrun notarytool store-credentials` で登録した資格情報の名前を渡すと、
   electron-builder がアプリを公証します。dmg の公証と staple は、ビルドする側で行います
+
+## 配布用のアプリを作る（Windows・x64）
+
+```bash
+pnpm dist:win   # release/Quri Desktop Setup <版>.exe を作る（署名しない）
+```
+
+Windows の上で、**Git Bash から**実行します（`scripts/build-backend.sh` を Git Bash で動かすため）。uv と Node.js 24、
+pnpm が要ります。同梱するものは mac と同じで、アプリの `resources` の下に置きます。同梱する Python は Windows 向けの
+もの（`resources/python/python.exe`）で、作ったあとに同梱物だけで読み込めるかを確かめます。
+
+CI では、デスクトップ版の Electron かバックエンドが変わった PR（draft を除く）と main への push で、Windows のランナーが
+バックエンドのテストを流し、インストーラーを作ります（`.github/workflows/desktop-windows.yml`）。インストーラーは、
+その実行の Artifacts の `quri-desktop-windows` から取り出せます（7 日で消えます）。
+
+- 署名しないので、起動するときに SmartScreen が警告を出す。ほかの PC に配るには Windows のコード署名が要る
+- CI のインストーラーは接続先の設定（`config.json`）を同梱しない。確かめる人が下の手順で置く
+
+## Windows の実機で確かめる
+
+CI で作ったインストーラーで、起動・ログイン・チャット・教材の生成を確かめる手順です。Windows 11（x64）の PC と、
+接続先の設定と、ChatGPT の個人の Plus / Pro のアカウントを用意します。
+
+1. **入れる**: CI の実行の Artifacts から `quri-desktop-windows` を取り出し、`Quri Desktop Setup <版>.exe` を実行する。
+   SmartScreen の警告が出たら「詳細情報」→「実行」を選ぶ
+2. **接続先を設定する**: インストール先（スタートメニューの「Quri Desktop」を右クリックし、「ファイルの場所を開く」で
+   たどれる。既定では `%LOCALAPPDATA%\Programs` の下）の `resources` に、`config.json` を置く。キーは「起動」の環境変数と
+   同じ（`{"QURI_CLOUD_API_URL": "...", ...}`）
+3. **起動**: スタートメニューから「Quri Desktop」を起動する
+   - [ ] 準備画面が開き、接続先の設定のエラーが出ない
+   - [ ] コンソールの黒いウィンドウが開かない（タスクマネージャーでは「Quri Desktop」の下に `python.exe` が動いている）
+4. **ログイン**: 「ブラウザで Quri にログイン」を押し、OS のブラウザでコードを確かめて承認する
+   - [ ] 準備画面が「ログイン済み」になる
+   - [ ] アプリを終了して起動し直しても「ログイン済み」のまま（ログイン情報を Windows のアカウントの鍵で暗号化して保存できている）
+5. **ChatGPT に接続**: 「ChatGPT に接続」を押し、OS のブラウザでプランの利用を許可する
+   - [ ] 準備画面に接続済みと出る
+6. **チャット**: 「Quri を開く」を押し、講座を開いて日本語で質問する
+   - [ ] 回答が少しずつ表示され、文字化けしない
+   - [ ] アプリを起動し直しても、会話（スレッド）が残っている
+7. **教材の生成**: チャットで、スライド・HTML の教材・テキストの教材をそれぞれ作ってもらう
+   - [ ] 作った教材が一覧に出て、開くと中身が表示される
+8. **終了**: ウィンドウを閉じる
+   - [ ] タスクマネージャーに「Quri Desktop」と `python.exe` が残らない
+
+うまく動かないときは、PowerShell から次のように起動すると、メインプロセスとバックエンドのログ（`[backend]` で始まる行）を
+ファイルに残せます。
+
+```powershell
+Start-Process -FilePath "<インストール先>\Quri Desktop.exe" -RedirectStandardError "$env:TEMP\quri-desktop.log" -Wait
+```
+
+会話・教材・ChatGPT の資格情報は `%APPDATA%\Quri Desktop` にあります。
 
 ## 試作での回避（製品では直すもの）
 

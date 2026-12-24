@@ -39,7 +39,11 @@ function backendCommand(): BackendCommand {
   if (app.isPackaged) {
     const resources = process.resourcesPath;
     return {
-      command: path.join(resources, "python", "bin", "python3"),
+      // 同梱した Python の配置は OS ごとに違う（scripts/build-backend.sh が、取得した Python の配置のまま写す）
+      command:
+        process.platform === "win32"
+          ? path.join(resources, "python", "python.exe")
+          : path.join(resources, "python", "bin", "python3"),
       args: ["-m", "quri_desktop_backend.cli", "serve"],
       cwd: resources,
       // アプリの中に .pyc を書き込まない（署名した中身を変えないため）
@@ -74,6 +78,8 @@ export class Backend {
       cwd,
       env: { ...process.env, ...env, PYTHONUNBUFFERED: "1" },
       stdio: ["pipe", "pipe", "pipe"],
+      // Windows でコンソールのウィンドウを開かない
+      windowsHide: true,
     });
     readline.createInterface({ input: this.process.stdout }).on("line", (line) => {
       let message: BackendEvent;

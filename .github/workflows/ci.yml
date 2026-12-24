@@ -184,6 +184,15 @@ jobs:
     with:
       packages: ${{ needs.changes.outputs.python-packages }}
 
+  # Windows のランナーは数分かかるので、デスクトップ版の Electron かバックエンドが変わったときだけ流す
+  desktop-windows:
+    name: Desktop (Windows)
+    needs: changes
+    if: >-
+      ${{ !github.event.pull_request.draft && (needs.changes.outputs.desktop == 'true'
+      || contains(fromJSON(needs.changes.outputs.python-packages), 'apps/desktop/backend')) }}
+    uses: ./.github/workflows/desktop-windows.yml
+
   # ESLint と追加行の検査はリポジトリ全体に掛かるので、変更の判定を使わずに毎回呼ぶ
   lint:
     name: Lint
@@ -210,6 +219,7 @@ jobs:
       - changes
       - frontend
       - backend
+      - desktop-windows
       - uv-build-requires
       - lint
       - secret-scan

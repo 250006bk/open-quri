@@ -31,10 +31,10 @@ import json
 import logging
 import socket
 import sys
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 from urllib.parse import urlparse
 
 from fastapi import FastAPI
@@ -57,15 +57,35 @@ def _emit(message: dict[str, Any]) -> None:
     sys.stdout.flush()
 
 
+def _use_utf8_lf_stdio() -> None:
+    """標準出力と標準エラーを、OS によらず UTF-8 と LF で書く
+
+    Windows では、パイプにつないだときの既定が OS の文字コード（日本語を書けないことがある）と CRLF になる。
+    """
+    sys.stdout.reconfigure(encoding="utf-8", newline="\n")
+    sys.stderr.reconfigure(encoding="utf-8", errors="backslashreplace")
+
+
+async def _read_lines(stream: BinaryIO) -> AsyncIterator[bytes]:
+    """メインプロセスからの要求を 1 行ずつ読む。標準入力が閉じたら止まる
+
+    別のスレッドで読み、イベントループを止めない。Windows では、Electron が渡すパイプを
+    connect_read_pipe で読むと、次の行が届くまでループ全体が止まる（パイプが非同期の読み込みに対応していない）。
+    """
+    while line := await asyncio.to_thread(stream.readline):
+        yield line
+
+
 def web_data_dir() -> Path:
     """learning-app の会話（スレッド）を保存する場所"""
     return default_data_dir() / "local-api"
 
 
 def _port_free(host: str, port: int) -> bool:
-    # サインインの戻り先を受ける HTTPServer と同じ設定で、つなげるか試す
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # HTTPServer と同じ設定で試すが、Windows の SO_REUSEADDR は使用中のポートにもつなげてしまうので付けない
+        if sys.platform != "win32":
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             sock.bind((host, port))
         except OSError:
@@ -320,17 +340,15 @@ async def _run(
 
 
 async def serve() -> None:
+    _use_utf8_lf_stdio()
     logging.basicConfig(stream=sys.stderr, level=logging.INFO)
     backend = Backend()
     handlers = backend.handlers()
     resolvers = backend.result_resolvers()
-    loop = asyncio.get_running_loop()
-    reader = asyncio.StreamReader(limit=16 * 1024 * 1024)
-    await loop.connect_read_pipe(lambda: asyncio.StreamReaderProtocol(reader), sys.stdin)
     tasks: dict[str, asyncio.Task[None]] = {}
     _emit({"event": "ready"})
     # メインプロセスが終了して標準入力が閉じたら、バックエンドも終わる
-    while line := await reader.readline():
+    async for line in _read_lines(sys.stdin.buffer):
         request = json.loads(line)
         method = request["method"]
         params = request.get("params", {})

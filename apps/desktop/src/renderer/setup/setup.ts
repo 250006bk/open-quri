@@ -10,7 +10,7 @@ function element<T extends HTMLElement>(id: string): T {
 function quriStatusText(signedIn: boolean, loginUnreadable: boolean): string {
   if (signedIn) return "ログイン済み";
   if (loginUnreadable) {
-    return "保存したログイン情報を読めませんでした（キーチェーンの使用が許可されなかったなど）。もう一度ログインしてください。";
+    return "保存したログイン情報を読めませんでした（mac でキーチェーンの使用が許可されなかったなど）。もう一度ログインしてください。";
   }
   return "ログインしていません";
 }
