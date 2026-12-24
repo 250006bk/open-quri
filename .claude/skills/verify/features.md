@@ -4,6 +4,7 @@ What the desktop app does now, how to reach each feature, and what shows that it
 
 ## Setup screen
 
+- **Read what is sent to the AI**: 「AI に送られるもの」 is shown above the ChatGPT step in every sign-in state. Clicking 「OpenAI の公式の説明」 works when `.verify/app.log` gets an `[opened]` line with the `help.openai.com` URL and the setup screen stays.
 - **Sign in to Quri**: click `#quri-login`, then `approve quri`. Works when the code appears first and the status then reads 「ログイン済み」.
 - **Connect ChatGPT**: click `#chatgpt-login`, then `approve chatgpt`. Works when the status reads 「接続済み」 with the model name. After `deny chatgpt`, an error appears and the button can be pressed again.
 - **Recover when the backend dies**: `pkill -9 -f "bin/quri-desktop-backend serve"`, then `eval 'location.reload()'`. Works when the statuses appear again. While the backend cannot start, an error and 「もう一度試す」 appear instead, and the button works once it can.

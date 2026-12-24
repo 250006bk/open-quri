@@ -60,6 +60,15 @@ h2 {
   font-size: 13px;
 }
 
+ul.note {
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.note a {
+  color: var(--accent);
+}
+
 section {
   margin: 20px 0;
   padding: 16px;
