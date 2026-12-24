@@ -1221,7 +1221,7 @@ class ChatMessage(BaseModel):
         list[TraceStep] | None,
         Field(
             default_factory=list,
-            description="アシスタントメッセージに対応するツール呼び出しステップ（スレッド復元時に表示用）",
+            description="アシスタントメッセージに対応する推論・ツール呼び出しステップ（スレッド復元時に表示用）。\nツールが終わるたびに記録を保存するサーバーでは、回答を受け取り終える前に中断・失敗した sequence の\nuserメッセージにも、それまでに終わったステップが付く。それ以外のuserメッセージでは空。\n",
         ),
     ]
     sent_at: Annotated[
@@ -1237,7 +1237,7 @@ class ChatMessage(BaseModel):
     sequence_id: Annotated[
         UUID,
         Field(
-            description="このメッセージが属する sequence（1往復＝user 1件 + assistant 1件）の ID（external_id）。\nバージョン分岐の単位であり、同一 sequence の user / assistant メッセージは同じ値を持つ。\n",
+            description="このメッセージが属する sequence（1往復＝user 1件 + assistant 1件）の ID（external_id）。\nバージョン分岐の単位であり、同一 sequence の user / assistant メッセージは同じ値を持つ。\n回答を受け取り終える前に中断・失敗した sequence は、user 1件だけのことがある。\n",
             examples=["770e8400-e29b-41d4-a716-446655440001"],
         ),
     ]

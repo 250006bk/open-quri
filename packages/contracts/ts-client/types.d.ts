@@ -423,8 +423,10 @@ export interface paths {
          *     ThreadConfirmed より前の例外では `data-thread` を送らず、
          *     `start` → `start-step` → `text-start` → `text-end` → `finish-step` → `error` →
          *     `finish(reason: error)` → `[DONE]` で閉じる。
-         *     生成失敗・リクエスト単位の利用上限・保存前の予期しない例外では今回の往復を保存せず、
+         *     生成失敗・リクエスト単位の利用上限・保存前の予期しない例外では今回の回答を保存せず、
          *     `data-sequence` を送らずに `error` と `finish(reason: error)` で閉じる。
+         *     質問は、回答を作り始める前に保存するサーバーでは残る。その場合も、`parent` を指定した編集の失敗では
+         *     表示中の枝を編集前のままにする。
          *     DB 保存後に完了メタデータを確定できない場合は、保存済みでも `data-sequence` を送らず、
          *     `error(errorCode: save_result_unconfirmed)` と `finish(reason: error)` で閉じる。
          *     週次利用上限によるターン内停止は生成済み内容を保存するため、`data-sequence` の後に
@@ -1690,7 +1692,9 @@ export interface components {
              */
             references: components["schemas"]["ContextReference"][];
             /**
-             * @description アシスタントメッセージに対応するツール呼び出しステップ（スレッド復元時に表示用）
+             * @description アシスタントメッセージに対応する推論・ツール呼び出しステップ（スレッド復元時に表示用）。
+             *     ツールが終わるたびに記録を保存するサーバーでは、回答を受け取り終える前に中断・失敗した sequence の
+             *     userメッセージにも、それまでに終わったステップが付く。それ以外のuserメッセージでは空。
              * @default []
              */
             trace_steps: components["schemas"]["TraceStep"][];
@@ -1706,6 +1710,7 @@ export interface components {
              * Format: uuid
              * @description このメッセージが属する sequence（1往復＝user 1件 + assistant 1件）の ID（external_id）。
              *     バージョン分岐の単位であり、同一 sequence の user / assistant メッセージは同じ値を持つ。
+             *     回答を受け取り終える前に中断・失敗した sequence は、user 1件だけのことがある。
              * @example 770e8400-e29b-41d4-a716-446655440001
              */
             sequence_id: string;

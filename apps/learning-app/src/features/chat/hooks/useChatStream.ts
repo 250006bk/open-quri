@@ -315,7 +315,7 @@ export function useChatStream(trackingThreadId?: string) {
         // スレッド一覧をinvalidate
         await queryClient.invalidateQueries({ queryKey: ['get', '/v1/threads'] })
 
-        // サーバーに新 sequence が無いので枝を戻す。setMessages が error を消すため退避して再設定する
+        // サーバーが表示中とする枝も編集前のままなので、画面の枝を戻す。setMessages が error を消すため退避して再設定する
         if (editRollback && shouldRollbackEdit) {
           const rollbackError = useChatStore.getState().threads.get(currentKey)?.error ?? null
           useChatStore

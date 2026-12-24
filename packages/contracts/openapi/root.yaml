@@ -962,8 +962,10 @@ paths:
         ThreadConfirmed より前の例外では `data-thread` を送らず、
         `start` → `start-step` → `text-start` → `text-end` → `finish-step` → `error` →
         `finish(reason: error)` → `[DONE]` で閉じる。
-        生成失敗・リクエスト単位の利用上限・保存前の予期しない例外では今回の往復を保存せず、
+        生成失敗・リクエスト単位の利用上限・保存前の予期しない例外では今回の回答を保存せず、
         `data-sequence` を送らずに `error` と `finish(reason: error)` で閉じる。
+        質問は、回答を作り始める前に保存するサーバーでは残る。その場合も、`parent` を指定した編集の失敗では
+        表示中の枝を編集前のままにする。
         DB 保存後に完了メタデータを確定できない場合は、保存済みでも `data-sequence` を送らず、
         `error(errorCode: save_result_unconfirmed)` と `finish(reason: error)` で閉じる。
         週次利用上限によるターン内停止は生成済み内容を保存するため、`data-sequence` の後に
