@@ -89,7 +89,7 @@ function WebShellContent() {
       >
         <div className="h-full">
           <div
-            className="sticky top-0 z-10 flex min-h-14 items-center justify-center border-b border-slate-200 bg-white/95 px-4 backdrop-blur"
+            className="sticky top-0 z-0 flex min-h-14 items-center justify-center border-b border-slate-200 bg-white/95 px-4 backdrop-blur"
             role="tablist"
             aria-label="画面切り替え"
           >
