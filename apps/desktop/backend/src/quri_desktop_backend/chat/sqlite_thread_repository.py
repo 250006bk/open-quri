@@ -1,6 +1,6 @@
-"""SqliteThreadRepository - SQLite による ThreadRepository 実装
+"""会話を、デスクトップ版の DB に保存する
 
-threads・sequences・messages の表は、DB を持つアプリが作る。アプリごとに DB の移行のしかたが違うため、ここでは作らない。
+threads・sequences・messages の表は storage/ の移行が作る。
 """
 
 import asyncio

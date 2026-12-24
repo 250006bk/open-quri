@@ -43,10 +43,7 @@ function backendCommand(): BackendCommand {
       args: ["-m", "quri_desktop_backend.cli", "serve"],
       cwd: resources,
       // アプリの中に .pyc を書き込まない（署名した中身を変えないため）
-      env: {
-        PYTHONDONTWRITEBYTECODE: "1",
-        QURI_DESKTOP_DEMO_API_DIR: path.join(resources, "demo-api"),
-      },
+      env: { PYTHONDONTWRITEBYTECODE: "1" },
     };
   }
   const backendDir = path.resolve(__dirname, "../../backend");

@@ -16,10 +16,6 @@ extraResources:
   # build/python は scripts/build-backend.sh で作る
   - from: build/python
     to: python
-  - from: ../demo-api/src
-    to: demo-api/src
-    filter:
-      - "**/*.py"
   # 接続先の設定（任意）。キーは環境変数と同じ。リポジトリには置かず、ビルドする側が build/config.json を用意する
   - from: build
     to: .

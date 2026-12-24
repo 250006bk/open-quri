@@ -24,8 +24,8 @@ Electron の main（src/main/router.ts）
    └─ そのほかの /v1/*                    → クラウドの Quri。main が WorkOS のトークンを付ける
 ```
 
-バックエンドは、`packages/chat-core` と `apps/demo-api` のチャット・スレッドの API を、Pydantic AI の
-`openai-chatgpt` provider（Sign in with ChatGPT）で動かします。会話はバックエンドの SQLite に保存します（[DB と移行](#db-と移行)）。
+バックエンドは、learning-app の契約どおりのチャット・スレッド・フィードバックの API を自分で持ち、`packages/chat-core` の
+エンジンを Pydantic AI の `openai-chatgpt` provider（Sign in with ChatGPT）で動かします。会話はバックエンドの SQLite に保存します（[DB と移行](#db-と移行)）。
 講座・講義の名前は、main にクラウドへの取得を頼みます。
 
 クラウドの Quri のトークンは main だけが持ち、OS の暗号化（`safeStorage`）で保存します。ChatGPT の資格情報は
@@ -219,7 +219,6 @@ TypeScript、learning-app、Python（`scripts/build-backend.sh`）の順にビ�
 
 - `Contents/Resources/python`: 単体で動く Python（python-build-standalone）に、バックエンドのロックファイルどおりの依存と
   バックエンドを入れたもの
-- `Contents/Resources/demo-api`: バックエンドが使う demo-api の部品
 - `Contents/Resources/web-dist`: learning-app のビルド
 - `Contents/Resources/config.json`（任意）: 接続先の設定。キーは環境変数と同じ。リポジトリには置かず、ビルドする側が
   `build/config.json` を用意する（Finder から起動したアプリには環境変数が渡らないため）
@@ -243,8 +242,3 @@ electron-builder は依存を調べるために `pnpm` コマンドを呼ぶの�
   ヘッダーを足している（製品では配信元の CORS にアプリのオリジンを足すか、main 経由で取得する）
 - **PDF の表示部品**: material-viewer が `//unpkg.com/...` から読むため、main が app://unpkg.com を https に回している
   （製品では部品を同梱する）
-- **demo-api の利用（暫定）**: チャット・スレッド・フィードバックの API（ルーター）に、learning-app の
-  動作確認用の demo-api の部品を流用している（会話の保存は、DB をデスクトップ版が持ち、
-  読み書きを `packages/chat-core` の `SqliteThreadRepository` で demo-api と共有する）。demo-api はパッケージとしてインストールできないため、バックエンドが
-  パスを通して読み込み、配布用のアプリにはその部品を同梱している（製品では、この部分を demo-api から独立した
-  パッケージに切り出し、demo-api とデスクトップアプリの両方から使う）

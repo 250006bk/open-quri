@@ -202,8 +202,8 @@ def test_ローカルDBから表示中の分岐だけ取得し_空スレッド�
     from quri_chat_core.domain.value_objects.message_role import MessageRole
     from quri_chat_core.domain.value_objects.parent_ref import RootParent
     from quri_chat_core.domain.value_objects.user_id import UserId
-    from quri_chat_core.infrastructure.sqlite_thread_repository import SqliteThreadRepository
 
+    from quri_desktop_backend.chat.sqlite_thread_repository import SqliteThreadRepository
     from quri_desktop_backend.memory_source import read_repository
     from quri_desktop_backend.storage.database import open_database
 
@@ -260,9 +260,9 @@ def test_generation_reads_desktop_database(tmp_path: Path, monkeypatch) -> None:
     from quri_chat_core.domain.value_objects.message_id import MessageId
     from quri_chat_core.domain.value_objects.message_role import MessageRole
     from quri_chat_core.domain.value_objects.user_id import UserId
-    from quri_chat_core.infrastructure.sqlite_thread_repository import SqliteThreadRepository
 
     from quri_desktop_backend import cli
+    from quri_desktop_backend.chat.sqlite_thread_repository import SqliteThreadRepository
     from quri_desktop_backend.credentials import FileCredentialStore
     from quri_desktop_backend.storage.database import open_database
 

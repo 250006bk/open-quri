@@ -146,15 +146,15 @@ jobs:
                 - 'packages/chat-presentation-adapters/**'
               - *ruff-config
             apps/demo-api:
-              - &demo-api
-                - *chat-presentation-adapters
+              - *chat-presentation-adapters
+              - &py-models
                 - 'packages/contracts/py_models/**'
                 - 'packages/contracts/pyproject.toml'
-                - 'apps/demo-api/**'
+              - 'apps/demo-api/**'
               - *ruff-config
             apps/desktop/backend:
-              # local_api.py が demo-api を sys.path に足して、そのソースを直接 import している
-              - *demo-api
+              - *chat-presentation-adapters
+              - *py-models
               - 'apps/desktop/backend/**'
 
   frontend:

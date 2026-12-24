@@ -44,5 +44,5 @@ rm -rf "$LIB"/{test,idlelib,tkinter,turtledemo,ensurepip} "$LIB"/site-packages/p
 rm -rf "$PYTHON_DIR"/lib/{tcl,tk,itcl,thread}* "$PYTHON_DIR/include" "$PYTHON_DIR/share"
 find "$PYTHON_DIR" -name "__pycache__" -prune -exec rm -rf {} +
 
-# 同梱物だけで読み込めるか確かめる（demo-api はアプリが同梱する場所を環境変数で渡す）
-QURI_DESKTOP_DEMO_API_DIR="$REPO_DIR/apps/demo-api" "$PYTHON" -I -B -c "import quri_desktop_backend.server" && echo "build/python を作りました（$(du -sh "$PYTHON_DIR" | cut -f1)）"
+# 同梱物だけで読み込めるか確かめる
+"$PYTHON" -I -B -c "import quri_desktop_backend.server" && echo "build/python を作りました（$(du -sh "$PYTHON_DIR" | cut -f1)）"
