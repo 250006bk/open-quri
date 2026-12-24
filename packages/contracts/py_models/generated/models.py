@@ -1221,7 +1221,7 @@ class ChatMessage(BaseModel):
         list[TraceStep] | None,
         Field(
             default_factory=list,
-            description="アシスタントメッセージに対応するツール呼び出しステップ（スレッド復元時に表示用）",
+            description="アシスタントメッセージに対応する推論・ツール呼び出しステップ（スレッド復元時に表示用）。\nツールが終わるたびに記録を保存するサーバーでは、回答を受け取り終える前に中断・失敗した sequence の\nuserメッセージにも、それまでに終わったステップが付く。それ以外のuserメッセージでは空。\n",
         ),
     ]
     sent_at: Annotated[

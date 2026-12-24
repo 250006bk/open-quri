@@ -1692,7 +1692,9 @@ export interface components {
              */
             references: components["schemas"]["ContextReference"][];
             /**
-             * @description アシスタントメッセージに対応するツール呼び出しステップ（スレッド復元時に表示用）
+             * @description アシスタントメッセージに対応する推論・ツール呼び出しステップ（スレッド復元時に表示用）。
+             *     ツールが終わるたびに記録を保存するサーバーでは、回答を受け取り終える前に中断・失敗した sequence の
+             *     userメッセージにも、それまでに終わったステップが付く。それ以外のuserメッセージでは空。
              * @default []
              */
             trace_steps: components["schemas"]["TraceStep"][];

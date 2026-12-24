@@ -4,6 +4,7 @@ import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 import { ChatScreen } from './chat-screen'
 import type { ChatInstructorQuestionConfig, ChatMessageItem, ToolStep } from '@/features/chat'
 import { applyLocale } from '@/lib/i18n'
+import { PlatformProvider } from '@/lib/platform'
 
 afterEach(() => applyLocale('ja'))
 
@@ -1043,6 +1044,38 @@ describe('ChatScreen 回答のない質問', () => {
 
   it('保存された会話が質問で終わっていれば、回答が止まったことを伝える', () => {
     renderChat([savedQuestion])
+    expect(screen.getByText(NOTICE)).toBeInTheDocument()
+  })
+
+  const writtenMaterial: ChatMessageItem = {
+    ...savedQuestion,
+    traceSteps: [
+      {
+        type: 'tool_call',
+        toolCallId: 'call-1',
+        toolName: 'write_html_artifact',
+        status: 'completed',
+        output: { result: JSON.stringify({ status: 'saved', artifact_id: 'material-1' }) },
+      },
+    ],
+  }
+
+  it('回答が止まる前に作り終えた教材を開ける', () => {
+    const openHtmlArtifact = vi.fn()
+    render(
+      <PlatformProvider value={{ openHtmlArtifact }}>
+        <ChatScreen
+          messages={[writtenMaterial]}
+          inputValue=""
+          onInputChange={() => {}}
+          onSubmit={() => {}}
+        />
+      </PlatformProvider>
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'HTML教材を開く' }))
+
+    expect(openHtmlArtifact).toHaveBeenCalledWith('material-1')
     expect(screen.getByText(NOTICE)).toBeInTheDocument()
   })
 

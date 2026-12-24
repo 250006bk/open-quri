@@ -6,7 +6,13 @@ from uuid import uuid4
 
 import pytest
 from httpx import AsyncClient
-from quri_chat_core.application.chat_engine_event import TextDelta
+from quri_chat_core.application.chat_engine_event import (
+    ChatEngineEvent,
+    TextDelta,
+    ToolCallStarted,
+    ToolInputAvailable,
+    ToolOutputAvailable,
+)
 from quri_chat_core.domain.entities.message import Message
 from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
 
@@ -14,7 +20,10 @@ from tests.conftest import parse_sse_events
 
 
 class UnfinishedChatEngine:
-    """「止まる」を含む質問では途中まで答えて待ち続け、「失敗」を含む質問では途中で例外を投げる"""
+    """「止まる」を含む質問では途中まで答えて待ち続け、「失敗」を含む質問では途中で例外を投げる
+
+    「教材」を含む質問では、答える前にツールを 2 つ同時に呼び、1 つだけが終わる。
+    """
 
     def __init__(self) -> None:
         self.histories: list[tuple[str, ...]] = []
@@ -25,8 +34,15 @@ class UnfinishedChatEngine:
         message: str,
         history: tuple[Message, ...],
         resolved_scope: ResolvedScope | None = None,  # noqa: ARG002
-    ) -> AsyncIterator[TextDelta]:
+    ) -> AsyncIterator[ChatEngineEvent]:
         self.histories.append(tuple(m.content for m in history))
+        if "教材" in message:
+            yield ToolCallStarted(tool_call_id="done", tool_name="write_html_artifact")
+            yield ToolCallStarted(tool_call_id="running", tool_name="write_slide_artifact")
+            yield ToolInputAvailable(
+                tool_call_id="done", tool_name="write_html_artifact", input={"title": "勾配"}
+            )
+            yield ToolOutputAvailable(tool_call_id="done", output={"result": "保存した"})
         yield TextDelta(content="途中まで")
         if "止まる" in message:
             self.answering.set()
@@ -74,6 +90,47 @@ async def test_回答が出ている間に質問はもう保存されている(
     assert _contents(await _only_thread(client)) == [("user", "止まる質問")]
 
     request.cancel()
+
+
+FINISHED_TOOL = {
+    "type": "tool_call",
+    "tool_call_id": "done",
+    "tool_name": "write_html_artifact",
+    "input": {"title": "勾配"},
+    "output": {"result": "保存した"},
+}
+
+
+async def test_回答が出ている間に終わったツールの記録はもう質問に付いている(
+    client: AsyncClient, send: Send, fake_engine: UnfinishedChatEngine
+) -> None:
+    request = asyncio.create_task(send("教材を作る途中で止まる質問"))
+    await fake_engine.answering.wait()
+
+    [question] = (await _only_thread(client))["messages"]
+    # 終わっていないツールは、終わったものとして見えてしまうので残さない
+    assert (question["role"], question["trace_steps"]) == ("user", [FINISHED_TOOL])
+
+    request.cancel()
+
+
+async def test_回答の生成に失敗しても終わったツールの記録が質問に残る(
+    client: AsyncClient, send: Send
+) -> None:
+    await send("教材を作ってから失敗する質問")
+
+    [question] = (await _only_thread(client))["messages"]
+    assert (question["role"], question["trace_steps"]) == ("user", [FINISHED_TOOL])
+
+
+async def test_最後まで答えたらツールの記録は回答だけに付く(
+    client: AsyncClient, send: Send
+) -> None:
+    await send("教材を作る質問")
+
+    question, answer = (await _only_thread(client))["messages"]
+    assert question["trace_steps"] == []
+    assert FINISHED_TOOL in answer["trace_steps"]
 
 
 async def test_回答の途中で取り消されても質問が残る(

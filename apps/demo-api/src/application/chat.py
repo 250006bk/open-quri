@@ -7,11 +7,13 @@ from typing import Protocol
 from uuid import uuid4
 
 from quri_chat_core.application.chat_engine import ChatEngine
+from quri_chat_core.application.chat_engine_event import ChatEngineEvent
 from quri_chat_core.application.chat_stream_event import (
     ChatEvent,
     PersistenceResultUnconfirmedError,
     StreamCompleted,
     ThreadConfirmed,
+    ToolOutputAvailableEvent,
 )
 from quri_chat_core.application.chat_stream_reducer import ChatStreamReducer
 from quri_chat_core.domain.entities.message import Message
@@ -84,6 +86,16 @@ class ChatRepository(ThreadRepository, Protocol):
         """
         ...
 
+    async def save_trace(
+        self, thread_external_id: ThreadId, sequence_id: SequenceId, trace: Trace | None
+    ) -> None:
+        """sequence のトレースを置き換える
+
+        Raises:
+            ThreadNotFoundError: sequence が存在しないか、当該スレッドに属さない場合
+        """
+        ...
+
 
 class ChatUseCase:
     """LLM チャットストリーミングユースケース（認可チェック・宿題検出なし）
@@ -122,8 +134,9 @@ class ChatUseCase:
         """チャットストリーミングを実行する。
 
         イベント順序は ThreadConfirmed → delta* → StreamCompleted。
-        質問は回答を作り始める前に、回答は作り終えたあとに保存する。回答の途中でアプリが終了しても
-        （後始末の動かない強制終了でも）質問が残るようにするため。
+        質問は回答を作り始める前に、ツールの記録はツールが終わるたびに、回答は作り終えたあとに
+        保存する。回答の途中でアプリが終了しても（後始末の動かない強制終了でも）質問が残り、
+        ツールが作った教材を会話から開けるようにするため。
 
         Args:
             input_data: チャット入力データ（resolved_scopeを含む）
@@ -179,10 +192,11 @@ class ChatUseCase:
             # 4. LLM ストリーミング応答を ChatEvent へ再構成しつつ集約（chat-core の共有 reducer）
             if self._trace_recorder is not None:
                 self._trace_recorder.begin()
-            async for event in reducer.reduce(
-                self._engine.stream_response(
-                    input_data.message, history, resolved_scope=input_data.resolved_scope
-                )
+            engine_events = self._engine.stream_response(
+                input_data.message, history, resolved_scope=input_data.resolved_scope
+            )
+            async for event in self._save_finished_tools(
+                reducer, engine_events, thread.id, sequence.id
             ):
                 yield event
 
@@ -223,6 +237,21 @@ class ChatUseCase:
                 "Saved chat sequence could not be represented as a completion event"
             ) from exc
         yield completed
+
+    async def _save_finished_tools(
+        self,
+        reducer: ChatStreamReducer,
+        engine_events: AsyncIterator[ChatEngineEvent],
+        thread_id: ThreadId,
+        sequence_id: SequenceId,
+    ) -> AsyncIterator[ChatEvent]:
+        """応答を再構成しながら、ツールが終わるたびにそれまでの記録を保存する"""
+        async for event in reducer.reduce(engine_events):
+            if isinstance(event, ToolOutputAvailableEvent):
+                await self._repository.save_trace(
+                    thread_id, sequence_id, reducer.build_finished_trace()
+                )
+            yield event
 
     def _generate_title(self, message: str, max_length: int = 50) -> str:
         """メッセージからスレッドタイトルを生成する"""

@@ -342,6 +342,18 @@ class SqliteThreadRepository(ThreadRepository):
             self._add_answer_sync, thread_external_id.value, sequence_id.value, answer, trace
         )
 
+    async def save_trace(
+        self, thread_external_id: ThreadId, sequence_id: SequenceId, trace: Trace | None
+    ) -> None:
+        """sequence のトレースを置き換える
+
+        Raises:
+            ThreadNotFoundError: sequence が存在しないか、当該スレッドに属さない場合
+        """
+        return await self._run(
+            self._save_trace_sync, thread_external_id.value, sequence_id.value, trace
+        )
+
     @override
     async def get_ancestor_path(
         self, thread_external_id: ThreadId, sequence_id: SequenceId, user_sub: UserId
@@ -706,22 +718,39 @@ class SqliteThreadRepository(ThreadRepository):
         self, thread_external_id: UUID, sequence_id: UUID, answer: Message, trace: Trace | None
     ) -> None:
         with self._conn:  # BEGIN / COMMIT / ROLLBACK
-            row = self._conn.execute(
-                "SELECT s.id, s.thread_id FROM sequences s JOIN threads t ON s.thread_id = t.id "
-                "WHERE s.external_id = ? AND t.external_id = ?",
-                (str(sequence_id), str(thread_external_id)),
-            ).fetchone()
-            if row is None:
-                raise ThreadNotFoundError(ThreadId(value=thread_external_id))
-            self._insert_message(row["id"], answer)
-            self._conn.execute(
-                "UPDATE sequences SET trace_steps = ?, updated_at = ? WHERE id = ?",
-                (_trace_to_json(trace), _now_str(), row["id"]),
+            sequence_internal_id, thread_internal_id = self._find_sequence(
+                thread_external_id, sequence_id
             )
+            self._insert_message(sequence_internal_id, answer)
+            self._update_trace(sequence_internal_id, trace)
             self._conn.execute(
                 "UPDATE threads SET updated_at = ? WHERE id = ?",
-                (answer.sent_at.isoformat(), row["thread_id"]),
+                (answer.sent_at.isoformat(), thread_internal_id),
             )
+
+    def _save_trace_sync(
+        self, thread_external_id: UUID, sequence_id: UUID, trace: Trace | None
+    ) -> None:
+        with self._conn:  # BEGIN / COMMIT / ROLLBACK
+            sequence_internal_id, _ = self._find_sequence(thread_external_id, sequence_id)
+            self._update_trace(sequence_internal_id, trace)
+
+    def _find_sequence(self, thread_external_id: UUID, sequence_id: UUID) -> tuple[int, int]:
+        """sequence とそのスレッドの内部 id を返す"""
+        row = self._conn.execute(
+            "SELECT s.id, s.thread_id FROM sequences s JOIN threads t ON s.thread_id = t.id "
+            "WHERE s.external_id = ? AND t.external_id = ?",
+            (str(sequence_id), str(thread_external_id)),
+        ).fetchone()
+        if row is None:
+            raise ThreadNotFoundError(ThreadId(value=thread_external_id))
+        return row["id"], row["thread_id"]
+
+    def _update_trace(self, sequence_internal_id: int, trace: Trace | None) -> None:
+        self._conn.execute(
+            "UPDATE sequences SET trace_steps = ?, updated_at = ? WHERE id = ?",
+            (_trace_to_json(trace), _now_str(), sequence_internal_id),
+        )
 
     def _external_id_of_sequence(self, internal_id: int | None) -> UUID | None:
         if internal_id is None:
