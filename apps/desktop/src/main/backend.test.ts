@@ -22,7 +22,8 @@ const callbacks = {
   onSlideCheck: vi.fn(),
   onHtmlCheck: vi.fn(),
   onOpenUrl: vi.fn(),
-  onExit: vi.fn(),
+  onSecretLoad: vi.fn(),
+  onSecretSave: vi.fn(),
 };
 
 const realPlatform = process.platform;

@@ -14,6 +14,7 @@ from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
 
 from quri_desktop_backend import local_api
 from quri_desktop_backend.local_files.folders import LocalFolders
+from tests.credential_helpers import empty_credentials
 
 
 class FakeChatEngine:
@@ -48,6 +49,7 @@ async def client(
     monkeypatch.setattr(local_api, "create_chat_engine", lambda *_args, **_kwargs: fake_engine)
     app = local_api.create_local_api(
         data_dir=tmp_path / "local-api",
+        credential_source=empty_credentials(),
         cloud_get=_cloud_get,
         slide_check=_no_check,
         html_check=_no_check,

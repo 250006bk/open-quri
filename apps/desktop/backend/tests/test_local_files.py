@@ -537,8 +537,8 @@ def test_ホームフォルダを選んでも_アプリ自身のデータは一�
     home = tmp_path / "home"
     data_dir = home / "Library" / "Application Support" / "Quri Desktop"
     data_dir.mkdir(parents=True)
-    credentials = data_dir / "chatgpt-credentials.json"
-    credentials.write_text('{"refresh_token": "dummy"}', encoding="utf-8")
+    credentials = data_dir / "chatgpt-credentials.bin"
+    credentials.write_text("dummy", encoding="utf-8")
     folders = LocalFolders(data_dir / "local-folders.json")
     folders.add(home)
 

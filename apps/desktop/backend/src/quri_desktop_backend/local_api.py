@@ -17,7 +17,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic_ai.models import Model
 from pydantic_ai.models.openai import OpenAIResponsesModel
-from pydantic_ai.providers.openai_chatgpt import OpenAIChatGPTProvider
+from pydantic_ai.providers.openai_chatgpt import (
+    OpenAIChatGPTCredentialSource,
+    OpenAIChatGPTProvider,
+)
 from pydantic_ai.usage import UsageLimits
 from quri_chat_core.application.chat_stream_event import ChatEvent, StreamCompleted, ThreadConfirmed
 from quri_chat_core.domain.errors import ScopeResolutionError
@@ -40,7 +43,7 @@ from quri_desktop_backend.chat.sqlite_thread_repository import SqliteThreadRepos
 from quri_desktop_backend.chat.stream_api import router as chat_router
 from quri_desktop_backend.chat.threads_api import router as threads_router
 from quri_desktop_backend.chat.use_case import ChatInput, ChatUseCase
-from quri_desktop_backend.engine import credential_store, model_name
+from quri_desktop_backend.engine import model_name
 from quri_desktop_backend.html.tools import HTML_INSTRUCTIONS, VISIBLE_HTML_TOOLS, html_tools
 from quri_desktop_backend.local_files.folders import LocalFolders
 from quri_desktop_backend.local_files.tools import LOCAL_FILES_INSTRUCTIONS, local_file_tools
@@ -141,6 +144,7 @@ class MemoryChatUseCase(ChatUseCase):
 def create_local_api(
     *,
     data_dir: Path,
+    credential_source: OpenAIChatGPTCredentialSource,
     cloud_get: CloudGet,
     slide_check: Check,
     html_check: Check,
@@ -153,7 +157,7 @@ def create_local_api(
     # 読む API はすべての種類を読み、AI のツールは種類ごとに読み書きする
     artifact_reader = ArtifactReader(data_dir / "artifacts")
     model = OpenAIResponsesModel(
-        model_name(), provider=OpenAIChatGPTProvider(credential_source=credential_store())
+        model_name(), provider=OpenAIChatGPTProvider(credential_source=credential_source)
     )
     engine = create_chat_engine(
         model,

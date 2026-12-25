@@ -1,7 +1,11 @@
 """コマンド
 
 quri-desktop-backend serve    デスクトップアプリのメインプロセスと標準入出力でやり取りする（メインプロセスが起動する）
-quri-desktop-backend login    ChatGPT にサインインし、プランの利用を許可してもらう（アプリを起動せずに試すとき）
+quri-desktop-backend generate-memory    会話から学習メモリを初回生成する
+quri-desktop-backend update-memory    指定したスレッドの未処理分で学習メモリを更新する
+
+アプリが保存した ChatGPT の資格情報は、メインプロセスだけが復号できる。学習メモリのコマンドは実行のたびにサインインし、
+資格情報をどこにも保存しない。
 """
 
 import argparse
@@ -9,22 +13,36 @@ import asyncio
 import dataclasses
 import json
 import sqlite3
+import sys
 import webbrowser
 from pathlib import Path
 from uuid import UUID
 
 from pydantic_ai.models.openai import OpenAIResponsesModel
-from pydantic_ai.providers.openai_chatgpt import OpenAIChatGPTProvider
+from pydantic_ai.providers.openai_chatgpt import OpenAIChatGPTCredentials, OpenAIChatGPTProvider
 
 from quri_desktop_backend.chat.dependencies import SINGLE_USER
 from quri_desktop_backend.chat.sqlite_thread_repository import SqliteThreadRepository
-from quri_desktop_backend.credentials import default_data_dir
-from quri_desktop_backend.engine import create_login_flow, credential_store, model_name
+from quri_desktop_backend.engine import create_login_flow, model_name
 from quri_desktop_backend.memory import generate_memory
 from quri_desktop_backend.memory_source import read_export, read_repository
 from quri_desktop_backend.memory_store import MemoryRepository
 from quri_desktop_backend.memory_update import update_memory
 from quri_desktop_backend.server import serve, web_data_dir
+
+
+async def _sign_in() -> OpenAIChatGPTCredentials:
+    flow = create_login_flow(None)
+    url = flow.authorization_url()
+    # 標準出力は生成の結果だけにする
+    print(
+        "ブラウザで ChatGPT のサインイン画面を開きます。開かない場合は次の URL を開いてください。",
+        url,
+        sep="\n",
+        file=sys.stderr,
+    )
+    webbrowser.open(url)
+    return await flow.exchange_code_from_callback()
 
 
 async def _generate_memory(args: argparse.Namespace, *, update: bool = False) -> None:
@@ -57,12 +75,7 @@ async def _generate_memory(args: argparse.Namespace, *, update: bool = False) ->
             )
         finally:
             conn.close()
-    store = credential_store()
-    if not store.exists():
-        raise RuntimeError("先に quri-desktop-backend login でChatGPTへサインインしてください。")
-    model = OpenAIResponsesModel(
-        model_name(), provider=OpenAIChatGPTProvider(credential_source=store)
-    )
+    model = OpenAIResponsesModel(model_name(), provider=OpenAIChatGPTProvider(await _sign_in()))
     status = {}
     if update:
         result, changed = await update_memory(conversations, repository=repository, model=model)
@@ -84,27 +97,10 @@ async def _generate_memory(args: argparse.Namespace, *, update: bool = False) ->
     )
 
 
-async def _login() -> None:
-    store = credential_store()
-    flow = create_login_flow(store)
-    url = flow.authorization_url()
-    print(
-        "ブラウザで ChatGPT のサインイン画面を開きます。開かない場合は次の URL を開いてください。"
-    )
-    print(url)
-    webbrowser.open(url)
-    credentials = await flow.exchange_code_from_callback()
-    await asyncio.to_thread(store.write, credentials)
-    granted = "許可" if credentials.plan_usage_granted else "未許可"
-    print(f"サインインしました。プランの利用: {granted}")
-    print(f"保存先: {default_data_dir()}")
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(prog="quri-desktop-backend")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("serve")
-    sub.add_parser("login")
     for command, help_text in [
         ("generate-memory", "会話から学習メモリを初回生成する"),
         ("update-memory", "指定したスレッドの未処理分で学習メモリを更新する"),
@@ -122,8 +118,6 @@ def main() -> None:
     match args.command:
         case "serve":
             asyncio.run(serve())
-        case "login":
-            asyncio.run(_login())
         case "generate-memory":
             asyncio.run(_generate_memory(args))
         case "update-memory":

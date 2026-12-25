@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import type { ElectronApplication, Page } from "playwright-core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { openForEachTest } from "./helpers/each-test";
@@ -93,5 +95,66 @@ describe("準備画面の ChatGPT へのサインイン", () => {
     expect(await openedUrls.jsonValue()).toEqual([]);
     await pressSignIn(running);
     expect(await running.page.textContent("#error")).toBe("");
+  });
+});
+
+// 鍵を使えるかどうかは実行する環境で違うので、使えないとき（利用者がキーチェーンの使用を許可しなかったときなど）と同じく、safeStorage に暗号化を断らせる
+describe("OS の鍵を使えないときの ChatGPT の資格情報", () => {
+  const opened = openForEachTest();
+  const CREDENTIALS = JSON.stringify({ refresh_token: "refresh-secret" });
+
+  const userData = (running: RunningApp) => running.app.evaluate(({ app }) => app.getPath("userData"));
+
+  async function loadFromBackend(running: RunningApp): Promise<unknown> {
+    const before = running.receivedByBackend().length;
+    await running.sendFromBackend({ event: "secret_load", request_id: "k1", name: "chatgpt-credentials" });
+    await expect.poll(() => running.receivedByBackend().length).toBe(before + 1);
+    return running.receivedByBackend().at(-1);
+  }
+
+  function filesContaining(dir: string, text: string): string[] {
+    return fs
+      .readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => path.join(entry.parentPath, entry.name))
+      .filter((file) => fs.readFileSync(file).includes(text));
+  }
+
+  it("ファイルに残さずにバックエンドへ返し、次に起動したときに接続し直しが要ることを見せる", async () => {
+    const running = opened();
+    await running.app.evaluate(({ safeStorage }) => {
+      safeStorage.encryptString = () => {
+        throw new Error("Encryption is not available.");
+      };
+    });
+    await running.sendFromBackend({ event: "secret_save", name: "chatgpt-credentials", value: CREDENTIALS });
+
+    expect(await loadFromBackend(running)).toEqual({
+      method: "secret_result",
+      params: { request_id: "k1", value: CREDENTIALS },
+    });
+    expect(filesContaining(await userData(running), "refresh-secret")).toEqual([]);
+
+    running.answerStatus({ event: "status", signed_in: true, model: "test-model" });
+    await running.page.reload();
+    await expect
+      .poll(() => running.page.textContent("#chatgpt-status"))
+      .toBe(
+        "接続済み（モデル test-model）。接続の情報を暗号化して保存できなかったため、次に起動したときに、もう一度接続が必要です。",
+      );
+  });
+
+  it("保存した資格情報を復号できなければ、接続し直すよう案内する", async () => {
+    const running = opened();
+    fs.writeFileSync(path.join(await userData(running), "chatgpt-credentials.bin"), "別の鍵で暗号化したもの");
+
+    expect(await loadFromBackend(running)).toEqual({
+      method: "secret_result",
+      params: { request_id: "k1", value: null },
+    });
+    await running.page.reload();
+    await expect
+      .poll(() => running.page.textContent("#chatgpt-status"))
+      .toContain("保存した接続の情報を読めませんでした");
   });
 });

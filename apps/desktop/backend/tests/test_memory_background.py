@@ -12,6 +12,7 @@ from quri_desktop_backend.local_api import create_local_api
 from quri_desktop_backend.local_files.folders import LocalFolders
 from quri_desktop_backend.memory_background import MemoryAfterResponse, MemoryJobs, record_delivery
 from quri_desktop_backend.storage.database import open_database
+from tests.credential_helpers import empty_credentials
 
 
 def _jobs(tmp_path, process):
@@ -210,6 +211,7 @@ def test_配信済みの現在の版だけを更新し_失敗しても回答は�
     async def run():
         app = create_local_api(
             data_dir=tmp_path,
+            credential_source=empty_credentials(),
             cloud_get=empty,
             slide_check=empty,
             html_check=empty,

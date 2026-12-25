@@ -56,6 +56,8 @@ describe("Backend", () => {
       onSlideCheck,
       onHtmlCheck: vi.fn(),
       onOpenUrl: vi.fn(),
+      onSecretLoad: vi.fn(),
+      onSecretSave: vi.fn(),
     });
   }
 

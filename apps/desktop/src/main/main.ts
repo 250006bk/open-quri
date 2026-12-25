@@ -7,6 +7,7 @@ import {
   ipcMain,
   net,
   protocol,
+  safeStorage,
   session,
   shell,
 } from "electron";
@@ -18,6 +19,7 @@ import * as cloudAuth from "./cloud-auth";
 import { createCloudGet } from "./cloud-get";
 import { cloudApiUrl, materialsOrigin, invalidSettings } from "./config";
 import { createHandler } from "./router";
+import { SecretFile } from "./secret-file";
 import { keepSubframesInPlace } from "./subframes";
 import { isolatedWebPreferences } from "./web-preferences";
 
@@ -38,6 +40,16 @@ protocol.registerSchemesAsPrivileged([
 
 let mainWindow: BrowserWindow | null = null;
 let backend: Backend;
+const secretFile = (name: string) =>
+  new SecretFile(path.join(app.getPath("userData"), `${name}.bin`), safeStorage);
+const chatgptCredentials = secretFile("chatgpt-credentials");
+// バックエンドから預かる秘密。名前はここにあるものだけを受け付ける
+const secrets = new Map([["chatgpt-credentials", chatgptCredentials]]);
+function secretOf(name: string): SecretFile {
+  const secret = secrets.get(name);
+  if (!secret) throw new Error(`知らない秘密の名前です: ${name}`);
+  return secret;
+}
 const slideChecker = new Checker(APP_ORIGIN, "slide-check");
 const htmlChecker = new Checker(APP_ORIGIN, "html-check");
 const chatgptLogin = new ChatgptLogin({
@@ -93,6 +105,10 @@ function startBackend(): void {
     onHtmlCheck: ({ request_id, html }, reply) =>
       void runCheck(htmlChecker, "html_check_result", request_id, html, reply),
     onOpenUrl: (url) => chatgptLogin.open(url),
+    onSecretLoad: ({ request_id, name }, reply) =>
+      reply("secret_result", { request_id, value: secretOf(name).load() }),
+    onSecretSave: ({ name, value }) =>
+      value === null ? secretOf(name).delete() : secretOf(name).save(value),
   });
 }
 
@@ -144,6 +160,7 @@ ipcMain.handle("setup:status", async (event): Promise<SetupStatus> => {
     chatgpt: {
       signed_in: chatgpt?.signed_in === true,
       model: typeof chatgpt?.model === "string" ? chatgpt.model : "",
+      storage: chatgptCredentials.storage(),
     },
     folders: Array.isArray(folders?.folders) ? folders.folders.map(String) : [],
   };

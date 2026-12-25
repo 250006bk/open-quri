@@ -18,6 +18,8 @@ export interface RunningApp {
   consoleMessages: string[];
   /** バックエンドの代わりのプログラムから、メインプロセスへ 1 行送らせる（バックエンドが検査を頼むのと同じ経路）。プログラムが読み取るまで待つ */
   sendFromBackend(message: object): Promise<void>;
+  /** このあとの status の要求に、バックエンドの代わりのプログラムが返す答えを決める */
+  answerStatus(message: object): void;
   /** メインプロセスがバックエンドへ返した結果と、サインインの要求を、届いた順に並べたもの */
   receivedByBackend(): unknown[];
   /** true の間、バックエンドの代わりのプログラムは、要求を受け取るたびに落ちる */
@@ -110,6 +112,8 @@ export async function launchApp(): Promise<RunningApp> {
         fs.renameSync(path.join(backendDir, "to-main.tmp"), path.join(backendDir, "to-main.json"));
         while (fs.existsSync(path.join(backendDir, "to-main.json"))) await sleep(10);
       },
+      answerStatus: (message) =>
+        fs.writeFileSync(path.join(backendDir, "status.json"), JSON.stringify(message)),
       receivedByBackend: () => {
         const file = path.join(backendDir, "from-main.jsonl");
         if (!fs.existsSync(file)) return [];

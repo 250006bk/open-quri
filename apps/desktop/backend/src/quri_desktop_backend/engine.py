@@ -5,29 +5,20 @@
 
 import os
 
-from pydantic_ai.providers.openai_chatgpt import OpenAIChatGPTOAuthFlow
+from pydantic_ai.providers.openai_chatgpt import OpenAIChatGPTCredentials, OpenAIChatGPTOAuthFlow
 
-from quri_desktop_backend.credentials import (
-    FileCredentialStore,
-    default_data_dir,
-    load_or_create_host_id,
-)
+from quri_desktop_backend.credentials import default_data_dir, load_or_create_host_id
 
 APP_NAME = "Quri Desktop"
 _DEFAULT_MODEL = "gpt-6.1-sol"
-
-
-def credential_store() -> FileCredentialStore:
-    return FileCredentialStore(default_data_dir() / "chatgpt-credentials.json")
 
 
 def model_name() -> str:
     return os.environ.get("QURI_DESKTOP_MODEL", _DEFAULT_MODEL)
 
 
-def create_login_flow(store: FileCredentialStore) -> OpenAIChatGPTOAuthFlow:
+def create_login_flow(previous: OpenAIChatGPTCredentials | None) -> OpenAIChatGPTOAuthFlow:
     # 2 回目以降は、前回のサインインで発行された client_id を使い回す
-    previous = store.read() if store.exists() else None
     return OpenAIChatGPTOAuthFlow(
         app_name=APP_NAME,
         host_id=load_or_create_host_id(default_data_dir()),

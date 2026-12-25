@@ -61,11 +61,14 @@ class ServeProcess:
 
 
 def _events(process: ServeProcess, request_id: str) -> list[dict[str, object]]:
-    """ある要求への応答を、done か error まで集める"""
+    """ある要求への応答を、done か error まで集める。資格情報を頼まれたら、保存したものはないと答える"""
     events: list[dict[str, object]] = []
     while not events or events[-1]["event"] not in {"done", "error"}:
         message = json.loads(process.next_line())
-        if message.get("id") == request_id:
+        if message["event"] == "secret_load":
+            result = {"request_id": message["request_id"], "value": None}
+            process.send({"method": "secret_result", "params": result})
+        elif message.get("id") == request_id:
             events.append(message)
     return events
 

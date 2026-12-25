@@ -31,15 +31,16 @@ Electron の main（src/main/router.ts）
 バックエンドだけが落ちたときは、main が待っている要求をエラーで終わらせ、次の要求が来たときに起動し直します
 （起動のたびに落ちても、要求がなければ起動を繰り返しません）。
 
-クラウドの Quri のトークンは main だけが持ち、OS の暗号化（`safeStorage`）で保存します。ChatGPT の資格情報は
-バックエンドだけが持ちます。learning-app の画面には、どちらも渡しません。ログインとサインインは OS のブラウザで行います。
+クラウドの Quri のトークンは main だけが持ちます。ChatGPT の資格情報はバックエンドが使い、main が預かって保存します
+（標準入出力で受け渡し、バックエンドはファイルに書きません）。どちらも OS の鍵で暗号化して保存し（`safeStorage`）、learning-app の画面には渡しません。ログインとサインインは OS のブラウザで行います。
 
 メインプロセスは、どの枠でもページのスクリプトより先に WebRTC（`RTCPeerConnection`）を消します（`src/preload/no-webrtc.ts`）。HTML の教材の枠の CSP では止まらず、STUN / TURN の宛先や名前に入力を載せて外へ送れるためです。
 
 ## 学習メモリの初回生成
 
 デスクトップ版の保存済み会話から、短い`memory.md`とタスクグループ別の`details/*.md`を生成します。
-ChatGPTへのサインイン後、リポジトリのルートから実行します。
+リポジトリのルートから実行すると、ブラウザで ChatGPT のサインイン画面が開きます。アプリが保存した資格情報は
+アプリだけが復号できるので、このコマンドは実行のたびにサインインし、資格情報を保存しません。
 
 ```bash
 uv run --package quri-desktop-backend quri-desktop-backend generate-memory
@@ -76,6 +77,7 @@ uv run --package quri-desktop-backend quri-desktop-backend update-memory \
 ```
 
 `--thread-id`は複数指定できます。JSONも対象スレッドの現在の表示経路を渡します。
+初回生成と同じく、実行のたびにブラウザで ChatGPT にサインインします。
 処理済みメッセージのハッシュと比較し、追加・編集された部分と直前の1往復だけをモデルへ送ります。
 アプリ側では対象スレッドの表示経路を読み込んで比較しますが、他のスレッドの本文は取得しません。
 更新対象に含めなかったスレッドを削除とは扱いません。
@@ -175,8 +177,16 @@ OS の属性で隠れている `AppData`・`~/Library` など）、アプリ自�
 - 図や画像の中の文字（スキャンした PDF など）は読みません
 - PDF と PowerPoint のテキストの取り出しには pypdf（BSD-3-Clause）と python-pptx（MIT）を使います
 
-資格情報は OS のアプリのデータの場所に保存します（mac では `~/Library/Application Support/Quri Desktop`、Windows では
-`%APPDATA%\Quri Desktop` の下）。
+ログイン情報と ChatGPT の資格情報は、OS の鍵で暗号化して、OS のアプリのデータの場所に保存します（mac では `~/Library/Application Support/Quri Desktop`、
+Windows では `%APPDATA%\Quri Desktop` の下）。
+
+- 鍵は、mac ではキーチェーンの「Quri Desktop Safe Storage」、Windows では DPAPI（OS のユーザーに結び付いた鍵）で守られます。
+  Windows では、同じユーザーで動くほかのプログラムからは守れません
+- mac でキーチェーンの確認が出たら「常に許可」を選びます。署名が変わると同じアプリと見なされないので、署名なしのビルドでは
+  作り直すたびに確認が出ることがあります
+- 鍵を使えないとき（キーチェーンの使用を許可しなかったときなど）は、暗号化せずに保存することはしません。ChatGPT の資格情報は
+  アプリを閉じるまでメモリにだけ持ち、次に起動したときに接続し直しが要ることを準備画面に出します
+- 以前の版が暗号化せずに保存した ChatGPT の資格情報（`chatgpt-credentials.json`）は、起動したときに消します。一度だけ接続し直してください
 
 ## DB と移行
 

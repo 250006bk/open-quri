@@ -4,7 +4,7 @@ import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import path from "node:path";
 import readline from "node:readline";
 
-// バックエンドからの 1 行。どの要求への応答かを id で示す（cloud_get・slide_check・html_check・open_url は id を持たない）
+// バックエンドからの 1 行。どの要求への応答かを id で示す（cloud_get・slide_check・html_check・open_url・secret_* は id を持たない）
 export interface BackendEvent {
   id?: string;
   event: string;
@@ -24,6 +24,17 @@ export interface SlideCheckRequest {
 export interface HtmlCheckRequest {
   request_id: string;
   html: string;
+}
+
+export interface SecretLoad {
+  request_id: string;
+  name: string;
+}
+
+export interface SecretSave {
+  name: string;
+  // null は、保存したものを消す
+  value: string | null;
 }
 
 type EventHandler = (message: BackendEvent) => void;
@@ -70,6 +81,8 @@ export interface BackendCallbacks {
   onSlideCheck: (request: SlideCheckRequest, reply: Reply) => void;
   onHtmlCheck: (request: HtmlCheckRequest, reply: Reply) => void;
   onOpenUrl: (url: string) => void;
+  onSecretLoad: (request: SecretLoad, reply: Reply) => void;
+  onSecretSave: (request: SecretSave) => void;
 }
 
 // 起動した 1 つの子プロセスと、その応答を待つ要求
@@ -112,7 +125,8 @@ class BackendProcess {
     try {
       message = JSON.parse(line) as BackendEvent;
     } catch {
-      console.error("[backend] 応答を読めませんでした:", line);
+      // 行には資格情報が入ることがあるので、中身はログに出さない
+      console.error(`[backend] 応答を読めませんでした（${line.length} 文字）`);
       return;
     }
     const reply: Reply = (method, params) => this.write({ method, params });
@@ -130,6 +144,14 @@ class BackendProcess {
     }
     if (message.event === "open_url") {
       callbacks.onOpenUrl(String(message.url));
+      return;
+    }
+    if (message.event === "secret_load") {
+      callbacks.onSecretLoad(message as unknown as SecretLoad, reply);
+      return;
+    }
+    if (message.event === "secret_save") {
+      callbacks.onSecretSave(message as unknown as SecretSave);
       return;
     }
     const handler = message.id ? this.handlers.get(message.id) : undefined;

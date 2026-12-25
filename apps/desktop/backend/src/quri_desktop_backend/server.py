@@ -23,6 +23,11 @@ folders・add_folder・remove_folder は、AI に読ませてよい手元のフ�
   バックエンド → メインプロセス: {"event": "html_check", "request_id": "h1", "html": "..."}
   メインプロセス → バックエンド: {"method": "html_check_result", "params": {"request_id": "h1", "ok": true, "report": {...}}}
 
+秘密（ChatGPT の資格情報）は、メインプロセスが OS の鍵で暗号化して保存する。value は文字列で、null は「ない」（保存では「消す」）。
+  バックエンド → メインプロセス: {"event": "secret_load", "request_id": "k1", "name": "chatgpt-credentials"}
+  メインプロセス → バックエンド: {"method": "secret_result", "params": {"request_id": "k1", "value": "..."}}
+  バックエンド → メインプロセス: {"event": "secret_save", "name": "chatgpt-credentials", "value": "..."}  （返事はない）
+
 ログは標準エラーに出す（標準出力は応答だけにする）。
 """
 
@@ -36,6 +41,7 @@ import socket
 import sys
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any, BinaryIO
 from urllib.parse import urlparse
@@ -43,8 +49,12 @@ from urllib.parse import urlparse
 from fastapi import FastAPI
 from pydantic_ai.exceptions import UserError
 
-from quri_desktop_backend.credentials import default_data_dir
-from quri_desktop_backend.engine import create_login_flow, credential_store, model_name
+from quri_desktop_backend.credentials import (
+    ChatGPTCredentialStore,
+    default_data_dir,
+    delete_plaintext_credentials,
+)
+from quri_desktop_backend.engine import create_login_flow, model_name
 from quri_desktop_backend.local_api import create_local_api
 from quri_desktop_backend.local_files.folders import LocalFolders
 
@@ -54,6 +64,9 @@ Emit = Callable[[dict[str, Any]], None]
 
 # 止めたサインインは、ポートで待つスレッドを 0.5 秒ごとに見直して閉じる。それより長めに待つ
 _CALLBACK_PORT_WAIT = 5.0
+
+# 預ける秘密の名前（main.ts の secrets と合わせる）
+CHATGPT_CREDENTIALS = "chatgpt-credentials"
 
 
 def _emit(message: dict[str, Any]) -> None:
@@ -117,11 +130,6 @@ async def _cancel_and_wait(task: asyncio.Task[Any] | None) -> None:
     await asyncio.wait([task])
 
 
-def _plan_usage_granted() -> bool:
-    store = credential_store()
-    return store.exists() and store.read().plan_usage_granted
-
-
 class CloudBridge:
     """メインプロセスに、クラウドの Quri への GET を頼む"""
 
@@ -152,6 +160,33 @@ class CloudBridge:
         future = self._pending.pop(str(params["request_id"]), None)
         if future is not None and not future.done():
             future.set_result(params)
+
+
+class SecretBridge:
+    """メインプロセスに、秘密の文字列の保管を頼む。名前はメインプロセス（main.ts の secrets）が決めたものだけを使える"""
+
+    def __init__(self) -> None:
+        self._pending: dict[str, asyncio.Future[str | None]] = {}
+        self._ids = itertools.count(1)
+
+    async def read(self, name: str) -> str | None:
+        request_id = f"k{next(self._ids)}"
+        future: asyncio.Future[str | None] = asyncio.get_running_loop().create_future()
+        self._pending[request_id] = future
+        _emit({"event": "secret_load", "request_id": request_id, "name": name})
+        try:
+            # キーチェーンの確認に利用者が答えるまで返らないことがあるので、時間切れを設けない
+            return await future
+        finally:
+            self._pending.pop(request_id, None)
+
+    def write(self, name: str, value: str | None) -> None:
+        _emit({"event": "secret_save", "name": name, "value": value})
+
+    def resolve(self, params: dict[str, Any]) -> None:
+        future = self._pending.pop(str(params["request_id"]), None)
+        if future is not None and not future.done():
+            future.set_result(params["value"])
 
 
 @dataclass(frozen=True)
@@ -211,6 +246,11 @@ class Backend:
         self.cloud = CloudBridge()
         self.slide_check = CheckBridge(SLIDE_CHECK)
         self.html_check = CheckBridge(HTML_CHECK)
+        self.secrets = SecretBridge()
+        self._credentials = ChatGPTCredentialStore(
+            read=partial(self.secrets.read, CHATGPT_CREDENTIALS),
+            write=partial(self.secrets.write, CHATGPT_CREDENTIALS),
+        )
         self.local_folders = LocalFolders(default_data_dir() / "local-folders.json")
         self._local_api: FastAPI | None = None
         self._login: asyncio.Task[Any] | None = None
@@ -220,6 +260,7 @@ class Backend:
         if self._local_api is None:
             self._local_api = create_local_api(
                 data_dir=web_data_dir(),
+                credential_source=self._credentials,
                 cloud_get=self.cloud.get,
                 slide_check=self.slide_check.check,
                 html_check=self.html_check.check,
@@ -234,12 +275,14 @@ class Backend:
         """バックエンドが頼んだことへの、メインプロセスからの返事（id のない要求）を受け取る先"""
         return {
             "cloud_result": self.cloud.resolve,
+            "secret_result": self.secrets.resolve,
             "slide_check_result": self.slide_check.resolve,
             "html_check_result": self.html_check.resolve,
         }
 
     async def status(self, emit: Emit, params: dict[str, Any]) -> None:
-        signed_in = await asyncio.to_thread(_plan_usage_granted)
+        credentials = await self._credentials.find()
+        signed_in = credentials is not None and credentials.plan_usage_granted
         emit({"event": "status", "signed_in": signed_in, "model": model_name()})
 
     async def login(self, emit: Emit, params: dict[str, Any]) -> None:
@@ -248,14 +291,13 @@ class Backend:
         previous, self._login = self._login, current
         try:
             await _cancel_and_wait(previous)
-            store = credential_store()
-            flow = create_login_flow(store)
+            flow = create_login_flow(await self._credentials.find())
             # 止めたサインインがポートを閉じるのを待つ
             await _wait_for_callback_port(flow.redirect_uri)
             # ブラウザはメインプロセスが OS のものを開く（埋め込みの画面ではサインインさせない）
             emit({"event": "open_url", "url": flow.authorization_url()})
             credentials = await flow.exchange_code_from_callback()
-            store.write(credentials)
+            await self._credentials.save(credentials)
             emit(
                 {
                     "event": "status",
@@ -268,7 +310,7 @@ class Backend:
                 self._login = None
 
     async def logout(self, emit: Emit, params: dict[str, Any]) -> None:
-        await asyncio.to_thread(credential_store().delete)
+        self._credentials.delete()
         emit({"event": "status", "signed_in": False, "model": model_name()})
 
     def _emit_folders(self, emit: Emit) -> None:
@@ -368,6 +410,7 @@ async def _run(
 async def serve() -> None:
     _use_utf8_lf_stdio()
     logging.basicConfig(stream=sys.stderr, level=logging.INFO)
+    delete_plaintext_credentials(default_data_dir())
     backend = Backend()
     handlers = backend.handlers()
     resolvers = backend.result_resolvers()

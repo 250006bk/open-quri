@@ -12,6 +12,7 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from quri_desktop_backend import local_api
 from quri_desktop_backend.local_files.folders import LocalFolders
+from tests.credential_helpers import empty_credentials
 
 
 async def _answer(_messages: list[ModelMessage], _info: AgentInfo) -> AsyncIterator[str]:
@@ -29,6 +30,7 @@ async def _no_check(_source: str) -> dict[str, Any]:
 def _api(data_dir: Path) -> FastAPI:
     return local_api.create_local_api(
         data_dir=data_dir,
+        credential_source=empty_credentials(),
         cloud_get=_no_cloud,
         slide_check=_no_check,
         html_check=_no_check,
@@ -41,9 +43,8 @@ def _client(app: FastAPI) -> AsyncClient:
 
 
 @pytest.fixture(autouse=True)
-def _answer_without_chatgpt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """ChatGPT の代わりに決まった文を返すモデルで答え、資格情報は一時の場所を見る"""
-    monkeypatch.setenv("QURI_DESKTOP_DATA_DIR", str(tmp_path / "app-data"))
+def _answer_without_chatgpt(monkeypatch: pytest.MonkeyPatch) -> None:
+    """ChatGPT の代わりに決まった文を返すモデルで答える"""
     monkeypatch.setattr(
         local_api,
         "OpenAIResponsesModel",
