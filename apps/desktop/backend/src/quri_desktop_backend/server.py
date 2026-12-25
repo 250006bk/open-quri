@@ -31,6 +31,7 @@ import base64
 import itertools
 import json
 import logging
+import os
 import socket
 import sys
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -223,6 +224,9 @@ class Backend:
                 slide_check=self.slide_check.check,
                 html_check=self.html_check.check,
                 local_folders=self.local_folders,
+                memory_destination=Path.home() / ".quri"
+                if os.environ.get("QURI_DESKTOP_PERSONAL_MEMORY") == "1"
+                else None,
             )
         return self._local_api
 
