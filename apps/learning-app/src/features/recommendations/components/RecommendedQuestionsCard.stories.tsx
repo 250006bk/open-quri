@@ -12,8 +12,6 @@ type RecommendedTopic = { slug: string; names: { locale: string; name: string }[
 // Storybook には MSW を組み込んでいないため、canned JSON を返すクライアントを差し込んで実コンポーネントをマウントする
 function withRecommendedTopics(topics: RecommendedTopic[]): Decorator {
   return (Story) => {
-    // 推薦フラグは既定で無効なので、story ではカードを見せるため有効化する
-    import.meta.env.VITE_RECOMMENDATIONS_ENABLED = 'true'
     const client = createClient<paths>({
       baseUrl: 'http://localhost',
       fetch: async () =>

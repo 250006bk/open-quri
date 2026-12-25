@@ -177,6 +177,8 @@ UIコンポーネントのカタログ。デザインシステム（`docs/design
 pnpm storybook   # http://localhost:6006
 ```
 
+main の最新のカタログは https://matsuolab.github.io/open-quri/ で見られる。learning-app か依存するパッケージが main で変わるたびに、[`storybook-pages.yml`](../../.github/workflows/storybook-pages.yml) が GitHub Pages に公開する。
+
 Storybook 10.3+ では MCP サーバーも同時に立ち上がる。エンドポイントは `http://localhost:6006/mcp`。
 
 チーム共有設定:
