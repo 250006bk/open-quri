@@ -1,0 +1,65 @@
+/* チャットとノートブック教材が共有する、数式（KaTeX）の表示ルール。
+   数式を表示するアプリは、自分の CSS で `@import 'tailwindcss'` の後に `@import '@quri/ui/math'` する。
+   Tailwind より先に読むと components レイヤーが先頭になり、Tailwind の初期化 CSS（base）が
+   KaTeX の指定に勝って数式の余白が消える */
+
+/* レイヤーなしで読むと、アプリが components レイヤーに置いた上書きに詳細度と無関係に勝ってしまう */
+@import 'katex/dist/katex.min.css' layer(components);
+
+@layer components {
+  /* 数式を出す場所。チャットの Markdown と、react-ipynb-renderer が生成するノートブックの根。
+     場所を足すときはここだけを直す */
+  :is(.chat-markdown, .ipynb-renderer-root) {
+    /* 数式は、右から左へ書く言語の画面でも左から右へ組む */
+    & :is(.katex, .katex-display) {
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+
+    /* KaTeX の既定（1.21em）だと本文より数式が大きく見える */
+    & .katex {
+      font-size: 1.1em;
+    }
+
+    /* 長い別行立ての数式で周りを横に押し広げず、数式の中だけを横スクロールさせる */
+    & .katex-display {
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+
+    /* 本文より広いインライン数式は、数式の中だけを横スクロールさせる。
+       KaTeX は演算子の後ろで折り返せるよう、数式を .base に分けて並べる。折り返しを残したまま、
+       1 個で本文より広い .base だけをスクロールさせる。
+       スクロールする inline-block は基準線が下端へずれるので、baseline-source で文字の基準線に戻す */
+    @supports (baseline-source: first) {
+      & .katex:not(.katex-display .katex) > .katex-html > .base {
+        max-width: 100%;
+        overflow-x: auto;
+        baseline-source: first;
+        /* 分数・根号の描画余白をスクロール領域に含める */
+        padding-block: 0.5em;
+        margin-block: -0.5em;
+        /* KaTeX の .vlist-s（幅 2px）や斜体が左右にはみ出す分を受ける。ないと添字や枠で終わる短い数式まで
+           横スクロール可能になり、スクロールバーを常に表示する環境で数式の下にバーが出る */
+        padding-inline: 2px;
+        margin-inline: -2px;
+      }
+    }
+
+    /* baseline-source がない Safari では、数式全体を 1 つの箱にしてスクロールさせる。
+       文の途中の数式が丸ごと次の行へ送られることがあるが、本文の外へはみ出すよりよい */
+    @supports not (baseline-source: first) {
+      & .katex:not(.katex-display .katex) {
+        display: inline-grid;
+        max-width: 100%;
+
+        & > .katex-html {
+          overflow-x: auto;
+          padding-block: 0.5em;
+          margin-block: -0.5em;
+          padding-inline-end: 2px;
+        }
+      }
+    }
+  }
+}
