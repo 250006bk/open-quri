@@ -101,15 +101,14 @@ RSS_FEEDS = [
 
 
 MAX_ITEMS_PER_FEED = 4
-MODEL_ID = "amazon.nova-lite-v1:0"  # 261222 採用： w/ `261222_lite_newsData.json`
+MODEL_ID = "amazon.nova-lite-v1:0"  # 261226, 261222 採用： w/ `261222_lite_newsData.json`
 
 
 SYSTEM_PROMPT = """
 あなたは東京大学松尾・岩澤研究室「AIエンジニアリング実践講座」の学習支援AIです。
-与えられたニュース記事（タイトルと概要）を分析し、受講生の学びを深めるためのメタデータをJSON形式のみで出力してください。
-Markdownのコードブロック（```json など）は含めず、全階層で純粋なJSON文字列のみを返してください。
+ニュース記事を分析し、以下のJSON形式のみで出力してください（Markdownのコードブロック禁止）。
 
-【講座の全体マップノード一覧】
+【講座のマップ】
 形式は「"target_node_ids": 大分類（第"related_lectures"回: "matched_keywords"）」
 - "human": 人間・開発者・組織・ガバナンス（第1回: AIコーディング・AGENTS.md・Git, 第11回: 現場知見・導入勘所, 第12回: 法規制・ガバナンス）
 - "external-agents": 外部AIエージェント・A2A連携（第6回: A2A）
@@ -120,14 +119,14 @@ Markdownのコードブロック（```json など）は含めず、全階層で�
 
 【出力JSONスキーマ】
 {
-  "is_relevant": true/false（当講座と関連するニュースはtrue/関連なければfalse）,
-  "category_tag": "理論・技術系" または "実務・ビジネス事例系",
-  "target_node_ids": ["harness", "security-crosscutting"],
-  "related_lectures":[6, 12]（"target_node_ids"に含まれる第"related_lectures"回）,
-  "matched_keywords": ["ツール接続", "安全性"]（"target_node_ids"に含まれる"matched_keywords"）,
-  "japanese_summary": "150文字以内の日本語で記事を要約（英語記事も日本語化）",
+  "is_relevant": true or false（当講座と関連するニュースはtrue/関連なければfalse）,
+  "category_tag": "理論・技術系" or "実務・ビジネス事例系",
+  "target_node_ids": ["harness", "security-crosscutting"]（記事と関連する"target_node_ids"）,
+  "related_lectures":[6, 12]（記事と関連する"target_node_ids"に含まれる第"related_lectures"回）,
+  "matched_keywords": ["MCP Server", "ツール接続", "安全性"]（記事と関連する【講座マップ】内の"matched_keywords"を完全一致で抽出）,
+  "japanese_summary": "**150文字以内**の日本語で記事を要約",
   "learning_point": "当講座の受講生がこのニュースから学ぶべき実務的・技術的な着眼点（1〜2文）",
-  "quri_prompt_suggestion": "japanese_summaryを起点に当講座用RAGチャットへの質問文"
+  "quri_prompt_suggestion": "japanese_summaryとmatched_keywordsの知識ギャップを埋める、記事を読めないRAGチャットシステムへの質問文（「この記事」等の指示語は禁止、具体的な技術名を含むこと）"
 }
 """
 
@@ -165,12 +164,16 @@ def analyze_article_with_bedrock(
     try:
         response = bedrock_client.converse(
             modelId=MODEL_ID,
-            messages=[{"role": "user", "content": [{"text": user_message}]}],
+            messages=[
+                {"role": "user", "content": [{"text": user_message}]},
+                {"role": "assistant", "content": [{"text": "{"}]}  # 261225 prefill vice 正規化
+                ],
             system=[{"text": SYSTEM_PROMPT}],
             inferenceConfig={"temperature": 0.2, "maxTokens": 800},
         )
-        output_text = response["output"]["message"]["content"][0]["text"].strip()
-        output_text = re.sub(r"^```json\\s*|\\s*```$", "", output_text)
+        # output_text = response["output"]["message"]["content"][0]["text"].strip()
+        output_text = "{" + response["output"]["message"]["content"][0]["text"].strip()
+        # output_text = re.sub(r"^```json\\s*|\\s*```$", "", output_text)
         parsed = json.loads(output_text)
         while isinstance(parsed, list) and len(parsed) > 0:
             parsed = parsed[0]
@@ -178,6 +181,62 @@ def analyze_article_with_bedrock(
     except Exception as e:
         print(f"  [Error] Bedrock解析失敗 ({title[:20]}...): {e}")
         return None
+
+
+ALLOWED_MATCHED_KEYWORDS = frozenset({
+    "テストキーワード",
+    "AIコーディング",
+    "AGENTS.md",
+    "Git",
+    "現場知見",
+    "導入勘所",
+    "法規制",
+    "ガバナンス",
+    "A2A",
+    "事前学習",
+    "ポストトレーニング",
+    "推論時計算",
+    "QLoRA",
+    "キャッシュ",
+    "ルーティング",
+    "ストリーミング",
+    "エージェントループ",
+    "メモリ",
+    "構造化出力",
+    "RAG",
+    "MCP Server",
+    "ツール接続",
+    "サーバーレス",
+    "コンテナ",
+    "IaC",
+    "コスト試算",
+    "評価メトリクス",
+    "評価セット",
+    "実験管理",
+    "LLM監視",
+    "評価CI",
+    "エラー分析",
+    "Few-shot",
+    "DSPy",
+    "合成データ",
+    "OWASP Top 10",
+    "プロンプトインジェクション",
+    "安全性",
+})
+
+
+def normalize_matched_keywords(value: object) -> list[str]:
+    if not isinstance(value, list):
+        return []
+
+    keywords = []
+    for item in value:
+        if isinstance(item, str):
+            keywords.extend(part.strip() for part in item.split("・"))
+
+    return list(dict.fromkeys(
+        keyword for keyword in keywords if keyword in ALLOWED_MATCHED_KEYWORDS
+    ))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -249,6 +308,9 @@ def main(argv: list[str] | None = None) -> int:
                 analysis = analyze_article_with_bedrock(bedrock_client, title, summary, published)
 
             if analysis and analysis.get("is_relevant"):
+
+                analysis["matched_keywords"] = normalize_matched_keywords(analysis.get("matched_keywords"))
+
                 news_item = {
                     "id": f"news_{len(collected_news) + 1:03d}",
                     "source": feed_info["name"],
