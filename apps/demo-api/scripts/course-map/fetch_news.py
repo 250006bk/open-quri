@@ -166,7 +166,7 @@ def analyze_article_with_bedrock(
             modelId=MODEL_ID,
             messages=[
                 {"role": "user", "content": [{"text": user_message}]},
-                {"role": "assistant", "content": [{"text": "{"}]}  # 261225 prefill vice 正規化
+                {"role": "assistant", "content": [{"text": "{"}]},  # 261225 prefill vice 正規化
             ],
             system=[{"text": SYSTEM_PROMPT}],
             inferenceConfig={"temperature": 0.2, "maxTokens": 800},
@@ -310,7 +310,6 @@ def main(argv: list[str] | None = None) -> int:
                 analysis = analyze_article_with_bedrock(bedrock_client, title, summary, published)
 
             if analysis and analysis.get("is_relevant"):
-
                 analysis["matched_keywords"] = normalize_matched_keywords(
                     analysis.get("matched_keywords")
                 )
