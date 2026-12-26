@@ -68,6 +68,7 @@ export default function AppRoutes() {
           path="/courses/:courseSlug/lectures/:lectureSlug/results"
           element={<Navigate to=".." relative="path" replace />}
         />
+        {shell.extraRoute}
       </Route>
       <Route element={shell.fullScreen}>
         <Route path="/courses/:courseSlug/materials/:materialId" element={<MaterialPage />} />

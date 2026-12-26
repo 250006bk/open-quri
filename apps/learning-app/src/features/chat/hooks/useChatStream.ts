@@ -8,8 +8,9 @@ import { usePlatform } from '@/lib/platform'
 import { isAttachableReference, type ScopeRef, type ContextReference } from '../threadContext'
 import { t } from '@/i18n/messages'
 import { useLocaleStore } from '@/stores/localeStore'
-import { generateId, useChatStore, type ChatMessage } from '../stores/chatStore'
+import { generateId, useChatStore, type ChatMessage, type ToolStep } from '../stores/chatStore'
 import { ARTIFACTS, writtenArtifactOf } from '../components/tool-artifact'
+import { projectProposalIdOf, savedProjectIdOf } from '../components/tool-project'
 import {
   collectKnownReferenceLabels,
   restoreReferenceLabels,
@@ -19,6 +20,11 @@ import {
   formatWeeklyUsageLimitResetTime,
   nextWeeklyUsageLimitResetAt,
 } from '../utils/weeklyUsageLimitReset'
+
+/** 教材かプロジェクトを書き、保存したツールの記録か */
+function isSavedChange(step: ToolStep): boolean {
+  return writtenArtifactOf(step) !== null || savedProjectIdOf(step) !== null
+}
 
 function streamErrorMessage(errorCode: StreamErrorCode): string {
   switch (errorCode) {
@@ -257,6 +263,9 @@ export function useChatStream(trackingThreadId?: string) {
                     ?.toolSteps.find((s) => s.toolCallId === event.toolCallId)
                   const written = step ? writtenArtifactOf(step) : null
                   if (written) platform[ARTIFACTS[written.artifact].changed]?.(written.id)
+                  if (step && (savedProjectIdOf(step) ?? projectProposalIdOf(step)) !== null) {
+                    platform.projectsChanged?.()
+                  }
                   store.setStreamingPhase(key, null)
                 } else if (event.type === 'text-start') {
                   if (pendingAssistantMessageId === null) {
@@ -353,7 +362,7 @@ export function useChatStream(trackingThreadId?: string) {
           }
         }
       } finally {
-        useChatStore.getState().discardStreamingTrace(currentKey)
+        useChatStore.getState().settleInterruptedTrace(currentKey)
         useChatStore.getState().setThreadStatus(currentKey, 'idle')
         abortRef.current = null
 
@@ -362,7 +371,15 @@ export function useChatStream(trackingThreadId?: string) {
 
         // サーバーが表示中とする枝も編集前のままなので、画面の枝を戻す。setMessages が error を消すため退避して再設定する
         if (editRollback && shouldRollbackEdit) {
-          const rollbackError = useChatStore.getState().threads.get(currentKey)?.error ?? null
+          const failed = useChatStore.getState().threads.get(currentKey)
+          // 戻すとツールの記録が画面から消えるので、済んだ変更があることを文で伝える
+          const savedChange = failed?.messages
+            .at(-1)
+            ?.traceSteps?.some((step) => step.type === 'tool_call' && isSavedChange(step))
+          const rollbackError =
+            failed?.error && savedChange
+              ? `${failed.error} ${t('chat_stream_changes_kept')}`
+              : (failed?.error ?? null)
           useChatStore
             .getState()
             .setMessages(currentKey, editRollback.messages, editRollback.currentLeafSequenceId)

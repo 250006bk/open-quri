@@ -7,7 +7,7 @@ import { useApi } from '@/lib/api-context'
 import { useAuthUser } from '@/lib/auth-context'
 import { useThemeStore } from '@/stores/themeStore'
 
-// ほかの機能が持つ操作。機能どうしは依存しないので、シェルが組み合わせて渡す（渡し忘れを型で止めるため必須）
+// ほかの機能が持つ操作。機能どうしは依存しないので、シェルが組み合わせて渡す（渡し忘れを型で止めるため必須。プロジェクトは、持つシェルだけが渡す）
 export type SidebarConnections = Required<
   Pick<
     SidebarContentProps,
@@ -17,7 +17,8 @@ export type SidebarConnections = Required<
     | 'hasUnreadChangelogNotification'
     | 'onChangelogClick'
   >
->
+> &
+  Pick<SidebarContentProps, 'projects'>
 
 // サイドバーの中身に渡すデータと、サイドバーからの遷移
 export function useSidebarData(connections: SidebarConnections): SidebarContentProps {

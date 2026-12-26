@@ -4,16 +4,21 @@ import {
   Check,
   ChevronRight,
   FileText,
+  FolderOpen,
   Loader2,
   Minus,
   Presentation,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useTranslation } from '@/i18n/messages'
-import { usePlatform } from '@/lib/platform'
+import { usePlatform, type Platform } from '@/lib/platform'
 import type { ToolStep } from '../stores/chatStore'
 import { getToolLabel } from './tool-labels'
-import { ARTIFACTS, artifactToolRefused, writtenArtifactOf } from './tool-artifact'
+import { ARTIFACTS, artifactToolOf, writtenArtifactOf } from './tool-artifact'
+import { projectProposalIdOf, projectToolOf, savedProjectIdOf } from './tool-project'
+import { toolResultOf } from './tool-result'
+
+const OPEN_PROJECT_BUTTON = { icon: FolderOpen, label: 'chat_tool_open_project' } as const
 
 const OPEN_BUTTONS = {
   slides: { icon: Presentation, label: 'chat_tool_open_slide_artifact' },
@@ -21,21 +26,49 @@ const OPEN_BUTTONS = {
   markdown: { icon: FileText, label: 'chat_tool_open_markdown_artifact' },
 } as const
 
+/** 書くツールが、変更せずに終わったか。引数の誤りで受け付けなかった呼び出しは、結果が status のないエラーの文で届くので、saved でないことで決める */
+function toolRefused(step: ToolStep): boolean {
+  const writes = artifactToolOf(step.toolName) !== null || projectToolOf(step.toolName) === 'update'
+  return writes && step.status === 'completed' && toolResultOf(step)?.status !== 'saved'
+}
+
+/** ツールが書いたものを開くボタン。書いていないときや、開く場所がない（デスクトップ版でない）ときは null */
+function openButtonOf(step: ToolStep, platform: Platform) {
+  const written = writtenArtifactOf(step)
+  if (written) {
+    const open = platform[ARTIFACTS[written.artifact].open]
+    return open ? { ...OPEN_BUTTONS[written.artifact], onClick: () => open(written.id) } : null
+  }
+  const projectId = savedProjectIdOf(step)
+  const { openProject } = platform
+  return projectId !== null && openProject
+    ? { ...OPEN_PROJECT_BUTTON, onClick: () => openProject(projectId) }
+    : null
+}
+
 export type ToolStepCollapsibleProps = {
   step: ToolStep
 }
 
-export function ToolStepCollapsible({ step }: ToolStepCollapsibleProps) {
+/** 終わった提案は、返事のできるカードで出す。カードのない場所と、そのほかのツールは、したことを 1 行で出す */
+export function ToolStepCollapsible({ step }: Readonly<ToolStepCollapsibleProps>) {
+  const { ProjectProposal } = usePlatform()
+  const proposalId = projectProposalIdOf(step)
+  return proposalId !== null && ProjectProposal ? (
+    <ProjectProposal proposalId={proposalId} />
+  ) : (
+    <ToolStepRow step={step} />
+  )
+}
+
+function ToolStepRow({ step }: Readonly<ToolStepCollapsibleProps>) {
   const t = useTranslation()
   const [expanded, setExpanded] = useState(false)
-  // 断ったときに「直しました」と出すと、変わっていない教材を変わったと読ませてしまう
-  const refused = artifactToolRefused(step)
-  const label = refused ? t('chat_tool_artifact_refused') : getToolLabel(step.toolName, step.status)
+  // 断ったときに「直しました」と出すと、変わっていないものを変わったと読ませてしまう
+  const refused = toolRefused(step)
+  const label = refused ? t('chat_tool_refused') : getToolLabel(step.toolName, step.status)
   const canExpand = step.status !== 'running'
-  const platform = usePlatform()
-  const written = writtenArtifactOf(step)
-  const open = written && platform[ARTIFACTS[written.artifact].open]
-  const openButton = written && OPEN_BUTTONS[written.artifact]
+  const openButton = openButtonOf(step, usePlatform())
 
   return (
     <div className="rounded-lg border border-border">
@@ -68,10 +101,10 @@ export function ToolStepCollapsible({ step }: ToolStepCollapsibleProps) {
             />
           )}
         </button>
-        {written && open && openButton && (
+        {openButton && (
           <button
             type="button"
-            onClick={() => open(written.id)}
+            onClick={openButton.onClick}
             className="mr-2 flex shrink-0 items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-foreground transition-colors hover:bg-muted"
           >
             <openButton.icon className="size-3.5" />

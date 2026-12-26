@@ -55,7 +55,7 @@ async def test_保存後のmetadata不備は結果不明エラーに分類する
     repository = MissingMetadataRepository()
     use_case = ChatUseCase(
         cast(ChatRepository, repository),
-        cast(ChatEngine, TextEngine()),
+        lambda _thread_id: cast(ChatEngine, TextEngine()),
         scope_resolver=cast(ScopeResolver, object()),
     )
 

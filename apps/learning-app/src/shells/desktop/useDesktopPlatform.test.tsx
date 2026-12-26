@@ -1,6 +1,7 @@
-import { renderHook } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
 import { useHtmlArtifactPanelStore } from '@/features/html-artifacts'
 import { useMarkdownArtifactPanelStore } from '@/features/markdown-artifacts'
@@ -23,6 +24,18 @@ const artifactCheckpointKey = (artifactId: string) => [
   { params: { path: { artifact_id: artifactId, checkpoint: 1 } } },
 ]
 
+const PROJECTS_KEY = ['get', '/v1/projects']
+const PROJECT_KEY = [
+  'get',
+  '/v1/projects/{project_id}',
+  { params: { path: { project_id: OTHER_ID } } },
+]
+const PROPOSAL_KEY = [
+  'get',
+  '/v1/project-proposals/{proposal_id}',
+  { params: { path: { proposal_id: OTHER_ID } } },
+]
+
 function setup() {
   const queryClient = new QueryClient()
   for (const key of [
@@ -32,16 +45,25 @@ function setup() {
     artifactKey(OTHER_ID),
     artifactKey(TEXT_ID),
     artifactCheckpointKey(TEXT_ID),
+    PROJECTS_KEY,
+    PROJECT_KEY,
+    PROPOSAL_KEY,
   ]) {
     queryClient.setQueryData(key, {})
   }
-  const { result } = renderHook(() => useDesktopPlatform(), {
-    wrapper: ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    ),
-  })
+  const { result } = renderHook(
+    () => ({ platform: useDesktopPlatform(), location: useLocation() }),
+    {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <MemoryRouter>
+          <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+        </MemoryRouter>
+      ),
+    }
+  )
   const invalidated = (key: unknown[]) => queryClient.getQueryState(key)?.isInvalidated
-  return { platform: result.current, invalidated }
+  const pathname = () => result.current.location.pathname
+  return { platform: result.current.platform, invalidated, pathname }
 }
 
 afterEach(() => {
@@ -134,5 +156,24 @@ describe('useDesktopPlatform', () => {
 
     expect(invalidated(artifactKey(SLIDE_ID))).toBe(true)
     expect(invalidated(artifactKey(ARTIFACT_ID))).toBe(false)
+  })
+
+  it('AI がプロジェクトを提案した・変えたら、プロジェクトの一覧と画面と提案だけを読み直させる', () => {
+    const { platform, invalidated } = setup()
+
+    platform.projectsChanged?.()
+
+    expect(invalidated(PROJECTS_KEY)).toBe(true)
+    expect(invalidated(PROJECT_KEY)).toBe(true)
+    expect(invalidated(PROPOSAL_KEY)).toBe(true)
+    expect(invalidated(artifactKey(SLIDE_ID))).toBe(false)
+  })
+
+  it('プロジェクトを開くと、その画面に移る', () => {
+    const { platform, pathname } = setup()
+
+    act(() => platform.openProject?.(OTHER_ID))
+
+    expect(pathname()).toBe(`/projects/${OTHER_ID}`)
   })
 })

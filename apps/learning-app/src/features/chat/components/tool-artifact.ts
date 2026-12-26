@@ -1,5 +1,6 @@
 import type { Platform } from '@/lib/platform'
 import type { ToolStep } from '../stores/chatStore'
+import { toolResultOf } from './tool-result'
 
 type Artifact = 'slides' | 'html' | 'markdown'
 type ToolKind = 'write' | 'edit' | 'restore'
@@ -41,33 +42,11 @@ export function artifactToolOf(toolName: string): ArtifactTool | null {
   return Object.hasOwn(ARTIFACT_TOOLS, toolName) ? ARTIFACT_TOOLS[toolName] : null
 }
 
-/** 終わった教材のツールの結果（JSON のオブジェクト）。書いている途中や、教材のツールでないとき、JSON でないときは null */
-function resultOf(step: ToolStep): { tool: ArtifactTool; result: Record<string, unknown> } | null {
-  const tool = artifactToolOf(step.toolName)
-  const result = step.output?.result
-  if (tool === null || step.status !== 'completed' || typeof result !== 'string') return null
-  try {
-    const parsed: unknown = JSON.parse(result)
-    if (typeof parsed !== 'object' || parsed === null) return null
-    return { tool, result: parsed as Record<string, unknown> }
-  } catch {
-    return null
-  }
-}
-
 /** 教材のツールが書き終えた教材。書いている途中や、変更しなかったとき（status が saved でない）は null */
 export function writtenArtifactOf(step: ToolStep): { artifact: Artifact; id: string } | null {
-  const done = resultOf(step)
-  if (done?.result.status !== 'saved') return null
-  const id = done.result[ARTIFACTS[done.tool.artifact].idField]
-  return typeof id === 'string' ? { artifact: done.tool.artifact, id } : null
-}
-
-/** 教材のツールが、変更せずに終わったか。引数の誤りで受け付けなかった呼び出しは、結果が status のないエラーの文で届くので、saved でないことで決める */
-export function artifactToolRefused(step: ToolStep): boolean {
-  return (
-    artifactToolOf(step.toolName) !== null &&
-    step.status === 'completed' &&
-    resultOf(step)?.result.status !== 'saved'
-  )
+  const tool = artifactToolOf(step.toolName)
+  const result = toolResultOf(step)
+  if (tool === null || result?.status !== 'saved') return null
+  const id = result[ARTIFACTS[tool.artifact].idField]
+  return typeof id === 'string' ? { artifact: tool.artifact, id } : null
 }

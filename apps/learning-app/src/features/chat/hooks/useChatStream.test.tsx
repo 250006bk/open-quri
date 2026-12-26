@@ -1164,6 +1164,86 @@ describe('useChatStream', () => {
     expect(entry.editingMessageId).toBe('u-follow')
   })
 
+  const FAILED = [
+    sseEvent({ type: 'error', errorCode: 'generation_failed', errorText: 'failed' }),
+    sseEvent({ type: 'finish', reason: 'error' }),
+    'data: [DONE]\n\n',
+  ]
+  const GENERATION_ERROR = 'AIの応答を生成できませんでした'
+  it.each([
+    [
+      'プロジェクト',
+      'update_project',
+      { status: 'saved', project_id: 'p-1' },
+      FAILED,
+      GENERATION_ERROR,
+      true,
+    ],
+    [
+      '教材',
+      'write_html_artifact',
+      { status: 'saved', artifact_id: 'a-1' },
+      FAILED,
+      GENERATION_ERROR,
+      true,
+    ],
+    ['断られた変更', 'update_project', { status: 'refused' }, FAILED, GENERATION_ERROR, false],
+    [
+      '提案',
+      'propose_project',
+      { status: 'proposed', proposal_id: 'pp-1' },
+      FAILED,
+      GENERATION_ERROR,
+      false,
+    ],
+    [
+      '終了通知が届かずに閉じたとき',
+      'update_project',
+      { status: 'saved', project_id: 'p-1' },
+      [],
+      '保存結果を確認できませんでした',
+      true,
+    ],
+  ])(
+    '編集送信が失敗して置換前へ戻るとき、済んだ変更があれば保存されていることを伝える: %s',
+    async (_, toolName, result, ending, error, saved) => {
+      const threadId = 'thread-edit-saved'
+      useChatStore
+        .getState()
+        .setMessages(threadId, [
+          { id: 'u-old', role: 'user', content: 'old', timestamp: 1, sequenceId: 'seq-old' },
+        ])
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        createSSEResponse([
+          sseEvent({ type: 'start', messageId: 'a-new' }),
+          sseEvent({ type: 'data-thread', data: { threadId, requestToken: 'x' } }),
+          sseEvent({ type: 'tool-input-start', toolCallId: 'call-1', toolName }),
+          sseEvent({
+            type: 'tool-output-available',
+            toolCallId: 'call-1',
+            output: { result: JSON.stringify(result) },
+          }),
+          ...ending,
+        ])
+      )
+      const { result: hook } = renderHook(() => useChatStream(threadId), { wrapper: TestWrapper })
+
+      act(() => {
+        hook.current.sendMessage('new', {
+          threadId,
+          parent: { type: 'root' },
+          editMessageId: 'u-old',
+        })
+      })
+      await waitForStreamComplete(threadId)
+
+      const entry = useChatStore.getState().threads.get(threadId)!
+      expect(entry.messages.map((message) => message.content)).toEqual(['old'])
+      expect(entry.error).toContain(error)
+      expect(entry.error?.includes('それまでに行った変更は保存されています。')).toBe(saved)
+    }
+  )
+
   it('編集送信を保存前に中断したら置換前の枝へロールバックする', async () => {
     vi.spyOn(await import('../stores/chatStore'), 'generateId').mockReturnValue('req-edit-abort')
     useChatStore.getState().setMessages('thread-edit-abort', [
@@ -2223,12 +2303,18 @@ describe('useChatStream が教材の変更を知らせる', () => {
     const slideArtifactChanged = vi.fn()
     const htmlArtifactChanged = vi.fn()
     const markdownArtifactChanged = vi.fn()
+    const projectsChanged = vi.fn()
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(createSSEResponse(events))
     const { result } = renderHook(() => useChatStream(), {
       wrapper: ({ children }) => (
         <TestWrapper>
           <PlatformProvider
-            value={{ slideArtifactChanged, htmlArtifactChanged, markdownArtifactChanged }}
+            value={{
+              slideArtifactChanged,
+              htmlArtifactChanged,
+              markdownArtifactChanged,
+              projectsChanged,
+            }}
           >
             {children}
           </PlatformProvider>
@@ -2239,7 +2325,7 @@ describe('useChatStream が教材の変更を知らせる', () => {
       result.current.sendMessage('直して')
     })
     await waitForStreamComplete('server-thread-1')
-    return { slideArtifactChanged, htmlArtifactChanged, markdownArtifactChanged }
+    return { slideArtifactChanged, htmlArtifactChanged, markdownArtifactChanged, projectsChanged }
   }
 
   async function send(events: string[]) {
@@ -2307,5 +2393,42 @@ describe('useChatStream が教材の変更を知らせる', () => {
 
     expect(watched[changed]).toHaveBeenCalledExactlyOnceWith(ARTIFACT_ID)
     expect(watched[other]).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['変更を保存したら 1 回知らせる', 'update_project', 'saved', 1],
+    ['変更を断ったら知らせない', 'update_project', 'refused', 0],
+    ['提案したら 1 回知らせる', 'propose_project', 'proposed', 1],
+  ] as const)('プロジェクトのツールが%s', async (_, toolName, status, times) => {
+    const { projectsChanged } = await sendAndWatch(
+      toolEvents(
+        toolName,
+        JSON.stringify({ status, project_id: ARTIFACT_ID, proposal_id: ARTIFACT_ID })
+      )
+    )
+
+    expect(projectsChanged).toHaveBeenCalledTimes(times)
+  })
+
+  it.each([
+    [
+      '生成が失敗して',
+      [
+        sseEvent({ type: 'error', errorText: '失敗', errorCode: 'generation_failed' }),
+        sseEvent({ type: 'finish', reason: 'error' }),
+        'data: [DONE]\n\n',
+      ],
+    ],
+    ['終了通知が届かずに閉じて', []],
+  ])('回答が届く前に%sも、済んだ変更の記録を質問に残す', async (_, ending) => {
+    const result = JSON.stringify({ status: 'saved', project_id: ARTIFACT_ID })
+    const beforeAnswer = toolEvents('update_project', result).slice(0, 5)
+    await sendAndWatch([...beforeAnswer, ...ending])
+
+    const { messages } = useChatStore.getState().threads.get('server-thread-1')!
+    expect(messages.map((message) => message.role)).toEqual(['user'])
+    expect(messages[0].traceSteps).toMatchObject([
+      { toolName: 'update_project', status: 'completed', output: { result } },
+    ])
   })
 })

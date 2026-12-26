@@ -1,6 +1,6 @@
 """質問を保存し、回答を作りながら配信し、保存する"""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Protocol
@@ -33,6 +33,8 @@ from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
 from quri_chat_core.domain.value_objects.scope import Scope
 from quri_chat_core.domain.value_objects.thread_id import ThreadId
 from quri_chat_core.domain.value_objects.user_id import UserId
+
+from quri_desktop_backend.chat.thread_title import thread_title
 
 
 @dataclass(frozen=True)
@@ -86,11 +88,15 @@ class ChatUseCase:
     def __init__(
         self,
         repository: ChatRepository,
-        engine: ChatEngine,
+        engine_for: Callable[[ThreadId], ChatEngine],
         scope_resolver: ScopeResolver,
     ):
+        """
+        Args:
+            engine_for: 会話ごとのエンジンを返す（その会話のプロジェクトを扱うツールを AI に渡すため）
+        """
         self._repository = repository
-        self._engine = engine
+        self._engine_for = engine_for
         self._scope_resolver = scope_resolver
 
     async def resolve_scope(self, scope: Scope | None) -> ResolvedScope | None:
@@ -125,7 +131,7 @@ class ChatUseCase:
         # 1. スレッド取得または新規作成
         thread: Thread
         if input_data.thread_id is None:
-            title = self._generate_title(input_data.message)
+            title = thread_title(input_data.message)
             scope = input_data.resolved_scope.to_scope() if input_data.resolved_scope else None
             thread = await self._repository.create_thread(
                 user_sub=input_data.user_sub,
@@ -162,7 +168,7 @@ class ChatUseCase:
         reducer = ChatStreamReducer()
         try:
             # 4. LLM ストリーミング応答を ChatEvent へ再構成しつつ集約（chat-core の共有 reducer）
-            engine_events = self._engine.stream_response(
+            engine_events = self._engine_for(thread.id).stream_response(
                 input_data.message, history, resolved_scope=input_data.resolved_scope
             )
             async for event in self._save_finished_tools(
@@ -220,12 +226,6 @@ class ChatUseCase:
                     thread_id, sequence.with_trace(reducer.build_finished_trace())
                 )
             yield event
-
-    def _generate_title(self, message: str, max_length: int = 50) -> str:
-        """メッセージからスレッドタイトルを生成する"""
-        if len(message) <= max_length:
-            return message
-        return message[:max_length] + "..."
 
     async def _build_history(self, thread: Thread, input_data: ChatInput) -> tuple[Message, ...]:
         """今回の応答生成に使う履歴を組み立てる。

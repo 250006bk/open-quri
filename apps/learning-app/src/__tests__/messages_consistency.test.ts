@@ -31,6 +31,7 @@ const ALLOWED_PREFIXES = [
   'slide_artifacts_',
   'html_artifacts_',
   'markdown_artifacts_',
+  'project_',
 ] as const
 
 /** prefix の規約より前に Story 1 で入ったキー。書き換えずに許可する。 */

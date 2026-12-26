@@ -85,6 +85,10 @@ flowchart TD
 | --- | --- | --- |
 | 出典のプレビュー（チャットの回答から教材を開く） | `pages`（`ChatPage`・`MaterialPage`） | `chat` の出典のプレビューに、`course` の `MaterialPreview` を差し込む |
 | サイドバーの名前の変更と変更履歴の未読 | `shells` | `navigation` の `<Sidebar />` に、`chat` の名前の変更と `changelog` の入口を渡す |
+| サイドバーのプロジェクトの一覧（デスクトップ版だけ） | `shells/desktop`（`DesktopShell`） | `navigation` の `<Sidebar />` に、`projects` の一覧と画面への遷移を渡す |
+| チャットのツールの記録からプロジェクトを開く・一覧を読み直す（デスクトップ版だけ） | `shells/desktop`（`useDesktopPlatform`） | `lib/platform` の操作として、`projects` の読み直しと画面への遷移を渡す |
+| チャットの中のプロジェクトの提案（デスクトップ版だけ） | `shells/desktop`（`useDesktopPlatform`） | `lib/platform` の部品として、`projects` の `<ProjectProposal />` を渡す |
+| プロジェクトの中でチャットを始める（デスクトップ版だけ） | `pages`（`ProjectPage`） | `projects` で会話を作り、`chat` で最初の質問を送る |
 
 ## Google Analytics
 

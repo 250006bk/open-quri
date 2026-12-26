@@ -213,8 +213,48 @@ interface ChatState {
   appendReasoningDelta: (key: string, reasoningId: string, delta: string) => void
   /** 再取得しなくても再読込後と同じ形で残るよう、到着順のまま最後の assistant メッセージに確定する。 */
   finalizeTraceSteps: (key: string) => void
-  /** finish を受けずに終わったストリームの下書きを破棄する（残すと次ターンの finalizeTraceSteps が前ターンの思考を別メッセージへ混入させる）。 */
-  discardStreamingTrace: (key: string) => void
+  /** finish を受けずに終わったストリームの下書きから、終わったツールまでを最後のメッセージに残し、残りを破棄する（途中のものが残ると、次ターンの finalizeTraceSteps が別メッセージへ混入させる）。 */
+  settleInterruptedTrace: (key: string) => void
+}
+
+/** 終わったストリームのステップを、到着順のまま返す。GET /v1/threads/{id} が返す trace_steps と一致させる */
+function confirmedTraceSteps(entry: ThreadEntry): TraceStepItem[] {
+  return entry.traceDraft.flatMap((draft): TraceStepItem[] => {
+    if (draft.kind === 'thought') return [{ type: 'thought', content: draft.content }]
+    const tool = entry.toolSteps.find((s) => s.toolCallId === draft.toolCallId)
+    if (!tool) return []
+    return [
+      {
+        type: 'tool_call',
+        toolCallId: tool.toolCallId,
+        toolName: tool.toolName,
+        status: tool.status,
+        input: tool.input,
+        output: tool.output,
+      },
+    ]
+  })
+}
+
+/** 最後に終わったツールまでのステップ。回答が残らなかった質問には、サーバーもこの範囲を残す */
+function upToLastFinishedTool(steps: TraceStepItem[]): TraceStepItem[] {
+  const finished = steps.map((step) => step.type === 'tool_call' && step.status === 'completed')
+  return steps
+    .slice(0, finished.lastIndexOf(true) + 1)
+    .filter((step) => step.type === 'thought' || step.status === 'completed')
+}
+
+/** 下書きを空にし、残すステップを最後のメッセージに付ける */
+function withTraceSettled(entry: ThreadEntry, steps: TraceStepItem[]): ThreadEntry {
+  const last = entry.messages.at(-1)
+  const messages =
+    last && steps.length > 0
+      ? [
+          ...entry.messages.slice(0, -1),
+          { ...last, traceSteps: [...(last.traceSteps ?? []), ...steps] },
+        ]
+      : entry.messages
+  return { ...entry, messages, toolSteps: [], traceDraft: [], streamingPhase: null }
 }
 
 export const useChatStore = create<ChatState>()((set) => ({
@@ -629,42 +669,15 @@ export const useChatStore = create<ChatState>()((set) => ({
     set((state) => {
       const entry = state.threads.get(key)
       if (!entry) return state
-      // 到着順のままなので、GET /v1/threads/{id} が返す trace_steps と一致する
-      let messages = entry.messages
-      if (entry.traceDraft.length > 0) {
-        const lastIdx = entry.messages.length - 1
-        const last = lastIdx >= 0 ? entry.messages[lastIdx] : undefined
-        if (last && last.role === 'assistant') {
-          const newSteps = entry.traceDraft.flatMap((draft): TraceStepItem[] => {
-            if (draft.kind === 'thought') {
-              return [{ type: 'thought', content: draft.content }]
-            }
-            const tool = entry.toolSteps.find((s) => s.toolCallId === draft.toolCallId)
-            if (!tool) return []
-            return [
-              {
-                type: 'tool_call',
-                toolCallId: tool.toolCallId,
-                toolName: tool.toolName,
-                status: tool.status,
-                input: tool.input,
-                output: tool.output,
-              },
-            ]
-          })
-          messages = [
-            ...entry.messages.slice(0, -1),
-            { ...last, traceSteps: [...(last.traceSteps ?? []), ...newSteps] },
-          ]
-        }
-      }
+      const steps = confirmedTraceSteps(entry)
+      const answered = entry.messages.at(-1)?.role === 'assistant'
       const next = new Map(state.threads)
-      next.set(key, { ...entry, messages, toolSteps: [], traceDraft: [], streamingPhase: null })
+      next.set(key, withTraceSettled(entry, answered ? steps : upToLastFinishedTool(steps)))
       return { threads: next }
     })
   },
 
-  discardStreamingTrace: (key: string) => {
+  settleInterruptedTrace: (key: string) => {
     set((state) => {
       const entry = state.threads.get(key)
       if (!entry) return state
@@ -677,7 +690,7 @@ export const useChatStore = create<ChatState>()((set) => ({
         return state
       }
       const next = new Map(state.threads)
-      next.set(key, { ...entry, toolSteps: [], traceDraft: [], streamingPhase: null })
+      next.set(key, withTraceSettled(entry, upToLastFinishedTool(confirmedTraceSteps(entry))))
       return { threads: next }
     })
   },

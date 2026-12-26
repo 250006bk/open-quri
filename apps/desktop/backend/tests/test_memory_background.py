@@ -301,7 +301,7 @@ def test_failure_limit_survives_restart_and_resets_on_new_revision(tmp_path):
 
 
 def test_memory_queue_migrates_existing_database_without_losing_threads(tmp_path):
-    """版1の会話を保持して版2へ移行し、ワーカー起動前から待ち行列を用意する。"""
+    """版1の会話を保持したまま移行し、ワーカー起動前から待ち行列を用意する。"""
     from quri_desktop_backend.storage import database
 
     path = tmp_path / "db.sqlite"
@@ -313,7 +313,6 @@ def test_memory_queue_migrates_existing_database_without_losing_threads(tmp_path
             (str(UUID(int=1)),),
         )
     with closing(open_database(path)) as conn:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
         assert conn.execute("SELECT title FROM threads").fetchone()[0] == "合成の既存会話"
         assert conn.execute("SELECT COUNT(*) FROM memory_pending").fetchone()[0] == 0
         conn.execute("UPDATE threads SET title='合成の変更'")

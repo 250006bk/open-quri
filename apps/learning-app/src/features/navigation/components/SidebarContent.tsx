@@ -63,7 +63,22 @@ export type SidebarUser = {
   email: string
 }
 
+export type SidebarProject = {
+  id: string
+  title: string
+}
+
+/** プロジェクトの一覧。プロジェクトのある場所（デスクトップ版）だけが渡す */
+export type SidebarProjects = {
+  items: SidebarProject[]
+  /** 現在選択中のプロジェクトID */
+  activeId?: string
+  onClick: (id: string) => void
+}
+
 export type SidebarNavProps = {
+  /** 省略すると、プロジェクトの欄そのものを出さない */
+  projects?: SidebarProjects
   /** 受講中のコース */
   courses?: SidebarCourse[]
   /** 現在選択中のコーススラッグ */
@@ -189,6 +204,35 @@ function CourseTree({
         </div>
       )}
     </div>
+  )
+}
+
+/** プロジェクトを作るボタンはなく、チャットから作られるので、1 つもない間は作り方を示す */
+function ProjectSection({ items, activeId, onClick }: Readonly<SidebarProjects>) {
+  const t = useTranslation()
+  return (
+    <SidebarSection label={t('nav_projects')}>
+      {items.length === 0 && (
+        <p className="px-3 py-1 text-xs text-muted-foreground">{t('nav_projects_empty')}</p>
+      )}
+      {items.map((project) => (
+        <button
+          key={project.id}
+          onClick={() => onClick(project.id)}
+          aria-current={project.id === activeId ? 'page' : undefined}
+          className={cn(
+            'flex items-center rounded-lg px-3 py-2 text-start text-sm transition-colors',
+            project.id === activeId
+              ? 'bg-muted font-medium text-foreground'
+              : 'text-secondary-foreground hover:bg-muted'
+          )}
+        >
+          <span className="truncate" dir="auto">
+            {project.title}
+          </span>
+        </button>
+      ))}
+    </SidebarSection>
   )
 }
 
@@ -341,6 +385,7 @@ function InstructorQuestionInbox({
 }
 
 function SidebarNav({
+  projects,
   courses = [],
   activeCourseSlug,
   activeLectureSlug,
@@ -368,6 +413,8 @@ function SidebarNav({
         <Plus className="size-4" />
         {t('nav_new_chat')}
       </button>
+
+      {projects && <ProjectSection {...projects} />}
 
       {/* 受講中のコース */}
       {activeCourses.length > 0 && (

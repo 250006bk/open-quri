@@ -1,0 +1,192 @@
+# 学ぶ人がゴールに向けて取り組む学習のまとまり。タイトル・ゴール・説明を持ち、会話が属する
+ProjectListItem:
+  type: object
+  required:
+    - id
+    - title
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: プロジェクトの ID
+    title:
+      type: string
+      description: タイトル
+      example: 短歌の生成
+ProjectListResponse:
+  type: object
+  required:
+    - items
+  properties:
+    items:
+      type: array
+      description: プロジェクトの一覧（新しく作った順）
+      items:
+        $ref: '#/ProjectListItem'
+ProjectThread:
+  type: object
+  description: プロジェクトに属する会話
+  required:
+    - id
+    - title
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: 会話（スレッド）の ID
+    title:
+      type: string
+      description: 会話の題名
+      example: 言語モデルのしくみの教材を作って
+Project:
+  type: object
+  required:
+    - id
+    - title
+    - goal
+    - description
+    - threads
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: プロジェクトの ID
+    title:
+      type: string
+      description: タイトル
+      example: 短歌の生成
+    goal:
+      anyOf:
+        - type: string
+        - type: 'null'
+      description: 学ぶ人が到達したい状態。まだ決まっていなければ null
+      example: 自分の短歌を学習させて、短歌を 10 首作る
+    description:
+      anyOf:
+        - type: string
+        - type: 'null'
+      description: この取り組みに固有の背景、前提知識、制約、方針などを書いた Markdown。なければ null
+      example: "## 学習の背景\n\n- 線形代数は履修済み"
+    threads:
+      type: array
+      description: プロジェクトに属する会話の一覧（最後に話した順）
+      items:
+        $ref: '#/ProjectThread'
+CreateProjectThreadRequest:
+  type: object
+  required:
+    - message
+  properties:
+    message:
+      type: string
+      minLength: 1
+      maxLength: 10000
+      description: この会話で最初に送る質問。会話の題名に使うだけで、質問としては保存しない
+      example: 言語モデルのしくみの教材を作って
+CreateProjectThreadResponse:
+  type: object
+  required:
+    - id
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: 作った会話（スレッド）の ID。最初の質問は、これを thread_id にして /v1/chat に送る
+# AI が会話の中に出した、プロジェクトの案。学ぶ人が受け入れるまで、プロジェクトは作らない
+ProjectProposal:
+  oneOf:
+    - $ref: '#/UnacceptedProjectProposal'
+    - $ref: '#/AcceptedProjectProposal'
+  discriminator:
+    propertyName: status
+    mapping:
+      open: '#/UnacceptedProjectProposal'
+      dismissed: '#/UnacceptedProjectProposal'
+      closed: '#/UnacceptedProjectProposal'
+      accepted: '#/AcceptedProjectProposal'
+ProjectProposalBase:
+  type: object
+  required:
+    - id
+    - title
+    - goal
+    - description
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: 提案の ID
+    title:
+      type: string
+      description: 提案したタイトル。受け入れた後は、プロジェクトを作ったときのタイトル
+      example: 短歌の生成
+    goal:
+      anyOf:
+        - type: string
+        - type: 'null'
+      description: 提案したゴール。受け入れた後は、プロジェクトを作ったときのゴール。まだ決まっていなければ null
+      example: 自分の短歌を学習させて、短歌を 10 首作る
+    description:
+      anyOf:
+        - type: string
+        - type: 'null'
+      description: 提案した説明（Markdown）。受け入れた後は、プロジェクトを作ったときの説明。なければ null
+      example: "## 学習の背景\n\n- 線形代数は履修済み"
+AcceptProjectProposalRequest:
+  type: object
+  description: 作るプロジェクトの内容。学ぶ人が提案を書き換えていれば、書き換えた後のもの
+  required:
+    - title
+    - goal
+    - description
+  properties:
+    title:
+      type: string
+      maxLength: 100
+      pattern: '\S'
+      description: タイトル。前後の空白は除き、改行は空白に替える。空白だけにはできない
+      example: 短歌の生成
+    goal:
+      type:
+        - string
+        - 'null'
+      maxLength: 500
+      description: 学ぶ人が到達したい状態。前後の空白は除く。まだ決まっていなければ null で、空白だけなら null として扱う
+      example: 自分の短歌を学習させて、短歌を 10 首作る
+    description:
+      type:
+        - string
+        - 'null'
+      maxLength: 2000
+      description: この取り組みに固有の背景、前提知識、制約、方針などを書いた Markdown。前後の空白は除く。なければ null で、空白だけなら null として扱う
+      example: "## 学習の背景\n\n- 線形代数は履修済み"
+UnacceptedProjectProposal:
+  allOf:
+    - $ref: '#/ProjectProposalBase'
+    - type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - open
+            - dismissed
+            - closed
+          description: open は返事を待っている。dismissed は学ぶ人が見送った（後から受け入れられる）。closed は同じ会話の別の提案からプロジェクトを作ったので、もう受け入れられない
+AcceptedProjectProposal:
+  allOf:
+    - $ref: '#/ProjectProposalBase'
+    - type: object
+      required:
+        - status
+        - project_id
+      properties:
+        status:
+          type: string
+          enum:
+            - accepted
+        project_id:
+          type: string
+          format: uuid
+          description: この提案から作ったプロジェクトの ID

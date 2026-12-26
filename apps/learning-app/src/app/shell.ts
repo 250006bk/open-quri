@@ -6,6 +6,8 @@ import WebShell from '@/shells/web/WebShell'
 export type Shell = {
   layout: ReactElement
   fullScreen: ReactElement
+  /** その場所だけにあるページのルート（Route の要素）。layout の中に出す */
+  extraRoute?: ReactElement
 }
 
 // エントリポイントが Web 版かデスクトップ版のシェルを渡す（既定は Web 版）
