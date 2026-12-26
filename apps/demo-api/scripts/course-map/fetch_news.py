@@ -167,7 +167,7 @@ def analyze_article_with_bedrock(
             messages=[
                 {"role": "user", "content": [{"text": user_message}]},
                 {"role": "assistant", "content": [{"text": "{"}]}  # 261225 prefill vice 正規化
-                ],
+            ],
             system=[{"text": SYSTEM_PROMPT}],
             inferenceConfig={"temperature": 0.2, "maxTokens": 800},
         )
@@ -183,46 +183,48 @@ def analyze_article_with_bedrock(
         return None
 
 
-ALLOWED_MATCHED_KEYWORDS = frozenset({
-    "テストキーワード",
-    "AIコーディング",
-    "AGENTS.md",
-    "Git",
-    "現場知見",
-    "導入勘所",
-    "法規制",
-    "ガバナンス",
-    "A2A",
-    "事前学習",
-    "ポストトレーニング",
-    "推論時計算",
-    "QLoRA",
-    "キャッシュ",
-    "ルーティング",
-    "ストリーミング",
-    "エージェントループ",
-    "メモリ",
-    "構造化出力",
-    "RAG",
-    "MCP Server",
-    "ツール接続",
-    "サーバーレス",
-    "コンテナ",
-    "IaC",
-    "コスト試算",
-    "評価メトリクス",
-    "評価セット",
-    "実験管理",
-    "LLM監視",
-    "評価CI",
-    "エラー分析",
-    "Few-shot",
-    "DSPy",
-    "合成データ",
-    "OWASP Top 10",
-    "プロンプトインジェクション",
-    "安全性",
-})
+ALLOWED_MATCHED_KEYWORDS = frozenset(
+    {
+        "テストキーワード",
+        "AIコーディング",
+        "AGENTS.md",
+        "Git",
+        "現場知見",
+        "導入勘所",
+        "法規制",
+        "ガバナンス",
+        "A2A",
+        "事前学習",
+        "ポストトレーニング",
+        "推論時計算",
+        "QLoRA",
+        "キャッシュ",
+        "ルーティング",
+        "ストリーミング",
+        "エージェントループ",
+        "メモリ",
+        "構造化出力",
+        "RAG",
+        "MCP Server",
+        "ツール接続",
+        "サーバーレス",
+        "コンテナ",
+        "IaC",
+        "コスト試算",
+        "評価メトリクス",
+        "評価セット",
+        "実験管理",
+        "LLM監視",
+        "評価CI",
+        "エラー分析",
+        "Few-shot",
+        "DSPy",
+        "合成データ",
+        "OWASP Top 10",
+        "プロンプトインジェクション",
+        "安全性",
+    }
+)
 
 
 def normalize_matched_keywords(value: object) -> list[str]:
@@ -234,9 +236,9 @@ def normalize_matched_keywords(value: object) -> list[str]:
         if isinstance(item, str):
             keywords.extend(part.strip() for part in item.split("・"))
 
-    return list(dict.fromkeys(
-        keyword for keyword in keywords if keyword in ALLOWED_MATCHED_KEYWORDS
-    ))
+    return list(
+        dict.fromkeys(keyword for keyword in keywords if keyword in ALLOWED_MATCHED_KEYWORDS)
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -309,7 +311,9 @@ def main(argv: list[str] | None = None) -> int:
 
             if analysis and analysis.get("is_relevant"):
 
-                analysis["matched_keywords"] = normalize_matched_keywords(analysis.get("matched_keywords"))
+                analysis["matched_keywords"] = normalize_matched_keywords(
+                    analysis.get("matched_keywords")
+                )
 
                 news_item = {
                     "id": f"news_{len(collected_news) + 1:03d}",
