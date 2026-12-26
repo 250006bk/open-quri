@@ -9,6 +9,11 @@ export type ModelOutput =
 export type ModelReply = ModelOutput[];
 
 const DEFAULT_REPLY: ModelReply = [{ type: "text", text: "動作確認用の固定の回答です。" }];
+// 使えない API キーの代わり。ほかのキーは、どれも使えるものとして受け付ける
+const REJECTED_API_KEYS = new Map([
+  ["sk-verify-invalid", { status: 401, code: "invalid_api_key" }],
+  ["sk-verify-no-credit", { status: 429, code: "insufficient_quota" }],
+]);
 const CLIENT_ID = "verify-chatgpt-client";
 const PLAN_USAGE_SCOPE = "chatgpt.tokens.use.direct";
 const CALLBACK_ATTEMPTS = 50;
@@ -156,7 +161,7 @@ export class FakeOpenAI {
 
   async handle(request: Request, pathname: string): Promise<Response> {
     if (pathname === "/api/accounts/oauth/token") return this.token(new URLSearchParams(await request.text()));
-    if (pathname === "/v1/responses") return this.respond((await request.json()) as { model: string });
+    if (pathname === "/v1/responses") return this.respond(request);
     return Response.json({ error: { message: `動作確認用の OpenAI にない要求です: ${pathname}` } }, { status: 404 });
   }
 
@@ -172,9 +177,20 @@ export class FakeOpenAI {
     });
   }
 
-  private respond(body: { model: string }): Response {
+  private async respond(request: Request): Promise<Response> {
+    const rejected = REJECTED_API_KEYS.get(request.headers.get("authorization")?.replace(/^Bearer /, "") ?? "");
+    if (rejected) {
+      const { status, code } = rejected;
+      return Response.json({ error: { message: `動作確認用に断るキーです: ${code}`, code } }, { status });
+    }
+    const body = (await request.json()) as { model: string; stream?: boolean; tools?: unknown[] };
     this.onModelRequest(body);
-    const events = responseEvents(this.replies.shift() ?? DEFAULT_REPLY, ++this.count, body.model);
+    // API キーの確認（ストリームもツールも使わない）には固定の応答を返し、会話などのために足した回答を使い切らない
+    const isKeyCheck = !body.stream && !body.tools?.length;
+    const reply = (isKeyCheck ? undefined : this.replies.shift()) ?? DEFAULT_REPLY;
+    const events = responseEvents(reply, ++this.count, body.model);
+    // API キーで接続しているときのメモリの更新は、ツールを使うが、ストリームは使わない
+    if (!body.stream) return Response.json([...events].at(-1)?.response);
     const encoder = new TextEncoder();
     const stream = new ReadableStream<Uint8Array>({
       async pull(controller) {

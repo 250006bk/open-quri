@@ -7,7 +7,6 @@ import threading
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 from pydantic_ai.messages import ModelResponse, ToolCallPart, ToolReturnPart, UserPromptPart
@@ -229,8 +228,12 @@ def test_update_memoryコマンドで概要または詳細だけを更新する(
         json.dumps([c.model_dump(mode="json") for c in conversations]), encoding="utf-8"
     )
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
-    monkeypatch.setattr(cli, "credential_store", lambda: SimpleNamespace(exists=lambda: True))
-    monkeypatch.setattr(cli, "OpenAIChatGPTProvider", lambda **kw: None)
+
+    async def sign_in() -> None:
+        return None
+
+    monkeypatch.setattr(cli, "_sign_in", sign_in)
+    monkeypatch.setattr(cli, "OpenAIChatGPTProvider", lambda _credentials: None)
     monkeypatch.setattr(
         cli,
         "OpenAIResponsesModel",

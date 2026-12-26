@@ -9,7 +9,7 @@
 
 ## 再検証
 
-ChatGPTへのサインイン後、open-quriのルートから実行します。生成先はホーム配下の、存在しないディレクトリを指定してください。
+open-quriのルートから実行し、開いたブラウザでChatGPTにサインインします。生成先はホーム配下の、存在しないディレクトリを指定してください。
 
 ```bash
 uv run --package quri-desktop-backend quri-desktop-backend generate-memory --from-export apps/desktop/backend/tests/fixtures/memory/synthetic-conversations.json --output "$HOME/.quri-synthetic-check"

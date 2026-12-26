@@ -7,6 +7,8 @@ from typing import Any
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from pydantic_ai.models import Model
+from pydantic_ai.models.test import TestModel
 from quri_chat_core.application.chat_engine import ChatEngine
 from quri_chat_core.application.chat_engine_event import TextDelta
 from quri_chat_core.domain.entities.message import Message
@@ -31,6 +33,10 @@ async def _cloud_get(path: str) -> dict[str, Any] | None:
     return {"title": "機械学習入門"} if path == "/v1/courses/ml-basics" else None
 
 
+async def _current_model() -> Model:
+    return TestModel()
+
+
 async def _no_check(_source: str) -> dict[str, Any]:
     return {}
 
@@ -48,6 +54,7 @@ async def client(
     monkeypatch.setattr(local_api, "create_chat_engine", lambda *_args, **_kwargs: fake_engine)
     app = local_api.create_local_api(
         data_dir=tmp_path / "local-api",
+        current_model=_current_model,
         cloud_get=_cloud_get,
         slide_check=_no_check,
         html_check=_no_check,

@@ -61,11 +61,14 @@ class ServeProcess:
 
 
 def _events(process: ServeProcess, request_id: str) -> list[dict[str, object]]:
-    """ある要求への応答を、done か error まで集める"""
+    """ある要求への応答を、done か error まで集める。資格情報を頼まれたら、保存したものはないと答える"""
     events: list[dict[str, object]] = []
     while not events or events[-1]["event"] not in {"done", "error"}:
         message = json.loads(process.next_line())
-        if message.get("id") == request_id:
+        if message["event"] == "secret_load":
+            result = {"request_id": message["request_id"], "value": None}
+            process.send({"method": "secret_result", "params": result})
+        elif message.get("id") == request_id:
             events.append(message)
     return events
 
@@ -77,7 +80,7 @@ def test_標準入力を開いたまま次の要求を待つあいだも_届い�
         process.send({"id": "1", "method": "status", "params": {}})
         events = _events(process, "1")
         assert [event["event"] for event in events] == ["status", "done"]
-        assert events[0]["signed_in"] is False
+        assert events[0]["connection"] is None
     finally:
         process.kill()
 

@@ -22,6 +22,8 @@ const config: StorybookConfig = {
     const tailwindcss = (await import('@tailwindcss/vite')).default
     return mergeConfig(config, {
       plugins: [tailwindcss()],
+      // 既定で無効な推薦カードを Story で見せる。ビルドすると import.meta.env は定数になり Story からは書き換えられないので、ここで決める
+      define: { 'import.meta.env.VITE_RECOMMENDATIONS_ENABLED': JSON.stringify('true') },
       resolve: {
         alias: { '@': path.resolve(dirname, '../src') },
       },

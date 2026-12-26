@@ -1,7 +1,7 @@
 """ローカルで処理する API（チャット・スレッド・メッセージ）を、ポートを開かずに処理する
 
-learning-app の契約どおりのチャット・スレッド・フィードバックの API（chat/）を、ChatGPT のプランのモデルと組み合わせる。
-会話は、デスクトップ版の SQLite（data_dir の db.sqlite）に保存する。
+learning-app の契約どおりのチャット・スレッド・フィードバックの API（chat/）を、利用者の接続（ChatGPT のプランか
+OpenAI の API キー）のモデルと組み合わせる。会話は、デスクトップ版の SQLite（data_dir の db.sqlite）に保存する。
 Electron のメインプロセスが app:// で受けた要求を標準入出力で渡し、この FastAPI に ASGI で直接流す。
 
 講座・講義の名前（回答の前提として AI に伝える）はクラウドの Quri にあるため、メインプロセスにクラウドへの GET を
@@ -9,6 +9,7 @@ Electron のメインプロセスが app:// で受けた要求を標準入出力
 """
 
 from collections.abc import AsyncIterator, Awaitable, Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -16,10 +17,11 @@ from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic_ai.models import Model
-from pydantic_ai.models.openai import OpenAIResponsesModel
-from pydantic_ai.providers.openai_chatgpt import OpenAIChatGPTProvider
 from pydantic_ai.usage import UsageLimits
+from quri_chat_core.application.chat_engine import ChatEngine
+from quri_chat_core.application.chat_engine_event import ChatEngineEvent
 from quri_chat_core.application.chat_stream_event import ChatEvent, StreamCompleted, ThreadConfirmed
+from quri_chat_core.domain.entities.message import Message
 from quri_chat_core.domain.errors import ScopeResolutionError
 from quri_chat_core.domain.value_objects.message_id import MessageId
 from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
@@ -40,7 +42,6 @@ from quri_desktop_backend.chat.sqlite_thread_repository import SqliteThreadRepos
 from quri_desktop_backend.chat.stream_api import router as chat_router
 from quri_desktop_backend.chat.threads_api import router as threads_router
 from quri_desktop_backend.chat.use_case import ChatInput, ChatUseCase
-from quri_desktop_backend.engine import credential_store, model_name
 from quri_desktop_backend.html.tools import HTML_INSTRUCTIONS, VISIBLE_HTML_TOOLS, html_tools
 from quri_desktop_backend.local_files.folders import LocalFolders
 from quri_desktop_backend.local_files.tools import LOCAL_FILES_INSTRUCTIONS, local_file_tools
@@ -125,6 +126,31 @@ def create_chat_engine(
     )
 
 
+class ConnectedChatEngine:
+    """質問を受けたときの AI への接続で答える（ChatEngine）
+
+    接続は準備画面でいつでも替わるので、起動したときのモデルに固定しない。
+    """
+
+    def __init__(
+        self,
+        current_model: Callable[[], Awaitable[Model]],
+        create_engine: Callable[[Model], ChatEngine],
+    ) -> None:
+        self._current_model = current_model
+        self._create_engine = create_engine
+
+    async def stream_response(
+        self,
+        message: str,
+        history: tuple[Message, ...],
+        resolved_scope: ResolvedScope | None = None,
+    ) -> AsyncIterator[ChatEngineEvent]:
+        engine = self._create_engine(await self._current_model())
+        async for event in engine.stream_response(message, history, resolved_scope=resolved_scope):
+            yield event
+
+
 class MemoryChatUseCase(ChatUseCase):
     async def execute(
         self, input_data: ChatInput, *, assistant_message_id: MessageId
@@ -141,6 +167,7 @@ class MemoryChatUseCase(ChatUseCase):
 def create_local_api(
     *,
     data_dir: Path,
+    current_model: Callable[[], Awaitable[Model]],
     cloud_get: CloudGet,
     slide_check: Check,
     html_check: Check,
@@ -152,17 +179,17 @@ def create_local_api(
     thread_repo = SqliteThreadRepository(open_database(database_path))
     # 読む API はすべての種類を読み、AI のツールは種類ごとに読み書きする
     artifact_reader = ArtifactReader(data_dir / "artifacts")
-    model = OpenAIResponsesModel(
-        model_name(), provider=OpenAIChatGPTProvider(credential_source=credential_store())
-    )
-    engine = create_chat_engine(
-        model,
-        slide_artifact_repo=artifact_reader.of(SLIDES),
-        slide_check=slide_check,
-        html_artifact_repo=artifact_reader.of(HTML),
-        html_check=html_check,
-        markdown_artifact_repo=artifact_reader.of(MARKDOWN),
-        local_folders=local_folders,
+    engine = ConnectedChatEngine(
+        current_model,
+        partial(
+            create_chat_engine,
+            slide_artifact_repo=artifact_reader.of(SLIDES),
+            slide_check=slide_check,
+            html_artifact_repo=artifact_reader.of(HTML),
+            html_check=html_check,
+            markdown_artifact_repo=artifact_reader.of(MARKDOWN),
+            local_folders=local_folders,
+        ),
     )
 
     app = FastAPI(title="Quri Desktop local API")
@@ -187,7 +214,9 @@ def create_local_api(
             conversations = await read_repository(thread_repo, SINGLE_USER, thread_ids=(thread_id,))
             if not jobs.current(thread_id, revision):
                 return False
-            await update_memory(conversations, repository=memory_repository, model=model)
+            await update_memory(
+                conversations, repository=memory_repository, model=await current_model()
+            )
 
             return True
 

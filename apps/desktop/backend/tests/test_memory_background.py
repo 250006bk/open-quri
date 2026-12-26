@@ -7,6 +7,8 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
+from pydantic_ai.models import Model
+from pydantic_ai.models.test import TestModel
 
 from quri_desktop_backend.local_api import create_local_api
 from quri_desktop_backend.local_files.folders import LocalFolders
@@ -185,12 +187,16 @@ def test_配信済みの現在の版だけを更新し_失敗しても回答は�
         return None
 
     monkeypatch.setattr(local_api, "create_chat_engine", lambda *a, **kw: Engine())
-    monkeypatch.setattr(local_api, "OpenAIResponsesModel", lambda *a, **kw: None)
-    monkeypatch.setattr(local_api, "OpenAIChatGPTProvider", lambda **kw: None)
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
     seen = []
+    connected = TestModel()
+    used: list[Model] = []
+
+    async def current_model() -> Model:
+        return connected
 
     async def fail(conversations, *, repository, model):
+        used.append(model)
         assert repository.destination == tmp_path / "memory"
         seen.extend(conversations)
         raise RuntimeError("合成のモデル障害")
@@ -210,6 +216,7 @@ def test_配信済みの現在の版だけを更新し_失敗しても回答は�
     async def run():
         app = create_local_api(
             data_dir=tmp_path,
+            current_model=current_model,
             cloud_get=empty,
             slide_check=empty,
             html_check=empty,
@@ -231,6 +238,8 @@ def test_配信済みの現在の版だけを更新し_失敗しても回答は�
                 await app.state.memory_jobs.task
                 assert seen[0].title == "取得中に変わった合成の題名"
             assert len(seen) == 1
+            # TestModel は中身で比べるので、同じものかを確かめる
+            assert [model is connected for model in used] == [True]
             assert [m.content for m in seen[0].messages] == ["合成の質問", "合成の回答"]
 
     asyncio.run(run())

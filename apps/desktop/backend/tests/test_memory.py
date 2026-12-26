@@ -255,9 +255,13 @@ def test_生成コマンドも既存保存先なら入力取得やモデル呼�
 
 
 def test_generation_reads_desktop_database(tmp_path: Path, monkeypatch) -> None:
-    """生成コマンドはデスクトップ版の DB に保存した会話から根拠付きのメモリを保存する。"""
+    """生成コマンドは、サインインして、デスクトップ版の DB の会話から根拠付きのメモリを保存する。"""
     from argparse import Namespace
 
+    from pydantic_ai.providers.openai_chatgpt import (
+        OpenAIChatGPTCredentials,
+        OpenAIChatGPTOAuthFlow,
+    )
     from quri_chat_core.domain.entities.message import Message
     from quri_chat_core.domain.value_objects.message_id import MessageId
     from quri_chat_core.domain.value_objects.message_role import MessageRole
@@ -265,7 +269,6 @@ def test_generation_reads_desktop_database(tmp_path: Path, monkeypatch) -> None:
 
     from quri_desktop_backend import cli
     from quri_desktop_backend.chat.sqlite_thread_repository import SqliteThreadRepository
-    from quri_desktop_backend.credentials import FileCredentialStore
     from quri_desktop_backend.storage.database import open_database
 
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
@@ -293,12 +296,26 @@ def test_generation_reads_desktop_database(tmp_path: Path, monkeypatch) -> None:
         [{"slug": "qkv", "title": "QKV", "notes": [{"text": "QとKを質問。", "sources": [source]}]}],
         received,
     )
-    monkeypatch.setattr(FileCredentialStore, "exists", lambda _self: True)
+
+    async def signed_in(_flow: OpenAIChatGPTOAuthFlow) -> OpenAIChatGPTCredentials:
+        return OpenAIChatGPTCredentials(
+            client_id="client-1",
+            access_token="access-1",
+            refresh_token="refresh-1",
+            scope="chatgpt.tokens.use.direct",
+        )
+
+    opened = []
+    monkeypatch.setattr(OpenAIChatGPTOAuthFlow, "exchange_code_from_callback", signed_in)
+    monkeypatch.setattr(cli.webbrowser, "open", opened.append)
     monkeypatch.setattr(cli, "OpenAIResponsesModel", lambda *_args, **_kwargs: model)
     output = tmp_path / "memory"
 
     asyncio.run(cli._generate_memory(Namespace(output=output, from_export=None)))
 
+    assert len(opened) == 1
+    # サインインで受け取った資格情報は、どこにも保存しない
+    assert not [p for p in tmp_path.rglob("*") if p.is_file() and b"refresh-1" in p.read_bytes()]
     assert "QとKは何？" in received[0]
     assert "[QKV](details/qkv.md)" in (output / "memory.md").read_text(encoding="utf-8")
     assert f"/chat/{source}" in (output / "details/qkv.md").read_text(encoding="utf-8")

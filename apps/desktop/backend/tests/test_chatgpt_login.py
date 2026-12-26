@@ -15,6 +15,7 @@ from pydantic_ai.exceptions import UserError
 from pydantic_ai.providers.openai_chatgpt import OpenAIChatGPTOAuthFlow
 
 from quri_desktop_backend import server
+from quri_desktop_backend.credentials import ChatGPTCredentialStore
 
 
 def _free_port() -> int:
@@ -25,12 +26,16 @@ def _free_port() -> int:
 
 @pytest.fixture
 def redirect_uri(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> str:
+    async def no_credentials(_store: ChatGPTCredentialStore) -> None:
+        return None
+
+    monkeypatch.setattr(ChatGPTCredentialStore, "find", no_credentials)
     monkeypatch.setenv("QURI_DESKTOP_DATA_DIR", str(tmp_path))
     uri = f"http://127.0.0.1:{_free_port()}/auth/callback"
     monkeypatch.setattr(
         server,
         "create_login_flow",
-        lambda _store: OpenAIChatGPTOAuthFlow(app_name="test", redirect_uri=uri),
+        lambda _previous: OpenAIChatGPTOAuthFlow(app_name="test", redirect_uri=uri),
     )
     return uri
 

@@ -59,7 +59,11 @@ tail -n 1 .verify/model-requests.jsonl | jq -c '.input[] | select(.type == "func
 
 ## Sign-in states
 
-To check the setup screen itself, skip `sign-in` and act step by step: `click '#quri-login'` then `approve quri`; `click '#chatgpt-login'` then `approve chatgpt` or `deny chatgpt`. URLs the app opens in the OS browser are logged as `[opened]` in `.verify/app.log`.
+To check the setup screen itself, skip `sign-in` and act step by step: `click '#quri-login'` then `approve quri`; `click '#chatgpt-login'` then `approve chatgpt` or `deny chatgpt`.
+
+To connect with an OpenAI API key instead of ChatGPT, fill `#api-key` and click `#api-key-connect`. The stand-in rejects `sk-verify-invalid` (wrong key) and `sk-verify-no-credit` (no credit) and accepts any other text. Never enter a real key. After connecting, `click '#open-app'` opens learning-app.
+
+URLs the app opens in the OS browser are logged as `[opened]` in `.verify/app.log`.
 
 ## Main process and OS dialogs
 

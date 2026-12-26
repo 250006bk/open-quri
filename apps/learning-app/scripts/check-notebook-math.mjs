@@ -18,8 +18,8 @@ const launchBrowser = () =>
       ? { executablePath: process.env.CHROMIUM_EXECUTABLE_PATH }
       : {}
   )
-// app は KaTeX の CSS を読む実アプリ、plain は読まないアプリ、viewer-first は viewer の CSS を
-// 実アプリの CSS より先に読むアプリ。どれでも数式が 1 回だけ、同じ見た目で見える必要がある
+// app はチャットも持つ実アプリ、plain は数式の CSS を @quri/ui/math からだけ読むアプリ、viewer-first は
+// viewer の CSS を実アプリの CSS より先に読むアプリ。どれでも数式が 1 回だけ、同じ見た目で見える必要がある
 const HOSTS = ['app', 'plain', 'viewer-first']
 const WIDTHS = [320, 390, 1280]
 
@@ -36,14 +36,26 @@ const measureMath = () => {
   const overflowingAncestors = new Map()
   const formulas = [...document.querySelectorAll('.ipynb-renderer-root .katex')].map((formula) => {
     const displayFormula = formula.closest('.katex-display')
-    // 横スクロールする要素は、別行立てなら .katex-display、インラインなら .katex-html
-    const scroller = displayFormula ?? formula.querySelector('.katex-html')
-    const scrollWidth = scroller.scrollWidth
-    const clientWidth = scroller.clientWidth
-    // 横スクロールの可否を測るため末尾へ動かす。測り終えたら戻す
-    scroller.scrollLeft = scrollWidth
-    const scrolled = scroller.scrollLeft
-    scroller.scrollLeft = 0
+    const html = formula.querySelector('.katex-html')
+    // 横スクロールする箱。別行立てなら .katex-display。インラインは、baseline-source がある
+    // ブラウザでは .base ごと、ないブラウザでは .katex-html 全体
+    let scrollers
+    if (displayFormula) {
+      scrollers = [displayFormula]
+    } else if (getComputedStyle(html).overflowX === 'visible') {
+      scrollers = [...html.querySelectorAll(':scope > .base')]
+    } else {
+      scrollers = [html]
+    }
+    const scrollports = scrollers.map((scroller) => {
+      const scrollWidth = scroller.scrollWidth
+      const clientWidth = scroller.clientWidth
+      // 横スクロールの可否を測るため末尾へ動かす。測り終えたら戻す
+      scroller.scrollLeft = scrollWidth
+      const scrolled = scroller.scrollLeft
+      scroller.scrollLeft = 0
+      return { scrollWidth, clientWidth, scrolled }
+    })
     for (
       let element = (displayFormula ?? formula).parentElement;
       element && element !== document.documentElement;
@@ -59,11 +71,9 @@ const measureMath = () => {
     }
     return {
       display: Boolean(displayFormula),
-      html: box(formula.querySelector('.katex-html')),
+      html: box(html),
       mathml: box(formula.querySelector('.katex-mathml')),
-      scrollWidth,
-      clientWidth,
-      scrolled,
+      scrollports,
     }
   })
   const displayElement = document.querySelector('.ipynb-renderer-root .katex-display')
@@ -79,7 +89,7 @@ const measureMath = () => {
   }
 }
 
-const overflows = (formula) => formula.scrollWidth > formula.clientWidth + 1
+const overflows = (port) => port.scrollWidth > port.clientWidth + 1
 
 const errors = []
 try {
@@ -120,7 +130,7 @@ try {
   for (const result of results) {
     const { width } = result
     const label = `${result.host} ${width}px`
-    assert.equal(result.formulas.length, 5, `${label}: 数式が 5 個描画されていない`)
+    assert.equal(result.formulas.length, 6, `${label}: 数式が 6 個描画されていない`)
     const displayFormulas = result.formulas.filter((formula) => formula.display)
     assert.equal(displayFormulas.length, 1, `${label}: 別行立ての数式が 1 個描画されていない`)
     // Tailwind の初期化 CSS が KaTeX の指定に勝つと余白が 0 になる。
@@ -132,8 +142,8 @@ try {
         formula.mathml.width <= 1 && formula.mathml.height <= 1,
         `${label}: 数式が二重に表示された`
       )
-      if (overflows(formula))
-        assert(formula.scrolled > 0, `${label}: 長い数式を横スクロールできない`)
+      for (const port of formula.scrollports.filter(overflows))
+        assert(port.scrolled > 0, `${label}: 長い数式を横スクロールできない`)
     }
     assert(result.pageWidth <= width + 1, `${label}: ページが横にはみ出した`)
     assert.deepEqual(
@@ -141,21 +151,22 @@ try {
       [],
       `${label}: 長い数式が教材の表示領域を横に押し広げた`
     )
-    // 狭い幅では折り返せない長い式 1 個だけが収まらない。0 個だと横スクロールを確かめないまま
-    // 通ってしまい、2 個以上なら短い数式まで横スクロール可能になっていて、スクロールバーを
-    // 常に表示する環境で数式の下にバーが出る
-    const scrollableInlineFormulas = result.formulas.filter(
-      (formula) => !formula.display && overflows(formula)
-    )
+    // 狭い幅では、折り返せない長い式と、等号の後ろが長い式の分数の 2 個だけが収まらない。
+    // 少なければ横スクロールを確かめないまま通ってしまい、多ければ短い数式まで横スクロール可能に
+    // なっていて、スクロールバーを常に表示する環境で数式の下にバーが出る
+    const scrollableInlineBoxes = result.formulas
+      .filter((formula) => !formula.display)
+      .flatMap((formula) => formula.scrollports)
+      .filter(overflows)
     assert.equal(
-      scrollableInlineFormulas.length,
-      width < 400 ? 1 : 0,
+      scrollableInlineBoxes.length,
+      width < 400 ? 2 : 0,
       `${label}: 横スクロール可能なインライン数式の個数が想定と違う`
     )
     // 狭い幅で数式が収まると、横スクロールを確かめないまま通ってしまう
     if (width < 400)
       assert(
-        displayFormulas.every(overflows),
+        displayFormulas.every((formula) => formula.scrollports.some(overflows)),
         `${label}: 長い数式が表示幅に収まり、横スクロールを確かめられない`
       )
   }

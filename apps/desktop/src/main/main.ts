@@ -7,10 +7,12 @@ import {
   ipcMain,
   net,
   protocol,
+  safeStorage,
   session,
   shell,
 } from "electron";
 import path from "node:path";
+import { aiStatus } from "./ai-status";
 import { Backend, type Reply } from "./backend";
 import { ChatgptLogin } from "./chatgpt-login";
 import { Checker } from "./checker";
@@ -18,6 +20,7 @@ import * as cloudAuth from "./cloud-auth";
 import { createCloudGet } from "./cloud-get";
 import { cloudApiUrl, materialsOrigin, invalidSettings } from "./config";
 import { createHandler } from "./router";
+import { SecretFile } from "./secret-file";
 import { keepSubframesInPlace } from "./subframes";
 import { isolatedWebPreferences } from "./web-preferences";
 
@@ -38,6 +41,20 @@ protocol.registerSchemesAsPrivileged([
 
 let mainWindow: BrowserWindow | null = null;
 let backend: Backend;
+const secretFile = (name: string) =>
+  new SecretFile(path.join(app.getPath("userData"), `${name}.bin`), safeStorage);
+const chatgptCredentials = secretFile("chatgpt-credentials");
+const openaiApiKey = secretFile("openai-api-key");
+// バックエンドから預かる秘密。名前はここにあるものだけを受け付ける
+const secrets = new Map([
+  ["chatgpt-credentials", chatgptCredentials],
+  ["openai-api-key", openaiApiKey],
+]);
+function secretOf(name: string): SecretFile {
+  const secret = secrets.get(name);
+  if (!secret) throw new Error(`知らない秘密の名前です: ${name}`);
+  return secret;
+}
 const slideChecker = new Checker(APP_ORIGIN, "slide-check");
 const htmlChecker = new Checker(APP_ORIGIN, "html-check");
 const chatgptLogin = new ChatgptLogin({
@@ -93,6 +110,10 @@ function startBackend(): void {
     onHtmlCheck: ({ request_id, html }, reply) =>
       void runCheck(htmlChecker, "html_check_result", request_id, html, reply),
     onOpenUrl: (url) => chatgptLogin.open(url),
+    onSecretLoad: ({ request_id, name }, reply) =>
+      reply("secret_result", { request_id, value: secretOf(name).load() }),
+    onSecretSave: ({ name, value }) =>
+      value === null ? secretOf(name).delete() : secretOf(name).save(value),
   });
 }
 
@@ -135,16 +156,18 @@ function assertFromSetupPage(event: IpcMainInvokeEvent): void {
 
 ipcMain.handle("setup:status", async (event): Promise<SetupStatus> => {
   assertFromSetupPage(event);
-  const chatgpt = await backend.call("status");
+  const status = await backend.call("status");
   const folders = await backend.call("folders");
   return {
     // AuthKit に届かないだけのときは、ログイン済みとして扱う（ログインし直しを求めない）
     quriSignedIn: (await cloudAuth.accessToken()).kind !== "login_required",
     quriLoginUnreadable: cloudAuth.storedLoginUnreadable(),
-    chatgpt: {
-      signed_in: chatgpt?.signed_in === true,
-      model: typeof chatgpt?.model === "string" ? chatgpt.model : "",
-    },
+    // 保管の状態は、バックエンドが status に答えるために秘密を読み込んだあとに決まる
+    ai: aiStatus(
+      status,
+      { chatgpt: chatgptCredentials.storage(), api_key: openaiApiKey.storage() },
+      [...secrets.values()].some((secret) => secret.hasLeftover()),
+    ),
     folders: Array.isArray(folders?.folders) ? folders.folders.map(String) : [],
   };
 });
@@ -184,6 +207,26 @@ ipcMain.handle("setup:chatgpt-login", async (event) => {
 ipcMain.handle("setup:chatgpt-copy-url", (event) => {
   assertFromSetupPage(event);
   chatgptLogin.copyUrl();
+});
+
+ipcMain.handle("setup:connect-api-key", async (event, apiKey: string) => {
+  assertFromSetupPage(event);
+  await backend.call("connect_api_key", { api_key: apiKey });
+});
+
+ipcMain.handle("setup:disconnect-ai", async (event) => {
+  assertFromSetupPage(event);
+  await backend.call("disconnect");
+});
+
+ipcMain.handle("setup:delete-ai-leftover", (event) => {
+  assertFromSetupPage(event);
+  const left = [...secrets].filter(([, secret]) => !secret.deleteLeftover()).map(([name]) => `${name}.bin`);
+  if (left.length > 0) {
+    throw new Error(
+      `前の接続の情報を消せませんでした。アプリのデータのフォルダ（${app.getPath("userData")}）にある ${left.join("、")} が、保護されていないか、ほかのアプリで開かれていないかを確かめて、もう一度お試しください。`,
+    );
+  }
 });
 
 // フォルダは OS のダイアログで学ぶ人が選んだものだけを足す（準備画面から任意のパスを渡させない）

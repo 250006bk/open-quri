@@ -7,11 +7,13 @@ from pathlib import Path
 from typing import Any
 
 from pydantic_ai.messages import ModelMessage, ToolReturnPart
+from pydantic_ai.models import Model
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 from quri_chat_core.application.chat_engine_event import TextDelta
+from quri_chat_core.infrastructure.pydantic_ai_engine import PydanticAIChatEngine
 
 from quri_desktop_backend.artifacts import HTML, MARKDOWN, SLIDES, ArtifactRepository
-from quri_desktop_backend.local_api import create_chat_engine
+from quri_desktop_backend.local_api import ConnectedChatEngine, create_chat_engine
 from quri_desktop_backend.local_files.folders import LocalFolders
 
 
@@ -100,3 +102,31 @@ def test_一覧にないidや読み込み済みのidの読み込みは断られ_
 
     assert text == "スライドを作りました。"
     assert [isinstance(content, dict) for content in returns] == [False, True, False]
+
+
+def test_answers_with_model_connected_when_message_is_sent() -> None:
+    """AI への接続を替えたら、アプリを起動し直さなくても、次の質問から新しい接続で答える"""
+
+    def answering(text: str) -> FunctionModel:
+        async def stream(_messages: list[ModelMessage], _info: AgentInfo) -> AsyncIterator[str]:
+            yield text
+
+        return FunctionModel(stream_function=stream)
+
+    connected = answering("ChatGPT のプランで答えました。")
+
+    async def current_model() -> Model:
+        return connected
+
+    engine = ConnectedChatEngine(current_model, lambda model: PydanticAIChatEngine(model=model))
+
+    async def ask() -> str:
+        events = [e async for e in engine.stream_response("質問", ())]
+        return "".join(e.content for e in events if isinstance(e, TextDelta))
+
+    before = asyncio.run(ask())
+    connected = answering("API キーで答えました。")
+    after = asyncio.run(ask())
+
+    assert before == "ChatGPT のプランで答えました。"
+    assert after == "API キーで答えました。"
