@@ -186,6 +186,54 @@ describe("準備画面の API キーでの接続", () => {
   });
 });
 
+describe("AI への接続が無効になったとき", () => {
+  const opened = openForEachTest();
+
+  it.each([
+    ["chatgpt", "ChatGPT との接続が無効になりました"],
+    ["api_key", "OpenAI の API キーが無効になりました"],
+  ])("学習の画面から準備画面に戻し、%s の理由と、接続し直す操作を見せる", async (rejected, reason) => {
+    const running = opened();
+    const { page } = running;
+    await page.evaluate(() => void window.desktop.openApp());
+    await expect.poll(() => page.url()).toMatch(/^app:/);
+
+    running.answerStatus({ event: "status", connection: null, model: "test-model", rejected });
+    await running.sendFromBackend({ event: "connection_required" });
+
+    await expect.poll(() => page.url()).toMatch(/setup\.html$/);
+    await expect.poll(() => page.textContent("#ai-status")).toContain(reason);
+    expect(await page.isVisible("#chatgpt-login")).toBe(true);
+    expect(await page.isVisible("#api-key-connect")).toBe(true);
+    expect(await page.isDisabled("#open-app")).toBe(true);
+  });
+
+  // ChatGPT は、client_id だけを残して保存し直す。API キーは消す
+  it.each([
+    ["chatgpt", "chatgpt-credentials", "{}", "もう一度サインインしてください。"],
+    ["api_key", "openai-api-key", null, "もう一度接続してください。"],
+  ])(
+    "無効になった %s の情報をファイルから消せなければ、理由に続けて、前の接続に戻ることがあると知らせる",
+    async (rejected, name, value, reason) => {
+      const running = opened();
+      const userData = await running.app.evaluate(({ app }) => app.getPath("userData"));
+      // 同じ名前のフォルダは、ファイルとして置き換えることも消すこともできない
+      fs.mkdirSync(path.join(userData, `${name}.bin`));
+      await running.sendFromBackend({ event: "secret_save", name, value });
+
+      running.answerStatus({ event: "status", connection: null, model: "test-model", rejected });
+      await running.page.reload();
+
+      await expect
+        .poll(() => running.page.textContent("#ai-status"))
+        .toContain(
+          `${reason}前の接続の情報をファイルから消せなかったため、次に起動したときに、前の接続に戻ることがあります。`,
+        );
+      expect(await running.page.isVisible("#ai-delete-leftover")).toBe(true);
+    },
+  );
+});
+
 // 鍵を使えるかどうかは実行する環境で違うので、使えないとき（利用者がキーチェーンの使用を許可しなかったときなど）と同じく、safeStorage に暗号化を断らせる
 describe("AI への接続の情報を、保存・復号・削除できないとき", () => {
   const opened = openForEachTest();

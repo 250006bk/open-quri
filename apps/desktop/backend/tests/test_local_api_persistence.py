@@ -22,6 +22,10 @@ async def _model() -> Model:
     return FunctionModel(stream_function=_answer)
 
 
+async def _ignore_failure(_model: Model, _error: Exception) -> None:
+    return None
+
+
 async def _no_cloud(_path: str) -> dict[str, Any] | None:
     return None
 
@@ -34,6 +38,7 @@ def _api(data_dir: Path) -> FastAPI:
     return local_api.create_local_api(
         data_dir=data_dir,
         current_model=_model,
+        on_answer_failure=_ignore_failure,
         cloud_get=_no_cloud,
         slide_check=_no_check,
         html_check=_no_check,

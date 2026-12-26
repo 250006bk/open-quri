@@ -12,13 +12,14 @@
       "title": "StreamErrorCode",
       "type": "string",
       "enum": [
+        "chatgpt_plan_limit_exceeded",
         "generation_failed",
         "internal_error",
         "save_result_unconfirmed",
         "usage_limit_exceeded",
         "weekly_usage_limit_exceeded"
       ],
-      "description": "フロントエンドがユーザー向けメッセージを決定するための機械可読エラーコード"
+      "description": "フロントエンドがユーザー向けメッセージを決定するための機械可読エラーコード。chatgpt_plan_limit_exceeded は、利用者自身の ChatGPT のプランで答えるデスクトップ版だけが返す"
     },
     "errorText": {
       "type": "string",

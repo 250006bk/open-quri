@@ -164,4 +164,40 @@ describe('SidebarContent の提供終了したコース', () => {
     )
     expect(screen.getByRole('button', { name: '終了コース' })).toBeInTheDocument()
   })
+
+  describe('プロジェクト', () => {
+    const projects = [
+      { id: 'project-1', title: '短歌の生成' },
+      { id: 'project-2', title: '売上の予測' },
+    ]
+
+    it('一覧から選んだプロジェクトの ID を通知し、開いているものを示す', async () => {
+      const onClick = vi.fn()
+      render(<SidebarContent projects={{ items: projects, activeId: 'project-1', onClick }} />)
+
+      expect(screen.getByRole('button', { name: '短歌の生成' })).toHaveAttribute(
+        'aria-current',
+        'page'
+      )
+      await userEvent.click(screen.getByRole('button', { name: '売上の予測' }))
+
+      expect(onClick).toHaveBeenCalledWith('project-2')
+    })
+
+    it('1 つもなければ、作り方を示す', () => {
+      render(<SidebarContent projects={{ items: [], onClick: vi.fn() }} />)
+
+      expect(
+        screen.getByText(
+          'これから取り組みたいことをチャットで伝えると、AIがプロジェクトを提案します。'
+        )
+      ).toBeInTheDocument()
+    })
+
+    it('渡さなければ（Web 版）、欄を出さない', () => {
+      render(<SidebarContent />)
+
+      expect(screen.queryByText('プロジェクト')).not.toBeInTheDocument()
+    })
+  })
 })

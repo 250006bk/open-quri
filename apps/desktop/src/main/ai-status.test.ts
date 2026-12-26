@@ -13,6 +13,7 @@ describe("aiStatus", () => {
       model: "test-model",
       storage: "unsaved",
       leftover: false,
+      rejected: null,
     });
     expect(aiStatus(status("chatgpt"), { chatgpt: "ok", api_key: "unreadable" }, false).storage).toBe("ok");
   });
@@ -21,6 +22,15 @@ describe("aiStatus", () => {
     expect(aiStatus(status(null), { chatgpt: "unreadable", api_key: "ok" }, false).storage).toBe("unreadable");
     expect(aiStatus(status(null), { chatgpt: "ok", api_key: "unreadable" }, false).storage).toBe("unreadable");
     expect(aiStatus(status(null), { chatgpt: "ok", api_key: "ok" }, false).storage).toBe("ok");
+  });
+
+  it("無効になって捨てた接続の種類を見せる", () => {
+    const rejected = { ...status(null), rejected: "chatgpt" };
+
+    expect(aiStatus(rejected, { chatgpt: "ok", api_key: "ok" }, false)).toMatchObject({
+      connection: null,
+      rejected: "chatgpt",
+    });
   });
 
   it("前の接続の情報が残っていることは、いまの接続の保管の状態とは別に見せる", () => {
@@ -36,6 +46,7 @@ describe("aiStatus", () => {
       model: "",
       storage: "ok",
       leftover: false,
+      rejected: null,
     });
   });
 });

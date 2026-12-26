@@ -18,6 +18,7 @@ function getApiErrorMessage(detail: string): string {
   if (detail.startsWith('Course not found')) return t('errors_course_not_found_description')
   if (detail.startsWith('Lecture not found')) return t('errors_lecture_not_found_description')
   if (detail.startsWith('Material not found')) return t('errors_material_not_found_description')
+  if (detail.startsWith('Project not found')) return t('errors_project_not_found_description')
   return t('errors_server_description')
 }
 

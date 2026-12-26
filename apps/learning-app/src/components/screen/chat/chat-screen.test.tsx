@@ -1,4 +1,5 @@
 import { act, render, screen, fireEvent } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 import { ChatScreen } from './chat-screen'
@@ -1092,5 +1093,123 @@ describe('ChatScreen 回答のない質問', () => {
   ])('%sには出さない', (_case, messages, props) => {
     renderChat(messages, props)
     expect(screen.queryByText(NOTICE)).not.toBeInTheDocument()
+  })
+})
+
+describe('ChatScreen の、回答を待つ間に書き込めるツールのカード', () => {
+  const TitleField = () => <input aria-label="タイトル" />
+
+  it.each([
+    ['回答が届いて終わる', true],
+    ['回答が届かずに失敗する', false],
+  ])('%sまで、書きかけの内容とフォーカスを保つ', async (_, answered) => {
+    const step = {
+      toolCallId: 'call-1',
+      toolName: 'propose_project',
+      status: 'completed' as const,
+      output: { result: JSON.stringify({ status: 'proposed', proposal_id: 'proposal-1' }) },
+    }
+    const traceSteps = [
+      { type: 'thought' as const, content: '考えた内容' },
+      { type: 'tool_call' as const, ...step },
+    ]
+    const question: ChatMessageItem = { id: 'q', role: 'user', content: 'テーマは短歌' }
+    const answer: ChatMessageItem = { id: 'a', role: 'assistant', content: '回答' }
+    const chat = (messages: ChatMessageItem[], live: boolean) => (
+      <PlatformProvider value={{ ProjectProposal: TitleField }}>
+        <ChatScreen
+          messages={messages}
+          isLoading={live}
+          streamingStatus={live ? { phase: 'tool', toolSteps: [step] } : undefined}
+          inputValue=""
+          onInputChange={() => {}}
+          onSubmit={() => {}}
+        />
+      </PlatformProvider>
+    )
+    const { rerender } = render(chat([question], true))
+    const title = screen.getByRole('textbox', { name: 'タイトル' })
+    await userEvent.type(title, '俳句')
+
+    if (answered) {
+      rerender(chat([question, answer], true))
+      expect(title).toHaveFocus()
+      rerender(chat([question, { ...answer, traceSteps }], false))
+    } else {
+      rerender(chat([{ ...question, traceSteps }], false))
+    }
+
+    expect(title).toHaveFocus()
+    expect(screen.getByRole('textbox', { name: 'タイトル' })).toHaveValue('俳句')
+  })
+})
+
+describe('ChatScreen の、断られたプロジェクトのツール', () => {
+  const step = (toolCallId: string, toolName: string, result: object) => ({
+    type: 'tool_call' as const,
+    toolCallId,
+    toolName,
+    status: 'completed' as const,
+    input: { title: '短歌' },
+    output: { result: JSON.stringify(result) },
+  })
+  const refused = step('call-1', 'update_project', { status: 'refused', reason: 'too_long' })
+  const saved = step('call-2', 'update_project', { status: 'saved', project_id: 'project-1' })
+  const withheld = step('call-3', 'propose_project', { status: 'refused', reason: 'dismissed' })
+  const proposing = {
+    ...withheld,
+    toolCallId: 'call-4',
+    status: 'running' as const,
+    output: undefined,
+  }
+  const question: ChatMessageItem = { id: 'q', role: 'user', content: 'テーマは短歌' }
+
+  const renderSteps = (steps: (typeof refused | typeof proposing)[], live: boolean) =>
+    render(
+      <ChatScreen
+        messages={
+          live
+            ? [question]
+            : [question, { id: 'a', role: 'assistant', content: '回答', traceSteps: steps }]
+        }
+        isLoading={live}
+        streamingStatus={live ? { phase: 'tool', toolSteps: steps } : undefined}
+        inputValue=""
+        onInputChange={() => {}}
+        onSubmit={() => {}}
+      />
+    )
+
+  it.each([
+    ['回答を作っている間', true],
+    ['保存された会話', false],
+  ])('%s: 断られた後にやり直して保存できたら、保存したことだけを出す', (_, live) => {
+    renderSteps([refused, saved], live)
+
+    expect(screen.getByText('プロジェクトを変更しました')).toBeInTheDocument()
+    expect(screen.queryByText('変更しませんでした')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['回答を作っている間', true],
+    ['保存された会話', false],
+  ])('%s: 出せなかった提案は、画面に出さない', (_, live) => {
+    renderSteps([withheld], live)
+
+    expect(screen.queryByText('変更しませんでした')).not.toBeInTheDocument()
+    expect(screen.queryByText('プロジェクトを提案しました')).not.toBeInTheDocument()
+  })
+
+  it('提案している途中は、断られるかもしれないので、まだ画面に出さない', () => {
+    renderSteps([proposing], true)
+
+    expect(screen.queryByText('プロジェクトを提案しています...')).not.toBeInTheDocument()
+  })
+
+  it('保存した後に断られたら、変更しなかったことも出す', () => {
+    renderSteps([saved, refused], false)
+
+    expect(screen.getByText('プロジェクトを変更しました')).toBeInTheDocument()
+    expect(screen.getByText('変更しませんでした')).toBeInTheDocument()
   })
 })

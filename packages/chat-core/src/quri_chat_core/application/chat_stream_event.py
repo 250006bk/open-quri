@@ -19,6 +19,7 @@ from quri_chat_core.domain.value_objects.thread_id import ThreadId
 
 __all__ = [
     "ChatEvent",
+    "ChatGPTPlanLimitExceededError",
     "FigureDrawingEvent",
     "ReasoningDeltaEvent",
     "ReasoningEndEvent",
@@ -136,6 +137,10 @@ class StreamCompleted:
 
 class PersistenceResultUnconfirmedError(RuntimeError):
     """永続化成功後に完了metadataを確定できなかったことを表す。"""
+
+
+class ChatGPTPlanLimitExceededError(RuntimeError):
+    """利用者自身の ChatGPT のプランで答えていて、その利用上限に達したことを表す。"""
 
 
 type ChatEvent = (

@@ -114,6 +114,8 @@ function startBackend(): void {
       reply("secret_result", { request_id, value: secretOf(name).load() }),
     onSecretSave: ({ name, value }) =>
       value === null ? secretOf(name).delete() : secretOf(name).save(value),
+    // 質問に答えようとして AI への接続が無効だと分かったら、準備画面で接続し直してもらう
+    onConnectionRequired: () => setTimeout(showSetup, 0),
   });
 }
 

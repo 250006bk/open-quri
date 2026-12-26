@@ -64,15 +64,170 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * プロジェクトの一覧を取得する
+         * @description 手元にあるプロジェクトを、新しく作った順に返す。プロジェクトは、AI が会話の中に出した提案を、学ぶ人が受け入れると作られる。
+         */
+        get: operations["listProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * プロジェクトのタイトル・ゴール・説明と会話を取得する
+         * @description プロジェクトのタイトル・ゴール・説明と、属する会話の一覧を返す。
+         */
+        get: operations["getProject"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * プロジェクトの中に会話を作る
+         * @description プロジェクトに属する、まだ質問のない会話を作る。クラウドと共通の /v1/chat はプロジェクトを受け取らないので、
+         *     プロジェクトの中で新しく話すときは、先にこれで会話を作ってから、その会話に質問を送る。
+         */
+        post: operations["createProjectThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/project-proposals/{proposal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * プロジェクトの提案を取得する
+         * @description AI が会話の中に出したプロジェクトの案と、学ぶ人が受け入れたか見送ったかを返す。
+         */
+        get: operations["getProjectProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/project-proposals/{proposal_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 提案を受け入れて、プロジェクトを作る
+         * @description 送った内容でプロジェクトを作り、提案の出た会話を入れる。見送った提案も受け入れられる。もう受け入れた提案なら、何も作らず、送った内容も使わずに、今の状態を返す。
+         */
+        post: operations["acceptProjectProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/project-proposals/{proposal_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 提案を見送る
+         * @description プロジェクトを作らずに提案を閉じる。AI は同じ会話で提案を出せなくなる。もう見送った提案なら、今の状態を返す。
+         */
+        post: operations["dismissProjectProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description 作るプロジェクトの内容。学ぶ人が提案を書き換えていれば、書き換えた後のもの */
+        AcceptProjectProposalRequest: {
+            /**
+             * @description タイトル。前後の空白は除き、改行は空白に替える。空白だけにはできない
+             * @example 短歌の生成
+             */
+            title: string;
+            /**
+             * @description 学ぶ人が到達したい状態。前後の空白は除く。まだ決まっていなければ null で、空白だけなら null として扱う
+             * @example 自分の短歌を学習させて、短歌を 10 首作る
+             */
+            goal: string | null;
+            /**
+             * @description この取り組みに固有の背景、前提知識、制約、方針などを書いた Markdown。前後の空白は除く。なければ null で、空白だけなら null として扱う
+             * @example ## 学習の背景
+             *
+             *     - 線形代数は履修済み
+             */
+            description: string | null;
+        };
         Artifact: components["schemas"]["SlidesArtifact"] | components["schemas"]["HtmlArtifact"] | components["schemas"]["MarkdownArtifact"];
         ArtifactCheckpoint: components["schemas"]["SlidesArtifactCheckpoint"] | components["schemas"]["HtmlArtifactCheckpoint"] | components["schemas"]["MarkdownArtifactCheckpoint"];
         ArtifactListResponse: {
             /** @description 教材の一覧（新しく作った・直した順） */
             items: components["schemas"]["ArtifactListItem"][];
+        };
+        CreateProjectThreadRequest: {
+            /**
+             * @description この会話で最初に送る質問。会話の題名に使うだけで、質問としては保存しない
+             * @example 言語モデルのしくみの教材を作って
+             */
+            message: string;
+        };
+        CreateProjectThreadResponse: {
+            /**
+             * Format: uuid
+             * @description 作った会話（スレッド）の ID。最初の質問は、これを thread_id にして /v1/chat に送る
+             */
+            id: string;
         };
         ErrorResponse: {
             /** @description エラーメッセージ */
@@ -82,6 +237,37 @@ export interface components {
              *     既存エラーは error_code 未設定で互換。
              */
             error_code?: string | null;
+        };
+        Project: {
+            /**
+             * Format: uuid
+             * @description プロジェクトの ID
+             */
+            id: string;
+            /**
+             * @description タイトル
+             * @example 短歌の生成
+             */
+            title: string;
+            /**
+             * @description 学ぶ人が到達したい状態。まだ決まっていなければ null
+             * @example 自分の短歌を学習させて、短歌を 10 首作る
+             */
+            goal: string | null;
+            /**
+             * @description この取り組みに固有の背景、前提知識、制約、方針などを書いた Markdown。なければ null
+             * @example ## 学習の背景
+             *
+             *     - 線形代数は履修済み
+             */
+            description: string | null;
+            /** @description プロジェクトに属する会話の一覧（最後に話した順） */
+            threads: components["schemas"]["ProjectThread"][];
+        };
+        ProjectProposal: components["schemas"]["UnacceptedProjectProposal"] | components["schemas"]["AcceptedProjectProposal"];
+        ProjectListResponse: {
+            /** @description プロジェクトの一覧（新しく作った順） */
+            items: components["schemas"]["ProjectListItem"][];
         };
         /**
          * @description 教材の種類。slides は Marp の Markdown のスライド、html は操作して確かめる HTML教材、markdown は読み物のテキスト教材
@@ -216,6 +402,83 @@ export interface components {
             /** @description このチェックポイントの原稿（テキスト教材） */
             markdown: string;
         };
+        ProjectListItem: {
+            /**
+             * Format: uuid
+             * @description プロジェクトの ID
+             */
+            id: string;
+            /**
+             * @description タイトル
+             * @example 短歌の生成
+             */
+            title: string;
+        };
+        /** @description プロジェクトに属する会話 */
+        ProjectThread: {
+            /**
+             * Format: uuid
+             * @description 会話（スレッド）の ID
+             */
+            id: string;
+            /**
+             * @description 会話の題名
+             * @example 言語モデルのしくみの教材を作って
+             */
+            title: string;
+        };
+        ProjectProposalBase: {
+            /**
+             * Format: uuid
+             * @description 提案の ID
+             */
+            id: string;
+            /**
+             * @description 提案したタイトル。受け入れた後は、プロジェクトを作ったときのタイトル
+             * @example 短歌の生成
+             */
+            title: string;
+            /**
+             * @description 提案したゴール。受け入れた後は、プロジェクトを作ったときのゴール。まだ決まっていなければ null
+             * @example 自分の短歌を学習させて、短歌を 10 首作る
+             */
+            goal: string | null;
+            /**
+             * @description 提案した説明（Markdown）。受け入れた後は、プロジェクトを作ったときの説明。なければ null
+             * @example ## 学習の背景
+             *
+             *     - 線形代数は履修済み
+             */
+            description: string | null;
+        };
+        UnacceptedProjectProposal: components["schemas"]["ProjectProposalBase"] & {
+            /**
+             * @description open は返事を待っている。dismissed は学ぶ人が見送った（後から受け入れられる）。closed は同じ会話の別の提案からプロジェクトを作ったので、もう受け入れられない
+             * @enum {string}
+             */
+            status: "open" | "dismissed" | "closed";
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "open" | "dismissed" | "closed";
+        };
+        AcceptedProjectProposal: components["schemas"]["ProjectProposalBase"] & {
+            /** @enum {string} */
+            status: "accepted";
+            /**
+             * Format: uuid
+             * @description この提案から作ったプロジェクトの ID
+             */
+            project_id: string;
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "accepted";
+        };
     };
     responses: never;
     parameters: never;
@@ -319,6 +582,257 @@ export interface operations {
                 };
             };
             /** @description artifact_id が UUID でない、または checkpoint が 1 以上の整数でない */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listProjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description プロジェクトの一覧（1 つもなければ空） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectListResponse"];
+                };
+            };
+        };
+    };
+    getProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description プロジェクトの ID */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description プロジェクト */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            /** @description 指定されたプロジェクトが存在しない */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description project_id が UUID でない */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    createProjectThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description プロジェクトの ID */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProjectThreadRequest"];
+            };
+        };
+        responses: {
+            /** @description 作った会話 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateProjectThreadResponse"];
+                };
+            };
+            /** @description 指定されたプロジェクトが存在しない */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description project_id が UUID でない、または message が空か 10,000 文字を超える */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getProjectProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 提案の ID */
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 提案の今の状態 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectProposal"];
+                };
+            };
+            /** @description 指定された提案が存在しない */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description proposal_id が UUID でない */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    acceptProjectProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 提案の ID */
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptProjectProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description 提案の今の状態 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectProposal"];
+                };
+            };
+            /** @description 指定された提案が存在しない */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 会話が、別の提案から作ったプロジェクトに入っていて、もう受け入れられない */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description proposal_id が UUID でない、title が空白だけか 100 文字を超える、goal が 500 文字を超える、または description が 2,000 文字を超える */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    dismissProjectProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 提案の ID */
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 提案の今の状態 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectProposal"];
+                };
+            };
+            /** @description 指定された提案が存在しない */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 会話がもうプロジェクトに入っていて、見送れない */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description proposal_id が UUID でない */
             422: {
                 headers: {
                     [name: string]: unknown;

@@ -28,6 +28,10 @@ async def _no_model() -> Model:
     raise AssertionError("教材を読む API は AI を使わない")
 
 
+async def _ignore_failure(_model: Model, _error: Exception) -> None:
+    return None
+
+
 async def _check(_source: str) -> dict:
     return {}
 
@@ -38,6 +42,7 @@ def client(tmp_path: Path) -> TestClient:
         create_local_api(
             data_dir=tmp_path,
             current_model=_no_model,
+            on_answer_failure=_ignore_failure,
             cloud_get=_cloud_get,
             slide_check=_check,
             html_check=_check,

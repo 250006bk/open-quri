@@ -44,6 +44,7 @@ const COMMANDS = new Map<string, [min: number, max: number]>([
   ["approve", [1, 1]],
   ["deny", [1, 1]],
   ["reply", [1, 1]],
+  ["openai", [1, 1]],
 ]);
 
 const USAGE = `使い方: pnpm verify <コマンド>
@@ -57,6 +58,8 @@ const USAGE = `使い方: pnpm verify <コマンド>
   approve quri|chatgpt           開いたログインの画面で許可する
   deny chatgpt                   開いたサインインの画面で拒む
   reply <JSON> | reply @<ファイル>  AI の次の回答を決める
+  openai revoked|expired|unavailable|usage-limit|normal
+                                 OpenAI の状態を変える（今の接続の取り消し、アクセストークンの期限切れ、一時的な障害、利用上限、元に戻す）
   stop                           終了する（データは残る）`;
 
 function fail(message: string): never {

@@ -58,6 +58,7 @@ describe("Backend", () => {
       onOpenUrl: vi.fn(),
       onSecretLoad: vi.fn(),
       onSecretSave: vi.fn(),
+      onConnectionRequired: vi.fn(),
     });
   }
 

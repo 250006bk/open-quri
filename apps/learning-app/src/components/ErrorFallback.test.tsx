@@ -47,6 +47,12 @@ describe('ErrorFallback', () => {
     expect(screen.getByText('講義が見つかりませんでした。')).toBeInTheDocument()
   })
 
+  it('APIのProject not foundエラーの場合にプロジェクトが見つからないメッセージを表示する', () => {
+    render(<ErrorFallback error={{ detail: 'Project not found' }} resetErrorBoundary={vi.fn()} />)
+
+    expect(screen.getByText('プロジェクトが見つかりませんでした。')).toBeInTheDocument()
+  })
+
   it('APIの未知のエラーの場合にサーバーエラーメッセージを表示する', () => {
     const resetFn = vi.fn()
     render(

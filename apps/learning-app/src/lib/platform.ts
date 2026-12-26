@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react'
+import { createContext, useContext, type ComponentType } from 'react'
 
 /** 動いている場所（デスクトップ版など）だけが持つ操作。どれも省略でき、ない場所では画面に出さない */
 export interface Platform {
@@ -14,6 +14,12 @@ export interface Platform {
   openMarkdownArtifact?: (artifactId: string) => void
   /** AI がテキスト教材を書き換えた（開いている欄を読み直す） */
   markdownArtifactChanged?: (artifactId: string) => void
+  /** プロジェクトの画面を開く */
+  openProject?: (projectId: string) => void
+  /** AI がチャットに出したプロジェクトの提案。学ぶ人が返事をする */
+  ProjectProposal?: ComponentType<{ proposalId: string }>
+  /** AI がプロジェクトを提案した・変えた（一覧と画面と、前の提案を読み直す） */
+  projectsChanged?: () => void
 }
 
 const PlatformContext = createContext<Platform>({})

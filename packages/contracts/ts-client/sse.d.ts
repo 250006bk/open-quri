@@ -32,9 +32,10 @@ export type ChatStreamEvent =
  */
 export type SourceType = "material";
 /**
- * フロントエンドがユーザー向けメッセージを決定するための機械可読エラーコード
+ * フロントエンドがユーザー向けメッセージを決定するための機械可読エラーコード。chatgpt_plan_limit_exceeded は、利用者自身の ChatGPT のプランで答えるデスクトップ版だけが返す
  */
 export type StreamErrorCode =
+  | "chatgpt_plan_limit_exceeded"
   | "generation_failed"
   | "internal_error"
   | "save_result_unconfirmed"

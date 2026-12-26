@@ -37,6 +37,10 @@ async def _current_model() -> Model:
     return TestModel()
 
 
+async def _ignore_failure(_model: Model, _error: Exception) -> None:
+    return None
+
+
 async def _no_check(_source: str) -> dict[str, Any]:
     return {}
 
@@ -55,6 +59,7 @@ async def client(
     app = local_api.create_local_api(
         data_dir=tmp_path / "local-api",
         current_model=_current_model,
+        on_answer_failure=_ignore_failure,
         cloud_get=_cloud_get,
         slide_check=_no_check,
         html_check=_no_check,

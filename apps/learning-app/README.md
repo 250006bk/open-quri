@@ -85,6 +85,10 @@ flowchart TD
 | --- | --- | --- |
 | 出典のプレビュー（チャットの回答から教材を開く） | `pages`（`ChatPage`・`MaterialPage`） | `chat` の出典のプレビューに、`course` の `MaterialPreview` を差し込む |
 | サイドバーの名前の変更と変更履歴の未読 | `shells` | `navigation` の `<Sidebar />` に、`chat` の名前の変更と `changelog` の入口を渡す |
+| サイドバーのプロジェクトの一覧（デスクトップ版だけ） | `shells/desktop`（`DesktopShell`） | `navigation` の `<Sidebar />` に、`projects` の一覧と画面への遷移を渡す |
+| チャットのツールの記録からプロジェクトを開く・一覧を読み直す（デスクトップ版だけ） | `shells/desktop`（`useDesktopPlatform`） | `lib/platform` の操作として、`projects` の読み直しと画面への遷移を渡す |
+| チャットの中のプロジェクトの提案（デスクトップ版だけ） | `shells/desktop`（`useDesktopPlatform`） | `lib/platform` の部品として、`projects` の `<ProjectProposal />` を渡す |
+| プロジェクトの中でチャットを始める（デスクトップ版だけ） | `pages`（`ProjectPage`） | `projects` で会話を作り、`chat` で最初の質問を送る |
 
 ## Google Analytics
 
@@ -177,7 +181,16 @@ UIコンポーネントのカタログ。デザインシステム（`docs/design
 pnpm storybook   # http://localhost:6006
 ```
 
-main の最新のカタログは https://matsuolab.github.io/open-quri/ で見られる。learning-app か依存するパッケージが main で変わるたびに、[`storybook-pages.yml`](../../.github/workflows/storybook-pages.yml) が GitHub Pages に公開する。
+公開しているカタログ:
+
+| 対象 | URL | 更新 |
+|------|------|------|
+| main | https://matsuolab.github.io/open-quri/ | learning-app か依存するパッケージが main で変わるたび |
+| 画面に出るものを変えた PR（Draft を含む） | `https://matsuolab.github.io/open-quri/pr-<番号>/` | PR を更新するたび。マージするか閉じると削除 |
+
+- PR の結果は、公開が終わると PR のコメントに出る。fork と dependabot の PR は公開しない
+- GitHub Pages の上限は 1 GB。達しているときは公開せず、プレビューのある PR をコメントに古い順で並べる
+- ビルドは [`storybook-build.yml`](../../.github/workflows/storybook-build.yml)、公開は [`storybook-pages.yml`](../../.github/workflows/storybook-pages.yml) が行う。公開は main の内容で動くので、公開の手順を変えた PR では、その変更はマージするまで効かない
 
 Storybook 10.3+ では MCP サーバーも同時に立ち上がる。エンドポイントは `http://localhost:6006/mcp`。
 

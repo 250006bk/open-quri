@@ -14,6 +14,7 @@ from pydantic import ValidationError
 from pydantic_ai.exceptions import UsageLimitExceeded
 from quri_chat_core.application.chat_stream_event import (
     ChatEvent,
+    ChatGPTPlanLimitExceededError,
     FigureDrawingEvent,
     PersistenceResultUnconfirmedError,
     ReasoningDeltaEvent,
@@ -329,6 +330,18 @@ class TestErrorSequence:
         events = _parse(chunks)
         error = next(e for e in events if e["type"] == "error")
         assert error["errorCode"] == "internal_error"
+
+    async def test_ChatGPTのプランの利用上限は専用のコードで通知して閉じる(self) -> None:
+        chunks = await _collect(
+            _raising_aiter(
+                [ThreadConfirmed(thread_id=ThreadId(value=uuid4()))],
+                ChatGPTPlanLimitExceededError("limit"),
+            )
+        )
+        events = _parse(chunks)
+        error = next(e for e in events if e["type"] == "error")
+        assert error["errorCode"] == "chatgpt_plan_limit_exceeded"
+        assert next(e for e in events if e["type"] == "finish")["reason"] == "error"
 
     async def test_start前の例外でも契約を補完して閉じる(self) -> None:
         """ThreadConfirmed 到達前に例外が起きても start 以降を補完する"""

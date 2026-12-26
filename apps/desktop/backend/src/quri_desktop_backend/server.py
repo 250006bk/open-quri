@@ -28,6 +28,9 @@ folders・add_folder・remove_folder は、AI に読ませてよい手元のフ�
   メインプロセス → バックエンド: {"method": "secret_result", "params": {"request_id": "k1", "value": "..."}}
   バックエンド → メインプロセス: {"event": "secret_save", "name": "chatgpt-credentials", "value": "..."}  （返事はない）
 
+質問に答えようとして、AI への接続がない（無効になっていた）と分かったら、準備画面での接続し直しを頼む。
+  バックエンド → メインプロセス: {"event": "connection_required"}  （返事はない）
+
 ログは標準エラーに出す（標準出力は応答だけにする）。
 """
 
@@ -67,6 +70,9 @@ Emit = Callable[[dict[str, Any]], None]
 
 # 止めたサインインは、ポートで待つスレッドを 0.5 秒ごとに見直して閉じる。それより長めに待つ
 _CALLBACK_PORT_WAIT = 5.0
+
+# 質問に答える API。ローカルの API のうち、AI への接続を使うのはこれだけ
+_CHAT_PATH = "/v1/chat"
 
 # 預ける秘密の名前（main.ts の secrets と合わせる）
 CHATGPT_CREDENTIALS = "chatgpt-credentials"
@@ -272,6 +278,7 @@ class Backend:
             self._local_api = create_local_api(
                 data_dir=web_data_dir(),
                 current_model=self.connection.model,
+                on_answer_failure=self.connection.drop_if_rejected,
                 cloud_get=self.cloud.get,
                 slide_check=self.slide_check.check,
                 html_check=self.html_check.check,
@@ -293,7 +300,14 @@ class Backend:
 
     async def status(self, emit: Emit, params: dict[str, Any]) -> None:
         kind = await self.connection.kind()
-        emit({"event": "status", "connection": kind, "model": model_name()})
+        emit(
+            {
+                "event": "status",
+                "connection": kind,
+                "model": model_name(),
+                "rejected": self.connection.rejected,
+            }
+        )
 
     async def login(self, emit: Emit, params: dict[str, Any]) -> None:
         # 前を止める前に自分を最後のサインインにする（続けて押したサインインが同時に進まないように）
@@ -396,6 +410,9 @@ class Backend:
                 emit({"event": "http_body", "data": base64.b64encode(message["body"]).decode()})
 
         await self.local_api()(scope, receive, send)
+        # 画面が準備画面に替わると、この要求は止められる。失敗の後始末を途中で止めないよう、終わってから頼む
+        if params["path"] == _CHAT_PATH and await self.connection.kind() is None:
+            _emit({"event": "connection_required"})
 
     def handlers(self) -> dict[str, Callable[[Emit, dict[str, Any]], Awaitable[None]]]:
         return {

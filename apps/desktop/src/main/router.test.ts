@@ -5,7 +5,10 @@ import type { AccessTokenResult } from "./cloud-auth";
 
 const netFetch = vi.fn(async () => Response.json({ items: [] }));
 
-vi.mock("electron", () => ({ app: { isPackaged: false }, net: { fetch: netFetch } }));
+vi.mock("electron", () => ({
+  app: { isPackaged: false },
+  net: { fetch: netFetch },
+}));
 vi.mock("./config", () => ({ cloudApiUrl: "https://api.example.test" }));
 
 const { createHandler } = await import("./router");
@@ -36,7 +39,10 @@ describe("クラウドへの要求", () => {
       "https://api.example.test/v1/users/me/courses",
       expect.objectContaining({ headers: expect.any(Headers) }),
     );
-    const init = netFetch.mock.calls[0] as unknown as [string, { headers: Headers }];
+    const init = netFetch.mock.calls[0] as unknown as [
+      string,
+      { headers: Headers },
+    ];
     expect(init[1].headers.get("authorization")).toBe("Bearer access-1");
   });
 
@@ -58,5 +64,32 @@ describe("クラウドへの要求", () => {
     expect(response.status).toBe(502);
     expect(netFetch).not.toHaveBeenCalled();
     expect(onLoginRequired).not.toHaveBeenCalled();
+  });
+});
+
+describe("バックエンドへの要求", () => {
+  it.each([
+    "/v1/threads",
+    "/v1/artifacts/a",
+    "/v1/projects",
+    "/v1/projects/p/threads",
+    "/v1/project-proposals/p/accept",
+  ])("%s は、クラウドへ送らず手元のバックエンドに渡す", async (path) => {
+    netFetch.mockClear();
+    const request = vi.fn<Backend["request"]>((_method, _params, onEvent) => {
+      onEvent?.({ event: "http_start", status: 204, headers: [] });
+      return "1";
+    });
+    const handle = createHandler({
+      backend: { request } as unknown as Backend,
+      accessToken: async () => ({ kind: "ok", token: "access-1" }),
+      onLoginRequired: vi.fn(),
+      onTokenRejected: vi.fn(),
+    });
+
+    await handle(new Request(`app://quri${path}`));
+
+    expect(netFetch).not.toHaveBeenCalled();
+    expect(request).toHaveBeenCalledOnce();
   });
 });

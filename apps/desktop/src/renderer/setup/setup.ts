@@ -20,12 +20,21 @@ const CONNECTION_NAMES: Record<AiConnectionKind, string> = {
   api_key: "OpenAI の API キー",
 };
 
-function aiStatusText({ connection, model, storage, leftover }: SetupStatus["ai"]): string {
+const REJECTED_TEXTS: Record<AiConnectionKind, string> = {
+  chatgpt:
+    "ChatGPT との接続が無効になりました（期限が切れた、ChatGPT の設定で接続を外したなど）。もう一度サインインしてください。",
+  api_key:
+    "OpenAI の API キーが無効になりました（キーを削除したなど）。使えるキーで、もう一度接続してください。",
+};
+
+const LEFTOVER_TEXT =
+  "前の接続の情報をファイルから消せなかったため、次に起動したときに、前の接続に戻ることがあります。";
+
+function aiStatusText({ connection, model, storage, leftover, rejected }: SetupStatus["ai"]): string {
+  if (!connection && rejected) return leftover ? REJECTED_TEXTS[rejected] + LEFTOVER_TEXT : REJECTED_TEXTS[rejected];
   const current = connection ? `${CONNECTION_NAMES[connection]}で接続済み（モデル ${model}）` : "接続していません";
   // 次の起動で起きることを左右するので、ほかの知らせより先に見せる
-  if (leftover) {
-    return `${current}。前の接続の情報をファイルから消せなかったため、次に起動したときに、前の接続に戻ることがあります。`;
-  }
+  if (leftover) return `${current}。${LEFTOVER_TEXT}`;
   if (storage === "unreadable") {
     return "保存した接続の情報を読めませんでした（mac でキーチェーンの使用が許可されなかったなど）。もう一度接続してください。";
   }

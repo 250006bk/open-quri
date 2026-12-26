@@ -10,8 +10,14 @@ interface SetupStatus {
   quriSignedIn: boolean;
   // 保存したログイン情報を読めなかった（mac でキーチェーンの確認が拒否されたなど）
   quriLoginUnreadable: boolean;
-  // connection が null なら接続していない。storage は、いまの接続（なければ、保存してあった接続）の情報の保管の状態。leftover は、前の接続の情報のファイルを消せずに残していて、次に起動すると前の接続に戻りうること
-  ai: { connection: AiConnectionKind | null; model: string; storage: SecretStorage; leftover: boolean };
+  // connection が null なら接続していない。storage は、いまの接続（なければ、保存してあった接続）の情報の保管の状態。leftover は、前の接続の情報のファイルを消せずに残していて、次に起動すると前の接続に戻りうること。rejected は、OpenAI に断られて無効になり、まだ接続し直していない接続
+  ai: {
+    connection: AiConnectionKind | null;
+    model: string;
+    storage: SecretStorage;
+    leftover: boolean;
+    rejected: AiConnectionKind | null;
+  };
   // AI に読ませてよいと選んだ手元のフォルダ（絶対パス）
   folders: string[];
 }

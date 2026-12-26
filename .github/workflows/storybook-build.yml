@@ -1,0 +1,71 @@
+name: Storybook Build
+
+# learning-app の UI カタログ (Storybook) をビルドする。PR のコードを動かすので書き込み権限を渡さず、公開は storybook-pages.yml で行う
+on:
+  push:
+    branches:
+      - main
+    # カタログの見た目と作り方に関わるファイル。依存するパッケージは ci.yml の changes の learning-app とそろえる
+    paths:
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/storybook-build.yml'
+      - '.github/workflows/storybook-pages.yml'
+      - '.github/actions/setup-pnpm/**'
+      - 'apps/learning-app/**'
+      - 'packages/material-viewer/**'
+      - 'packages/auth-react/**'
+      - 'packages/ui/**'
+      - 'packages/contracts/**'
+      - '!packages/contracts/py_models/**'
+      - '!packages/contracts/pyproject.toml'
+  pull_request:
+    # Pages の容量に上限があるので、画面に出るものを変えた PR だけを対象にする
+    paths:
+      - 'apps/learning-app/.storybook/**'
+      - 'apps/learning-app/public/**'
+      # 図の配色や日付の書式のように、.ts にも見た目を決めるものがある
+      - 'apps/learning-app/src/**'
+      - '!apps/learning-app/src/test/**'
+      - '!apps/learning-app/src/mocks/**'
+      - 'packages/*/**/*.tsx'
+      - 'packages/*/**/*.css'
+      - '!**/*.test.ts'
+      - '!**/*.test.tsx'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Storybook
+    # fork の PR は第三者のコードを公開することになり、dependabot の PR は画面を作らないので、どちらも対象にしない
+    if: >-
+      github.event_name == 'push'
+      || (github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.login != 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - uses: ./.github/actions/setup-pnpm
+
+      - name: Build Storybook
+        env:
+          STORYBOOK_DISABLE_TELEMETRY: '1'
+        run: pnpm --filter learning-app build-storybook
+
+      - name: Upload Storybook
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: storybook
+          path: apps/learning-app/storybook-static/
+          retention-days: 7

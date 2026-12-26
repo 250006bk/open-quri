@@ -63,6 +63,8 @@ To check the setup screen itself, skip `sign-in` and act step by step: `click '#
 
 To connect with an OpenAI API key instead of ChatGPT, fill `#api-key` and click `#api-key-connect`. The stand-in rejects `sk-verify-invalid` (wrong key) and `sk-verify-no-credit` (no credit) and accepts any other text. Never enter a real key. After connecting, `click '#open-app'` opens learning-app.
 
+To make the current connection fail, run `openai <state>`: `revoked` invalidates every token and key used so far (new ones work), `expired` makes the next question refresh the ChatGPT token, which then takes 5 seconds so that it can be interrupted, `unavailable` is a temporary outage in which tokens cannot be refreshed either, `usage-limit` refuses answers (ChatGPT: the plan's limit, sent inside a stream that started with 200; API key: no credit), and `normal` ends the last two.
+
 URLs the app opens in the OS browser are logged as `[opened]` in `.verify/app.log`.
 
 ## Main process and OS dialogs

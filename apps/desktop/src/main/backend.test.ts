@@ -24,6 +24,7 @@ const callbacks = {
   onOpenUrl: vi.fn(),
   onSecretLoad: vi.fn(),
   onSecretSave: vi.fn(),
+  onConnectionRequired: vi.fn(),
 };
 
 const realPlatform = process.platform;

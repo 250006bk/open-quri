@@ -269,6 +269,7 @@ class ChatStreamFinishStep(BaseModel):
 
 
 class StreamErrorCode(StrEnum):
+    chatgpt_plan_limit_exceeded = "chatgpt_plan_limit_exceeded"
     generation_failed = "generation_failed"
     internal_error = "internal_error"
     save_result_unconfirmed = "save_result_unconfirmed"

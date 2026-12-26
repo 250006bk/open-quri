@@ -1,72 +1,156 @@
 name: Storybook Pages
 
-# learning-app の UI カタログ (Storybook) を GitHub Pages に公開する
+# Storybook Build の結果を GitHub Pages に公開する。main はルートに、PR は pr-<番号>/ に置き、全体を gh-pages ブランチに保管する
 on:
-  push:
-    branches:
-      - main
-    # カタログの見た目と作り方に関わるファイル。依存するパッケージは ci.yml の changes の learning-app とそろえる
-    paths:
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.github/workflows/storybook-pages.yml'
-      - '.github/actions/setup-pnpm/**'
-      - 'apps/learning-app/**'
-      - 'packages/material-viewer/**'
-      - 'packages/auth-react/**'
-      - 'packages/ui/**'
-      - 'packages/contracts/**'
-      - '!packages/contracts/py_models/**'
-      - '!packages/contracts/pyproject.toml'
-  workflow_dispatch:
+  workflow_run:
+    workflows: [Storybook Build]
+    types: [completed]
+  # 閉じた PR のプレビューを片付ける。このイベントでは PR のコードを checkout しない
+  pull_request_target:
+    types: [closed]
 
 permissions: {}
 
-# 公開は 1 件ずつ行う。途中で止めると公開が中途半端に終わりうるので、進行中の実行は取り消さない
+# gh-pages の更新が競合しないよう 1 件ずつ行う。既定では待っている実行が後の実行に取り消され、公開や削除が抜けるので、すべて待たせる
 concurrency:
   group: github-pages
-  cancel-in-progress: false
+  queue: max
+
+# 既定のシェルはパイプの途中の失敗を見逃す。PR の一覧の取得に失敗したときに「開いている PR はない」とみなし、全プレビューを消してしまう
+defaults:
+  run:
+    shell: bash
+
+env:
+  PULL_REQUEST: ${{ github.event.workflow_run.pull_requests[0].number }}
 
 jobs:
-  build:
-    name: Build Storybook
-    # 手動で実行するときも、公開するのは main だけにする
-    if: github.ref == 'refs/heads/main'
+  site:
+    name: Update site
+    if: github.event_name == 'pull_request_target' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      actions: read
+      contents: write
+      pull-requests: read
     timeout-minutes: 10
+    outputs:
+      changed: ${{ steps.update.outputs.changed }}
+      site: ${{ steps.update.outputs.site }}
 
     steps:
+      # workflow_run でも pull_request_target でも、既定のブランチ (main) のスクリプトが入る
       - name: Checkout repository
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
 
-      - uses: ./.github/actions/setup-pnpm
+      - name: Download Storybook
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: storybook
+          path: ${{ runner.temp }}/storybook
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
 
-      - name: Build Storybook
+      - name: Restore the published site
+        run: |
+          site="$RUNNER_TEMP/site"
+          # 接続の失敗を「ブランチがまだない」とみなすと、公開中のプレビューを消してしまうので、取得の失敗ではここで止める
+          published=$(git ls-remote --heads origin gh-pages)
+          if [ -n "$published" ]; then
+            git fetch --depth=1 origin gh-pages
+            git worktree add --detach "$site" FETCH_HEAD
+          else
+            git worktree add --detach --no-checkout "$site"
+            git -C "$site" read-tree --empty
+          fi
+
+      - name: Update the site
+        id: update
         env:
-          STORYBOOK_DISABLE_TELEMETRY: '1'
-        run: pnpm --filter learning-app build-storybook
+          GH_TOKEN: ${{ github.token }}
+          CLOSED_PULL_REQUEST: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_EVENT: ${{ github.event.workflow_run.event }}
+        run: |
+          # 閉じた直後は一覧の反映が遅れることがあるので、閉じたと知らされた PR は必ず除く
+          OPEN_PULL_REQUESTS=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
+            --jq '.[] | {number, sha: .head.sha}' |
+            jq -cs --arg closed "$CLOSED_PULL_REQUEST" 'map(select((.number | tostring) != $closed))')
+          # PR が先に閉じていると、番号が届かないことがある。そのときは片付けだけを行う
+          BUILD=$(jq -cn --arg event "$RUN_EVENT" --arg number "$PULL_REQUEST" --arg sha "$HEAD_SHA" \
+            --arg dir "$RUNNER_TEMP/storybook" '
+              if $event == "push" then {target: "main", dir: $dir}
+              elif $event == "pull_request" and $number != "" then {target: "pull-request", number: ($number | tonumber), sha: $sha, dir: $dir}
+              else null end')
+          export OPEN_PULL_REQUESTS BUILD
+          SITE_DIR="$RUNNER_TEMP/site" node apps/learning-app/scripts/storybook-pages/update-site.mjs
+
+      # 1 件で 20 MB を超えるビルドが履歴に積もると clone が重くなるので、毎回 1 つのコミットに置き換える
+      - name: Save the site to gh-pages
+        if: steps.update.outputs.changed == 'true'
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          cd "$RUNNER_TEMP/site"
+          git add --all --force
+          commit=$(git commit-tree "$(git write-tree)" -m 'UI カタログの公開内容を更新する')
+          git push --force origin "$commit:refs/heads/gh-pages"
 
       - name: Upload Pages artifact
+        if: steps.update.outputs.changed == 'true'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          path: apps/learning-app/storybook-static
+          path: ${{ runner.temp }}/site
 
   deploy:
     name: Deploy to GitHub Pages
-    needs: build
+    needs: site
+    if: needs.site.outputs.changed == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write
       id-token: write
-    timeout-minutes: 10
+    timeout-minutes: 15
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  comment:
+    name: Comment on pull requests
+    needs: [site, deploy]
+    # 途中で失敗したことも PR に知らせる。取り消されたビルドは、後のビルドが結果を知らせる
+    if: >-
+      always() && (github.event_name == 'pull_request_target'
+      || contains(fromJSON('["success", "failure", "timed_out"]'), github.event.workflow_run.conclusion))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Post comments
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BUILD_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          BUILD_URL: ${{ github.event.workflow_run.html_url }}
+          DEPLOY_RESULT: ${{ needs.deploy.result }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+          PUBLISH_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SITE: ${{ needs.site.outputs.site }}
+        run: node apps/learning-app/scripts/storybook-pages/post-comments.mjs

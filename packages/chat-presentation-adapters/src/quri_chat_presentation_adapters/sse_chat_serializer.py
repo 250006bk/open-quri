@@ -19,6 +19,7 @@ from pydantic import AnyUrl, BaseModel
 from pydantic_ai.exceptions import ModelHTTPError, UsageLimitExceeded
 from quri_chat_core.application.chat_stream_event import (
     ChatEvent,
+    ChatGPTPlanLimitExceededError,
     FigureDrawingEvent,
     PersistenceResultUnconfirmedError,
     ReasoningDeltaEvent,
@@ -263,6 +264,18 @@ async def serialize_chat_stream(
             text_part_id,
             StreamErrorCode.save_result_unconfirmed,
             "The chat was saved, but its completion metadata could not be confirmed.",
+        ):
+            yield chunk
+        return
+    except ChatGPTPlanLimitExceededError:
+        for chunk in _emit_error_and_close(
+            started,
+            text_started,
+            text_ended,
+            message_id,
+            text_part_id,
+            StreamErrorCode.chatgpt_plan_limit_exceeded,
+            "The user's ChatGPT plan has reached its usage limit.",
         ):
             yield chunk
         return

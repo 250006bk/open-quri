@@ -1,0 +1,5 @@
+paths:
+  .github/workflows/storybook-pages.yml:
+    ignore:
+      # GitHub が 2026-05 に足した concurrency の queue を、actionlint 1.7.12 はまだ知らない。対応した版に上げたら消す
+      - 'unexpected key "queue" for "concurrency" section'

@@ -13,8 +13,12 @@ from quri_chat_core.application.chat_engine_event import TextDelta
 from quri_chat_core.infrastructure.pydantic_ai_engine import PydanticAIChatEngine
 
 from quri_desktop_backend.artifacts import HTML, MARKDOWN, SLIDES, ArtifactRepository
+from quri_desktop_backend.html.tools import html_tools
 from quri_desktop_backend.local_api import ConnectedChatEngine, create_chat_engine
 from quri_desktop_backend.local_files.folders import LocalFolders
+from quri_desktop_backend.local_files.tools import local_file_tools
+from quri_desktop_backend.markdown.tools import markdown_tools
+from quri_desktop_backend.slides.tools import slide_tools
 
 
 async def _check(_markdown: str) -> dict[str, Any]:
@@ -58,12 +62,13 @@ def _answer(loads: list[str], tmp_path: Path) -> tuple[str, list[Any], str]:
     sent: list[list[ModelMessage]] = []
     engine = create_chat_engine(
         _loading_model(loads, sent),
-        slide_artifact_repo=ArtifactRepository(tmp_path, kind=SLIDES),
-        slide_check=_check,
-        html_artifact_repo=ArtifactRepository(tmp_path, kind=HTML),
-        html_check=_check,
-        markdown_artifact_repo=ArtifactRepository(tmp_path, kind=MARKDOWN),
-        local_folders=LocalFolders(tmp_path / "local-folders.json"),
+        shared_tools=[
+            *slide_tools(repo=ArtifactRepository(tmp_path, kind=SLIDES), check=_check),
+            *html_tools(repo=ArtifactRepository(tmp_path, kind=HTML), check=_check),
+            *markdown_tools(repo=ArtifactRepository(tmp_path, kind=MARKDOWN)),
+            *local_file_tools(folders=LocalFolders(tmp_path / "local-folders.json")),
+        ],
+        project_tools=[],
     )
 
     async def collect() -> list[Any]:
@@ -118,7 +123,12 @@ def test_answers_with_model_connected_when_message_is_sent() -> None:
     async def current_model() -> Model:
         return connected
 
-    engine = ConnectedChatEngine(current_model, lambda model: PydanticAIChatEngine(model=model))
+    async def ignore_failure(_model: Model, _error: Exception) -> None:
+        return None
+
+    engine = ConnectedChatEngine(
+        current_model, lambda model: PydanticAIChatEngine(model=model), ignore_failure
+    )
 
     async def ask() -> str:
         events = [e async for e in engine.stream_response("質問", ())]

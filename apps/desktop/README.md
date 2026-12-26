@@ -19,13 +19,13 @@ learning-app（app://quri/。ローカル demo-api モードでビルドし、le
    │ app://quri/v1/*
    ▼
 Electron の main（src/main/router.ts）
-   ├─ /v1/chat・/v1/threads・/v1/messages・/v1/artifacts
+   ├─ /v1/chat・/v1/threads・/v1/messages・/v1/artifacts・/v1/projects
    │                                      → バックエンド（標準入出力でつなぎ、ポートを開かない）
    └─ そのほかの /v1/*                    → クラウドの Quri。main が WorkOS のトークンを付ける
 ```
 
 バックエンドは、learning-app の契約どおりのチャット・スレッド・フィードバックの API を自分で持ち、`packages/chat-core` の
-エンジンを Pydantic AI の `openai-chatgpt` provider（Sign in with ChatGPT）か、OpenAI の API キーで動かします。会話はバックエンドの SQLite に保存します（[DB と移行](#db-と移行)）。
+エンジンを Pydantic AI の `openai-chatgpt` provider（Sign in with ChatGPT）か、OpenAI の API キーで動かします。会話とプロジェクトはバックエンドの SQLite に保存します（[DB と移行](#db-と移行)）。
 講座・講義の名前は、main にクラウドへの取得を頼みます。
 
 バックエンドだけが落ちたときは、main が待っている要求をエラーで終わらせ、次の要求が来たときに起動し直します
@@ -129,6 +129,12 @@ uv run --package quri-desktop-backend quri-desktop-backend update-memory \
 | スライドの 1 枚 | slide | `insert_slides`・`delete_slides`、結果の `slide_count`（枚数） |
 | 原稿 | source（スライドは Marp の Markdown） | 保存する側の `source`。API の応答では種類ごとに `markdown`（スライド・テキスト教材）か `html`（HTML教材） |
 | 手元のフォルダ（学ぶ人が選んだ、AI に読ませてよいフォルダ） | local folder | `LocalFolders`、`local_files/`、ツールの `list_local_files`・`read_local_file` |
+| プロジェクト（学ぶ人がゴールに向けて取り組む学習のまとまり。会話が属する） | project | `/v1/projects`、DB の `projects` の表、`propose_project`・`update_project`・`read_project`、`ProjectScreen` |
+| プロジェクトの提案（AI がチャットに出す案。学ぶ人が「作る」を押すとプロジェクトになる） | project proposal。「作る」は accept、「見送る」は dismiss | `/v1/project-proposals`、DB の `project_proposals` の表、`ProjectProposal` |
+| タイトル（必須） | project の `title` | `/v1/projects`、DB の `projects`・`project_proposals` の表 |
+| ゴール（プロジェクト全体で到達したい状態。任意。個々の知識やスキルの「学習目標」とは呼び分ける） | project の `goal` | 同上 |
+| 説明（背景、前提知識、制約、方針などを書いた Markdown。任意） | project の `description` | 同上 |
+| チャット | thread（文書とコメントでは「会話」） | `/v1/threads`、`/v1/projects/{project_id}/threads` |
 
 ## 起動
 
@@ -168,6 +174,10 @@ pnpm typecheck   # 型検査だけ
    請求されます。既定のモデルは API の無料枠では使えないので、先に OpenAI の画面で支払いの設定が要ります。
    入力したキーは、回答するモデルに短い質問を 1 回送って確かめてから保存します（残高がないことも、ここでわかります）
 
+接続したあとで ChatGPT のサインインの期限が切れたり、API キーが削除されたりすると、次に質問したときに準備画面へ戻り、理由を出します。
+そこで接続し直せます。通信の失敗、OpenAI の障害、利用上限、残高不足では、接続し直しても直らないので、接続を残して戻しません。
+ChatGPT のプランの利用上限に達したときは、会話の画面にそのことを出します。
+
 準備画面の「手元のフォルダ」で選んだフォルダにある PDF・PowerPoint（.pptx）・テキストのファイル（.txt・.md・
 ソースコード・設定ファイルなど）は、AI がツール（`list_local_files`・`read_local_file`）で探して読みます。
 フォルダは OS のダイアログで選んだものだけを足せます。選んだフォルダの一覧はバックエンドが `local-folders.json` に
@@ -199,7 +209,7 @@ Windows では `%APPDATA%\Quri Desktop` の下）。
 
 ## DB と移行
 
-バックエンドは、会話などの手元のデータを 1 つの SQLite に保存します。場所は、アプリのデータの場所の
+バックエンドは、会話、プロジェクトなどの手元のデータを 1 つの SQLite に保存します。場所は、アプリのデータの場所の
 `local-api/db.sqlite` です（mac では `~/Library/Application Support/Quri Desktop/local-api/db.sqlite`）。
 
 表の定義は `backend/src/quri_desktop_backend/storage/` にあります。
@@ -293,7 +303,7 @@ pnpm verify stop            # 終了する（データは残り、次の start �
 |---|---|
 | クラウドの Quri の API | learning-app の開発用のモック（`src/mocks/`） |
 | WorkOS AuthKit | コードの発行・承認・更新を返す。承認は `approve quri` で行う |
-| ChatGPT のサインイン・回答のモデル | サインインの通知と、`reply` で決めた回答（なければ固定の文）を返す |
+| ChatGPT のサインイン・回答のモデル | サインインの通知と、`reply` で決めた回答（なければ固定の文）を返す。`openai` で、取り消しや利用上限も起こせる |
 | OS のブラウザ | 開かずに、URL を `.verify/app.log` に残す |
 
 確かめられないもの: 本物のアカウントでのログイン、staging との通信、本物のモデルの回答の質、PDF の教材の表示

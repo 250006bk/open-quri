@@ -9,7 +9,7 @@ import { cloudApiUrl } from "./config";
 const WEB_DIR = app.isPackaged
   ? path.join(process.resourcesPath, "web-dist")
   : path.resolve(__dirname, "../../web-dist");
-const LOCAL_API = /^\/v1\/(chat|threads|messages|artifacts)(\/|$)/;
+const LOCAL_API = /^\/v1\/(chat|threads|messages|artifacts|projects|project-proposals)(\/|$)/;
 // 本文を持てない応答の status
 const NULL_BODY_STATUSES = new Set([101, 204, 205, 304]);
 // 試作での回避: material-viewer が「//unpkg.com/...」で読む PDF の部品は app:// では届かないので https で取りに行く
