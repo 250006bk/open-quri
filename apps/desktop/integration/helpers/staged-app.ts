@@ -20,7 +20,7 @@ export interface RunningApp {
   sendFromBackend(message: object): Promise<void>;
   /** このあとの status の要求に、バックエンドの代わりのプログラムが返す答えを決める */
   answerStatus(message: object): void;
-  /** メインプロセスがバックエンドへ返した結果と、サインインの要求を、届いた順に並べたもの */
+  /** メインプロセスがバックエンドへ返した結果と、AI への接続の要求を、届いた順に並べたもの */
   receivedByBackend(): unknown[];
   /** true の間、バックエンドの代わりのプログラムは、要求を受け取るたびに落ちる */
   crashBackendOnRequest(crash: boolean): void;

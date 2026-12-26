@@ -72,7 +72,7 @@ async function launch(): Promise<Running> {
   // バックエンドが起動して準備画面が状態を出す（か、エラーを出す）まで待ち、すぐに操作できるようにする
   await page.waitForFunction(
     () =>
-      !document.querySelector("#chatgpt-status")?.textContent?.startsWith("確認") ||
+      !document.querySelector("#ai-status")?.textContent?.startsWith("確認") ||
       document.querySelector("#error")?.textContent,
     undefined,
     { timeout: SETUP_TIMEOUT_MS },
@@ -102,14 +102,14 @@ async function signIn(running: Running): Promise<void> {
   const { app, page, fakes } = running;
   if (page.url().startsWith("app://quri/")) return;
   const quri = page.locator("#quri-status");
-  const chatgpt = page.locator("#chatgpt-status");
+  const ai = page.locator("#ai-status");
   if (!(await quri.textContent())?.startsWith("ログイン済み")) {
     await page.locator("#quri-login").click();
     await page.locator("#quri-code").waitFor();
     fakes.authkit.approve();
     await waitForStatus(page, "#quri-status", "ログイン済み");
   }
-  if (!(await chatgpt.textContent())?.startsWith("接続済み")) {
+  if (!(await ai.textContent())?.includes("接続済み")) {
     const before = (await openedUrls(app)).length;
     await page.locator("#chatgpt-login").click();
     const deadline = Date.now() + ACTION_TIMEOUT_MS;
@@ -118,7 +118,7 @@ async function signIn(running: Running): Promise<void> {
       await sleep(50);
     }
     await finishChatGptSignIn(running, "approve");
-    await waitForStatus(page, "#chatgpt-status", "接続済み");
+    await waitForStatus(page, "#ai-status", "接続済み");
   }
   await page.locator("#open-app").click();
   await page.waitForURL("app://quri/**");
@@ -153,8 +153,8 @@ const commands: Record<string, Command> = {
   },
   state: async ({ page }) => {
     if (page.url().startsWith("app://quri/")) return `サインイン済み: ${page.url()}`;
-    const statuses = await page.locator("#quri-status, #chatgpt-status").allTextContents();
-    return `準備画面: Quri は「${statuses[0]}」、ChatGPT は「${statuses[1]}」`;
+    const statuses = await page.locator("#quri-status, #ai-status").allTextContents();
+    return `準備画面: Quri は「${statuses[0]}」、AI は「${statuses[1]}」`;
   },
   snapshot: ({ page }) => describe(page),
   screenshot: async ({ page }, [name = "screen"]) => {

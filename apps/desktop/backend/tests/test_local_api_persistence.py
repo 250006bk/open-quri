@@ -4,19 +4,22 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
-import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from pydantic_ai.messages import ModelMessage
+from pydantic_ai.models import Model
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from quri_desktop_backend import local_api
 from quri_desktop_backend.local_files.folders import LocalFolders
-from tests.credential_helpers import empty_credentials
 
 
 async def _answer(_messages: list[ModelMessage], _info: AgentInfo) -> AsyncIterator[str]:
     yield "回答です。"
+
+
+async def _model() -> Model:
+    return FunctionModel(stream_function=_answer)
 
 
 async def _no_cloud(_path: str) -> dict[str, Any] | None:
@@ -30,7 +33,7 @@ async def _no_check(_source: str) -> dict[str, Any]:
 def _api(data_dir: Path) -> FastAPI:
     return local_api.create_local_api(
         data_dir=data_dir,
-        credential_source=empty_credentials(),
+        current_model=_model,
         cloud_get=_no_cloud,
         slide_check=_no_check,
         html_check=_no_check,
@@ -40,16 +43,6 @@ def _api(data_dir: Path) -> FastAPI:
 
 def _client(app: FastAPI) -> AsyncClient:
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://quri")
-
-
-@pytest.fixture(autouse=True)
-def _answer_without_chatgpt(monkeypatch: pytest.MonkeyPatch) -> None:
-    """ChatGPT の代わりに決まった文を返すモデルで答える"""
-    monkeypatch.setattr(
-        local_api,
-        "OpenAIResponsesModel",
-        lambda *_args, **_kwargs: FunctionModel(stream_function=_answer),
-    )
 
 
 async def test_conversation_survives_api_recreation(tmp_path: Path) -> None:

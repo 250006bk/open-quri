@@ -80,7 +80,7 @@ def test_標準入力を開いたまま次の要求を待つあいだも_届い�
         process.send({"id": "1", "method": "status", "params": {}})
         events = _events(process, "1")
         assert [event["event"] for event in events] == ["status", "done"]
-        assert events[0]["signed_in"] is False
+        assert events[0]["connection"] is None
     finally:
         process.kill()
 

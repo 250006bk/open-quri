@@ -70,6 +70,14 @@ function backendCommand(): BackendCommand {
   };
 }
 
+// OpenAI の SDK は OPENAI_CUSTOM_HEADERS などを黙って読み、準備画面で入れたキーや送り先を上書きする。読む名前は増えうるので OPENAI_ で始まるものはすべて止め、必要なものができたら、ここで名前を挙げて渡す
+function inheritedEnv(): NodeJS.ProcessEnv {
+  return Object.fromEntries(
+    // Windows では、環境変数の名前の大文字と小文字を区別しない
+    Object.entries(process.env).filter(([name]) => !name.toUpperCase().startsWith("OPENAI_")),
+  );
+}
+
 const TERMINAL_EVENTS = new Set(["done", "error", "cancelled"]);
 const STOPPED_MESSAGE = "Quri の処理が途中で止まりました。もう一度お試しください。";
 
@@ -94,7 +102,7 @@ class BackendProcess {
     const { command, args, cwd, env } = backendCommand();
     this.child = spawn(command, args, {
       cwd,
-      env: { ...process.env, ...env, PYTHONUNBUFFERED: "1" },
+      env: { ...inheritedEnv(), ...env, PYTHONUNBUFFERED: "1" },
       stdio: ["pipe", "pipe", "pipe"],
       // Windows でコンソールのウィンドウを開かない
       windowsHide: true,

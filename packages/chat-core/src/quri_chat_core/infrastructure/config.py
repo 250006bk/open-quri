@@ -12,14 +12,18 @@ from pydantic_ai.providers.openai import OpenAIProvider
 
 @dataclass(frozen=True)
 class OpenAICredentials:
-    """OpenAI credential 表現。"""
+    """OpenAI credential 表現。
+
+    base_url を省くと、SDK の既定（環境変数 OPENAI_BASE_URL、なければ OpenAI の公式 API）に従う。
+    """
 
     api_key: str
+    base_url: str | None = None
 
 
 def build_openai_provider(creds: OpenAICredentials) -> OpenAIProvider:
     """pydantic-ai 用の OpenAIProvider を OpenAICredentials から構築する。"""
-    return OpenAIProvider(api_key=creds.api_key)
+    return OpenAIProvider(api_key=creds.api_key, base_url=creds.base_url)
 
 
 def build_async_openai_client(creds: OpenAICredentials) -> AsyncOpenAI:
@@ -27,4 +31,4 @@ def build_async_openai_client(creds: OpenAICredentials) -> AsyncOpenAI:
 
     クエリ埋め込み等、pydantic-ai を経由しない OpenAI API 呼び出しに使用する。
     """
-    return AsyncOpenAI(api_key=creds.api_key)
+    return AsyncOpenAI(api_key=creds.api_key, base_url=creds.base_url)

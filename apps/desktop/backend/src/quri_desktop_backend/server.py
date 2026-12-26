@@ -3,7 +3,7 @@
 ポートを開かないので、この PC のほかのプロセスやブラウザのページからバックエンドに触れられない。
 1 行に 1 つの JSON を読み書きする。
 
-  メインプロセス → バックエンド: {"id": "1", "method": "status" | "login" | "logout" | "http" | "folders" | "add_folder" | "remove_folder" | "cancel", "params": {...}}
+  メインプロセス → バックエンド: {"id": "1", "method": "status" | "login" | "connect_api_key" | "disconnect" | "http" | "folders" | "add_folder" | "remove_folder" | "cancel", "params": {...}}
   バックエンド → メインプロセス: {"id": "1", "event": "...", ...}  （1 つの要求に複数の event を返し、最後は done か error）
 
 http は learning-app の要求（チャット・スレッド・メッセージ）をローカルの API で処理し、応答を http_start と
@@ -23,7 +23,7 @@ folders・add_folder・remove_folder は、AI に読ませてよい手元のフ�
   バックエンド → メインプロセス: {"event": "html_check", "request_id": "h1", "html": "..."}
   メインプロセス → バックエンド: {"method": "html_check_result", "params": {"request_id": "h1", "ok": true, "report": {...}}}
 
-秘密（ChatGPT の資格情報）は、メインプロセスが OS の鍵で暗号化して保存する。value は文字列で、null は「ない」（保存では「消す」）。
+秘密（ChatGPT の資格情報と OpenAI の API キー）は、メインプロセスが OS の鍵で暗号化して保存する。value は文字列で、null は「ない」（保存では「消す」）。
   バックエンド → メインプロセス: {"event": "secret_load", "request_id": "k1", "name": "chatgpt-credentials"}
   メインプロセス → バックエンド: {"method": "secret_result", "params": {"request_id": "k1", "value": "..."}}
   バックエンド → メインプロセス: {"event": "secret_save", "name": "chatgpt-credentials", "value": "..."}  （返事はない）
@@ -48,7 +48,9 @@ from urllib.parse import urlparse
 
 from fastapi import FastAPI
 from pydantic_ai.exceptions import UserError
+from quri_chat_core.infrastructure.config import build_async_openai_client
 
+from quri_desktop_backend.ai_connection import AIConnection
 from quri_desktop_backend.credentials import (
     ChatGPTCredentialStore,
     default_data_dir,
@@ -57,6 +59,7 @@ from quri_desktop_backend.credentials import (
 from quri_desktop_backend.engine import create_login_flow, model_name
 from quri_desktop_backend.local_api import create_local_api
 from quri_desktop_backend.local_files.folders import LocalFolders
+from quri_desktop_backend.openai_api_key import check_api_key, openai_credentials, parse_api_key
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +70,7 @@ _CALLBACK_PORT_WAIT = 5.0
 
 # 預ける秘密の名前（main.ts の secrets と合わせる）
 CHATGPT_CREDENTIALS = "chatgpt-credentials"
+OPENAI_API_KEY = "openai-api-key"
 
 
 def _emit(message: dict[str, Any]) -> None:
@@ -251,16 +255,23 @@ class Backend:
             read=partial(self.secrets.read, CHATGPT_CREDENTIALS),
             write=partial(self.secrets.write, CHATGPT_CREDENTIALS),
         )
+        self.connection = AIConnection(
+            model_name=model_name(),
+            chatgpt=self._credentials,
+            read_api_key=partial(self.secrets.read, OPENAI_API_KEY),
+            write_api_key=partial(self.secrets.write, OPENAI_API_KEY),
+        )
         self.local_folders = LocalFolders(default_data_dir() / "local-folders.json")
         self._local_api: FastAPI | None = None
         self._login: asyncio.Task[Any] | None = None
+        self._key_check: asyncio.Task[Any] | None = None
 
     def local_api(self) -> FastAPI:
-        # 初めて使うときに作る（ChatGPT にサインインする前でも、メインプロセスとのやり取りは始められるように）
+        # 初めて使うときに作る（AI に接続する前でも、メインプロセスとのやり取りは始められるように）
         if self._local_api is None:
             self._local_api = create_local_api(
                 data_dir=web_data_dir(),
-                credential_source=self._credentials,
+                current_model=self.connection.model,
                 cloud_get=self.cloud.get,
                 slide_check=self.slide_check.check,
                 html_check=self.html_check.check,
@@ -281,9 +292,8 @@ class Backend:
         }
 
     async def status(self, emit: Emit, params: dict[str, Any]) -> None:
-        credentials = await self._credentials.find()
-        signed_in = credentials is not None and credentials.plan_usage_granted
-        emit({"event": "status", "signed_in": signed_in, "model": model_name()})
+        kind = await self.connection.kind()
+        emit({"event": "status", "connection": kind, "model": model_name()})
 
     async def login(self, emit: Emit, params: dict[str, Any]) -> None:
         # 前を止める前に自分を最後のサインインにする（続けて押したサインインが同時に進まないように）
@@ -297,21 +307,38 @@ class Backend:
             # ブラウザはメインプロセスが OS のものを開く（埋め込みの画面ではサインインさせない）
             emit({"event": "open_url", "url": flow.authorization_url()})
             credentials = await flow.exchange_code_from_callback()
-            await self._credentials.save(credentials)
-            emit(
-                {
-                    "event": "status",
-                    "signed_in": credentials.plan_usage_granted,
-                    "model": model_name(),
-                }
-            )
+            if credentials.plan_usage_granted:
+                # 確かめている API キーがあとから終わって、接続を入れ替えないようにする
+                await _cancel_and_wait(self._key_check)
+            self.connection.use_chatgpt(credentials)
+            await self.status(emit, {})
         finally:
             if self._login is current:
                 self._login = None
 
-    async def logout(self, emit: Emit, params: dict[str, Any]) -> None:
-        self._credentials.delete()
-        emit({"event": "status", "signed_in": False, "model": model_name()})
+    async def connect_api_key(self, emit: Emit, params: dict[str, Any]) -> None:
+        credentials = openai_credentials(parse_api_key(params["api_key"]))
+        # 確かめる間に始めたサインインは、キーよりあとの操作なので止めない（承認すれば接続を替える）
+        waiting_login = self._login
+        # 前に確かめ始めたキー（画面を読み込み直すと残る）が、あとから接続を入れ替えないようにする
+        current = asyncio.current_task()
+        previous, self._key_check = self._key_check, current
+        try:
+            await _cancel_and_wait(previous)
+            await check_api_key(build_async_openai_client(credentials), model=model_name())
+        finally:
+            if self._key_check is current:
+                self._key_check = None
+        # 待っているサインインがあとから終わって、接続を入れ替えないようにする
+        await _cancel_and_wait(waiting_login)
+        self.connection.use_api_key(credentials.api_key)
+        await self.status(emit, {})
+
+    async def disconnect(self, emit: Emit, params: dict[str, Any]) -> None:
+        await _cancel_and_wait(self._key_check)
+        await _cancel_and_wait(self._login)
+        self.connection.disconnect()
+        await self.status(emit, {})
 
     def _emit_folders(self, emit: Emit) -> None:
         emit({"event": "folders", "folders": [str(p) for p in self.local_folders.roots()]})
@@ -374,7 +401,8 @@ class Backend:
         return {
             "status": self.status,
             "login": self.login,
-            "logout": self.logout,
+            "connect_api_key": self.connect_api_key,
+            "disconnect": self.disconnect,
             "http": self.http,
             "folders": self.folders,
             "add_folder": self.add_folder,

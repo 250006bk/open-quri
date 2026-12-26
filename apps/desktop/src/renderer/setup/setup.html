@@ -13,7 +13,7 @@
     <main>
       <h1>Quri デスクトップ（検証版）</h1>
       <p class="lead">
-        講座と教材はクラウドの Quri（staging）から読み込み、AI への質問はあなたの ChatGPT のプランで、この PC で処理します。
+        講座と教材はクラウドの Quri（staging）から読み込み、AI への質問はあなたの ChatGPT のプランか OpenAI の API キーを使って、この PC で処理します。
       </p>
 
       <section>
@@ -45,22 +45,39 @@
       </section>
 
       <section>
-        <h2>2. ChatGPT に接続</h2>
-        <p id="chatgpt-status">確認しています…</p>
-        <button id="chatgpt-login" type="button" hidden>ブラウザで ChatGPT にサインイン</button>
-        <p id="chatgpt-retry" class="note" hidden>
-          サインインの画面を閉じてしまったときは、もう一度押すとやり直せます。違うブラウザで開いたときは、URL をコピーして使うブラウザに貼り付けてください。
-        </p>
-        <div id="chatgpt-url-row" class="url-row" hidden>
-          <span id="chatgpt-url" class="url"></span>
-          <button id="chatgpt-copy" type="button" class="copy" title="URL をコピー" aria-label="URL をコピー">
-            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-              <rect x="9" y="9" width="11" height="11" rx="2" />
-              <path d="M5 15V6a2 2 0 0 1 2-2h9" />
-            </svg>
-          </button>
+        <h2>2. AI に接続</h2>
+        <p id="ai-status">確認しています…</p>
+        <button id="ai-disconnect" type="button" hidden>接続を解除</button>
+        <button id="ai-delete-leftover" type="button" hidden>前の接続の情報を消す</button>
+        <div id="ai-connect" hidden>
+          <h3>ChatGPT の Plus / Pro を契約している場合</h3>
+          <button id="chatgpt-login" type="button">ブラウザで ChatGPT にサインイン</button>
+          <p id="chatgpt-retry" class="note" hidden>
+            サインインの画面を閉じてしまったときは、もう一度押すとやり直せます。違うブラウザで開いたときは、URL をコピーして使うブラウザに貼り付けてください。
+          </p>
+          <div id="chatgpt-url-row" class="url-row" hidden>
+            <span id="chatgpt-url" class="url"></span>
+            <button id="chatgpt-copy" type="button" class="copy" title="URL をコピー" aria-label="URL をコピー">
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                <rect x="9" y="9" width="11" height="11" rx="2" />
+                <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+              </svg>
+            </button>
+          </div>
+          <p class="note">個人の Plus / Pro のアカウントで、「Quri Desktop」にプランの利用を許可してください。</p>
+          <h3>契約していない場合</h3>
+          <form id="api-key-form">
+            <label for="api-key">OpenAI の API キー</label>
+            <div class="api-key-row">
+              <input id="api-key" type="password" autocomplete="off" spellcheck="false" />
+              <button id="api-key-connect" type="submit">API キーで接続</button>
+            </div>
+            <p id="api-key-error" class="error" role="alert"></p>
+          </form>
+          <p class="note">
+            使った分の料金が、キーの持ち主に OpenAI から請求されます。接続するときに、キーを使えるか確かめるため、短い質問を 1 回送ります。
+          </p>
         </div>
-        <p class="note">個人の Plus / Pro のアカウントで、「Quri Desktop」にプランの利用を許可してください。</p>
       </section>
 
       <section>

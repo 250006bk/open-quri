@@ -4,11 +4,11 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic_ai.models import Model
 
 from quri_desktop_backend.artifacts import HTML, MARKDOWN, SLIDES, ArtifactKind, ArtifactRepository
 from quri_desktop_backend.local_api import create_local_api
 from quri_desktop_backend.local_files.folders import LocalFolders
-from tests.credential_helpers import empty_credentials
 
 SOURCES = {
     SLIDES: "---\nmarp: true\n---\n\n## 表紙\n",
@@ -24,6 +24,10 @@ async def _cloud_get(_path: str) -> None:
     return None
 
 
+async def _no_model() -> Model:
+    raise AssertionError("教材を読む API は AI を使わない")
+
+
 async def _check(_source: str) -> dict:
     return {}
 
@@ -33,7 +37,7 @@ def client(tmp_path: Path) -> TestClient:
     return TestClient(
         create_local_api(
             data_dir=tmp_path,
-            credential_source=empty_credentials(),
+            current_model=_no_model,
             cloud_get=_cloud_get,
             slide_check=_check,
             html_check=_check,

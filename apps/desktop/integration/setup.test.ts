@@ -98,8 +98,96 @@ describe("準備画面の ChatGPT へのサインイン", () => {
   });
 });
 
+describe("準備画面の API キーでの接続", () => {
+  const opened = openForEachTest();
+  const REASON = "API キーが正しくないか、無効になっています。";
+
+  interface ConnectRequest {
+    id: string;
+    method: string;
+    params: { api_key: string };
+  }
+
+  const connectRequests = (running: RunningApp) =>
+    (running.receivedByBackend() as ConnectRequest[]).filter(({ method }) => method === "connect_api_key");
+
+  /** キーを入れて Enter を押し、バックエンドに届いた要求を返す */
+  async function submitKey(running: RunningApp, key: string): Promise<ConnectRequest> {
+    const before = connectRequests(running).length;
+    await running.page.fill("#api-key", key);
+    await running.page.press("#api-key", "Enter");
+    await expect.poll(() => connectRequests(running).length).toBe(before + 1);
+    return connectRequests(running)[before];
+  }
+
+  /** 「接続を解除」を押し、バックエンドに届いた要求の ID を返す */
+  async function pressDisconnect(running: RunningApp): Promise<string> {
+    const disconnectRequests = () =>
+      (running.receivedByBackend() as { id: string; method: string }[]).filter(({ method }) => method === "disconnect");
+    await running.page.click("#ai-disconnect");
+    await expect.poll(() => disconnectRequests().length).toBe(1);
+    return disconnectRequests()[0].id;
+  }
+
+  it("確かめる間は押せず、使えなければ理由を見せて直させ、使えれば入力を消して接続済みにする", async () => {
+    const running = opened();
+    const { page } = running;
+    await page.waitForSelector("#ai-connect:visible");
+    expect(await page.getAttribute("#api-key", "type")).toBe("password");
+
+    const rejected = await submitKey(running, "sk-wrong");
+    expect(rejected.params.api_key).toBe("sk-wrong");
+    expect(await page.isDisabled("#api-key-connect")).toBe(true);
+    await running.sendFromBackend({ id: rejected.id, event: "error", message: REASON });
+    await expect.poll(() => page.textContent("#api-key-error")).toBe(REASON);
+    expect(await page.inputValue("#api-key")).toBe("sk-wrong");
+    expect(await page.isDisabled("#api-key-connect")).toBe(false);
+
+    const accepted = await submitKey(running, "sk-right");
+    running.answerStatus({ event: "status", connection: "api_key", model: "test-model" });
+    await running.sendFromBackend({ id: accepted.id, event: "done" });
+    await expect
+      .poll(() => page.textContent("#ai-status"))
+      .toBe("OpenAI の API キーで接続済み（モデル test-model）");
+    expect(await page.textContent("#api-key-error")).toBe("");
+    expect(await page.inputValue("#api-key")).toBe("");
+    expect(await page.isVisible("#ai-connect")).toBe(false);
+
+    running.answerStatus({ event: "status", connection: null, model: "test-model" });
+    await running.sendFromBackend({ id: await pressDisconnect(running), event: "done" });
+    await page.waitForSelector("#ai-connect:visible");
+    expect(await page.textContent("#ai-status")).toBe("接続していません");
+  });
+
+  it("サインインを待たせたまま解除しても、サインインが止まった知らせを失敗として見せない", async () => {
+    const running = opened();
+    const { page } = running;
+    const login = await pressSignIn(running);
+    const connecting = await submitKey(running, "sk-right");
+    running.answerStatus({ event: "status", connection: "api_key", model: "test-model" });
+    await running.sendFromBackend({ id: connecting.id, event: "done" });
+
+    const disconnecting = await pressDisconnect(running);
+    await running.sendFromBackend({ id: login, event: "cancelled" });
+    await expect.poll(() => page.textContent("#error")).toBe("cancelled");
+    await running.sendFromBackend({ id: disconnecting, event: "done" });
+
+    await expect.poll(() => page.textContent("#error")).toBe("");
+  });
+
+  it("バックエンドが預けた API キーを、読み出しに応じて返す", async () => {
+    const running = opened();
+    await running.sendFromBackend({ event: "secret_save", name: "openai-api-key", value: "sk-right" });
+    await running.sendFromBackend({ event: "secret_load", request_id: "k1", name: "openai-api-key" });
+
+    await expect
+      .poll(() => running.receivedByBackend().at(-1))
+      .toEqual({ method: "secret_result", params: { request_id: "k1", value: "sk-right" } });
+  });
+});
+
 // 鍵を使えるかどうかは実行する環境で違うので、使えないとき（利用者がキーチェーンの使用を許可しなかったときなど）と同じく、safeStorage に暗号化を断らせる
-describe("OS の鍵を使えないときの ChatGPT の資格情報", () => {
+describe("AI への接続の情報を、保存・復号・削除できないとき", () => {
   const opened = openForEachTest();
   const CREDENTIALS = JSON.stringify({ refresh_token: "refresh-secret" });
 
@@ -135,13 +223,48 @@ describe("OS の鍵を使えないときの ChatGPT の資格情報", () => {
     });
     expect(filesContaining(await userData(running), "refresh-secret")).toEqual([]);
 
-    running.answerStatus({ event: "status", signed_in: true, model: "test-model" });
+    running.answerStatus({ event: "status", connection: "chatgpt", model: "test-model" });
     await running.page.reload();
     await expect
-      .poll(() => running.page.textContent("#chatgpt-status"))
+      .poll(() => running.page.textContent("#ai-status"))
       .toBe(
-        "接続済み（モデル test-model）。接続の情報を暗号化して保存できなかったため、次に起動したときに、もう一度接続が必要です。",
+        "ChatGPT のプランで接続済み（モデル test-model）。接続の情報を暗号化して保存できなかったため、次に起動したときに、もう一度接続が必要です。",
       );
+  });
+
+  it("前の接続の情報を消せなければ、接続していなくても、消せるようになってから画面で消し直せる", async () => {
+    const running = opened();
+    const { page } = running;
+    // 中にファイルのあるフォルダは消せないので、保護されて消せないファイルの代わりにする
+    const left = path.join(await userData(running), "openai-api-key.bin");
+    fs.mkdirSync(left);
+    fs.writeFileSync(path.join(left, "protected"), "");
+    await running.sendFromBackend({ event: "secret_save", name: "openai-api-key", value: null });
+    await loadFromBackend(running);
+    await page.reload();
+    await page.waitForSelector("#ai-delete-leftover:visible");
+    expect(await page.isVisible("#ai-connect")).toBe(true);
+
+    await page.click("#ai-delete-leftover");
+    await expect.poll(() => page.textContent("#error")).toContain("openai-api-key.bin");
+    expect(await page.isVisible("#ai-delete-leftover")).toBe(true);
+
+    // 同じ方法で接続し直すと、新しい情報の保存にも失敗する。それでも消し直せるままにする
+    await running.sendFromBackend({ event: "secret_save", name: "openai-api-key", value: "sk-new" });
+    await loadFromBackend(running);
+    running.answerStatus({ event: "status", connection: "api_key", model: "test-model" });
+    await page.reload();
+    await page.waitForSelector("#ai-delete-leftover:visible");
+    expect(await page.textContent("#ai-status")).toContain("前の接続に戻ることがあります");
+
+    fs.rmSync(path.join(left, "protected"));
+    fs.rmdirSync(left);
+    fs.writeFileSync(left, "残っていたキー");
+    await page.click("#ai-delete-leftover");
+    await page.waitForSelector("#ai-delete-leftover", { state: "hidden" });
+    expect(fs.existsSync(left)).toBe(false);
+    expect(await page.textContent("#error")).toBe("");
+    expect(await page.textContent("#ai-status")).toContain("次に起動したときに、もう一度接続が必要です");
   });
 
   it("保存した資格情報を復号できなければ、接続し直すよう案内する", async () => {
@@ -154,7 +277,7 @@ describe("OS の鍵を使えないときの ChatGPT の資格情報", () => {
     });
     await running.page.reload();
     await expect
-      .poll(() => running.page.textContent("#chatgpt-status"))
+      .poll(() => running.page.textContent("#ai-status"))
       .toContain("保存した接続の情報を読めませんでした");
   });
 });

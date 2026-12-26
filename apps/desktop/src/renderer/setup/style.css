@@ -54,6 +54,11 @@ h2 {
   margin: 0 0 4px;
 }
 
+h3 {
+  margin: 16px 0 4px;
+  font-size: 14px;
+}
+
 .lead,
 .note {
   color: var(--muted);
@@ -122,6 +127,27 @@ button.copy svg {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.api-key-row {
+  display: flex;
+  gap: 8px;
+}
+
+.api-key-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.api-key-row button {
+  flex-shrink: 0;
 }
 
 .error {

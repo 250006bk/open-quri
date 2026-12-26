@@ -63,7 +63,7 @@ def delete_plaintext_credentials(data_dir: Path) -> None:
 
 
 class ChatGPTCredentialStore:
-    """OpenAIChatGPTCredentialSource の実装。更新されたトークンを預け直す（refresh token は使い捨て）"""
+    """メインプロセスに預けた ChatGPT の資格情報"""
 
     def __init__(
         self,
@@ -84,14 +84,40 @@ class ChatGPTCredentialStore:
             logger.warning("保存した ChatGPT の資格情報の形が合わないため、使いません")
             return None
 
+    def save(self, credentials: OpenAIChatGPTCredentials) -> None:
+        self._write(json.dumps(asdict(credentials)))
+
+    def delete(self) -> None:
+        self._write(None)
+
+
+class ChatGPTConnection:
+    """1 回の接続の間だけ使える資格情報の読み書き口（OpenAIChatGPTCredentialSource の実装）
+
+    接続を解除するか替えると閉じる。その前に作ったモデルがトークンの更新を終えても預け直さず、
+    次に接続したアカウントの資格情報も読ませない。
+    """
+
+    def __init__(self, store: ChatGPTCredentialStore) -> None:
+        self._store = store
+        self._closed = False
+
+    def close(self) -> None:
+        self._closed = True
+
+    def ensure_open(self) -> None:
+        if self._closed:
+            raise UserError("AI への接続を解除したか、替えたため、前の接続では続けられません。")
+
     async def load(self) -> OpenAIChatGPTCredentials:
-        credentials = await self.find()
+        credentials = await self._store.find()
+        # 読み出しを待つ間にも閉じられるので、待ったあとに確かめる
+        self.ensure_open()
         if credentials is None:
             raise UserError("ChatGPT に接続していません。準備画面で接続してください。")
         return credentials
 
     async def save(self, credentials: OpenAIChatGPTCredentials) -> None:
-        self._write(json.dumps(asdict(credentials)))
-
-    def delete(self) -> None:
-        self._write(None)
+        """更新されたトークンを預け直す（refresh token は使い捨て）"""
+        if not self._closed:
+            self._store.save(credentials)

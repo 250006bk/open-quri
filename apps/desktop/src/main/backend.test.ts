@@ -31,7 +31,7 @@ const realPlatform = process.platform;
 function startOn(platform: NodeJS.Platform) {
   Object.defineProperty(process, "platform", { value: platform, configurable: true });
   new Backend(callbacks);
-  return spawn.mock.lastCall as unknown as [string, string[], { windowsHide?: boolean }];
+  return spawn.mock.lastCall as unknown as [string, string[], { windowsHide?: boolean; env: NodeJS.ProcessEnv }];
 }
 
 beforeEach(() => {
@@ -41,6 +41,7 @@ beforeEach(() => {
 afterEach(() => {
   Object.defineProperty(process, "platform", { value: realPlatform, configurable: true });
   spawn.mockClear();
+  vi.unstubAllEnvs();
 });
 
 describe("配布用のアプリのバックエンドの起動", () => {
@@ -55,5 +56,16 @@ describe("配布用のアプリのバックエンドの起動", () => {
     const [command] = startOn("darwin");
 
     expect(command).toBe(path.join(RESOURCES, "python", "bin", "python3"));
+  });
+  it("ほかのツールのための OpenAI の設定は渡さず、そのほかの環境変数は渡す", () => {
+    vi.stubEnv("OPENAI_CUSTOM_HEADERS", "Authorization: Bearer sk-other-tool");
+    // Windows では、環境変数の名前の大文字と小文字を区別しない
+    vi.stubEnv("openai_base_url", "https://other-service.invalid/v1");
+    vi.stubEnv("QURI_DESKTOP_MODEL", "test-model");
+
+    const [, , { env }] = startOn("win32");
+
+    expect(Object.keys(env).filter((name) => /^openai_/i.test(name))).toEqual([]);
+    expect(env.QURI_DESKTOP_MODEL).toBe("test-model");
   });
 });

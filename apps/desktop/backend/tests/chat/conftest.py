@@ -7,6 +7,8 @@ from typing import Any
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from pydantic_ai.models import Model
+from pydantic_ai.models.test import TestModel
 from quri_chat_core.application.chat_engine import ChatEngine
 from quri_chat_core.application.chat_engine_event import TextDelta
 from quri_chat_core.domain.entities.message import Message
@@ -14,7 +16,6 @@ from quri_chat_core.domain.value_objects.resolved_scope import ResolvedScope
 
 from quri_desktop_backend import local_api
 from quri_desktop_backend.local_files.folders import LocalFolders
-from tests.credential_helpers import empty_credentials
 
 
 class FakeChatEngine:
@@ -30,6 +31,10 @@ class FakeChatEngine:
 async def _cloud_get(path: str) -> dict[str, Any] | None:
     """クラウドには ml-basics の講座だけがある"""
     return {"title": "機械学習入門"} if path == "/v1/courses/ml-basics" else None
+
+
+async def _current_model() -> Model:
+    return TestModel()
 
 
 async def _no_check(_source: str) -> dict[str, Any]:
@@ -49,7 +54,7 @@ async def client(
     monkeypatch.setattr(local_api, "create_chat_engine", lambda *_args, **_kwargs: fake_engine)
     app = local_api.create_local_api(
         data_dir=tmp_path / "local-api",
-        credential_source=empty_credentials(),
+        current_model=_current_model,
         cloud_get=_cloud_get,
         slide_check=_no_check,
         html_check=_no_check,

@@ -74,6 +74,8 @@ describe("SecretFile", () => {
       expect(fs.readdirSync(dir)).toEqual([undeletable]);
       expect(secret.load()).toBe(SECOND);
       expect(secret.storage()).toBe("unsaved");
+      // 一時ファイルは起動しても読まないので、残っても前のものには戻らない
+      expect(secret.hasLeftover()).toBe(undeletable === "secret.bin");
     },
   );
 
@@ -123,5 +125,57 @@ describe("SecretFile", () => {
 
     expect(secret.load()).toBeNull();
     expect(fs.readdirSync(dir)).toEqual([]);
+  });
+
+  it("ファイルを消せなくても例外を投げず、残っていることを知らせ、次に消せたら知らせをやめる", () => {
+    const secret = new SecretFile(file, working);
+    // 同じ名前のフォルダは、rmSync で消せない
+    fs.mkdirSync(file);
+
+    secret.delete();
+
+    expect(secret.load()).toBeNull();
+    expect(secret.hasLeftover()).toBe(true);
+
+    fs.rmdirSync(file);
+    secret.delete();
+    expect(secret.hasLeftover()).toBe(false);
+  });
+
+  it("残ったものだけを消し直し、そのあとに預かったものは持ち続ける", () => {
+    const secret = new SecretFile(file, working);
+    fs.mkdirSync(file);
+    secret.delete();
+    secret.save(SECOND);
+
+    expect(secret.deleteLeftover()).toBe(false);
+    expect(secret.hasLeftover()).toBe(true);
+
+    fs.rmdirSync(file);
+    expect(secret.deleteLeftover()).toBe(true);
+    expect(secret.hasLeftover()).toBe(false);
+    expect(secret.load()).toBe(SECOND);
+    expect(secret.storage()).toBe("unsaved");
+  });
+
+  it("残っていなければ、消し直しても保存したものを消さない", () => {
+    const secret = new SecretFile(file, working);
+    secret.save(FIRST);
+
+    expect(secret.deleteLeftover()).toBe(true);
+
+    expect(new SecretFile(file, working).load()).toBe(FIRST);
+  });
+
+  it("残っていても、次に保存できれば置き換わる", () => {
+    const secret = new SecretFile(file, working);
+    fs.mkdirSync(file);
+    secret.delete();
+    fs.rmdirSync(file);
+
+    secret.save(SECOND);
+
+    expect(secret.hasLeftover()).toBe(false);
+    expect(new SecretFile(file, working).load()).toBe(SECOND);
   });
 });
