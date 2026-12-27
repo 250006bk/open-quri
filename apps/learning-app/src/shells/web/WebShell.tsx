@@ -106,7 +106,7 @@ function WebShellContent() {
                     : 'text-slate-600 hover:text-slate-900')
                 }
               >
-                既存画面
+                Quri
               </button>
 
               <button
