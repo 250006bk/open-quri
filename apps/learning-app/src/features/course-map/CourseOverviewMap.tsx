@@ -64,7 +64,7 @@ export const CourseOverviewMap: React.FC<CourseOverviewMapProps> = ({
   // 横断セキュリティノード（特別枠）
   const securityNode: MapNode = {
     id: 'security-crosscutting',
-    title: '🛡️ 横断テーマ：セキュリティ・ガバナンス・法規制',
+    title: '🛡️ 横断テーマ：セキュリティとプライバシー',
     description: 'モデル・ハーネス・A2A・人間の全レイヤーに跨る安全性とプライバシー保護',
     lectures: [12],
     keywords: ['OWASP Top 10', 'プロンプトインジェクション', '法規制'],
@@ -149,10 +149,10 @@ export const CourseOverviewMap: React.FC<CourseOverviewMapProps> = ({
       <div className="flex flex-col justify-between gap-2 border-b pb-3 md:flex-row md:items-center">
         <div>
           <h2 className="text-lg font-bold text-slate-900">
-            🗺️ AIエンジニアリング実践講座 全体俯瞰マップ
+            🗺️ AIエンジニアリング実践講座 俯瞰マップ
           </h2>
           <p className="text-xs text-slate-600">
-            各領域をクリックすると、対応する講義資料と最新ニュース（技術動向・ビジネス事例）が表示されます。
+            各領域をクリックすると、対応する講義資料と最新ニュースが表示されます。
           </p>
         </div>
       </div>
@@ -178,10 +178,14 @@ export const CourseOverviewMap: React.FC<CourseOverviewMapProps> = ({
                 onClick={() => setSelectedNodeId('human')}
                 className={getBoxStyle('human', 'bg-amber-50/70')}
               >
-                <div className="font-bold text-amber-900">👤 人間（開発者・ユーザー・組織）</div>
-                <p className="mt-1 text-xs text-slate-600">AIコーディング、現場導入、ガバナンス</p>
+                <div className="font-bold text-amber-900">
+                  👤 人間（開発者・ユーザー・ガバナンス）
+                </div>
+                <p className="mt-1 text-xs text-slate-600">
+                  AIコーディング / 現場導入・活用 / ガバナンス
+                </p>
                 <div className="mt-2 flex flex-wrap gap-1">
-                  {[1, 11, 12].map((n) => (
+                  {[1, 11].map((n) => (
                     <span
                       key={n}
                       className="rounded bg-amber-200/80 px-1.5 py-0.5 text-xs font-semibold text-amber-900"
@@ -227,7 +231,7 @@ export const CourseOverviewMap: React.FC<CourseOverviewMapProps> = ({
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-slate-900">
-                      🛠️ ハーネス（実行制御・RAG・MCP・インフラ）
+                      🛠️ ハーネス（実行制御・ツール・MCP・DB）
                     </span>
                     <div className="flex gap-1">
                       {[3, 5, 6, 7].map((n) => (
@@ -241,7 +245,7 @@ export const CourseOverviewMap: React.FC<CourseOverviewMapProps> = ({
                     </div>
                   </div>
                   <p className="mt-1 text-xs text-slate-600">
-                    エージェントループ / メモリ / RAG / MCP Server / クラウドデプロイ
+                    ループ / ツール / メモリ / RAG / MCP Server / クラウドデプロイ
                   </p>
                 </div>
 
@@ -251,7 +255,7 @@ export const CourseOverviewMap: React.FC<CourseOverviewMapProps> = ({
                 >
                   <div className="font-bold text-emerald-950">🧠 基盤モデル（LLM）</div>
                   <p className="mt-1 text-xs text-slate-600">
-                    学習・推論時計算・キャッシュ・ルーティング
+                    学習 / 推論時計算 / キャッシング / ルーティング
                   </p>
                   <div className="mt-2 flex gap-1">
                     {[2, 10].map((n) => (
@@ -269,8 +273,10 @@ export const CourseOverviewMap: React.FC<CourseOverviewMapProps> = ({
                   onClick={() => setSelectedNodeId('evaluation-ops')}
                   className={getBoxStyle('evaluation-ops', 'bg-sky-50/70')}
                 >
-                  <div className="font-bold text-sky-950">📊 評価セット・改善サイクル</div>
-                  <p className="mt-1 text-xs text-slate-600">評価CI・LLM監視・エラー分析・DSPy</p>
+                  <div className="font-bold text-sky-950">📊 評価セット・改善サイクル（MLOps）</div>
+                  <p className="mt-1 text-xs text-slate-600">
+                    評価CI / LLM監視 / エラー分析 / DSPy
+                  </p>
                   <div className="mt-2 flex gap-1">
                     {[4, 8, 9].map((n) => (
                       <span
@@ -298,7 +304,7 @@ export const CourseOverviewMap: React.FC<CourseOverviewMapProps> = ({
               <span className="ml-3 text-xs text-rose-800">{securityNode.description}</span>
             </div>
             <span className="rounded bg-rose-200 px-2 py-0.5 text-xs font-bold text-rose-900">
-              第12回（全領域横断）
+              第12回（全レイヤー横断）
             </span>
           </div>
         </div>
