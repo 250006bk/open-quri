@@ -42,7 +42,7 @@ export const CourseOverviewMap: React.FC<CourseOverviewMapProps> = ({
   onAskQuri,
   onSelectLecture,
 }) => {
-  const [selectedNodeId, setSelectedNodeId] = useState<string>('harness')
+  const [selectedNodeId, setSelectedNodeId] = useState<string>('society')
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL')
   const [openAccordions, setOpenAccordions] = useState<Record<string, boolean>>({
     society: true,
