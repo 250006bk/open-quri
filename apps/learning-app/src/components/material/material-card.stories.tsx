@@ -46,6 +46,20 @@ export const TextFile: Story = {
   },
 }
 
+export const ExcelFile: Story = {
+  args: {
+    title: '演習の集計表',
+    fileType: 'xlsx',
+  },
+}
+
+export const WordFile: Story = {
+  args: {
+    title: 'レポートのひな形',
+    fileType: 'docx',
+  },
+}
+
 /** 説明の下に補足情報（最終更新日時など）を 2 行目として出す。 */
 export const WithDetail: Story = {
   args: {

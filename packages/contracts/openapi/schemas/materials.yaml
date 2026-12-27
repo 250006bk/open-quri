@@ -177,11 +177,15 @@ FileType:
     - pdf
     - ipynb
     - txt
+    - xlsx
+    - docx
   description: |
     ファイル種別（FileDocumentのみ）:
     - pdf: PDFファイル
     - ipynb: Jupyter Notebook
     - txt: テキストファイル
+    - xlsx: Excelファイル
+    - docx: Wordファイル
     source_uriから拡張子を抽出して判定。LinkDocumentまたは判定不可の場合はnull。
   example: pdf
 IndexingStatus:

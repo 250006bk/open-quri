@@ -71,8 +71,12 @@ describe('selectedMaterialDocument', () => {
 })
 
 describe('materialDownloadFileName', () => {
-  it('タイトルに種別の拡張子を付ける', () => {
-    expect(materialDownloadFileName('Lecture slides', 'pdf')).toBe('Lecture slides.pdf')
+  it.each([
+    ['pdf', 'Lecture slides.pdf'],
+    ['xlsx', 'Lecture slides.xlsx'],
+    ['docx', 'Lecture slides.docx'],
+  ])('種別が %s ならタイトルにその拡張子を付ける', (fileType, expected) => {
+    expect(materialDownloadFileName('Lecture slides', fileType)).toBe(expected)
   })
 
   it('タイトルがすでに同じ拡張子で終わるなら重ねない', () => {
