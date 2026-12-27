@@ -1,12 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { AlertCircle, ExternalLink, FileText, NotebookText } from 'lucide-react'
+import { AlertCircle, ExternalLink, FileSpreadsheet, FileText, NotebookText } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import type { components } from '@quri/contracts/types'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-import { useTranslation } from '@/i18n/messages'
+import { useTranslation, type MessageKey } from '@/i18n/messages'
 import { fileTypeLabel } from '@/lib/file-type-label'
 
-export type MaterialFileType = 'pdf' | 'ipynb' | 'txt' | null
+export type MaterialFileType = components['schemas']['FileType']
 
 export type MaterialCardProps = {
   title: string
@@ -23,6 +25,21 @@ export type MaterialCardProps = {
   href?: string
   onClick?: () => void
   onThumbnailError?: () => void
+}
+
+type FileDisplay = { Icon: LucideIcon; shortLabelKey: MessageKey }
+
+const FILE_TYPE_DISPLAY: Record<NonNullable<MaterialFileType>, FileDisplay> = {
+  pdf: { Icon: FileText, shortLabelKey: 'material_filetype_short_pdf' },
+  ipynb: { Icon: NotebookText, shortLabelKey: 'material_filetype_short_notebook' },
+  txt: { Icon: FileText, shortLabelKey: 'material_filetype_short_text' },
+  xlsx: { Icon: FileSpreadsheet, shortLabelKey: 'material_filetype_short_excel' },
+  docx: { Icon: FileText, shortLabelKey: 'material_filetype_short_word' },
+}
+
+const UNKNOWN_FILE_DISPLAY: FileDisplay = {
+  Icon: FileText,
+  shortLabelKey: 'material_filetype_short_file',
 }
 
 function MaterialTypeIcon({
@@ -42,25 +59,12 @@ function MaterialTypeIcon({
     )
   }
 
-  if (fileType === 'ipynb') {
-    return (
-      <span role="img" aria-label={label} className="flex flex-col items-center gap-2">
-        <NotebookText className={iconClassName} aria-hidden="true" />
-        <span className="text-xs font-medium">{t('material_filetype_short_notebook')}</span>
-      </span>
-    )
-  }
-
-  const shortLabel =
-    fileType === 'pdf'
-      ? t('material_filetype_short_pdf')
-      : fileType === 'txt'
-        ? t('material_filetype_short_text')
-        : t('material_filetype_short_file')
+  // API が先に新しい形式を返し始めても、カードを壊さず「ファイル」として出す
+  const { Icon, shortLabelKey } = (fileType && FILE_TYPE_DISPLAY[fileType]) ?? UNKNOWN_FILE_DISPLAY
   return (
     <span role="img" aria-label={label} className="flex flex-col items-center gap-2">
-      <FileText className={iconClassName} aria-hidden="true" />
-      <span className="text-xs font-medium">{shortLabel}</span>
+      <Icon className={iconClassName} aria-hidden="true" />
+      <span className="text-xs font-medium">{t(shortLabelKey)}</span>
     </span>
   )
 }

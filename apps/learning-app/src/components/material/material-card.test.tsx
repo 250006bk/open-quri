@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
-import { MaterialCard } from './material-card'
+import { MaterialCard, type MaterialFileType } from './material-card'
 import { useLocaleStore } from '@/stores/localeStore'
 
 describe('MaterialCard', () => {
@@ -79,6 +79,8 @@ describe('MaterialCard', () => {
     ['file', 'pdf', 'PDF', 'PDF'],
     ['file', 'ipynb', 'Notebook', 'NOTEBOOK'],
     ['file', 'txt', 'Text', 'TXT'],
+    ['file', 'xlsx', 'Excel', 'XLSX'],
+    ['file', 'docx', 'Word', 'DOCX'],
     ['file', null, 'File', 'FILE'],
   ] as const)(
     '英語表示では %s / %s の種別ラベルを辞書の文言へ切り替える',
@@ -97,6 +99,21 @@ describe('MaterialCard', () => {
       expect(screen.getByRole('img', { name: label })).toHaveTextContent(shortLabel)
     }
   )
+
+  it('契約にない形式のファイルは「FILE」と表示する', () => {
+    // API が先に新しい形式を返し始めた状態。契約の型には書けないため、型を外して渡す
+    const unknownFileType = 'pptx' as unknown as MaterialFileType
+    render(
+      <MaterialCard
+        title="発表資料"
+        documentType="file"
+        fileType={unknownFileType}
+        thumbnailUrl={null}
+      />
+    )
+
+    expect(screen.getByRole('img', { name: 'ファイル' })).toHaveTextContent('FILE')
+  })
 
   it('表紙画像の失敗時はURL更新を1回だけ要求し、新しいURLも失敗したらアイコンへ戻る', () => {
     const onThumbnailError = vi.fn()

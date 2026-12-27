@@ -1,6 +1,7 @@
 import type { components } from '@quri/contracts/types'
 
 type MaterialBase = components['schemas']['MaterialBase']
+type FileType = components['schemas']['FileType']
 
 /** 教材の通常閲覧・一覧で実際に選ばれたドキュメントの、画面が使う値。 */
 export type SelectedMaterialDocument = {
@@ -39,7 +40,13 @@ function replaceInvalidFileNameCharacters(value: string) {
   return value.replace(/[\\/:*?"<>|]/g, '_')
 }
 
-const FILE_EXTENSION: Record<string, string> = { pdf: '.pdf', ipynb: '.ipynb', txt: '.txt' }
+const FILE_EXTENSION: Record<string, string> = {
+  pdf: '.pdf',
+  ipynb: '.ipynb',
+  txt: '.txt',
+  xlsx: '.xlsx',
+  docx: '.docx',
+} satisfies Record<NonNullable<FileType>, string>
 
 /** タイトルが空なら空文字を返し、保存名をブラウザの既定名に任せる。 */
 export function materialDownloadFileName(title: string, fileType: string | null): string {

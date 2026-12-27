@@ -1417,11 +1417,13 @@ export interface components {
          *     - pdf: PDFファイル
          *     - ipynb: Jupyter Notebook
          *     - txt: テキストファイル
+         *     - xlsx: Excelファイル
+         *     - docx: Wordファイル
          *     source_uriから拡張子を抽出して判定。LinkDocumentまたは判定不可の場合はnull。
          * @example pdf
          * @enum {string|null}
          */
-        FileType: "pdf" | "ipynb" | "txt" | null;
+        FileType: "pdf" | "ipynb" | "txt" | "xlsx" | "docx" | null;
         NotePageReference: {
             /**
              * @description 記入元のドキュメントのID。ドキュメントが削除されると null になり、ページ番号は残る

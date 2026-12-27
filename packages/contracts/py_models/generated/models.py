@@ -53,6 +53,8 @@ class FileType(StrEnum):
     pdf = "pdf"
     ipynb = "ipynb"
     txt = "txt"
+    xlsx = "xlsx"
+    docx = "docx"
 
 
 class DocumentType(StrEnum):
