@@ -185,6 +185,21 @@ interface QuizSubmitParams {
   answered_count: number
 }
 
+interface NoteCreateParams {
+  screen_name: 'material_detail'
+  material_id: string
+  course_slug: string
+  material_type: 'pdf' | 'notebook'
+  has_page: boolean
+}
+
+interface NotePageJumpParams {
+  screen_name: 'material_detail'
+  material_id: string
+  course_slug: string
+  page_number: number
+}
+
 /** 送信可能なイベント名とパラメータの対応 */
 type EventMap = {
   material_view: MaterialViewParams
@@ -195,6 +210,8 @@ type EventMap = {
   quiz_start: QuizStartParams
   quiz_answer: QuizAnswerParams
   quiz_submit: QuizSubmitParams
+  note_create: NoteCreateParams
+  note_page_jump: NotePageJumpParams
 }
 
 type EventName = keyof EventMap

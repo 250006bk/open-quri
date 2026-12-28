@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, type MockInstance } from 'vitest'
+import { render, screen, waitFor, fireEvent, act, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import MaterialPage from './MaterialPage'
@@ -7,6 +7,10 @@ import { TestApiProvider } from '@/test/api-test-utils'
 import { useColabOpenedStore, useMaterialLastPageStore } from '@/features/course'
 import { useChatStore } from '@/features/chat'
 import { useLayoutStore } from '@/stores/layoutStore'
+import { stubMatchMedia } from '@/test/matchMedia'
+import { useLocaleStore } from '@/stores/localeStore'
+import { invalidateLocalizedReads } from '@/lib/i18n'
+import userEvent from '@testing-library/user-event'
 
 const mockApiGet = vi.fn()
 const mockTrackEvent = vi.fn()
@@ -53,24 +57,46 @@ vi.mock('@/features/chat/hooks/useChatStream', () => ({
   }),
 }))
 
+// ページ表示からの移動（goToPage）を記録し、移動できたかどうかをテストから指定する
+const viewerHandle = vi.hoisted(() => ({
+  goToPage: (() => true) as (page: number) => boolean,
+  calls: [] as number[],
+}))
+
 vi.mock('@quri/material-viewer', async () => {
   const React = await import('react')
+  // パッケージ全体を読み込むと pdf.js が jsdom でエラーになるため、種別の判定だけ実際の実装を使う
+  const { detectMaterialType } =
+    await import('../../../../packages/material-viewer/src/detectMaterialType')
   // 実物と同じく initialPage を mount 時に確定させ、教材切替テストで key による remount の有無を確かめられるようにする
   const MaterialFullViewer = ({
     url,
     onPageChange,
     onLoadSuccess,
     initialPage,
+    ref,
   }: {
     url: string
     onPageChange?: (page: number) => void
     onLoadSuccess?: (numPages: number) => void
     initialPage?: number
+    ref?: React.Ref<{ goToPage: (page: number) => boolean }>
   }) => {
     const [mountInitialPage] = React.useState(initialPage)
     const isNotebook = url.endsWith('.ipynb')
+    React.useImperativeHandle(isNotebook ? undefined : ref, () => ({
+      goToPage: (page: number) => {
+        viewerHandle.calls.push(page)
+        return viewerHandle.goToPage(page)
+      },
+    }))
     if (isNotebook) {
-      return React.createElement('div', { 'data-testid': 'notebook-viewer' })
+      // 実際の Notebook ビューアも、表示中のセルの番号を onPageChange で通知する
+      return React.createElement(
+        'div',
+        { 'data-testid': 'notebook-viewer' },
+        React.createElement('button', { onClick: () => onPageChange?.(3) }, 'observe-page-3')
+      )
     }
     return React.createElement(
       'div',
@@ -81,7 +107,13 @@ vi.mock('@quri/material-viewer', async () => {
       React.createElement('button', { onClick: () => onPageChange?.(3) }, 'observe-page-3')
     )
   }
-  return { MaterialFullViewer }
+  const MaterialPreviewViewer = ({ url, initialPage }: { url: string; initialPage?: number }) =>
+    React.createElement('div', {
+      'data-testid': 'citation-preview-viewer',
+      'data-url': url,
+      'data-initial-page': String(initialPage),
+    })
+  return { MaterialFullViewer, MaterialPreviewViewer, detectMaterialType }
 })
 
 function mockResponse(data: unknown, status = 200) {
@@ -118,7 +150,7 @@ function renderMaterialPage(
     defaultOptions: { queries: { retry: false } },
   })
 
-  return render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <TestApiProvider>
         <MemoryRouter initialEntries={[`/courses/${courseSlug}/materials/${materialId}${search}`]}>
@@ -129,6 +161,7 @@ function renderMaterialPage(
       </TestApiProvider>
     </QueryClientProvider>
   )
+  return { ...view, queryClient }
 }
 
 describe('MaterialPage', () => {
@@ -160,7 +193,7 @@ describe('MaterialPage', () => {
     // トリガー: load ボタンで onLoadSuccess を呼び、totalPages を設定する
     fireEvent.click(screen.getByText('load'))
 
-    // ヘッダに read-only の現在ページ / 総ページ数が表示される（初期 currentPage=1）
+    // 現在ページの通知前は、ヘッダのページ表示に 1 ページ目を出す
     await waitFor(() => {
       const pageCount = screen.getByText('1 / 10')
       expect(pageCount).toBeInTheDocument()
@@ -927,6 +960,7 @@ describe('MaterialPage チャットのメッセージアクション結線', () 
             title: '引用元教材',
             excerpt: '抜粋',
             materialId: 'mat-cited',
+            documentId: 'doc-cited',
             documentType: 'file',
             externalUrl: null,
             pageNumber: 2,
@@ -984,6 +1018,28 @@ describe('MaterialPage チャットのメッセージアクション結線', () 
     expect(screen.getByRole('button', { name: 'Bad' })).toBeInTheDocument()
     // 引用元は既定で折りたたみ表示なので、件数トリガーの存在で確認する
     expect(screen.getByText('1件の引用元')).toBeInTheDocument()
+  })
+
+  it('引用元を開くと記録されたドキュメントの該当ページをプレビューする', async () => {
+    await openStoredThread()
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/documents/{document_id}')
+        return Promise.resolve(
+          mockResponse({ content_url: 'https://example.com/cited.pdf', revised_at: null })
+        )
+      return Promise.resolve(mockResponse(null))
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: '1件の引用元' }))
+    fireEvent.click(await screen.findByRole('button', { name: /引用元教材/ }))
+
+    const preview = await screen.findByTestId('citation-preview-viewer')
+    expect(preview).toHaveAttribute('data-url', 'https://example.com/cited.pdf')
+    expect(preview).toHaveAttribute('data-initial-page', '2')
+    expect(mockApiGet).toHaveBeenCalledWith(
+      '/v1/documents/{document_id}',
+      expect.objectContaining({ params: { path: { document_id: 'doc-cited' } } })
+    )
   })
 
   it('Good を押すとフィードバックが保存され、ストアにも反映される', async () => {
@@ -1171,5 +1227,469 @@ describe('MaterialPage 講師への質問の詳細パネル', () => {
 
     expect(await screen.findByText('講師から回答が届きました')).toBeInTheDocument()
     expect(screen.queryByText('これは講師の回答本文です')).toBeNull()
+  })
+})
+
+describe('MaterialPage の付箋', () => {
+  const NOTE_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7'
+  const notesMaterial = {
+    ...mockMaterial,
+    document: {
+      id: 'doc-ja',
+      locale: 'ja',
+      title: '講義スライド',
+      indexing_status: 'completed',
+      revised_at: '2026-03-01T10:00:00+09:00',
+    },
+  }
+  const savedNote = {
+    id: NOTE_ID,
+    kind: 'note',
+    body: '3 ページの気づき',
+    page: { document_id: 'doc-ja', page_number: 3 },
+    created_at: '2026-11-26T00:00:00Z',
+  }
+
+  function routeGet(material: object, notes: object[]) {
+    mockApiGet.mockImplementation((url: string) => {
+      if (url === '/v1/materials/{material_id}') return Promise.resolve(mockResponse(material))
+      if (url === '/v1/materials/{material_id}/annotations') {
+        return Promise.resolve(mockResponse(notes))
+      }
+      return Promise.resolve(mockResponse(null))
+    })
+  }
+
+  const jsonResponse = (body: unknown, status = 201) =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+
+  /** 戻り先（コースのページ）を履歴に入れてから開く */
+  function renderWithHistory() {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <TestApiProvider>
+          <MemoryRouter
+            initialEntries={['/courses/llm-2026s', '/courses/llm-2026s/materials/mat-1']}
+            initialIndex={1}
+          >
+            <Routes>
+              <Route path="/courses/:courseSlug" element={<p>コースのページ</p>} />
+              <Route path="/courses/:courseSlug/materials/:materialId" element={<MaterialPage />} />
+            </Routes>
+          </MemoryRouter>
+        </TestApiProvider>
+      </QueryClientProvider>
+    )
+  }
+
+  // jsdom では要素の座標がすべて 0 なので、どこを押してもリサイズの境界を押したと判定され、タブに mousedown が届かない。そのためキーボードで切り替える
+  async function openNotesTab() {
+    const user = userEvent.setup()
+    const chatTab = await screen.findByRole('tab', { name: 'チャット' })
+    chatTab.focus()
+    await user.keyboard('{ArrowRight}')
+    return user
+  }
+
+  // 同じ理由で、欄はクリックせず、フォーカスしてから入力する
+  async function typeInto(
+    user: ReturnType<typeof userEvent.setup>,
+    field: HTMLTextAreaElement,
+    text: string
+  ) {
+    field.focus()
+    field.setSelectionRange(field.value.length, field.value.length)
+    await user.keyboard(text)
+  }
+
+  async function createNote(user: ReturnType<typeof userEvent.setup>) {
+    ;(await screen.findByRole('button', { name: '付箋を作成' })).focus()
+    await user.keyboard('{Enter}')
+    return document.activeElement as HTMLTextAreaElement
+  }
+
+  async function expectCreatedWithoutPage(
+    fetchSpy: MockInstance<typeof fetch>,
+    materialType: 'pdf' | 'notebook'
+  ) {
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1))
+    const request = fetchSpy.mock.calls[0][0] as Request
+    expect(request.method).toBe('POST')
+    expect(await request.json()).not.toHaveProperty('page')
+    await waitFor(() =>
+      expect(mockTrackEvent).toHaveBeenCalledWith(
+        'note_create',
+        expect.objectContaining({ material_type: materialType, has_page: false })
+      )
+    )
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    mockTrackEvent.mockReset()
+    stubMatchMedia(true)
+    useLayoutStore.setState({ chatOpen: true })
+    viewerHandle.calls = []
+    viewerHandle.goToPage = () => true
+    routeGet(notesMaterial, [savedNote])
+  })
+
+  it('PDF の教材ではサイドパネルを「メモ」に切り替えると、自分の付箋を読める', async () => {
+    renderMaterialPage()
+
+    await openNotesTab()
+
+    expect(await screen.findByRole('textbox', { name: '付箋' })).toHaveValue('3 ページの気づき')
+  })
+
+  it('メモの一覧はタブを初めて開くときだけ取得し、タブを切り替えても書きかけを残す', async () => {
+    const save = Promise.withResolvers<Response>()
+    vi.spyOn(globalThis, 'fetch').mockReturnValue(save.promise)
+    renderMaterialPage()
+    const requests = () =>
+      mockApiGet.mock.calls.filter(([url]) => url === '/v1/materials/{material_id}/annotations')
+    await screen.findByRole('tab', { name: 'メモ' })
+    expect(requests()).toHaveLength(0)
+
+    const user = await openNotesTab()
+    await typeInto(user, await createNote(user), '書きかけ')
+    const notesTab = screen.getByRole('tab', { name: 'メモ' })
+    notesTab.focus()
+    await user.keyboard('{ArrowLeft}')
+    expect(screen.getByRole('tab', { name: 'チャット' })).toHaveAttribute('aria-selected', 'true')
+    await openNotesTab()
+
+    const fields = await screen.findAllByRole<HTMLTextAreaElement>('textbox', { name: '付箋' })
+    expect(fields.map((field) => field.value)).toContain('書きかけ')
+    expect(requests()).toHaveLength(1)
+    await act(async () => {
+      save.resolve(
+        jsonResponse({
+          ...savedNote,
+          id: 'ca6af2ad-977d-42b5-8178-6cdefb744325',
+          page: null,
+          body: '書きかけ',
+        })
+      )
+    })
+  })
+
+  it('ドキュメントがわからない教材（古いサーバー）では「メモ」タブを表示せず、メモの一覧も取得しない', async () => {
+    routeGet(mockMaterial, [])
+    renderMaterialPage()
+
+    await screen.findByTestId('pdf-viewer')
+
+    expect(screen.queryByRole('tab', { name: 'メモ' })).toBeNull()
+    expect(mockApiGet).not.toHaveBeenCalledWith(
+      '/v1/materials/{material_id}/annotations',
+      expect.anything()
+    )
+  })
+
+  it('非公開の教材（エラー表示）では、メモの一覧を取得しない', async () => {
+    routeGet({ ...notesMaterial, visible: false }, [savedNote])
+    renderMaterialPage()
+
+    expect(await screen.findByText('教材が見つかりませんでした。')).toBeInTheDocument()
+
+    expect(mockApiGet).not.toHaveBeenCalledWith(
+      '/v1/materials/{material_id}/annotations',
+      expect.anything()
+    )
+  })
+
+  it('URL が .pdf で終わる外部リンクでも、「メモ」タブを表示せず、一覧も取得しない', async () => {
+    const url = 'https://example.com/external.pdf'
+    routeGet(
+      {
+        ...notesMaterial,
+        document_type: 'link',
+        content_url: url,
+        source_uri: url,
+        file_type: null,
+      },
+      []
+    )
+    renderMaterialPage()
+
+    await screen.findByTestId('pdf-viewer')
+
+    expect(screen.queryByRole('tab', { name: 'メモ' })).toBeNull()
+    expect(mockApiGet).not.toHaveBeenCalledWith(
+      '/v1/materials/{material_id}/annotations',
+      expect.anything()
+    )
+  })
+
+  it('ページ表示を押すとビューアがそのページへ移動し、note_page_jump を送る', async () => {
+    renderMaterialPage()
+    fireEvent.click(await screen.findByText('load'))
+    const user = await openNotesTab()
+
+    await user.click(await screen.findByRole('button', { name: 'p.3 へ移動' }))
+
+    expect(viewerHandle.calls).toEqual([3])
+    expect(mockTrackEvent).toHaveBeenCalledWith('note_page_jump', {
+      screen_name: 'material_detail',
+      material_id: notesMaterial.id,
+      course_slug: 'llm-2026s',
+      page_number: 3,
+    })
+  })
+
+  it('ビューアが移動できなかったときは note_page_jump を送らない', async () => {
+    viewerHandle.goToPage = () => false
+    renderMaterialPage()
+    fireEvent.click(await screen.findByText('load'))
+    const user = await openNotesTab()
+
+    await user.click(await screen.findByRole('button', { name: 'p.3 へ移動' }))
+
+    expect(viewerHandle.calls).toEqual([3])
+    expect(mockTrackEvent).not.toHaveBeenCalledWith('note_page_jump', expect.anything())
+  })
+
+  it('幅 1024px 未満では、ページ表示で移動するとメモの一覧を閉じて、移動先のページを表示する', async () => {
+    stubMatchMedia(false)
+    renderMaterialPage()
+    fireEvent.click(await screen.findByText('load'))
+    const user = await openNotesTab()
+
+    await user.click(await screen.findByRole('button', { name: 'p.3 へ移動' }))
+
+    expect(viewerHandle.calls).toEqual([3])
+    expect(useLayoutStore.getState().chatOpen).toBe(false)
+  })
+
+  it('付箋を作成できたら note_create を送り、本文は送らない', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse({ ...savedNote, body: '新しい気づき' })
+    )
+    renderMaterialPage()
+    const user = await openNotesTab()
+    fireEvent.click(screen.getByText('observe-page-3'))
+
+    await typeInto(user, await createNote(user), '新しい気づき')
+    await user.tab()
+
+    await waitFor(() =>
+      expect(mockTrackEvent).toHaveBeenCalledWith('note_create', {
+        screen_name: 'material_detail',
+        material_id: notesMaterial.id,
+        course_slug: 'llm-2026s',
+        material_type: 'pdf',
+        has_page: true,
+      })
+    )
+  })
+
+  it('教材画面を離れるときに送った付箋も、作成に成功したら note_create を送る', async () => {
+    const post = Promise.withResolvers<Response>()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockReturnValue(post.promise)
+    const { unmount } = renderMaterialPage()
+    const user = await openNotesTab()
+    fireEvent.change(await createNote(user), { target: { value: '移動前の気づき' } })
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    unmount()
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1))
+    expect((fetchSpy.mock.calls[0][0] as Request).method).toBe('POST')
+    expect(mockTrackEvent).not.toHaveBeenCalledWith('note_create', expect.anything())
+    post.resolve(jsonResponse({ ...savedNote, page: null, body: '移動前の気づき' }))
+
+    await waitFor(() => {
+      expect(mockTrackEvent.mock.calls.filter(([name]) => name === 'note_create')).toEqual([
+        [
+          'note_create',
+          {
+            screen_name: 'material_detail',
+            material_id: notesMaterial.id,
+            course_slug: 'llm-2026s',
+            material_type: 'pdf',
+            has_page: false,
+          },
+        ],
+      ])
+    })
+  })
+
+  it('空にした付箋は、DELETE の送信中だけ書き換えられず、失敗した後は書き直せる', async () => {
+    const deletion = Promise.withResolvers<Response>()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockReturnValue(deletion.promise)
+    renderMaterialPage()
+    const user = await openNotesTab()
+    const field = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: '付箋' })
+    expect(field).not.toHaveAttribute('readonly')
+    field.focus()
+    fireEvent.change(field, { target: { value: '' } })
+    await user.tab()
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1))
+    expect((fetchSpy.mock.calls[0][0] as Request).method).toBe('DELETE')
+
+    expect(field).toHaveAttribute('readonly')
+    await typeInto(user, field, '消える前の入力')
+    expect(field).toHaveValue('')
+    deletion.resolve(mockResponse(null, 403).response)
+
+    expect(await screen.findByText('付箋を保存する権限がありません')).toBeInTheDocument()
+    expect(field).not.toHaveAttribute('readonly')
+    await typeInto(user, field, '書き直し')
+    expect(field).toHaveValue('書き直し')
+  })
+
+  it.each([
+    ['デスクトップ', true, { isComposing: true }],
+    ['モバイル', false, { keyCode: 229 }],
+  ] as const)(
+    '%sで IME の変換中に Esc を押しても、付箋の欄を離れない',
+    async (_device, desktop, ime) => {
+      stubMatchMedia(desktop)
+      renderWithHistory()
+      await openNotesTab()
+      const field = await screen.findByRole('textbox', { name: '付箋' })
+      field.focus()
+
+      const canCancelComposition = fireEvent.keyDown(field, { key: 'Escape', ...ime })
+
+      expect(canCancelComposition).toBe(true)
+      expect(field).toHaveFocus()
+      expect(screen.getByRole('textbox', { name: '付箋' })).toBe(field)
+      expect(screen.queryByText('コースのページ')).not.toBeInTheDocument()
+    }
+  )
+
+  it('PDF の現在ページが通知される前に作った付箋は、ページなしで保存する', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(jsonResponse({ ...savedNote, page: null, body: '開いた直後の気づき' }))
+    renderMaterialPage()
+    const user = await openNotesTab()
+    const field = await createNote(user)
+    fireEvent.click(screen.getByText('observe-page-3'))
+
+    await typeInto(user, field, '開いた直後の気づき')
+    await user.tab()
+
+    await expectCreatedWithoutPage(fetchSpy, 'pdf')
+  })
+
+  it('Notebook の教材は、ドキュメントがなく、ビューアがセルの番号を通知しても、ページなしで付箋を保存する', async () => {
+    routeGet({ ...mockMaterial, content_url: 'https://example.com/lecture.ipynb' }, [])
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(jsonResponse({ ...savedNote, page: null, body: 'セルの気づき' }))
+    renderMaterialPage()
+    const user = await openNotesTab()
+    fireEvent.click(await screen.findByText('observe-page-3'))
+
+    await typeInto(user, await createNote(user), 'セルの気づき')
+    await user.tab()
+
+    await expectCreatedWithoutPage(fetchSpy, 'notebook')
+  })
+
+  it('パネルを閉じると、入力が止まるのを待たずに、未送信の変更をすぐに送る', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 204 }))
+    renderMaterialPage()
+    const user = await openNotesTab()
+    await typeInto(
+      user,
+      await screen.findByRole<HTMLTextAreaElement>('textbox', { name: '付箋' }),
+      'に追記'
+    )
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'パネルを閉じる' }))
+
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1))
+    const request = fetchSpy.mock.calls[0][0] as Request
+    expect(request.method).toBe('PATCH')
+    expect(await request.json()).toEqual({ body: '3 ページの気づきに追記' })
+  })
+
+  it('保存できていればそのまま前の画面へ戻る', async () => {
+    renderWithHistory()
+    await screen.findByTestId('pdf-viewer')
+
+    fireEvent.click(screen.getByRole('button', { name: '閉じる' }))
+
+    expect(await screen.findByText('コースのページ')).toBeInTheDocument()
+  })
+
+  it('教材を閉じるときは保存中であることを表示し、連打と Esc を受け付けない', async () => {
+    const save = Promise.withResolvers<Response>()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockReturnValue(save.promise)
+    renderWithHistory()
+    const user = await openNotesTab()
+    const field = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: '付箋' })
+    await typeInto(user, field, 'に追記')
+
+    const closeButton = screen.getByRole('button', { name: '閉じる' })
+    fireEvent.click(closeButton)
+    expect(closeButton).toBeDisabled()
+    expect(screen.getAllByRole('status')).toContain(screen.getByText('メモを保存しています…'))
+    fireEvent.click(closeButton)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByText('コースのページ')).not.toBeInTheDocument()
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1))
+
+    save.resolve(new Response(null, { status: 204 }))
+    expect(await screen.findByText('コースのページ')).toBeInTheDocument()
+  })
+
+  it('保存できていない変更があると、戻る前に確認を表示し、「とどまる」なら戻らない', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({ detail: 'invalid' }, 422))
+    renderWithHistory()
+    const user = await openNotesTab()
+    await typeInto(
+      user,
+      await screen.findByRole<HTMLTextAreaElement>('textbox', { name: '付箋' }),
+      'に追記'
+    )
+
+    await user.click(screen.getByRole('button', { name: '閉じる' }))
+    const dialog = await screen.findByRole('dialog', { name: '保存できていない付箋があります' })
+    await user.click(within(dialog).getByRole('button', { name: 'とどまる' }))
+
+    expect(screen.queryByText('コースのページ')).toBeNull()
+    expect(screen.queryByText('メモを保存しています…')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '閉じる' })).toBeEnabled()
+    expect(screen.getByRole('textbox', { name: '付箋' })).toHaveValue('3 ページの気づきに追記')
+
+    await user.click(screen.getByRole('button', { name: '閉じる' }))
+    await user.click(
+      within(
+        await screen.findByRole('dialog', { name: '保存できていない付箋があります' })
+      ).getByRole('button', { name: '移動する' })
+    )
+
+    expect(await screen.findByText('コースのページ')).toBeInTheDocument()
+  })
+
+  it('表示言語を切り替えて教材を読み直しても、書きかけの付箋は残る', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse({ ...savedNote, body: '書きかけ' })
+    )
+    const { queryClient } = renderMaterialPage()
+    const user = await openNotesTab()
+    await typeInto(user, await createNote(user), '書きかけ')
+
+    try {
+      await act(async () => {
+        useLocaleStore.setState({ locale: 'en' })
+        invalidateLocalizedReads(queryClient)
+      })
+
+      const fields = await screen.findAllByRole<HTMLTextAreaElement>('textbox', { name: 'Note' })
+      expect(fields.map((field) => field.value)).toContain('書きかけ')
+    } finally {
+      useLocaleStore.setState({ locale: 'ja' })
+    }
   })
 })

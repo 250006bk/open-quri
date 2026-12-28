@@ -6,7 +6,9 @@ export {
   NotebookSkeleton,
   MaterialPreviewViewer,
   MaterialFullViewer,
+  detectMaterialType,
 } from '@quri/material-viewer'
+export type { PdfViewerHandle } from '@quri/material-viewer'
 export { MaterialPreview } from './components/MaterialPreview'
 export { buildColabUrl, MY_DRIVE_URL } from './colab'
 export { useColabOpenedStore } from './stores/colabOpenedStore'
