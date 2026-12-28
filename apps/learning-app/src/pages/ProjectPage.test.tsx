@@ -129,6 +129,8 @@ describe('ProjectPage', () => {
     creating.resolve(respond({ id: NEW_THREAD_ID }, 201))
 
     expect(await screen.findByRole('button', { name: '教材を作って' })).toBeInTheDocument()
+    // 送り終えた質問を残すと、もう一度送ってしまう
+    expect(screen.getByRole('textbox')).toHaveValue('')
   })
 
   it('長すぎる質問では、会話を作らずに知らせて入力を残し、短くすれば送れる', async () => {
@@ -157,12 +159,50 @@ describe('ProjectPage', () => {
     mockPost.mockResolvedValue(failWith('Internal Server Error', 500))
     renderPage()
 
-    const input = await screen.findByRole('textbox')
-    await userEvent.type(input, '教材を作って{Enter}')
+    await userEvent.type(await screen.findByRole('textbox'), '教材を作って{Enter}')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('チャットを始められませんでした。')
-    expect(input).toHaveValue('教材を作って')
+    expect(screen.getByRole('textbox')).toHaveValue('教材を作って')
     expect(sendMessage).not.toHaveBeenCalled()
+  })
+
+  it('画面を離れている間に会話を作れなければ、戻ったときに、書いた質問を残して知らせ、送り直せる', async () => {
+    const creating = Promise.withResolvers<unknown>()
+    mockPost.mockReturnValueOnce(creating.promise)
+    renderPage()
+
+    await userEvent.type(await screen.findByRole('textbox'), '教材を作って{Enter}')
+    await userEvent.click(screen.getByRole('button', { name: '最初のチャット' }))
+    creating.resolve(failWith('Internal Server Error', 500))
+    await waitFor(() => expect(mockPost).toHaveResolved())
+    await userEvent.click(screen.getByRole('link', { name: 'プロジェクトへ戻る' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('チャットを始められませんでした。')
+    expect(screen.getByRole('textbox')).toHaveValue('教材を作って')
+
+    mockPost.mockResolvedValue(respond({ id: NEW_THREAD_ID }, 201))
+    await userEvent.click(screen.getByRole('button', { name: '送信' }))
+    expect(await screen.findByText(`チャット ${NEW_THREAD_ID}`)).toBeInTheDocument()
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith('教材を作って', { threadId: NEW_THREAD_ID })
+  })
+
+  it('会話を作り終える前に画面へ戻ると、作っている質問を出し、作れなければ知らせる', async () => {
+    const creating = Promise.withResolvers<unknown>()
+    mockPost.mockReturnValue(creating.promise)
+    renderPage()
+
+    await userEvent.type(await screen.findByRole('textbox'), '教材を作って{Enter}')
+    await userEvent.click(screen.getByRole('button', { name: '最初のチャット' }))
+    await userEvent.click(screen.getByRole('link', { name: 'プロジェクトへ戻る' }))
+
+    const input = await screen.findByRole('textbox')
+    expect(input).toHaveValue('教材を作って')
+    expect(input).toBeDisabled()
+
+    creating.resolve(failWith('Internal Server Error', 500))
+    expect(await screen.findByRole('alert')).toHaveTextContent('チャットを始められませんでした。')
+    expect(input).toHaveValue('教材を作って')
+    expect(input).toBeEnabled()
   })
 
   it('チャットを選ぶと、そのチャットを開く', async () => {

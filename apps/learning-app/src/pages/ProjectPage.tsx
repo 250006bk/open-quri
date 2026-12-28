@@ -14,7 +14,7 @@ function ProjectContent({ projectId }: Readonly<{ projectId: string }>) {
   const project = useProject(projectId)
   const { sendMessage } = useChatStream()
   const [tooLong, setTooLong] = useState(false)
-  const { createThread, isPending, isError } = useCreateProjectThread(
+  const { createThread, isPending, isError, unsentMessage } = useCreateProjectThread(
     projectId,
     (threadId, message) => {
       // sendMessage は、ストアにない会話を新しい会話として送る。作った会話に送らせるため、先に空の会話を置く
@@ -37,6 +37,7 @@ function ProjectContent({ projectId }: Readonly<{ projectId: string }>) {
       description={project.description}
       chats={project.threads}
       starting={isPending}
+      unsentMessage={unsentMessage}
       startError={tooLong ? 'too_long' : createError}
       onSubmit={startChat}
       onChatClick={(chat) => navigate(`/chat/${chat.id}`)}

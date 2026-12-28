@@ -24,6 +24,8 @@ export type ProjectScreenProps = {
   chats: ChatHistoryItem[]
   /** 新しいチャットを始めている間か。二重に始めないよう、入力を止める */
   starting?: boolean
+  /** 送っている途中か、送れなかった質問。画面を開き直しても、入力欄に残す */
+  unsentMessage?: string
   /** 新しいチャットを始められなかった理由 */
   startError?: keyof typeof START_ERRORS
   /** 新しいチャットの最初の質問を送る */
@@ -38,6 +40,7 @@ export function ProjectScreen({
   description,
   chats,
   starting = false,
+  unsentMessage,
   startError,
   onSubmit,
   onChatClick,
@@ -79,7 +82,13 @@ export function ProjectScreen({
               if (!starting && typeof text === 'string' && text.trim()) onSubmit?.(text)
             }}
           >
-            <PromptInputTextarea name="message" placeholder={t('project_prompt_placeholder')} />
+            <PromptInputTextarea
+              // defaultValue は後から変えても効かないので、送り終えたら作り直して空にする
+              key={unsentMessage === undefined ? 'empty' : 'unsent'}
+              name="message"
+              defaultValue={unsentMessage}
+              placeholder={t('project_prompt_placeholder')}
+            />
             <PromptInputActions>
               <PromptInputSubmit>
                 <ArrowUp className="size-4" />
