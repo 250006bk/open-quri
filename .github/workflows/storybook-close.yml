@@ -1,0 +1,22 @@
+name: Storybook Close
+
+# PR が閉じたことを storybook-pages.yml に伝える。公開リポジトリでは書き込み権限を持てる pull_request_target が既定で止められるので、権限のないこの実行の完了を合図にする
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  notify:
+    name: Notify Storybook Pages
+    # fork と dependabot の PR にはプレビューがない
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Finish
+        run: echo 'この実行が完了すると Storybook Pages がプレビューを片付けます'

@@ -188,7 +188,7 @@ pnpm storybook   # http://localhost:6006
 | 対象 | URL | 更新 |
 |------|------|------|
 | main | https://matsuolab.github.io/open-quri/ | learning-app か依存するパッケージが main で変わるたび |
-| 画面に出るものを変えた PR（Draft を含む） | `https://matsuolab.github.io/open-quri/pr-<番号>/` | PR を更新するたび。マージするか閉じると削除 |
+| 画面に出るものを変えた PR（Draft を含む） | `https://matsuolab.github.io/open-quri/pr-<番号>/` | PR を更新するたび。マージするか閉じると削除（コンフリクトのある PR を閉じたときは、次の公開か毎晩の片付けで削除） |
 
 - PR の結果は、公開が終わると PR のコメントに出る。fork と dependabot の PR は公開しない
 - GitHub Pages の上限は 1 GB。達しているときは公開せず、プレビューのある PR をコメントに古い順で並べる

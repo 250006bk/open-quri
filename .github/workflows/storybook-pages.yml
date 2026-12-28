@@ -3,11 +3,12 @@ name: Storybook Pages
 # Storybook Build の結果を GitHub Pages に公開する。main はルートに、PR は pr-<番号>/ に置き、全体を gh-pages ブランチに保管する
 on:
   workflow_run:
-    workflows: [Storybook Build]
+    # Storybook Close は PR が閉じた合図で、閉じた PR のプレビューを片付ける
+    workflows: [Storybook Build, Storybook Close]
     types: [completed]
-  # 閉じた PR のプレビューを片付ける。このイベントでは PR のコードを checkout しない
-  pull_request_target:
-    types: [closed]
+  # コンフリクトのある PR を閉じると合図が届かないので、残ったプレビューを毎晩片付ける
+  schedule:
+    - cron: '47 18 * * *' # 03:47 JST
 
 permissions: {}
 
@@ -22,12 +23,13 @@ defaults:
     shell: bash
 
 env:
-  PULL_REQUEST: ${{ github.event.workflow_run.pull_requests[0].number }}
+  IS_BUILD: ${{ github.event.workflow_run.name == 'Storybook Build' }}
+  PULL_REQUEST: ${{ github.event.workflow_run.name == 'Storybook Build' && github.event.workflow_run.pull_requests[0].number || '' }}
 
 jobs:
   site:
     name: Update site
-    if: github.event_name == 'pull_request_target' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -39,12 +41,12 @@ jobs:
       site: ${{ steps.update.outputs.site }}
 
     steps:
-      # workflow_run でも pull_request_target でも、既定のブランチ (main) のスクリプトが入る
+      # workflow_run でも schedule でも、既定のブランチ (main) のスクリプトが入る
       - name: Checkout repository
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
 
       - name: Download Storybook
-        if: github.event_name == 'workflow_run'
+        if: env.IS_BUILD == 'true'
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: storybook
@@ -69,18 +71,16 @@ jobs:
         id: update
         env:
           GH_TOKEN: ${{ github.token }}
-          CLOSED_PULL_REQUEST: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           RUN_EVENT: ${{ github.event.workflow_run.event }}
         run: |
-          # 閉じた直後は一覧の反映が遅れることがあるので、閉じたと知らされた PR は必ず除く
           OPEN_PULL_REQUESTS=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
-            --jq '.[] | {number, sha: .head.sha}' |
-            jq -cs --arg closed "$CLOSED_PULL_REQUEST" 'map(select((.number | tostring) != $closed))')
+            --jq '.[] | {number, sha: .head.sha}' | jq -cs .)
           # PR が先に閉じていると、番号が届かないことがある。そのときは片付けだけを行う
-          BUILD=$(jq -cn --arg event "$RUN_EVENT" --arg number "$PULL_REQUEST" --arg sha "$HEAD_SHA" \
+          BUILD=$(jq -cn --argjson is_build "$IS_BUILD" --arg event "$RUN_EVENT" --arg number "$PULL_REQUEST" --arg sha "$HEAD_SHA" \
             --arg dir "$RUNNER_TEMP/storybook" '
-              if $event == "push" then {target: "main", dir: $dir}
+              if ($is_build | not) then null
+              elif $event == "push" then {target: "main", dir: $dir}
               elif $event == "pull_request" and $number != "" then {target: "pull-request", number: ($number | tonumber), sha: $sha, dir: $dir}
               else null end')
           export OPEN_PULL_REQUESTS BUILD
@@ -131,7 +131,7 @@ jobs:
     needs: [site, deploy]
     # 途中で失敗したことも PR に知らせる。取り消されたビルドは、後のビルドが結果を知らせる
     if: >-
-      always() && (github.event_name == 'pull_request_target'
+      always() && (github.event_name == 'schedule'
       || contains(fromJSON('["success", "failure", "timed_out"]'), github.event.workflow_run.conclusion))
     runs-on: ubuntu-latest
     permissions:
