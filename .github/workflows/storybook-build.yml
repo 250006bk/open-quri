@@ -23,6 +23,10 @@ on:
   pull_request:
     # Pages の容量に上限があるので、画面に出るものを変えた PR だけを対象にする
     paths:
+      # ビルドの手順を変えた PR でも、マージする前に動くことを確かめる
+      - '.github/workflows/storybook-build.yml'
+      - 'apps/learning-app/scripts/storybook-pages/**'
+
       - 'apps/learning-app/.storybook/**'
       - 'apps/learning-app/public/**'
       # 図の配色や日付の書式のように、.ts にも見た目を決めるものがある
@@ -55,17 +59,40 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          # PR の差分を、base と合わせたコミットとその親とで比べて調べる
+          fetch-depth: 2
 
       - uses: ./.github/actions/setup-pnpm
 
       - name: Build Storybook
         env:
           STORYBOOK_DISABLE_TELEMETRY: '1'
-        run: pnpm --filter learning-app build-storybook
+          STATS_DIR: ${{ runner.temp }}/storybook-stats
+        run: |
+          mkdir -p "$STATS_DIR"
+          pnpm --filter learning-app build-storybook --stats-json="$STATS_DIR"
 
       - name: Upload Storybook
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: storybook
           path: apps/learning-app/storybook-static/
+          retention-days: 7
+
+      - name: Detect changed stories
+        if: github.event_name == 'pull_request'
+        working-directory: apps/learning-app
+        run: >-
+          node scripts/storybook-pages/detect-story-changes.mjs
+          storybook-static/index.json
+          "$RUNNER_TEMP/storybook-stats/preview-stats.json"
+          "$RUNNER_TEMP/story-changes.json"
+
+      - name: Upload changed stories
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: story-changes
+          path: ${{ runner.temp }}/story-changes.json
           retention-days: 7

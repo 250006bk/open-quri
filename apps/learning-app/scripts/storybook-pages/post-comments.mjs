@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs'
 import { composeComments, upsertComment } from './comments.mjs'
 
 const { env } = process
@@ -8,6 +9,9 @@ const comments = composeComments({
   buildConclusion: env.BUILD_CONCLUSION,
   site: env.SITE ? JSON.parse(env.SITE) : null,
   deployed: env.DEPLOY_RESULT === 'success',
+  storyChanges: existsSync(env.STORY_CHANGES_PATH)
+    ? JSON.parse(readFileSync(env.STORY_CHANGES_PATH, 'utf8'))
+    : null,
   pageUrl: env.PAGE_URL,
   buildUrl: env.BUILD_URL,
   publishUrl: env.PUBLISH_URL,
