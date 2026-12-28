@@ -177,11 +177,13 @@ GA4 / BigQuery 側でのスレッド軸集計は `COALESCE(thread_id, thread_cor
 
 ## Storybook
 
-UIコンポーネントのカタログ。デザインシステム（`docs/design-system/`）準拠のスタイルを視覚的に確認できる。
+UIコンポーネントと画面のカタログ。新しい UI は、原則としてここで見られるようにする。デザインシステム（`docs/design-system/`）準拠のスタイルを視覚的に確認できる。
 
 ```bash
 pnpm storybook   # http://localhost:6006
 ```
+
+デスクトップアプリの設定画面と準備画面は `Components/desktop-setup` にある。
 
 公開しているカタログ:
 

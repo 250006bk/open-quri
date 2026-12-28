@@ -114,7 +114,7 @@ class ChatGPTConnection:
         # 読み出しを待つ間にも閉じられるので、待ったあとに確かめる
         self.ensure_open()
         if credentials is None:
-            raise UserError("ChatGPT に接続していません。準備画面で接続してください。")
+            raise UserError("ChatGPT に接続していません。設定で接続してください。")
         return credentials
 
     async def save(self, credentials: OpenAIChatGPTCredentials) -> None:

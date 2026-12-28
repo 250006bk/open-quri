@@ -45,7 +45,7 @@ Quri が何を、誰から守り、何は守らないかを書きます。脆弱
 |---|---|
 | クラウドの Quri のトークン | メインプロセスだけが持ち、OS の暗号化（`safeStorage`）で保存する |
 | ChatGPT の資格情報 | バックエンドが使い、メインプロセスが預かって OS の暗号化（`safeStorage`）で保存する。鍵を使えないときは、平文で残さずメモリにだけ持つ。PC の外へ写ったバックアップなどから読まれないようにするためで、前提 1 とは別に行う |
-| OpenAI の API キー | PC の持ち主が準備画面で入れる。メインプロセスが OS の暗号化（`safeStorage`）で保存し、バックエンドが使う。送り先は OpenAI の公式 API に固定する。`OPENAI_` で始まる環境変数は、明示的に許可するまでバックエンドに渡さない（いまは許可するものがない。`apps/desktop/src/main/backend.ts`）。環境変数を信頼していても（前提 1）、ほかのツールのための設定で、準備画面で入れたキーや説明した送り先と食い違うため。画面には、保存したあとのキーを返さない |
+| OpenAI の API キー | PC の持ち主が準備画面か設定画面で入れる。メインプロセスが OS の暗号化（`safeStorage`）で保存し、バックエンドが使う。送り先は OpenAI の公式 API に固定する。`OPENAI_` で始まる環境変数は、明示的に許可するまでバックエンドに渡さない（いまは許可するものがない。`apps/desktop/src/main/backend.ts`）。環境変数を信頼していても（前提 1）、ほかのツールのための設定で、持ち主が入れたキーや説明した送り先と食い違うため。画面には、保存したあとのキーを返さない |
 | 学習データ（会話、評価、プロジェクトのタイトル・ゴール・説明、生成した教材） | PC の中に保存する。会話と教材とプロジェクトの要求は、クラウドへ送らずバックエンドが処理する |
 | PC の中のそのほかのファイル | AI のツールが読み書きできる範囲を絞る |
 
@@ -61,7 +61,7 @@ Quri が何を、誰から守り、何は守らないかを書きます。脆弱
 | デスクトップ版と `apps/demo-api`（OpenAI の API キー） | API の契約と、組織の設定 | [OpenAI: API のデータの扱い](https://developers.openai.com/api/docs/guides/your-data) |
 | `apps/demo-api`（Gemini の API キー） | 無料枠か有料か。無料枠では、機密情報や個人情報を送らないよう Google が求めている | [Gemini API の規約](https://ai.google.dev/gemini-api/terms) |
 
-デスクトップ版は、準備画面の「AI に送られるもの」（`apps/desktop/src/renderer/setup/setup.html`）で、次のことを説明します。何がどこへ送られるか、記録と学習への利用がプランと設定で変わること、機密情報を入れてよいかは使う人が判断すること。設定の場所や手順はプロバイダーの都合で変わるので、アプリには書かず、公式の説明へリンクします。送るものや送り先を変えるときは、この説明も合わせます。
+デスクトップ版は、準備画面と設定画面の「AIに送られるもの」（`apps/learning-app/src/features/desktop-setup/components/AiDataNote.tsx`）で、次のことを説明します。何がどこへ送られるか、記録と学習への利用がプランと設定で変わること、機密情報を入れてよいかは使う人が判断すること。設定の場所や手順はプロバイダーの都合で変わるので、アプリには書かず、公式の説明へリンクします。送るものや送り先を変えるときは、この説明も合わせます。
 
 プロバイダーを信頼するのは送り先としてだけです。返ってきた出力は信頼しません（前提 2）。
 
@@ -85,10 +85,10 @@ AI の出力を信頼しないのは、AI が読む文章に、ほかの人の�
 
 変更がこのどれかを崩すなら、止めて直します。今のコードで満たしていない箇所を見つけたら、公開の Issue や PR には書かず、[SECURITY.md](../SECURITY.md) の手順で知らせます。
 
-1. **画面にトークンと資格情報を渡さない。** learning-app の画面の要求には、メインプロセスがトークンを付ける（`apps/desktop/src/main/router.ts`）
+1. **画面にトークンと資格情報を渡さない。** learning-app の画面の要求には、メインプロセスがトークンを付ける（`apps/desktop/src/main/router.ts`）。learning-app の画面は AI の出力を描くので、ログイン・AI への接続・手元のフォルダの操作も渡さない。渡すのは、設定画面を開くことと、言語と外観の受け渡しだけにする（`apps/desktop/src/preload/setup.ts`）。設定画面は、学習の画面に重ねる別のページにする（`apps/desktop/src/main/settings-view.ts`）
 2. **バックエンドは、ほかのプロセスや Web ページから呼べる口を開かない。** メインプロセスとは標準入出力でつなぐ。例外は、ChatGPT のサインインを待つ間だけ `127.0.0.1` で受ける戻り先（`apps/desktop/backend/src/quri_desktop_backend/server.py`）
 3. **生成した教材は、開いただけでは外と通信しない。** 外の画像やフォントが要る教材も作らない。教材の種類を足すときも同じ
-4. **生成した HTML の教材のスクリプトは、枠の外に触れない。** アプリの画面、保存したデータ、API、準備画面の操作のどれにも届かせない（`apps/learning-app/src/features/html-artifacts/frame-document.ts`、`apps/desktop/src/main/subframes.ts`、`apps/desktop/src/preload/`。`apps/desktop/integration/guards.test.ts` が実物の Electron で確かめる）
+4. **生成した HTML の教材のスクリプトは、枠の外に触れない。** アプリの画面、保存したデータ、API、準備画面と設定画面の操作のどれにも届かせない（`apps/learning-app/src/features/html-artifacts/frame-document.ts`、`apps/desktop/src/main/subframes.ts`、`apps/desktop/src/preload/`。`apps/desktop/integration/guards.test.ts` が実物の Electron で確かめる）
 5. **AI のツールは、決めた範囲だけを読み書きする。** 教材は教材の置き場所の中だけ、手元のファイルは PC の持ち主が選んだ範囲だけ。範囲は、AI が渡す文字列ではなくコードが決める
 6. **バックエンドがクラウドから読めるものは、許可したパスだけにする**（`apps/desktop/src/main/cloud-get.ts`）
 7. **AI への入力に、トークンと資格情報を入れない。** 使う人が前提 6 で判断できるのは、自分で入れたものと、読ませると決めたものだけだから

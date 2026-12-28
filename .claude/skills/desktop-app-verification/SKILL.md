@@ -59,9 +59,11 @@ tail -n 1 .verify/model-requests.jsonl | jq -c '.input[] | select(.type == "func
 
 ## Sign-in states
 
-To check the setup screen itself, skip `sign-in` and act step by step: `click '#quri-login'` then `approve quri`; `click '#chatgpt-login'` then `approve chatgpt` or `deny chatgpt`.
+To check the setup screen itself, skip `sign-in` and act step by step: `click '#quri-login'` then `approve quri`; `click '#chatgpt-login'` then `approve chatgpt` or `deny chatgpt`. learning-app opens by itself once both are done.
 
-To connect with an OpenAI API key instead of ChatGPT, fill `#api-key` and click `#api-key-connect`. The stand-in rejects `sk-verify-invalid` (wrong key) and `sk-verify-no-credit` (no credit) and accepts any other text. Never enter a real key. After connecting, `click '#open-app'` opens learning-app.
+The settings screen is a separate page laid over learning-app. Open it from the user menu at the bottom of the sidebar: `click 'role=button[name=/ローカルモード/]'`, then `click 'role=menuitem[name="設定"]'`. While it is open, `snapshot`, `click`, `eval`, and `screenshot` act on it, not on learning-app; `click '#close-settings'` returns to learning-app.
+
+To connect with an OpenAI API key instead of ChatGPT, select it with `click '#select-api_key'` on the setup screen (the settings screen shows both ways at once), then fill `#api-key` and click `#api-key-connect`. The stand-in rejects `sk-verify-invalid` (wrong key) and `sk-verify-no-credit` (no credit) and accepts any other text. Never enter a real key.
 
 To make the current connection fail, run `openai <state>`: `revoked` invalidates every token and key used so far (new ones work), `expired` makes the next question refresh the ChatGPT token, which then takes 5 seconds so that it can be interrupted, `unavailable` is a temporary outage in which tokens cannot be refreshed either, `usage-limit` refuses answers (ChatGPT: the plan's limit, sent inside a stream that started with 200; API key: no credit), and `normal` ends the last two.
 

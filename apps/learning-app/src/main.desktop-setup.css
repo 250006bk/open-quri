@@ -1,0 +1,31 @@
+/* 部品の見た目は index.css と同じ theme.css で決める。この画面が使う部品のクラスだけを出す */
+@import 'tailwindcss' source(none);
+@import 'tw-animate-css';
+@import './theme.css';
+@source './features/desktop-setup';
+@source './components/ui';
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  /* 設定画面では、後ろの学習の画面が透けて見えるように、地を塗らない */
+  body {
+    @apply text-foreground;
+  }
+}
+
+/* 準備画面では、ダークのときにスクロールバーの帯が白く残らないようにする。設定画面は、後ろが透けるよう地の色に触れない */
+.dark:has(main) {
+  color-scheme: dark;
+}
+
+/* タイトルバーを隠したので、上端を、ウィンドウを動かす領域にする（学習の画面の上端の行と同じ高さ） */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  height: 40px;
+  -webkit-app-region: drag;
+}

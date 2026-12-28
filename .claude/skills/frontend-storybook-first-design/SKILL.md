@@ -11,6 +11,7 @@ Storybook is the source of truth for UI detail; story docs stay at user-value le
 
 ## Rules
 
+- Make every new UI viewable in Storybook, including screens outside learning-app such as the desktop app's settings (`Components/desktop-setup/Settings`). If something cannot be shown there, say why in the PR.
 - Explore UI in the context where it will live: the story shows the whole screen or dialog (recreating existing chrome as a story-local mock is fine), not an isolated field or button.
 - Do not extract a component during exploration unless it owns behavior (conditional display, state). Share pure utilities only; plan to inline simple markup at implementation time.
 - UI detail specs — placement, menu folding, exact labels, variants — live in Storybook stories and descriptions. Do not restate them in feature README / ADR / story docs.

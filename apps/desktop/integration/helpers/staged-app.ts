@@ -144,3 +144,26 @@ export async function openLearningApp(page: Page): Promise<void> {
     page.evaluate(() => void window.desktop.openApp()),
   ]).catch(withLayout("app://quri/ へ移れませんでした"));
 }
+
+/** 設定画面が、いまウィンドウに重なって見えているか（閉じても画面は残り、隠れるだけ） */
+export function isSettingsShown({ app }: Pick<RunningApp, "app">): Promise<boolean> {
+  return app.evaluate(({ BrowserWindow, WebContentsView }) =>
+    BrowserWindow.getAllWindows().some((window) =>
+      window.contentView.children.some(
+        (view) =>
+          view instanceof WebContentsView && view.webContents.getURL().endsWith("#settings") && view.getVisible(),
+      ),
+    ),
+  );
+}
+
+/** 学習の画面の口（preload が app://quri に公開する）で設定画面を重ね、その画面を返す */
+export async function openSettings({ app, page }: RunningApp): Promise<Page> {
+  if (!page.url().startsWith("app:")) await openLearningApp(page);
+  const [settings] = await Promise.all([
+    app.waitForEvent("window"),
+    page.evaluate(() => void window.quriDesktop?.openSettings()),
+  ]);
+  await settings.waitForSelector("#ai:visible");
+  return settings;
+}

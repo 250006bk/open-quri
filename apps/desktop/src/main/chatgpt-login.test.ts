@@ -1,4 +1,4 @@
-// 準備画面からの ChatGPT へのサインイン（やり直しと URL のコピー）のテスト
+// 準備画面と設定画面からの ChatGPT へのサインイン（やり直しと URL のコピー）のテスト
 import { describe, expect, it } from "vitest";
 import { ChatgptLogin } from "./chatgpt-login";
 
@@ -20,7 +20,7 @@ function setup() {
 }
 
 describe("ChatgptLogin", () => {
-  it("バックエンドが開くよう頼んだサインインの URL を、ブラウザで開いて準備画面に見せ、コピーできる", () => {
+  it("バックエンドが開くよう頼んだサインインの URL を、ブラウザで開いて画面に見せ、コピーできる", () => {
     const { login, opened, shown, copied } = setup();
     void login.start();
 

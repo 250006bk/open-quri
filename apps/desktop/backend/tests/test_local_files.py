@@ -254,12 +254,12 @@ def test_一覧は_上限を超える1件を見つけたら探すのを止め_�
 
     assert len(result["files"]) == 500
     assert "ほかにもファイルがあります" in result["message"]
-    assert "準備画面の「手元のフォルダ」" in result["message"]
+    assert "設定の「手元のフォルダ」" in result["message"]
     assert len(opened) == 501
 
 
 def test_フォルダを選んでいなければ_一覧は選び方を伝える(folders: LocalFolders) -> None:
-    assert "準備画面" in _tools(folders)["list_local_files"]()
+    assert "設定の「手元のフォルダ」" in _tools(folders)["list_local_files"]()
 
 
 def test_スライドは_番号ごとに本文とノートを返す(folders: LocalFolders, lectures: Path) -> None:

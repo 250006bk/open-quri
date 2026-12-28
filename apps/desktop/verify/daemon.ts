@@ -28,6 +28,8 @@ const SETUP_TIMEOUT_MS = 60_000;
 const CLOSE_TIMEOUT_MS = 5_000;
 const SIGN_IN_HOST = "auth.openai.com";
 
+const LEARNING_APP = "app://quri/";
+
 interface Running {
   app: ElectronApplication;
   page: Page;
@@ -42,6 +44,8 @@ async function launch(): Promise<Running> {
   const fakes = await startFakes((body) => fs.appendFileSync(modelRequestsLog, `${JSON.stringify(body)}\n`));
   const inherited = Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined);
   const app = await electron.launch({
+    // 既定ではライトに固定され、アプリが選んだ外観が準備画面と設定画面に出ない
+    colorScheme: null,
     executablePath: createRequire(import.meta.url)("electron") as string,
     args: [
       "-r",
@@ -69,14 +73,10 @@ async function launch(): Promise<Running> {
   page.setDefaultTimeout(ACTION_TIMEOUT_MS);
   page.on("console", (message) => log(`[console:${message.type()}] ${message.text()}`));
   page.on("pageerror", (error) => log(`[pageerror] ${error.stack ?? error.message}`));
-  // バックエンドが起動して準備画面が状態を出す（か、エラーを出す）まで待ち、すぐに操作できるようにする
-  await page.waitForFunction(
-    () =>
-      !document.querySelector("#ai-status")?.textContent?.startsWith("確認") ||
-      document.querySelector("#error")?.textContent,
-    undefined,
-    { timeout: SETUP_TIMEOUT_MS },
-  );
+  // バックエンドが起動して準備画面が状態を出す（準備が済んでいれば学習の画面へ進む）まで待ち、すぐに操作できるようにする
+  await page.waitForFunction(() => !document.querySelector("#loading:not([hidden])"), undefined, {
+    timeout: SETUP_TIMEOUT_MS,
+  });
   return { app, page, fakes };
 }
 
@@ -89,10 +89,26 @@ async function finishChatGptSignIn({ app, fakes }: Running, decision: "approve" 
   await fakes.openai.finishSignIn(signIn, decision);
 }
 
+// 設定画面を重ねて開いているときは、それを操作する
+async function front(app: ElectronApplication, page: Page): Promise<Page> {
+  // 閉じた設定画面は、捨てられずに隠れている
+  const shown = await app.evaluate(({ BrowserWindow, WebContentsView }) =>
+    BrowserWindow.getAllWindows().some((window) =>
+      window.contentView.children.some(
+        (view) =>
+          view instanceof WebContentsView && view.webContents.getURL().endsWith("#settings") && view.getVisible(),
+      ),
+    ),
+  );
+  return (shown && app.windows().find((window) => window.url().endsWith("#settings"))) || page;
+}
+
+const setupStatus = (page: Page) => page.evaluate(() => window.desktop.status());
+
 // 準備画面がエラーを出したら、時間切れを待たずにその文で知らせる
-async function waitForStatus(page: Page, selector: string, status: string): Promise<void> {
+async function waitForSetup(page: Page, reached: () => Promise<unknown>): Promise<void> {
   const error = page.locator("#error:not(:empty)");
-  await page.locator(selector).getByText(status).or(error).first().waitFor();
+  await Promise.race([reached(), error.waitFor()]);
   if (await error.count()) {
     throw new Error(`準備画面にエラーが出ました: ${await error.textContent()}（詳しくは ${appLog}）`);
   }
@@ -100,28 +116,23 @@ async function waitForStatus(page: Page, selector: string, status: string): Prom
 
 async function signIn(running: Running): Promise<void> {
   const { app, page, fakes } = running;
-  if (page.url().startsWith("app://quri/")) return;
-  const quri = page.locator("#quri-status");
-  const ai = page.locator("#ai-status");
-  if (!(await quri.textContent())?.startsWith("ログイン済み")) {
+  if (page.url().startsWith(LEARNING_APP)) return;
+  if (!(await setupStatus(page)).quriSignedIn) {
     await page.locator("#quri-login").click();
     await page.locator("#quri-code").waitFor();
     fakes.authkit.approve();
-    await waitForStatus(page, "#quri-status", "ログイン済み");
+    await waitForSetup(page, () => page.locator("#ai").waitFor());
   }
-  if (!(await ai.textContent())?.includes("接続済み")) {
-    const before = (await openedUrls(app)).length;
-    await page.locator("#chatgpt-login").click();
-    const deadline = Date.now() + ACTION_TIMEOUT_MS;
-    while ((await openedUrls(app)).length === before) {
-      if (Date.now() > deadline) throw new Error(`ChatGPT のサインイン画面が開かれませんでした（詳しくは ${appLog}）`);
-      await sleep(50);
-    }
-    await finishChatGptSignIn(running, "approve");
-    await waitForStatus(page, "#ai-status", "接続済み");
+  const before = (await openedUrls(app)).length;
+  await page.locator("#chatgpt-login").click();
+  const deadline = Date.now() + ACTION_TIMEOUT_MS;
+  while ((await openedUrls(app)).length === before) {
+    if (Date.now() > deadline) throw new Error(`ChatGPT のサインイン画面が開かれませんでした（詳しくは ${appLog}）`);
+    await sleep(50);
   }
-  await page.locator("#open-app").click();
-  await page.waitForURL("app://quri/**");
+  await finishChatGptSignIn(running, "approve");
+  // 2 つが済むと、準備画面はひとりでに学習の画面へ進む
+  await waitForSetup(page, () => page.waitForURL(`${LEARNING_APP}**`));
 }
 
 // 教材の枠の中は、親のページの要素としては出ないので、枠ごとに番号を付けて並べる
@@ -152,9 +163,9 @@ const commands: Record<string, Command> = {
     return running.page.url();
   },
   state: async ({ page }) => {
-    if (page.url().startsWith("app://quri/")) return `サインイン済み: ${page.url()}`;
-    const statuses = await page.locator("#quri-status, #ai-status").allTextContents();
-    return `準備画面: Quri は「${statuses[0]}」、AI は「${statuses[1]}」`;
+    if (page.url().startsWith(LEARNING_APP)) return `サインイン済み: ${page.url()}`;
+    const { quriSignedIn, ai } = await setupStatus(page);
+    return `準備画面か設定画面: Quri は${quriSignedIn ? "ログイン済み" : "未ログイン"}、AI は${ai.connection ?? "未接続"}`;
   },
   snapshot: ({ page }) => describe(page),
   screenshot: async ({ page }, [name = "screen"]) => {
@@ -205,7 +216,7 @@ async function runCommand(running: Running, command: string, args: string[]): Pr
   log(`[verify] ${new Date().toISOString()} ${[command, ...args].join(" ")}`);
   try {
     return await Promise.race([
-      commands[command](running, args),
+      commands[command]({ ...running, page: await front(running.app, running.page) }, args),
       sleep(COMMAND_TIMEOUT_MS, undefined, { signal: timeout.signal }).then(() => {
         throw new Error(`${command} が ${COMMAND_TIMEOUT_MS / 1000} 秒で終わりませんでした`);
       }),

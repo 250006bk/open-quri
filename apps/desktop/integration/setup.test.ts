@@ -3,7 +3,7 @@ import path from "node:path";
 import type { ElectronApplication, Page } from "playwright-core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { openForEachTest } from "./helpers/each-test";
-import type { RunningApp } from "./helpers/staged-app";
+import { openLearningApp, openSettings, type RunningApp } from "./helpers/staged-app";
 
 const SIGN_IN = "https://auth.openai.com/oauth/authorize?state=first";
 const SIGN_IN_AGAIN = "https://auth.openai.com/oauth/authorize?state=second";
@@ -18,6 +18,12 @@ interface LoginRequest {
 function loginRequests(running: RunningApp): LoginRequest[] {
   return (running.receivedByBackend() as LoginRequest[]).filter(({ method }) => method === "login");
 }
+
+/** page を設定画面に替える。AI への接続の操作は、Quri にログインしていなくても開ける設定画面で確かめる（準備画面も同じ部品を使う） */
+const inSettings = async (running: RunningApp): Promise<RunningApp> => ({
+  ...running,
+  page: await openSettings(running),
+});
 
 /** サインインのボタンを押し、バックエンドに届いた要求の ID を返す */
 async function pressSignIn(running: RunningApp): Promise<string> {
@@ -39,13 +45,19 @@ async function recordOpenedUrls(app: ElectronApplication) {
 async function copiedBy(running: RunningApp): Promise<string> {
   await running.app.evaluate(({ clipboard }) => clipboard.clear());
   await running.page.click("#chatgpt-copy");
-  await running.page.waitForSelector("#chatgpt-copy.copied");
+  await running.page.waitForSelector('#chatgpt-copy[data-copied="true"]');
   return running.app.evaluate(({ clipboard }) => clipboard.readText());
 }
 
 const shownUrl = (page: Page) => page.locator("#chatgpt-url:visible").allTextContents();
 
-describe("準備画面の ChatGPT へのサインイン", () => {
+/** 「使用中」と出ている接続の名前 */
+const usedConnections = async (page: Page) =>
+  (await page.locator('[data-slot="card-header"] > div:has([data-slot="badge"]:visible)').allTextContents()).map((text) =>
+    text.replace("使用中", "").trim(),
+  );
+
+describe("ChatGPT へのサインイン", () => {
   const opened = openForEachTest();
   let openedUrls: Awaited<ReturnType<typeof recordOpenedUrls>>;
 
@@ -54,7 +66,7 @@ describe("準備画面の ChatGPT へのサインイン", () => {
   });
 
   it("待っているサインインの URL を、ブラウザで開き、画面に見せ、コピーできる", async () => {
-    const running = opened();
+    const running = await inSettings(opened());
     const id = await pressSignIn(running);
 
     await running.sendFromBackend({ id, event: "open_url", url: SIGN_IN });
@@ -65,7 +77,7 @@ describe("準備画面の ChatGPT へのサインイン", () => {
   });
 
   it("待つ間に押し直すと新しい URL に替わり、前の要求が後から終わっても、新しい URL を見せてコピーできる", async () => {
-    const running = opened();
+    const running = await inSettings(opened());
     const { page } = running;
     const first = await pressSignIn(running);
     await running.sendFromBackend({ id: first, event: "open_url", url: SIGN_IN });
@@ -85,7 +97,7 @@ describe("準備画面の ChatGPT へのサインイン", () => {
   });
 
   it("戻り先のポートをほかのアプリが使っていれば、そのことを見せ、もう一度押せる", async () => {
-    const running = opened();
+    const running = await inSettings(opened());
     const id = await pressSignIn(running);
 
     await running.sendFromBackend({ id, event: "error", message: PORT_IN_USE });
@@ -98,7 +110,7 @@ describe("準備画面の ChatGPT へのサインイン", () => {
   });
 });
 
-describe("準備画面の API キーでの接続", () => {
+describe("API キーでの接続", () => {
   const opened = openForEachTest();
   const REASON = "API キーが正しくないか、無効になっています。";
 
@@ -130,9 +142,8 @@ describe("準備画面の API キーでの接続", () => {
   }
 
   it("確かめる間は押せず、使えなければ理由を見せて直させ、使えれば入力を消して接続済みにする", async () => {
-    const running = opened();
+    const running = await inSettings(opened());
     const { page } = running;
-    await page.waitForSelector("#ai-connect:visible");
     expect(await page.getAttribute("#api-key", "type")).toBe("password");
 
     const rejected = await submitKey(running, "sk-wrong");
@@ -146,21 +157,38 @@ describe("準備画面の API キーでの接続", () => {
     const accepted = await submitKey(running, "sk-right");
     running.answerStatus({ event: "status", connection: "api_key", model: "test-model" });
     await running.sendFromBackend({ id: accepted.id, event: "done" });
-    await expect
-      .poll(() => page.textContent("#ai-status"))
-      .toBe("OpenAI の API キーで接続済み（モデル test-model）");
+    await expect.poll(() => usedConnections(page)).toEqual(["OpenAIのAPIキー"]);
     expect(await page.textContent("#api-key-error")).toBe("");
     expect(await page.inputValue("#api-key")).toBe("");
-    expect(await page.isVisible("#ai-connect")).toBe(false);
 
     running.answerStatus({ event: "status", connection: null, model: "test-model" });
     await running.sendFromBackend({ id: await pressDisconnect(running), event: "done" });
-    await page.waitForSelector("#ai-connect:visible");
-    expect(await page.textContent("#ai-status")).toBe("接続していません");
+    await expect.poll(() => usedConnections(page)).toEqual([]);
+    expect(await page.isVisible("#ai-disconnect")).toBe(false);
+  });
+
+  it("ChatGPT につないだまま、API キーに切り替えられ、使えないキーなら ChatGPT のままにする", async () => {
+    const connected = opened();
+    connected.answerStatus({ event: "status", connection: "chatgpt", model: "test-model" });
+    const running = await inSettings(connected);
+    const { page } = running;
+    await expect.poll(() => usedConnections(page)).toEqual(["ChatGPTのプラン"]);
+    expect(await page.textContent("#ai-model")).toBe("回答するモデル: test-model");
+    expect(await page.textContent("#api-key-connect")).toBe("このキーに切り替える");
+
+    const rejected = await submitKey(running, "sk-wrong");
+    await running.sendFromBackend({ id: rejected.id, event: "error", message: REASON });
+    await expect.poll(() => page.textContent("#api-key-error")).toBe(REASON);
+    expect(await usedConnections(page)).toEqual(["ChatGPTのプラン"]);
+
+    const accepted = await submitKey(running, "sk-right");
+    running.answerStatus({ event: "status", connection: "api_key", model: "test-model" });
+    await running.sendFromBackend({ id: accepted.id, event: "done" });
+    await expect.poll(() => usedConnections(page)).toEqual(["OpenAIのAPIキー"]);
   });
 
   it("サインインを待たせたまま解除しても、サインインが止まった知らせを失敗として見せない", async () => {
-    const running = opened();
+    const running = await inSettings(opened());
     const { page } = running;
     const login = await pressSignIn(running);
     const connecting = await submitKey(running, "sk-right");
@@ -190,22 +218,50 @@ describe("AI への接続が無効になったとき", () => {
   const opened = openForEachTest();
 
   it.each([
-    ["chatgpt", "ChatGPT との接続が無効になりました"],
-    ["api_key", "OpenAI の API キーが無効になりました"],
-  ])("学習の画面から準備画面に戻し、%s の理由と、接続し直す操作を見せる", async (rejected, reason) => {
+    ["chatgpt", "ChatGPTとの接続が無効になりました"],
+    ["api_key", "OpenAIのAPIキーが無効になりました"],
+  ])("学習の画面を残したまま設定画面を重ね、%s の理由と、接続し直す操作を見せる", async (rejected, reason) => {
     const running = opened();
-    const { page } = running;
-    await page.evaluate(() => void window.desktop.openApp());
-    await expect.poll(() => page.url()).toMatch(/^app:/);
-
+    await openLearningApp(running.page);
     running.answerStatus({ event: "status", connection: null, model: "test-model", rejected });
+
+    const [settings] = await Promise.all([
+      running.app.waitForEvent("window"),
+      running.sendFromBackend({ event: "connection_required" }),
+    ]);
+
+    await expect.poll(() => settings.textContent("#ai-status")).toContain(reason);
+    expect(await settings.isVisible("#chatgpt-login")).toBe(true);
+    expect(await settings.isVisible("#api-key-connect")).toBe(true);
+    expect(running.page.url()).toBe("app://quri/");
+  });
+
+  it("設定画面を開いているときに無効と分かっても、入力中の API キーを残して理由を見せる", async () => {
+    const running = opened();
+    const settings = await openSettings(running);
+    await settings.fill("#api-key", "sk-typing");
+    running.answerStatus({ event: "status", connection: null, model: "test-model", rejected: "api_key" });
+
     await running.sendFromBackend({ event: "connection_required" });
 
-    await expect.poll(() => page.url()).toMatch(/setup\.html$/);
-    await expect.poll(() => page.textContent("#ai-status")).toContain(reason);
-    expect(await page.isVisible("#chatgpt-login")).toBe(true);
-    expect(await page.isVisible("#api-key-connect")).toBe(true);
-    expect(await page.isDisabled("#open-app")).toBe(true);
+    await expect.poll(() => settings.textContent("#ai-status")).toContain("OpenAIのAPIキーが無効になりました");
+    expect(await settings.inputValue("#api-key")).toBe("sk-typing");
+  });
+
+  it("接続を解除したまま質問したときも、接続していないことを見せる", async () => {
+    const settings = await openSettings(opened());
+
+    await expect.poll(() => settings.textContent("#ai-status")).toContain("AIに接続していません。");
+  });
+
+  it("準備画面にいる間は、設定画面を重ねない", async () => {
+    const running = opened();
+
+    await running.sendFromBackend({ event: "connection_required" });
+    // 重ねるなら、あとから頼んだ要求の返事より先に始まっている
+    await running.page.evaluate(() => window.desktop.status());
+
+    expect(running.app.windows()).toEqual([running.page]);
   });
 
   // ChatGPT は、client_id だけを残して保存し直す。API キーは消す
@@ -222,14 +278,14 @@ describe("AI への接続が無効になったとき", () => {
       await running.sendFromBackend({ event: "secret_save", name, value });
 
       running.answerStatus({ event: "status", connection: null, model: "test-model", rejected });
-      await running.page.reload();
+      const { page } = await inSettings(running);
 
       await expect
-        .poll(() => running.page.textContent("#ai-status"))
+        .poll(() => page.textContent("#ai-status"))
         .toContain(
           `${reason}前の接続の情報をファイルから消せなかったため、次に起動したときに、前の接続に戻ることがあります。`,
         );
-      expect(await running.page.isVisible("#ai-delete-leftover")).toBe(true);
+      expect(await page.isVisible("#ai-delete-leftover")).toBe(true);
     },
   );
 });
@@ -272,16 +328,16 @@ describe("AI への接続の情報を、保存・復号・削除できないと�
     expect(filesContaining(await userData(running), "refresh-secret")).toEqual([]);
 
     running.answerStatus({ event: "status", connection: "chatgpt", model: "test-model" });
-    await running.page.reload();
+    const { page } = await inSettings(running);
     await expect
-      .poll(() => running.page.textContent("#ai-status"))
+      .poll(() => page.textContent("#ai-status"))
       .toBe(
-        "ChatGPT のプランで接続済み（モデル test-model）。接続の情報を暗号化して保存できなかったため、次に起動したときに、もう一度接続が必要です。",
+        "接続の情報を暗号化して保存できなかったため、次に起動したときに、もう一度接続が必要です。",
       );
   });
 
   it("前の接続の情報を消せなければ、接続していなくても、消せるようになってから画面で消し直せる", async () => {
-    const running = opened();
+    const running = await inSettings(opened());
     const { page } = running;
     // 中にファイルのあるフォルダは消せないので、保護されて消せないファイルの代わりにする
     const left = path.join(await userData(running), "openai-api-key.bin");
@@ -291,7 +347,7 @@ describe("AI への接続の情報を、保存・復号・削除できないと�
     await loadFromBackend(running);
     await page.reload();
     await page.waitForSelector("#ai-delete-leftover:visible");
-    expect(await page.isVisible("#ai-connect")).toBe(true);
+    expect(await page.isVisible("#chatgpt-login")).toBe(true);
 
     await page.click("#ai-delete-leftover");
     await expect.poll(() => page.textContent("#error")).toContain("openai-api-key.bin");
@@ -323,9 +379,9 @@ describe("AI への接続の情報を、保存・復号・削除できないと�
       method: "secret_result",
       params: { request_id: "k1", value: null },
     });
-    await running.page.reload();
+    const { page } = await inSettings(running);
     await expect
-      .poll(() => running.page.textContent("#ai-status"))
+      .poll(() => page.textContent("#ai-status"))
       .toContain("保存した接続の情報を読めませんでした");
   });
 });
