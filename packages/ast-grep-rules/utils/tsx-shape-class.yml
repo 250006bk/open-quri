@@ -1,0 +1,10 @@
+id: tsx-shape-class
+language: tsx
+# 幅・外側の余白・配置は置く側が決めるので含めない。text- は文字の寄せや折り返しにも使うので、大きさと色だけを並べる
+rule:
+  kind: string_fragment
+  any:
+    - regex: '(^|\s)!?((\[[^\]\s]*\]|[^\s:\[\]])+:)*!?-?(p[xytrblse]?|gap(-[xy])?|rounded|border|shadow|ring|outline|bg|font|leading|tracking)-'
+    - regex: '(^|\s)!?((\[[^\]\s]*\]|[^\s:\[\]])+:)*!?-?(rounded|border|shadow|ring|outline)(\s|!|$)'
+    - regex: '(^|\s)!?((\[[^\]\s]*\]|[^\s:\[\]])+:)*!?-?text-(xs|sm|base|lg|xl|white|black|transparent|current|inherit|background|foreground|card|popover|primary|secondary|muted|accent|destructive|unread|border|input|ring|[0-9]|\[|\()'
+    - regex: '(^|\s)!?((\[[^\]\s]*\]|[^\s:\[\]])+:)*!?-?text-(chart|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone)-[0-9]'

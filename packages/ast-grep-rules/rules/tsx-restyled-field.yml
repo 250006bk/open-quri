@@ -1,0 +1,38 @@
+id: tsx-restyled-field
+language: tsx
+severity: error
+message: Keep the look that Input, Textarea and SelectTrigger already share instead of restyling them with className. className is for width, margin and placement. When nothing fits, add a variant to the component or suppress this line with a reason.
+ignores:
+  - '**/components/ui/**'
+  - 'packages/ui/**'
+  - '**/*.test.tsx'
+  - '**/*.stories.tsx'
+rule:
+  any:
+    - all:
+        - matches: tsx-shape-class
+        - inside:
+            stopBy: end
+            kind: jsx_attribute
+            regex: '^className='
+            inside:
+              any:
+                - kind: jsx_opening_element
+                - kind: jsx_self_closing_element
+              has:
+                field: name
+                regex: '^(Input|SelectTrigger|Textarea)$'
+    # Textarea の高さは、書かせたい行数に合わせて置く側が決める
+    - all:
+        - matches: tsx-height-class
+        - inside:
+            stopBy: end
+            kind: jsx_attribute
+            regex: '^className='
+            inside:
+              any:
+                - kind: jsx_opening_element
+                - kind: jsx_self_closing_element
+              has:
+                field: name
+                regex: '^(Input|SelectTrigger)$'

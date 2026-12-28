@@ -20,6 +20,7 @@ ESLint と ruff にない自作の lint ルールを置くパッケージです�
 | `css-raw-color` | ast-grep（[`rules/`](rules)） | CSS に色を直接書かず、デザイントークンを使う |
 | `ts-created-control`・`tsx-created-control` | ast-grep（[`rules/`](rules)） | `createElement` でボタン・入力欄などを作らない |
 | `tsx-raw-control` | ast-grep（[`rules/`](rules)） | React の画面にボタン・入力欄などを直接書かない |
+| `tsx-restyled-button`・`tsx-restyled-badge`・`tsx-restyled-field` | ast-grep（[`rules/`](rules)・[`utils/`](utils)） | 共通の部品の大きさ・形・色・文字を `className` で上書きしない |
 | `ui-suppression-reason` | ast-grep のコメントの位置（[`suppression_reason.py`](src/quri_ast_grep_rules/suppression_reason.py)） | 画面のファイル（`.tsx`・`.ts`・`.html`・`.css`）の抑制コメントに理由を書く |
 
 `py-multiline-comment` と `yaml-multiline-comment` は、TypeScript の `quri/no-multiline-comment` と同じ数え方をします。
@@ -51,10 +52,34 @@ ast-grep のルールは構文木だけを見て空行を区別できないの�
 
 JSX の `{/* ast-grep-ignore: … */}` を前の行に書いても、同じ行に `{` があるため次の行には効きません。上のようにタグの中に書いてください。
 
+### 共通の部品の見た目を上書きしない
+
+`Button`・`Badge`・`Input`・`Textarea`・`SelectTrigger` の `className` に書いてよいのは、置く側が決めるものだけです。
+
+| 書いてよい | 書かない |
+|---|---|
+| 幅（`w-full`）、外側の余白（`-mr-2`）、配置（`flex-1`・`self-start`・`absolute`）、文字の寄せと折り返し（`text-start`・`truncate`） | 高さ（`h-11`・`size-11`）、内側の余白（`px-3`・`gap-2`）、角の丸み・枠・影、背景、文字の大きさ・太さ・色 |
+
+- `Button` は `size` と `variant` で、`Badge` は `variant` で選びます。何度も要る見た目は、部品に `variant` を足します
+- `Textarea` の高さは、書かせたい行数に合わせて置く側が決めるので許します
+- `DialogContent`・`PopoverContent`・`Card` のような入れ物は、中身に合わせて大きさと余白を決めるので対象にしません
+
+1 か所だけの事情なら、`className` の上の行に理由を書いて許します。
+
+```tsx
+<Button
+  size="icon-sm"
+  // ast-grep-ignore: tsx-restyled-button -- 理由
+  className="size-11"
+/>
+```
+
+### 見つけられないもの
+
 次のものは見つけられないので、Storybook の画面を見て確かめます。
 
 - `div` をボタンのように使うことや、似た部品を新しく作ること
-- 共通の部品の大きさや角の丸みを `className` で上書きすること
+- 変数に入れて渡したクラスでの、共通の部品の見た目の上書き
 - 余白や配置などの見た目と、`white` のような名前の色
 
 ## 既存の違反の扱い

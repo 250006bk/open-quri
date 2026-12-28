@@ -1,0 +1,6 @@
+id: tsx-restyled-badge
+valid:
+  - 'const a = <Badge variant="outline" className="ms-2 shrink-0" />'
+invalid:
+  - 'const a = <Badge className="h-8" />'
+  - 'const a = <Badge className="text-xs" />'

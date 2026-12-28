@@ -23,6 +23,7 @@ Storybook-documented components and stories before implementing new UI.
 - Use Storybook MCP to inspect existing components and stories when the MCP tools are available in the current session.
 - Before writing new UI, confirm whether an existing documented component or story already covers the need.
 - Build every screen, including those in `apps/desktop`, from `@quri/ui` or learning-app's `components/ui`. Do not write raw `button`, `input`, `select`, `textarea`, or `dialog` elements or literal colors. CI rejects them on added lines; when no component fits, suppress the line with a reason as described in `packages/ast-grep-rules/README.md`.
+- Do not restyle `Button`, `Badge`, `Input`, `Textarea`, or `SelectTrigger` through `className`. Pass only width, margin, and placement there; choose the look with `size` and `variant`, and add a variant to the component when a look recurs. CI rejects the rest on added lines.
 - Prefer reusing or extending an existing component over creating a one-off implementation.
 - Do not introduce a new visual variant unless existing documented states are insufficient.
 - Add JSDoc summary or description for reusable components so Storybook manifests can explain when and why to use them.

@@ -1,0 +1,5 @@
+id: tsx-height-class
+language: tsx
+rule:
+  kind: string_fragment
+  regex: '(^|\s)!?((\[[^\]\s]*\]|[^\s:\[\]])+:)*!?-?((min-|max-)?h|size)-'

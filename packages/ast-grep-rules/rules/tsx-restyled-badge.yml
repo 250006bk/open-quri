@@ -1,0 +1,24 @@
+id: tsx-restyled-badge
+language: tsx
+severity: error
+message: Choose the look of Badge with variant (secondary, outline, destructive) instead of className. className is for width, margin and placement. When nothing fits, add a variant to the component or suppress this line with a reason.
+ignores:
+  - '**/components/ui/**'
+  - 'packages/ui/**'
+  - '**/*.test.tsx'
+  - '**/*.stories.tsx'
+rule:
+  any:
+    - matches: tsx-shape-class
+    - matches: tsx-height-class
+  inside:
+    stopBy: end
+    kind: jsx_attribute
+    regex: '^className='
+    inside:
+      any:
+        - kind: jsx_opening_element
+        - kind: jsx_self_closing_element
+      has:
+        field: name
+        regex: '^(Badge)$'

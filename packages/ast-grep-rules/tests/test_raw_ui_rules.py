@@ -9,6 +9,7 @@ from quri_ast_grep_rules import ast_grep
 JSX = "export const a = <button>送信</button>\n"
 CREATED = 'document.createElement("button")\n'
 HTML = "<button>送信</button>\n"
+RESTYLED = "export const a = <Button className='h-11' />\n"
 COLOR = "main { color: #141414; }\n"
 
 
@@ -25,6 +26,7 @@ def _rule_ids(workdir: Path, monkeypatch: pytest.MonkeyPatch, path: str, source:
     [
         ("apps/learning-app/src/pages/HomePage.tsx", JSX, "tsx-raw-control"),
         ("apps/learning-app/src/pages/HomePage.tsx", CREATED, "tsx-created-control"),
+        ("apps/learning-app/src/pages/HomePage.tsx", RESTYLED, "tsx-restyled-button"),
         ("apps/desktop/src/renderer/setup/setup.ts", CREATED, "ts-created-control"),
         ("apps/desktop/src/renderer/setup/setup.html", HTML, "html-raw-control"),
         ("apps/desktop/src/renderer/setup/style.css", COLOR, "css-raw-color"),
@@ -41,6 +43,10 @@ def test_画面のファイルを対象にする(tmp_path, monkeypatch, path, so
         ("apps/learning-app/src/components/ui/button.tsx", JSX),
         ("apps/learning-app/src/pages/HomePage.test.tsx", JSX),
         ("apps/learning-app/src/pages/HomePage.test.tsx", CREATED),
+        ("packages/ui/src/components/pagination.tsx", RESTYLED),
+        ("apps/learning-app/src/components/ui/chat.tsx", RESTYLED),
+        ("apps/learning-app/src/pages/HomePage.test.tsx", RESTYLED),
+        ("apps/learning-app/src/stories/Button.stories.tsx", RESTYLED),
         ("apps/learning-app/src/stories/Button.stories.tsx", JSX),
         ("apps/desktop/src/main/main.test.ts", CREATED),
         ("apps/desktop/integration/pages/host.html", HTML),
@@ -61,6 +67,15 @@ def test_共通の部品とテストと色の定義は対象にしない(tmp_pat
             "export const a = (\n"
             "  <button // ast-grep-ignore: tsx-raw-control -- 一覧の行\n"
             '    type="button"\n'
+            "  />\n"
+            ")\n",
+        ),
+        (
+            "a.tsx",
+            "export const a = (\n"
+            "  <Button\n"
+            "    // ast-grep-ignore: tsx-restyled-button -- 指で押せる大きさにする\n"
+            '    className="size-11"\n'
             "  />\n"
             ")\n",
         ),
