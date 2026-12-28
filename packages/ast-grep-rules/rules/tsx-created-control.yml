@@ -1,0 +1,17 @@
+id: tsx-created-control
+language: tsx
+severity: error
+message: Render the shared component from @quri/ui (or components/ui in learning-app) instead of creating a control with createElement.
+ignores:
+  - '**/*.test.tsx'
+rule:
+  kind: string
+  regex: '^.(button|input|select|textarea|dialog).$'
+  nthChild: 1
+  inside:
+    kind: arguments
+    inside:
+      kind: call_expression
+      has:
+        field: function
+        regex: '(^|\.)createElement$'

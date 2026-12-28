@@ -1,13 +1,14 @@
 ---
 name: frontend-ui-component-reference
-description: Use before implementing or changing shared frontend UI components.
+description: Use before implementing or changing frontend UI, including the desktop app's screens and shared components.
 paths:
   - "apps/learning-app/**/*.tsx"
+  - "apps/desktop/src/renderer/**"
 ---
 
 # UI Component Reference
 
-For learning-app UI work, use Storybook MCP when available and check existing
+For learning-app and desktop UI work, use Storybook MCP when available and check existing
 Storybook-documented components and stories before implementing new UI.
 
 ## Session Setup
@@ -21,6 +22,7 @@ Storybook-documented components and stories before implementing new UI.
 - Treat Storybook as the first reference for existing UI behavior and reusable components.
 - Use Storybook MCP to inspect existing components and stories when the MCP tools are available in the current session.
 - Before writing new UI, confirm whether an existing documented component or story already covers the need.
+- Build every screen, including those in `apps/desktop`, from `@quri/ui` or learning-app's `components/ui`. Do not write raw `button`, `input`, `select`, `textarea`, or `dialog` elements or literal colors. CI rejects them on added lines; when no component fits, suppress the line with a reason as described in `packages/ast-grep-rules/README.md`.
 - Prefer reusing or extending an existing component over creating a one-off implementation.
 - Do not introduce a new visual variant unless existing documented states are insufficient.
 - Add JSDoc summary or description for reusable components so Storybook manifests can explain when and why to use them.

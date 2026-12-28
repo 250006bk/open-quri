@@ -3,7 +3,7 @@
 ESLint と ruff にない自作の lint ルールを置くパッケージです。レビューで繰り返し出る指摘を、人のレビューではなく CI で止めるために使います。
 
 - ESLint・ruff にあるルールはここに移さず、それぞれの設定で有効にします
-- TypeScript の自作ルールは [`@quri/eslint-config`](../eslint-config) に置きます
+- TypeScript の自作ルールは [`@quri/eslint-config`](../eslint-config) に置きます。ただし、既存の違反が多く、追加した行だけに当てたいルールはここに置きます
 - ここには、構文の形で書けるルールを [ast-grep](https://ast-grep.github.io/) で、ast-grep で書けないルールを Python のスクリプトで置きます
 
 ## ルール
@@ -15,6 +15,12 @@ ESLint と ruff にない自作の lint ルールを置くパッケージです�
 | `yaml-multiline-comment` | ast-grep のコメントの位置（[`yaml_multiline_comments.py`](src/quri_ast_grep_rules/yaml_multiline_comments.py)） | `.github/workflows/` のワークフローのコメントは 1 塊 1 行までにする |
 | `hcl-schema-table-created-at` | ast-grep（[`rules/`](rules)） | Atlas の `schema.hcl` のテーブルには `created_at` 列を置く |
 | `hcl-schema-no-check-in` | ast-grep（[`rules/`](rules)） | Atlas の `schema.hcl` で、1 つの列をリテラルの集合に絞るだけの `CHECK`（`col IN (...)`・`col = ANY (ARRAY[...])`）を書かず、enum にする（`NOT IN`、列との比較、他の条件との組み合わせは対象にしない） |
+| `html-raw-control` | ast-grep（[`rules/`](rules)） | HTML にボタン・入力欄などを直接書かない |
+| `css-raw-control` | ast-grep（[`rules/`](rules)） | CSS で `button` や `input` などのタグに見た目を付けない |
+| `css-raw-color` | ast-grep（[`rules/`](rules)） | CSS に色を直接書かず、デザイントークンを使う |
+| `ts-created-control`・`tsx-created-control` | ast-grep（[`rules/`](rules)） | `createElement` でボタン・入力欄などを作らない |
+| `tsx-raw-control` | ast-grep（[`rules/`](rules)） | React の画面にボタン・入力欄などを直接書かない |
+| `ui-suppression-reason` | ast-grep のコメントの位置（[`suppression_reason.py`](src/quri_ast_grep_rules/suppression_reason.py)） | 画面のファイル（`.tsx`・`.ts`・`.html`・`.css`）の抑制コメントに理由を書く |
 
 `py-multiline-comment` と `yaml-multiline-comment` は、TypeScript の `quri/no-multiline-comment` と同じ数え方をします。
 
@@ -25,6 +31,31 @@ ESLint と ruff にない自作の lint ルールを置くパッケージです�
 - YAML では `# yaml-language-server:`・`# yamllint`・`# zizmor:` などのツール向けの指示コメントは数えません
 
 ast-grep のルールは構文木だけを見て空行を区別できないので、これらのルールは ast-grep のルールとしては書かず、Python の `tokenize` や ast-grep で取り出したコメントの位置から塊を数えています。
+
+## 共通の部品を使わない UI を止める
+
+画面のボタン・入力欄・選択欄・ダイアログは、`@quri/ui` か、learning-app の `components/ui` の部品で作ります。`html-raw-control` から `tsx-raw-control` までのルールは、`button`・`input`・`select`・`textarea`・`dialog` を直接書いたものを報告します。共通の部品そのもの、テスト、ストーリーと、色を定義する `src/index.css`・`src/theme.css` は対象にしません。
+
+一覧の行のように合う部品がないときは、理由を付けて個別に許します。
+
+```tsx
+<button // ast-grep-ignore: tsx-raw-control -- 一覧の行で、合う部品がない
+  type="button"
+>
+```
+
+```html
+<!-- ast-grep-ignore: html-raw-control -- 理由 -->
+<button type="button">…</button>
+```
+
+JSX の `{/* ast-grep-ignore: … */}` を前の行に書いても、同じ行に `{` があるため次の行には効きません。上のようにタグの中に書いてください。
+
+次のものは見つけられないので、Storybook の画面を見て確かめます。
+
+- `div` をボタンのように使うことや、似た部品を新しく作ること
+- 共通の部品の大きさや角の丸みを `className` で上書きすること
+- 余白や配置などの見た目と、`white` のような名前の色
 
 ## 既存の違反の扱い
 

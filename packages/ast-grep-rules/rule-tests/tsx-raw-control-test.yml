@@ -1,0 +1,11 @@
+id: tsx-raw-control
+valid:
+  - 'const a = <Button>送信</Button>'
+  - 'const a = <Dialog.Content />'
+  - 'const a = <a href="/">戻る</a>'
+invalid:
+  - 'const a = <button type="button">送信</button>'
+  - 'const a = <input value={value} />'
+  - 'const a = <select><option /></select>'
+  - 'const a = <textarea />'
+  - 'const a = <dialog open />'

@@ -1,0 +1,10 @@
+id: css-raw-control
+language: css
+severity: error
+message: Do not restyle controls in CSS. Use the shared components from @quri/ui, which already carry their size and shape.
+rule:
+  kind: tag_name
+  regex: '^(button|input|select|textarea|dialog)$'
+  inside:
+    kind: selectors
+    stopBy: end

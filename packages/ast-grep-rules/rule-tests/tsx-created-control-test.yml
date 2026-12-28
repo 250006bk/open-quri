@@ -1,0 +1,13 @@
+id: tsx-created-control
+valid:
+  - 'document.createElement("div")'
+  - 'document.createElement(tag)'
+  - 'createElement(Button, { type: "button" })'
+  - 'track("button")'
+  - 'document.createElement(tag, "button")'
+invalid:
+  - 'document.createElement("button")'
+  - "document.createElement('input')"
+  - 'createElement("select", { value })'
+  - 'React.createElement("textarea")'
+  - 'const a = document.createElement("dialog") as HTMLDialogElement'
