@@ -170,11 +170,16 @@ function InlineCodeRenderer({
   )
 }
 
+const EXTERNAL_URL = /^https?:\/\//i
+
+/** 外部のリンクは別のタブで開く。デスクトップ版は画面を外へ移らせないので、同じタブのままでは押しても開かない。 */
 function LinkRenderer(props: MarkdownElementProps<'a'>) {
   const cleanProps = cleanMarkdownElementProps<'a'>(props)
   const { href, children, ...anchorProps } = cleanProps
+  const newTabProps =
+    href && EXTERNAL_URL.test(href) ? { target: '_blank', rel: 'noopener noreferrer' } : {}
   return (
-    <a href={href} {...anchorProps}>
+    <a href={href} {...anchorProps} {...newTabProps}>
       {children}
     </a>
   )
