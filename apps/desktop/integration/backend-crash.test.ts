@@ -15,7 +15,7 @@ describe("バックエンドが落ちたとき", () => {
     crashBackendOnRequest(false);
     await retry.click();
 
-    await page.getByRole("button", { name: "ブラウザで ChatGPT にサインイン" }).waitFor();
+    await page.getByRole("button", { name: "ブラウザでログイン" }).waitFor();
     expect(await page.locator("#error").textContent()).toBe("");
     expect(await retry.isVisible()).toBe(false);
   });

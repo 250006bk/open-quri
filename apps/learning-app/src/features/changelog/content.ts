@@ -21,6 +21,51 @@ export const roadmapItems: RoadmapItem[] = [
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: '2026-12-28',
+    type: 'feature',
+    title: {
+      ja: '教材を読みながら付箋でメモを残せるようになりました',
+      en: 'You can now write notes while reading materials',
+    },
+    description: {
+      ja: '教材閲覧ページのサイドパネルに「メモ」タブを追加しました。PDFとノートブックの教材で、気づいたことを付箋に書き残し、あとから見返せます。書いた内容は自動で保存され、同じアカウントでログインすれば別の端末でも見られます。PDFの付箋には書いたときのページ番号が付き、押すとそのページへ移動します。',
+      en: 'The side panel on the material viewing page now has an "Annotations" tab. In PDF and notebook materials, you can write down your thoughts as notes and look back at them later. Notes are saved automatically and are available on your other devices when you sign in with the same account. Notes on PDFs show the page you were on when you wrote them, and you can select the page number to go back to it.',
+    },
+    categories: [{ ja: '教材', en: 'Materials' }],
+    showcase: {
+      id: 'material-notes-2026-12-28',
+      steps: [
+        {
+          image: '/showcase/material-notes-01.webp',
+          title: {
+            ja: '教材に付箋でメモを残せるようになりました',
+            en: 'You can now write notes on materials',
+          },
+          description: {
+            ja: '「メモ」タブの「付箋を作成」を押すと、教材を読みながら書けます。',
+            en: 'Press "Create note" in the "Annotations" tab to write while you read.',
+          },
+        },
+        {
+          image: '/showcase/material-notes-02.webp',
+          title: { ja: '書いた内容は自動で保存', en: 'Notes are saved automatically' },
+          description: {
+            ja: '付箋をクリックすれば、そのまま書き直せます。保存ボタンはありません。',
+            en: 'Click a note to edit it. There is no save button to press.',
+          },
+        },
+        {
+          image: '/showcase/material-notes-03.webp',
+          title: { ja: '書いたページに戻れる', en: 'Go back to the page you were on' },
+          description: {
+            ja: 'PDFの付箋に付くページ番号を押すと、そのページへ移動します。',
+            en: 'Select the page number on a PDF note to go to that page.',
+          },
+        },
+      ],
+    },
+  },
+  {
     date: '2026-12-21',
     type: 'improvement',
     title: {

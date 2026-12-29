@@ -70,7 +70,7 @@ function backendCommand(): BackendCommand {
   };
 }
 
-// OpenAI の SDK は OPENAI_CUSTOM_HEADERS などを黙って読み、準備画面で入れたキーや送り先を上書きする。読む名前は増えうるので OPENAI_ で始まるものはすべて止め、必要なものができたら、ここで名前を挙げて渡す
+// OpenAI の SDK は OPENAI_CUSTOM_HEADERS などを黙って読み、学ぶ人が入れたキーや送り先を上書きする。読む名前は増えうるので OPENAI_ で始まるものはすべて止め、必要なものができたら、ここで名前を挙げて渡す
 function inheritedEnv(): NodeJS.ProcessEnv {
   return Object.fromEntries(
     // Windows では、環境変数の名前の大文字と小文字を区別しない

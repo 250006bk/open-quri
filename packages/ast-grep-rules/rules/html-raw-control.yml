@@ -1,0 +1,15 @@
+id: html-raw-control
+language: html
+severity: error
+message: Build the screen in React with the shared components from @quri/ui instead of writing controls in HTML.
+ignores:
+  - '**/fixtures/**'
+  - '**/integration/**'
+# 既存の部品の属性を編集しただけで報告しないよう、タグの名前の行だけを報告する
+rule:
+  kind: tag_name
+  regex: '^(button|input|select|textarea|dialog)$'
+  inside:
+    any:
+      - kind: start_tag
+      - kind: self_closing_tag

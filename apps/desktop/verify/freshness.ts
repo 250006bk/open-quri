@@ -24,11 +24,11 @@ const SKIPPED_SUFFIX = /\.(md|pyc|(test|stories|fixtures)\.[jt]sx?)$/;
 const BUILT = [
   "pnpm-lock.yaml",
   "apps/desktop/package.json",
-  "apps/desktop/scripts/copy-static.mjs",
+  "apps/desktop/scripts/build-setup.mjs",
+  "apps/desktop/scripts/vite-build.mjs",
   "apps/desktop/src",
   "apps/desktop/tsconfig.base.json",
   "apps/desktop/tsconfig.main.json",
-  "apps/desktop/tsconfig.renderer.json",
   // Vite は設定や環境変数のファイルを名前で探して読む。あとから増えた分にも気づけるよう、フォルダごと見る
   "apps/learning-app",
   "packages",

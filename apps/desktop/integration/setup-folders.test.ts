@@ -1,6 +1,7 @@
 import type { ElectronApplication, Page } from "playwright-core";
 import { describe, expect, it } from "vitest";
 import { openForEachTest } from "./helpers/each-test";
+import { openSettings } from "./helpers/staged-app";
 
 // 実物の OS のダイアログは操作できないので、メインプロセスの dialog.showOpenDialog の戻り値だけを差し替える
 async function answerFolderDialog(
@@ -13,25 +14,29 @@ async function answerFolderDialog(
 }
 
 function shownFolders(page: Page): Promise<string[]> {
-  return page.locator("#folders li .url").allTextContents();
+  return page.locator("#folder-list [data-folder-path]").allTextContents();
 }
 
-describe("準備画面の手元のフォルダ", () => {
+describe("設定画面の手元のフォルダ", () => {
   const opened = openForEachTest();
 
   it("OS のダイアログで選んだフォルダを足して表示し、外すと一覧から消える", async () => {
-    const { app, page } = opened();
+    const { app } = opened();
+    const page = await openSettings(opened());
+    await page.click("text=手元のフォルダ");
     await answerFolderDialog(app, { canceled: false, filePaths: ["/講義/第4回"] });
 
     await page.click("#add-folder");
     await expect.poll(() => shownFolders(page)).toEqual(["/講義/第4回"]);
 
-    await page.click("#folders li button");
+    await page.click("#folder-list li button");
     await expect.poll(() => shownFolders(page)).toEqual([]);
   });
 
-  it("ダイアログを閉じたときと、準備画面からパスを渡したときは、フォルダを足さない", async () => {
-    const { app, page } = opened();
+  it("ダイアログを閉じたときと、画面からパスを渡したときは、フォルダを足さない", async () => {
+    const { app } = opened();
+    const page = await openSettings(opened());
+    await page.click("text=手元のフォルダ");
     await answerFolderDialog(app, { canceled: true, filePaths: [] });
 
     await page.click("#add-folder");

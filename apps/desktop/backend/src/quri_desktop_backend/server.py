@@ -28,7 +28,7 @@ folders・add_folder・remove_folder は、AI に読ませてよい手元のフ�
   メインプロセス → バックエンド: {"method": "secret_result", "params": {"request_id": "k1", "value": "..."}}
   バックエンド → メインプロセス: {"event": "secret_save", "name": "chatgpt-credentials", "value": "..."}  （返事はない）
 
-質問に答えようとして、AI への接続がない（無効になっていた）と分かったら、準備画面での接続し直しを頼む。
+質問に答えようとして、AI への接続がない（無効になっていた）と分かったら、設定画面での接続し直しを頼む。
   バックエンド → メインプロセス: {"event": "connection_required"}  （返事はない）
 
 ログは標準エラーに出す（標準出力は応答だけにする）。
@@ -410,7 +410,7 @@ class Backend:
                 emit({"event": "http_body", "data": base64.b64encode(message["body"]).decode()})
 
         await self.local_api()(scope, receive, send)
-        # 画面が準備画面に替わると、この要求は止められる。失敗の後始末を途中で止めないよう、終わってから頼む
+        # 失敗の後始末が終わってから、設定画面を開くよう頼む
         if params["path"] == _CHAT_PATH and await self.connection.kind() is None:
             _emit({"event": "connection_required"})
 

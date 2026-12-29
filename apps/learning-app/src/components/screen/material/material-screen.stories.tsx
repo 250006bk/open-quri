@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { MaterialScreen, type MaterialChatProps } from './material-screen'
 import type { ChatMessageItem } from '@/features/chat'
+import { AnnotationsPanel, type NoteSortOrder, type NoteView } from '@/features/annotations'
+import { useTranslation } from '@/i18n/messages'
 
 const meta = {
   title: 'Screens/MaterialScreen',
@@ -566,5 +568,167 @@ export const WithInstructorQuestionDetail: Story = {
     await expect(within(dialog).getByText('講師からの回答')).toBeVisible()
     await userEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
     await expect(body.queryByRole('dialog', { name: '講師への質問' })).not.toBeInTheDocument()
+  },
+}
+
+const annotationNotes: NoteView[] = [
+  {
+    id: 'note-attention',
+    body: 'Attention のスコアは Q と K の内積。\n√d_k で割るのは、内積の分散を抑えるため。',
+    page: { documentId: 'doc-ja', pageNumber: 12 },
+    createdAt: '2026-11-26T09:00:00Z',
+    saveStatus: 'idle',
+  },
+  {
+    id: 'note-exam',
+    body: 'この章は試験に出そう。あとで読み返す。',
+    page: { documentId: 'doc-ja', pageNumber: 3 },
+    createdAt: '2026-11-24T09:00:00Z',
+    saveStatus: 'idle',
+  },
+]
+
+const notebookNotes: NoteView[] = [
+  {
+    id: 'note-lr',
+    body: '学習率を 0.001 に下げたら収束した。',
+    page: null,
+    createdAt: '2026-11-26T09:00:00Z',
+    saveStatus: 'idle',
+  },
+]
+
+/** チャットとメモを切り替えられるサイドパネル付きの教材閲覧 */
+function WithAnnotationsStory({
+  notebook = false,
+  messages = mockMessages,
+  closePending = false,
+}: Readonly<{
+  notebook?: boolean
+  messages?: ChatMessageItem[]
+  closePending?: boolean
+}>) {
+  const t = useTranslation()
+  const [panelOpen, setPanelOpen] = useState(true)
+  const [input, setInput] = useState('')
+  const [page, setPage] = useState(3)
+  const [notes, setNotes] = useState(notebook ? notebookNotes : annotationNotes)
+  const [sortOrder, setSortOrder] = useState<NoteSortOrder>('newest')
+  return (
+    <MaterialScreen
+      onClose={() => {}}
+      closePendingMessage={closePending ? t('material_close_saving_annotations') : undefined}
+      currentPage={notebook ? undefined : page}
+      totalPages={notebook ? undefined : 12}
+      chatPanelOpen={panelOpen}
+      onToggleChatPanel={() => setPanelOpen(!panelOpen)}
+      messages={messages}
+      inputValue={input}
+      onInputChange={setInput}
+      onSubmit={() => setInput('')}
+      {...defaultChatActionProps}
+      onNewChat={() => {}}
+      allChats={[{ id: '1', title: 'Transformerの仕組みについて' }]}
+      annotationsPanel={
+        <AnnotationsPanel
+          viewer={
+            notebook ? { kind: 'notebook' } : { kind: 'pdf', documentId: 'doc-ja', pageCount: 12 }
+          }
+          notes={notes}
+          sortOrder={sortOrder}
+          onSortOrderChange={setSortOrder}
+          onCreateNote={() => {
+            const id = crypto.randomUUID()
+            const note: NoteView = {
+              id,
+              body: '',
+              page: notebook ? null : { documentId: 'doc-ja', pageNumber: page },
+              createdAt: new Date().toISOString(),
+              saveStatus: 'idle',
+            }
+            setNotes((prev) => [note, ...prev])
+            return id
+          }}
+          onNoteChange={(id, body) =>
+            setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, body } : n)))
+          }
+          onNoteBlur={(id) => setNotes((prev) => prev.filter((n) => n.id !== id || n.body.trim()))}
+          onNoteDelete={(id) => setNotes((prev) => prev.filter((n) => n.id !== id))}
+          onPageJump={setPage}
+        />
+      }
+    >
+      {notebook ? <NotebookPlaceholder /> : <PdfPlaceholder />}
+    </MaterialScreen>
+  )
+}
+
+/** サイドパネルの上端でチャットとメモを切り替える。切り替えても入力は残る。チャット履歴と新規チャットのボタンは、チャットの表示中だけ出る */
+export const WithAnnotations: Story = {
+  render: () => <WithAnnotationsStory />,
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole('tab', { name: 'メモ' }))
+    await expect(canvas.queryByRole('button', { name: '新規チャット' })).not.toBeInTheDocument()
+  },
+}
+
+/** モバイル幅（1024px 未満）では、チャットと同じく、教材に重なるオーバーレイの中でメモに切り替える。2 つのタブは同じ幅にそろえる */
+export const WithAnnotationsMobile: Story = {
+  globals: { viewport: { value: 'iphoneSE' } },
+  render: () => <WithAnnotationsStory />,
+  play: async () => {
+    // overlay は body 直下に portal されるため body から探す
+    const body = within(document.body)
+    await userEvent.click(await body.findByRole('tab', { name: 'メモ' }))
+    await expect(body.getByRole('button', { name: '付箋を作成' })).toBeVisible()
+
+    const tablist = body.getByRole('tablist', { name: 'パネルの切り替え' })
+    const tabs = tablist.getBoundingClientRect()
+    const close = body.getByRole('button', { name: 'パネルを閉じる' }).getBoundingClientRect()
+    const row = tablist.parentElement!.getBoundingClientRect()
+    await expect(tabs.right).toBeLessThanOrEqual(close.left)
+    await expect(Math.abs(tabs.left + tabs.right - (row.left + row.right))).toBeLessThan(2)
+    const [chatTab, annotationsTab] = within(tablist)
+      .getAllByRole('tab')
+      .map((tab) => tab.getBoundingClientRect().width)
+    await expect(Math.abs(chatTab - annotationsTab)).toBeLessThan(1)
+  },
+}
+
+/** 会話が長くても、「チャット」タブの入力欄がパネルの下端からはみ出さない */
+export const WithAnnotationsLongChat: Story = {
+  render: () => (
+    <WithAnnotationsStory
+      messages={Array.from({ length: 8 }, (_, i) =>
+        mockMessages.map((m) => ({ ...m, id: `${m.id}-${i}` }))
+      ).flat()}
+    />
+  ),
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole('tab', { name: 'チャット' }))
+    const panel = canvas.getByRole('tabpanel', { name: 'チャット' })
+    const input = within(panel).getByRole('textbox')
+    await expect(input.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      panel.getBoundingClientRect().bottom
+    )
+  },
+}
+
+/** Notebook の教材にはページがないため並び順のプルダウンを表示せず、タブのすぐ下に「付箋を作成」ボタンを置く */
+export const WithAnnotationsNotebook: Story = {
+  render: () => <WithAnnotationsStory notebook />,
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole('tab', { name: 'メモ' }))
+    await expect(canvas.getByRole('button', { name: '付箋を作成' })).toBeVisible()
+    await expect(canvas.queryByRole('button', { name: /並び順/ })).not.toBeInTheDocument()
+  },
+}
+
+/** 教材を閉じる前に付箋を保存している間、閉じるボタンの隣に保存中であることを表示する */
+export const ClosingWhileSavingAnnotations: Story = {
+  render: () => <WithAnnotationsStory closePending />,
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: '閉じる' })).toBeDisabled()
+    await expect(canvas.getByText('メモを保存しています…')).toBeVisible()
   },
 }

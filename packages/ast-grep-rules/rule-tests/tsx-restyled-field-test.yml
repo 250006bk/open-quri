@@ -1,0 +1,10 @@
+id: tsx-restyled-field
+valid:
+  - 'const a = <Input className="w-40 flex-1" />'
+  - 'const a = <SelectTrigger className="w-full" size="sm" />'
+  - 'const a = <Textarea className="min-h-30 max-h-60 resize-none" />'
+invalid:
+  - 'const a = <Input className="h-11" />'
+  - 'const a = <Input className="rounded-xl" />'
+  - 'const a = <SelectTrigger className="h-11" />'
+  - 'const a = <Textarea className="min-h-9 px-3" />'

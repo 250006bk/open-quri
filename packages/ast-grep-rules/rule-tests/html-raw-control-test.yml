@@ -1,0 +1,11 @@
+id: html-raw-control
+valid:
+  - '<main><a href="/">戻る</a></main>'
+  - '<!-- <button>送信</button> -->'
+  - '<div id="root"></div><script src="main.js"></script>'
+invalid:
+  - '<button type="button">送信</button>'
+  - '<input type="text" />'
+  - '<select><option>日本語</option></select>'
+  - '<textarea></textarea>'
+  - '<dialog open></dialog>'

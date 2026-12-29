@@ -15,7 +15,7 @@ def openai_credentials(api_key: str) -> OpenAICredentials:
     """送り先を OpenAI の公式 API に固定した資格情報
 
     固定しないと、ほかのツールのために設定した環境変数 OPENAI_BASE_URL の宛先に、キーと質問が渡る。
-    準備画面では、送り先を OpenAI と説明している。
+    準備画面と設定画面では、送り先を OpenAI と説明している。
     """
     return OpenAICredentials(api_key=api_key, base_url=_OPENAI_API_URL)
 

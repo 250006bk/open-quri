@@ -94,6 +94,12 @@ jobs:
               - '!apps/desktop/**/*.md'
               # 実物の Electron のテストが、教材の枠の文書を learning-app と同じ関数で組み立てる
               - 'apps/learning-app/src/features/html-artifacts/**'
+              # 準備画面と設定画面は、learning-app の部品から作る
+              - 'apps/learning-app/src/features/desktop-setup/**'
+              - 'apps/learning-app/src/main.desktop-setup.*'
+              - 'apps/learning-app/src/components/ui/**'
+              - 'apps/learning-app/src/theme.css'
+              - 'apps/learning-app/vite.desktop-setup.config.ts'
             ast-grep-rules:
               - *everything
               - 'packages/ast-grep-rules/**'

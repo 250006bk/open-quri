@@ -152,6 +152,29 @@ describe('ChatMarkdown — コードブロックとインラインコードの�
       expect(link).toHaveAttribute('href', 'https://example.com')
     })
 
+    it.each(['https://example.com/a', 'http://example.com/a', 'HTTPS://example.com/a'])(
+      '外部のリンク %s は、いまの画面を移らずに別のタブで開く',
+      (url) => {
+        render(<ChatMarkdown>{`[リンク](${url})`}</ChatMarkdown>)
+
+        const link = screen.getByRole('link', { name: 'リンク' })
+        expect(link).toHaveAttribute('target', '_blank')
+        expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+      }
+    )
+
+    it('アプリの中へのリンクと脚注のリンクは、いまの画面で開く', () => {
+      render(<ChatMarkdown>{'[チャット](/chat/1) 本文[^1]\n\n[^1]: 脚注'}</ChatMarkdown>)
+
+      const links = screen.getAllByRole('link')
+      expect(links.map((link) => link.getAttribute('href'))).toEqual([
+        '/chat/1',
+        '#user-content-fn-1',
+        '#user-content-fnref-1',
+      ])
+      for (const link of links) expect(link).not.toHaveAttribute('target')
+    })
+
     it.each([
       { name: '箇条書き', marker: '-', tag: 'ul' },
       { name: '番号付きリスト', marker: '1.', tag: 'ol' },

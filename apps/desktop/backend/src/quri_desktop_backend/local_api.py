@@ -156,7 +156,7 @@ def _log_plan_limit(error: ModelAPIError) -> None:
 class ConnectedChatEngine:
     """質問を受けたときの AI への接続で答える（ChatEngine）
 
-    接続は準備画面でいつでも替わるので、起動したときのモデルに固定しない。
+    接続は設定画面でいつでも替わるので、起動したときのモデルに固定しない。
     """
 
     def __init__(

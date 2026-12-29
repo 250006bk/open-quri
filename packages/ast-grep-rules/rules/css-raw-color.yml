@@ -1,0 +1,14 @@
+id: css-raw-color
+language: css
+severity: error
+message: Use a design token such as var(--primary) instead of a literal color. Define a new token next to the existing ones.
+ignores:
+  - '**/src/index.css'
+  - '**/src/theme.css'
+rule:
+  any:
+    - kind: color_value
+    - kind: call_expression
+      has:
+        kind: function_name
+        regex: '^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)$'

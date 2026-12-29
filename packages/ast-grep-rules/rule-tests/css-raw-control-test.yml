@@ -1,0 +1,9 @@
+id: css-raw-control
+valid:
+  - '.button { height: 36px; }'
+  - '#input { color: var(--foreground); }'
+  - 'main { display: flex; }'
+invalid:
+  - 'button { height: 44px; }'
+  - '.api-key-row input { height: 44px; }'
+  - 'button.primary:hover { opacity: 0.9; }'

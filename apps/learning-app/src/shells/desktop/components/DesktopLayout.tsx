@@ -33,7 +33,7 @@ export function DesktopLayout({
 
   return (
     <div className="flex h-dvh flex-col">
-      <header className="flex h-10 shrink-0 items-center gap-1 border-b border-border pl-20 pr-3 [-webkit-app-region:drag]">
+      <header className="flex h-10 shrink-0 items-center gap-1 border-b border-border bg-background pl-20 pr-3 [-webkit-app-region:drag]">
         <button
           type="button"
           onClick={onToggleSidebar}

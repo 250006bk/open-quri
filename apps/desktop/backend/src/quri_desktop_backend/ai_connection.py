@@ -129,7 +129,7 @@ class AIConnection:
         usable = await self._chatgpt_usable()
         connection.ensure_open()
         if not usable:
-            raise UserError("AI に接続していません。準備画面で接続してください。")
+            raise UserError("AI に接続していません。設定で接続してください。")
         return self._chatgpt_model
 
     def use_chatgpt(self, credentials: OpenAIChatGPTCredentials) -> None:

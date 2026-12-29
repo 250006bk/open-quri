@@ -1,0 +1,10 @@
+id: css-raw-color
+valid:
+  - 'main { color: var(--foreground); }'
+  - 'main { background: color-mix(in oklab, var(--primary) 90%, transparent); }'
+  - '#fff { display: none; }'
+invalid:
+  - 'main { color: #141414; }'
+  - ':root { --surface: #fff; }'
+  - 'main { background: rgb(0 0 0 / 35%); }'
+  - 'main { color: oklch(0.5 0 0); }'

@@ -1,4 +1,4 @@
-import { Suspense, useState } from 'react'
+import { Suspense } from 'react'
 import { Outlet, useNavigate, useParams } from 'react-router-dom'
 import { ErrorBoundary } from 'react-error-boundary'
 import { useTranslation } from '@/i18n/messages'
@@ -9,15 +9,14 @@ import { useLayoutStore } from '@/stores/layoutStore'
 import { UpdateShowcase, useChangelogLink } from '@/features/changelog'
 import { useRenameThread } from '@/features/chat'
 import { useProjects, useProjectsRefetch } from '@/features/projects'
-import { SettingsDialog } from '@/features/settings'
 import { PlatformProvider } from '@/lib/platform'
 import { useDesktopPlatform } from '@/shells/desktop/useDesktopPlatform'
 import { useDesktopAside } from '@/shells/desktop/useDesktopAside'
+import { useServeDisplaySettings } from '@/shells/desktop/useServeDisplaySettings'
 
 function DesktopShellContent() {
   const navigate = useNavigate()
   const { sidebarOpen, toggleSidebar } = useLayoutStore()
-  const [settingsOpen, setSettingsOpen] = useState(false)
   const renameChat = useRenameThread()
   const changelogLink = useChangelogLink()
   const { projectId } = useParams<{ projectId: string }>()
@@ -27,6 +26,7 @@ function DesktopShellContent() {
   const title = projects?.find((project) => project.id === projectId)?.title ?? pageTitle
   const aside = useDesktopAside()
   const platform = useDesktopPlatform()
+  useServeDisplaySettings()
 
   return (
     <PlatformProvider value={platform}>
@@ -38,7 +38,7 @@ function DesktopShellContent() {
         title={title}
         sidebar={
           <Sidebar
-            onSettings={() => setSettingsOpen(true)}
+            onSettings={() => void window.quriDesktop?.openSettings()}
             onRenameChat={async (id, title) => {
               await renameChat(id, title)
               // プロジェクトの画面にも、属するチャットの名前を出している
@@ -60,7 +60,6 @@ function DesktopShellContent() {
           <Outlet />
         </div>
       </DesktopLayout>
-      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
       {/* サイドバーは本文の横に並ぶので、バナーを覆わない */}
       <UpdateShowcase hideBanner={false} />
     </PlatformProvider>

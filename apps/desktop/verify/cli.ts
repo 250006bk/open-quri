@@ -50,7 +50,7 @@ const COMMANDS = new Map<string, [min: number, max: number]>([
 const USAGE = `使い方: pnpm verify <コマンド>
   start [--fresh] [--no-build]   ビルドして起動する（--fresh: 前のデータとログを消す）
   status                         起動中か、いまのコードか、サインイン済みかを確かめる（違えば 0 以外で終わる）
-  sign-in                        準備画面の 2 つのログインを済ませ、Quri を開く
+  sign-in                        準備画面の 2 つのログインを済ませる（済むと Quri が開く）
   snapshot                       画面の要素を文字で出す
   screenshot [名前]              画面を画像に保存し、パスを出す
   click <selector> / fill <selector> <文字> / press <キー> / wait <selector>

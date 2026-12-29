@@ -6,10 +6,10 @@
   "description": "Quri デスクトップアプリ（検証用）",
   "main": "out/main/main.js",
   "scripts": {
-    "build": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json && node scripts/copy-static.mjs",
-    "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.renderer.json --noEmit && tsc -p tsconfig.test.json && tsc -p tsconfig.integration.json",
+    "build": "tsc -p tsconfig.main.json && node scripts/build-setup.mjs",
+    "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.test.json && tsc -p tsconfig.integration.json",
     "build:web": "node scripts/build-web.mjs",
-    "start": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json && node scripts/copy-static.mjs && electron .",
+    "start": "tsc -p tsconfig.main.json && node scripts/build-setup.mjs && electron .",
     "build:backend": "./scripts/build-backend.sh",
     "dist:mac": "pnpm run build && pnpm run build:web && ./scripts/build-backend.sh && electron-builder --mac",
     "dist:mac:unsigned": "pnpm run build && pnpm run build:web && ./scripts/build-backend.sh && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac",

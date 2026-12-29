@@ -1,4 +1,4 @@
-// 準備画面に見せる、AI への接続の状態のテスト
+// 準備画面と設定画面に見せる、AI への接続の状態のテスト
 import { describe, expect, it } from "vitest";
 import { aiStatus } from "./ai-status";
 

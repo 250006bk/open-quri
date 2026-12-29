@@ -9,8 +9,8 @@
 apps/desktop/
 ├── src/
 │   ├── main/       # main プロセス。要求の振り分け、クラウドへのログイン、バックエンドの起動
-│   ├── preload/    # 準備画面にだけ公開する操作
-│   └── renderer/   # 準備画面（ログインと AI への接続）。学習の画面は learning-app を使う
+│   ├── preload/    # 準備画面・設定画面に公開する操作と、学習の画面に公開する設定の口
+│   └── renderer/   # 準備画面と設定画面の HTML（CSP を決める）。中身は learning-app の src/features/desktop-setup で、共通の部品から作る
 └── backend/        # Python のバックエンド（uv のプロジェクト）
 ```
 
@@ -128,6 +128,8 @@ uv run --package quri-desktop-backend quri-desktop-backend update-memory \
 | テキスト教材 | markdown artifact（教材の種類 `markdown`） | `write_markdown_artifact`、`MarkdownArtifactPanel` |
 | スライドの 1 枚 | slide | `insert_slides`・`delete_slides`、結果の `slide_count`（枚数） |
 | 原稿 | source（スライドは Marp の Markdown） | 保存する側の `source`。API の応答では種類ごとに `markdown`（スライド・テキスト教材）か `html`（HTML教材） |
+| 準備（はじめに Quri へのログインと AI への接続を済ませる画面。画面の名前は画面に出さない） | setup | learning-app の `features/desktop-setup`、`showSetup` |
+| 設定（学習の画面に重ねて開く画面） | settings | `SettingsView`、`openSettings` |
 | 手元のフォルダ（学ぶ人が選んだ、AI に読ませてよいフォルダ） | local folder | `LocalFolders`、`local_files/`、ツールの `list_local_files`・`read_local_file` |
 | プロジェクト（学ぶ人がゴールに向けて取り組む学習のまとまり。会話が属する） | project | `/v1/projects`、DB の `projects` の表、`propose_project`・`update_project`・`read_project`、`ProjectScreen` |
 | プロジェクトの提案（AI がチャットに出す案。学ぶ人が「作る」を押すとプロジェクトになる） | project proposal。「作る」は accept、「見送る」は dismiss | `/v1/project-proposals`、DB の `project_proposals` の表、`ProjectProposal` |
@@ -158,15 +160,15 @@ pnpm typecheck   # 型検査だけ
 | `QURI_CLOUD_AUTHKIT_CLIENT_ID` | AuthKit の Connect の OAuth アプリ（public client）の client_id。API がトークンの aud として受け付けるもの |
 | `QURI_DESKTOP_MODEL` | 回答するモデル（任意。既定 `gpt-6.1-sol`。ChatGPT のプラン経由では `gpt-5.4` は使えない） |
 
-準備画面で次の 2 つを済ませると、「Quri を開く」で learning-app が開きます。
+初めて起動すると準備画面が開きます。次の 2 つを 1 つずつ済ませると、learning-app がひとりでに開きます。次の起動からは、すぐに learning-app が開きます。
 
 1. **Quri にログイン**: OS のブラウザで WorkOS AuthKit が開きます。表示されたコードを確かめて承認してください
    （アクセストークンの期限が切れたら、更新用トークンで取り直します。取り直せないときだけログインし直します）
-2. **AI に接続**: ChatGPT のプランか OpenAI の API キーの、どちらか 1 つで接続します。替えるときは「接続を解除」を押します
+2. **AI に接続**: ChatGPT のプランか OpenAI の API キーの、どちらか 1 つで接続します。あとから設定画面で替えられます
 
    **ChatGPT のプラン**: **個人の Plus / Pro** のアカウントで「Quri Desktop」にプランの利用を許可してください。
    組織のワークスペース（Business・Enterprise・Edu）は `3p_delegated_access_policy_denied` で断られることがあります。
-   サインインの画面を閉じてしまったときは、ボタンを押し直すとやり直せます。待っているサインインの URL は準備画面に出るので、
+   サインインの画面を閉じてしまったときは、ボタンを押し直すとやり直せます。待っているサインインの URL は画面に出るので、
    別のブラウザで開くときはコピーして貼り付けてください。戻り先のポート（1455）をほかのアプリ（Codex など）が使っているときは、
    そのアプリを閉じてから押し直してください
 
@@ -174,11 +176,28 @@ pnpm typecheck   # 型検査だけ
    請求されます。既定のモデルは API の無料枠では使えないので、先に OpenAI の画面で支払いの設定が要ります。
    入力したキーは、回答するモデルに短い質問を 1 回送って確かめてから保存します（残高がないことも、ここでわかります）
 
-接続したあとで ChatGPT のサインインの期限が切れたり、API キーが削除されたりすると、次に質問したときに準備画面へ戻り、理由を出します。
-そこで接続し直せます。通信の失敗、OpenAI の障害、利用上限、残高不足では、接続し直しても直らないので、接続を残して戻しません。
+### 設定画面
+
+learning-app のサイドバーの下端の名前を押し、メニューの「設定」を選ぶと、学習の画面に重ねて開きます。回答の途中で開いても、回答は止まりません。
+右上のボタン、Esc、外側のクリックで閉じます。
+
+| 種類 | できること |
+|---|---|
+| AIへの接続 | 接続の種類とモデルを見る、別の方法に切り替える、接続を解除する |
+| 手元のフォルダ | AI に読ませるフォルダを足す・外す |
+| 表示 | 学習の画面の言語と外観を変える |
+| アカウント | Quri からログアウトする（準備画面のログインに戻る。会話・プロジェクト・教材・AI への接続は残る） |
+
+- 切り替えに失敗したとき（使えない API キーを入れたときなど）は、いまの接続を残します
+- 学習の画面とは別のページ（`WebContentsView`）です。learning-app は AI の出力を描くので、接続やフォルダの操作を渡さず、
+  設定画面を開く口（`window.quriDesktop`）だけを渡します
+- 言語と外観は learning-app が持っているので、設定画面はメインプロセスを通して読み書きを頼みます
+
+接続したあとで ChatGPT のサインインの期限が切れたり、API キーが削除されたりすると、次に質問したときに設定画面が開き、理由を出します。
+そこで接続し直せます。通信の失敗、OpenAI の障害、利用上限、残高不足では、接続し直しても直らないので、接続を残して設定画面を開きません。
 ChatGPT のプランの利用上限に達したときは、会話の画面にそのことを出します。
 
-準備画面の「手元のフォルダ」で選んだフォルダにある PDF・PowerPoint（.pptx）・テキストのファイル（.txt・.md・
+設定画面の「手元のフォルダ」で選んだフォルダにある PDF・PowerPoint（.pptx）・テキストのファイル（.txt・.md・
 ソースコード・設定ファイルなど）は、AI がツール（`list_local_files`・`read_local_file`）で探して読みます。
 フォルダは OS のダイアログで選んだものだけを足せます。選んだフォルダの一覧はバックエンドが `local-folders.json` に
 保存し、その外（`..` やシンボリックリンクの先）と、隠しファイル・隠しフォルダの中（`.env`・`.git` や、
@@ -202,8 +221,8 @@ Windows では `%APPDATA%\Quri Desktop` の下）。
 - mac でキーチェーンの確認が出たら「常に許可」を選びます。署名が変わると同じアプリと見なされないので、署名なしのビルドでは
   作り直すたびに確認が出ることがあります
 - 鍵を使えないとき（キーチェーンの使用を許可しなかったときなど）は、暗号化せずに保存することはしません。ChatGPT の資格情報と API キーは
-  アプリを閉じるまでメモリにだけ持ち、次に起動したときに接続し直しが要ることを準備画面に出します
-- 接続を解除するか替えたときに、前の接続の情報のファイルを消せなければ、準備画面で知らせます。ファイルの保護などを外してから
+  アプリを閉じるまでメモリにだけ持ち、次に起動したときに接続し直しが要ることを画面に出します
+- 接続を解除するか替えたときに、前の接続の情報のファイルを消せなければ、準備画面か設定画面で知らせます。ファイルの保護などを外してから
   「前の接続の情報を消す」を押すと、いまの接続を変えずに消し直せます
 - 以前の版が暗号化せずに保存した ChatGPT の資格情報（`chatgpt-credentials.json`）は、起動したときに消します。一度だけ接続し直してください
 
@@ -244,11 +263,11 @@ Python で書く移行、表の作り直し（`ALTER TABLE` ではできない�
 ## テスト
 
 メインプロセスと preload の守りは、Chromium と Electron の挙動そのものに依るので、実物の Electron で確かめます。
-準備画面の操作も、画面・preload・メインプロセスを通した動きを同じ方法で確かめます。
+準備画面と設定画面の操作も、画面・preload・メインプロセスを通した動きを同じ方法で確かめます。
 ビルドした本体を起動し、画面の親のページとバックエンドだけを差し替える結合テストです。
 
 ```bash
-pnpm test:integration   # ビルドしてから、実物の Electron で守りと準備画面を確かめる（初回は Electron 本体を取得する）
+pnpm test:integration   # ビルドしてから、実物の Electron で守りと画面の操作を確かめる（初回は Electron 本体を取得する）
 ```
 
 テストは実装の隣ではなく `integration/` に置きます。
@@ -256,8 +275,9 @@ pnpm test:integration   # ビルドしてから、実物の Electron で守り�
 ```
 integration/
   guards.test.ts          … 守りのテスト（describe と it）
-  setup.test.ts           … 準備画面の ChatGPT へのサインイン
-  setup-folders.test.ts   … 準備画面の手元のフォルダ（OS のダイアログは戻り値だけを差し替える）
+  setup.test.ts           … ChatGPT へのサインインと、API キーでの接続
+  setup-folders.test.ts   … 設定画面の手元のフォルダ（OS のダイアログは戻り値だけを差し替える）
+  settings.test.ts        … 準備の流れと、設定画面の開閉・ログアウト・表示
   helpers/                … テストから import する TypeScript（本体の起動、手元の受け口、枠の中で動かす攻め手と結果の集め方）
   pages/                  … テストが読み込ませる・起動する置き物（親のページ、file: の枠、バックエンドの代わり）
 ```
@@ -288,7 +308,7 @@ HTML の教材の枠は、learning-app が描くときと同じ関数（`buildFr
 ```bash
 pnpm verify start --fresh   # ビルドして、空のデータで起動する
 pnpm verify status          # 起動中か、いまのコードか、サインイン済みかを確かめる
-pnpm verify sign-in         # 準備画面の 2 つのログインを済ませ、Quri を開く
+pnpm verify sign-in         # 準備画面の 2 つのログインを済ませる（済むと Quri が開く）
 pnpm verify snapshot        # 画面の要素を文字で出す
 pnpm verify screenshot home # .verify/screenshots/home.png に保存する
 pnpm verify stop            # 終了する（データは残り、次の start で続きから確かめられる）
@@ -368,11 +388,11 @@ CI で作ったインストーラーで、起動・ログイン・チャット�
    - [ ] 準備画面が開き、接続先の設定のエラーが出ない
    - [ ] コンソールの黒いウィンドウが開かない（タスクマネージャーでは「Quri Desktop」の下に `python.exe` が動いている）
 4. **ログイン**: 「ブラウザで Quri にログイン」を押し、OS のブラウザでコードを確かめて承認する
-   - [ ] 準備画面が「ログイン済み」になる
-   - [ ] アプリを終了して起動し直しても「ログイン済み」のまま（ログイン情報を Windows のアカウントの鍵で暗号化して保存できている）
+   - [ ] AI への接続の画面に進む
+   - [ ] アプリを終了して起動し直しても、ログインの画面に戻らない（ログイン情報を Windows のアカウントの鍵で暗号化して保存できている）
 5. **AI に接続**: 「ブラウザで ChatGPT にサインイン」を押し、OS のブラウザでプランの利用を許可する
-   - [ ] 準備画面に接続済みと出る
-6. **チャット**: 「Quri を開く」を押し、講座を開いて日本語で質問する
+   - [ ] 学習の画面が開く。サイドバーの下端の名前を押し、メニューの「設定」を選ぶと「AIへの接続」に「使用中」と出る
+6. **チャット**: 講座を開いて日本語で質問する
    - [ ] 回答が少しずつ表示され、文字化けしない
    - [ ] アプリを起動し直しても、会話（スレッド）が残っている
 7. **教材の生成**: チャットで、スライド・HTML の教材・テキストの教材をそれぞれ作ってもらう

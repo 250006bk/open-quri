@@ -1,4 +1,4 @@
-// 準備画面に見せる、AI への接続の状態。接続の種類はバックエンド、保管の状態はメインプロセスが知っている
+// 準備画面と設定画面に見せる、AI への接続の状態。接続の種類はバックエンド、保管の状態はメインプロセスが知っている
 import type { BackendEvent } from "./backend";
 
 function connectionKind(value: unknown): AiConnectionKind | null {

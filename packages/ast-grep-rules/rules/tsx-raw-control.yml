@@ -1,0 +1,18 @@
+id: tsx-raw-control
+language: tsx
+severity: error
+message: Use the shared component from @quri/ui (or components/ui in learning-app) instead of a raw control. When none fits, suppress this line with a reason.
+ignores:
+  - '**/components/ui/**'
+  - 'packages/ui/**'
+  - '**/*.test.tsx'
+  - '**/*.stories.tsx'
+# 既存の部品の属性を編集しただけで報告しないよう、タグの名前の行だけを報告する
+rule:
+  kind: identifier
+  regex: '^(button|input|select|textarea|dialog)$'
+  inside:
+    field: name
+    any:
+      - kind: jsx_opening_element
+      - kind: jsx_self_closing_element

@@ -1,4 +1,4 @@
-// 準備画面からの ChatGPT へのサインイン。押し直したらやり直し、違うブラウザで開いたときのために URL を見せてコピーさせる
+// 準備画面と設定画面からの ChatGPT へのサインイン。押し直したらやり直し、違うブラウザで開いたときのために URL を見せてコピーさせる
 
 // バックエンドが開いてよい URL（ChatGPT のサインイン画面だけ）
 const CHATGPT_SIGN_IN_HOST = "auth.openai.com";
@@ -11,7 +11,7 @@ function signInUrl(url: string): string | null {
 
 export class ChatgptLogin {
   private run = 0;
-  // コピーできるのは、待っているサインインの URL だけ（準備画面から任意の文字を書き込ませない）
+  // コピーできるのは、待っているサインインの URL だけ（画面から任意の文字を書き込ませない）
   private url: string | null = null;
 
   constructor(

@@ -63,6 +63,11 @@ describe("デスクトップ版のメインプロセスと preload の守り", (
       await showArtifact(page, probingArtifact(sinks));
 
       expect(await page.evaluate(() => typeof window.desktop)).toBe("undefined");
+      expect(await page.evaluate(() => Object.keys(window.quriDesktop ?? {}))).toEqual([
+        "openSettings",
+        "themeChanged",
+        "serveDisplaySettings",
+      ]);
       await expect
         .poll(() => reported(page, "desktop"), REPORTS)
         .toEqual(inArtifactFrames("undefined"));

@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef } from 'react'
 import { useDirection } from '@radix-ui/react-direction'
 import { useTranslation } from '@/i18n/messages'
-import { X, PanelRight } from 'lucide-react'
+import { LoaderCircle, X, PanelRight } from 'lucide-react'
 import { OverlayPanel } from '@/components/ui/overlay-panel'
 import { useIsDesktop } from '@/lib/useMediaQuery'
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '@quri/ui/resizable'
@@ -9,6 +9,8 @@ import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '@quri/ui/r
 interface ImmersiveLayoutProps {
   /** 閉じるボタン押下時のコールバック */
   onClose: () => void
+  /** 閉じる処理の待機中に表示する文言。この間は閉じるボタンも Esc も無効 */
+  closePendingMessage?: string
   /** アクション領域（ページ送り・ダウンロード等）。パネルトグルと同じピル内に並ぶ */
   headerActions?: ReactNode
   /** ピルの外に置くアクション。ラベル付きボタン等、アイコン列のピルに同居させると見た目が崩れるものに使う */
@@ -26,6 +28,7 @@ interface ImmersiveLayoutProps {
 /** 没入レイアウト。ヘッダーバーを持たず、コンテンツが全面を占めて操作UIをフローティングで重ねる */
 export function ImmersiveLayout({
   onClose,
+  closePendingMessage,
   headerActions,
   headerStandaloneActions,
   children,
@@ -35,20 +38,30 @@ export function ImmersiveLayout({
 }: ImmersiveLayoutProps) {
   const t = useTranslation()
   const direction = useDirection()
+  const closePending = closePendingMessage != null
   const panelToggleRef = useRef<HTMLButtonElement>(null)
   // <lg では補助パネルを Radix overlay（モーダル）として描画する。lg+ では下のインライン版を使う。
   const isDesktop = useIsDesktop()
 
+  useEffect(() => {
+    // モバイルの Radix は document のキャプチャフェーズで Esc を処理するため、IME の変換中の Esc はその前に伝播を止める。変換はブラウザが取り消す。
+    const handleComposingEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && (e.isComposing || e.keyCode === 229)) e.stopPropagation()
+    }
+    window.addEventListener('keydown', handleComposingEscape, true)
+    return () => window.removeEventListener('keydown', handleComposingEscape, true)
+  }, [])
+
   // Escキーで全画面モードを閉じる（子コンポーネントが先に処理済みならスキップ）
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) {
+      if (e.key === 'Escape' && !e.defaultPrevented && !closePending) {
         onClose()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
+  }, [onClose, closePending])
 
   const mainContent = (
     <div className="relative flex size-full overflow-hidden">
@@ -60,11 +73,21 @@ export function ImmersiveLayout({
         <div className="pointer-events-auto flex min-w-0 items-center gap-2">
           <button
             onClick={onClose}
-            className="inline-flex shrink-0 rounded-full border border-border glass p-2 text-secondary-foreground hover:text-foreground transition-colors tap-target"
+            disabled={closePending}
+            className="inline-flex shrink-0 rounded-full border border-border glass p-2 text-secondary-foreground hover:text-foreground transition-colors disabled:opacity-70 tap-target"
             aria-label={t('common_close')}
           >
-            <X className="size-4" />
+            {closePending ? (
+              <LoaderCircle className="size-4 motion-safe:animate-spin" />
+            ) : (
+              <X className="size-4" />
+            )}
           </button>
+          {closePending && (
+            <output className="rounded-full border border-border glass px-2 py-1 text-xs">
+              {closePendingMessage}
+            </output>
+          )}
         </div>
 
         {/* アクション + パネルトグル（常時表示。縦スクロール型PDFでは操作中に消えると致命的なため） */}

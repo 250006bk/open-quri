@@ -24,7 +24,7 @@ Before each commit that changes behavior, exercise the changed behavior in the r
 
 | Change | Check | Evidence |
 |---|---|---|
-| Desktop app: screen or flow | Walk the changed flow with `desktop-app-verification` | The commands and the lines of `snapshot` that show the result; look at the `screenshot` too |
+| Desktop app: screen or flow | Walk the changed flow with `desktop-app-verification` | The commands and the lines of `snapshot` that show the result, and the `screenshot` (see [step 4](#screenshots)) |
 | learning-app, web only | Run `pnpm dev:mock` and walk the flow in Chromium | Same as above |
 | Stored data | Write, stop the app, start it again, read it back both on the screen and in the stored file | The value before and after the restart |
 | Migration or parser | Run it on data saved by the previous version | The input and the output |
@@ -81,4 +81,22 @@ Write 「確かめたこと」 in the PR description:
 - Before collecting evidence, `pnpm verify status` must report that the app runs the current code.
 - Say which commit the independent check covered and what it found, including what was fixed because of it.
 - Write 未確認 with the reason when a check could not run. Real accounts, staging, real model answers, macOS, and Windows are 未確認 from a cloud session. Never imply otherwise.
-- Do not commit screenshots, and do not put local paths, account details, or real learner data in the evidence. Show screenshots to the user in the conversation instead.
+- Do not put local paths, account details, or real learner data in the evidence.
+
+### Screenshots
+
+When the change alters what a screen shows, put images in the PR as well, so that a reader sees the result without running the app. Other changes need only the text above.
+
+- Attach one to three images of the result, right below the table. For a fix to how something looks, put the image from before the fix next to it; take that one before you change the code.
+- Look at each image before attaching it. It must show only the stand-in data of the fakes or mocks: this repository is public, and an attached image may stay reachable after it is removed from the PR.
+- Attach the images; do not commit them. Keep the lines of `snapshot` in the table: an image alone cannot be searched or compared.
+
+With `gh` 2.99 or later signed in to an account that can push, write `![<what it shows>](./after.png)` in the description where the image belongs, and upload it with the text:
+
+```bash
+gh pr edit <number> --body-file body.md --attach ./after.png
+```
+
+This does not work in a Claude Code cloud session, because `gh pr` commands are refused there. Do not look for another way to upload. Show the images to the user in the conversation, say which PR and place each one belongs to, and ask them to drag the images into the description. Until then, write 「画像は未添付」 below the table. A missing image does not keep the PR from being ready.
+
+When you edit a description later, start from the current one on GitHub, so that images attached in the meantime are kept.

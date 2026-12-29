@@ -216,3 +216,26 @@ def test_オプションの形の_base_は_git_に渡さずに拒む(repo, tmp_p
 
     assert main(["--", f"--output={output}"]) == 2
     assert not output.exists()
+
+
+def test_画面に足した独自のボタンだけを報告し_既存のボタンの属性の編集は通す(repo, capsys):
+    path = "apps/web/src/Page.tsx"
+    before = "export const a = (\n  <button\n    type='button'\n  />\n)\n"
+    base = _commit(repo, {path: before})
+    edited = _commit(repo, {path: before.replace("'button'", "'submit'")})
+
+    assert main([base]) == 0
+
+    _commit(repo, {path: before + "export const b = <button />\n"})
+
+    assert main([edited]) == 1
+    assert "line=6,endLine=6,title=tsx-raw-control" in capsys.readouterr().out
+
+
+def test_理由のない抑制コメントを足したら失敗する(repo, capsys):
+    path = "apps/web/src/Page.tsx"
+    base = _commit(repo, {path: "export const a = 1\n"})
+    _commit(repo, {path: "export const a = <button /* ast-grep-ignore: tsx-raw-control */ />\n"})
+
+    assert main([base]) == 1
+    assert "title=ui-suppression-reason" in capsys.readouterr().out

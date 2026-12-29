@@ -56,4 +56,6 @@ export const Default: Story = {}
 export const TitleOnly: Story = { args: { goal: null, description: null } }
 
 /** 新しいチャットを始められなかったとき。書いた質問を残し、もう一度送れるようにする */
-export const StartFailed: Story = { args: { startError: 'failed' } }
+export const StartFailed: Story = {
+  args: { startError: 'failed', unsentMessage: '短歌の作り方の教材を作って' },
+}

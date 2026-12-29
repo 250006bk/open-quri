@@ -1,0 +1,19 @@
+id: tsx-restyled-button
+valid:
+  - 'const a = <Button className="w-full" size="lg">送信</Button>'
+  - 'const a = <Button className="-mr-2 flex-1 shrink-0 self-start sm:absolute sm:top-2" />'
+  - 'const a = <Button className="text-start truncate justify-start" />'
+  - 'const a = <Button className="tap-target" title="h-11" />'
+  - 'const a = <Card className="h-11 rounded-xl p-4" />'
+  - 'const a = <Button><X className="size-4" /></Button>'
+invalid:
+  - 'const a = <Button className="h-11" />'
+  - 'const a = <Button className="w-full rounded-xl" />'
+  - 'const a = <Button className="size-11 lg:size-8" />'
+  - 'const a = <Button className="hover:bg-muted" />'
+  - 'const a = <Button className="data-[state=open]:text-sm" />'
+  - 'const a = <Button className="!px-6" />'
+  - 'const a = <Button className="text-[13px]" />'
+  - 'const a = <Button className="font-normal" />'
+  - 'const a = <Button className={cn("w-full", active && "bg-secondary")} />'
+  - 'const a = <Button className={`w-full border ${extra}`} />'
