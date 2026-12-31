@@ -20,7 +20,6 @@
 
 import json
 import os
-# import re
 import statistics
 
 import boto3
@@ -28,12 +27,12 @@ from dotenv import load_dotenv
 
 # 本番の fetch_news.py からプロンプトと正規化関数を直接インポート
 from fetch_news import (
-    MODEL_ID,
-    ANALYZE_TEMPERATURE,
     ANALYZE_MAX_TOKENS,
+    ANALYZE_TEMPERATURE,
+    MODEL_ID,
     SYSTEM_PROMPT,
-    normalize_matched_keywords,
     normalize_category_tag,
+    normalize_matched_keywords,
 )
 
 load_dotenv()
