@@ -214,12 +214,12 @@ def run_single_evaluation(dataset: list[dict], run_idx: int) -> dict:
         "macro_f1": macro_f1,
         "micro_f1": micro_f1,
         "exact_match_rate": exact_match_count / total,
-        "at_least_one_match_rate": at_least_one_match_count / relevant_total 
-        if relevant_total > 0 
+        "at_least_one_match_rate": at_least_one_match_count / relevant_total
+        if relevant_total > 0
         else 0.0,
         "sample_avg_f1": sum(sample_f1_list) / total,
-        "keyword_metrics": {"precision": kw_p, "recall": kw_r, "f1": kw_f1} 
-        if kw_eval_count > 0 
+        "keyword_metrics": {"precision": kw_p, "recall": kw_r, "f1": kw_f1}
+        if kw_eval_count > 0
         else None,
         "per_node_metrics": node_f1s,
         "mismatches": [d for d in details if not d.get("is_perfect")],
@@ -290,14 +290,14 @@ def main():
     with open("eval_report.json", "w", encoding="utf-8") as f:
         json.dump(
             {
-                "model_id": MODEL_ID, 
-                "num_runs": NUM_RUNS, 
-                "summary": summary, 
-                "per_node_avg_f1": avg_per_node, 
+                "model_id": MODEL_ID,
+                "num_runs": NUM_RUNS,
+                "summary": summary,
+                "per_node_avg_f1": avg_per_node,
                 "runs": runs
-            }, 
-            f, 
-            ensure_ascii=False, 
+            },
+            f,
+            ensure_ascii=False,
             indent=2,
         )
 
