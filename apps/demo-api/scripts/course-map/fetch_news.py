@@ -102,7 +102,8 @@ RSS_FEEDS = [
 
 MAX_ITEMS_PER_FEED = 4
 MODEL_ID = "amazon.nova-lite-v1:0"  # 261226, 261222 採用： w/ `261222_lite_newsData.json`
-
+ANALYZE_TEMPERATURE = 0.2
+ANALYZE_MAX_TOKENS = 800
 
 SYSTEM_PROMPT = """
 あなたは東京大学松尾・岩澤研究室「AIエンジニアリング実践講座」の学習支援AIです。
@@ -123,7 +124,7 @@ SYSTEM_PROMPT = """
   "category_tag": "理論・技術系" or "実務・ビジネス事例系",
   "target_node_ids": ["harness", "security-crosscutting"]（記事と関連する"target_node_ids"）,
   "related_lectures":[6, 12]（記事と関連する"target_node_ids"に含まれる第"related_lectures"回）,
-  "matched_keywords": ["MCP Server", "ツール接続", "安全性"]（記事と関連する【講座マップ】内の"matched_keywords"を完全一致で抽出）,
+  "matched_keywords": ["MCP Server", "ツール接続", "法規制"]（70%以上の自信で記事と関連する【講座マップ】内の"matched_keywords"を完全一致で抽出）,
   "japanese_summary": "**150文字以内**の日本語で記事を要約",
   "learning_point": "当講座の受講生がこのニュースから学ぶべき実務的・技術的な着眼点（1〜2文）",
   "quri_prompt_suggestion": "japanese_summaryとmatched_keywordsの知識ギャップを埋める、記事を読めないRAGチャットシステムへの質問文（「この記事」等の指示語は禁止、具体的な技術名を含むこと）"
@@ -169,7 +170,10 @@ def analyze_article_with_bedrock(
                 {"role": "assistant", "content": [{"text": "{"}]},  # 261225 prefill vice 正規化
             ],
             system=[{"text": SYSTEM_PROMPT}],
-            inferenceConfig={"temperature": 0.2, "maxTokens": 800},
+            inferenceConfig={
+                "temperature": ANALYZE_TEMPERATURE,
+                "maxTokens": ANALYZE_MAX_TOKENS,
+            },
         )
         # output_text = response["output"]["message"]["content"][0]["text"].strip()
         output_text = "{" + response["output"]["message"]["content"][0]["text"].strip()
@@ -181,6 +185,18 @@ def analyze_article_with_bedrock(
     except Exception as e:
         print(f"  [Error] Bedrock解析失敗 ({title[:20]}...): {e}")
         return None
+
+
+def normalize_category_tag(raw_tag: str) -> str | None:
+    """正規の2択に補完し、どちらにも当てはまらなければ None を返す"""
+    if not isinstance(raw_tag, str):
+        return None
+    clean = raw_tag.strip()
+    if any(k in clean for k in ("理論", "技術")):
+        return "理論・技術系"
+    if any(k in clean for k in ("実務", "ビジネス", "事例")):
+        return "実務・ビジネス事例系"
+    return None
 
 
 ALLOWED_MATCHED_KEYWORDS = frozenset(
@@ -213,12 +229,14 @@ ALLOWED_MATCHED_KEYWORDS = frozenset(
         "ルーティング",
         "ループ",
         "構造化出⼒",
+        "構造化出力",
         "合成データ",
         "事前学習",
         "失敗パターン",
         "実験管理",
         "推論時計算",
         "停⽌条件",
+        "停止条件",
         "答えの出どころ",
         "導⼊の勘所",
         "評価CI",
@@ -230,18 +248,100 @@ ALLOWED_MATCHED_KEYWORDS = frozenset(
 )
 
 
-def normalize_matched_keywords(value: object) -> list[str]:
-    if not isinstance(value, list):
+def normalize_matched_keywords(raw_keywords: list) -> list[str]:
+    """LLMが 'A・B' のように結合して出力したキーワードも分割・正規化する"""
+    if not isinstance(raw_keywords, list):
         return []
+    normalized = []
+    for item in raw_keywords:
+        if not isinstance(item, str):
+            continue
+        # '・' や '、' や '/' で分割して個別に照合する
+        parts = re.split(r"[・、/,]", item)
+        for part in parts:
+            clean = part.strip()
+            if clean in ALLOWED_MATCHED_KEYWORDS and clean not in normalized:
+                normalized.append(clean)
+    return normalized
 
-    keywords = []
-    for item in value:
-        if isinstance(item, str):
-            keywords.extend(part.strip() for part in item.split("・"))
 
-    return list(
-        dict.fromkeys(keyword for keyword in keywords if keyword in ALLOWED_MATCHED_KEYWORDS)
-    )
+JUDGE_SYSTEM_PROMPT = """
+あなたはAIエンジニアリング講座のニュース品質審査官です。
+ニュース記事と「解析JSON」を照合し、以下の基準を全て満たすか厳格に判定してください。
+以下のJSON形式のみで出力してください（Markdownのコードブロック禁止）。
+
+【審査基準】
+1. summary_faithfulness: "japanese_summary"に、記事に無い事実・数値・誇張があればfalse
+2. learning_point_faithfulness: "learning_point"に記事の文脈からの逸脱があればfalse
+3. prompt_suggestion_faithfulness: "quri_prompt_suggestion"に記事の文脈からの逸脱があればfalse
+4. category_validity: "category_tag"が記事の性質と合致していたらtrue
+5. relevance_validity: "is_relevant"が記事の内容と論理的に一致していたらtrue
+6. target_node_validity: "target_node_ids"が記事の内容と論理的に一致していたらtrue
+7. lectures_validity: "related_lectures"が記事の内容と論理的に一致していたらtrue
+8. keywords_validity: "matched_keywords"が記事の内容と論理的に一致していたらtrue
+
+【出力JSONスキーマ】
+{
+  "summary_faithfulness": true or false,
+  "learning_point_faithfulness": true or false,
+  "prompt_suggestion_faithfulness": true or false,
+  "category_validity": true or false,
+  "relevance_validity": true or false,
+  "target_node_validity": true or false,
+  "lectures_validity": true or false,
+  "keywords_validity": true or false,
+  "reason": "falseの項目がある場合、その具体的な理由（全てtrueなら空文字）"
+}
+"""
+
+
+def verify_news_quality_with_bedrock(
+    bedrock_client, title: str, summary: str, analysis: dict
+) -> tuple[bool, str]:
+    """ルールベースとLLM-as-a-Judgeで生成結果の品質を検証する"""
+    # ルールベースでのNGチェック（指示語の混入防止）
+    prompt_text = analysis.get("quri_prompt_suggestion", "")
+    forbidden_words = ("この記事", "本記事", "当記事", "上記の記事", "このニュース", "本ニュース", "当ニュース", "上記のニュース")
+    if any(word in prompt_text for word in forbidden_words):
+        return False, f"質問文に禁止された指示語が含まれています: {prompt_text}"
+
+    user_message = f"""
+【元記事情報】
+タイトル: {title}
+概要: {summary}
+
+【解析JSON】
+{json.dumps(analysis, ensure_ascii=False, indent=2)}
+"""
+    try:
+        response = bedrock_client.converse(
+            modelId=MODEL_ID,
+            messages=[
+                {"role": "user", "content": [{"text": user_message}]},
+                {"role": "assistant", "content": [{"text": "{"}]},
+            ],
+            system=[{"text": JUDGE_SYSTEM_PROMPT}],
+            inferenceConfig={"temperature": 0.0, "maxTokens": 150},
+        )
+        output_text = "{" + response["output"]["message"]["content"][0]["text"].strip()
+        judge = json.loads(output_text)
+
+        is_passed = all(
+            bool(judge.get(k))
+            for k in (
+                "summary_faithfulness",
+                "learning_point_faithfulness",
+                "prompt_suggestion_faithfulness",
+                "category_validity",
+                "relevance_validity",
+                "target_node_validity",
+                "lectures_validity",
+                "keywords_validity",
+            )
+        )
+        return is_passed, str(judge.get("reason", ""))
+    except Exception as e:
+        return False, f"審査APIエラー: {e}"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -310,13 +410,44 @@ def main(argv: list[str] | None = None) -> int:
             if args.dry_run:
                 analysis = analyze_article_mock(title, summary)
             else:
-                analysis = analyze_article_with_bedrock(bedrock_client, title, summary, published)
+                analysis = None
+                for attempt in range(2):  # 最大2回（初回＋リトライ1回）
+                    candidate = analyze_article_with_bedrock(
+                        bedrock_client, title, summary, published
+                    )
+                    if not candidate:
+                        break
 
-            if analysis and analysis.get("is_relevant"):
-                analysis["matched_keywords"] = normalize_matched_keywords(
-                    analysis.get("matched_keywords")
-                )
+                    # 正規化を先に実行し、有効キーワードが0件なら無関係とみなす
+                    candidate["matched_keywords"] = normalize_matched_keywords(
+                        candidate.get("matched_keywords")
+                    )
+                    if not candidate.get("is_relevant") or len(candidate["matched_keywords"]) == 0:
+                        candidate["is_relevant"] = False
+                        analysis = candidate
+                        break
 
+                    candidate["category_tag"] = normalize_category_tag(
+                        candidate.get("category_tag")
+                    )
+                    if candidate["category_tag"] is not None:
+                        analysis = candidate
+                        break
+
+                    passed, reason = verify_news_quality_with_bedrock(
+                        bedrock_client, title, summary, candidate
+                    )
+                    if passed:
+                        analysis = candidate
+                        break
+                    print(f"  -> [品質ゲート不合格 (試行{attempt + 1}/2)] 理由: {reason}")
+
+            if (
+                analysis
+                and analysis.get("is_relevant")
+                and analysis.get("matched_keywords")
+                and analysis.get("category_tag")
+            ):
                 news_item = {
                     "id": f"news_{len(collected_news) + 1:03d}",
                     "source": feed_info["name"],
