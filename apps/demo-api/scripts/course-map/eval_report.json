@@ -1,0 +1,2820 @@
+{
+  "model_id": "amazon.nova-lite-v1:0",
+  "num_runs": 3,
+  "summary": {
+    "relevance_accuracy": {
+      "mean": 0.8472,
+      "stdev": 0.0241
+    },
+    "category_accuracy": {
+      "mean": 0.8333,
+      "stdev": 0.0262
+    },
+    "macro_f1": {
+      "mean": 0.5916,
+      "stdev": 0.0339
+    },
+    "micro_f1": {
+      "mean": 0.6402,
+      "stdev": 0.0237
+    }
+  },
+  "per_node_avg_f1": {
+    "human": {
+      "f1": 0.769,
+      "precision": 1.0,
+      "recall": 0.625
+    },
+    "external-agents": {
+      "f1": 0.433,
+      "precision": 0.389,
+      "recall": 0.5
+    },
+    "llm-core": {
+      "f1": 0.722,
+      "precision": 0.722,
+      "recall": 0.722
+    },
+    "harness": {
+      "f1": 0.704,
+      "precision": 0.865,
+      "recall": 0.595
+    },
+    "evaluation-ops": {
+      "f1": 0.357,
+      "precision": 0.556,
+      "recall": 0.267
+    },
+    "security-crosscutting": {
+      "f1": 0.564,
+      "precision": 1.0,
+      "recall": 0.394
+    }
+  },
+  "runs": [
+    {
+      "relevance_accuracy": 0.8333333333333334,
+      "category_accuracy": 0.8181818181818182,
+      "macro_f1": 0.6261666666666666,
+      "micro_f1": 0.6578947368421053,
+      "exact_match_rate": 0.25,
+      "at_least_one_match_rate": 0.7727272727272727,
+      "sample_avg_f1": 0.6194444444444445,
+      "keyword_metrics": {
+        "precision": 0.13636363636363635,
+        "recall": 0.13636363636363635,
+        "f1": 0.13636363636363635
+      },
+      "per_node_metrics": {
+        "human": {
+          "precision": 1.0,
+          "recall": 0.625,
+          "f1": 0.769
+        },
+        "external-agents": {
+          "precision": 0.5,
+          "recall": 0.5,
+          "f1": 0.5
+        },
+        "llm-core": {
+          "precision": 0.667,
+          "recall": 0.667,
+          "f1": 0.667
+        },
+        "harness": {
+          "precision": 0.889,
+          "recall": 0.571,
+          "f1": 0.696
+        },
+        "evaluation-ops": {
+          "precision": 0.667,
+          "recall": 0.4,
+          "f1": 0.5
+        },
+        "security-crosscutting": {
+          "precision": 1.0,
+          "recall": 0.455,
+          "f1": 0.625
+        }
+      },
+      "mismatches": [
+        {
+          "id": "eval_002",
+          "title": "Introducing the llama.cpp benchmark dashboard for AMD Ryzen and Radeon",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "evaluation-ops",
+              "llm-core"
+            ],
+            "keywords": [
+              "評価メトリクス",
+              "ベンチマークの限界"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "llm-core"
+            ],
+            "raw_target_node_ids": [
+              "llm-core"
+            ],
+            "raw_keywords": [
+              "事前学習",
+              "推論時計算"
+            ],
+            "normalized_keywords": [
+              "事前学習",
+              "推論時計算"
+            ]
+          }
+        },
+        {
+          "id": "eval_003",
+          "title": "Building on Nemotron 3.5 Parse: Open Data, Fine-Tuning, and Faster Inference",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "evaluation-ops",
+              "harness",
+              "llm-core"
+            ],
+            "keywords": [
+              "ポストトレーニング",
+              "構造化出力",
+              "RAG",
+              "合成データ"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "evaluation-ops",
+              "llm-core"
+            ],
+            "raw_target_node_ids": [
+              "llm-core",
+              "evaluation-ops"
+            ],
+            "raw_keywords": [
+              "事前学習",
+              "ファインチューニング",
+              "推論時計算"
+            ],
+            "normalized_keywords": [
+              "事前学習",
+              "推論時計算"
+            ]
+          }
+        },
+        {
+          "id": "eval_004",
+          "title": "Swarms, Flocks, Gangs: How to build, train, and evaluate multi-agent systems",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "evaluation-ops",
+              "external-agents",
+              "harness",
+              "llm-core"
+            ],
+            "keywords": [
+              "ポストトレーニング",
+              "キャッシング",
+              "ループ",
+              "ツール",
+              "実験管理"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "evaluation-ops",
+              "external-agents"
+            ],
+            "raw_target_node_ids": [
+              "external-agents",
+              "evaluation-ops"
+            ],
+            "raw_keywords": [
+              "コーディングエージェント",
+              "評価メトリクス"
+            ],
+            "normalized_keywords": [
+              "コーディングエージェント",
+              "評価メトリクス"
+            ]
+          }
+        },
+        {
+          "id": "eval_005",
+          "title": "AI の安全性は緊急ブレーキ頼みではなく、より優れたエンジニアリングで実現",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "keywords": [
+              "プロンプトインジェクション",
+              "サーバーレスとコンテナ"
+            ]
+          },
+          "predicted": {
+            "is_relevant": false,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [],
+            "raw_target_node_ids": [
+              "security-crosscutting",
+              "harness"
+            ],
+            "raw_keywords": [
+              "形式的検証",
+              "独立した監視",
+              "最小権限のID管理"
+            ],
+            "normalized_keywords": []
+          }
+        },
+        {
+          "id": "eval_006",
+          "title": "AWS のセキュリティ新機能: API と AI エンドポイントの検出から保護までを実現",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "external-agents",
+              "harness",
+              "security-crosscutting"
+            ],
+            "keywords": [
+              "OWASP Top 10",
+              "プロンプトインジェクション",
+              "MCP Server",
+              "ツール接続"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "raw_target_node_ids": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "raw_keywords": [
+              "MCP Server",
+              "ツール接続",
+              "法規制"
+            ],
+            "normalized_keywords": [
+              "MCP Server",
+              "ツール接続",
+              "法規制"
+            ]
+          }
+        },
+        {
+          "id": "eval_007",
+          "title": "Enterprise-Managed Authorization で実現する AI エージェントによる AWS への安全なアクセス",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "harness",
+              "human",
+              "security-crosscutting"
+            ],
+            "keywords": [
+              "MCP Server",
+              "ツール接続",
+              "コーディングエージェント",
+              "導入の勘所"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "raw_target_node_ids": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "raw_keywords": [
+              "MCP Server",
+              "ツール接続",
+              "法規制"
+            ],
+            "normalized_keywords": [
+              "MCP Server",
+              "ツール接続",
+              "法規制"
+            ]
+          }
+        },
+        {
+          "id": "eval_008",
+          "title": "AWS Network Firewall で自動インターネットファイアウォールモード (プレビュー) の提供を開始",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "security-crosscutting"
+            ],
+            "keywords": []
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "技術系",
+            "nodes": [
+              "harness"
+            ],
+            "raw_target_node_ids": [
+              "harness"
+            ],
+            "raw_keywords": [
+              "ループ",
+              "ツール接続"
+            ],
+            "normalized_keywords": [
+              "ループ",
+              "ツール接続"
+            ]
+          }
+        },
+        {
+          "id": "eval_010",
+          "title": "止められないDBをAWS DMSで移行してハマったこと（RDS for Oracle）",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "harness",
+              "human"
+            ],
+            "keywords": [
+              "IaC",
+              "失敗パターン"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [
+              "harness"
+            ],
+            "raw_target_node_ids": [
+              "harness"
+            ],
+            "raw_keywords": [
+              "ループ",
+              "構造化出⼒",
+              "サーバーレスとコンテナ"
+            ],
+            "normalized_keywords": [
+              "ループ",
+              "構造化出⼒",
+              "サーバーレスとコンテナ"
+            ]
+          }
+        },
+        {
+          "id": "eval_012",
+          "title": "迷惑メール対策をしているのに、なぜ詐欺メールは届くのか",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "keywords": []
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "security-crosscutting"
+            ],
+            "raw_target_node_ids": [
+              "security-crosscutting"
+            ],
+            "raw_keywords": [
+              "プロンプトインジェクション"
+            ],
+            "normalized_keywords": [
+              "プロンプトインジェクション"
+            ]
+          }
+        },
+        {
+          "id": "eval_013",
+          "title": "AIリスク監査の実施、わずか5.7％　内部監査が追い付かない「もう一つのリスク」とは？",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "evaluation-ops",
+              "human",
+              "security-crosscutting"
+            ],
+            "keywords": [
+              "法規制"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [
+              "human",
+              "security-crosscutting"
+            ],
+            "raw_target_node_ids": [
+              "human",
+              "security-crosscutting"
+            ],
+            "raw_keywords": [
+              "コーディングエージェント",
+              "法規制",
+              "プロンプトインジェクション"
+            ],
+            "normalized_keywords": [
+              "コーディングエージェント",
+              "法規制",
+              "プロンプトインジェクション"
+            ]
+          }
+        },
+        {
+          "id": "eval_014",
+          "title": "電通が「Geminiを使いこなすFDE」ら3000人育成プログラムを開始　その内容とは？",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "human"
+            ],
+            "keywords": [
+              "Skills Map",
+              "生産性向上の事例",
+              "導入の勘所"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [
+              "human",
+              "llm-core"
+            ],
+            "raw_target_node_ids": [
+              "llm-core",
+              "human"
+            ],
+            "raw_keywords": [
+              "事前学習",
+              "コーディングエージェント"
+            ],
+            "normalized_keywords": [
+              "事前学習",
+              "コーディングエージェント"
+            ]
+          }
+        },
+        {
+          "id": "eval_015",
+          "title": "AIエージェントの行動が「適切か暴走か」をどう見極める？　Googleが明かすテストの盲点",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "evaluation-ops",
+              "harness",
+              "security-crosscutting"
+            ],
+            "keywords": [
+              "評価セット",
+              "LLM監視",
+              "ツール",
+              "構造化出力"
+            ]
+          },
+          "predicted": {
+            "is_relevant": false,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [],
+            "raw_target_node_ids": [
+              "harness"
+            ],
+            "raw_keywords": [
+              "制御基盤",
+              "原因切り分け",
+              "継続的評価"
+            ],
+            "normalized_keywords": []
+          }
+        },
+        {
+          "id": "eval_016",
+          "title": "「コスト削減」の“次”の成果、どう設定する？　ビジネス変革に結び付けるための「期待の中身」",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "harness",
+              "human"
+            ],
+            "keywords": [
+              "導入の勘所",
+              "失敗パターン",
+              "ツール接続"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [
+              "evaluation-ops",
+              "human"
+            ],
+            "raw_target_node_ids": [
+              "human",
+              "evaluation-ops"
+            ],
+            "raw_keywords": [
+              "Skills Map",
+              "評価メトリクス"
+            ],
+            "normalized_keywords": [
+              "Skills Map",
+              "評価メトリクス"
+            ]
+          }
+        },
+        {
+          "id": "eval_017",
+          "title": "さくらインターネットが大規模イベント開催。田中社長「日本から世界へ挑戦するためのデジタル基盤を支える」",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "human"
+            ],
+            "keywords": [
+              "導入の勘所",
+              "失敗パターン"
+            ]
+          },
+          "predicted": {
+            "is_relevant": false,
+            "raw_is_relevant": false,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [],
+            "raw_target_node_ids": [],
+            "raw_keywords": [],
+            "normalized_keywords": []
+          }
+        },
+        {
+          "id": "eval_019",
+          "title": "さくらインターネット、AIを月額固定料金で提供する「シンプルAI」発表、システムへの組み込み用途を想定",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "llm-core",
+              "security-crosscutting"
+            ],
+            "keywords": []
+          },
+          "predicted": {
+            "is_relevant": false,
+            "raw_is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [],
+            "raw_target_node_ids": [
+              "llm-core",
+              "harness"
+            ],
+            "raw_keywords": [
+              "国産LLM",
+              "システム組み込み"
+            ],
+            "normalized_keywords": []
+          }
+        },
+        {
+          "id": "eval_020",
+          "title": "さくらインターネット、AWSやAzureなど他クラウドをバックアップ可能な新ストレージ「Object Storage Suite」（OS2）発表",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "keywords": [
+              "コスト試算"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [
+              "harness"
+            ],
+            "raw_target_node_ids": [
+              "harness"
+            ],
+            "raw_keywords": [
+              "サーバーレスとコンテナ",
+              "IaC",
+              "コスト試算"
+            ],
+            "normalized_keywords": [
+              "サーバーレスとコンテナ",
+              "IaC",
+              "コスト試算"
+            ]
+          }
+        },
+        {
+          "id": "eval_021",
+          "title": "The Download: Innovators Under 35 nominations are open, and a bionic window into the mind",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "human",
+              "security-crosscutting"
+            ],
+            "keywords": [
+              "法規制"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [
+              "external-agents",
+              "human"
+            ],
+            "raw_target_node_ids": [
+              "human",
+              "external-agents"
+            ],
+            "raw_keywords": [
+              "コーディングエージェント",
+              "感覚を持つ義手"
+            ],
+            "normalized_keywords": [
+              "コーディングエージェント"
+            ]
+          }
+        },
+        {
+          "id": "eval_024",
+          "title": "The Download: Better bionic hands and AI’s natural-gas boom",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "human"
+            ],
+            "keywords": [
+              "法規制"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "human",
+              "llm-core"
+            ],
+            "raw_target_node_ids": [
+              "human",
+              "llm-core"
+            ],
+            "raw_keywords": [
+              "コーディングエージェント",
+              "推論時計算"
+            ],
+            "normalized_keywords": [
+              "コーディングエージェント",
+              "推論時計算"
+            ]
+          }
+        }
+      ],
+      "perfect": [
+        {
+          "id": "eval_001",
+          "title": "Taking Trainium3 to the Track: Generating Videos with LTX-2.5",
+          "is_perfect": true,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "llm-core"
+            ],
+            "keywords": [
+              "ポストトレーニング"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "llm-core"
+            ],
+            "raw_target_node_ids": [
+              "llm-core",
+              "harness"
+            ],
+            "raw_keywords": [
+              "事前学習",
+              "推論時計算",
+              "ループ",
+              "構造化出⼒"
+            ],
+            "normalized_keywords": [
+              "事前学習",
+              "推論時計算",
+              "ループ",
+              "構造化出⼒"
+            ]
+          }
+        },
+        {
+          "id": "eval_009",
+          "title": "GitHub ActionsからPATもGitHub App Private Keyも駆逐する",
+          "is_perfect": true,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "keywords": [
+              "サーバーレスとコンテナ"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "技術系",
+            "nodes": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "raw_target_node_ids": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "raw_keywords": [
+              "ループ",
+              "ツール接続",
+              "プロンプトインジェクション"
+            ],
+            "normalized_keywords": [
+              "ループ",
+              "ツール接続",
+              "プロンプトインジェクション"
+            ]
+          }
+        },
+        {
+          "id": "eval_011",
+          "title": "分離推論の KV 転送を push と pull で整理する",
+          "is_perfect": true,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "llm-core"
+            ],
+            "keywords": [
+              "キャッシング",
+              "ルーティング"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "llm-core"
+            ],
+            "raw_target_node_ids": [
+              "llm-core",
+              "harness"
+            ],
+            "raw_keywords": [
+              "事前学習",
+              "推論時計算",
+              "ループ",
+              "構造化出⼒"
+            ],
+            "normalized_keywords": [
+              "事前学習",
+              "推論時計算",
+              "ループ",
+              "構造化出⼒"
+            ]
+          }
+        },
+        {
+          "id": "eval_018",
+          "title": "さくらのクラウド、新ネットワーク基盤、新データベースサービスなど投入。東京リージョン第三ゾーン新設も発表",
+          "is_perfect": true,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "harness"
+            ],
+            "keywords": [
+              "ツール"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [
+              "harness"
+            ],
+            "raw_target_node_ids": [
+              "harness"
+            ],
+            "raw_keywords": [
+              "ループ",
+              "構造化出⼒"
+            ],
+            "normalized_keywords": [
+              "ループ",
+              "構造化出⼒"
+            ]
+          }
+        },
+        {
+          "id": "eval_022",
+          "title": "Our 2027 Innovators Under 35 competition is now open",
+          "is_perfect": true,
+          "expected": {
+            "is_relevant": false,
+            "category": "",
+            "nodes": [],
+            "keywords": []
+          },
+          "predicted": {
+            "is_relevant": false,
+            "raw_is_relevant": false,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [],
+            "raw_target_node_ids": [],
+            "raw_keywords": [],
+            "normalized_keywords": []
+          }
+        },
+        {
+          "id": "eval_023",
+          "title": "How cutting-edge prosthetics can help probe the human mind",
+          "is_perfect": true,
+          "expected": {
+            "is_relevant": false,
+            "category": "",
+            "nodes": [],
+            "keywords": []
+          },
+          "predicted": {
+            "is_relevant": false,
+            "raw_is_relevant": false,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [],
+            "raw_target_node_ids": [],
+            "raw_keywords": [],
+            "normalized_keywords": []
+          }
+        }
+      ]
+    },
+    {
+      "relevance_accuracy": 0.875,
+      "category_accuracy": 0.8636363636363636,
+      "macro_f1": 0.5901666666666666,
+      "micro_f1": 0.6493506493506493,
+      "exact_match_rate": 0.2916666666666667,
+      "at_least_one_match_rate": 0.8181818181818182,
+      "sample_avg_f1": 0.6375000000000001,
+      "keyword_metrics": {
+        "precision": 0.175,
+        "recall": 0.1590909090909091,
+        "f1": 0.16666666666666666
+      },
+      "per_node_metrics": {
+        "human": {
+          "precision": 1.0,
+          "recall": 0.625,
+          "f1": 0.769
+        },
+        "external-agents": {
+          "precision": 0.333,
+          "recall": 0.5,
+          "f1": 0.4
+        },
+        "llm-core": {
+          "precision": 0.833,
+          "recall": 0.833,
+          "f1": 0.833
+        },
+        "harness": {
+          "precision": 0.818,
+          "recall": 0.643,
+          "f1": 0.72
+        },
+        "evaluation-ops": {
+          "precision": 0.5,
+          "recall": 0.2,
+          "f1": 0.286
+        },
+        "security-crosscutting": {
+          "precision": 1.0,
+          "recall": 0.364,
+          "f1": 0.533
+        }
+      },
+      "mismatches": [
+        {
+          "id": "eval_002",
+          "title": "Introducing the llama.cpp benchmark dashboard for AMD Ryzen and Radeon",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "evaluation-ops",
+              "llm-core"
+            ],
+            "keywords": [
+              "評価メトリクス",
+              "ベンチマークの限界"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "llm-core"
+            ],
+            "raw_target_node_ids": [
+              "llm-core"
+            ],
+            "raw_keywords": [
+              "事前学習",
+              "推論時計算"
+            ],
+            "normalized_keywords": [
+              "事前学習",
+              "推論時計算"
+            ]
+          }
+        },
+        {
+          "id": "eval_003",
+          "title": "Building on Nemotron 3.5 Parse: Open Data, Fine-Tuning, and Faster Inference",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "evaluation-ops",
+              "harness",
+              "llm-core"
+            ],
+            "keywords": [
+              "ポストトレーニング",
+              "構造化出力",
+              "RAG",
+              "合成データ"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "llm-core"
+            ],
+            "raw_target_node_ids": [
+              "llm-core",
+              "harness"
+            ],
+            "raw_keywords": [
+              "事前学習",
+              "ファインチューニング",
+              "推論時計算"
+            ],
+            "normalized_keywords": [
+              "事前学習",
+              "推論時計算"
+            ]
+          }
+        },
+        {
+          "id": "eval_004",
+          "title": "Swarms, Flocks, Gangs: How to build, train, and evaluate multi-agent systems",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "evaluation-ops",
+              "external-agents",
+              "harness",
+              "llm-core"
+            ],
+            "keywords": [
+              "ポストトレーニング",
+              "キャッシング",
+              "ループ",
+              "ツール",
+              "実験管理"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "evaluation-ops",
+              "external-agents"
+            ],
+            "raw_target_node_ids": [
+              "external-agents",
+              "evaluation-ops"
+            ],
+            "raw_keywords": [
+              "コーディングエージェント",
+              "評価メトリクス"
+            ],
+            "normalized_keywords": [
+              "コーディングエージェント",
+              "評価メトリクス"
+            ]
+          }
+        },
+        {
+          "id": "eval_005",
+          "title": "AI の安全性は緊急ブレーキ頼みではなく、より優れたエンジニアリングで実現",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "keywords": [
+              "プロンプトインジェクション",
+              "サーバーレスとコンテナ"
+            ]
+          },
+          "predicted": {
+            "is_relevant": false,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [],
+            "raw_target_node_ids": [
+              "security-crosscutting"
+            ],
+            "raw_keywords": [
+              "形式的検証",
+              "独立した監視"
+            ],
+            "normalized_keywords": []
+          }
+        },
+        {
+          "id": "eval_006",
+          "title": "AWS のセキュリティ新機能: API と AI エンドポイントの検出から保護までを実現",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "external-agents",
+              "harness",
+              "security-crosscutting"
+            ],
+            "keywords": [
+              "OWASP Top 10",
+              "プロンプトインジェクション",
+              "MCP Server",
+              "ツール接続"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "raw_target_node_ids": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "raw_keywords": [
+              "MCP Server",
+              "ツール接続",
+              "法規制"
+            ],
+            "normalized_keywords": [
+              "MCP Server",
+              "ツール接続",
+              "法規制"
+            ]
+          }
+        },
+        {
+          "id": "eval_007",
+          "title": "Enterprise-Managed Authorization で実現する AI エージェントによる AWS への安全なアクセス",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "harness",
+              "human",
+              "security-crosscutting"
+            ],
+            "keywords": [
+              "MCP Server",
+              "ツール接続",
+              "コーディングエージェント",
+              "導入の勘所"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "external-agents",
+              "harness"
+            ],
+            "raw_target_node_ids": [
+              "harness",
+              "external-agents"
+            ],
+            "raw_keywords": [
+              "MCP Server",
+              "ツール接続"
+            ],
+            "normalized_keywords": [
+              "MCP Server",
+              "ツール接続"
+            ]
+          }
+        },
+        {
+          "id": "eval_008",
+          "title": "AWS Network Firewall で自動インターネットファイアウォールモード (プレビュー) の提供を開始",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "security-crosscutting"
+            ],
+            "keywords": []
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "harness"
+            ],
+            "raw_target_node_ids": [
+              "harness"
+            ],
+            "raw_keywords": [
+              "ループ",
+              "ツール接続"
+            ],
+            "normalized_keywords": [
+              "ループ",
+              "ツール接続"
+            ]
+          }
+        },
+        {
+          "id": "eval_010",
+          "title": "止められないDBをAWS DMSで移行してハマったこと（RDS for Oracle）",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "harness",
+              "human"
+            ],
+            "keywords": [
+              "IaC",
+              "失敗パターン"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [
+              "harness"
+            ],
+            "raw_target_node_ids": [
+              "harness"
+            ],
+            "raw_keywords": [
+              "ループ",
+              "構造化出力",
+              "サーバーレスとコンテナ"
+            ],
+            "normalized_keywords": [
+              "ループ",
+              "構造化出力",
+              "サーバーレスとコンテナ"
+            ]
+          }
+        },
+        {
+          "id": "eval_012",
+          "title": "迷惑メール対策をしているのに、なぜ詐欺メールは届くのか",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "keywords": []
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "security-crosscutting"
+            ],
+            "raw_target_node_ids": [
+              "security-crosscutting"
+            ],
+            "raw_keywords": [
+              "プロンプトインジェクション"
+            ],
+            "normalized_keywords": [
+              "プロンプトインジェクション"
+            ]
+          }
+        },
+        {
+          "id": "eval_013",
+          "title": "AIリスク監査の実施、わずか5.7％　内部監査が追い付かない「もう一つのリスク」とは？",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "evaluation-ops",
+              "human",
+              "security-crosscutting"
+            ],
+            "keywords": [
+              "法規制"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [
+              "human",
+              "security-crosscutting"
+            ],
+            "raw_target_node_ids": [
+              "human",
+              "security-crosscutting"
+            ],
+            "raw_keywords": [
+              "コーディングエージェント",
+              "法規制",
+              "プロンプトインジェクション"
+            ],
+            "normalized_keywords": [
+              "コーディングエージェント",
+              "法規制",
+              "プロンプトインジェクション"
+            ]
+          }
+        },
+        {
+          "id": "eval_014",
+          "title": "電通が「Geminiを使いこなすFDE」ら3000人育成プログラムを開始　その内容とは？",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "human"
+            ],
+            "keywords": [
+              "Skills Map",
+              "生産性向上の事例",
+              "導入の勘所"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [
+              "human",
+              "llm-core"
+            ],
+            "raw_target_node_ids": [
+              "llm-core",
+              "human"
+            ],
+            "raw_keywords": [
+              "事前学習",
+              "コーディングエージェント"
+            ],
+            "normalized_keywords": [
+              "事前学習",
+              "コーディングエージェント"
+            ]
+          }
+        },
+        {
+          "id": "eval_015",
+          "title": "AIエージェントの行動が「適切か暴走か」をどう見極める？　Googleが明かすテストの盲点",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "evaluation-ops",
+              "harness",
+              "security-crosscutting"
+            ],
+            "keywords": [
+              "評価セット",
+              "LLM監視",
+              "ツール",
+              "構造化出力"
+            ]
+          },
+          "predicted": {
+            "is_relevant": false,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [],
+            "raw_target_node_ids": [
+              "harness",
+              "evaluation-ops"
+            ],
+            "raw_keywords": [
+              "制御基盤",
+              "原因切り分け",
+              "継続的評価"
+            ],
+            "normalized_keywords": []
+          }
+        },
+        {
+          "id": "eval_016",
+          "title": "「コスト削減」の“次”の成果、どう設定する？　ビジネス変革に結び付けるための「期待の中身」",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "harness",
+              "human"
+            ],
+            "keywords": [
+              "導入の勘所",
+              "失敗パターン",
+              "ツール接続"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [
+              "evaluation-ops",
+              "human"
+            ],
+            "raw_target_node_ids": [
+              "human",
+              "evaluation-ops"
+            ],
+            "raw_keywords": [
+              "Skills Map",
+              "評価メトリクス"
+            ],
+            "normalized_keywords": [
+              "Skills Map",
+              "評価メトリクス"
+            ]
+          }
+        },
+        {
+          "id": "eval_019",
+          "title": "さくらインターネット、AIを月額固定料金で提供する「シンプルAI」発表、システムへの組み込み用途を想定",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "llm-core",
+              "security-crosscutting"
+            ],
+            "keywords": []
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [
+              "harness",
+              "llm-core"
+            ],
+            "raw_target_node_ids": [
+              "llm-core",
+              "harness"
+            ],
+            "raw_keywords": [
+              "国産LLM",
+              "構造化出⼒"
+            ],
+            "normalized_keywords": [
+              "構造化出⼒"
+            ]
+          }
+        },
+        {
+          "id": "eval_020",
+          "title": "さくらインターネット、AWSやAzureなど他クラウドをバックアップ可能な新ストレージ「Object Storage Suite」（OS2）発表",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "keywords": [
+              "コスト試算"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [
+              "harness"
+            ],
+            "raw_target_node_ids": [
+              "harness"
+            ],
+            "raw_keywords": [
+              "ツール接続"
+            ],
+            "normalized_keywords": [
+              "ツール接続"
+            ]
+          }
+        },
+        {
+          "id": "eval_021",
+          "title": "The Download: Innovators Under 35 nominations are open, and a bionic window into the mind",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "human",
+              "security-crosscutting"
+            ],
+            "keywords": [
+              "法規制"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [
+              "external-agents",
+              "human"
+            ],
+            "raw_target_node_ids": [
+              "human",
+              "external-agents"
+            ],
+            "raw_keywords": [
+              "コーディングエージェント",
+              "AIショッピングボット"
+            ],
+            "normalized_keywords": [
+              "コーディングエージェント"
+            ]
+          }
+        },
+        {
+          "id": "eval_024",
+          "title": "The Download: Better bionic hands and AI’s natural-gas boom",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "human"
+            ],
+            "keywords": [
+              "法規制"
+            ]
+          },
+          "predicted": {
+            "is_relevant": false,
+            "raw_is_relevant": false,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [],
+            "raw_target_node_ids": [],
+            "raw_keywords": [],
+            "normalized_keywords": []
+          }
+        }
+      ],
+      "perfect": [
+        {
+          "id": "eval_001",
+          "title": "Taking Trainium3 to the Track: Generating Videos with LTX-2.5",
+          "is_perfect": true,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "llm-core"
+            ],
+            "keywords": [
+              "ポストトレーニング"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "llm-core"
+            ],
+            "raw_target_node_ids": [
+              "llm-core",
+              "harness"
+            ],
+            "raw_keywords": [
+              "事前学習",
+              "推論時計算",
+              "ループ",
+              "構造化出⼒"
+            ],
+            "normalized_keywords": [
+              "事前学習",
+              "推論時計算",
+              "ループ",
+              "構造化出⼒"
+            ]
+          }
+        },
+        {
+          "id": "eval_009",
+          "title": "GitHub ActionsからPATもGitHub App Private Keyも駆逐する",
+          "is_perfect": true,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "keywords": [
+              "サーバーレスとコンテナ"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "技術系",
+            "nodes": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "raw_target_node_ids": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "raw_keywords": [
+              "ループ",
+              "ツール接続",
+              "プロンプトインジェクション"
+            ],
+            "normalized_keywords": [
+              "ループ",
+              "ツール接続",
+              "プロンプトインジェクション"
+            ]
+          }
+        },
+        {
+          "id": "eval_011",
+          "title": "分離推論の KV 転送を push と pull で整理する",
+          "is_perfect": true,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "llm-core"
+            ],
+            "keywords": [
+              "キャッシング",
+              "ルーティング"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "llm-core"
+            ],
+            "raw_target_node_ids": [
+              "llm-core",
+              "harness"
+            ],
+            "raw_keywords": [
+              "キャッシング",
+              "ルーティング",
+              "ストリーミング"
+            ],
+            "normalized_keywords": [
+              "キャッシング",
+              "ルーティング",
+              "ストリーミング"
+            ]
+          }
+        },
+        {
+          "id": "eval_017",
+          "title": "さくらインターネットが大規模イベント開催。田中社長「日本から世界へ挑戦するためのデジタル基盤を支える」",
+          "is_perfect": true,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "human"
+            ],
+            "keywords": [
+              "導入の勘所",
+              "失敗パターン"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [
+              "human"
+            ],
+            "raw_target_node_ids": [
+              "human"
+            ],
+            "raw_keywords": [
+              "コーディングエージェント"
+            ],
+            "normalized_keywords": [
+              "コーディングエージェント"
+            ]
+          }
+        },
+        {
+          "id": "eval_018",
+          "title": "さくらのクラウド、新ネットワーク基盤、新データベースサービスなど投入。東京リージョン第三ゾーン新設も発表",
+          "is_perfect": true,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "harness"
+            ],
+            "keywords": [
+              "ツール"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [
+              "harness"
+            ],
+            "raw_target_node_ids": [
+              "harness"
+            ],
+            "raw_keywords": [
+              "ループ",
+              "構造化出⼒"
+            ],
+            "normalized_keywords": [
+              "ループ",
+              "構造化出⼒"
+            ]
+          }
+        },
+        {
+          "id": "eval_022",
+          "title": "Our 2027 Innovators Under 35 competition is now open",
+          "is_perfect": true,
+          "expected": {
+            "is_relevant": false,
+            "category": "",
+            "nodes": [],
+            "keywords": []
+          },
+          "predicted": {
+            "is_relevant": false,
+            "raw_is_relevant": false,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [],
+            "raw_target_node_ids": [],
+            "raw_keywords": [],
+            "normalized_keywords": []
+          }
+        },
+        {
+          "id": "eval_023",
+          "title": "How cutting-edge prosthetics can help probe the human mind",
+          "is_perfect": true,
+          "expected": {
+            "is_relevant": false,
+            "category": "",
+            "nodes": [],
+            "keywords": []
+          },
+          "predicted": {
+            "is_relevant": false,
+            "raw_is_relevant": false,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [],
+            "raw_target_node_ids": [],
+            "raw_keywords": [],
+            "normalized_keywords": []
+          }
+        }
+      ]
+    },
+    {
+      "relevance_accuracy": 0.8333333333333334,
+      "category_accuracy": 0.8181818181818182,
+      "macro_f1": 0.5585,
+      "micro_f1": 0.6133333333333334,
+      "exact_match_rate": 0.25,
+      "at_least_one_match_rate": 0.7727272727272727,
+      "sample_avg_f1": 0.5916666666666667,
+      "keyword_metrics": {
+        "precision": 0.11627906976744186,
+        "recall": 0.11363636363636363,
+        "f1": 0.11494252873563218
+      },
+      "per_node_metrics": {
+        "human": {
+          "precision": 1.0,
+          "recall": 0.625,
+          "f1": 0.769
+        },
+        "external-agents": {
+          "precision": 0.333,
+          "recall": 0.5,
+          "f1": 0.4
+        },
+        "llm-core": {
+          "precision": 0.667,
+          "recall": 0.667,
+          "f1": 0.667
+        },
+        "harness": {
+          "precision": 0.889,
+          "recall": 0.571,
+          "f1": 0.696
+        },
+        "evaluation-ops": {
+          "precision": 0.5,
+          "recall": 0.2,
+          "f1": 0.286
+        },
+        "security-crosscutting": {
+          "precision": 1.0,
+          "recall": 0.364,
+          "f1": 0.533
+        }
+      },
+      "mismatches": [
+        {
+          "id": "eval_002",
+          "title": "Introducing the llama.cpp benchmark dashboard for AMD Ryzen and Radeon",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "evaluation-ops",
+              "llm-core"
+            ],
+            "keywords": [
+              "評価メトリクス",
+              "ベンチマークの限界"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "llm-core"
+            ],
+            "raw_target_node_ids": [
+              "llm-core"
+            ],
+            "raw_keywords": [
+              "事前学習",
+              "推論時計算"
+            ],
+            "normalized_keywords": [
+              "事前学習",
+              "推論時計算"
+            ]
+          }
+        },
+        {
+          "id": "eval_003",
+          "title": "Building on Nemotron 3.5 Parse: Open Data, Fine-Tuning, and Faster Inference",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "evaluation-ops",
+              "harness",
+              "llm-core"
+            ],
+            "keywords": [
+              "ポストトレーニング",
+              "構造化出力",
+              "RAG",
+              "合成データ"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "evaluation-ops",
+              "llm-core"
+            ],
+            "raw_target_node_ids": [
+              "llm-core",
+              "evaluation-ops"
+            ],
+            "raw_keywords": [
+              "事前学習",
+              "ファインチューニング",
+              "推論時計算"
+            ],
+            "normalized_keywords": [
+              "事前学習",
+              "推論時計算"
+            ]
+          }
+        },
+        {
+          "id": "eval_004",
+          "title": "Swarms, Flocks, Gangs: How to build, train, and evaluate multi-agent systems",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "evaluation-ops",
+              "external-agents",
+              "harness",
+              "llm-core"
+            ],
+            "keywords": [
+              "ポストトレーニング",
+              "キャッシング",
+              "ループ",
+              "ツール",
+              "実験管理"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "external-agents"
+            ],
+            "raw_target_node_ids": [
+              "external-agents"
+            ],
+            "raw_keywords": [
+              "コーディングエージェント"
+            ],
+            "normalized_keywords": [
+              "コーディングエージェント"
+            ]
+          }
+        },
+        {
+          "id": "eval_005",
+          "title": "AI の安全性は緊急ブレーキ頼みではなく、より優れたエンジニアリングで実現",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "keywords": [
+              "プロンプトインジェクション",
+              "サーバーレスとコンテナ"
+            ]
+          },
+          "predicted": {
+            "is_relevant": false,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [],
+            "raw_target_node_ids": [
+              "security-crosscutting"
+            ],
+            "raw_keywords": [
+              "形式的検証"
+            ],
+            "normalized_keywords": []
+          }
+        },
+        {
+          "id": "eval_006",
+          "title": "AWS のセキュリティ新機能: API と AI エンドポイントの検出から保護までを実現",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "external-agents",
+              "harness",
+              "security-crosscutting"
+            ],
+            "keywords": [
+              "OWASP Top 10",
+              "プロンプトインジェクション",
+              "MCP Server",
+              "ツール接続"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "raw_target_node_ids": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "raw_keywords": [
+              "MCP Server",
+              "ツール接続",
+              "法規制"
+            ],
+            "normalized_keywords": [
+              "MCP Server",
+              "ツール接続",
+              "法規制"
+            ]
+          }
+        },
+        {
+          "id": "eval_007",
+          "title": "Enterprise-Managed Authorization で実現する AI エージェントによる AWS への安全なアクセス",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "harness",
+              "human",
+              "security-crosscutting"
+            ],
+            "keywords": [
+              "MCP Server",
+              "ツール接続",
+              "コーディングエージェント",
+              "導入の勘所"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "external-agents",
+              "harness"
+            ],
+            "raw_target_node_ids": [
+              "harness",
+              "external-agents"
+            ],
+            "raw_keywords": [
+              "MCP Server",
+              "ツール接続"
+            ],
+            "normalized_keywords": [
+              "MCP Server",
+              "ツール接続"
+            ]
+          }
+        },
+        {
+          "id": "eval_008",
+          "title": "AWS Network Firewall で自動インターネットファイアウォールモード (プレビュー) の提供を開始",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "security-crosscutting"
+            ],
+            "keywords": []
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "harness"
+            ],
+            "raw_target_node_ids": [
+              "harness"
+            ],
+            "raw_keywords": [
+              "ループ",
+              "構造化出⼒"
+            ],
+            "normalized_keywords": [
+              "ループ",
+              "構造化出⼒"
+            ]
+          }
+        },
+        {
+          "id": "eval_010",
+          "title": "止められないDBをAWS DMSで移行してハマったこと（RDS for Oracle）",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "harness",
+              "human"
+            ],
+            "keywords": [
+              "IaC",
+              "失敗パターン"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [
+              "harness"
+            ],
+            "raw_target_node_ids": [
+              "harness"
+            ],
+            "raw_keywords": [
+              "ループ",
+              "構造化出力",
+              "サーバーレスとコンテナ"
+            ],
+            "normalized_keywords": [
+              "ループ",
+              "構造化出力",
+              "サーバーレスとコンテナ"
+            ]
+          }
+        },
+        {
+          "id": "eval_012",
+          "title": "迷惑メール対策をしているのに、なぜ詐欺メールは届くのか",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "keywords": []
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "security-crosscutting"
+            ],
+            "raw_target_node_ids": [
+              "security-crosscutting"
+            ],
+            "raw_keywords": [
+              "プロンプトインジェクション"
+            ],
+            "normalized_keywords": [
+              "プロンプトインジェクション"
+            ]
+          }
+        },
+        {
+          "id": "eval_013",
+          "title": "AIリスク監査の実施、わずか5.7％　内部監査が追い付かない「もう一つのリスク」とは？",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "evaluation-ops",
+              "human",
+              "security-crosscutting"
+            ],
+            "keywords": [
+              "法規制"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [
+              "human",
+              "security-crosscutting"
+            ],
+            "raw_target_node_ids": [
+              "human",
+              "security-crosscutting"
+            ],
+            "raw_keywords": [
+              "コーディングエージェント",
+              "法規制",
+              "プロンプトインジェクション"
+            ],
+            "normalized_keywords": [
+              "コーディングエージェント",
+              "法規制",
+              "プロンプトインジェクション"
+            ]
+          }
+        },
+        {
+          "id": "eval_014",
+          "title": "電通が「Geminiを使いこなすFDE」ら3000人育成プログラムを開始　その内容とは？",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "human"
+            ],
+            "keywords": [
+              "Skills Map",
+              "生産性向上の事例",
+              "導入の勘所"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [
+              "human",
+              "llm-core"
+            ],
+            "raw_target_node_ids": [
+              "llm-core",
+              "human"
+            ],
+            "raw_keywords": [
+              "事前学習",
+              "コーディングエージェント"
+            ],
+            "normalized_keywords": [
+              "事前学習",
+              "コーディングエージェント"
+            ]
+          }
+        },
+        {
+          "id": "eval_015",
+          "title": "AIエージェントの行動が「適切か暴走か」をどう見極める？　Googleが明かすテストの盲点",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "evaluation-ops",
+              "harness",
+              "security-crosscutting"
+            ],
+            "keywords": [
+              "評価セット",
+              "LLM監視",
+              "ツール",
+              "構造化出力"
+            ]
+          },
+          "predicted": {
+            "is_relevant": false,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [],
+            "raw_target_node_ids": [
+              "harness"
+            ],
+            "raw_keywords": [
+              "制御基盤",
+              "原因切り分け",
+              "継続的評価"
+            ],
+            "normalized_keywords": []
+          }
+        },
+        {
+          "id": "eval_016",
+          "title": "「コスト削減」の“次”の成果、どう設定する？　ビジネス変革に結び付けるための「期待の中身」",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "harness",
+              "human"
+            ],
+            "keywords": [
+              "導入の勘所",
+              "失敗パターン",
+              "ツール接続"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [
+              "evaluation-ops",
+              "human"
+            ],
+            "raw_target_node_ids": [
+              "human",
+              "evaluation-ops"
+            ],
+            "raw_keywords": [
+              "Skills Map",
+              "コーディングエージェント",
+              "評価メトリクス",
+              "ベンチマークの限界",
+              "評価セット"
+            ],
+            "normalized_keywords": [
+              "Skills Map",
+              "コーディングエージェント",
+              "評価メトリクス",
+              "ベンチマークの限界",
+              "評価セット"
+            ]
+          }
+        },
+        {
+          "id": "eval_017",
+          "title": "さくらインターネットが大規模イベント開催。田中社長「日本から世界へ挑戦するためのデジタル基盤を支える」",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "human"
+            ],
+            "keywords": [
+              "導入の勘所",
+              "失敗パターン"
+            ]
+          },
+          "predicted": {
+            "is_relevant": false,
+            "raw_is_relevant": false,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [],
+            "raw_target_node_ids": [],
+            "raw_keywords": [],
+            "normalized_keywords": []
+          }
+        },
+        {
+          "id": "eval_019",
+          "title": "さくらインターネット、AIを月額固定料金で提供する「シンプルAI」発表、システムへの組み込み用途を想定",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "llm-core",
+              "security-crosscutting"
+            ],
+            "keywords": []
+          },
+          "predicted": {
+            "is_relevant": false,
+            "raw_is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [],
+            "raw_target_node_ids": [
+              "harness",
+              "llm-core"
+            ],
+            "raw_keywords": [
+              "システムへの組み込み",
+              "国産LLM"
+            ],
+            "normalized_keywords": []
+          }
+        },
+        {
+          "id": "eval_020",
+          "title": "さくらインターネット、AWSやAzureなど他クラウドをバックアップ可能な新ストレージ「Object Storage Suite」（OS2）発表",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "keywords": [
+              "コスト試算"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [
+              "harness"
+            ],
+            "raw_target_node_ids": [
+              "harness"
+            ],
+            "raw_keywords": [
+              "ツール接続"
+            ],
+            "normalized_keywords": [
+              "ツール接続"
+            ]
+          }
+        },
+        {
+          "id": "eval_021",
+          "title": "The Download: Innovators Under 35 nominations are open, and a bionic window into the mind",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "human",
+              "security-crosscutting"
+            ],
+            "keywords": [
+              "法規制"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [
+              "external-agents",
+              "human"
+            ],
+            "raw_target_node_ids": [
+              "human",
+              "external-agents"
+            ],
+            "raw_keywords": [
+              "コーディングエージェント",
+              "A2A"
+            ],
+            "normalized_keywords": [
+              "コーディングエージェント"
+            ]
+          }
+        },
+        {
+          "id": "eval_024",
+          "title": "The Download: Better bionic hands and AI’s natural-gas boom",
+          "is_perfect": false,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "human"
+            ],
+            "keywords": [
+              "法規制"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "human",
+              "llm-core"
+            ],
+            "raw_target_node_ids": [
+              "human",
+              "llm-core"
+            ],
+            "raw_keywords": [
+              "コーディングエージェント",
+              "事前学習"
+            ],
+            "normalized_keywords": [
+              "コーディングエージェント",
+              "事前学習"
+            ]
+          }
+        }
+      ],
+      "perfect": [
+        {
+          "id": "eval_001",
+          "title": "Taking Trainium3 to the Track: Generating Videos with LTX-2.5",
+          "is_perfect": true,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "llm-core"
+            ],
+            "keywords": [
+              "ポストトレーニング"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "llm-core"
+            ],
+            "raw_target_node_ids": [
+              "llm-core",
+              "harness"
+            ],
+            "raw_keywords": [
+              "事前学習",
+              "推論時計算",
+              "ループ",
+              "テンソル・シーケンス並列化"
+            ],
+            "normalized_keywords": [
+              "事前学習",
+              "推論時計算",
+              "ループ"
+            ]
+          }
+        },
+        {
+          "id": "eval_009",
+          "title": "GitHub ActionsからPATもGitHub App Private Keyも駆逐する",
+          "is_perfect": true,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "keywords": [
+              "サーバーレスとコンテナ"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "技術系",
+            "nodes": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "raw_target_node_ids": [
+              "harness",
+              "security-crosscutting"
+            ],
+            "raw_keywords": [
+              "ループ",
+              "ツール",
+              "法規制"
+            ],
+            "normalized_keywords": [
+              "ループ",
+              "ツール",
+              "法規制"
+            ]
+          }
+        },
+        {
+          "id": "eval_011",
+          "title": "分離推論の KV 転送を push と pull で整理する",
+          "is_perfect": true,
+          "expected": {
+            "is_relevant": true,
+            "category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "llm-core"
+            ],
+            "keywords": [
+              "キャッシング",
+              "ルーティング"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [
+              "harness",
+              "llm-core"
+            ],
+            "raw_target_node_ids": [
+              "llm-core",
+              "harness"
+            ],
+            "raw_keywords": [
+              "事前学習",
+              "推論時計算",
+              "MCP Server",
+              "ツール接続"
+            ],
+            "normalized_keywords": [
+              "事前学習",
+              "推論時計算",
+              "MCP Server",
+              "ツール接続"
+            ]
+          }
+        },
+        {
+          "id": "eval_018",
+          "title": "さくらのクラウド、新ネットワーク基盤、新データベースサービスなど投入。東京リージョン第三ゾーン新設も発表",
+          "is_perfect": true,
+          "expected": {
+            "is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "nodes": [
+              "harness"
+            ],
+            "keywords": [
+              "ツール"
+            ]
+          },
+          "predicted": {
+            "is_relevant": true,
+            "raw_is_relevant": true,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [
+              "harness"
+            ],
+            "raw_target_node_ids": [
+              "harness"
+            ],
+            "raw_keywords": [
+              "ループ",
+              "構造化出⼒",
+              "サーバーレスとコンテナ"
+            ],
+            "normalized_keywords": [
+              "ループ",
+              "構造化出⼒",
+              "サーバーレスとコンテナ"
+            ]
+          }
+        },
+        {
+          "id": "eval_022",
+          "title": "Our 2027 Innovators Under 35 competition is now open",
+          "is_perfect": true,
+          "expected": {
+            "is_relevant": false,
+            "category": "",
+            "nodes": [],
+            "keywords": []
+          },
+          "predicted": {
+            "is_relevant": false,
+            "raw_is_relevant": false,
+            "category": "実務・ビジネス事例系",
+            "raw_category": "実務・ビジネス事例系",
+            "nodes": [],
+            "raw_target_node_ids": [],
+            "raw_keywords": [],
+            "normalized_keywords": []
+          }
+        },
+        {
+          "id": "eval_023",
+          "title": "How cutting-edge prosthetics can help probe the human mind",
+          "is_perfect": true,
+          "expected": {
+            "is_relevant": false,
+            "category": "",
+            "nodes": [],
+            "keywords": []
+          },
+          "predicted": {
+            "is_relevant": false,
+            "raw_is_relevant": false,
+            "category": "理論・技術系",
+            "raw_category": "理論・技術系",
+            "nodes": [],
+            "raw_target_node_ids": [],
+            "raw_keywords": [],
+            "normalized_keywords": []
+          }
+        }
+      ]
+    }
+  ]
+}
