@@ -301,7 +301,16 @@ def verify_news_quality_with_bedrock(
     """ルールベースとLLM-as-a-Judgeで生成結果の品質を検証する"""
     # ルールベースでのNGチェック（指示語の混入防止）
     prompt_text = analysis.get("quri_prompt_suggestion", "")
-    forbidden_words = ("この記事", "本記事", "当記事", "上記の記事", "このニュース", "本ニュース", "当ニュース", "上記のニュース")
+    forbidden_words = (
+        "この記事", 
+        "本記事", 
+        "当記事", 
+        "上記の記事", 
+        "このニュース", 
+        "本ニュース", 
+        "当ニュース", 
+        "上記のニュース",
+    )
     if any(word in prompt_text for word in forbidden_words):
         return False, f"質問文に禁止された指示語が含まれています: {prompt_text}"
 
