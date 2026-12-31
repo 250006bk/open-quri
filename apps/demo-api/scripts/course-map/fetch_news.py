@@ -302,13 +302,13 @@ def verify_news_quality_with_bedrock(
     # ルールベースでのNGチェック（指示語の混入防止）
     prompt_text = analysis.get("quri_prompt_suggestion", "")
     forbidden_words = (
-        "この記事", 
-        "本記事", 
-        "当記事", 
-        "上記の記事", 
-        "このニュース", 
-        "本ニュース", 
-        "当ニュース", 
+        "この記事",
+        "本記事",
+        "当記事",
+        "上記の記事",
+        "このニュース",
+        "本ニュース",
+        "当ニュース",
         "上記のニュース",
     )
     if any(word in prompt_text for word in forbidden_words):
