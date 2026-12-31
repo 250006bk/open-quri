@@ -263,10 +263,10 @@ def main():
     print("\n=========================================")
     print(f"【{NUM_RUNS}回実行 平均スコア (±標準偏差)】")
     print(
-        f"関連性判定 Accuracy : {summary['relevance_accuracy']['mean']*100:.1f}% (±{summary['relevance_accuracy']['stdev']*100:.1f}%)"
+        f"関連性判定 Accuracy : {summary['relevance_accuracy']['mean'] * 100:.1f}% (±{summary['relevance_accuracy']['stdev'] * 100:.1f}%)"
     )
     print(
-        f"カテゴリ分類 Accuracy: {summary['category_accuracy']['mean']*100:.1f}% (±{summary['category_accuracy']['stdev']*100:.1f}%)"
+        f"カテゴリ分類 Accuracy: {summary['category_accuracy']['mean'] * 100:.1f}% (±{summary['category_accuracy']['stdev'] * 100:.1f}%)"
     )
     print(
         f"マップ領域 Macro F1 : {summary['macro_f1']['mean']:.3f} (±{summary['macro_f1']['stdev']:.3f})"
@@ -274,8 +274,8 @@ def main():
     print(
         f"マップ領域 Micro F1 : {summary['micro_f1']['mean']:.3f} (±{summary['micro_f1']['stdev']:.3f})"
     )
-    print(f"記事完全一致率 (Exact Match) : {avg_exact*100:.1f}%")
-    print(f"記事部分一致率 (1つ以上一致) : {avg_hit*100:.1f}%")
+    print(f"記事完全一致率 (Exact Match) : {avg_exact * 100:.1f}%")
+    print(f"記事部分一致率 (1つ以上一致) : {avg_hit * 100:.1f}%")
     print(f"記事平均 F1 (Sample F1) : {avg_sample_f1:.3f}")
     if runs[0].get("keyword_metrics") is not None:
         avg_kw_f1 = statistics.mean(r["keyword_metrics"]["f1"] for r in runs)
@@ -294,7 +294,7 @@ def main():
                 "num_runs": NUM_RUNS,
                 "summary": summary,
                 "per_node_avg_f1": avg_per_node,
-                "runs": runs
+                "runs": runs,
             },
             f,
             ensure_ascii=False,
