@@ -40,10 +40,13 @@ gh variable list -R 250006bk/open-quri
 
 本番実行の前にAWS管理者が次を設定します。
 
-1. AWS IAMにGitHub OIDCプロバイダーを登録します。URLは`https://token.actions.githubusercontent.com`、Audienceは`sts.amazonaws.com`です。すでにプロバイダーがあれば再利用します。
-2. `250006bk/open-quri`の`main`ブランチからのOIDCだけを信頼するIAMロールを作成します。
-3. ロールに、利用リージョンのNova Liteだけを対象とした`bedrock:InvokeModel`権限を付与します。
-4. ロールARNをRepository Variable `AWS_ROLE_ARN`に登録します。
+1. AWS IAMコンソールの **Identity providers → Add provider** を開き、プロバイダーの種類で **OpenID Connect** を選びます。**SAML** が初期選択されている場合は切り替えると、**Provider URL** と **Audience** が表示されます。Provider URLは`https://token.actions.githubusercontent.com`、Audienceは`sts.amazonaws.com`です。URLのトップページがブラウザーで404になっても問題ありません。OIDCの設定情報は[`https://token.actions.githubusercontent.com/.well-known/openid-configuration`](https://token.actions.githubusercontent.com/.well-known/openid-configuration)で確認できます。
+   - 「信頼された ID の伝播」はオフにします。GitHub ActionsからIAMロールを引き受ける設定には不要です。
+   - 「ユーザーまたはワークロードのアクセスコントロールと監査のサポート」とグループベースのアクセスは設定しません。IAM Identity Centerとの連携用で、この設定には不要です。画面にテンプレートや「アカウントインスタンスを作成」が表示されても進めないでください。
+   - タグは任意なので、追加せずに進めてかまいません。すでにプロバイダーがあれば再利用します。
+2. Web identityのIAMロールを作成します。ウィザードのGitHub organizationには`250006bk`、GitHub repositoryには`open-quri`、GitHub branchには`main`を指定します。`*`のままにせず、対象をこのリポジトリの`main`ブランチに絞ります。この値はワークフロー自体の実行ブランチです。日次実行は`main`で動き、手動実行も`main`を選んでください。実行後に作成するPR用ブランチ`automation/course-map-news`は、AWS認証後に作られるため、この設定には関係しません。作成前に信頼ポリシーを確認し、`aud`が`sts.amazonaws.com`、`sub`が`repo:250006bk/open-quri:ref:refs/heads/main`の1件だけであることを確認します。ロールのタグは通常は任意です。アカウントのポリシーで作成時に必須化されている場合は、AWS管理者に必要なタグのキーと値を確認して設定します。
+3. 「許可を追加」では「インラインポリシーを作成」を選び、次のポリシーを設定します。既存の広範なポリシー（`AdministratorAccess`など）は選ばないでください。
+4. ロールARNをRepository Secret `AWS_ROLE_ARN`に登録します。ワークフローは`secrets.AWS_ROLE_ARN`から値を読み取ります。
 
 AWSアカウントIDを`<AWS_ACCOUNT_ID>`に置き換えた信頼ポリシー例:
 
@@ -68,13 +71,18 @@ AWSアカウントIDを`<AWS_ACCOUNT_ID>`に置き換えた信頼ポリシー例
 }
 ```
 
-既定リージョン`us-east-1`で使うBedrock権限の例:
+既定リージョン`us-east-1`で使うBedrock権限:
 
 ```json
 {
-  "Effect": "Allow",
-  "Action": "bedrock:InvokeModel",
-  "Resource": "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0"
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0"
+    }
+  ]
 }
 ```
 
