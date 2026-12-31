@@ -171,27 +171,29 @@ def run_single_evaluation(dataset: list[dict], run_idx: int) -> dict:
             kw_fn += len(exp_kws - pred_kws)
 
         is_perfect = is_rel_ok and is_cat_ok and (exp_nodes == pred_nodes)
-        details.append({
-            "id": item["id"],
-            "title": item["title"],
-            "is_perfect": is_perfect,
-            "expected": {
-                "is_relevant": exp_rel,
-                "category": item.get("expected_category"),
-                "nodes": sorted(exp_nodes),
-                "keywords": item.get("expected_keywords"),
-            },
-            "predicted": {
-                "is_relevant": pred_rel,
-                "raw_is_relevant": pred.get("is_relevant"),
-                "category": norm_cat,
-                "raw_category": raw_cat,
-                "nodes": sorted(pred_nodes),
-                "raw_target_node_ids": pred.get("target_node_ids", []),
-                "raw_keywords": raw_kw,
-                "normalized_keywords": norm_kw,
-            },
-        })
+        details.append(
+            {
+                "id": item["id"],
+                "title": item["title"],
+                "is_perfect": is_perfect,
+                "expected": {
+                    "is_relevant": exp_rel,
+                    "category": item.get("expected_category"),
+                    "nodes": sorted(exp_nodes),
+                    "keywords": item.get("expected_keywords"),
+                },
+                "predicted": {
+                    "is_relevant": pred_rel,
+                    "raw_is_relevant": pred.get("is_relevant"),
+                    "category": norm_cat,
+                    "raw_category": raw_cat,
+                    "nodes": sorted(pred_nodes),
+                    "raw_target_node_ids": pred.get("target_node_ids", []),
+                    "raw_keywords": raw_kw,
+                    "normalized_keywords": norm_kw,
+                },
+            }
+        )
 
     node_f1s = {}
     for node in ALL_NODES:
@@ -212,9 +214,13 @@ def run_single_evaluation(dataset: list[dict], run_idx: int) -> dict:
         "macro_f1": macro_f1,
         "micro_f1": micro_f1,
         "exact_match_rate": exact_match_count / total,
-        "at_least_one_match_rate": at_least_one_match_count / relevant_total if relevant_total > 0 else 0.0,
+        "at_least_one_match_rate": at_least_one_match_count / relevant_total 
+        if relevant_total > 0 
+        else 0.0,
         "sample_avg_f1": sum(sample_f1_list) / total,
-        "keyword_metrics": {"precision": kw_p, "recall": kw_r, "f1": kw_f1} if kw_eval_count > 0 else None,
+        "keyword_metrics": {"precision": kw_p, "recall": kw_r, "f1": kw_f1} 
+        if kw_eval_count > 0 
+        else None,
         "per_node_metrics": node_f1s,
         "mismatches": [d for d in details if not d.get("is_perfect")],
         "perfect": [d for d in details if d.get("is_perfect")],
@@ -240,8 +246,12 @@ def main():
     avg_per_node = {
         node: {
             "f1": round(statistics.mean(r["per_node_metrics"][node]["f1"] for r in runs), 3),
-            "precision": round(statistics.mean(r["per_node_metrics"][node]["precision"] for r in runs), 3),
-            "recall": round(statistics.mean(r["per_node_metrics"][node]["recall"] for r in runs), 3),
+            "precision": round(
+                statistics.mean(r["per_node_metrics"][node]["precision"] for r in runs), 3
+            ),
+            "recall": round(
+                statistics.mean(r["per_node_metrics"][node]["recall"] for r in runs), 3
+            ),
         }
         for node in ALL_NODES
     }
@@ -252,10 +262,18 @@ def main():
 
     print("\n=========================================")
     print(f"【{NUM_RUNS}回実行 平均スコア (±標準偏差)】")
-    print(f"関連性判定 Accuracy : {summary['relevance_accuracy']['mean']*100:.1f}% (±{summary['relevance_accuracy']['stdev']*100:.1f}%)")
-    print(f"カテゴリ分類 Accuracy: {summary['category_accuracy']['mean']*100:.1f}% (±{summary['category_accuracy']['stdev']*100:.1f}%)")
-    print(f"マップ領域 Macro F1 : {summary['macro_f1']['mean']:.3f} (±{summary['macro_f1']['stdev']:.3f})")
-    print(f"マップ領域 Micro F1 : {summary['micro_f1']['mean']:.3f} (±{summary['micro_f1']['stdev']:.3f})")
+    print(
+        f"関連性判定 Accuracy : {summary['relevance_accuracy']['mean']*100:.1f}% (±{summary['relevance_accuracy']['stdev']*100:.1f}%)"
+    )
+    print(
+        f"カテゴリ分類 Accuracy: {summary['category_accuracy']['mean']*100:.1f}% (±{summary['category_accuracy']['stdev']*100:.1f}%)"
+    )
+    print(
+        f"マップ領域 Macro F1 : {summary['macro_f1']['mean']:.3f} (±{summary['macro_f1']['stdev']:.3f})"
+    )
+    print(
+        f"マップ領域 Micro F1 : {summary['micro_f1']['mean']:.3f} (±{summary['micro_f1']['stdev']:.3f})"
+    )
     print(f"記事完全一致率 (Exact Match) : {avg_exact*100:.1f}%")
     print(f"記事部分一致率 (1つ以上一致) : {avg_hit*100:.1f}%")
     print(f"記事平均 F1 (Sample F1) : {avg_sample_f1:.3f}")
@@ -270,7 +288,18 @@ def main():
     print("=========================================")
 
     with open("eval_report.json", "w", encoding="utf-8") as f:
-        json.dump({"model_id": MODEL_ID, "num_runs": NUM_RUNS, "summary": summary, "per_node_avg_f1": avg_per_node, "runs": runs}, f, ensure_ascii=False, indent=2)
+        json.dump(
+            {
+                "model_id": MODEL_ID, 
+                "num_runs": NUM_RUNS, 
+                "summary": summary, 
+                "per_node_avg_f1": avg_per_node, 
+                "runs": runs
+            }, 
+            f, 
+            ensure_ascii=False, 
+            indent=2,
+        )
 
 
 if __name__ == "__main__":
