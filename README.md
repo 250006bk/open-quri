@@ -1,3 +1,70 @@
+最終課題での取り組み
+
+- ①取り組んだテーマと内容（PJT01 M-7） \
+①取り組んだ内容（PJT03 M-9）
+
+  - 取り組んだテーマ（PJT01 M-7） :
+    - テーマ1 :　継続利用・学習体験;
+    - テーマ3 :　自分のテーマで深く学ぶ;
+  
+  - 取り組んだ内容 : \
+  ⑤に記した課題を解決するための
+    1) 講座全体を俯瞰するマップ;
+    2) 実社会のニュースを自動で紐付け & 「Quriに聞く」深掘り導線;
+
+- ②追加・改善した機能の説明（PJT01 M-7） \
+②実装した機能の説明（PJT03 M-9）
+
+  - 既存のQuriの強みをそのまま活かし、「講座全体俯瞰マップ」を併存;
+  - PCブラウザ向け（入れ子の2Dアーキテクチャ図）とスマホブラウザ向け（階層アコーディオンUI）マップを単一JSONから描画;
+  - ニュースを日次で取得後、興味に合わせ「理論・技術系」と「実務・ビジネス事例系」に分類し、「Quriに聞く」ボタンで既存のQuriチャットへシームレスに接続;
+
+- ③起動⼿順（元の⼿順からの変更点を含む）（PJT01 M-7） \
+③起動⼿順と定期実⾏の設定⽅法（PJT03 M-9）
+
+  - 起動⼿順 :　既存のQuri同様;
+  - 定期実⾏の設定⽅法（PJT03 M-9） : \
+  GitHub `open-quri` repository の Setting > Secrets and variables > Actions > Variables > `COURSE_MAP_NEWS_DAILY_ENABLED`: `true` （on: `true` / off: `false` のスイッチ）;
+
+- ④元の open-quri からの主な変更点（PJT01 M-7）
+
+  - 既存のQuri画面と新設画面を切り替える上部タブバー;
+  - 新設の講座全体俯瞰マップ及びニュース表示欄を備える画面;
+  - 講座全体俯瞰マップの選択領域から既存のQuriの講義回画面への新設動線;
+  - 表示ニュースから既存のQuriチャットへの新設動線;
+
+- ④利⽤した情報源とその利⽤条件（PJT03 M-9）
+
+  1) Zenn, url: https://zenn.dev/feed \
+  利用規約 https://zenn.dev/terms よりライセンスは不明だが、 https://github.com/zenn-dev/zenn-community/issues/569 より利用判断;
+  
+  2) ITmedia AI+, url: https://rss.itmedia.co.jp/rss/2.0/aiplus.xml \
+  ライセンスは不明だが、 利用規約 "https://www.itmedia.co.jp/info/rule/ 、コンテンツの利用について https://corp.itmedia.co.jp/media/image/ より利用判断;
+  
+  3) Hugging Face Blog, url: https://huggingface.co/blog/feed.xml \
+  Terms of Service https://huggingface.co/terms-of-service ・Code of Conduct https://huggingface.co/code-of-conduct ・DMCA policy https://huggingface.co/dmca-policy ・Supplemental Terms https://cdn-media.huggingface.co/landing/assets/Supplemental+Terms.pdf よりライセンス不明、回答待ちのため利用保留;
+  
+  4) AWS Blog, url: https://aws.amazon.com/jp/blogs/news/feed \
+  利用規約 https://aws.amazon.com/jp/terms/?nc1=f_pr / https://aws.amazon.com/terms/ ・法的事項のリンク https://aws.amazon.com/jp/legal/?nc1=f_cc / https://aws.amazon.com/legal/ 記載の各ページ・Ask AWSよりライセンス不明、回答待ちのため利用保留;
+  
+  5) Publickey, url: https://www.publickey1.jp/atom.xml \
+  利用規約・ライセンス・問い合わせ先不明のため利用保留;
+  
+  6) MIT Tech Review, url: https://www.technologyreview.com/feed/ \
+  Terms of Service https://www.technologyreview.com/terms-of-service/ よりライセンス不明、subscription 前提とみられるため利用保留;
+
+- ⑤特に評価してほしいポイント（PJT01 M-7, PJT03 M-9）
+
+  アイデア
+
+  初心者の私にとって、多岐にわたるコンポーネントから全体像までを整理して教えてくださるこの講座の受講において、
+
+  1) 講座序盤で、全体像や、全体構造における各コンポーネント間の位置関係を直感的に掴みにくい;
+  2) 非常に広範かつ進化が速い領域のため、講座で教えていただく内容と、実社会での使われ方や最新動向のイメージが結びつきにくい;
+
+  という課題を感じたため、自分自身の「あったらいいな」を形にする取り組みを通し、同じような課題を感じる初心者受講生の方がいらしたらお役に立てるような課題解決を目指しました。
+
+---
 # open-quri
 
 学習支援サービス Quri の一部を、オープンソースとして公開するリポジトリです。AI × 教育の実験的なアイディアを、誰でも手元で試せる状態にすることを目指します。
