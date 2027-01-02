@@ -1,0 +1,10 @@
+import{j as e}from"./iframe-xfno1bAX.js";import{B as a}from"./button-kK-ZwjIn.js";import{B as n}from"./book-open-DZfTBILJ.js";import{c as i}from"./createLucideIcon-Ct492c1d.js";import"./preload-helper-PPVm8Dsz.js";import"./index-Gt7yKLt6.js";import"./index-BP1BFjtu.js";import"./bundle-mjs-Bbg69IUi.js";import"./utils-DFkqoX9a.js";const c=[["path",{d:"m10 17 5-5-5-5",key:"1bsop3"}],["path",{d:"M15 12H3",key:"6jk70r"}],["path",{d:"M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4",key:"u53s6r"}]],d=i("log-in",c);function l({onLogin:t,isLoading:s=!1}){return e.jsx("div",{className:"relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-background px-4",children:e.jsxs("div",{className:"relative z-10 flex w-full max-w-sm flex-col items-center gap-6 rounded-xl border border-border bg-card/80 p-8 text-center backdrop-blur-sm",children:[e.jsxs("div",{className:"flex flex-col items-center gap-2",children:[e.jsx(n,{className:"size-8 text-foreground"}),e.jsx("h1",{className:"text-xl font-semibold text-foreground",children:"Quri"}),e.jsx("p",{className:"text-sm text-muted-foreground",children:"AI adaptive learning platform"})]}),e.jsx("div",{className:"w-full border-t border-border"}),e.jsxs(a,{className:"w-full",size:"lg",onClick:t,disabled:s,children:[e.jsx(d,{className:"size-4"}),s?"Signing in…":"Sign in to start"]})]})})}const L={title:"Screen/LoginScreen",component:l,tags:["autodocs"],parameters:{layout:"fullscreen"}},r={args:{onLogin:()=>{}}},o={args:{onLogin:()=>{},isLoading:!0}};r.parameters={...r.parameters,docs:{...r.parameters?.docs,source:{originalSource:`{
+  args: {
+    onLogin: () => {}
+  }
+}`,...r.parameters?.docs?.source},description:{story:"デフォルト状態",...r.parameters?.docs?.description}}};o.parameters={...o.parameters,docs:{...o.parameters?.docs,source:{originalSource:`{
+  args: {
+    onLogin: () => {},
+    isLoading: true
+  }
+}`,...o.parameters?.docs?.source},description:{story:"ログイン処理中",...o.parameters?.docs?.description}}};const v=["Default","Loading"];export{r as Default,o as Loading,v as __namedExportsOrder,L as default};

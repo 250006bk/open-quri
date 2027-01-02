@@ -1,0 +1,9 @@
+import{j as n}from"./iframe-xfno1bAX.js";import{Q as t,a as c,b as a,c as i}from"./quiz-error-screen-BYsR2Sk-.js";import"./preload-helper-PPVm8Dsz.js";import"./messages-B0j0kEfs.js";const S={title:"Screen/QuizErrorScreen",parameters:{layout:"fullscreen"},tags:["autodocs"]},e={render:()=>n.jsx(t,{onBack:()=>alert("講義に戻る")})},r={render:()=>n.jsx(c,{onBack:()=>alert("講義一覧へ戻る")})},s={render:()=>n.jsx(i,{onBack:()=>alert("受験履歴に戻る")})},o={render:()=>n.jsx(a,{onBack:()=>alert("受験履歴に戻る")})};e.parameters={...e.parameters,docs:{...e.parameters?.docs,source:{originalSource:`{
+  render: () => <QuizInsufficientQuestionsScreen onBack={() => alert('講義に戻る')} />
+}`,...e.parameters?.docs?.source},description:{story:"422: 出題に必要な問題数が不足している場合",...e.parameters?.docs?.description}}};r.parameters={...r.parameters,docs:{...r.parameters?.docs,source:{originalSource:`{
+  render: () => <QuizNotFoundScreen onBack={() => alert('講義一覧へ戻る')} />
+}`,...r.parameters?.docs?.source},description:{story:"404: 講義が存在しない場合",...r.parameters?.docs?.description}}};s.parameters={...s.parameters,docs:{...s.parameters?.docs,source:{originalSource:`{
+  render: () => <QuizSessionNotFoundScreen onBack={() => alert('受験履歴に戻る')} />
+}`,...s.parameters?.docs?.source},description:{story:"404: 受験結果が見つからない場合（受験履歴から遷移時）",...s.parameters?.docs?.description}}};o.parameters={...o.parameters,docs:{...o.parameters?.docs,source:{originalSource:`{
+  render: () => <QuizSessionAccessDeniedScreen onBack={() => alert('受験履歴に戻る')} />
+}`,...o.parameters?.docs?.source},description:{story:"403: 他の受講生の受験結果にアクセスしようとした場合",...o.parameters?.docs?.description}}};const l=["InsufficientQuestions","LectureNotFound","SessionNotFound","SessionAccessDenied"];export{e as InsufficientQuestions,r as LectureNotFound,o as SessionAccessDenied,s as SessionNotFound,l as __namedExportsOrder,S as default};

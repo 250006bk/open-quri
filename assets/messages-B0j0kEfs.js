@@ -1,0 +1,1 @@
+import{a,r as s,u,b as c}from"./iframe-xfno1bAX.js";function f(){const e=a();return s.useMemo(()=>(t,r)=>n(e,t,r),[e])}function l(e,t){return t?e.replace(/\{(\w+)\}/g,(r,o)=>Object.prototype.hasOwnProperty.call(t,o)?String(t[o]):r):e}function p(e,t){return n(u.getState().locale,e,t)}function n(e,t,r){return l(c(e,t),r)}export{p as a,n as t,f as u};
