@@ -1,164 +1,36 @@
 {
   "mode": "production",
-  "generated_at": "2026-12-31T01:57:46.012897",
-  "total_count": 16,
+  "generated_at": "2027-01-02T05:12:41.264644",
+  "total_count": 7,
   "items": [
     {
       "id": "news_001",
-      "source": "Hugging Face Blog",
-      "title": "Up to 4.5x faster LFM3 on laptops and phones with DFlash2 drafters",
-      "url": "https://huggingface.co/blog/LiquidAI/lfm3-dflash2",
-      "published": "Mon, 21 Dec 2026 18:12:39 GMT",
-      "is_relevant": true,
-      "category_tag": "理論・技術系",
-      "target_node_ids": [
-        "llm-core",
-        "harness"
-      ],
-      "related_lectures": [
-        2,
-        7
-      ],
-      "matched_keywords": [
-        "事前学習",
-        "推論時計算"
-      ],
-      "japanese_summary": "DFlash2の最新版が発表され、ラップトップやスマートフォンでのLFM3の速度が最大4.5倍に向上しました。この改善は、事前学習と推論時の計算効率に焦点を当てています。",
-      "learning_point": "最新の基盤モデルの改善により、ハードウェアの制約下で効率的な推論を達成することが重要であることを学びます。",
-      "quri_prompt_suggestion": "DFlash2の事前学習と推論時の計算効率の改善点について教えてください。また、これらの技術がハードウェアの制約下でどのように効率的な推論を実現しているかを説明してください。"
-    },
-    {
-      "id": "news_002",
-      "source": "Hugging Face Blog",
-      "title": "From Prompt to Action: Agentic Control of Microduck in Isaac Sim and Jetson Orin Nano",
-      "url": "https://huggingface.co/blog/nvidia/from-prompt-to-action-agentic-control-of-microduck",
-      "published": "Mon, 21 Dec 2026 17:08:49 GMT",
-      "is_relevant": true,
-      "category_tag": "理論・技術系",
-      "target_node_ids": [
-        "external-agents",
-        "llm-core",
-        "harness"
-      ],
-      "related_lectures": [
-        6,
-        2,
-        3
-      ],
-      "matched_keywords": [
-        "コーディングエージェント",
-        "ループ",
-        "ツール",
-        "メモリ"
-      ],
-      "japanese_summary": "Isaac SimとJetson Orin Nanoを使用し、Microduckのエージェント制御を実現。プロンプトからアクションへの流れを効率化し、リアルタイム処理能力を強化。",
-      "learning_point": "リアルタイム処理能力を向上させるためには、適切なハードウェアとソフトウェアの組み合わせが重要。",
-      "quri_prompt_suggestion": "Microduckのエージェント制御におけるプロンプトからアクションへの流れを具体的に説明し、Jetson Orin Nanoの特徴とその応用例を教えてください。"
-    },
-    {
-      "id": "news_003",
-      "source": "Hugging Face Blog",
-      "title": "The finest Qwen4 harness adapters: a single LoRA adapter for efficient agentic coding at every reasoning level",
-      "url": "https://huggingface.co/blog/qwen4-harness-adapters",
-      "published": "Fri, 18 Dec 2026 00:00:00 GMT",
-      "is_relevant": true,
-      "category_tag": "理論・技術系",
-      "target_node_ids": [
-        "harness"
-      ],
-      "related_lectures": [
-        3,
-        6,
-        7
-      ],
-      "matched_keywords": [
-        "ループ",
-        "ツール接続"
-      ],
-      "japanese_summary": "Qwen4のハーネスアダプタが効率的なエージェンティックコーディングを可能にし、あらゆる推論レベルで単一のLoRAアダプタを使用できると報告されています。",
-      "learning_point": "ハーネスアダプタの効率的な使用方法と、異なる推論レベルでの適用方法を学ぶことができます。",
-      "quri_prompt_suggestion": "Qwen4のハーネスアダプタとLoRAアダプタの違い、および異なる推論レベルでの適用方法について教えてください。"
-    },
-    {
-      "id": "news_004",
-      "source": "AWS Blog",
-      "title": "AWS Quick for industries でエネルギー運用の意思決定をレビューする",
-      "url": "https://aws.amazon.com/jp/blogs/news/reviewing-energy-operation-decisions-with-aws-quick-for-industries/",
-      "published": "Mon, 28 Dec 2026 02:06:00 +0000",
+      "source": "Zenn (AI)",
+      "title": "Databricksのトークンが14日で切れる。3月15日までにCIでやること",
+      "url": "https://zenn.dev/y0shidahr/articles/c69a6e70a3a6db",
+      "published": "Sat, 02 Jan 2027 01:39:57 GMT",
       "is_relevant": true,
       "category_tag": "実務・ビジネス事例系",
       "target_node_ids": [
         "harness"
       ],
       "related_lectures": [
-        3,
-        6,
-        7
-      ],
-      "matched_keywords": [
-        "ループ",
-        "ツール接続"
-      ],
-      "japanese_summary": "AWS Quick for industries のエネルギー向けプラグインで、坑井の生産履歴レビュー、原油カーゴスクリーニング、タービン故障の優先順位付けを合成データで実行。プラグインのセットアップとカスタマイズ方法を紹介。",
-      "learning_point": "エネルギー分野におけるAWS Quick for industries プラグインの活用方法とカスタマイズの重要性を理解する。",
-      "quri_prompt_suggestion": "AWS Quick for industries のエネルギー向けプラグインのセットアップ方法とカスタマイズ方法について教えてください。また、プラグインを使用したエネルギー運用の意思決定プロセスの具体的な例を教えてください。"
-    },
-    {
-      "id": "news_005",
-      "source": "AWS Blog",
-      "title": "AWS Quick for Industries で金融サービスのワークフローを加速する",
-      "url": "https://aws.amazon.com/jp/blogs/news/accelerating-financial-services-workflows-with-aws-quick-for-industries/",
-      "published": "Mon, 28 Dec 2026 02:05:00 +0000",
-      "is_relevant": true,
-      "category_tag": "実務・ビジネス事例系",
-      "target_node_ids": [
-        "human",
-        "harness"
-      ],
-      "related_lectures": [
-        1,
-        3,
         6
-      ],
-      "matched_keywords": [
-        "コーディングエージェント",
-        "ループ",
-        "構造化出⼒"
-      ],
-      "japanese_summary": "AWS Quick for Industries は金融サービス向けのスターターパッケージを導入し、約定後の照合、投資リサーチ、ポートフォリオ構築、インテリジェントアンダーライティングの4つのユースケースを紹介しています。",
-      "learning_point": "AWS Quick for Industries のスターターパッケージは、金融サービスのワークフローを効率化し、構築済みのエージェントやスキルで複雑なプロセスを自動化できることを学びます。",
-      "quri_prompt_suggestion": "AWS Quick for Industries のスターターパッケージで提供されるコーディングエージェントとは何か、ループと構造化出力の違いを教えてください。"
-    },
-    {
-      "id": "news_006",
-      "source": "AWS Blog",
-      "title": "AWS Quick の Automotive Customer Intelligence で、メディア投資の精度を高める",
-      "url": "https://aws.amazon.com/jp/blogs/news/make-smarter-media-investments-with-automotive-customer-intelligence-in-aws-quick/",
-      "published": "Mon, 28 Dec 2026 02:04:00 +0000",
-      "is_relevant": true,
-      "category_tag": "実務・ビジネス事例系",
-      "target_node_ids": [
-        "harness",
-        "external-agents"
-      ],
-      "related_lectures": [
-        6,
-        7
       ],
       "matched_keywords": [
         "MCP Server",
         "ツール接続"
       ],
-      "japanese_summary": "AWS Quickの自動車業界向けユースケース、Automotive Customer Intelligenceは、OEM、ディーラー、金融会社、メディアパートナーがAWS Clean Roomsを通じてデータを共有し、車両販売に与えたメディアの影響を測定できる機能を紹介します。",
-      "learning_point": "データ共有とプライバシー保護を両立させるための技術とアーキテクチャの重要性を学びます。",
-      "quri_prompt_suggestion": "AWS Clean Roomsの機能とアーキテクチャ、OEM、ディーラー、金融会社、メディアパートナーがデータを共有する際のプライバシー保護方法について教えてください。"
+      "japanese_summary": "2027年3月15日、DatabricksアカウントのPATとサービスプリンシパルのOAuthシークレットが14日で切れるようになります。期限は最長1年に制限され、APIの通信にはネットワーク制御が必要になります。",
+      "learning_point": "DatabricksのAPI利用において、セキュリティ強化のためのトークンの期限制限やネットワーク制御の重要性を理解し、CIプロセスの見直しが必要になることを学びます。",
+      "quri_prompt_suggestion": "MCP Serverとツール接続のセキュリティ強化策について、特に期限制限とネットワーク制御の詳細を教えてください。"
     },
     {
-      "id": "news_007",
-      "source": "AWS Blog",
-      "title": "EchoStar が AWS Quick で全従業員の AI 活用を実現した方法",
-      "url": "https://aws.amazon.com/jp/blogs/news/how-echostar-put-ai-in-every-employees-hands-with-aws-quick/",
-      "published": "Mon, 28 Dec 2026 02:03:00 +0000",
+      "id": "news_002",
+      "source": "Zenn (AI)",
+      "title": "2027 年は Applied AI と Anything Factory の元年になる",
+      "url": "https://zenn.dev/riita10069/articles/applied-ai-anything-factory-2027",
+      "published": "Fri, 01 Jan 2027 16:42:30 GMT",
       "is_relevant": true,
       "category_tag": "実務・ビジネス事例系",
       "target_node_ids": [
@@ -176,202 +48,68 @@
         "ツール",
         "メモリ",
         "構造化出⼒",
-        "停⽌条件"
+        "停⽌条件",
+        "MCP Server"
       ],
-      "japanese_summary": "EchoStar は AWS Quick を選択し、全従業員が AI を利用できるようにする目標を掲げました。12 のワークストリームを通じてガバナンスとスピードを両立し、全社規模の AI プラットフォームを実現しました。",
-      "learning_point": "全社規模の AI プラットフォーム導入において、ガバナンスとスピードのバランスをとる方法を学びます。",
-      "quri_prompt_suggestion": "AWS Quick の選択基準と、12 のワークストリームでガバナンスとスピードを両立した具体的な方法について教えてください。"
+      "japanese_summary": "2027 年は、AI エージェントが業務を自律的に処理する時代となると予測されています。クラウド上で動く AI エージェントが、Slack、Outlook、Issue、Sentry、CloudWatch などのツールと連携して業務を効率化しています。",
+      "learning_point": "AI エージェントが業務を自動化し、人間の作業負担を軽減する実務事例を理解し、自律的に業務を処理する仕組みの構築に取り組むことが重要です。",
+      "quri_prompt_suggestion": "コーディングエージェントが業務を自動化し、ループ・ツール・メモリ・構造化出⼒・停⽌条件をどのように制御しているかについて教えてください。また、MCP Server とは何か、その役割についても説明してください。"
     },
     {
-      "id": "news_008",
+      "id": "news_003",
       "source": "Zenn (AI)",
-      "title": "歯止めを3つ足しても素通りした — 同期先の削除で、元データを消さないと決めるまで",
-      "url": "https://zenn.dev/umunet/articles/af691d41277d98",
-      "published": "Wed, 30 Dec 2026 23:00:06 GMT",
-      "is_relevant": true,
-      "category_tag": "実務・ビジネス事例系",
-      "target_node_ids": [
-        "harness"
-      ],
-      "related_lectures": [
-        3,
-        6,
-        7
-      ],
-      "matched_keywords": [
-        "ループ",
-        "ツール接続",
-        "停止条件"
-      ],
-      "japanese_summary": "メモアプリの開発中に、Googleカレンダーとの同期でデータが誤って消失する事故が発生。3つの安全策が機能してもデータが消失した。この問題を解決するために、さらなる安全策を追加せず、別の解決策を採用した。",
-      "learning_point": "APIの同期処理において、複数の安全策が機能しても問題が生じた場合、さらなる安全策を追加するだけでなく、根本的な原因を分析し、別の解決策を検討することが重要。",
-      "quri_prompt_suggestion": "Google Calendar APIの増分同期(syncToken)の仕組みと、同期処理における複数の安全策が機能しても問題が生じた場合の対処法について教えてください。"
-    },
-    {
-      "id": "news_009",
-      "source": "Zenn (AI)",
-      "title": "とあるプロジェクトのバックエンド開発振り返り①DB編（PostgreSQL）",
-      "url": "https://zenn.dev/ncdc/articles/6906bb70e7e41e",
-      "published": "Wed, 30 Dec 2026 08:27:30 GMT",
-      "is_relevant": true,
-      "category_tag": "実務・ビジネス事例系",
-      "target_node_ids": [
-        "harness"
-      ],
-      "related_lectures": [
-        3
-      ],
-      "matched_keywords": [
-        "構造化出力"
-      ],
-      "japanese_summary": "バックエンド開発プロジェクトの振り返りで、PostgreSQLを前提にしたDB設計ガイドラインを作成し、チームで設計や実装の基準を揃えた。",
-      "learning_point": "チーム開発における設計や実装の基準を統一するためのガイドライン作成の重要性と、その具体的な方法を学ぶ。",
-      "quri_prompt_suggestion": "PostgreSQLを前提にしたDB設計ガイドラインの作成方法や、チーム開発における設計や実装の基準を統一するためのガイドラインの重要性について教えてください。"
-    },
-    {
-      "id": "news_010",
-      "source": "ITmedia AI+",
-      "title": "PC作業でAIを開いて打ち込む手間、ボタンと声で減らせるか　Gensparkの新デバイスを試す",
-      "url": "https://www.itmedia.co.jp/news/article/2612/31/2000004474/",
-      "published": "Thu, 31 Dec 2026 10:00:00 +0900",
-      "is_relevant": true,
-      "category_tag": "実務・ビジネス事例系",
-      "target_node_ids": [
-        "harness"
-      ],
-      "related_lectures": [
-        6
-      ],
-      "matched_keywords": [
-        "ツール接続"
-      ],
-      "japanese_summary": "Gensparkの「SecondBrain VoicePad」は、PCでのAI操作をボタンと音声入力で簡単にするデバイス。会議の議事録作成や翻訳など便利な機能を備え、発売前に試用レビューが行われた。",
-      "learning_point": "AIデバイスのハードウェアとソフトウェアの連携により、ユーザーの作業効率を向上させる方法を学ぶ。",
-      "quri_prompt_suggestion": "「SecondBrain VoicePad」の機能や、PCでのAI操作を効率化するデバイスの仕組みについて教えてください。"
-    },
-    {
-      "id": "news_011",
-      "source": "ITmedia AI+",
-      "title": "池田泉州銀行が見直した営業データの残し方　「Excel転記」に頼らない仕組みとは",
-      "url": "https://kn.itmedia.co.jp/kn/article/2612/31/2000004480/",
-      "published": "Thu, 31 Dec 2026 09:23:52 +0900",
-      "is_relevant": true,
-      "category_tag": "実務・ビジネス事例系",
-      "target_node_ids": [
-        "harness"
-      ],
-      "related_lectures": [
-        3,
-        6,
-        7
-      ],
-      "matched_keywords": [
-        "ループ",
-        "ツール接続"
-      ],
-      "japanese_summary": "池田泉州銀行は、顧客情報がExcelや担当者の記憶に分散し、営業記録の質や量にばらつきがあったため、SalesforceとbellSalesAIの連携により、現場の入力負担を抑えながら営業データを蓄積する仕組みを導入した。",
-      "learning_point": "顧客情報の分散管理を改善し、データの質と量を一貫させるためのシステム連携の重要性を学ぶ。",
-      "quri_prompt_suggestion": "SalesforceとbellSalesAIの連携による営業データ蓄積の仕組みについて、具体的なシステムの機能や連携方法を教えてください。"
-    },
-    {
-      "id": "news_012",
-      "source": "ITmedia AI+",
-      "title": "生成AIはなぜ「人間みたい」に文章を書けるの？　AI時代の“超基礎“を教えます",
-      "url": "https://www.itmedia.co.jp/business/articles/2612/31/news003.html",
-      "published": "Thu, 31 Dec 2026 08:00:00 +0900",
-      "is_relevant": true,
-      "category_tag": "理論・技術系",
-      "target_node_ids": [
-        "llm-core"
-      ],
-      "related_lectures": [
-        2
-      ],
-      "matched_keywords": [
-        "事前学習"
-      ],
-      "japanese_summary": "ChatGPTの普及により生成AIが注目を集める中、なぜ人間のように文章を生成できるのか、その技術的秘密を解説しています。",
-      "learning_point": "生成AIが人間のように文章を生成できる背後にある技術的基盤を理解することが重要です。",
-      "quri_prompt_suggestion": "事前学習のプロセスとその重要性について教えてください。"
-    },
-    {
-      "id": "news_013",
-      "source": "Publickey",
-      "title": "国内企業で生成AIを全社的に活用しているのは全体の30％、一部の部署での活用は40％。矢野経済研究所",
-      "url": "https://www.publickey1.jp/blog/26/ai3040.html",
-      "published": "2026-12-23T15:37:03Z",
+      "title": "データアナリストの仕事と生成AI時代の立ち回り方",
+      "url": "https://zenn.dev/hawkymisc/articles/data-analyst-genai-era",
+      "published": "Fri, 01 Jan 2027 15:18:13 GMT",
       "is_relevant": true,
       "category_tag": "実務・ビジネス事例系",
       "target_node_ids": [
         "human"
       ],
       "related_lectures": [
+        1,
         11
       ],
       "matched_keywords": [
-        "導⼊の勘所"
+        "コーディングエージェント",
+        "AGENTS.md",
+        "Git"
       ],
-      "japanese_summary": "矢野経済研究所の調査によると、2026年時点で国内企業の生成AI利用状況は、全社的に30％、一部の部署で40％と報告されています。",
-      "learning_point": "企業が生成AIを導入する際の勘所を理解し、導入の成功率を高めるための戦略を学ぶことが重要です。",
-      "quri_prompt_suggestion": "生成AIの導入における成功率を高めるための戦略とは何か？"
+      "japanese_summary": "データアナリストの仕事が生成AI時代にどう変化するかを考察。データアナリストはビジネスの問いにデータで答えを出す役割で、問題設定を定義し、データで解く。生成AIの導入で仕事の形態が変わる可能性が示唆されている。",
+      "learning_point": "生成AIの導入がデータアナリストの仕事に与える影響を理解し、適応する必要性を学ぶ。",
+      "quri_prompt_suggestion": "コーディングエージェントとは何か、AGENTS.mdの内容、Gitの基本的な使い方について教えてください。"
     },
     {
-      "id": "news_014",
-      "source": "Publickey",
-      "title": "Amazon Aurora DSQL、ナノ秒単位で時刻指定できる「ポイントインタイムリカバリ」が利用可能に",
-      "url": "https://www.publickey1.jp/blog/26/amazon_aurora_dsql.html",
-      "published": "2026-12-22T15:27:01Z",
-      "is_relevant": true,
-      "category_tag": "理論・技術系",
-      "target_node_ids": [
-        "harness"
-      ],
-      "related_lectures": [
-        3,
-        7
-      ],
-      "matched_keywords": [
-        "構造化出力"
-      ],
-      "japanese_summary": "AWSが提供するAmazon Aurora DSQLで、ナノ秒単位で時刻指定できるポイントインタイムリカバリ機能が利用可能に。サーバレスで大規模分散データベースを提供する。",
-      "learning_point": "サーバレスアーキテクチャにおけるデータベースのポイントインタイムリカバリ機能の重要性と、ナノ秒単位での精度がもたらす利点について学ぶ。",
-      "quri_prompt_suggestion": "サーバレスデータベースのポイントインタイムリカバリ機能とは何か？ナノ秒単位での時刻指定がもたらす利点について教えてください。"
-    },
-    {
-      "id": "news_015",
-      "source": "Publickey",
-      "title": "JetBrains、既存IDE製品群の後継となる「JetBrains Focus」発表。基本無料ですべてのプログラミング言語に対応、AIエージェント標準搭載",
-      "url": "https://www.publickey1.jp/blog/26/jetbrainsidejetbrains_focusai.html",
-      "published": "2026-12-21T15:05:17Z",
+      "id": "news_004",
+      "source": "ITmedia AI+",
+      "title": "膨らむ“AIコスト“にご用心　「4つの問い」で分かるAI投資の判断軸とは",
+      "url": "https://www.itmedia.co.jp/business/articles/2701/02/news002.html",
+      "published": "Sat, 02 Jan 2027 08:00:00 +0900",
       "is_relevant": true,
       "category_tag": "実務・ビジネス事例系",
       "target_node_ids": [
-        "human",
-        "external-agents",
-        "llm-core",
-        "harness"
+        "evaluation-ops"
       ],
       "related_lectures": [
-        1,
-        2,
-        6,
-        7
+        4,
+        8,
+        9
       ],
       "matched_keywords": [
-        "コーディングエージェント",
-        "ループ",
-        "ツール接続"
+        "評価メトリクス",
+        "ベンチマークの限界",
+        "評価セット"
       ],
-      "japanese_summary": "JetBrainsが新たなIDE「JetBrains Focus」を発表。基本無料で多言語対応し、AIエージェントを標準搭載。プログラミングの効率化を推進。",
-      "learning_point": "AIエージェントを標準搭載したIDEの導入が、開発プロセスの効率化と生産性向上につながる。",
-      "quri_prompt_suggestion": "コーディングエージェントの機能と利点について教えてください。AIエージェントが開発プロセスに与える影響を教えてください。"
+      "japanese_summary": "AIへの投資判断を「4つの問い」で整理し、価値や成果をつぶさに評価する重要性を示す。投資判断の鍵となる評価メトリクスやベンチマークの限界についても言及。",
+      "learning_point": "AI投資の判断基準を理解し、評価メトリクスやベンチマークの限界を考慮することが重要。",
+      "quri_prompt_suggestion": "AI投資の判断基準とは何か？評価メトリクスやベンチマークの限界について教えてください。"
     },
     {
-      "id": "news_016",
-      "source": "MIT Tech Review (AI)",
-      "title": "Job titles of the future: Neural implant trainer",
-      "url": "https://www.technologyreview.com/2026/12/30/1151811/job-titles-nicholas-card-neural-implant-trainer/",
-      "published": "Wed, 30 Dec 2026 10:00:00 +0000",
+      "id": "news_005",
+      "source": "ITmedia AI+",
+      "title": "2027年を“AI実装元年”にできるか否かの分かれ道とは",
+      "url": "https://atmarkit.itmedia.co.jp/ait/articles/2701/02/news005.html",
+      "published": "Sat, 02 Jan 2027 05:00:00 +0900",
       "is_relevant": true,
       "category_tag": "実務・ビジネス事例系",
       "target_node_ids": [
@@ -383,11 +121,55 @@
         6
       ],
       "matched_keywords": [
+        "コーディングエージェント",
+        "AGENTS.md",
+        "Git"
+      ],
+      "japanese_summary": "2026年は生成AIやAIエージェントの急速な浸透と実務上の課題が顕在化した年でした。2027年は、期待と懸念が交錯する中、何を目指すべきかが問われています。",
+      "learning_point": "AIの急速な実装がもたらす期待と課題を理解し、適切なガバナンスと導入戦略を検討することが重要です。",
+      "quri_prompt_suggestion": "コーディングエージェントの導入方法や、AIエージェントのガバナンスについて教えてください。"
+    },
+    {
+      "id": "news_006",
+      "source": "ITmedia AI+",
+      "title": "図解で分かる「AI変革」のギモン　DXとの違い、情シス任せにしない推進体制――まとめてチェック",
+      "url": "https://www.itmedia.co.jp/business/articles/2701/01/news005.html",
+      "published": "Fri, 01 Jan 2027 08:00:00 +0900",
+      "is_relevant": true,
+      "category_tag": "実務・ビジネス事例系",
+      "target_node_ids": [
+        "human"
+      ],
+      "related_lectures": [
+        1
+      ],
+      "matched_keywords": [
         "コーディングエージェント"
       ],
-      "japanese_summary": "2023年夏、ALSで発話が困難な気候活動家がニューラルインプラントでコミュニケーションを可能にしました。84回のトレーニングを通じて、脳の命令を読み取り、発話を可能にしました。",
-      "learning_point": "ニューラルインプラントを通じたコミュニケーションは、人間とAIエージェント間の相互作用を示す実務的事例です。",
-      "quri_prompt_suggestion": "ニューラルインプラントとは何か、どのように機能し、どのようなトレーニングが必要か教えてください。"
+      "japanese_summary": "AI変革とDXの違い、AI推進体制の重要性について解説。情シスだけに頼らない体制構築の必要性を強調。",
+      "learning_point": "AI変革を成功させるには、情シスだけでなく多様な部門の協力が不可欠であることを理解する。",
+      "quri_prompt_suggestion": "AI変革における推進体制の構築方法と、コーディングエージェントの役割について教えてください。"
+    },
+    {
+      "id": "news_007",
+      "source": "ITmedia AI+",
+      "title": "ChatGPT vs. Google検索──どっちで調べるのが学習効果が高い？　8日間の実験で検証した研究",
+      "url": "https://www.itmedia.co.jp/news/article/2612/31/2000004461/",
+      "published": "Thu, 31 Dec 2026 12:00:00 +0900",
+      "is_relevant": true,
+      "category_tag": "実務・ビジネス事例系",
+      "target_node_ids": [
+        "external-agents"
+      ],
+      "related_lectures": [
+        6
+      ],
+      "matched_keywords": [
+        "コーディングエージェント"
+      ],
+      "japanese_summary": "米ジョージア工科大学やミシガン大学の研究者らが、AIチャットbotと検索エンジンの学習効果を比較する実験を8日間実施し、その結果を発表した。研究は、どちらのツールがより効果的な情報収集と学習を促進するかを検証した。",
+      "learning_point": "AIチャットbotと検索エンジンの違いを理解し、学習や情報収集の場面で適切に活用することが重要。",
+      "quri_prompt_suggestion": "コーディングエージェントの機能と特徴について教えてください。また、検索エンジンとコーディングエージェントの違いは何でしょうか？"
     }
   ]
 }
